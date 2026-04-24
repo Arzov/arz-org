@@ -38,11 +38,11 @@ Football (soccer) app that enables users to create teams, invite players, challe
 ## Active Features
 - `str-local-mongo` — MongoDB Docker setup for local development
   - Branch: `feature/str-local-mongo` in `str-api` and `arz-workspace`
-  - Status: IN PROGRESS
+  - Status: VALIDATED — API running locally at `http://localhost:8080/`, MongoDB connected
 
 ## Pending Tasks
-- Create streeling-dev and streeling-prd Google Drive shared drives: CEO - TBD
 - Merge feature/str-local-mongo → develop in str-api: CTO - TBD
+- Create streeling-dev and streeling-prd Google Drive shared drives: CEO - TBD
 - Define MVP feature scope: CSO - TBD
 - Design system kickoff: CDO - TBD
 
@@ -73,4 +73,4 @@ Football (soccer) app that enables users to create teams, invite players, challe
 4. CDO kicks off brand/design system
 
 ---
-*Last updated: 2026-04-24 by CTO (feature str-local-mongo)*
+*Last updated: 2026-04-24 by CTO (str-local-mongo validated — API running)*

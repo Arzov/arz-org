@@ -33,11 +33,11 @@ Football (soccer) app that enables users to create teams, invite players, challe
 - [ ] Production deployment
 
 ## Active Features
-- `str-local-mongo` — MongoDB Docker setup for local development (branch: `feature/str-local-mongo` in `str-api` and `arz-workspace`) — IN PROGRESS
+- `str-local-mongo` — MongoDB Docker setup for local development (branch: `feature/str-local-mongo` in `str-api` and `arz-workspace`) — VALIDATED — API running at `http://localhost:8080/`, MongoDB connected
 
 ## Pending Tasks
-- Create streeling-dev and streeling-prd Google Drive shared drives: CEO - TBD
 - Merge feature/str-local-mongo → develop in str-api: CTO - TBD
+- Create streeling-dev and streeling-prd Google Drive shared drives: CEO - TBD
 - Define MVP feature scope: CSO - TBD
 - Design system kickoff: CDO - TBD
 
@@ -62,11 +62,10 @@ Football (soccer) app that enables users to create teams, invite players, challe
 - App crash-free rate: ≥ 99%
 
 ## Next Steps
-1. CTO creates str-api (Ktor) and str-app (KMP) repos under Arzov GitHub organization
-2. CTO sets up GitFlow, CI/CD, and dev environment for both repos
-3. CEO creates streeling-dev and streeling-prd Google Drive shared drives
-4. CSO defines MVP roadmap and feature priorities
-5. CDO kicks off brand/design system
+1. Merge feature/str-local-mongo → develop in str-api
+2. CEO creates streeling-dev and streeling-prd Google Drive shared drives
+3. CSO defines MVP roadmap and feature priorities
+4. CDO kicks off brand/design system
 
 ---
-*Last updated: 2026-04-24 by CTO (feature str-local-mongo)*
+*Last updated: 2026-04-24 by CTO (str-local-mongo validated — API running)*

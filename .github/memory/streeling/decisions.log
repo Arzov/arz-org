@@ -52,4 +52,14 @@
 
 ---
 
+## 2026-04-24 - Gradle Local Dev Fixes
+**Decision**: Load `.env` via `build.gradle.kts` run task; install `ContentNegotiation` in module; remove `environment.monitor` deprecated API
+**Rationale**: Gradle does not auto-load `.env` files — env vars must be injected explicitly into the `JavaExec` run task. `ContentNegotiation` was missing from the module causing 406 on all JSON endpoints. `environment.monitor` was deprecated in Ktor 3.x.
+**Alternatives Considered**: Passing vars via CLI (`-Pkey=val`) — rejected for DX friction; dotenv plugin — rejected to avoid extra dependency for a simple parse
+**Impact**: `build.gradle.kts` parses `.env` and injects into run task; `Application.kt` installs `ContentNegotiation { json() }`; `Database.kt` uses `monitor` directly. API validated at `http://localhost:8080/` returning `{"status":"ok","service":"str-api"}`
+**Decided By**: CTO
+**Approved By**: CTO
+
+---
+
 *This log must be updated whenever a significant decision is made that impacts project direction, scope, or execution.*
