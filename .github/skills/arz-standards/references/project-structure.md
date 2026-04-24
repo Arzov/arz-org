@@ -40,7 +40,7 @@ Located in the Arzov workspace under `.github/memory/{project-name}/`:
 **Example (Streeling project - hypothetical example, code `str`):**
 ```
 streeling/
-├── .gitignore               # (Arzov workspace should ignore this)
+├── .gitignore               # ignored by the Arzov workspace
 ├── str-api/                 # git init'd, pushed to Arzov/str-api
 ├── str-web/                 # git init'd, pushed to Arzov/str-web
 ├── str-app/                 # git init'd, pushed to Arzov/str-app
@@ -51,6 +51,14 @@ streeling/
 ├── decisions.log            # Decision history
 └── progress.lock            # Machine-readable state
 ```
+
+**Validation checklist:**
+- Project folder exists in the workspace root and is named for the project (for example `streeling/`).
+- The workspace `.gitignore` contains the project folder (`streeling/`).
+- Each repo folder inside the project folder has its own `.git` directory.
+- The project folder is not tracked by the parent workspace Git repository.
+- Each child repo folder follows the naming convention `{project-code}-{layer}`.
+- Project memory exists under `.github/memory/{project-name}/`.
 
 ## Project Code Rule
 Every project must have a **unique 3-letter lowercase code**.
