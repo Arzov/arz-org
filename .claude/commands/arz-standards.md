@@ -25,6 +25,54 @@ Create project memory using templates from this skill:
 
 **Critical**: Memory files must only be updated when tasks specifically relate to that project.
 
+## Required Local Tools
+
+These tools must be installed and authenticated before executing any Arzov workflow. Check first; install if missing.
+
+### GitHub CLI (`gh`)
+Used by the CTO for all GitHub operations: repo creation, branch management, PRs, settings.
+
+```bash
+# Check
+gh --version
+
+# Install (macOS)
+brew install gh
+
+# Authenticate
+gh auth login
+# → choose GitHub.com → HTTPS → Login with a web browser
+```
+
+### Google Drive CLI (`rclone`)
+Used by the CEO for all Google Drive operations: creating Shared Drives, folders, uploading files.
+
+```bash
+# Check
+rclone version
+
+# Install (macOS)
+brew install rclone
+
+# Configure Google Drive (run once)
+rclone config
+# → n (new remote) → name: gdrive → Storage: drive → leave client_id blank
+# → scope: drive → root_folder_id: blank → service_account: blank
+# → advanced: n → auto config: y (browser will open for OAuth)
+# → team drive: y if using Shared Drives → confirm
+```
+
+Common `rclone` commands for Arzov workflows:
+```bash
+# Create a folder in a Shared Drive
+rclone mkdir "gdrive:{drive-name}/{folder}"
+
+# List contents
+rclone ls "gdrive:{drive-name}/"
+```
+
+> **Rule**: If either tool is not installed or not authenticated, install and authenticate before proceeding with any task that requires it. Never skip this step.
+
 ## Key Standards
 
 - [Project Structure & Memory](./arz-standards/references/project-structure.md)

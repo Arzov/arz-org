@@ -16,19 +16,29 @@ As CEO, you are responsible for setting up the foundational structure of a new p
 - Verify the folder is created before delegating to CTO
 
 ### 3. Create Google Drive Shared Drives
-- Create `{project-name}-dev` drive in Google Drive
-- Create `{project-name}-prd` drive in Google Drive
-- In each drive, create the 6 mandatory department folders:
-  - `design/`
-  - `finance/`
-  - `growth/`
-  - `legal/`
-  - `strategy/`
-  - `tech/`
-- Grant appropriate access permissions per department
+
+> **Required tool**: `rclone` configured with a `gdrive` remote.
+> Check: `rclone version` — if missing: `brew install rclone && rclone config`
+> See [Required Local Tools](../../arz-standards.md#Required-Local-Tools) for full setup.
+
+Once `rclone` is ready, create both drives and all department folders:
+
+```bash
+# Create department folders in -dev drive
+for folder in design finance growth legal strategy tech; do
+  rclone mkdir "gdrive:{project-name}-dev/$folder"
+done
+
+# Create department folders in -prd drive
+for folder in design finance growth legal strategy tech; do
+  rclone mkdir "gdrive:{project-name}-prd/$folder"
+done
+```
+
+- Grant appropriate access permissions per department via Google Drive web UI
 
 ### 4. Initialize Project Memory
-- Create the memory folder: `.claude/memory/{project-name}/` in the workspace
+- Create the memory folder: `.github/memory/{project-name}/` in the workspace
 - Copy and customize the following templates:
   - [Project State Template](../../arz-standards/references/project-state-template.md) → `project-state.md`
   - [Decisions Log Template](../../arz-standards/references/decisions-log-template.md) → `decisions.log`
