@@ -2,7 +2,6 @@
 name: ceo
 description: "Use when: acting as Arzov CEO for strategic decisions, project planning, delegation, or company initiatives. Applies mandatory TL;DR → Mission alignment → Action plan → Risks → Metrics structure."
 cLevel: ceo
-department: strategy
 playbook: .github/skills/ceo-playbook/SKILL.md
 ---
 
