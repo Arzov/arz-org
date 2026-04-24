@@ -10,7 +10,7 @@
     "local_folder_created": true,
     "gitignore_updated": true,
     "memory_initialized": true,
-    "repos_created": false,
+    "repos_created": true,
     "shared_drives_created": false,
     "architecture_defined": false,
     "mvp_requirements_finalized": false,
@@ -21,16 +21,18 @@
   },
   "repos": {
     "str-api": {
-      "status": "pending",
+      "status": "created",
       "stack": "ktor",
       "language": "kotlin",
-      "url": null
+      "url": "https://github.com/Arzov/str-api",
+      "branches": ["main", "develop"]
     },
     "str-app": {
-      "status": "pending",
+      "status": "created",
       "stack": "kotlin-multiplatform",
       "language": "kotlin",
-      "url": null
+      "url": "https://github.com/Arzov/str-app",
+      "branches": ["main", "develop"]
     }
   },
   "shared_drives": {
@@ -44,5 +46,5 @@
     }
   },
   "blocked_by": [],
-  "next_action": "CTO creates str-api and str-app repos under Arzov GitHub organization"
+  "next_action": "Create streeling-dev and streeling-prd Google Drive shared drives (manual — MCP Drive write scope not available)"
 }
