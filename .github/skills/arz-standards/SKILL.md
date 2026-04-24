@@ -13,6 +13,33 @@ Common rules, constraints, and guidelines that apply across all Arzov projects a
 - **Mission:** Create technology that entertains, connects, and transcends.
 - **Vision:** Become the tech powerhouse that shapes the future by connecting people and driving progress across entertainment, research, development, and social impact.
 
+## Project Creation Process
+
+When creating a new project, follow this standardized process:
+
+### 1. Project Setup (CEO Responsibility)
+- Assign unique 3-letter project code
+- Create Google Drive shared drives (`{project-name}-dev` and `{project-name}-prd`)
+- Define mini-company plan covering all 6 departments
+
+### 2. Repository & Folder Structure (CTO Responsibility)
+- Create dedicated project folder locally (`{project-name}/`)
+- Initialize independent Git repositories inside project folder following naming conventions
+- Set up project memory in `.github/memory/{project-name}/` using provided templates
+- Configure .gitignore to isolate project repos from workspace
+- Initialize GitFlow branching model for each repository
+- Set up basic CI/CD pipelines and quality gates
+- Configure infrastructure foundations (Terraform, cloud buckets)
+- Establish coding standards and architectural patterns
+
+### 3. Memory Initialization
+Create project memory using templates from this skill:
+- Copy [Project State Template](./references/project-state-template.md) → `project-state.md`
+- Copy [Decisions Log Template](./references/decisions-log-template.md) → `decisions.log`
+- Copy [Progress Lock Template](./references/progress-lock-template.json) → `progress.lock`
+
+**Critical**: Memory files must only be updated when tasks specifically relate to that project.
+
 ## Key Standards
 
 - [Project Structure](./references/project-structure.md)

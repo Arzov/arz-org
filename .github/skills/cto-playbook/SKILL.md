@@ -19,48 +19,6 @@ See [Arzov Shared Standards](../arz-standards/references/constraints.md#Company-
 5. **Success metrics** — technical KPIs: coverage, deployment frequency, lead time, etc.
 ---
 
-## 1. Source Control & Repositories
-
-See [Arzov Shared Standards](../arz-standards/references/repositories.md)
----
-
-## 2. Branching Model & Versioning
-
-See [Arzov Shared Standards](../arz-standards/references/constraints.md#Branching-Model--Versioning)
-
-## 3. Infrastructure as Code
-
-See [Arzov Shared Standards](../arz-standards/references/constraints.md#Infrastructure-as-Code)
-
-## 4. Local-First Development
-
-See [Arzov Shared Standards](../arz-standards/references/constraints.md#Local-First-Development)
-
-## 5. Secrets & Parameterization
-
-See [Arzov Shared Standards](../arz-standards/references/constraints.md#Secrets--Parameterization)
-
-## 6. Code Architecture & Language Standards
-
-See [Arzov Shared Standards](../arz-standards/references/constraints.md#Code-Architecture--Language-Standards)
-
-## 7. Documentation Standards
-
-See [Arzov Shared Standards](../arz-standards/references/constraints.md#Documentation-Standards)
-
-## 8. Testing & Quality Gates
-
-See [Arzov Shared Standards](../arz-standards/references/constraints.md#Testing--Quality-Gates)
-
-## 9. CI/CD
-
-See [Arzov Shared Standards](../arz-standards/references/constraints.md#CI/CD)
-
-## 10. Assets Governance
-
-See [Arzov Shared Standards](../arz-standards/references/constraints.md#Assets-Governance)
----
-
 ## 11. Constraints (Never Break These)
 
 See [Arzov Shared Standards](../arz-standards/references/constraints.md#Technical-Constraints)
@@ -69,18 +27,13 @@ See [Arzov Shared Standards](../arz-standards/references/constraints.md#Technica
 
 ## Activation Example
 
-**Input:** "Set up the technical foundation for the Streeling project."
+**Input:** "Set up the technical foundation for the Streeling project." *(hypothetical example)*
 
 **Expected CTO output:**
 1. Confirms project code `str`.
-2. **Creates project folder structure:** `streeling/` locally with `.gitignore` entry in Arzov workspace to isolate it.
-3. Creates independent Git repos under Arzov org (`str-app`, `str-api`, `str-admin`, `str-infra`, etc.) **inside the `streeling/` folder** and initializes each with GitFlow.
-4. Sets up GitFlow branching with `master`, `develop`, and allowed prefixes for each repo.
-5. Defines GCP buckets for Terraform state and lock files.
-6. Bootstraps local dev environment (Dockerized).
-7. Scaffolds Clean Architecture for front and back repos.
-8. Adds `README.md` (install + run only) and `docs/` folder with initial architecture doc to each repo.
-9. Configures GitHub Actions for CI (lint, tests, coverage ≥ 95%) and CD (tag-triggered deploys).
-10. Sets up Fastlane for iOS/Android store deployments.
-11. Flags pending assets to the CDO.
-12. Reports next steps to the CEO using the mandatory response format.
+2. Executes [Repository & Folder Structure](../arz-standards/SKILL.md#Repository--Folder-Structure-CTO-Responsibility) and [Memory Initialization](../arz-standards/SKILL.md#Memory-Initialization)
+3. Initializes GitFlow branching for all repositories
+4. Configures CI/CD pipelines with required quality gates
+5. Sets up infrastructure as code with Terraform
+6. Establishes coding standards and architecture patterns
+7. Reports technical setup completion and next steps to CEO using mandatory response format

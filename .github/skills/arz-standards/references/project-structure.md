@@ -14,13 +14,30 @@
 └── {project-code}-infra/       # Independent Git repo for infrastructure
 ```
 
+**Project Memory System:**
+Located in the Arzov workspace under `.github/memory/{project-name}/`:
+```
+.github/memory/streeling/
+├── project-state.md        # Current project status, decisions, milestones
+├── decisions.log           # Log of key decisions and rationale
+└── progress.lock           # Machine-readable project state (JSON/YAML)
+```
+- **Purpose**: Track project evolution, maintain institutional knowledge, enable project handoffs, and support automated workflows.
+- **Location**: Separate from project repos to maintain workspace-level tracking.
+- **Templates**: When creating project memory, copy and adapt these templates:
+  - [Project State Template](./project-state-template.md) → `project-state.md`
+  - [Decisions Log Template](./decisions-log-template.md) → `decisions.log`
+  - [Progress Lock Template](./progress-lock-template.json) → `progress.lock`
+- **Maintenance**: Updated by responsible C-level after major milestones or decisions. Committed to Arzov workspace repo.
+- **When to Update**: Memory files must be stored/updated **only when the current task specifically relates to that particular project**. Do not update memory for unrelated tasks or general workspace activities.
+
 **Key principle:**
 - Each repo inside the project folder is a **completely independent Git repository** with its own `.git` directory.
 - The Arzov workspace itself is also a Git repo (separate from any project repos).
 - Project folders must be listed in the workspace `.gitignore` to prevent the workspace repo from tracking sub-repos.
 - This isolation allows teams to manage project repos independently while maintaining Arzov workspace integrity.
 
-**Example (Streeling project, code `str`):**
+**Example (Streeling project - hypothetical example, code `str`):**
 ```
 streeling/
 ├── .gitignore               # (Arzov workspace should ignore this)
@@ -28,6 +45,11 @@ streeling/
 ├── str-web/                 # git init'd, pushed to Arzov/str-web
 ├── str-app/                 # git init'd, pushed to Arzov/str-app
 └── str-infra/               # git init'd, pushed to Arzov/str-infra
+
+.github/memory/streeling/    # Project tracking (in Arzov workspace)
+├── project-state.md         # Current status and milestones
+├── decisions.log            # Decision history
+└── progress.lock            # Machine-readable state
 ```
 
 ## Project Code Rule

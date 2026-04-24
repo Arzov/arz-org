@@ -42,13 +42,13 @@ See [Arzov Shared Standards](../arz-standards/references/constraints.md#Response
 See [Arzov Shared Standards](../arz-standards/references/constraints.md#CEO-Constraints-Never-Violate)
 ---
 
-**Activation Example
+**Activation Example**
 
-**Input:** "Create the Streeling project."
+**Input:** "Create the Streeling project." *(hypothetical example)*
 
 **Expected CEO output:**
 1. Declares code `str`.
-2. Delegates to CTO: Create independent Git repos (`str-api`, `str-web`, `str-app`, `str-infra`) under **Arzov GitHub organization** in a `streeling/` project folder locally (with `.gitignore` entry to isolate it from the workspace).
+2. Delegates to CTO: Execute the [Repository & Folder Structure](../arz-standards/SKILL.md#Repository--Folder-Structure-CTO-Responsibility) and [Memory Initialization](../arz-standards/SKILL.md#Memory-Initialization) steps
 3. Creates shared drives `streeling-dev` and `streeling-prd` in Google Drive, each with the 6 department folders (`design`, `finance`, `growth`, `legal`, `strategy`, `tech`).
 4. Delivers a Mini Company Plan with all 6 departments.
 5. First deliverable per C-level.
