@@ -23,19 +23,21 @@ Football (soccer) app that enables users to create teams, invite players, challe
 - [x] Local folder created (streeling/)
 - [x] Workspace .gitignore updated
 - [x] Project memory initialized
-- [ ] Repositories created and initialized (str-api, str-app)
+- [x] Repositories created and initialized (str-api, str-app)
 - [ ] Shared drives set up (streeling-dev, streeling-prd)
 - [ ] Initial architecture defined
 - [ ] MVP requirements finalized
-- [ ] Development environment ready
+- [x] Development environment ready (local MongoDB via Docker)
 - [ ] First deployment to DEV
 - [ ] User testing completed
 - [ ] Production deployment
 
+## Active Features
+- `str-local-mongo` — MongoDB Docker setup for local development (branch: `feature/str-local-mongo` in `str-api` and `arz-workspace`) — IN PROGRESS
+
 ## Pending Tasks
-- Create str-api repo (Ktor backend): CTO - 2026-04-25
-- Create str-app repo (Kotlin Multiplatform): CTO - 2026-04-25
-- Create streeling-dev and streeling-prd Google Drive shared drives: CEO - 2026-04-24
+- Create streeling-dev and streeling-prd Google Drive shared drives: CEO - TBD
+- Merge feature/str-local-mongo → develop in str-api: CTO - TBD
 - Define MVP feature scope: CSO - TBD
 - Design system kickoff: CDO - TBD
 
@@ -44,6 +46,7 @@ Football (soccer) app that enables users to create teams, invite players, challe
 - 2026-04-24: Backend stack selected: Ktor (Kotlin) — delegated by CEO, validated with CTO
 - 2026-04-24: Frontend stack selected: Kotlin Multiplatform (KMP) — delegated by CEO, validated with CTO
 - 2026-04-24: Repos to create: `str-api` (backend) and `str-app` (KMP frontend)
+- 2026-04-24: Database: MongoDB — selected for local-first development via Docker Compose
 
 ## Risks & Blockers
 - Kotlin Multiplatform is still maturing; iOS support may have library gaps — CTO to validate
@@ -66,4 +69,4 @@ Football (soccer) app that enables users to create teams, invite players, challe
 5. CDO kicks off brand/design system
 
 ---
-*Last updated: 2026-04-24 by CEO Franco Barrientos*
+*Last updated: 2026-04-24 by CTO (feature str-local-mongo)*

@@ -1,0 +1,58 @@
+{
+  "project": {
+    "name": "Streeling",
+    "code": "str",
+    "startDate": "2026-04-24",
+    "status": "active",
+    "phase": "development",
+    "description": "Football app — create teams, invite players, challenge rivals, find nearby pitches, schedule matches."
+  },
+  "team": {
+    "ceo": "Franco Barrientos",
+    "cto": "TBD",
+    "cdo": "TBD",
+    "cfo": "TBD",
+    "cmo": "TBD",
+    "clo": "TBD",
+    "cso": "TBD"
+  },
+  "repositories": [
+    "str-api",
+    "str-app"
+  ],
+  "sharedDrives": [
+    "streeling-dev",
+    "streeling-prd"
+  ],
+  "milestones": {
+    "kickoff": true,
+    "reposCreated": true,
+    "drivesCreated": false,
+    "architectureDefined": false,
+    "mvpDefined": false,
+    "devReady": true,
+    "firstDeploy": false,
+    "testingComplete": false,
+    "productionDeploy": false,
+    "handover": false
+  },
+  "activeFeatures": [
+    {
+      "slug": "str-local-mongo",
+      "description": "MongoDB Docker setup for local development",
+      "status": "in_progress",
+      "branch": "feature/str-local-mongo",
+      "repos": ["str-api", "arz-workspace"],
+      "startedAt": "2026-04-24"
+    }
+  ],
+  "metrics": {
+    "targetCompletion": "TBD",
+    "budgetAllocated": 0,
+    "teamSize": 1,
+    "sprintVelocity": 0
+  },
+  "version": "1.1.0",
+  "lastUpdated": "2026-04-24T00:00:00Z",
+  "updatedBy": "CTO (feature str-local-mongo)"
+}

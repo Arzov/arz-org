@@ -42,4 +42,14 @@
 
 ---
 
+## 2026-04-24 - Database: MongoDB via Docker
+**Decision**: Use MongoDB as the database for str-api, running locally via Docker Compose
+**Rationale**: Document-oriented model fits dynamic football/match data; Docker Compose enables reproducible local environments per the Local-First Development constraint; MongoDB Kotlin coroutine driver integrates natively with Ktor's async model
+**Alternatives Considered**: PostgreSQL (relational, heavier schema management for MVP), Firebase Firestore (managed but cloud-only, conflicts with local-first policy)
+**Impact**: `docker-compose.yml` added to `str-api`; MongoDB Kotlin driver v5.4.0 added as dependency; `Database.kt` plugin wires MongoClient on startup; `.env.example` documents all required vars
+**Decided By**: CEO Franco Barrientos (request), CTO (execution)
+**Approved By**: CEO Franco Barrientos
+
+---
+
 *This log should be updated whenever a significant decision is made that impacts project direction, scope, or execution.*

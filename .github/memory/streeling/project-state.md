@@ -1,0 +1,76 @@
+# Project State — Streeling (str)
+
+## Project Overview
+- **Name**: Streeling
+- **Code**: str
+- **Start Date**: 2026-04-24
+- **Current Phase**: Development
+- **Status**: Active
+
+## Description
+Football (soccer) app that enables users to create teams, invite players, challenge rival teams, search for nearby pitches ("parches"), and schedule matches.
+
+## Team
+- **CEO**: Franco Barrientos
+- **CTO**: TBD
+- **CDO**: TBD
+- **CFO**: TBD
+- **CMO**: TBD
+- **CLO**: TBD
+- **CSO**: TBD
+
+## Current Milestones
+- [x] Project kickoff completed
+- [x] Project code assigned (str)
+- [x] Local folder created (streeling/)
+- [x] Workspace .gitignore updated
+- [x] Project memory initialized
+- [x] Repositories created and initialized (str-api, str-app)
+- [ ] Shared drives set up (streeling-dev, streeling-prd)
+- [ ] Initial architecture defined
+- [ ] MVP requirements finalized
+- [x] Development environment ready (local MongoDB via Docker)
+- [ ] First deployment to DEV
+- [ ] User testing completed
+- [ ] Production deployment
+- [ ] Project handover
+
+## Active Features
+- `str-local-mongo` — MongoDB Docker setup for local development
+  - Branch: `feature/str-local-mongo` in `str-api` and `arz-workspace`
+  - Status: IN PROGRESS
+
+## Pending Tasks
+- Create streeling-dev and streeling-prd Google Drive shared drives: CEO - TBD
+- Merge feature/str-local-mongo → develop in str-api: CTO - TBD
+- Define MVP feature scope: CSO - TBD
+- Design system kickoff: CDO - TBD
+
+## Key Decisions
+- 2026-04-24: Project code `str` assigned for Streeling
+- 2026-04-24: Backend stack: Ktor (Kotlin)
+- 2026-04-24: Frontend stack: Kotlin Multiplatform (KMP)
+- 2026-04-24: Repos: `str-api` (backend), `str-app` (KMP mobile)
+- 2026-04-24: Database: MongoDB via Docker Compose (local-first)
+
+## Risks & Blockers
+- Kotlin Multiplatform is still maturing; iOS support may have library gaps — CTO to validate
+- No CFO assigned; budget assumptions are unvalidated
+- No CDO assigned; design system not started
+- Player/team matching algorithm complexity unknown — CSO to assess
+
+## Success Metrics
+- MAU: 1,000 in 3 months post-launch (assumption-based)
+- Matches created per week: 500 in 3 months post-launch (assumption-based)
+- App store rating: ≥ 4.2 stars in first 30 days
+- Backend API p95 latency: < 200ms
+- App crash-free rate: ≥ 99%
+
+## Next Steps
+1. Merge feature/str-local-mongo → develop in str-api
+2. CEO creates streeling-dev and streeling-prd Google Drive shared drives
+3. CSO defines MVP roadmap and feature priorities
+4. CDO kicks off brand/design system
+
+---
+*Last updated: 2026-04-24 by CTO (feature str-local-mongo)*

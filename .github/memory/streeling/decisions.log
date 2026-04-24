@@ -1,0 +1,55 @@
+# Decisions Log — Streeling (str)
+
+---
+
+## 2026-04-24 - Project Code Assignment
+**Decision**: Approved `str` as the 3-letter project code for Streeling
+**Rationale**: `str` is memorable, derived from "Streeling", and follows the 3-letter lowercase convention
+**Alternatives Considered**: `stl` (too similar to other codes), `srl` (less intuitive)
+**Impact**: Affects all repository names, documentation, shared drives, and project artifacts
+**Decided By**: CEO Franco Barrientos
+**Approved By**: CEO Franco Barrientos
+
+---
+
+## 2026-04-24 - Backend Stack: Ktor
+**Decision**: Use Ktor as the backend framework for str-api
+**Rationale**: Kotlin-native, lightweight, async-first, and consistent with the Kotlin ecosystem used in the frontend (KMP). Minimizes language context-switching for the team.
+**Alternatives Considered**: Spring Boot (heavier), Node.js (different language ecosystem), FastAPI (Python, not Kotlin)
+**Impact**: Backend repo str-api is a Ktor project; team needs Kotlin/JVM expertise
+**Decided By**: CEO Franco Barrientos (request), CTO (validation)
+**Approved By**: CEO Franco Barrientos
+
+---
+
+## 2026-04-24 - Frontend Stack: Kotlin Multiplatform (KMP)
+**Decision**: Use Kotlin Multiplatform for the mobile app (str-app), targeting Android and iOS
+**Rationale**: Single codebase for both platforms, shared business logic in Kotlin, consistent with backend language. Reduces duplication vs. native development.
+**Alternatives Considered**: React Native (JavaScript, different ecosystem), Flutter (Dart, different language), Native Android+iOS (2x effort)
+**Impact**: Frontend repo str-app is a KMP project; team needs KMP + Compose Multiplatform expertise
+**Decided By**: CEO Franco Barrientos (request), CTO (validation)
+**Approved By**: CEO Franco Barrientos
+
+---
+
+## 2026-04-24 - Repo Structure Decision
+**Decision**: Two repos created: `Arzov/str-api` (backend) and `Arzov/str-app` (KMP mobile)
+**Rationale**: Separation of concerns — backend and frontend have different release cycles, CI pipelines, and teams
+**Alternatives Considered**: Monorepo (rejected: adds tooling complexity for a nascent project)
+**Impact**: Two independent Git repos under the Arzov GitHub organization, both inside the local `streeling/` folder as submodules of `arz-workspace`
+**Decided By**: CEO Franco Barrientos
+**Approved By**: CEO Franco Barrientos
+
+---
+
+## 2026-04-24 - Database: MongoDB via Docker
+**Decision**: Use MongoDB as the database for str-api, running locally via Docker Compose
+**Rationale**: Document-oriented model fits dynamic football/match data; Docker Compose enables reproducible local environments per the Local-First Development constraint; MongoDB Kotlin coroutine driver integrates natively with Ktor's async model
+**Alternatives Considered**: PostgreSQL (relational, heavier schema management for MVP), Firebase Firestore (managed but cloud-only, conflicts with local-first policy)
+**Impact**: `docker-compose.yml` added to `str-api`; MongoDB Kotlin driver v5.4.0 added; `Database.kt` plugin wires MongoClient on startup; `.env.example` documents all required vars; feature branch `feature/str-local-mongo`
+**Decided By**: CEO Franco Barrientos (request), CTO (execution)
+**Approved By**: CEO Franco Barrientos
+
+---
+
+*This log must be updated whenever a significant decision is made that impacts project direction, scope, or execution.*
