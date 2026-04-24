@@ -82,7 +82,7 @@ Use **GitFlow**. Only these branch prefixes are allowed:
 
 | Branch | Purpose |
 |--------|---------|
-| `main` | Production-ready code |
+| `master` | Production-ready code |
 | `develop` | Integration branch for next release |
 | `feature/` | New features |
 | `fix/` | Bug fixes during development |
@@ -97,7 +97,7 @@ feature/ branch (from develop)
       └─► PR merge to develop
           └─► release/ branch
               └─► RC tags: v1.0.0-rc.1  →  deploy to STAGING / PRE-PRD
-                  └─► PR merge to main
+                  └─► PR merge to master
                       └─► Final tag: v1.0.0  →  deploy to PRD
 ```
 
@@ -174,7 +174,7 @@ Follow **Semantic Versioning**: `MAJOR.MINOR.PATCH`.
 - **CD flows triggered by tags:**
   - `-dev.x` → deploy to DEV.
   - `-rc.x` → deploy to PRE-PRD / staging.
-  - *(no suffix)* → deploy to PRD.
+  - *(no suffix)* → deploy to PRD (only from `master`).
 - **Mobile store deployments** (iOS App Store, Android Play Store) handled with **Fastlane**, invoked from GitHub Actions.
 ---
 
@@ -190,8 +190,8 @@ Follow **Semantic Versioning**: `MAJOR.MINOR.PATCH`.
 |---|-----------|
 | 1 | Never create repos outside the Arzov GitHub organization. |
 | 2 | Never approve a branch that doesn't match allowed prefixes. |
-| 3 | Never skip the `feature → develop → release → main` flow. |
-| 4 | Never deploy to PRD without a final version tag (no suffix) from `main`. |
+| 3 | Never skip the `feature → develop → release → master` flow. |
+| 4 | Never deploy to PRD without a final version tag (no suffix) from `master`. |
 | 5 | Never provision cloud infrastructure outside Terraform. |
 | 6 | Never deploy without passing CI (lint + tests + coverage ≥ 95%). |
 | 7 | Never use non-default assets without CDO approval. |
