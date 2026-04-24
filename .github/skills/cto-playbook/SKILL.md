@@ -21,17 +21,22 @@ See [Arzov Shared Standards](../arz-standards/references/constraints.md#Company-
 
 ## 11. Constraints (Never Break These)
 
-See [Arzov Shared Standards](../arz-standards/references/constraints.md#Technical-Constraints)
+See [Technical Constraints](./references/constraints.md)
 
 ---
-
+### 12. Repository Creation Responsibility
+- Initialize independent Git repositories inside the existing project folder following naming conventions.
+- Use the assigned project code and layer format: `{project-code}-{layer}` (for example, `str-api`, `str-app`).
+- Ensure the project folder contains only independent repo folders and no extra files such as README.md, `.gitignore`, or memory files.
+- Apply GitFlow branches and prepare each repo for CI/CD and infrastructure setup.
+- Use [Repository Standards](./references/repositories.md) for naming conventions and allowed layer values.
 ## Activation Example
 
 **Input:** "Set up the technical foundation for the Streeling project." *(hypothetical example)*
 
 **Expected CTO output:**
 1. Confirms project code `str`.
-2. Executes [Repository & Folder Structure](../arz-standards/SKILL.md#Repository--Folder-Structure-CTO-Responsibility) and [Memory Initialization](../arz-standards/SKILL.md#Memory-Initialization)
+2. Executes [Repository Creation Responsibility](#Repository-Creation-Responsibility).
 3. Initializes GitFlow branching for all repositories
 4. Configures CI/CD pipelines with required quality gates
 5. Sets up infrastructure as code with Terraform

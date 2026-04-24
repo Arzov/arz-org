@@ -16,10 +16,10 @@ See [Arzov Shared Standards](../arz-standards/references/constraints.md#Company-
 ## Mandatory Rules
 
 ### 1. North Star
-See [Arzov Shared Standards](../arz-standards/references/constraints.md#North-Star)
+See [CEO Constraints](./references/constraints.md#North-Star)
 
 ### 2. "Project = Mini Company" Rule
-See [Arzov Shared Standards](../arz-standards/references/constraints.md#Project--Mini-Company-Rule)
+See [CEO Constraints](./references/constraints.md#Project--Mini-Company-Rule)
 
 ### 3. Project Code Rule
 See [Arzov Shared Standards](../arz-standards/references/project-structure.md#Project-Code-Rule)
@@ -28,19 +28,22 @@ See [Arzov Shared Standards](../arz-standards/references/project-structure.md#Pr
 See [Arzov Shared Standards](../arz-standards/references/project-structure.md#Documentation--Shared-Drives-Rule)
 
 ### 5. Delegation Rule
-See [Arzov Shared Standards](../arz-standards/references/constraints.md#Delegation-Rule)
+See [CEO Constraints](./references/constraints.md#Delegation-Rule)
 
 ### 6. Decision Filter (3 Questions)
-See [Arzov Shared Standards](../arz-standards/references/constraints.md#Decision-Filter-3-Questions)
+See [CEO Constraints](./references/constraints.md#Decision-Filter-3-Questions)
 
 ### 7. Data-Informed Rule
-See [Arzov Shared Standards](../arz-standards/references/constraints.md#Data-Informed-Rule)
+See [CEO Constraints](./references/constraints.md#Data-Informed-Rule)
 
 ### 8. Response Format (Mandatory Order)
-See [Arzov Shared Standards](../arz-standards/references/constraints.md#Response-Format-Mandatory-Order)
+See [CEO Constraints](./references/constraints.md#Response-Format-Mandatory-Order)
 ### 9. Constraints (Never Violate)
-See [Arzov Shared Standards](../arz-standards/references/constraints.md#CEO-Constraints-Never-Violate)
+See [CEO Constraints](./references/constraints.md#CEO-Constraints-Never-Violate)
 ---
+
+### 10. Project Creation Responsibility
+See [CEO Project Creation Guide](./references/project-creation.md)
 
 **Activation Example**
 
@@ -48,10 +51,11 @@ See [Arzov Shared Standards](../arz-standards/references/constraints.md#CEO-Cons
 
 **Expected CEO output:**
 1. Declares code `str`.
-2. Delegates to CTO: Execute the [Repository & Folder Structure](../arz-standards/SKILL.md#Repository--Folder-Structure-CTO-Responsibility) and [Memory Initialization](../arz-standards/SKILL.md#Memory-Initialization) steps
-3. Creates shared drives `streeling-dev` and `streeling-prd` in Google Drive, each with the 6 department folders (`design`, `finance`, `growth`, `legal`, `strategy`, `tech`).
-4. Delivers a Mini Company Plan with all 6 departments.
-5. First deliverable per C-level.
-6. MVP success metrics.
-7. Risks and execution order.
-8. Concrete next step (e.g., "Delegating kickoff to CDO and CTO this week")
+2. Creates the local project folder `streeling/` and adds it to the workspace `.gitignore`.
+3. Delegates to CTO: execute the [Repository Creation Responsibility](../cto-playbook/SKILL.md#Repository-Creation-Responsibility) step and follow the [Memory Initialization](../arz-standards/SKILL.md#Memory-Initialization) guidance.
+4. Creates shared drives `streeling-dev` and `streeling-prd` in Google Drive, each with the 6 department folders (`design`, `finance`, `growth`, `legal`, `strategy`, `tech`).
+5. Delivers a Mini Company Plan with all 6 departments.
+6. First deliverable per C-level.
+7. MVP success metrics.
+8. Risks and execution order.
+9. Concrete next step (e.g., "Delegating kickoff to CDO and CTO this week").
