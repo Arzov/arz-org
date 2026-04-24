@@ -18,7 +18,3 @@ Thumbs.db
 # Temporary
 tmp/
 temp/
-
-# Whitelist project memory to ensure it's versioned
-!.github/memory/*
-!.claude/memory/*
