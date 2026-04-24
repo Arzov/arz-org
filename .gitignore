@@ -19,9 +19,6 @@ Thumbs.db
 tmp/
 temp/
 
-# Project folders (add specific project names here, e.g., streeling/)
-streeling/
-
 # Whitelist project memory to ensure it's versioned
 !.github/memory/*
 !.claude/memory/*

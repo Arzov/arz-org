@@ -21,6 +21,31 @@ Located in the Arzov workspace under `.claude/memory/{project-name}/`:
 - **Maintenance**: Updated by responsible C-level after major milestones or decisions. Committed to Arzov workspace repo.
 - **When to Update**: Memory files must be stored/updated **only when the current task specifically relates to that particular project**. Do not update memory for unrelated tasks or general workspace activities.
 
+## Workspace-Project Structure
+
+Project repos are linked to `arz-workspace` as **git submodules**. Each project has its own folder inside the workspace root, containing its repos as submodules:
+
+```
+arz-workspace/
+└── {project-name}/
+    ├── {project-code}-api/      ← git submodule → Arzov/{project-code}-api
+    ├── {project-code}-app/      ← git submodule → Arzov/{project-code}-app
+    └── ...
+```
+
+The `arzov.code-workspace` file lists each submodule as a separate VS Code folder:
+```json
+{
+  "folders": [
+    { "name": "arz-workspace", "path": "." },
+    { "name": "{project-code}-api", "path": "{project-name}/{project-code}-api" },
+    { "name": "{project-code}-app", "path": "{project-name}/{project-code}-app" }
+  ]
+}
+```
+
+This makes all project repos visible in VS Code Explorer and Source Control with independent git panels per repo.
+
 ## Project Code Rule
 Every project must have a **unique 3-letter lowercase code**.
 

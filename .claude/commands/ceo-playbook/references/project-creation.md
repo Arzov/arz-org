@@ -12,16 +12,10 @@ As CEO, you are responsible for setting up the foundational structure of a new p
 
 ### 2. Create Local Project Folder
 - Create a folder in the workspace root: `{project-name}/` (e.g., `streeling/`)
-- This folder will contain only independent Git repositories (created by CTO)
+- This folder will contain the project's git submodules (created by CTO)
 - Verify the folder is created before delegating to CTO
 
-### 3. Add Project Folder to Workspace .gitignore
-- Edit `.gitignore` in the workspace root
-- Add entry: `{project-name}/` (e.g., `streeling/`)
-- This isolates the project repositories from the workspace Git tracking
-- Commit the `.gitignore` change to the workspace repo
-
-### 4. Create Google Drive Shared Drives
+### 3. Create Google Drive Shared Drives
 - Create `{project-name}-dev` drive in Google Drive
 - Create `{project-name}-prd` drive in Google Drive
 - In each drive, create the 6 mandatory department folders:
@@ -33,7 +27,7 @@ As CEO, you are responsible for setting up the foundational structure of a new p
   - `tech/`
 - Grant appropriate access permissions per department
 
-### 5. Initialize Project Memory
+### 4. Initialize Project Memory
 - Create the memory folder: `.claude/memory/{project-name}/` in the workspace
 - Copy and customize the following templates:
   - [Project State Template](../../arz-standards/references/project-state-template.md) → `project-state.md`
@@ -41,7 +35,7 @@ As CEO, you are responsible for setting up the foundational structure of a new p
   - [Progress Lock Template](../../arz-standards/references/progress-lock-template.json) → `progress.lock`
 - Commit memory files to the workspace repo
 
-### 6. Define the Mini Company Plan
+### 5. Define the Mini Company Plan
 Deliver a plan covering all 6 departments:
 - **Design (CDO)**: Initial design direction, brand guidelines, design system approach
 - **Finance (CFO)**: Budget allocation, cost projections, financial milestones
@@ -55,17 +49,35 @@ For each department:
 - Set success metrics
 - Identify dependencies and risks
 
-### 7. Delegate Repository Creation to CTO
+### 6. Delegate Repository Creation to CTO
 - Hand off the project folder to the CTO
 - Provide the project code and Mini Company Plan
 - CTO will:
-  - Initialize independent Git repositories inside the project folder
+  - Create repositories on GitHub under the Arzov organization
   - Apply naming conventions: `{project-code}-{layer}`
   - Set up GitFlow branching and CI/CD
   - Configure infrastructure and coding standards
 
+### 7. Register Project Repos as Git Submodules
+Once the CTO has created the project repositories on GitHub, register each one as a git submodule in the workspace:
+```bash
+git submodule add https://github.com/Arzov/{repo-name}.git {project-name}/{repo-name}
+```
+- Repeat for each repository in the project (e.g., `str-api`, `str-app`)
+- This links `arz-workspace` to the exact commit of each child repo
+- Commit `.gitmodules` and the new submodule entries to the workspace repo
+
+### 8. Update VS Code Workspace File
+Add each new repo as a separate folder in `arzov.code-workspace`:
+```json
+{ "name": "{repo-name}", "path": "{project-name}/{repo-name}" }
+```
+- This makes all project repos visible in VS Code Explorer and Source Control
+- Commit the updated `arzov.code-workspace` to the workspace repo
+
 ## Key Principles
-- **Isolation**: Project folder is ignored by workspace Git; each repo inside is independent
+- **Integration**: Project repos are linked to `arz-workspace` as git submodules, enabling version-pinned cross-repo tracking
+- **Visibility**: All project repos appear as separate folders in the VS Code workspace for easy navigation
 - **Governance**: Memory files track project evolution and decisions in the workspace repo
 - **Delegation**: CEO creates the foundation; CTO executes technical setup
 - **Consistency**: Use the project code in all artifacts, drives, repos, and documents
