@@ -27,7 +27,19 @@ See [Technical Constraints](./cto-playbook/references/constraints.md)
 
 ---
 
-### 12. Repository Creation Responsibility
+### 12. Required Tool: GitHub CLI (`gh`)
+
+All GitHub operations (repo creation, branch management, PRs, settings) are performed via the `gh` CLI. Before executing any GitHub task, verify it is installed and authenticated:
+
+```bash
+gh --version   # if not found: brew install gh && gh auth login
+```
+
+See [Required Local Tools](./arz-standards.md#Required-Local-Tools) for full setup instructions.
+
+---
+
+### 13. Repository Creation Responsibility
 - Initialize independent Git repositories inside the existing project folder following naming conventions.
 - Use the assigned project code and layer format: `{project-code}-{layer}` (for example, `str-api`, `str-app`).
 - Ensure the project folder contains only independent repo folders and no extra files such as README.md, `.gitignore`, or memory files.
@@ -37,7 +49,7 @@ See [Technical Constraints](./cto-playbook/references/constraints.md)
 
 ---
 
-### 13. Feature Development Responsibility
+### 14. Feature Development Responsibility
 
 Triggered when CEO delegates a feature request with a slug and list of affected repos.
 
