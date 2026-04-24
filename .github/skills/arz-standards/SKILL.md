@@ -24,10 +24,11 @@ When creating a new project, follow this standardized process:
 
 ### 2. Repository & Folder Structure (CTO Responsibility)
 - Create dedicated project folder locally (`{project-name}/`)
+- **Critical**: The project folder must contain only the repository subfolders; no additional files such as README.md, .gitignore, or memory files should be placed inside it.
 - Initialize independent Git repositories inside project folder following naming conventions
 - Repository names must use the assigned project code and layer format: `{project-code}-{layer}` (for example, `str-api`, `str-ui`)
 - Set up project memory in `.github/memory/{project-name}/` using provided templates
-- Configure .gitignore to isolate project repos from workspace
+- Configure workspace .gitignore to include the project folder (`{project-name}/`) to isolate it from the workspace Git repository
 - Initialize GitFlow branching model for each repository
 - Set up basic CI/CD pipelines and quality gates
 - Configure infrastructure foundations (Terraform, cloud buckets)
@@ -35,6 +36,7 @@ When creating a new project, follow this standardized process:
 
 **Validation checklist:**
 - Project folder exists in the workspace root and is named for the project (for example `streeling/`).
+- Project folder contains only repository subfolders (no extra files like README.md or .gitignore).
 - Workspace `.gitignore` includes the project folder (`streeling/`).
 - Each child repo folder inside the project folder has its own `.git` directory.
 - Child repo folder names follow the convention `{project-code}-{layer}` (for example `str-api`, `str-ui`).

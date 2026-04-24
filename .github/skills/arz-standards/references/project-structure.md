@@ -7,12 +7,14 @@
 **Directory structure:**
 ```
 {project-name}/                 # Project root folder (e.g., streeling/)
-├── .gitignore                  # Ignores sub-repos (add projects/ or similar)
 ├── {project-code}-api/         # Independent Git repo for backend
 ├── {project-code}-web/         # Independent Git repo for web app
 ├── {project-code}-app/         # Independent Git repo for mobile app
 └── {project-code}-infra/       # Independent Git repo for infrastructure
 ```
+
+**Workspace .gitignore Configuration:**
+- Add the project folder to the workspace `.gitignore` to prevent tracking of sub-repositories: `{project-name}/`
 
 **Project Memory System:**
 Located in the Arzov workspace under `.github/memory/{project-name}/`:
@@ -39,8 +41,7 @@ Located in the Arzov workspace under `.github/memory/{project-name}/`:
 
 **Example (Streeling project - hypothetical example, code `str`):**
 ```
-streeling/
-├── .gitignore               # ignored by the Arzov workspace
+streeling/                   # ignored by the Arzov workspace
 ├── str-api/                 # git init'd, pushed to Arzov/str-api
 ├── str-web/                 # git init'd, pushed to Arzov/str-web
 ├── str-app/                 # git init'd, pushed to Arzov/str-app
@@ -54,6 +55,7 @@ streeling/
 
 **Validation checklist:**
 - Project folder exists in the workspace root and is named for the project (for example `streeling/`).
+- Project folder contains only repository subfolders (no extra files like README.md or .gitignore).
 - The workspace `.gitignore` contains the project folder (`streeling/`).
 - Each repo folder inside the project folder has its own `.git` directory.
 - The project folder is not tracked by the parent workspace Git repository.

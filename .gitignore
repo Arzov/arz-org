@@ -22,3 +22,8 @@ logs/
 # Temporary
 tmp/
 temp/
+
+# Project folders (add specific project names here, e.g., streeling/)
+
+# Whitelist project memory to ensure it's versioned
+!.github/memory/
