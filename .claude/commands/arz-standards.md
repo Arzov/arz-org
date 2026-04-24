@@ -13,44 +13,27 @@ Common rules, constraints, and guidelines that apply across all Arzov projects a
 - **Mission:** Create technology that entertains, connects, and transcends.
 - **Vision:** Become the tech powerhouse that shapes the future by connecting people and driving progress across entertainment, research, development, and social impact.
 
-## Memory and Governance
+## Git Log as Context
 
-The Arzov standard skill defines cross-project memory and shared governance rules. Individual task ownership lives in the CEO and CTO skills.
+Project context — what has been implemented, why decisions were made, what is in progress — lives in **git commit history**. There are no separate state files.
 
-### Dual Mirror Memory Rule
+To understand the current state of any project or repo, read its git log:
 
-Project memory lives in **two locations simultaneously** — one per agentic CLI:
+```bash
+# Recent commits in a child repo
+git -C {project-name}/{repo-name} log --oneline -20
 
-| Location | Read by |
-|---|---|
-| `.github/memory/{project-name}/` | GitHub Copilot agents |
-| `.claude/memory/{project-name}/` | Claude Code agents |
+# With branch graph
+git -C {project-name}/{repo-name} log --oneline --all --graph -20
 
-**Both locations are always a perfect mirror of each other.**
+# All child repos at once
+git submodule foreach 'git log --oneline -10'
 
-> Whichever agent executes a task — Claude Code or GitHub Copilot — it MUST update memory in **both** locations before finishing. Never update one without the other. This ensures any agent picking up work next has the full current state regardless of which tool it is.
-
-### Memory Initialization
-When creating a new project, initialize memory in **both** locations:
-
-```
-.github/memory/{project-name}/
-├── project-state.md
-├── decisions.log
-└── progress.lock
-
-.claude/memory/{project-name}/
-├── project-state.md
-├── decisions.log
-└── (no progress.lock — JSON state lives only in .github/memory/)
+# arz-workspace history (submodule pointer changes + cross-repo events)
+git log --oneline -20
 ```
 
-Use the templates from this skill:
-- Copy [Project State Template](./arz-standards/references/project-state-template.md) → `project-state.md` (both locations)
-- Copy [Decisions Log Template](./arz-standards/references/decisions-log-template.md) → `decisions.log` (both locations)
-- Copy [Progress Lock Template](./arz-standards/references/progress-lock-template.json) → `.github/memory/{project-name}/progress.lock` only
-
-**Critical**: Memory files must only be updated when tasks specifically relate to that project.
+Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/): `feat`, `fix`, `chore`, `docs`, `refactor` — making the log readable as a project diary. The commit message body documents *why* a decision was made when the reason is non-obvious.
 
 ## Required Local Tools
 
@@ -102,4 +85,4 @@ rclone ls "gdrive:{drive-name}/"
 
 ## Key Standards
 
-- [Project Structure & Memory](./arz-standards/references/project-structure.md)
+- [Project Structure](./arz-standards/references/project-structure.md)

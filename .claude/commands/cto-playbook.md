@@ -56,13 +56,8 @@ Triggered when CEO delegates a feature request with a slug and list of affected 
 1. Follow the full [GitFlow Standards](./cto-playbook/references/gitflow.md) protocol.
 2. Create `feature/{project-code}-{slug}` branches in all affected child repos.
 3. Create the matching branch in `arz-workspace` and commit the updated submodule pointers.
-4. **Update project memory in both locations** — per the [Dual Mirror Memory Rule](./arz-standards.md#Dual-Mirror-Memory-Rule), always update `.github/memory/` (GitHub Copilot) AND `.claude/memory/` (Claude Code) in the same commit. Never update one without the other.
-   - `{both}/project-state.md`: add feature to Active Features, update milestones and Pending Tasks.
-   - `{both}/decisions.log`: add a new entry for every architectural or technology decision made.
-   - `.github/memory/{project-name}/progress.lock` only: update `activeFeatures`, `milestones`, `lastUpdated`, `updatedBy`.
-   - Commit all memory changes in `arz-workspace` on the feature branch.
-5. Report branch names, workspace state, and memory update summary back to CEO.
-6. On feature completion, execute the merge flow defined in [GitFlow Standards](./cto-playbook/references/gitflow.md#Completing-a-Feature).
+4. Report branch names and workspace state back to CEO.
+5. On feature completion, execute the merge flow defined in [GitFlow Standards](./cto-playbook/references/gitflow.md#Completing-a-Feature).
 
 See [GitFlow Standards](./cto-playbook/references/gitflow.md) for full commands and hotfix protocol.
 
@@ -92,5 +87,4 @@ See [GitFlow Standards](./cto-playbook/references/gitflow.md) for full commands 
 **Expected CTO output:**
 1. Creates `feature/str-team-management` in `str-api` and `str-app`.
 2. Creates matching branch in `arz-workspace` with updated submodule pointers.
-3. Updates project memory in `.github/memory/streeling/` and `.claude/memory/streeling/` — feature added to active features, decisions logged, progress.lock updated.
-4. Reports branch URLs, workspace state, and memory update summary to CEO.
+3. Reports branch URLs and workspace state to CEO.

@@ -54,7 +54,7 @@ See [CEO Project Creation Guide](./ceo-playbook/references/project-creation.md)
 **Expected CEO output:**
 1. Declares code `str`.
 2. Creates the local project folder `streeling/`.
-3. Delegates to CTO: execute the [Repository Creation Responsibility](./cto-playbook.md#Repository-Creation-Responsibility) and follow the [Memory Initialization](./arz-standards.md#Memory-Initialization) guidance.
+3. Delegates to CTO: execute the [Repository Creation Responsibility](./cto-playbook.md#Repository-Creation-Responsibility).
 4. Registers each repo as a git submodule in `arz-workspace` once CTO creates them on GitHub.
 5. Creates shared drives `streeling-dev` and `streeling-prd` in Google Drive, each with the 6 department folders (`design`, `finance`, `growth`, `legal`, `strategy`, `tech`).
 6. Delivers a Mini Company Plan with all 6 departments.
@@ -72,11 +72,9 @@ When a user requests a new feature, enhancement, or fix for an active project:
 1. **Name and scope the feature** — define what it does and its acceptance criteria.
 2. **Assign a slug** — use format `{project-code}-{feature-slug}` (e.g., `str-team-management`). Keep it short and descriptive.
 3. **Identify affected repos** — list which child repos need changes (e.g., `str-api`, `str-app`).
-4. **Document in project memory** — per the [Dual Mirror Memory Rule](./arz-standards.md#Dual-Mirror-Memory-Rule), update `project-state.md` and `decisions.log` in **both** `.github/memory/{project-name}/` and `.claude/memory/{project-name}/`.
-5. **Delegate to CTO** using this exact format:
+4. **Delegate to CTO** using this exact format:
    > _"Initiate feature `feature/{project-code}-{slug}` in `{repo-1}`, `{repo-2}`."_
-6. CTO will create GitFlow branches in child repos and update `arz-workspace` submodule pointers.
-7. Track progress via `progress.lock` milestones.
+5. CTO will create GitFlow branches in child repos and update `arz-workspace` submodule pointers.
 
 **Activation Example**
 
@@ -86,6 +84,5 @@ When a user requests a new feature, enhancement, or fix for an active project:
 1. Names the feature: `str-team-management`.
 2. Scopes it: create/manage football teams, invite players, assign roles.
 3. Identifies affected repos: `str-api` (team endpoints), `str-app` (UI screens).
-4. Documents in project memory.
-5. Delegates: _"Initiate feature `feature/str-team-management` in `str-api` and `str-app`."_
-6. Reports plan to user using mandatory response format.
+4. Delegates: _"Initiate feature `feature/str-team-management` in `str-api` and `str-app`."_
+5. Reports plan to user using mandatory response format.
