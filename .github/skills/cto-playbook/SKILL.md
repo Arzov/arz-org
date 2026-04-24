@@ -42,8 +42,14 @@ Triggered when CEO delegates a feature request with a slug and list of affected 
 1. Follow the full [GitFlow Standards](./references/gitflow.md) protocol.
 2. Create `feature/{project-code}-{slug}` branches in all affected child repos.
 3. Create the matching branch in `arz-workspace` and commit the updated submodule pointers.
-4. Report branch names and workspace state back to CEO.
-5. On feature completion, execute the merge flow defined in [GitFlow Standards](./references/gitflow.md#Completing-a-Feature).
+4. **Update project memory** — mandatory after every feature implementation:
+   - `.github/memory/{project-name}/project-state.md`: add feature to Active Features, update milestones and Pending Tasks.
+   - `.github/memory/{project-name}/decisions.log`: add a new entry for every architectural or technology decision made.
+   - `.github/memory/{project-name}/progress.lock`: update `activeFeatures`, `milestones`, `lastUpdated`, and `updatedBy`.
+   - `.claude/memory/{project-name}/project-state.md` and `decisions.log`: mirror the same updates.
+   - Commit memory changes in `arz-workspace` on the feature branch.
+5. Report branch names, workspace state, and memory update summary back to CEO.
+6. On feature completion, execute the merge flow defined in [GitFlow Standards](./references/gitflow.md#Completing-a-Feature).
 
 See [GitFlow Standards](./references/gitflow.md) for full commands and hotfix protocol.
 
@@ -73,4 +79,5 @@ See [GitFlow Standards](./references/gitflow.md) for full commands and hotfix pr
 **Expected CTO output:**
 1. Creates `feature/str-team-management` in `str-api` and `str-app`.
 2. Creates matching branch in `arz-workspace` with updated submodule pointers.
-3. Reports branch URLs and workspace state to CEO.
+3. Updates project memory in `.github/memory/streeling/` and `.claude/memory/streeling/` — feature added to active features, decisions logged, progress.lock updated.
+4. Reports branch URLs, workspace state, and memory update summary to CEO.
