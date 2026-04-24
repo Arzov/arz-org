@@ -25,4 +25,3 @@ Central hub for Arzov multi-agent orchestration in VS Code. Contains CEO and CTO
 - `.github/agents/` — Agent definitions
 - `.github/skills/` — Playbooks and skills
 - `docs/` — Detailed documentation
-- Future: `streeling/` — Project-specific repos
