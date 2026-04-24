@@ -62,4 +62,24 @@
 
 ---
 
+## 2026-04-24 - iOS KMP Integration: embedAndSignAppleFrameworkForXcode
+**Decision**: Use `embedAndSignAppleFrameworkForXcode` Gradle task as a shell script build phase in the Xcode project, with `FRAMEWORK_SEARCH_PATHS = $(SRCROOT)/../composeApp/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)`
+**Rationale**: This is the official KMP-recommended approach. It automatically builds the correct framework variant (arch, SDK, config) driven by Xcode env vars. The previous approach (static path to `linkDebugFrameworkIosSimulatorArm64` output) was not the standard KMP integration method.
+**Alternatives Considered**: Static path to pre-built framework — rejected because it doesn't adapt to configuration/architecture and is not the template approach
+**Impact**: `iosApp/` Xcode project restructured to match the official KMP iOS template. `iosApp.xcodeproj/project.pbxproj` has a "Compile Kotlin" script phase. `FRAMEWORK_SEARCH_PATHS` points to the Gradle-built output at runtime.
+**Decided By**: CTO
+**Approved By**: CTO
+
+---
+
+## 2026-04-24 - iOS Crash Fix: CADisableMinimumFrameDurationOnPhone
+**Decision**: Add `<key>CADisableMinimumFrameDurationOnPhone</key><true/>` to `iosApp/iosApp/Info.plist`
+**Rationale**: Compose Multiplatform 1.8.0 `PlistSanityCheck` performs a mandatory validation at app startup — it reads the app's `Info.plist` and aborts with SIGABRT if this key is absent or false. This enables ProMotion (120Hz) display support and is required by the framework, not optional.
+**Alternatives Considered**: `ComposeUIViewControllerConfiguration { enforceStrictPlistSanityCheck = false }` — rejected; it disables the check but the proper fix is to add the key
+**Impact**: App no longer crashes on iOS simulator. All future iOS builds must include this key.
+**Decided By**: CTO
+**Approved By**: CTO
+
+---
+
 *This log should be updated whenever a significant decision is made that impacts project direction, scope, or execution.*

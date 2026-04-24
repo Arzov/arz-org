@@ -30,6 +30,8 @@ Football (soccer) app that enables users to create teams, invite players, challe
 - [ ] Initial architecture defined
 - [ ] MVP requirements finalized
 - [x] Development environment ready (local MongoDB via Docker)
+- [x] Android emulator validated (Medium_Phone_API_36.1)
+- [x] iOS simulator validated (iPhone 17 Pro — UDID 6376E2E1-8F2B-48A1-B27C-70689F12E81D)
 - [ ] First deployment to DEV
 - [ ] User testing completed
 - [ ] Production deployment
@@ -49,9 +51,10 @@ Football (soccer) app that enables users to create teams, invite players, challe
 ## Key Decisions
 - 2026-04-24: Project code `str` assigned for Streeling
 - 2026-04-24: Backend stack: Ktor (Kotlin)
-- 2026-04-24: Frontend stack: Kotlin Multiplatform (KMP)
+- 2026-04-24: Frontend stack: Kotlin Multiplatform (KMP) with Compose Multiplatform 1.8.0
 - 2026-04-24: Repos: `str-api` (backend), `str-app` (KMP mobile)
 - 2026-04-24: Database: MongoDB via Docker Compose (local-first)
+- 2026-04-24: iOS integration: `embedAndSignAppleFrameworkForXcode` Gradle task (official KMP approach)
 
 ## Risks & Blockers
 - Kotlin Multiplatform is still maturing; iOS support may have library gaps — CTO to validate
@@ -73,4 +76,4 @@ Football (soccer) app that enables users to create teams, invite players, challe
 4. CDO kicks off brand/design system
 
 ---
-*Last updated: 2026-04-24 by CTO (str-local-mongo validated — API running)*
+*Last updated: 2026-04-24 by CTO (iOS simulator validated — Streeling running on iPhone 17 Pro simulator)*
