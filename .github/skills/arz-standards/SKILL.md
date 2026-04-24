@@ -17,11 +17,38 @@ Common rules, constraints, and guidelines that apply across all Arzov projects a
 
 The Arzov standard skill defines cross-project memory and shared governance rules. Individual task ownership lives in the CEO and CTO skills.
 
+### Dual Mirror Memory Rule
+
+Project memory lives in **two locations simultaneously** — one per agentic CLI:
+
+| Location | Read by |
+|---|---|
+| `.github/memory/{project-name}/` | GitHub Copilot agents |
+| `.claude/memory/{project-name}/` | Claude Code agents |
+
+**Both locations are always a perfect mirror of each other.**
+
+> Whichever agent executes a task — Claude Code or GitHub Copilot — it MUST update memory in **both** locations before finishing. Never update one without the other. This ensures any agent picking up work next has the full current state regardless of which tool it is.
+
 ### Memory Initialization
-Create project memory using templates from this skill:
-- Copy [Project State Template](./references/project-state-template.md) → `project-state.md`
-- Copy [Decisions Log Template](./references/decisions-log-template.md) → `decisions.log`
-- Copy [Progress Lock Template](./references/progress-lock-template.json) → `progress.lock`
+When creating a new project, initialize memory in **both** locations:
+
+```
+.github/memory/{project-name}/
+├── project-state.md
+├── decisions.log
+└── progress.lock
+
+.claude/memory/{project-name}/
+├── project-state.md
+├── decisions.log
+└── (no progress.lock — JSON state lives only in .github/memory/)
+```
+
+Use the templates from this skill:
+- Copy [Project State Template](./references/project-state-template.md) → `project-state.md` (both locations)
+- Copy [Decisions Log Template](./references/decisions-log-template.md) → `decisions.log` (both locations)
+- Copy [Progress Lock Template](./references/progress-lock-template.json) → `.github/memory/{project-name}/progress.lock` only
 
 **Critical**: Memory files must only be updated when tasks specifically relate to that project.
 

@@ -72,7 +72,7 @@ When a user requests a new feature, enhancement, or fix for an active project:
 1. **Name and scope the feature** — define what it does and its acceptance criteria.
 2. **Assign a slug** — use format `{project-code}-{feature-slug}` (e.g., `str-team-management`). Keep it short and descriptive.
 3. **Identify affected repos** — list which child repos need changes (e.g., `str-api`, `str-app`).
-4. **Document in project memory** — add entry to `project-state.md` (pending tasks) and `decisions.log`.
+4. **Document in project memory** — per the [Dual Mirror Memory Rule](../arz-standards/SKILL.md#Dual-Mirror-Memory-Rule), update `project-state.md` and `decisions.log` in **both** `.github/memory/{project-name}/` and `.claude/memory/{project-name}/`.
 5. **Delegate to CTO** using this exact format:
    > _"Initiate feature `feature/{project-code}-{slug}` in `{repo-1}`, `{repo-2}`."_
 6. CTO will create GitFlow branches in child repos and update `arz-workspace` submodule pointers.

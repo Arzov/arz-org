@@ -38,12 +38,20 @@ done
 - Grant appropriate access permissions per department via Google Drive web UI
 
 ### 4. Initialize Project Memory
-- Create the memory folder: `.github/memory/{project-name}/` in the workspace
-- Copy and customize the following templates:
-  - [Project State Template](../../arz-standards/references/project-state-template.md) → `project-state.md`
-  - [Decisions Log Template](../../arz-standards/references/decisions-log-template.md) → `decisions.log`
-  - [Progress Lock Template](../../arz-standards/references/progress-lock-template.json) → `progress.lock`
-- Commit memory files to the workspace repo
+
+Per the [Dual Mirror Memory Rule](../../arz-standards.md#Dual-Mirror-Memory-Rule), memory must be created in **both** locations:
+
+```bash
+mkdir -p .github/memory/{project-name}
+mkdir -p .claude/memory/{project-name}
+```
+
+Copy and customize the following templates into **each** location:
+- [Project State Template](../../arz-standards/references/project-state-template.md) → `project-state.md` (both)
+- [Decisions Log Template](../../arz-standards/references/decisions-log-template.md) → `decisions.log` (both)
+- [Progress Lock Template](../../arz-standards/references/progress-lock-template.json) → `.github/memory/{project-name}/progress.lock` only
+
+Commit all memory files to the workspace repo.
 
 ### 5. Define the Mini Company Plan
 Deliver a plan covering all 6 departments:

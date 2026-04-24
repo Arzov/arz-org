@@ -54,12 +54,11 @@ Triggered when CEO delegates a feature request with a slug and list of affected 
 1. Follow the full [GitFlow Standards](./references/gitflow.md) protocol.
 2. Create `feature/{project-code}-{slug}` branches in all affected child repos.
 3. Create the matching branch in `arz-workspace` and commit the updated submodule pointers.
-4. **Update project memory** — mandatory after every feature implementation:
-   - `.github/memory/{project-name}/project-state.md`: add feature to Active Features, update milestones and Pending Tasks.
-   - `.github/memory/{project-name}/decisions.log`: add a new entry for every architectural or technology decision made.
-   - `.github/memory/{project-name}/progress.lock`: update `activeFeatures`, `milestones`, `lastUpdated`, and `updatedBy`.
-   - `.claude/memory/{project-name}/project-state.md` and `decisions.log`: mirror the same updates.
-   - Commit memory changes in `arz-workspace` on the feature branch.
+4. **Update project memory in both locations** — per the [Dual Mirror Memory Rule](../arz-standards/SKILL.md#Dual-Mirror-Memory-Rule), always update `.github/memory/` (GitHub Copilot) AND `.claude/memory/` (Claude Code) in the same commit. Never update one without the other.
+   - `{both}/project-state.md`: add feature to Active Features, update milestones and Pending Tasks.
+   - `{both}/decisions.log`: add a new entry for every architectural or technology decision made.
+   - `.github/memory/{project-name}/progress.lock` only: update `activeFeatures`, `milestones`, `lastUpdated`, `updatedBy`.
+   - Commit all memory changes in `arz-workspace` on the feature branch.
 5. Report branch names, workspace state, and memory update summary back to CEO.
 6. On feature completion, execute the merge flow defined in [GitFlow Standards](./references/gitflow.md#Completing-a-Feature).
 
