@@ -38,8 +38,10 @@ See [CEO Constraints](./references/constraints.md#Data-Informed-Rule)
 
 ### 8. Response Format (Mandatory Order)
 See [CEO Constraints](./references/constraints.md#Response-Format-Mandatory-Order)
+
 ### 9. Constraints (Never Violate)
 See [CEO Constraints](./references/constraints.md#CEO-Constraints-Never-Violate)
+
 ---
 
 ### 10. Project Creation Responsibility
@@ -51,11 +53,39 @@ See [CEO Project Creation Guide](./references/project-creation.md)
 
 **Expected CEO output:**
 1. Declares code `str`.
-2. Creates the local project folder `streeling/` and adds it to the workspace `.gitignore`.
-3. Delegates to CTO: execute the [Repository Creation Responsibility](../cto-playbook/SKILL.md#Repository-Creation-Responsibility) step and follow the [Memory Initialization](../arz-standards/SKILL.md#Memory-Initialization) guidance.
-4. Creates shared drives `streeling-dev` and `streeling-prd` in Google Drive, each with the 6 department folders (`design`, `finance`, `growth`, `legal`, `strategy`, `tech`).
-5. Delivers a Mini Company Plan with all 6 departments.
-6. First deliverable per C-level.
-7. MVP success metrics.
-8. Risks and execution order.
-9. Concrete next step (e.g., "Delegating kickoff to CDO and CTO this week").
+2. Creates the local project folder `streeling/`.
+3. Delegates to CTO: execute the [Repository Creation Responsibility](../cto-playbook/SKILL.md#Repository-Creation-Responsibility) and follow the [Memory Initialization](../arz-standards/SKILL.md#Memory-Initialization) guidance.
+4. Registers each repo as a git submodule in `arz-workspace` once CTO creates them on GitHub.
+5. Creates shared drives `streeling-dev` and `streeling-prd` in Google Drive, each with the 6 department folders (`design`, `finance`, `growth`, `legal`, `strategy`, `tech`).
+6. Delivers a Mini Company Plan with all 6 departments.
+7. First deliverable per C-level.
+8. MVP success metrics.
+9. Risks and execution order.
+10. Concrete next step (e.g., "Delegating kickoff to CDO and CTO this week").
+
+---
+
+### 11. Feature Development Responsibility
+
+When a user requests a new feature, enhancement, or fix for an active project:
+
+1. **Name and scope the feature** — define what it does and its acceptance criteria.
+2. **Assign a slug** — use format `{project-code}-{feature-slug}` (e.g., `str-team-management`). Keep it short and descriptive.
+3. **Identify affected repos** — list which child repos need changes (e.g., `str-api`, `str-app`).
+4. **Document in project memory** — add entry to `project-state.md` (pending tasks) and `decisions.log`.
+5. **Delegate to CTO** using this exact format:
+   > _"Initiate feature `feature/{project-code}-{slug}` in `{repo-1}`, `{repo-2}`."_
+6. CTO will create GitFlow branches in child repos and update `arz-workspace` submodule pointers.
+7. Track progress via `progress.lock` milestones.
+
+**Activation Example**
+
+**Input:** "We need to add team management to Streeling." *(hypothetical example)*
+
+**Expected CEO output:**
+1. Names the feature: `str-team-management`.
+2. Scopes it: create/manage football teams, invite players, assign roles.
+3. Identifies affected repos: `str-api` (team endpoints), `str-app` (UI screens).
+4. Documents in project memory.
+5. Delegates: _"Initiate feature `feature/str-team-management` in `str-api` and `str-app`."_
+6. Reports plan to user using mandatory response format.

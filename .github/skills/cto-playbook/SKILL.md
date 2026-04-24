@@ -24,21 +24,53 @@ See [Arzov Shared Standards](../arz-standards/references/constraints.md#Company-
 See [Technical Constraints](./references/constraints.md)
 
 ---
+
 ### 12. Repository Creation Responsibility
 - Initialize independent Git repositories inside the existing project folder following naming conventions.
 - Use the assigned project code and layer format: `{project-code}-{layer}` (for example, `str-api`, `str-app`).
 - Ensure the project folder contains only independent repo folders and no extra files such as README.md, `.gitignore`, or memory files.
 - Apply GitFlow branches and prepare each repo for CI/CD and infrastructure setup.
 - Use [Repository Standards](./references/repositories.md) for naming conventions and allowed layer values.
-## Activation Example
+- After creating repos on GitHub, notify the CEO to register them as git submodules in `arz-workspace` and add them to `arzov.code-workspace`.
+
+---
+
+### 13. Feature Development Responsibility
+
+Triggered when CEO delegates a feature request with a slug and list of affected repos.
+
+1. Follow the full [GitFlow Standards](./references/gitflow.md) protocol.
+2. Create `feature/{project-code}-{slug}` branches in all affected child repos.
+3. Create the matching branch in `arz-workspace` and commit the updated submodule pointers.
+4. Report branch names and workspace state back to CEO.
+5. On feature completion, execute the merge flow defined in [GitFlow Standards](./references/gitflow.md#Completing-a-Feature).
+
+See [GitFlow Standards](./references/gitflow.md) for full commands and hotfix protocol.
+
+---
+
+## Activation Examples
+
+**Project setup:**
 
 **Input:** "Set up the technical foundation for the Streeling project." *(hypothetical example)*
 
 **Expected CTO output:**
 1. Confirms project code `str`.
 2. Executes [Repository Creation Responsibility](#Repository-Creation-Responsibility).
-3. Initializes GitFlow branching for all repositories
-4. Configures CI/CD pipelines with required quality gates
-5. Sets up infrastructure as code with Terraform
-6. Establishes coding standards and architecture patterns
-7. Reports technical setup completion and next steps to CEO using mandatory response format
+3. Initializes GitFlow branching for all repositories.
+4. Configures CI/CD pipelines with required quality gates.
+5. Sets up infrastructure as code with Terraform.
+6. Establishes coding standards and architecture patterns.
+7. Reports technical setup completion and next steps to CEO using mandatory response format.
+
+---
+
+**Feature development:**
+
+**Input:** "Initiate feature `str-team-management` in `str-api` and `str-app`." *(hypothetical example)*
+
+**Expected CTO output:**
+1. Creates `feature/str-team-management` in `str-api` and `str-app`.
+2. Creates matching branch in `arz-workspace` with updated submodule pointers.
+3. Reports branch URLs and workspace state to CEO.
