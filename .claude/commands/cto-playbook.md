@@ -100,6 +100,97 @@ Progressive documentation rule: **each significant feature gets a new doc** or u
 
 ---
 
+### 15. Domain Synchronization Standards
+
+Business rules defined in the API must be reflected in every client or repo that enforces them. The CTO is responsible for keeping value objects and domain entities consistent across all repos in a project.
+
+#### Definitions
+
+| Concept | Description | Example |
+|---|---|---|
+| **Value Object** | Immutable, identity-less, carries business rules | `Email`, `Password`, `BundleId` |
+| **Domain Entity** | Has identity and lifecycle, owns its invariants | `User`, `Team`, `Match` |
+
+#### Source of Truth
+
+The **API is always the source of truth** for business rules. The client mirrors them for UX only — server-side validation is never delegated to the client.
+
+```
+str-api  →  defines the rule (e.g. password ≥ 6 chars, email regex)
+str-app  →  mirrors the same rule for immediate feedback in the UI
+```
+
+If a rule changes in `str-api`, all client repos must be updated in the same feature branch.
+
+#### docs/domain.md — required when first domain concept is introduced
+
+Each repo that owns or mirrors domain concepts must have `docs/domain.md`. Create it when the first value object or entity is introduced.
+
+**Format:**
+
+```markdown
+# Domain — {repo-name}
+
+## Value Objects
+
+### {ValueObject}
+| Property | Rule |
+|---|---|
+| field | constraint |
+
+## Entities
+
+### {Entity}
+| Field | Type | Rule |
+|---|---|---|
+| field | type | constraint |
+```
+
+**Example (`str-api/docs/domain.md`):**
+
+```markdown
+# Domain — str-api
+
+## Value Objects
+
+### Email
+| Property | Rule |
+|---|---|
+| format | must match `^[^@\s]+@[^@\s]+\.[^@\s]+$` |
+| uniqueness | unique per user collection |
+
+### Password
+| Property | Rule |
+|---|---|
+| min length | 6 characters |
+| storage | bcrypt hash, cost 12 — plaintext never stored |
+
+## Entities
+
+### User
+| Field | Type | Rule |
+|---|---|---|
+| id | String (hex ObjectId) | immutable, auto-generated |
+| email | Email | required, unique |
+| passwordHash | String | required, bcrypt |
+| createdAt | Long (epoch ms) | auto-set on insert |
+```
+
+#### Sync Rule for Feature Development
+
+When a feature introduces or modifies a domain concept:
+
+1. Define or update the rule in `str-api/docs/domain.md`.
+2. Mirror validation logic in each affected client repo.
+3. Update or create `{client-repo}/docs/domain.md` with the same rules.
+4. Both repos are committed in the **same feature branch** — domain changes never land in only one repo.
+
+#### Future: shared domain module
+
+For projects where the client is Kotlin Multiplatform, evaluate extracting domain into a `{project-code}-domain` KMP module (compiled for both JVM and KMP targets). Adopt when the number of mirrored rules exceeds 5 value objects or when rule drift incidents occur.
+
+---
+
 ## Activation Examples
 
 **Project setup:**
