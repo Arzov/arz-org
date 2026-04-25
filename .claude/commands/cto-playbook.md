@@ -51,6 +51,55 @@ See [GitFlow Standards](./cto-playbook/references/gitflow.md) for full commands 
 
 ---
 
+### 14. Repository Documentation Standards
+
+Every repo must have a `README.md` and a `docs/` folder. These are created at repo initialization and updated progressively with each feature.
+
+#### README.md — mandatory structure (all repos)
+
+```
+# {repo-name}
+{one-liner description}
+
+## Setup
+{env file (cp .env.example .env) + one-line prerequisites}
+
+## Run
+{main command(s) — expand per platform if the repo targets multiple (e.g. Android / iOS)}
+
+## Architecture
+See docs/architecture.md and docs/environment.md
+
+## Reference
+<details> optional / advanced content (logs, manual commands, edge cases) </details>
+```
+
+Rules:
+- **Setup** must be the first section after the header — no tables, no version lists before it.
+- **Run** must contain the minimal commands to get the service/app running. No explanation, just commands with inline comments.
+- Advanced content (logs, manual build steps, notes) goes inside collapsible `<details>` under **Reference**.
+- Never add a Stack table or Prerequisites section as top-level sections — put them in `docs/` or `<details>`.
+
+#### docs/ — mandatory folder structure
+
+Create at repo initialization with these two files:
+
+| File | Content |
+|---|---|
+| `docs/architecture.md` | Stack table, project structure tree, key design decisions and WHY, data/auth flows |
+| `docs/environment.md` | All env variables (required vs optional, defaults), local setup commands, build commands per platform |
+
+Progressive documentation rule: **each significant feature gets a new doc** or updates an existing one in `docs/`. Document decisions (why bcrypt cost 12, why String IDs instead of ObjectId, why sealed class navigation) — not what the code does.
+
+#### Checklist at repo creation
+
+- [ ] `README.md` follows the mandatory structure above
+- [ ] `docs/architecture.md` exists with stack and initial structure
+- [ ] `docs/environment.md` exists with all env vars documented
+- [ ] `.env.example` committed with all keys and sensible defaults
+
+---
+
 ## Activation Examples
 
 **Project setup:**
