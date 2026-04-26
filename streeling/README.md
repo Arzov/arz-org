@@ -17,6 +17,7 @@ Football social network for organizing matches, managing teams, and connecting p
 
 | Environment | Drive |
 |---|---|
+| Loc | streeling-loc (link TBD) |
 | Dev | streeling-dev (link TBD) |
 | Prd | streeling-prd (link TBD) |
 

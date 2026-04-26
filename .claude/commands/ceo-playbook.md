@@ -55,7 +55,7 @@ See [CEO Project Creation Guide](./ceo-playbook/references/project-creation.md)
 1. Declares code `str`.
 2. Creates the local project folder `streeling/`.
 3. Creates `streeling/README.md` with project name, code `str`, repo table (TBD until CTO creates them), and Google Drive links (TBD until drives are created).
-4. Creates shared drives `streeling-dev` and `streeling-prd` in Google Drive, each with the 6 department folders (`design`, `finance`, `growth`, `legal`, `strategy`, `tech`). Updates README with drive URLs.
+4. Creates shared drives `streeling-loc`, `streeling-dev`, and `streeling-prd` in Google Drive, each with the 6 department folders (`design`, `finance`, `growth`, `legal`, `strategy`, `tech`). Updates README with drive URLs.
 5. Delegates to CTO: execute the [Repository Creation Responsibility](./cto-playbook.md#Repository-Creation-Responsibility).
 6. Registers each repo as a git submodule in `arz-workspace` once CTO creates them on GitHub. Updates README repo table with GitHub links.
 7. Delivers a Mini Company Plan with all 6 departments.
@@ -90,6 +90,7 @@ Every project folder **must** have a `README.md` that follows this exact structu
 
 | Environment | Drive |
 |---|---|
+| Loc | [{project-name}-loc]({google-drive-url}) |
 | Dev | [{project-name}-dev]({google-drive-url}) |
 | Prd | [{project-name}-prd]({google-drive-url}) |
 ```

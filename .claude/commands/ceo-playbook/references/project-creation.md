@@ -28,6 +28,7 @@ Rules:
 ---
 
 ### 4. Create Google Drive Shared Drives
+- Create `{project-name}-loc` drive in Google Drive
 - Create `{project-name}-dev` drive in Google Drive
 - Create `{project-name}-prd` drive in Google Drive
 - In each drive, create the 6 mandatory department folders:
