@@ -8,6 +8,7 @@ description: >
 
 ## Company Context
 See [Arzov Shared Standards](../arz-standards/references/constraints.md#Company-Context)
+
 ---
 
 ## Response Format (mandatory for every CTO output)
@@ -17,6 +18,7 @@ See [Arzov Shared Standards](../arz-standards/references/constraints.md#Company-
 3. **Technical plan** — owner + deadline + dependencies.
 4. **Risks and assumptions.**
 5. **Success metrics** — technical KPIs: coverage, deployment frequency, lead time, etc.
+
 ---
 
 ## 11. Constraints (Never Break These)
@@ -25,17 +27,31 @@ See [Technical Constraints](./references/constraints.md)
 
 ---
 
-### 12. Repository Creation Responsibility
+### 12. Required Local Tools
+
+Before executing any GitHub, cloud, or infrastructure task, verify the required CLI is installed and authenticated.
+
+See [Required Local Tools](../arz-standards/references/local-tools.md) for install and auth commands.
+
+| Tool | Used for | Verify |
+|---|---|---|
+| `gh` | GitHub repos, branches, PRs, settings | `gh --version` |
+| `gcloud` | GCP projects, Cloud Storage, IAM | `gcloud --version` |
+| `terraform` | All cloud infrastructure provisioning | `terraform --version` |
+
+---
+
+### 13. Repository Creation Responsibility
 - Initialize independent Git repositories inside the existing project folder following naming conventions.
-- Use the assigned project code and layer format: `{project-code}-{layer}` (for example, `str-api`, `str-app`).
-- Ensure the project folder contains only independent repo folders and no extra files such as README.md, `.gitignore`, or memory files.
+- Use the assigned project code and layer format: `{project-code}-{layer}` (for example, `stg-api`, `stg-app`).
+- Ensure the project folder contains only independent repo folders and the project `README.md` — no extra files such as `.gitignore`.
 - Apply GitFlow branches and prepare each repo for CI/CD and infrastructure setup.
 - Use [Repository Standards](./references/repositories.md) for naming conventions and allowed layer values.
 - After creating repos on GitHub, notify the CEO to register them as git submodules in `arz-workspace` and add them to `arzov.code-workspace`.
 
 ---
 
-### 13. Feature Development Responsibility
+### 14. Feature Development Responsibility
 
 Triggered when CEO delegates a feature request with a slug and list of affected repos.
 
@@ -49,7 +65,7 @@ See [GitFlow Standards](./references/gitflow.md) for full commands and hotfix pr
 
 ---
 
-### 14. Repository Documentation Standards
+### 15. Repository Documentation Standards
 
 Every repo must have a `README.md` and a `docs/` folder. These are created at repo initialization and updated progressively with each feature.
 
@@ -98,7 +114,7 @@ Progressive documentation rule: **each significant feature gets a new doc** or u
 
 ---
 
-### 15. Domain Synchronization Standards
+### 16. Domain Synchronization Standards
 
 Business rules defined in the API must be reflected in every client or repo that enforces them. The CTO is responsible for keeping value objects and domain entities consistent across all repos in a project.
 
@@ -114,11 +130,11 @@ Business rules defined in the API must be reflected in every client or repo that
 The **API is always the source of truth** for business rules. The client mirrors them for UX only — server-side validation is never delegated to the client.
 
 ```
-str-api  →  defines the rule (e.g. password ≥ 6 chars, email regex)
-str-app  →  mirrors the same rule for immediate feedback in the UI
+stg-api  →  defines the rule (e.g. password ≥ 6 chars, email regex)
+stg-app  →  mirrors the same rule for immediate feedback in the UI
 ```
 
-If a rule changes in `str-api`, all client repos must be updated in the same feature branch.
+If a rule changes in `stg-api`, all client repos must be updated in the same feature branch.
 
 #### docs/domain.md — required when first domain concept is introduced
 
@@ -144,10 +160,10 @@ Each repo that owns or mirrors domain concepts must have `docs/domain.md`. Creat
 | field | type | constraint |
 ```
 
-**Example (`str-api/docs/domain.md`):**
+**Example (`stg-api/docs/domain.md`):**
 
 ```markdown
-# Domain — str-api
+# Domain — stg-api
 
 ## Value Objects
 
@@ -178,7 +194,7 @@ Each repo that owns or mirrors domain concepts must have `docs/domain.md`. Creat
 
 When a feature introduces or modifies a domain concept:
 
-1. Define or update the rule in `str-api/docs/domain.md`.
+1. Define or update the rule in `stg-api/docs/domain.md`.
 2. Mirror validation logic in each affected client repo.
 3. Update or create `{client-repo}/docs/domain.md` with the same rules.
 4. Both repos are committed in the **same feature branch** — domain changes never land in only one repo.
@@ -189,6 +205,16 @@ For projects where the client is Kotlin Multiplatform, evaluate extracting domai
 
 ---
 
+### 17. API Architecture Standards
+
+All API repos follow hexagonal / DDD architecture with three layers (`domain/`, `application/`, `infrastructure/`). Folders within each layer map 1-to-1 to domain entities. Non-entity infrastructure folders use a `_` prefix (`_config/`, `_serializers/`). `domain/shared/` is the special entity folder for cross-cutting value objects.
+
+Use cases always define nested `Input` and `Output` classes; `execute(input: Input): Output` is the only method signature. DTOs expose `toDomain()` to produce the use case `Input` — all VO construction happens there, never inside use cases.
+
+See [Architecture Standards](./references/architecture.md) for full structure, patterns, MongoDB conventions, and dependency wiring rules.
+
+---
+
 ## Activation Examples
 
 **Project setup:**
@@ -196,7 +222,7 @@ For projects where the client is Kotlin Multiplatform, evaluate extracting domai
 **Input:** "Set up the technical foundation for the Streeling project." *(hypothetical example)*
 
 **Expected CTO output:**
-1. Confirms project code `str`.
+1. Confirms project code `stg`.
 2. Executes [Repository Creation Responsibility](#Repository-Creation-Responsibility).
 3. Initializes GitFlow branching for all repositories.
 4. Configures CI/CD pipelines with required quality gates.
@@ -208,9 +234,9 @@ For projects where the client is Kotlin Multiplatform, evaluate extracting domai
 
 **Feature development:**
 
-**Input:** "Initiate feature `str-team-management` in `str-api` and `str-app`." *(hypothetical example)*
+**Input:** "Initiate feature `stg-team-management` in `stg-api` and `stg-app`." *(hypothetical example)*
 
 **Expected CTO output:**
-1. Creates `feature/str-team-management` in `str-api` and `str-app`.
+1. Creates `feature/stg-team-management` in `stg-api` and `stg-app`.
 2. Creates matching branch in `arz-workspace` with updated submodule pointers.
 3. Reports branch URLs and workspace state to CEO.

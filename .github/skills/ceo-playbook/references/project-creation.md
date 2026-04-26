@@ -6,34 +6,48 @@ As CEO, you are responsible for setting up the foundational structure of a new p
 ## Step-by-Step Checklist
 
 ### 1. Declare the Project Code
-- Assign a unique 3-letter lowercase code (e.g., `str` for Streeling)
+- Assign a unique 3-letter lowercase code (e.g., `stg` for Streeling)
 - Ensure no duplicate codes exist in active Arzov projects
-- Document the code decision in project memory
 
 ### 2. Create Local Project Folder
 - Create a folder in the workspace root: `{project-name}/` (e.g., `streeling/`)
 - This folder will contain the project's git submodules (created by CTO)
 - Verify the folder is created before delegating to CTO
 
-### 3. Create Google Drive Shared Drives
-- Create `{project-name}-dev` drive in Google Drive
-- Create `{project-name}-prd` drive in Google Drive
-- In each drive, create the 6 mandatory department folders:
-  - `design/`
-  - `finance/`
-  - `growth/`
-  - `legal/`
-  - `strategy/`
-  - `tech/`
-- Grant appropriate access permissions per department
+### 3. Create Project README
 
-### 4. Initialize Project Memory
-- Create the memory folder: `.github/memory/{project-name}/` in the workspace
-- Copy and customize the following templates:
-  - [Project State Template](../../arz-standards/references/project-state-template.md) → `project-state.md`
-  - [Decisions Log Template](../../arz-standards/references/decisions-log-template.md) → `decisions.log`
-  - [Progress Lock Template](../../arz-standards/references/progress-lock-template.json) → `progress.lock`
-- Commit memory files to the workspace repo
+Create `{project-name}/README.md` inside the project folder. This is the single entry point for anyone landing on the project — it must answer: what is this, what code identifies it, where are the repos, and where is the documentation.
+
+See [Project README Standard](../ceo-playbook.md#Project-README-Standard) for the mandatory structure.
+
+Rules:
+- Write the README at folder creation time, even before repos exist — leave repo links as `TBD` and fill them in when the CTO creates them on GitHub.
+- Update the Repos table each time a new repo is added to the project.
+- Fill in Google Drive URLs once the drives are created (step 4).
+
+---
+
+### 4. Create Google Drive Shared Drives
+
+**Step 4a — Create Shared Drives manually (drive.google.com)**
+
+Shared Drives cannot be created via API. Do this manually:
+1. Go to [drive.google.com](https://drive.google.com) → Shared Drives → New
+2. Create: `{project-name}-loc`, `{project-name}-dev`, `{project-name}-prd`
+3. For each drive, open it and copy its ID from the URL:
+   `https://drive.google.com/drive/folders/{driveId}`
+4. Provide the 3 drive IDs to the agent
+
+**Step 4b — Create department folders manually**
+
+Inside each Shared Drive, create the 6 mandatory folders:
+- `design/`, `finance/`, `growth/`, `legal/`, `strategy/`, `tech/`
+
+**Step 4c — Update README**
+
+Update `{project-name}/README.md` with the Google Drive URLs for all 3 drives.
+
+See [Required Local Tools](../../arz-standards/references/local-tools.md#google-drive--manual) for full reference.
 
 ### 5. Define the Mini Company Plan
 Deliver a plan covering all 6 departments:
@@ -63,9 +77,10 @@ Once the CTO has created the project repositories on GitHub, register each one a
 ```bash
 git submodule add https://github.com/Arzov/{repo-name}.git {project-name}/{repo-name}
 ```
-- Repeat for each repository in the project (e.g., `str-api`, `str-app`)
+- Repeat for each repository in the project (e.g., `stg-api`, `stg-app`)
 - This links `arz-workspace` to the exact commit of each child repo
 - Commit `.gitmodules` and the new submodule entries to the workspace repo
+- Update the Repos table in `{project-name}/README.md` with the GitHub links
 
 ### 8. Update VS Code Workspace File
 Add each new repo as a separate folder in `arzov.code-workspace`:
@@ -78,6 +93,5 @@ Add each new repo as a separate folder in `arzov.code-workspace`:
 ## Key Principles
 - **Integration**: Project repos are linked to `arz-workspace` as git submodules, enabling version-pinned cross-repo tracking
 - **Visibility**: All project repos appear as separate folders in the VS Code workspace for easy navigation
-- **Governance**: Memory files track project evolution and decisions in the workspace repo
 - **Delegation**: CEO creates the foundation; CTO executes technical setup
 - **Consistency**: Use the project code in all artifacts, drives, repos, and documents

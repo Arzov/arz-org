@@ -28,18 +28,26 @@ Rules:
 ---
 
 ### 4. Create Google Drive Shared Drives
-- Create `{project-name}-loc` drive in Google Drive
-- Create `{project-name}-dev` drive in Google Drive
-- Create `{project-name}-prd` drive in Google Drive
-- In each drive, create the 6 mandatory department folders:
-  - `design/`
-  - `finance/`
-  - `growth/`
-  - `legal/`
-  - `strategy/`
-  - `tech/`
-- Grant appropriate access permissions per department
-- Update the Google Drive URLs in `{project-name}/README.md`
+
+**Step 4a — Create Shared Drives manually (drive.google.com)**
+
+Shared Drives cannot be created via API. Do this manually:
+1. Go to [drive.google.com](https://drive.google.com) → Shared Drives → New
+2. Create: `{project-name}-loc`, `{project-name}-dev`, `{project-name}-prd`
+3. For each drive, open it and copy its ID from the URL:
+   `https://drive.google.com/drive/folders/{driveId}`
+4. Provide the 3 drive IDs to the agent
+
+**Step 4b — Create department folders manually**
+
+Inside each Shared Drive, create the 6 mandatory folders:
+- `design/`, `finance/`, `growth/`, `legal/`, `strategy/`, `tech/`
+
+**Step 4c — Update README**
+
+Update `{project-name}/README.md` with the Google Drive URLs for all 3 drives.
+
+See [Required Local Tools](../../arz-standards/references/local-tools.md#google-drive--manual) for full reference.
 
 ### 5. Define the Mini Company Plan
 Deliver a plan covering all 6 departments:

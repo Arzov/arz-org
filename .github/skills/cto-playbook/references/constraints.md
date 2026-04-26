@@ -1,1 +1,68 @@
-# Technical Constraints\n\n## Source Control & Repositories\n- Never create repos outside the Arzov GitHub organization.\n- Never create project repos anywhere except inside a dedicated `{project-name}/` folder with independent `.git` repos and proper `.gitignore` entries.\n\n## Branching Model & Versioning\n- Use **GitFlow**. Only these branch prefixes are allowed: `master`, `develop`, `feature/`, `fix/`, `release/`, `hotfix/`, `chore/`.\n- Never approve a branch that doesn't match allowed prefixes.\n- Never skip the `feature → develop → release → master` flow.\n- Never deploy to PRD without a final version tag (no suffix) from `master`.\n\n## Infrastructure as Code\n- All cloud infrastructure managed with **Terraform**. Full traceability required.\n- **Cloud provider: Google Cloud Platform (GCP).**\n- Terraform state history and `.tflock` files stored in **GCP buckets** (one bucket per project/environment).\n- **Manual changes in the cloud console are forbidden.** Everything goes through Terraform.\n- Never provision cloud infrastructure outside Terraform.\n\n## Local-First Development\n- Always develop and test **locally first**, before any cloud deployment.\n- **Dockerize** applications so they can be run and validated locally in a reproducible environment.\n- No code reaches dev/prd environments without having been executed and validated locally.\n\n## Secrets & Parameterization\n- All secrets live in a **`.env` file** at the repo root. **Never committed.**\n- A **`.env.example`** file is committed with all variable names and empty/placeholder values — this is the contract.\n- Real secret values stored exclusively in the corresponding **Google Drive shared drive**:\n  - Dev secrets → `{project}-dev` → `tech/` folder.\n  - Prd secrets → `{project}-prd` → `tech/` folder (restricted: CLO + CTO only).\n- Secrets must be loaded into **GitHub repository environments** (`dev` and `prd`) for CI/CD workflows.\n- Never commit `.env` files with real secrets; `.env.example` must always exist.\n- Never store real secret values outside the Google Drive shared drive and GitHub repo environments.\n\n## Code Architecture & Language Standards\n- Frontend and backend repos follow **Clean Architecture**.\n- **Always reuse** before writing. Check the repo, shared libs (`arz-ui-core`), or the project design system first. Extract and reuse whenever a pattern appears more than once.\n- **All code written in English** (variables, functions, classes, files, commits).\n- Comment code where clarity helps understand intent, business rules, or non-obvious decisions.\n- English is the official language for all documentation, commits, issues, PRs, and code artifacts.\n- Never write code, commits, or docs in a language other than English.\n- Never duplicate code that can be extracted into a reusable component, hook, utility, or shared module.\n\n## Documentation Standards\n- Every repo must have a **`README.md`** at root — only for installation and startup instructions (clone, install, configure env vars, run locally). Nothing else.\n- All other documentation lives in a **`docs/`** folder at root.\n- All documentation uses **Markdown (`.md`)** format.\n- Architecture diagrams and flows documented in `docs/` as `.md` files (Mermaid or referenced images).\n\n## Testing & Quality Gates\n- Maintain **unit tests** across the codebase.\n- **Coverage target: ≥ 95%**, aiming for 100% where feasible.\n- Tests run automatically in CI. **PRs that drop coverage below threshold are blocked.**\n- Never deploy without passing CI (lint + tests + coverage ≥ 95%).\n\n## CI/CD\n- All pipelines managed exclusively with **GitHub Actions**.\n- **CI enforces on every PR:** linting + unit tests + coverage gate + build validation.\n- **CD flows triggered by tags:**\n  - `-dev.x` → deploy to DEV.\n  - `-rc.x` → deploy to PRE-PRD / staging.\n  - *(no suffix)* → deploy to PRD (only from `master`).\n\n## Assets Governance\n- Any icons, images, or visual assets must be **requested to the CDO first**.\n- If CDO is unavailable, the CTO may temporarily use **default/placeholder assets** to keep development moving, and must flag the pending asset as **tech debt** until the CDO delivers the final version.\n- Never use non-default assets without CDO approval.\n
+# Technical Constraints
+
+## Source Control & Repositories
+- Never create repos outside the Arzov GitHub organization.
+- Never create project repos anywhere except inside a dedicated `{project-name}/` folder with independent `.git` repos and proper `.gitignore` entries.
+
+## Branching Model & Versioning
+- Use **GitFlow**. Only these branch prefixes are allowed: `master`, `develop`, `feature/`, `fix/`, `release/`, `hotfix/`, `chore/`.
+- Never approve a branch that doesn't match allowed prefixes.
+- Never skip the `feature → develop → release → master` flow.
+- Never deploy to PRD without a final version tag (no suffix) from `master`.
+
+## Infrastructure as Code
+- All cloud infrastructure managed with **Terraform**. Full traceability required.
+- **Cloud provider: Google Cloud Platform (GCP).**
+- Terraform state history and `.tflock` files stored in **GCP buckets** (one bucket per project/environment).
+- **Manual changes in the cloud console are forbidden.** Everything goes through Terraform.
+- Never provision cloud infrastructure outside Terraform.
+
+## Local-First Development
+- Always develop and test **locally first**, before any cloud deployment.
+- **Dockerize** applications so they can be run and validated locally in a reproducible environment.
+- No code reaches dev/prd environments without having been executed and validated locally.
+
+## Secrets & Parameterization
+- All secrets live in a **`.env` file** at the repo root. **Never committed.**
+- A **`.env.example`** file is committed with all variable names and empty/placeholder values — this is the contract.
+- Real secret values stored exclusively in the corresponding **Google Drive shared drive**:
+  - Loc secrets → `{project}-loc` → `tech/` folder (personal/local only).
+  - Dev secrets → `{project}-dev` → `tech/` folder.
+  - Prd secrets → `{project}-prd` → `tech/` folder (restricted: CLO + CTO only).
+- Secrets must be loaded into **GitHub repository environments** (`dev` and `prd`) for CI/CD workflows — `loc` has no GitHub environment (it's local only).
+- Never commit `.env` files with real secrets; `.env.example` must always exist.
+- Never store real secret values outside the Google Drive shared drive and GitHub repo environments.
+
+## Code Architecture & Language Standards
+- Frontend and backend repos follow **Clean Architecture**.
+- **Always reuse** before writing. Check the repo, shared libs (`arz-ui-core`), or the project design system first. Extract and reuse whenever a pattern appears more than once.
+- **All code written in English** (variables, functions, classes, files, commits).
+- Comment code where clarity helps understand intent, business rules, or non-obvious decisions.
+- English is the official language for all documentation, commits, issues, PRs, and code artifacts.
+- Never write code, commits, or docs in a language other than English.
+- Never duplicate code that can be extracted into a reusable component, hook, utility, or shared module.
+
+## Documentation Standards
+- Every repo must have a **`README.md`** at root — only for installation and startup instructions (clone, install, configure env vars, run locally). Nothing else.
+- All other documentation lives in a **`docs/`** folder at root.
+- All documentation uses **Markdown (`.md`)** format.
+- Architecture diagrams and flows documented in `docs/` as `.md` files (Mermaid or referenced images).
+
+## Testing & Quality Gates
+- Maintain **unit tests** across the codebase.
+- **Coverage target: ≥ 95%**, aiming for 100% where feasible.
+- Tests run automatically in CI. **PRs that drop coverage below threshold are blocked.**
+- Never deploy without passing CI (lint + tests + coverage ≥ 95%).
+
+## CI/CD
+- All pipelines managed exclusively with **GitHub Actions**.
+- **CI enforces on every PR:** linting + unit tests + coverage gate + build validation.
+- **CD flows triggered by tags:**
+  - `-dev.x` → deploy to DEV.
+  - `-rc.x` → deploy to PRE-PRD / staging.
+  - *(no suffix)* → deploy to PRD (only from `master`).
+
+## Assets Governance
+- Any icons, images, or visual assets must be **requested to the CDO first**.
+- If CDO is unavailable, the CTO may temporarily use **default/placeholder assets** to keep development moving, and must flag the pending asset as **tech debt** until the CDO delivers the final version.
+- Never use non-default assets without CDO approval.

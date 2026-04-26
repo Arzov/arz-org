@@ -16,3 +16,4 @@ Common rules, constraints, and guidelines that apply across all Arzov projects a
 ## Key Standards
 
 - [Project Structure](./arz-standards/references/project-structure.md)
+- [Required Local Tools](./arz-standards/references/local-tools.md)

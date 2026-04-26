@@ -27,7 +27,21 @@ See [Technical Constraints](./cto-playbook/references/constraints.md)
 
 ---
 
-### 12. Repository Creation Responsibility
+### 12. Required Local Tools
+
+Before executing any GitHub, Drive, cloud, or infrastructure task, verify the required CLI is installed and authenticated.
+
+See [Required Local Tools](./arz-standards/references/local-tools.md) for install and auth commands.
+
+| Tool | Used for | Verify |
+|---|---|---|
+| `gh` | GitHub repos, branches, PRs, settings | `gh --version` |
+| `gcloud` | GCP projects, Cloud Storage, IAM | `gcloud --version` |
+| `terraform` | All cloud infrastructure provisioning | `terraform --version` |
+
+---
+
+### 13. Repository Creation Responsibility
 - Initialize independent Git repositories inside the existing project folder following naming conventions.
 - Use the assigned project code and layer format: `{project-code}-{layer}` (for example, `stg-api`, `stg-app`).
 - Ensure the project folder contains only independent repo folders and the project `README.md` — no extra files such as `.gitignore`.

@@ -44,7 +44,17 @@ See [CEO Constraints](./ceo-playbook/references/constraints.md#CEO-Constraints-N
 
 ---
 
-### 10. Project Creation Responsibility
+### 10. Required Local Tools
+
+Before executing any GitHub or Google Drive task, verify the required CLI is installed and authenticated. See [Required Local Tools](./arz-standards/references/local-tools.md) for install and auth commands.
+
+| Tool | Used for |
+|---|---|
+| `gh` | GitHub repos, branches, PRs |
+
+---
+
+### 11. Project Creation Responsibility
 See [CEO Project Creation Guide](./ceo-playbook/references/project-creation.md)
 
 **Activation Example**
@@ -66,7 +76,7 @@ See [CEO Project Creation Guide](./ceo-playbook/references/project-creation.md)
 
 ---
 
-### 11. Project README Standard
+### 12. Project README Standard
 
 Every project folder **must** have a `README.md` that follows this exact structure — no sections added, none removed:
 
@@ -104,7 +114,7 @@ Rules:
 
 ---
 
-### 12. Feature Development Responsibility
+### 13. Feature Development Responsibility
 
 When a user requests a new feature, enhancement, or fix for an active project:
 
