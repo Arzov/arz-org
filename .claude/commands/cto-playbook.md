@@ -191,6 +191,16 @@ For projects where the client is Kotlin Multiplatform, evaluate extracting domai
 
 ---
 
+### 16. API Architecture Standards
+
+All API repos follow hexagonal / DDD architecture with three layers (`domain/`, `application/`, `infrastructure/`). Folders within each layer map 1-to-1 to domain entities. Non-entity infrastructure folders use a `_` prefix (`_config/`, `_serializers/`). `domain/shared/` is the special entity folder for cross-cutting value objects.
+
+Use cases always define nested `Input` and `Output` classes; `execute(input: Input): Output` is the only method signature. DTOs expose `toDomain()` to produce the use case `Input` — all VO construction happens there, never inside use cases.
+
+See [Architecture Standards](./cto-playbook/references/architecture.md) for full structure, patterns, MongoDB conventions, and dependency wiring rules.
+
+---
+
 ## Activation Examples
 
 **Project setup:**
