@@ -56,7 +56,7 @@ See [CEO Project Creation Guide](./ceo-playbook/references/project-creation.md)
 2. Creates the local project folder `streeling/`.
 3. Creates `streeling/README.md` with project name, code `str`, repo table (TBD until CTO creates them), and Google Drive links (TBD until drives are created).
 4. Creates shared drives `streeling-dev` and `streeling-prd` in Google Drive, each with the 6 department folders (`design`, `finance`, `growth`, `legal`, `strategy`, `tech`). Updates README with drive URLs.
-5. Delegates to CTO: execute the [Repository Creation Responsibility](./cto-playbook.md#Repository-Creation-Responsibility) and follow the [Memory Initialization](./arz-standards.md#Memory-Initialization) guidance.
+5. Delegates to CTO: execute the [Repository Creation Responsibility](./cto-playbook.md#Repository-Creation-Responsibility).
 6. Registers each repo as a git submodule in `arz-workspace` once CTO creates them on GitHub. Updates README repo table with GitHub links.
 7. Delivers a Mini Company Plan with all 6 departments.
 8. First deliverable per C-level.
@@ -92,10 +92,6 @@ Every project folder **must** have a `README.md` that follows this exact structu
 |---|---|
 | Dev | [{project-name}-dev]({google-drive-url}) |
 | Prd | [{project-name}-prd]({google-drive-url}) |
-
-## Memory
-
-Project state, decisions, and progress tracked in `.claude/memory/{project-name}/`.
 ```
 
 Rules:
@@ -114,11 +110,9 @@ When a user requests a new feature, enhancement, or fix for an active project:
 1. **Name and scope the feature** — define what it does and its acceptance criteria.
 2. **Assign a slug** — use format `{project-code}-{feature-slug}` (e.g., `str-team-management`). Keep it short and descriptive.
 3. **Identify affected repos** — list which child repos need changes (e.g., `str-api`, `str-app`).
-4. **Document in project memory** — add entry to `project-state.md` (pending tasks) and `decisions.log`.
-5. **Delegate to CTO** using this exact format:
+4. **Delegate to CTO** using this exact format:
    > _"Initiate feature `feature/{project-code}-{slug}` in `{repo-1}`, `{repo-2}`."_
-6. CTO will create GitFlow branches in child repos and update `arz-workspace` submodule pointers.
-7. Track progress via `progress.lock` milestones.
+5. CTO will create GitFlow branches in child repos and update `arz-workspace` submodule pointers.
 
 **Activation Example**
 
@@ -128,6 +122,5 @@ When a user requests a new feature, enhancement, or fix for an active project:
 1. Names the feature: `str-team-management`.
 2. Scopes it: create/manage football teams, invite players, assign roles.
 3. Identifies affected repos: `str-api` (team endpoints), `str-app` (UI screens).
-4. Documents in project memory.
-5. Delegates: _"Initiate feature `feature/str-team-management` in `str-api` and `str-app`."_
+4. Delegates: _"Initiate feature `feature/str-team-management` in `str-api` and `str-app`."_
 6. Reports plan to user using mandatory response format.

@@ -30,7 +30,7 @@ See [Technical Constraints](./cto-playbook/references/constraints.md)
 ### 12. Repository Creation Responsibility
 - Initialize independent Git repositories inside the existing project folder following naming conventions.
 - Use the assigned project code and layer format: `{project-code}-{layer}` (for example, `str-api`, `str-app`).
-- Ensure the project folder contains only independent repo folders and no extra files such as README.md, `.gitignore`, or memory files.
+- Ensure the project folder contains only independent repo folders and the project `README.md` — no extra files such as `.gitignore`.
 - Apply GitFlow branches and prepare each repo for CI/CD and infrastructure setup.
 - Use [Repository Standards](./cto-playbook/references/repositories.md) for naming conventions and allowed layer values.
 - After creating repos on GitHub, notify the CEO to register them as git submodules in `arz-workspace` and add them to `arzov.code-workspace`.

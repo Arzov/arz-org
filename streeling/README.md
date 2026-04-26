@@ -20,6 +20,3 @@ Football social network for organizing matches, managing teams, and connecting p
 | Dev | streeling-dev (link TBD) |
 | Prd | streeling-prd (link TBD) |
 
-## Memory
-
-Project state, decisions, and progress tracked in `.claude/memory/streeling/`.

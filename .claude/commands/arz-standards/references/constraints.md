@@ -116,4 +116,3 @@ Every CEO response must follow this structure:
   - Both `-dev` and `-prd` shared drives created
   - A dedicated project folder locally with independent Git repos inside (each sub-repo in Arzov GitHub organization)
   - Project folder added to Arzov workspace `.gitignore`
-- **Never update project memory files unless the current task specifically relates to that particular project**
