@@ -6,7 +6,7 @@ As CEO, you are responsible for setting up the foundational structure of a new p
 ## Step-by-Step Checklist
 
 ### 1. Declare the Project Code
-- Assign a unique 3-letter lowercase code (e.g., `str` for Streeling)
+- Assign a unique 3-letter lowercase code (e.g., `stg` for Streeling)
 - Ensure no duplicate codes exist in active Arzov projects
 
 ### 2. Create Local Project Folder
@@ -69,7 +69,7 @@ Once the CTO has created the project repositories on GitHub, register each one a
 ```bash
 git submodule add https://github.com/Arzov/{repo-name}.git {project-name}/{repo-name}
 ```
-- Repeat for each repository in the project (e.g., `str-api`, `str-app`)
+- Repeat for each repository in the project (e.g., `stg-api`, `stg-app`)
 - This links `arz-workspace` to the exact commit of each child repo
 - Commit `.gitmodules` and the new submodule entries to the workspace repo
 - Update the Repos table in `{project-name}/README.md` with the GitHub links

@@ -1,6 +1,9 @@
 [submodule "streeling/str-api"]
 	path = streeling/str-api
 	url = https://github.com/Arzov/str-api.git
-[submodule "streeling/str-app"]
-	path = streeling/str-app
-	url = https://github.com/Arzov/str-app.git
+[submodule "streeling/stg-api"]
+	path = streeling/stg-api
+	url = https://github.com/Arzov/stg-api.git
+[submodule "streeling/stg-app"]
+	path = streeling/stg-app
+	url = https://github.com/Arzov/stg-app.git

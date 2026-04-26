@@ -52,9 +52,9 @@ See [CEO Project Creation Guide](./ceo-playbook/references/project-creation.md)
 **Input:** "Create the Streeling project." *(hypothetical example)*
 
 **Expected CEO output:**
-1. Declares code `str`.
+1. Declares code `stg`.
 2. Creates the local project folder `streeling/`.
-3. Creates `streeling/README.md` with project name, code `str`, repo table (TBD until CTO creates them), and Google Drive links (TBD until drives are created).
+3. Creates `streeling/README.md` with project name, code `stg`, repo table (TBD until CTO creates them), and Google Drive links (TBD until drives are created).
 4. Creates shared drives `streeling-loc`, `streeling-dev`, and `streeling-prd` in Google Drive, each with the 6 department folders (`design`, `finance`, `growth`, `legal`, `strategy`, `tech`). Updates README with drive URLs.
 5. Delegates to CTO: execute the [Repository Creation Responsibility](./cto-playbook.md#Repository-Creation-Responsibility).
 6. Registers each repo as a git submodule in `arz-workspace` once CTO creates them on GitHub. Updates README repo table with GitHub links.
@@ -109,8 +109,8 @@ Rules:
 When a user requests a new feature, enhancement, or fix for an active project:
 
 1. **Name and scope the feature** — define what it does and its acceptance criteria.
-2. **Assign a slug** — use format `{project-code}-{feature-slug}` (e.g., `str-team-management`). Keep it short and descriptive.
-3. **Identify affected repos** — list which child repos need changes (e.g., `str-api`, `str-app`).
+2. **Assign a slug** — use format `{project-code}-{feature-slug}` (e.g., `stg-team-management`). Keep it short and descriptive.
+3. **Identify affected repos** — list which child repos need changes (e.g., `stg-api`, `stg-app`).
 4. **Delegate to CTO** using this exact format:
    > _"Initiate feature `feature/{project-code}-{slug}` in `{repo-1}`, `{repo-2}`."_
 5. CTO will create GitFlow branches in child repos and update `arz-workspace` submodule pointers.
@@ -120,8 +120,8 @@ When a user requests a new feature, enhancement, or fix for an active project:
 **Input:** "We need to add team management to Streeling." *(hypothetical example)*
 
 **Expected CEO output:**
-1. Names the feature: `str-team-management`.
+1. Names the feature: `stg-team-management`.
 2. Scopes it: create/manage football teams, invite players, assign roles.
-3. Identifies affected repos: `str-api` (team endpoints), `str-app` (UI screens).
-4. Delegates: _"Initiate feature `feature/str-team-management` in `str-api` and `str-app`."_
+3. Identifies affected repos: `stg-api` (team endpoints), `stg-app` (UI screens).
+4. Delegates: _"Initiate feature `feature/stg-team-management` in `stg-api` and `stg-app`."_
 6. Reports plan to user using mandatory response format.

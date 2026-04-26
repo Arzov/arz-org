@@ -4,14 +4,14 @@ Football social network for organizing matches, managing teams, and connecting p
 
 ## Code
 
-`str` — used as prefix for all repos, artifacts, and documents related to this project.
+`stg` — used as prefix for all repos, artifacts, and documents related to this project.
 
 ## Repos
 
 | Repo | Layer | Description |
 |---|---|---|
-| [str-api](https://github.com/Arzov/str-api) | Backend API | Ktor REST API — auth, users, teams, matches |
-| [str-app](https://github.com/Arzov/str-app) | Mobile app | Kotlin Multiplatform app (Android + iOS) |
+| [stg-api](https://github.com/Arzov/stg-api) | Backend API | Ktor REST API — auth, users, teams, matches |
+| [stg-app](https://github.com/Arzov/stg-app) | Mobile app | Kotlin Multiplatform app (Android + iOS) |
 
 ## Google Drive
 

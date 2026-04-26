@@ -29,7 +29,7 @@ See [Technical Constraints](./cto-playbook/references/constraints.md)
 
 ### 12. Repository Creation Responsibility
 - Initialize independent Git repositories inside the existing project folder following naming conventions.
-- Use the assigned project code and layer format: `{project-code}-{layer}` (for example, `str-api`, `str-app`).
+- Use the assigned project code and layer format: `{project-code}-{layer}` (for example, `stg-api`, `stg-app`).
 - Ensure the project folder contains only independent repo folders and the project `README.md` — no extra files such as `.gitignore`.
 - Apply GitFlow branches and prepare each repo for CI/CD and infrastructure setup.
 - Use [Repository Standards](./cto-playbook/references/repositories.md) for naming conventions and allowed layer values.
@@ -116,11 +116,11 @@ Business rules defined in the API must be reflected in every client or repo that
 The **API is always the source of truth** for business rules. The client mirrors them for UX only — server-side validation is never delegated to the client.
 
 ```
-str-api  →  defines the rule (e.g. password ≥ 6 chars, email regex)
-str-app  →  mirrors the same rule for immediate feedback in the UI
+stg-api  →  defines the rule (e.g. password ≥ 6 chars, email regex)
+stg-app  →  mirrors the same rule for immediate feedback in the UI
 ```
 
-If a rule changes in `str-api`, all client repos must be updated in the same feature branch.
+If a rule changes in `stg-api`, all client repos must be updated in the same feature branch.
 
 #### docs/domain.md — required when first domain concept is introduced
 
@@ -146,10 +146,10 @@ Each repo that owns or mirrors domain concepts must have `docs/domain.md`. Creat
 | field | type | constraint |
 ```
 
-**Example (`str-api/docs/domain.md`):**
+**Example (`stg-api/docs/domain.md`):**
 
 ```markdown
-# Domain — str-api
+# Domain — stg-api
 
 ## Value Objects
 
@@ -180,7 +180,7 @@ Each repo that owns or mirrors domain concepts must have `docs/domain.md`. Creat
 
 When a feature introduces or modifies a domain concept:
 
-1. Define or update the rule in `str-api/docs/domain.md`.
+1. Define or update the rule in `stg-api/docs/domain.md`.
 2. Mirror validation logic in each affected client repo.
 3. Update or create `{client-repo}/docs/domain.md` with the same rules.
 4. Both repos are committed in the **same feature branch** — domain changes never land in only one repo.
@@ -208,7 +208,7 @@ See [Architecture Standards](./cto-playbook/references/architecture.md) for full
 **Input:** "Set up the technical foundation for the Streeling project." *(hypothetical example)*
 
 **Expected CTO output:**
-1. Confirms project code `str`.
+1. Confirms project code `stg`.
 2. Executes [Repository Creation Responsibility](#Repository-Creation-Responsibility).
 3. Initializes GitFlow branching for all repositories.
 4. Configures CI/CD pipelines with required quality gates.
@@ -220,9 +220,9 @@ See [Architecture Standards](./cto-playbook/references/architecture.md) for full
 
 **Feature development:**
 
-**Input:** "Initiate feature `str-team-management` in `str-api` and `str-app`." *(hypothetical example)*
+**Input:** "Initiate feature `stg-team-management` in `stg-api` and `stg-app`." *(hypothetical example)*
 
 **Expected CTO output:**
-1. Creates `feature/str-team-management` in `str-api` and `str-app`.
+1. Creates `feature/stg-team-management` in `stg-api` and `stg-app`.
 2. Creates matching branch in `arz-workspace` with updated submodule pointers.
 3. Reports branch URLs and workspace state to CEO.
