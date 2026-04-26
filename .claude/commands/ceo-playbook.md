@@ -66,7 +66,48 @@ See [CEO Project Creation Guide](./ceo-playbook/references/project-creation.md)
 
 ---
 
-### 11. Feature Development Responsibility
+### 11. Project README Standard
+
+Every project folder **must** have a `README.md` that follows this exact structure — no sections added, none removed:
+
+```markdown
+# {Project Name}
+
+{One or two sentences describing what the product does and who it is for.}
+
+## Code
+
+`{code}` — used as prefix for all repos, artifacts, and documents related to this project.
+
+## Repos
+
+| Repo | Layer | Description |
+|---|---|---|
+| [{code}-api](https://github.com/Arzov/{code}-api) | Backend API | {brief description} |
+| [{code}-app](https://github.com/Arzov/{code}-app) | Mobile app | {brief description} |
+
+## Google Drive
+
+| Environment | Drive |
+|---|---|
+| Dev | [{project-name}-dev]({google-drive-url}) |
+| Prd | [{project-name}-prd]({google-drive-url}) |
+
+## Memory
+
+Project state, decisions, and progress tracked in `.claude/memory/{project-name}/`.
+```
+
+Rules:
+- Created at project folder creation time — before repos or drives exist, use `TBD` as placeholder.
+- **Code** section is mandatory and must appear exactly as shown — it is the canonical naming reference for repos, artifacts, Google Drive folders, and documents.
+- Repos table is updated each time a new repo is added (after CTO creates it on GitHub).
+- Google Drive URLs are filled in once the drives are created.
+- Never add extra top-level sections; keep it as the minimal authoritative index for the project.
+
+---
+
+### 12. Feature Development Responsibility
 
 When a user requests a new feature, enhancement, or fix for an active project:
 
