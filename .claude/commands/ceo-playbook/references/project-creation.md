@@ -15,7 +15,49 @@ As CEO, you are responsible for setting up the foundational structure of a new p
 - This folder will contain the project's git submodules (created by CTO)
 - Verify the folder is created before delegating to CTO
 
-### 3. Create Google Drive Shared Drives
+### 3. Create Project README
+
+Create `{project-name}/README.md` inside the project folder. This is the single entry point for anyone landing on the project — it must answer: what is this, what code identifies it, where are the repos, and where is the documentation.
+
+**Mandatory structure:**
+
+```markdown
+# {Project Name}
+
+{One or two sentences describing what the product does and who it is for.}
+
+## Code
+
+`{code}` — used as prefix for all repos, artifacts, and documents related to this project.
+
+## Repos
+
+| Repo | Layer | Description |
+|---|---|---|
+| [{code}-api](https://github.com/Arzov/{code}-api) | Backend API | {brief description} |
+| [{code}-app](https://github.com/Arzov/{code}-app) | Mobile app | {brief description} |
+
+## Google Drive
+
+| Environment | Drive |
+|---|---|
+| Dev | [{project-name}-dev]({google-drive-url}) |
+| Prd | [{project-name}-prd]({google-drive-url}) |
+
+## Memory
+
+Project state, decisions, and progress tracked in `.claude/memory/{project-name}/`.
+```
+
+Rules:
+- Write the README at folder creation time, even before repos exist — leave repo links as `TBD` and fill them in when the CTO creates them on GitHub.
+- Update the Repos table each time a new repo is added to the project.
+- Fill in Google Drive URLs once the drives are created (step 4).
+- The **Code** section is mandatory — it is the canonical reference for the project's naming convention.
+
+---
+
+### 4. Create Google Drive Shared Drives
 - Create `{project-name}-dev` drive in Google Drive
 - Create `{project-name}-prd` drive in Google Drive
 - In each drive, create the 6 mandatory department folders:
@@ -26,8 +68,9 @@ As CEO, you are responsible for setting up the foundational structure of a new p
   - `strategy/`
   - `tech/`
 - Grant appropriate access permissions per department
+- Update the Google Drive URLs in `{project-name}/README.md`
 
-### 4. Initialize Project Memory
+### 5. Initialize Project Memory
 - Create the memory folder: `.claude/memory/{project-name}/` in the workspace
 - Copy and customize the following templates:
   - [Project State Template](../../arz-standards/references/project-state-template.md) → `project-state.md`
@@ -35,7 +78,7 @@ As CEO, you are responsible for setting up the foundational structure of a new p
   - [Progress Lock Template](../../arz-standards/references/progress-lock-template.json) → `progress.lock`
 - Commit memory files to the workspace repo
 
-### 5. Define the Mini Company Plan
+### 6. Define the Mini Company Plan
 Deliver a plan covering all 6 departments:
 - **Design (CDO)**: Initial design direction, brand guidelines, design system approach
 - **Finance (CFO)**: Budget allocation, cost projections, financial milestones
@@ -49,7 +92,7 @@ For each department:
 - Set success metrics
 - Identify dependencies and risks
 
-### 6. Delegate Repository Creation to CTO
+### 7. Delegate Repository Creation to CTO
 - Hand off the project folder to the CTO
 - Provide the project code and Mini Company Plan
 - CTO will:
@@ -58,7 +101,7 @@ For each department:
   - Set up GitFlow branching and CI/CD
   - Configure infrastructure and coding standards
 
-### 7. Register Project Repos as Git Submodules
+### 8. Register Project Repos as Git Submodules
 Once the CTO has created the project repositories on GitHub, register each one as a git submodule in the workspace:
 ```bash
 git submodule add https://github.com/Arzov/{repo-name}.git {project-name}/{repo-name}
@@ -67,7 +110,7 @@ git submodule add https://github.com/Arzov/{repo-name}.git {project-name}/{repo-
 - This links `arz-workspace` to the exact commit of each child repo
 - Commit `.gitmodules` and the new submodule entries to the workspace repo
 
-### 8. Update VS Code Workspace File
+### 9. Update VS Code Workspace File
 Add each new repo as a separate folder in `arzov.code-workspace`:
 ```json
 { "name": "{repo-name}", "path": "{project-name}/{repo-name}" }
