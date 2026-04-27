@@ -2,6 +2,8 @@
 
 ## Hexagonal / DDD Architecture (API repos)
 
+> See [App Architecture](#hexagonal--ddd-architecture-app-repos) for the KMP Compose Multiplatform equivalent.
+
 All API repos follow a strict three-layer structure. Each layer has one job and only depends inward.
 
 ```
@@ -173,3 +175,131 @@ fun Application.configureRouting() {
 ```
 
 Adopt a DI framework (e.g. Koin) only when the number of use cases or cross-cutting concerns makes manual wiring unmanageable.
+
+---
+
+## Hexagonal / DDD Architecture (App repos)
+
+> See [API Architecture](#hexagonal--ddd-architecture-api-repos) for the Ktor server equivalent.
+
+App repos (Kotlin Multiplatform + Compose Multiplatform) follow the same three-layer hexagonal structure as the API. The layers have the same responsibilities and dependency rules — only the infrastructure adapters change.
+
+```
+domain/
+application/
+infrastructure/
+```
+
+### Layer rules (same as API)
+
+| Layer | Responsibility | May depend on |
+|---|---|---|
+| `domain/` | VOs (validators), port interfaces | nothing outside domain |
+| `application/` | Use cases, exceptions | domain only |
+| `infrastructure/` | Adapters (remote API, Compose UI, config) | application + domain |
+
+### Folder organization
+
+```
+commonMain/kotlin/com/arzov/{project}/
+├── App.kt              ← KMP entry point + navigation wiring (equivalent to Application.kt)
+├── Platform.kt         ← expect/actual platform declarations
+├── domain/
+│   ├── shared/
+│   │   └── vo/         ← cross-cutting validators (NameValidator, NickValidator…)
+│   └── user/
+│       ├── UserRepository.kt   ← port interface (mirrors API)
+│       └── vo/         ← entity validators (EmailValidator, PasswordValidator…)
+├── application/
+│   └── user/
+│       ├── LoginUserUseCase.kt
+│       ├── RegisterUserUseCase.kt
+│       └── UserExceptions.kt
+└── infrastructure/
+    ├── _config/
+    │   └── HttpClientConfig.kt ← shared Ktor HttpClient (platform engines via expect/actual)
+    └── user/
+        ├── remote/             ← remote API adapter (mirrors API's mongo/)
+        │   ├── UserRemoteRepository.kt  ← implements UserRepository port
+        │   └── dto/
+        │       └── AuthDtos.kt ← request/response DTOs + toDomain()
+        └── ui/                 ← Compose screens (mirrors API's web/)
+            ├── LoginScreen.kt
+            ├── RegisterScreen.kt
+            └── HomeScreen.kt
+```
+
+### API → App adapter mapping
+
+| API infrastructure | App infrastructure | Role |
+|---|---|---|
+| `infrastructure/user/mongo/` | `infrastructure/user/remote/` | data adapter (DB vs. remote API) |
+| `infrastructure/user/web/` | `infrastructure/user/ui/` | entry point (HTTP routes vs. Compose screens) |
+| `infrastructure/_config/` | `infrastructure/_config/` | framework wiring |
+| `infrastructure/_serializers/` | _(not needed — Ktor client handles)_ | — |
+
+### Key differences from API
+
+- **Domain VOs are validators, not sealed types.** The API enforces rules server-side; the app mirrors them for immediate UI feedback only. Server validation is always authoritative.
+- **Screens are the entry point.** `ui/` screens are equivalent to `web/` routes — they receive raw user input, construct use case `Input` using VO factory methods, catch domain exceptions, and render UI state.
+- **No repository impl in domain.** `UserRepository` in the app domain is a port interface only; the impl lives in `infrastructure/user/remote/UserRemoteRepository.kt`.
+- **`App.kt` stays at root.** It is the KMP entry point and navigation wiring — equivalent to `Application.kt` in the API. It should be kept lean.
+
+### Use case pattern (identical to API)
+
+App use cases follow the same `Input`/`Output` nested class pattern and the same `execute(input: Input): Output` signature:
+
+```kotlin
+class LoginUserUseCase(private val users: UserRepository) {
+
+    data class Input(val email: Email, val password: String)
+    data class Output(val token: String)
+
+    suspend fun execute(input: Input): Output {
+        return Output(token = users.login(input.email, input.password))
+    }
+}
+```
+
+### DTO → Domain mapping (remote layer)
+
+Response DTOs in `infrastructure/user/remote/dto/` expose `toDomain()` to convert API responses into domain entities. Request DTOs are built from use case `Input` by the remote repository:
+
+```kotlin
+@Serializable
+data class AuthResponse(val token: String) {
+    fun toDomain(): LoginUserUseCase.Output = LoginUserUseCase.Output(token = token)
+}
+```
+
+### Screen → Use case flow (entry point)
+
+Screens construct use case `Input` directly from raw form state, catching domain exceptions to drive UI error state:
+
+```kotlin
+// Inside LoginScreen composable — equivalent to AuthRoutes.kt in the API
+val output = loginUseCase.execute(
+    LoginUserUseCase.Input(
+        email = Email.from(emailState),       // VO construction here, same as toDomain() in API
+        password = passwordState,
+    )
+)
+```
+
+### Dependency wiring (manual, in App.kt)
+
+Wire dependencies manually in `App.kt`, following the same inward dependency order as the API:
+
+```kotlin
+@Composable
+fun App() {
+    val httpClient = buildHttpClient()                      // _config
+    val userRepo = UserRemoteRepository(httpClient)        // infrastructure adapter
+    val loginUseCase = LoginUserUseCase(userRepo)          // application use case
+    val registerUseCase = RegisterUserUseCase(userRepo)
+
+    // navigation + screen composition
+}
+```
+
+Adopt Koin only when manual wiring becomes unmanageable across multiple entities.
