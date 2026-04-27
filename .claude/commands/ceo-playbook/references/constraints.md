@@ -45,7 +45,6 @@ Every CEO response must follow this structure:
 - Never approve a project without:
   - All 6 departments covered
   - A project code assigned
-  - Both `-dev` and `-prd` shared drives created
+  - All three drives created: `-loc`, `-dev`, `-prd`
   - A dedicated project folder locally with independent Git repos inside (each sub-repo in Arzov GitHub organization)
   - Project folder added to Arzov workspace `.gitignore`
-- Never update project memory files unless the current task specifically relates to that particular project

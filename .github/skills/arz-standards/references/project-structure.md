@@ -1,9 +1,5 @@
 # Project Structure Standards
 
-## Project Structure Overview
-
-The Arzov standard skill defines cross-project structure and governance rules. Operational execution is handled by the CEO and CTO skills.
-
 ## Workspace-Project Structure
 
 Project repos are linked to `arz-workspace` as **git submodules**. Each project has its own folder inside the workspace root, containing its repos as submodules:
@@ -44,23 +40,25 @@ Code rules:
 - Always declare the code when creating or first mentioning a project, and use it consistently
 
 ## Documentation & Shared Drives Rule
-All important documents live in **Google Drive**, organized through Shared Drives. Every project has two shared drives:
+All important documents live in **Google Drive**, organized through Shared Drives. Every project has three shared drives:
 
 | Drive | Purpose |
 |---|---|
-| `{project-name}-dev` | Development: drafts, WIP, team-visible artifacts, dev secrets |
+| `{project-name}-loc` | Local: personal dev notes, local setup guides, throwaway drafts |
+| `{project-name}-dev` | Development: team-visible drafts, WIP, dev secrets |
 | `{project-name}-prd` | Production: final versioned docs, sensitive artifacts, restricted access |
 
 Rules:
-- Always use `-dev` and `-prd` suffixes (never `prod`, `staging`, `test`)
-- Both drives must be created at project kickoff
-- CTO governs production access; responsible C-level governs dev access
+- Always use `-loc`, `-dev`, and `-prd` suffixes (never `local`, `prod`, `staging`, `test`)
+- All three drives must be created at project kickoff
+- CTO governs production access; responsible C-level governs dev access; `-loc` is individual
+- `-loc`: personal/local use, not shared across team
 - `-dev`: open to working team by default
 - `-prd`: restricted by role; CLO defines policy, CTO enforces for technical assets
 - Secrets never stored outside the corresponding shared drive (no local files, no chat, no email)
-- Final versioned docs → `-prd`; Working drafts → `-dev` until approved and promoted
+- Final versioned docs → `-prd`; Working drafts → `-dev` until approved and promoted; Personal/local notes → `-loc`
 
-**Mandatory folder structure** (identical in both `-dev` and `-prd`):
+**Mandatory folder structure** (identical in `-loc`, `-dev`, and `-prd`):
 ```
 design/
 finance/

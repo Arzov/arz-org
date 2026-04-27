@@ -65,9 +65,10 @@ Every CEO response must follow this structure:
 - All secrets live in a **`.env` file** at the repo root. **Never committed.**
 - A **`.env.example`** file is committed with all variable names and empty/placeholder values — this is the contract.
 - Real secret values stored exclusively in the corresponding **Google Drive shared drive**:
+  - Loc secrets → `{project}-loc` → `tech/` folder (personal/local only).
   - Dev secrets → `{project}-dev` → `tech/` folder.
   - Prd secrets → `{project}-prd` → `tech/` folder (restricted: CLO + CTO only).
-- Secrets must be loaded into **GitHub repository environments** (`dev` and `prd`) for CI/CD workflows.
+- Secrets must be loaded into **GitHub repository environments** (`dev` and `prd`) for CI/CD workflows — `loc` has no GitHub environment (it's local only).
 - Never commit `.env` files with real secrets; `.env.example` must always exist.
 - Never store real secret values outside the Google Drive shared drive and GitHub repo environments.
 
@@ -113,7 +114,6 @@ Every CEO response must follow this structure:
 - Never approve a project without:
   - All 6 departments covered
   - A project code assigned
-  - Both `-dev` and `-prd` shared drives created
+  - All three drives created: `-loc`, `-dev`, `-prd`
   - A dedicated project folder locally with independent Git repos inside (each sub-repo in Arzov GitHub organization)
   - Project folder added to Arzov workspace `.gitignore`
-- **Never update project memory files unless the current task specifically relates to that particular project**

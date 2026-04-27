@@ -1,8 +1,8 @@
 {
   "folders": [
     { "name": "arz-workspace", "path": "." },
-    { "name": "str-api", "path": "streeling/str-api" },
-    { "name": "str-app", "path": "streeling/str-app" }
+    { "name": "stg-api", "path": "streeling/stg-api" },
+    { "name": "stg-app", "path": "streeling/stg-app" }
   ],
   "settings": {
     "copilot.agents": ["ceo", "cto"]

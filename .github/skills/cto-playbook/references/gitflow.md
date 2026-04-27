@@ -14,10 +14,10 @@ All project repos follow GitFlow. Every branch has a single owner and purpose.
 
 Branch naming examples:
 ```
-feature/str-team-management
-feature/str-match-scheduler
+feature/stg-team-management
+feature/stg-match-scheduler
 release/1.2.0
-hotfix/str-login-crash
+hotfix/stg-login-crash
 ```
 
 ---

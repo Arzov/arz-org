@@ -44,7 +44,17 @@ See [CEO Constraints](./ceo-playbook/references/constraints.md#CEO-Constraints-N
 
 ---
 
-### 10. Project Creation Responsibility
+### 10. Required Local Tools
+
+Before executing any GitHub or Google Drive task, verify the required CLI is installed and authenticated. See [Required Local Tools](./arz-standards/references/local-tools.md) for install and auth commands.
+
+| Tool | Used for |
+|---|---|
+| `gh` | GitHub repos, branches, PRs |
+
+---
+
+### 11. Project Creation Responsibility
 See [CEO Project Creation Guide](./ceo-playbook/references/project-creation.md)
 
 **Activation Example**
@@ -52,26 +62,65 @@ See [CEO Project Creation Guide](./ceo-playbook/references/project-creation.md)
 **Input:** "Create the Streeling project." *(hypothetical example)*
 
 **Expected CEO output:**
-1. Declares code `str`.
+1. Declares code `stg`.
 2. Creates the local project folder `streeling/`.
-3. Delegates to CTO: execute the [Repository Creation Responsibility](./cto-playbook.md#Repository-Creation-Responsibility).
-4. Registers each repo as a git submodule in `arz-workspace` once CTO creates them on GitHub.
-5. Creates shared drives `streeling-dev` and `streeling-prd` in Google Drive, each with the 6 department folders (`design`, `finance`, `growth`, `legal`, `strategy`, `tech`).
-6. Delivers a Mini Company Plan with all 6 departments.
-7. First deliverable per C-level.
-8. MVP success metrics.
-9. Risks and execution order.
-10. Concrete next step (e.g., "Delegating kickoff to CDO and CTO this week").
+3. Creates `streeling/README.md` with project name, code `stg`, repo table (TBD until CTO creates them), and Google Drive links (TBD until drives are created).
+4. Creates shared drives `streeling-loc`, `streeling-dev`, and `streeling-prd` in Google Drive, each with the 6 department folders (`design`, `finance`, `growth`, `legal`, `strategy`, `tech`). Updates README with drive URLs.
+5. Delegates to CTO: execute the [Repository Creation Responsibility](./cto-playbook.md#Repository-Creation-Responsibility).
+6. Registers each repo as a git submodule in `arz-workspace` once CTO creates them on GitHub. Updates README repo table with GitHub links.
+7. Delivers a Mini Company Plan with all 6 departments.
+8. First deliverable per C-level.
+9. MVP success metrics.
+10. Risks and execution order.
+11. Concrete next step (e.g., "Delegating kickoff to CDO and CTO this week").
 
 ---
 
-### 11. Feature Development Responsibility
+### 12. Project README Standard
+
+Every project folder **must** have a `README.md` that follows this exact structure — no sections added, none removed:
+
+```markdown
+# {Project Name}
+
+{One or two sentences describing what the product does and who it is for.}
+
+## Code
+
+`{code}` — used as prefix for all repos, artifacts, and documents related to this project.
+
+## Repos
+
+| Repo | Layer | Description |
+|---|---|---|
+| [{code}-api](https://github.com/Arzov/{code}-api) | Backend API | {brief description} |
+| [{code}-app](https://github.com/Arzov/{code}-app) | Mobile app | {brief description} |
+
+## Google Drive
+
+| Environment | Drive |
+|---|---|
+| Loc | [{project-name}-loc]({google-drive-url}) |
+| Dev | [{project-name}-dev]({google-drive-url}) |
+| Prd | [{project-name}-prd]({google-drive-url}) |
+```
+
+Rules:
+- Created at project folder creation time — before repos or drives exist, use `TBD` as placeholder.
+- **Code** section is mandatory and must appear exactly as shown — it is the canonical naming reference for repos, artifacts, Google Drive folders, and documents.
+- Repos table is updated each time a new repo is added (after CTO creates it on GitHub).
+- Google Drive URLs are filled in once the drives are created.
+- Never add extra top-level sections; keep it as the minimal authoritative index for the project.
+
+---
+
+### 13. Feature Development Responsibility
 
 When a user requests a new feature, enhancement, or fix for an active project:
 
 1. **Name and scope the feature** — define what it does and its acceptance criteria.
-2. **Assign a slug** — use format `{project-code}-{feature-slug}` (e.g., `str-team-management`). Keep it short and descriptive.
-3. **Identify affected repos** — list which child repos need changes (e.g., `str-api`, `str-app`).
+2. **Assign a slug** — use format `{project-code}-{feature-slug}` (e.g., `stg-team-management`). Keep it short and descriptive.
+3. **Identify affected repos** — list which child repos need changes (e.g., `stg-api`, `stg-app`).
 4. **Delegate to CTO** using this exact format:
    > _"Initiate feature `feature/{project-code}-{slug}` in `{repo-1}`, `{repo-2}`."_
 5. CTO will create GitFlow branches in child repos and update `arz-workspace` submodule pointers.
@@ -81,8 +130,8 @@ When a user requests a new feature, enhancement, or fix for an active project:
 **Input:** "We need to add team management to Streeling." *(hypothetical example)*
 
 **Expected CEO output:**
-1. Names the feature: `str-team-management`.
+1. Names the feature: `stg-team-management`.
 2. Scopes it: create/manage football teams, invite players, assign roles.
-3. Identifies affected repos: `str-api` (team endpoints), `str-app` (UI screens).
-4. Delegates: _"Initiate feature `feature/str-team-management` in `str-api` and `str-app`."_
-5. Reports plan to user using mandatory response format.
+3. Identifies affected repos: `stg-api` (team endpoints), `stg-app` (UI screens).
+4. Delegates: _"Initiate feature `feature/stg-team-management` in `stg-api` and `stg-app`."_
+6. Reports plan to user using mandatory response format.

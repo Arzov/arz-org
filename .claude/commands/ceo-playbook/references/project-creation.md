@@ -6,7 +6,7 @@ As CEO, you are responsible for setting up the foundational structure of a new p
 ## Step-by-Step Checklist
 
 ### 1. Declare the Project Code
-- Assign a unique 3-letter lowercase code (e.g., `str` for Streeling)
+- Assign a unique 3-letter lowercase code (e.g., `stg` for Streeling)
 - Ensure no duplicate codes exist in active Arzov projects
 
 ### 2. Create Local Project Folder
@@ -14,29 +14,42 @@ As CEO, you are responsible for setting up the foundational structure of a new p
 - This folder will contain the project's git submodules (created by CTO)
 - Verify the folder is created before delegating to CTO
 
-### 3. Create Google Drive Shared Drives
+### 3. Create Project README
 
-> **Required tool**: `rclone` configured with a `gdrive` remote.
-> Check: `rclone version` — if missing: `brew install rclone && rclone config`
-> See [Required Local Tools](../../arz-standards.md#Required-Local-Tools) for full setup.
+Create `{project-name}/README.md` inside the project folder. This is the single entry point for anyone landing on the project — it must answer: what is this, what code identifies it, where are the repos, and where is the documentation.
 
-Once `rclone` is ready, create both drives and all department folders:
+See [Project README Standard](../ceo-playbook.md#Project-README-Standard) for the mandatory structure.
 
-```bash
-# Create department folders in -dev drive
-for folder in design finance growth legal strategy tech; do
-  rclone mkdir "gdrive:{project-name}-dev/$folder"
-done
+Rules:
+- Write the README at folder creation time, even before repos exist — leave repo links as `TBD` and fill them in when the CTO creates them on GitHub.
+- Update the Repos table each time a new repo is added to the project.
+- Fill in Google Drive URLs once the drives are created (step 4).
 
-# Create department folders in -prd drive
-for folder in design finance growth legal strategy tech; do
-  rclone mkdir "gdrive:{project-name}-prd/$folder"
-done
-```
+---
 
-- Grant appropriate access permissions per department via Google Drive web UI
+### 4. Create Google Drive Shared Drives
 
-### 4. Define the Mini Company Plan
+**Step 4a — Create Shared Drives manually (drive.google.com)**
+
+Shared Drives cannot be created via API. Do this manually:
+1. Go to [drive.google.com](https://drive.google.com) → Shared Drives → New
+2. Create: `{project-name}-loc`, `{project-name}-dev`, `{project-name}-prd`
+3. For each drive, open it and copy its ID from the URL:
+   `https://drive.google.com/drive/folders/{driveId}`
+4. Provide the 3 drive IDs to the agent
+
+**Step 4b — Create department folders manually**
+
+Inside each Shared Drive, create the 6 mandatory folders:
+- `design/`, `finance/`, `growth/`, `legal/`, `strategy/`, `tech/`
+
+**Step 4c — Update README**
+
+Update `{project-name}/README.md` with the Google Drive URLs for all 3 drives.
+
+See [Required Local Tools](../../arz-standards/references/local-tools.md#google-drive--manual) for full reference.
+
+### 5. Define the Mini Company Plan
 Deliver a plan covering all 6 departments:
 - **Design (CDO)**: Initial design direction, brand guidelines, design system approach
 - **Finance (CFO)**: Budget allocation, cost projections, financial milestones
@@ -50,7 +63,7 @@ For each department:
 - Set success metrics
 - Identify dependencies and risks
 
-### 5. Delegate Repository Creation to CTO
+### 6. Delegate Repository Creation to CTO
 - Hand off the project folder to the CTO
 - Provide the project code and Mini Company Plan
 - CTO will:
@@ -59,16 +72,17 @@ For each department:
   - Set up GitFlow branching and CI/CD
   - Configure infrastructure and coding standards
 
-### 6. Register Project Repos as Git Submodules
+### 7. Register Project Repos as Git Submodules
 Once the CTO has created the project repositories on GitHub, register each one as a git submodule in the workspace:
 ```bash
 git submodule add https://github.com/Arzov/{repo-name}.git {project-name}/{repo-name}
 ```
-- Repeat for each repository in the project (e.g., `str-api`, `str-app`)
+- Repeat for each repository in the project (e.g., `stg-api`, `stg-app`)
 - This links `arz-workspace` to the exact commit of each child repo
 - Commit `.gitmodules` and the new submodule entries to the workspace repo
+- Update the Repos table in `{project-name}/README.md` with the GitHub links
 
-### 7. Update VS Code Workspace File
+### 8. Update VS Code Workspace File
 Add each new repo as a separate folder in `arzov.code-workspace`:
 ```json
 { "name": "{repo-name}", "path": "{project-name}/{repo-name}" }
