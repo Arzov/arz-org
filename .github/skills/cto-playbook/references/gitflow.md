@@ -6,11 +6,11 @@ All project repos follow GitFlow. Every branch has a single owner and purpose.
 
 | Branch | Base | Purpose |
 |--------|------|---------|
-| `main` | — | Production-ready code only. Tagged on every release. |
-| `develop` | `main` | Integration branch. Always deployable. |
+| `master` | — | Production-ready code only. Tagged on every release. |
+| `develop` | `master` | Integration branch. Always deployable. |
 | `feature/{project-code}-{slug}` | `develop` | New features or enhancements. |
 | `release/{version}` | `develop` | Release preparation. Only bugfixes allowed. |
-| `hotfix/{project-code}-{slug}` | `main` | Urgent production fixes. |
+| `hotfix/{project-code}-{slug}` | `master` | Urgent production fixes. |
 
 Branch naming examples:
 ```
@@ -90,20 +90,20 @@ git push origin --delete feature/{project-code}-{slug}
 
 ## Hotfix Workflow
 
-Hotfixes branch from `main`, not `develop`.
+Hotfixes branch from `master`, not `develop`.
 
 ```bash
 # Create hotfix
-git -C {project-name}/{repo-name} checkout main && git pull origin main
+git -C {project-name}/{repo-name} checkout master && git pull origin master
 git -C {project-name}/{repo-name} checkout -b hotfix/{project-code}-{slug}
 
-# After fix: merge into BOTH main and develop
-git -C {project-name}/{repo-name} checkout main
+# After fix: merge into BOTH master and develop
+git -C {project-name}/{repo-name} checkout master
 git -C {project-name}/{repo-name} merge --no-ff hotfix/{project-code}-{slug}
 git -C {project-name}/{repo-name} tag -a v{patch-version}
 git -C {project-name}/{repo-name} checkout develop
 git -C {project-name}/{repo-name} merge --no-ff hotfix/{project-code}-{slug}
-git -C {project-name}/{repo-name} push origin main develop --tags
+git -C {project-name}/{repo-name} push origin master develop --tags
 git -C {project-name}/{repo-name} push origin --delete hotfix/{project-code}-{slug}
 ```
 
