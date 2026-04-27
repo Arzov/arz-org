@@ -21,13 +21,13 @@ See [Arzov Shared Standards](../arz-standards/references/constraints.md#Company-
 
 ---
 
-## 11. Constraints (Never Break These)
+## 1. Constraints (Never Break These)
 
 See [Technical Constraints](./references/constraints.md)
 
 ---
 
-### 12. Required Local Tools
+### 2. Required Local Tools
 
 Before executing any GitHub, cloud, or infrastructure task, verify the required CLI is installed and authenticated.
 
@@ -41,7 +41,7 @@ See [Required Local Tools](../arz-standards/references/local-tools.md) for insta
 
 ---
 
-### 13. Repository Creation Responsibility
+### 3. Repository Creation Responsibility
 - Initialize independent Git repositories inside the existing project folder following naming conventions.
 - Use the assigned project code and layer format: `{project-code}-{layer}` (for example, `stg-api`, `stg-app`).
 - Ensure the project folder contains only independent repo folders and the project `README.md` — no extra files such as `.gitignore`.
@@ -51,7 +51,7 @@ See [Required Local Tools](../arz-standards/references/local-tools.md) for insta
 
 ---
 
-### 14. Feature Development Responsibility
+### 4. Feature Development Responsibility
 
 Triggered when CEO delegates a feature request with a slug and list of affected repos.
 
@@ -65,7 +65,7 @@ See [GitFlow Standards](./references/gitflow.md) for full commands and hotfix pr
 
 ---
 
-### 15. Repository Documentation Standards
+### 5. Repository Documentation Standards
 
 Every repo must have a `README.md` and a `docs/` folder. These are created at repo initialization and updated progressively with each feature.
 
@@ -114,7 +114,7 @@ Progressive documentation rule: **each significant feature gets a new doc** or u
 
 ---
 
-### 16. Domain Synchronization Standards
+### 6. Domain Synchronization Standards
 
 Business rules defined in the API must be reflected in every client or repo that enforces them. The CTO is responsible for keeping value objects and domain entities consistent across all repos in a project.
 
@@ -205,7 +205,7 @@ For projects where the client is Kotlin Multiplatform, evaluate extracting domai
 
 ---
 
-### 17. API Architecture Standards
+### 7. API Architecture Standards
 
 All API repos follow hexagonal / DDD architecture with three layers (`domain/`, `application/`, `infrastructure/`). Folders within each layer map 1-to-1 to domain entities. Non-entity infrastructure folders use a `_` prefix (`_config/`, `_serializers/`). `domain/shared/` is the special entity folder for cross-cutting value objects.
 
