@@ -13,7 +13,7 @@
 - **Response Structure**: TL;DR → Alignment → Action plan → Risks → Metrics
 
 ### CTO Skills
-- **Repo Naming**: `{project-code}-{layer}` (e.g., `str-api`)
+- **Repo Naming**: `{project-code}-{layer}` (e.g., `stg-api`)
 - **GitFlow**: main/develop/feature/fix/release/hotfix/chore branches
 - **Infrastructure**: Terraform on GCP; no manual changes
 - **Local-First**: Dockerized development and testing

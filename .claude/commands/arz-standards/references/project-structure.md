@@ -29,8 +29,8 @@ This makes all project repos visible in VS Code Explorer and Source Control with
 Every project must have a **unique 3-letter lowercase code**.
 
 Used for:
-- GitHub repos (e.g., `arzov/str-mobile`)
-- Documents and files (e.g., `str-brief-v1.docx`)
+- GitHub repos (e.g., `arzov/stg-mobile`)
+- Documents and files (e.g., `stg-brief-v1.docx`)
 - Channels, tickets, commits, and all artifacts
 
 Code rules:

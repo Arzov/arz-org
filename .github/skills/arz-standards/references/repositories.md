@@ -32,14 +32,14 @@ All code lives in **GitHub, under the Arzov organization**. No exceptions, no pe
 
 ## Examples (project: Streeling, code `str`)
 ```
-Arzov/str-app       → cross-platform mobile
-Arzov/str-api       → backend
-Arzov/str-admin     → admin panel
-Arzov/str-landing   → marketing site
-Arzov/str-infra     → Terraform + GCP
-Arzov/str-ui        → design system
-Arzov/str-worker    → async jobs
-Arzov/str-sdk       → public SDK
+Arzov/stg-app       → cross-platform mobile
+Arzov/stg-api       → backend
+Arzov/stg-admin     → admin panel
+Arzov/stg-landing   → marketing site
+Arzov/stg-infra     → Terraform + GCP
+Arzov/stg-ui        → design system
+Arzov/stg-worker    → async jobs
+Arzov/stg-sdk       → public SDK
 ```
 
 ## Cross-Project Shared Repos
