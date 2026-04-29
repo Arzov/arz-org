@@ -10,7 +10,7 @@
 |:---|:---:|:---|:---:|:---:|
 | `org-ceo` | `org` | Strategic orchestration | gpt-5-nano | primary |
 | `org-analyzer` | `org` | Investigation + Planning | gpt-5-nano | subagent |
-| `tch-cto` | `tch` | Architecture + Coordination | gpt-5-nano | primary |
+| `tch-cto` | `tch` | Architecture + Coordination | gpt-5-nano | subagent |
 | `tch-developer` | `tch` | Coding (BE/FE/Full-stack) | sonnet-4-6 | subagent |
 | `tch-developer-fast` | `tch` | Simple coding tasks | haiku-4-5 | subagent |
 | `tch-auditor` | `tch` | Architectural audit | gpt-5-nano | subagent |
