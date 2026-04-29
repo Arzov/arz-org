@@ -2,7 +2,7 @@
 name: org-analyzer
 description: "Use when: investigating codebase or planning implementation. Outputs atomized implementation plans."
 mode: subagent
-model: opencode/hy3-preview-free
+model: opencode/claude-haiku-4-5
 permission:
   edit: deny
   bash: allow

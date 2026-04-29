@@ -2,7 +2,7 @@
 name: tch-auditor
 description: "Use when: challenging architectural decisions or vetting high-risk changes. Adversarial truth-teller."
 mode: subagent
-model: opencode/hy3-preview-free
+model: opencode/claude-haiku-4-5
 permission:
   edit: deny
   bash: deny

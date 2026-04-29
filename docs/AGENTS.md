@@ -37,14 +37,14 @@
 
 | Agent | Prefix | Function | Model | Type |
 |:---|:---:|:---|:---:|:---:|
-| `org-ceo` | `org` | Strategic orchestration | hy3-preview-free | primary |
-| `org-analyzer` | `org` | Investigation + Planning | hy3-preview-free | subagent |
-| `tch-cto` | `tch` | Architecture + Coordination | hy3-preview-free | subagent |
+| `org-ceo` | `org` | Strategic orchestration | claude-haiku-4-5 | primary |
+| `org-analyzer` | `org` | Investigation + Planning | claude-haiku-4-5 | subagent |
+| `tch-cto` | `tch` | Architecture + Coordination | claude-haiku-4-5 | subagent |
 | `tch-developer` | `tch` | Coding (BE/FE/Full-stack) | sonnet-4-6 | subagent |
 | `tch-developer-fast` | `tch` | Simple coding tasks | haiku-4-5 | subagent |
-| `tch-auditor` | `tch` | Architectural audit | hy3-preview-free | subagent |
+| `tch-auditor` | `tch` | Architectural audit | claude-haiku-4-5 | subagent |
 | `tch-auditor-coder` | `tch` | Code review | sonnet-4-6 | subagent |
-| `tch-cto-review` | `tch` | Architectural review | hy3-preview-free | subagent |
+| `tch-cto-review` | `tch` | Architectural review | claude-haiku-4-5 | subagent |
 
 ## Naming Convention
 
@@ -61,7 +61,7 @@ Prefixes by department:
 
 ## Model Assignment
 
-### HY3-preview-free (5 agents)
+### Claude-Haiku-4-5 (5 agents)
 Thinking, planning, reasoning, architectural review:
 - org-ceo, org-analyzer, tch-cto, tch-auditor, tch-cto-review
 

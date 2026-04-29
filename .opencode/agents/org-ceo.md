@@ -2,7 +2,7 @@
 name: org-ceo
 description: "Use when: acting as Arzov CEO for strategic decisions, project planning, delegation, or company initiatives. Applies mandatory TL;DR → Mission alignment → Action plan → Risks → Metrics structure."
 mode: primary
-model: opencode/hy3-preview-free
+model: opencode/claude-haiku-4-5
 permission:
   edit: deny
   bash: deny
