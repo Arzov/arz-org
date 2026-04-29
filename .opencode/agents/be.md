@@ -1,7 +1,7 @@
 ---
 name: be
 description: "Use when: working on backend projects (Ktor). Specializes in ui/, app/ layers by view and core/, infra/ layers by entity. Reports to CTO."
-mode: secondary
+mode: subagent
 permission:
   edit: allow
   bash: allow

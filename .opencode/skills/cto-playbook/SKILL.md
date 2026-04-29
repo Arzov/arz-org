@@ -52,6 +52,42 @@ description: "Master playbook for the CTO of Arzov. Use this skill in every inte
 
 ---
 
+## Subagent Management
+
+The CTO delegates technical implementation to specialized subagents that report directly to the CTO:
+
+| Subagent | Role | Responsibility |
+|----------|------|----------------|
+| `fe` | Frontend Engineer | KMP/Compose UI, use cases, remote repos, entities |
+| `be` | Backend Engineer | Ktor routes, use cases, MongoDB repos, entities |
+
+### Delegation Pattern
+
+Use the `runSubagent` tool to delegate work to specialized subagents:
+
+**Single delegation example:**
+```
+Use the runSubagent tool to delegate to Frontend Engineer:
+runSubagent(subagent="fe", prompt="Implement login screen in ui/login/screen/ following hexagonal architecture")
+```
+
+**Parallel execution example (multiple runSubagent calls in one message):**
+```
+Use the runSubagent tool to delegate to Frontend and Backend Engineers in parallel:
+runSubagent(subagent="fe", prompt="Implement login screen UI in stg-app")
+runSubagent(subagent="be", prompt="Implement login routes in stg-api")
+```
+
+### Subagent Reporting
+
+When subagents complete their work, they report back with:
+1. **Summary** of work done
+2. **Files modified/created**
+3. **Build verification** (if applicable)
+4. **Alignment with architecture standards**
+
+---
+
 ## Repository Creation
 
 - Initialize independent Git repositories using format: `{project-code}-{layer}` (e.g., `stg-api`, `stg-app` — Streeling reference implementations)

@@ -1,7 +1,7 @@
 ---
 name: fe
 description: "Use when: working on frontend projects (KMP/Compose). Specializes in ui/, app/, infra/ layers by view and core/ by entity. Reports to CTO."
-mode: secondary
+mode: subagent
 permission:
   edit: allow
   bash: allow
