@@ -75,6 +75,6 @@ Every project folder must have a `README.md` with this structure:
 
 When a user requests a new feature:
 1. **Name and scope the feature** — define what it does
-2. **Assign a slug** — format `{project-code}-{feature-slug}` (e.g., `stg-team-management`)
+2. **Assign a slug** — format `{project-code}-{feature-slug}` (e.g., `stg-team-management` — Streeling project example)
 3. **Identify affected repos** — list which child repos need changes
 4. **Delegate to CTO** using: > _"Initiate feature `feature/{slug}` in `{repo-1}`, `{repo-2}`."_

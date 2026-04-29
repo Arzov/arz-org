@@ -54,7 +54,7 @@ description: "Master playbook for the CTO of Arzov. Use this skill in every inte
 
 ## Repository Creation
 
-- Initialize independent Git repositories using format: `{project-code}-{layer}` (e.g., `stg-api`, `stg-app`)
+- Initialize independent Git repositories using format: `{project-code}-{layer}` (e.g., `stg-api`, `stg-app` — Streeling reference implementations)
 - Apply GitFlow branches and prepare each repo for CI/CD and infrastructure setup
 - After creating repos on GitHub, notify the CEO to register them as git submodules in `arz-workspace`
 
@@ -135,7 +135,7 @@ See docs/architecture.md
 
 The **API is always the source of truth** for business rules. The client mirrors them for UX only.
 
-If a rule changes in `stg-api`, all client repos must be updated in the same feature branch.
+If a rule changes in any project's API repo (e.g., `stg-api` for the Streeling project), all client repos for that project must be updated in the same feature branch.
 
 ### docs/domain.md format
 ```markdown
@@ -164,3 +164,119 @@ All API repos follow hexagonal / DDD architecture with three layers:
 - `infrastructure/` — external integrations
 
 Non-entity infrastructure folders use `_` prefix: `_config/`, `_serializers/`
+
+---
+
+## Hexagonal Architecture Standards
+
+All Arzov projects (frontend and backend) MUST follow hexagonal architecture with these layers:
+
+### Frontend (example: Streeling `stg-app` reference implementation)
+Reference implementation (example): `streeling/stg-app`
+
+```
+src/.../com/arzov/{project}/
+├── core/           ← ENTITIES only (by entity, e.g., match/offer/team/user from Streeling project)
+│   ├── match/
+│   ├── offer/
+│   ├── team/
+│   ├── user/
+│   └── shared/     ← (optional) shared code between entities
+│
+├── app/            ← USE CASES + PORTS (by VIEW)
+│   ├── login/
+│   ├── register/
+│   ├── password/
+│   ├── home/
+│   ├── match/
+│   ├── offer/
+│   ├── team/
+│   ├── user/
+│   └── shared/     ← (optional) shared use cases between views
+│
+├── ui/             ← SCREENS/COMPONENTS (by VIEW)
+│   ├── login/screen/
+│   ├── register/screen/
+│   ├── password/screen/
+│   ├── home/screen/
+│   ├── match/screen/
+│   ├── offer/screen/
+│   ├── team/screen/
+│   ├── user/screen/
+│   └── shared/     ← (optional) shared UI components
+│
+└── infra/          ← REMOTE REPOS (by VIEW, 1:1 with backend endpoints)
+    ├── login/remote/
+    ├── register/remote/
+    ├── password/remote/
+    ├── home/remote/
+    ├── match/remote/
+    ├── offer/remote/
+    ├── team/remote/
+    ├── user/remote/
+    ├── _config/     ← (required) framework config (note: underscore prefix)
+    └── shared/     ← (optional) shared infra code
+```
+
+**Rules for Frontend**:
+- `core/`: Folders by ENTITY (e.g., Match, Offer, User, Team from Streeling project)
+- `app/` and `infra/` and `ui/`: Folders by VIEW (login, register, home, etc.)
+- Use `shared/` folder within any layer for code shared between modules
+- Use `_` prefix for framework-specific config folders (e.g., `_config`)
+
+### Backend (example: Streeling `stg-api` reference implementation)
+Reference implementation (example): `streeling/stg-api`
+
+```
+src/.../com/arzov/{project}/
+├── core/           ← ENTITIES + VO (by ENTITY, e.g., match/offer/team/user from Streeling project)
+│   ├── match/
+│   ├── offer/
+│   ├── team/
+│   ├── user/
+│   └── shared/     ← (optional) shared code between entities
+│
+├── app/            ← USE CASES (by VIEW)
+│   ├── login/
+│   ├── register/
+│   ├── password/
+│   ├── home/
+│   ├── match/
+│   ├── offer/
+│   ├── team/
+│   ├── user/
+│   └── shared/     ← (optional) shared use cases
+│
+├── ui/             ← ROUTES/CONTROLLERS (by VIEW, 1:1 with frontend calls)
+│   ├── login/web/
+│   ├── register/web/
+│   ├── password/web/
+│   ├── home/web/
+│   ├── match/web/
+│   ├── offer/web/
+│   ├── team/web/
+│   ├── user/web/
+│   └── shared/     ← (optional) shared route utilities
+│
+└── infra/          ← MONGO REPOS (by ENTITY)
+    ├── match/mongo/
+    ├── offer/mongo/
+    ├── team/mongo/
+    ├── user/mongo/
+    ├── user/auth/   ← (example) sub-folders for entity-specific concerns
+    ├── _config/     ← (required) framework config (note: underscore prefix)
+    └── shared/     ← (optional) shared infra code
+```
+
+**Rules for Backend**:
+- `core/` and `infra/`: Folders by ENTITY (e.g., Match, Offer, User, Team from Streeling project)
+- `app/` and `ui/`: Folders by VIEW (login, register, home, etc.)
+- Use `shared/` folder within any layer for code shared between modules
+- Use `_` prefix for framework-specific config folders (e.g., `_config`)
+
+### 1:1 Alignment Rule
+Frontend `infra/{view}/remote/` MUST have 1:1 mapping with backend `ui/{view}/web/` endpoints.
+
+Example (Streeling project):
+- `stg-api` (Streeling API example): `ui/login/web/LoginRoutes.kt` → `/auth/login`, `/auth/sign-in-provider`
+- `stg-app` (Streeling App example): `infra/login/remote/LoginRemoteRepository.kt` → calls those endpoints

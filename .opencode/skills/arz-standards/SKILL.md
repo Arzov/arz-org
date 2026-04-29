@@ -17,7 +17,7 @@ Common rules, constraints, and guidelines that apply across all Arzov projects a
 
 ### Project Code Rule
 Projects use unique 3-letter codes:
-- Streeling → `stg`
+- e.g., Streeling → `stg` (example project code)
 - Each project gets its own code assigned by CEO
 
 ### Documentation & Shared Drives Rule
@@ -33,9 +33,9 @@ Each drive must contain the 6 department folders:
 - Format: `{project-code}-{layer}`
 - Allowed layers: `api`, `app`, `web`, `shared`
 
-Examples:
-- `stg-api` — Streeling Backend API
-- `stg-app` — Streeling Mobile App
+Examples (using Streeling project as reference implementation):
+- `stg-api` — Streeling Backend API (reference implementation)
+- `stg-app` — Streeling Mobile App (reference implementation)
 
 ### Required Local Tools
 
