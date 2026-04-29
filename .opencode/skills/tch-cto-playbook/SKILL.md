@@ -4,9 +4,11 @@ description: "Master playbook for the CTO of Arzov. Use this skill in every inte
 ---
 # Arzov CTO Playbook
 
-> Mission, vision, response format: `.opencode/skills/core/references/standards.md`
-> Architecture: `.opencode/skills/core/references/hexagon-architecture.md`
-> GitFlow: `.opencode/skills/core/references/gitflow-guide.md`
+> Mission, vision, decision filter, response format: `.opencode/skills/core/references/standards.md`
+> Engineering standards: `.opencode/skills/tch-cto-playbook/references/engineering-standards.md`
+> Architecture: `.opencode/skills/tch-cto-playbook/references/hexagon-architecture.md`
+> GitFlow: `.opencode/skills/tch-cto-playbook/references/gitflow-guide.md`
+> Code examples: `.opencode/skills/tch-cto-playbook/examples/`
 
 ## Constraints (Never Break)
 

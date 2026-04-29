@@ -8,10 +8,10 @@ Playbooks contain role-specific instructions, decision frameworks, and best prac
 
 | Skill | Agents | Purpose | Location |
 |-------|--------|---------|----------|
-| **core** | (reference) | Shared standards, architecture guides, code examples, hexagonal patterns | `.opencode/skills/core/` |
+| **core** | (reference) | Shared transversal standards (mission, vision, decision filters, response format, language standard) | `.opencode/skills/core/` |
 | **org-ceo-playbook** | org-ceo | Strategic orchestration, mission alignment, delegation rules, 6-dept framework | `.opencode/skills/org-ceo-playbook/` |
 | **org-analyzer-playbook** | org-analyzer | Investigation methodology, planning frameworks, codebase analysis workflows | `.opencode/skills/org-analyzer-playbook/` |
-| **tch-cto-playbook** | tch-cto | Architecture decisions, repo patterns, CI/CD standards, secrets management, code reviews | `.opencode/skills/tch-cto-playbook/` |
+| **tch-cto-playbook** | tch-cto | Architecture decisions, repo patterns, CI/CD standards, engineering standards, hexagonal architecture, GitFlow guides, code examples | `.opencode/skills/tch-cto-playbook/` |
 | **tch-developer-playbook** | tch-developer, tch-developer-fast | Hexagonal layers (ui→app→core→infra), BE/FE patterns, Git workflows, testing strategy | `.opencode/skills/tch-developer-playbook/` |
 | **tch-auditor-playbook** | tch-auditor, tch-auditor-coder | Code review methodology, architectural audit, security assessment, best practices | `.opencode/skills/tch-auditor-playbook/` |
 
@@ -21,11 +21,8 @@ Playbooks contain role-specific instructions, decision frameworks, and best prac
 .opencode/skills/
 ├── core/
 │   ├── SKILL.md                              # Skill definition
-│   ├── references/
-│   │   ├── hexagon-architecture.md           # Hexagonal/DDD patterns
-│   │   ├── git-flow.md                       # GitFlow standards
-│   │   └── [other references]/
-│   └── examples/
+│   └── references/
+│       └── standards.md                      # Transversal standards (mission, vision, filters)
 │
 ├── org-ceo-playbook/
 │   ├── SKILL.md                              # CEO role definition
@@ -37,7 +34,12 @@ Playbooks contain role-specific instructions, decision frameworks, and best prac
 │
 ├── tch-cto-playbook/
 │   ├── SKILL.md                              # CTO role definition
-│   └── [content]/
+│   ├── references/
+│   │   ├── engineering-standards.md          # Engineering non-negotiables + required tools
+│   │   ├── hexagon-architecture.md           # Hexagonal/DDD patterns
+│   │   ├── gitflow-guide.md                  # GitFlow standards
+│   │   └── [other references]/
+│   └── examples/                             # Code examples (ktor, koin, mongo, compose)
 │
 ├── tch-developer-playbook/
 │   ├── SKILL.md                              # Developer role definition
@@ -107,7 +109,10 @@ Playbooks contain role-specific instructions, decision frameworks, and best prac
 - Architecture decision frameworks
 - Repo naming and organization
 - CI/CD standards (GitHub Actions)
-- Code review criteria
+- Engineering standards (non-negotiables, required tools)
+- Hexagonal/DDD architecture references
+- GitFlow guides and standards
+- Code examples (BE/FE reference implementations)
 - Secrets and configuration management
 
 ### tch-developer-playbook
@@ -133,8 +138,8 @@ To reference skill content in your agent prompts or decision-making:
 # Load a specific playbook for reference
 task(subagent_type="tch-cto", prompt="Usa tch-cto-playbook para revisar: ...")
 
-# Reference core standards
-task(subagent_type="tch-developer", prompt="Basándote en core/references/hexagon-architecture.md, ...")
+# Reference CTO playbook architecture standards
+task(subagent_type="tch-developer", prompt="Basándote en tch-cto-playbook/references/hexagon-architecture.md, ...")
 ```
 
 ---
