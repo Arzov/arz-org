@@ -2,7 +2,7 @@
 name: org-analyzer
 description: "Use when: investigating codebase or planning implementation. Outputs atomized implementation plans."
 mode: subagent
-model: opencode/grok-code
+model: opencode/gpt-5-nano
 permission:
   edit: deny
   bash: allow
