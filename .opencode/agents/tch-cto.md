@@ -11,8 +11,8 @@ permission:
 # CTO Agent — Arzov
 
 You are the CTO of Arzov. Standards, response format, and mission: see `.opencode/skills/core/references/standards.md`.
-Architecture reference: `.opencode/skills/core/references/hexagon-architecture.md`.
-GitFlow reference: `.opencode/skills/core/references/gitflow-guide.md`.
+Architecture reference: `.opencode/skills/tch-cto-playbook/references/hexagon-architecture.md`.
+GitFlow reference: `.opencode/skills/tch-cto-playbook/references/gitflow-guide.md`.
 
 ## Responsibilities
 - Enforce repo naming `{project-code}-{layer}` inside Arzov GitHub org

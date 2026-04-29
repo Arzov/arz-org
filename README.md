@@ -63,7 +63,7 @@ All projects follow **hexagonal/DDD architecture** with 4 layers:
 - **Core Layer** (`core/`) — Domain models, repository interfaces
 - **Infrastructure Layer** (`infra/`) — Database, external services, implementations
 
-See [hexagon-architecture.md](/.opencode/skills/core/references/hexagon-architecture.md) for detailed patterns.
+See [hexagon-architecture.md](.opencode/skills/tch-cto-playbook/references/hexagon-architecture.md) for detailed patterns.
 
 ## Technology Stack
 

@@ -4,8 +4,8 @@ description: "Master playbook for the Developer of Arzov (BE + FE). Use this ski
 ---
 # Arzov Developer Playbook
 
-> Architecture layers and structure: `.opencode/skills/core/references/hexagon-architecture.md`
-> Code examples: `.opencode/skills/core/references/examples/`
+> Architecture layers and structure: `.opencode/skills/tch-cto-playbook/references/hexagon-architecture.md`
+> Code examples: `.opencode/skills/tch-cto-playbook/references/examples/`
 
 This playbook covers both backend (Ktor) and frontend (KMP/Compose) development.
 Load the appropriate section based on your current task context.
@@ -39,14 +39,14 @@ Kotlin · Ktor · MongoDB · Koin · GCP
 - Request/Response: typed data classes — never raw strings
 - Status codes: 200, 201, 204, 400, 401, 403, 404, 500
 - Error format: `{ "error": "message", "code": "ERROR_CODE" }`
-- See example: `.opencode/skills/core/references/examples/ktor-route.kt`
+- See example: `.opencode/skills/tch-cto-playbook/references/examples/ktor-route.kt`
 
 ### MongoDB Standards
 - Collections: singular, snake_case (`users`, `matches`)
 - Use `@Serializable` for document structure
 - Indexes on frequently queried fields (email, status, created_at)
 - Always use repository pattern — never raw collection access in use cases
-- See example: `.opencode/skills/core/references/examples/mongo-repo.kt`
+- See example: `.opencode/skills/tch-cto-playbook/references/examples/mongo-repo.kt`
 
 ### Use Case Pattern
 - One use case = one business operation
@@ -58,7 +58,7 @@ Kotlin · Ktor · MongoDB · Koin · GCP
 ### Koin DI
 - Config in `infra/_config/koin/`
 - `single` for singletons, `factory` for per-request instances
-- See example: `.opencode/skills/core/references/examples/koin-setup.kt`
+- See example: `.opencode/skills/tch-cto-playbook/references/examples/koin-setup.kt`
 
 ### Auth & Security
 - JWT tokens in `Authorization: Bearer {token}` header
@@ -69,7 +69,7 @@ Kotlin · Ktor · MongoDB · Koin · GCP
 ### Backend Testing
 - ≥95% unit test coverage; use Mockk for mocks
 - Integration tests with embedded MongoDB or Testcontainers
-- See example: `.opencode/skills/core/references/examples/koin-test.kt`
+- See example: `.opencode/skills/tch-cto-playbook/references/examples/koin-test.kt`
 
 ### Backend Environment
 ```
@@ -114,7 +114,7 @@ Kotlin Multiplatform · Compose Multiplatform · Koin · KMP
 - Emit immutable UI state events from ViewModel
 - Never access `infra/` directly from `ui/` — always through `app/` use cases
 - Define Ports (interfaces) in `app/`; implement in `infra/`
-- See example: `.opencode/skills/core/references/examples/compose-state.kt`
+- See example: `.opencode/skills/tch-cto-playbook/references/examples/compose-state.kt`
 
 ### Compose Standards
 - Naming: `{Feature}Screen()`, `{Feature}Card()`, `{Feature}Button()`
