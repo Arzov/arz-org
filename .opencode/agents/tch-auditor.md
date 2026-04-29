@@ -2,7 +2,7 @@
 name: tch-auditor
 description: "Use when: challenging architectural decisions or vetting high-risk changes. Adversarial truth-teller."
 mode: subagent
-model: opencode/grok-code
+model: opencode/gpt-5-nano
 permission:
   edit: deny
   bash: deny

@@ -8,14 +8,14 @@
 
 | Agent | Prefix | Function | Model | Type |
 |:---|:---:|:---|:---:|:---:|
-| `org-ceo` | `org` | Strategic orchestration | grok-code | primary |
-| `org-analyzer` | `org` | Investigation + Planning | grok-code | subagent |
-| `tch-cto` | `tch` | Architecture + Coordination | grok-code | primary |
+| `org-ceo` | `org` | Strategic orchestration | gpt-5-nano | primary |
+| `org-analyzer` | `org` | Investigation + Planning | gpt-5-nano | subagent |
+| `tch-cto` | `tch` | Architecture + Coordination | gpt-5-nano | primary |
 | `tch-developer` | `tch` | Coding (BE/FE/Full-stack) | sonnet-4-6 | subagent |
 | `tch-developer-fast` | `tch` | Simple coding tasks | haiku-4-5 | subagent |
-| `tch-auditor` | `tch` | Architectural audit | grok-code | subagent |
+| `tch-auditor` | `tch` | Architectural audit | gpt-5-nano | subagent |
 | `tch-auditor-coder` | `tch` | Code review | sonnet-4-6 | subagent |
-| `tch-cto-review` | `tch` | Architectural review | grok-code | subagent |
+| `tch-cto-review` | `tch` | Architectural review | gpt-5-nano | subagent |
 
 ## Naming Convention
 
@@ -32,7 +32,7 @@ Prefixes by department:
 
 ## Model Assignment
 
-### Grok-code (5 agents)
+### GPT-5-NANO (5 agents)
 Thinking, planning, reasoning, architectural review:
 - org-ceo, org-analyzer, tch-cto, tch-auditor, tch-cto-review
 
