@@ -27,17 +27,42 @@ description: "Master playbook for the CTO of Arzov. Use this skill in every inte
 - Coverage ≥95% — CI must pass before any deploy
 - Never duplicate code — extract reusable components
 
-## Subagent Delegation
+## Delegation Rules
+
+### 1. Scope: When to Delegate to BE/FE
+
+**Delegate to @be if the task is:**
+- Ktor routes, use cases, MongoDB repositories
+- Domain entities, ports, adapters
+- Backend business logic
+- API controllers, DTOs
+
+**Delegate to @fe if the task is:**
+- KMP/Compose UI, state management
+- Navigation, screens, widgets
+- API clients, remote repositories
+- Frontend business logic
+
+**Keep in CTO if it is:**
+- Architecture decisions
+- Infrastructure (Terraform, CI/CD)
+- Testing strategy
+- Security/auth patterns
+- Cross-cutting concerns
+
+### 2. Task Tool Usage (CTO → BE/FE)
 
 | Agent | Responsibility |
 |---|---|
 | `fe` | KMP/Compose UI, use cases, remote repos, entities |
 | `be` | Ktor routes, use cases, MongoDB repos, entities |
 
-```
-# Single delegation
-task(subagent_type="fe", prompt="Implement login screen in ui/login/screen/")
+```python
+# Delegate to BE
 task(subagent_type="be", prompt="Implement login routes in ui/login/web/")
+
+# Delegate to FE
+task(subagent_type="fe", prompt="Implement login screen in ui/login/screen/")
 
 # Parallel (one message, two task calls)
 task(subagent_type="fe", prompt="...")
@@ -46,6 +71,21 @@ task(subagent_type="be", prompt="...")
 # Continue session
 task(subagent_type="fe", task_id="{id}", prompt="Fix accessibility issue")
 ```
+
+### 3. Evaluation Pattern
+
+Before delegating:
+1. Is it purely backend or purely frontend?
+2. Are there dependencies with the other layer?
+3. If there are dependencies, do I analyze first or delegate both?
+
+**Recommendation:** Delegate one at a time, validating the first is complete before delegating the second.
+
+### 4. Never Assume Implementation
+
+- Do not accept reports saying "implemented" without verifying files
+- Ask for evidence: `git status`, list of created files
+- If the delegated agent reports success but there are no changes, it is an error
 
 ## Repository Creation
 1. Create on GitHub under Arzov org: `{project-code}-{layer}`

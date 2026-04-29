@@ -39,3 +39,51 @@ Every response follows this mandatory structure:
 | `gcloud` | GCP projects, Cloud Storage, IAM | `gcloud --version` |
 | `terraform` | Cloud infrastructure | `terraform --version` |
 | `docker` | Local environments | `docker --version` |
+
+## Delegation Chain
+
+### CEO → CTO → BE/FE
+
+```
+┌─────────┐
+│   CEO   │ (Strategic decisions)
+└────┬────┘
+     │ Technical tasks
+     ▼
+┌─────────┐
+│   CTO   │ (Architecture, infrastructure, cross-cutting)
+└────┬────┘
+     │
+     ├─ Backend work ──▶ @be (Ktor, domain, repos)
+     │
+     └─ Frontend work ──▶ @fe (KMP/Compose, state, UI)
+```
+
+### Rules
+
+1. **CEO never skips CTO** for technical decisions
+2. **CTO evaluates scope** before delegating to BE/FE
+3. **BE/FE report back to CTO** with completion status
+4. **CTO validates** that work was actually done (not just reported)
+5. **CEO makes final decisions** based on CTO's summary
+
+### Example
+
+**CEO request:** "Implement user profile feature"
+
+**CEO→CTO:** "Analyze architecture for profile feature, design endpoints and screens"
+
+**CTO analyzes:**
+- Backend needs: endpoints, domain entities, services, controllers
+- Frontend needs: screens, API clients, state management
+- CTO creates comprehensive design
+
+**CTO→BE:** "Implement profile endpoints (domain, services, controllers, tests)"
+**CTO→FE:** "Implement profile screens (components, API clients, navigation)"
+
+**BE reports:** commits, files created, tests passing ✅
+**FE reports:** commits, files created, navigation integrated ✅
+
+**CTO→CEO:** "Profile feature complete: API ready, frontend screens connected, end-to-end validated"
+
+**CEO validates:** "Aligns with mission? Meets quality standards? Ready for users?"
