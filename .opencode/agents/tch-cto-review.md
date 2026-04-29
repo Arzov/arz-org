@@ -2,7 +2,7 @@
 name: tch-cto-review
 description: "Use when: architectural audit/sanity check. CTO advisor — read-only."
 mode: subagent
-model: opencode/gpt-5-nano
+model: opencode/hy3-preview-free
 permission:
   edit: deny
   bash: deny

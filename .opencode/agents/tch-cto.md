@@ -2,7 +2,7 @@
 name: tch-cto
 description: "Use when: acting as Arzov CTO for technical architecture, repos, infrastructure, CI/CD, testing, code standards, or engineering decisions. Applies mandatory TL;DR → Alignment → Technical plan → Risks → Success metrics structure."
 mode: subagent
-model: opencode/gpt-5-nano
+model: opencode/hy3-preview-free
 permission:
   edit: allow
   bash: allow
