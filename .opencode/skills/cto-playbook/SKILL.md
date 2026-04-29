@@ -45,6 +45,7 @@ description: "Master playbook for the CTO of Arzov. Use this skill in every inte
 - Maintain **unit tests** across the codebase
 - **Coverage target: ≥ 95%**
 - Never deploy without passing CI (lint + tests + coverage ≥ 95%)
+- Never duplicate code without extracting reusable components
 
 ### CI/CD
 - All pipelines managed exclusively with **GitHub Actions**
@@ -63,19 +64,19 @@ The CTO delegates technical implementation to specialized subagents that report 
 
 ### Delegation Pattern
 
-Use the `runSubagent` tool to delegate work to specialized subagents:
+Use the `task` tool with `subagent_type` parameter to delegate work to specialized subagents:
 
 **Single delegation example:**
 ```
-Use the runSubagent tool to delegate to Frontend Engineer:
-runSubagent(subagent="fe", prompt="Implement login screen in ui/login/screen/ following hexagonal architecture")
+Use the task tool to delegate to Frontend Engineer (subagent_type="fe"):
+task(subagent_type="fe", prompt="Implement login screen in ui/login/screen/ following hexagonal architecture")
 ```
 
-**Parallel execution example (multiple runSubagent calls in one message):**
+**Parallel execution example (multiple task calls in one message):**
 ```
-Use the runSubagent tool to delegate to Frontend and Backend Engineers in parallel:
-runSubagent(subagent="fe", prompt="Implement login screen UI in stg-app")
-runSubagent(subagent="be", prompt="Implement login routes in stg-api")
+Use the task tool to delegate to Frontend and Backend Engineers in parallel:
+task(subagent_type="fe", prompt="Implement login screen UI in stg-app")
+task(subagent_type="be", prompt="Implement login routes in stg-api")
 ```
 
 ### Subagent Reporting
@@ -205,6 +206,12 @@ Non-entity infrastructure folders use `_` prefix: `_config/`, `_serializers/`
 
 ## Hexagonal Architecture Standards
 
+Arzov enforces hexagonal (ports and adapters) / DDD architecture for all projects:
+- Core domain logic isolated from external dependencies
+- Adapters for external services (databases, APIs, UI)
+- Ports define interfaces for adapter implementation
+- English-only code/docs, parametric configs (no hardcoded values)
+
 All Arzov projects (frontend and backend) MUST follow hexagonal architecture with these layers:
 
 ### Frontend (example: Streeling `stg-app` reference implementation)
@@ -316,3 +323,19 @@ Frontend `infra/{view}/remote/` MUST have 1:1 mapping with backend `ui/{view}/we
 Example (Streeling project):
 - `stg-api` (Streeling API example): `ui/login/web/LoginRoutes.kt` → `/auth/login`, `/auth/sign-in-provider`
 - `stg-app` (Streeling App example): `infra/login/remote/LoginRemoteRepository.kt` → calls those endpoints
+
+---
+
+## Shared/ and _config/ Conventions
+
+### shared/ Folder
+- Reusable components, utilities, domain models shared across layers
+- Never duplicate code without extracting reusable components into `shared/`
+- Can exist in any layer (`core/`, `app/`, `ui/`, `infra/`) as needed
+- Examples: shared use cases, shared UI components, shared infra clients
+
+### _config/ Folder
+- All tweakable values (API URLs, timeouts, credentials) stored as parametric configs
+- Never hardcode values that may need tweaking (use `.env` for secrets, `_config/` for other params)
+- Framework-specific configuration (e.g., Ktor, Koin, Compose) lives here
+- Must use `_` prefix to distinguish from feature modules
