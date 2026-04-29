@@ -1,27 +1,33 @@
 # Arzov Workspace
 
-Central hub for Arzov multi-agent orchestration in VS Code. Contains CEO and CTO agents for strategic and technical execution.
+Central hub for Arzov multi-agent orchestration via [opencode](https://opencode.ai). Coordinates CEO, CTO, `fe`, and `be` agents for strategic planning and technical execution.
 
 ## Setup
 
-1. Clone this repo: `git clone <repo-url> arz-workspace`
-2. Open in VS Code: `code arzov.code-workspace`
-3. Install recommended extensions (GitHub Copilot, Copilot Chat)
+Requires [opencode](https://opencode.ai) installed and configured.
 
 ## Usage
 
-- **CEO Agent**: `@ceo` for strategic decisions and delegation
-- **CTO Agent**: `@cto` for technical architecture and execution
-- CEO automatically delegates technical tasks to CTO
+| Agent | Invoke | Purpose |
+|-------|--------|---------|
+| CEO | `@ceo` | Strategic decisions, planning, delegation |
+| CTO | `@cto` | Architecture, repos, CI/CD, standards |
+| fe | `@fe` | KMP/Compose frontend implementation |
+| be | `@be` | Ktor/MongoDB backend implementation |
 
-## Documentation
+## Workspace Structure
 
-- [Architecture](docs/architecture.md) — Agent hierarchy and delegation flow
-- [Agents Catalog](docs/agents-catalog.md) — Available agents and invocation
-- [Skills Catalog](docs/skills-catalog.md) — Shared skills and inheritance
+```
+.
+├── docs/              # Workspace documentation (AGENTS.md, SKILLS.md, COMMUNICATION.md)
+├── projects/          # Project folders (git submodules)
+│   ├── streeling/     # Project: Streeling (code: stg)
+│   └── [others]/
+└── .opencode/         # Agents, skills, and shared references
+    ├── agents/
+    └── skills/
+```
 
-## Project Structure
+## Docs
 
-- `.github/agents/` — Agent definitions
-- `.github/skills/` — Playbooks and skills
-- `docs/` — Detailed documentation
+See [`docs/`](docs/) for agent catalog, skills, and communication flows.
