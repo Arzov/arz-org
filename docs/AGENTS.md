@@ -2,49 +2,38 @@
 
 ## Overview
 
-8 agents organized by function and responsibility. All communication via `task(subagent_type="...", ...)`.
+3 agents organized by function and responsibility. All communication via `task(subagent_type="...", ...)`.
 
 ## Agent Hierarchy
 
 ```
-                         ┌──────────────────┐
-                         │   org-ceo        │
-                         │   (Primary)      │
-                         └────────┬─────────┘
-                                  │
-                  ┌───────────────┼───────────────┐
-                  │               │               │
-        ┌─────────▼──────┐  ┌─────▼──────┐  ┌────▼───────────┐
-        │  org-analyzer  │  │  tch-cto   │  │  (Future: dsg, │
-        │  Investigation │  │ Orchestrate│  │   fin, grw,    │
-        │     Planning   │  │            │  │   leg, sty)    │
-        └────────────────┘  └─────┬──────┘  └────────────────┘
-                                  │
-                  ┌───────────────┼───────────────┬───────────────┐
-                  │               │               │               │
-        ┌─────────▼──────┐  ┌─────▼───────┐  ┌────▼───────────┐  ┌──▼──────────────┐
-        │ tch-developer  │  │ tch-auditor │  │ tch-auditor    │  │ tch-cto-review  │
-        │  Coding (BE/FE)│  │  Audit arch │  │ -coder         │  │  Arch review    │
-        │                │  │             │  │ Code review    │  │                 │
-        └────────────────┘  └─────────────┘  └────────────────┘  └─────────────────┘
-        
-        ┌─────────────────────────────────────────────────────────────────┐
-        │ tch-developer-fast: Simple tasks, speed critical (Fast lane)    │
-        └─────────────────────────────────────────────────────────────────┘
+        ┌──────────────────┐
+        │     org-ceo      │
+        │     (Primary)    │
+        └────────┬─────────┘
+                 │
+        ┌────────▼─────────┐
+        │     tch-cto      │
+        │  (Architecture +  │
+        │   Investigation + │
+        │   Adversarial    │
+        │   Review)        │
+        └────────┬─────────┘
+                 │
+        ┌────────▼─────────┐
+        │  tch-developer   │
+        │  Coding (BE/FE/  │
+        │   full-stack)    │
+        └──────────────────┘
 ```
 
 ## Agents
 
 | Agent | Prefix | Function | Model | Type |
 |:---|:---:|:---|:---:|:---:|
-| `org-ceo` | `org` | Strategic orchestration | claude-haiku-4-5 | primary |
-| `org-analyzer` | `org` | Investigation + Planning | claude-haiku-4-5 | subagent |
-| `tch-cto` | `tch` | Architecture + Coordination | claude-haiku-4-5 | subagent |
-| `tch-developer` | `tch` | Coding (BE/FE/Full-stack) | sonnet-4-6 | subagent |
-| `tch-developer-fast` | `tch` | Simple coding tasks | haiku-4-5 | subagent |
-| `tch-auditor` | `tch` | Architectural audit | claude-haiku-4-5 | subagent |
-| `tch-auditor-coder` | `tch` | Code review | sonnet-4-6 | subagent |
-| `tch-cto-review` | `tch` | Architectural review | claude-haiku-4-5 | subagent |
+| `org-ceo` | `org` | Strategic orchestration, mission alignment, delegation to CTO | sonnet-4-6 | primary |
+| `tch-cto` | `tch` | Architecture, repos, CI/CD, investigation, adversarial review, code review | sonnet-4-6 | subagent |
+| `tch-developer` | `tch` | Coding (Ktor BE + KMP/Compose FE + full-stack + simple/fast tasks) | sonnet-4-6 | subagent |
 
 ## Naming Convention
 
@@ -61,17 +50,19 @@ Prefixes by department:
 
 ## Model Assignment
 
-### Claude-Haiku-4-5 (5 agents)
-Thinking, planning, reasoning, architectural review:
-- org-ceo, org-analyzer, tch-cto, tch-auditor, tch-cto-review
+All agents use **`opencode/claude-sonnet-4-6`** — single unified model.
 
-### Sonnet-4-6 (2 agents)
-Code generation, implementation, code review:
-- tch-developer, tch-auditor-coder
+## Capabilities Absorbed
 
-### Haiku-4-5 (1 agent)
-Simple tasks, speed critical:
-- tch-developer-fast
+The system was simplified from 8 agents to 3. The capabilities that previously had dedicated agents are now absorbed as follows:
+
+| Former agent | Capability | New owner |
+|---|---|---|
+| `org-analyzer` | Codebase investigation + atomized planning | `tch-cto` — see `tch-cto-playbook` → *Investigation Methodology* |
+| `tch-auditor` | Adversarial architectural review, risk assessment | `tch-cto` — see `tch-cto-playbook` → *Adversarial Review* |
+| `tch-auditor-coder` | Code review of PRs / diffs | `tch-cto` (architectural diffs) or `tch-developer` (mechanical diffs) — see `tch-cto-playbook` → *Code Review* |
+| `tch-cto-review` | Architectural sanity check | `tch-cto` (self-review) |
+| `tch-developer-fast` | Simple, fast coding tasks | `tch-developer` (same agent) |
 
 ## Usage Examples
 
@@ -80,64 +71,42 @@ CEO → CTO:
 task(subagent_type="tch-cto", prompt="Diseña arquitectura para pagos")
 ```
 
-CTO → Developer (Backend or Frontend):
+CTO → Developer (BE / FE / full-stack / simple):
 ```python
 task(subagent_type="tch-developer", prompt="Implementa POST /users en stg-api")
+task(subagent_type="tch-developer", prompt="Renombra variable en RouteX")
 ```
 
-CTO → Developer (Fast lane):
+Continue an existing developer session:
 ```python
-task(subagent_type="tch-developer-fast", prompt="Renombra variable en RouteX")
-```
-
-CTO → Analyzer (Investigation):
-```python
-task(subagent_type="org-analyzer", prompt="Analiza stg-api, plan para webhooks")
-```
-
-CTO → Auditor (Risk assessment):
-```python
-task(subagent_type="tch-auditor", prompt="Audita: ¿es segura esta arquitectura?")
-```
-
-CTO → Auditor-Coder (Code review):
-```python
-task(subagent_type="tch-auditor-coder", prompt="Revisa PR #42 — ¿bugs o anti-patterns?")
+task(subagent_type="tch-developer", task_id="{id}", prompt="Fix coverage gap in AuthUseCase")
 ```
 
 ## Skills & Playbooks
-
-Each agent loads its playbook at runtime. Skills are organized by department prefix + granular by function:
 
 ```
 .opencode/skills/
 ├── core/                         (shared reference — no prefix)
 ├── org-ceo-playbook/             (CEO strategic orchestration)
-├── org-analyzer-playbook/        (Analysis & investigation)
-├── tch-cto-playbook/             (Architecture & coordination)
-├── tch-developer-playbook/       (BE/FE implementation)
-└── tch-auditor-playbook/         (Architectural audit & review)
+├── tch-cto-playbook/             (Architecture + investigation + adversarial review + code review)
+└── tch-developer-playbook/       (BE/FE implementation)
 ```
 
 See [`SKILLS.md`](./SKILLS.md) for details on each skill and agent assignments.
 
 ## Delegation Rules
 
-### CEO delegates to CTO and Analyzer
+### CEO delegates only to CTO
 ```python
 task(subagent_type="tch-cto", prompt="...")
-task(subagent_type="org-analyzer", prompt="...")
 ```
+CEO never calls `tch-developer` directly.
 
-### CTO delegates to Developers, Auditors, or Analyzer
+### CTO delegates only to Developer
 ```python
 task(subagent_type="tch-developer", prompt="...")
-task(subagent_type="tch-developer-fast", prompt="...")
-task(subagent_type="org-analyzer", prompt="...")
-task(subagent_type="tch-auditor", prompt="...")
-task(subagent_type="tch-auditor-coder", prompt="...")
-task(subagent_type="tch-cto-review", prompt="...")
 ```
+Investigation and adversarial review are CTO responsibilities — not delegated.
 
 ### Developer never delegates
 Permission: `task: deny`

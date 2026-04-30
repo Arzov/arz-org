@@ -10,10 +10,8 @@ Playbooks contain role-specific instructions, decision frameworks, and best prac
 |-------|--------|---------|----------|
 | **core** | (reference) | Shared transversal standards (mission, vision, decision filters, response format, language standard) | `.opencode/skills/core/` |
 | **org-ceo-playbook** | org-ceo | Strategic orchestration, mission alignment, delegation rules, 6-dept framework | `.opencode/skills/org-ceo-playbook/` |
-| **org-analyzer-playbook** | org-analyzer | Investigation methodology, planning frameworks, codebase analysis workflows | `.opencode/skills/org-analyzer-playbook/` |
-| **tch-cto-playbook** | tch-cto | Architecture decisions, repo patterns, CI/CD standards, engineering standards, hexagonal architecture, GitFlow guides, code examples | `.opencode/skills/tch-cto-playbook/` |
-| **tch-developer-playbook** | tch-developer, tch-developer-fast | Hexagonal layers (ui→app→core→infra), BE/FE patterns, Git workflows, testing strategy | `.opencode/skills/tch-developer-playbook/` |
-| **tch-auditor-playbook** | tch-auditor, tch-auditor-coder | Code review methodology, architectural audit, security assessment, best practices | `.opencode/skills/tch-auditor-playbook/` |
+| **tch-cto-playbook** | tch-cto | Architecture decisions, repo patterns, CI/CD, engineering standards, hexagonal architecture, GitFlow, code examples, investigation methodology, adversarial review, code review | `.opencode/skills/tch-cto-playbook/` |
+| **tch-developer-playbook** | tch-developer | Hexagonal layers (ui→app→core→infra), BE/FE patterns, testing strategy | `.opencode/skills/tch-developer-playbook/` |
 
 ## Skill Structure
 
@@ -25,29 +23,18 @@ Playbooks contain role-specific instructions, decision frameworks, and best prac
 │       └── standards.md                      # Transversal standards (mission, vision, filters)
 │
 ├── org-ceo-playbook/
-│   ├── SKILL.md                              # CEO role definition
-│   └── [content]/
-│
-├── org-analyzer-playbook/
-│   ├── SKILL.md                              # Analyzer role definition
-│   └── [content]/
+│   └── SKILL.md                              # CEO role definition
 │
 ├── tch-cto-playbook/
-│   ├── SKILL.md                              # CTO role definition
+│   ├── SKILL.md                              # CTO role definition (incl. investigation + adversarial review + code review)
 │   ├── references/
 │   │   ├── engineering-standards.md          # Engineering non-negotiables + required tools
 │   │   ├── hexagon-architecture.md           # Hexagonal/DDD patterns
-│   │   ├── gitflow-guide.md                  # GitFlow standards
-│   │   └── [other references]/
+│   │   └── gitflow-guide.md                  # GitFlow standards
 │   └── examples/                             # Code examples (ktor, koin, mongo, compose)
 │
-├── tch-developer-playbook/
-│   ├── SKILL.md                              # Developer role definition
-│   └── [content]/
-│
-└── tch-auditor-playbook/
-    ├── SKILL.md                              # Auditor role definition
-    └── [content]/
+└── tch-developer-playbook/
+    └── SKILL.md                              # Developer role definition (BE + FE)
 ```
 
 ## Agent → Skill Mapping
@@ -56,54 +43,27 @@ Playbooks contain role-specific instructions, decision frameworks, and best prac
 - **Primary:** `org-ceo-playbook`
 - **Reference:** `core`
 
-### org-analyzer
-- **Primary:** `org-analyzer-playbook`
-- **Reference:** `core`
-
 ### tch-cto
 - **Primary:** `tch-cto-playbook`
 - **Reference:** `core`
 
 ### tch-developer
 - **Primary:** `tch-developer-playbook`
-- **Reference:** `core`
-
-### tch-developer-fast
-- **Primary:** `tch-developer-playbook` (same as tch-developer)
-- **Reference:** `core`
-
-### tch-auditor
-- **Primary:** `tch-auditor-playbook`
-- **Reference:** `core`
-
-### tch-auditor-coder
-- **Primary:** `tch-auditor-playbook` (same as tch-auditor)
-- **Reference:** `core`
-
-### tch-cto-review
-- **Primary:** `tch-cto-playbook`
-- **Reference:** `core`
+- **Reference:** `core`, `tch-cto-playbook` (architecture + examples)
 
 ## How Skills Work
 
 1. **Skill Loading:** When an agent is invoked, its designated playbook(s) are automatically loaded into context
 2. **Reference Material:** The `core` skill provides common standards, patterns, and decision frameworks
 3. **Role-Specific Rules:** Each playbook defines decision-making criteria specific to that role
-4. **Inheritance:** Agents with the same role (e.g., tch-developer-fast inherits tch-developer-playbook) have consistent rules
 
 ## Playbook Contents
 
 ### org-ceo-playbook
 - Mission alignment (entertain/connect/transcend)
 - 6-department framework (org, tch, dsg, fin, grw, leg)
-- Delegation patterns
+- Delegation patterns (CEO → CTO only)
 - Strategic decision criteria
-
-### org-analyzer-playbook
-- Investigation methodology
-- Planning frameworks
-- Codebase analysis patterns
-- Report generation standards
 
 ### tch-cto-playbook
 - Architecture decision frameworks
@@ -114,31 +74,30 @@ Playbooks contain role-specific instructions, decision frameworks, and best prac
 - GitFlow guides and standards
 - Code examples (BE/FE reference implementations)
 - Secrets and configuration management
+- API routing standards (domain context, kebab-case)
+- Technical debt documentation (`TODO(category):` inline)
+- i18n strategy (3 layers: compose-resources, BE error codes, FE translator)
+- **Investigation Methodology** (absorbed from former `org-analyzer-playbook`) — when and how to investigate before delegating
+- **Adversarial Review** (absorbed from former `tch-auditor-playbook`) — when and how to apply adversarial lens for high-risk decisions
+- **Code Review** — criteria for when CTO reviews vs delegates to Developer
 
 ### tch-developer-playbook
 - Hexagonal/DDD layer patterns
-- Backend (Ktor) patterns
-- Frontend (Compose/KMP) patterns
-- Git workflow and commits
-- MongoDB repository patterns
-- Testing and coverage standards
-
-### tch-auditor-playbook
-- Architectural audit methodology
-- Code review criteria
-- Security assessment frameworks
-- Performance and optimization guidelines
-- Anti-pattern identification
+- Backend (Ktor) patterns: routes, use cases, MongoDB repositories, Koin DI, auth
+- Frontend (Compose/KMP) patterns: screens, state management, remote repositories
+- Accessibility (WCAG 2.1 AA), responsive design
+- Testing and coverage standards (≥95% BE, ≥80% FE UI logic)
+- Backend + Frontend report templates
 
 ## Accessing Skill Content
 
 To reference skill content in your agent prompts or decision-making:
 
 ```python
-# Load a specific playbook for reference
+# Load CTO playbook for an architectural task
 task(subagent_type="tch-cto", prompt="Usa tch-cto-playbook para revisar: ...")
 
-# Reference CTO playbook architecture standards
+# Reference architecture standards from a developer task
 task(subagent_type="tch-developer", prompt="Basándote en tch-cto-playbook/references/hexagon-architecture.md, ...")
 ```
 

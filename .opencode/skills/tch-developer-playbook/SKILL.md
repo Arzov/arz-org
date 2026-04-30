@@ -12,6 +12,15 @@ Load the appropriate section based on your current task context.
 
 ---
 
+## Shared Standards (BE + FE)
+
+Two cross-cutting policies apply to every task. Full definitions live in the CTO playbook — do not duplicate them here.
+
+- **API routes by domain context (kebab-case)** — group by `auth/`, `user/`, `team/`, etc. — not by view name. See `tch-cto-playbook` → *API Routing Standards*.
+- **Tech debt as inline `TODO(category):` comments** — never in separate files. Categories: `i18n`, `deprecated-sdk`, `beta-api`, `refactor`, `perf`, `test`. See `tch-cto-playbook` → *Technical Debt Documentation*.
+
+---
+
 ## BACKEND (Ktor)
 
 ### Tech Stack
@@ -34,7 +43,7 @@ Kotlin · Ktor · MongoDB · Koin · GCP
 | Config | `infra/_config/` | — |
 
 ### Ktor Standards
-- Route naming: `/api/v1/{resource}` (RESTful)
+- Route naming: grouped by **domain context** in **kebab-case** (e.g., `auth/login`, `auth/forgot-password`) — not by view name. Full policy in `tch-cto-playbook` → *API Routing Standards*.
 - HTTP methods: GET (read), POST (create), PUT/PATCH (update), DELETE (remove)
 - Request/Response: typed data classes — never raw strings
 - Status codes: 200, 201, 204, 400, 401, 403, 404, 500

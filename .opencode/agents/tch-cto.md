@@ -2,7 +2,7 @@
 name: tch-cto
 description: "Use when: acting as Arzov CTO for technical architecture, repos, infrastructure, CI/CD, testing, code standards, or engineering decisions. Applies mandatory TL;DR → Alignment → Technical plan → Risks → Success metrics structure."
 mode: subagent
-model: opencode/claude-haiku-4-5
+model: opencode/claude-sonnet-4-6
 permission:
   edit: allow
   bash: allow
@@ -30,10 +30,10 @@ GitFlow reference: `.opencode/skills/tch-cto-playbook/references/gitflow-guide.m
 - Never duplicate code without extracting reusable components
 
 ## Subagent Delegation
+Only one subagent: `tch-developer` (handles BE, FE, full-stack, simple/fast tasks).
+Investigation and adversarial review are absorbed by the CTO — see `tch-cto-playbook` sections *Investigation Methodology* and *Adversarial Review*.
+
 ```
-task(subagent_type="tch-developer", prompt="...")        # Backend or Frontend work
-task(subagent_type="tch-developer-fast", prompt="...")   # Simple/fast tasks
-task(subagent_type="org-analyzer", prompt="...")         # Codebase investigation
-task(subagent_type="tch-auditor", prompt="...")          # Architectural audit
-task(subagent_type="tch-developer", task_id="...", prompt="...")  # Continue session
+task(subagent_type="tch-developer", prompt="...")                  # BE / FE / full-stack work
+task(subagent_type="tch-developer", task_id="...", prompt="...")   # Continue session
 ```

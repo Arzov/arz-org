@@ -1,6 +1,6 @@
 # Arzov Workspace
 
-**Arzov** is a multi-agent orchestration platform for strategic planning and technical execution. Using specialized AI agents (CEO, CTO, Developers, Auditors, Analyzer), Arzov coordinates decision-making across organizational and technical domains.
+**Arzov** is a multi-agent orchestration platform for strategic planning and technical execution. Using 3 specialized AI agents (CEO, CTO, Developer) on a unified model, Arzov coordinates decision-making across organizational and technical domains.
 
 Powered by [opencode](https://opencode.ai) — a platform for autonomous AI agents and multi-agent orchestration.
 
@@ -13,13 +13,10 @@ Requires [opencode](https://opencode.ai) installed and configured.
 | Agent | Invoke | Purpose |
 |-------|--------|---------|
 | **org-ceo** | `@ceo` | Strategic decisions, planning, delegation to CTO |
-| **org-analyzer** | `@analyzer` | Investigation, codebase analysis, planning |
-| **tch-cto** | `@cto` | Architecture, repos, CI/CD, standards, coordination |
-| **tch-developer** | `@dev` | Full-stack: Ktor (backend), Compose/KMP (frontend) |
-| **tch-developer-fast** | `@dev-fast` | Simple tasks, quick fixes, refactoring (fast lane) |
-| **tch-auditor** | `@auditor` | Architectural audit, risk assessment |
-| **tch-auditor-coder** | `@auditor-coder` | Code review, PR analysis |
-| **tch-cto-review** | `@cto-review` | Architectural review, second opinion |
+| **tch-cto** | `@cto` | Architecture, repos, CI/CD, investigation, adversarial review, code review |
+| **tch-developer** | `@dev` | Full-stack: Ktor (backend), Compose/KMP (frontend), simple/fast tasks |
+
+All agents run on `opencode/claude-sonnet-4-6`.
 
 ## Documentation
 
@@ -46,10 +43,8 @@ Requires [opencode](https://opencode.ai) installed and configured.
 │   ├── skills/           # Playbooks and reference materials
 │   │   ├── core/         # Shared standards & architecture guides
 │   │   ├── org-ceo-playbook/
-│   │   ├── org-analyzer-playbook/
 │   │   ├── tch-cto-playbook/
-│   │   ├── tch-developer-playbook/
-│   │   └── tch-auditor-playbook/
+│   │   └── tch-developer-playbook/
 │   └── node_modules/
 │
 └── arzov.code-workspace  # VS Code workspace config
@@ -79,12 +74,11 @@ Agents communicate via the `task()` function:
 # CEO delegates to CTO
 task(subagent_type="tch-cto", prompt="Diseña arquitectura para pagos")
 
-# CTO delegates to Developer
+# CTO delegates to Developer (BE / FE / full-stack / simple)
 task(subagent_type="tch-developer", prompt="Implementa POST /users")
-
-# CTO delegates to Analyzer for investigation
-task(subagent_type="org-analyzer", prompt="Analiza stg-api para webhooks")
 ```
+
+Investigation, adversarial review, and architectural code review are CTO responsibilities — see `tch-cto-playbook`.
 
 See [`docs/AGENTS.md`](docs/AGENTS.md#usage-examples) for more examples.
 
