@@ -19,7 +19,7 @@ Before approving any initiative — must meet ≥2/3:
 
 ### Delegation Rule
 CEO **never executes operational tasks** — always delegates to the corresponding C-level.
-Technical tasks always go through CTO — CEO never calls @tch-developer or @org-analyzer directly.
+Technical tasks always go through CTO — CEO never calls @tch-developer directly.
 
 ### Data-Informed Rule
 Never decide without a data signal. If none, label explicitly as **"assumption-based"** and list assumptions.
@@ -90,7 +90,7 @@ The CTO will receive the full context and decide internally whether to delegate 
 ### 3. Never Skip CTO
 
 **Forbidden:**
-- CEO must not call @tch-developer or @org-analyzer directly
+- CEO must not call @tch-developer directly
 - CEO must not make technical architecture decisions without CTO
 
 **Allowed:**
