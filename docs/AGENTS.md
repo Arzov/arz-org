@@ -29,11 +29,11 @@
 
 ## Agents
 
-| Agent | Prefix | Function | Model | Type |
-|:---|:---:|:---|:---:|:---:|
-| `org-ceo` | `org` | Strategic orchestration, mission alignment, delegation to CTO | sonnet-4-6 | primary |
-| `tch-cto` | `tch` | Architecture, repos, CI/CD, investigation, adversarial review, code review | sonnet-4-6 | subagent |
-| `tch-developer` | `tch` | Coding (Ktor BE + KMP/Compose FE + full-stack + simple/fast tasks) | sonnet-4-6 | subagent |
+| Agent | Prefix | Function | Type |
+|:---|:---:|:---|:---:|
+| `org-ceo` | `org` | Strategic orchestration, mission alignment, delegation to CTO | primary |
+| `tch-cto` | `tch` | Architecture, repos, CI/CD, investigation, adversarial review, code review | subagent |
+| `tch-developer` | `tch` | Coding (Ktor BE + KMP/Compose FE + full-stack + simple/fast tasks) | subagent |
 
 ## Naming Convention
 
@@ -47,10 +47,6 @@ Prefixes by department:
 - `grw`: Growth (future)
 - `leg`: Legal (future)
 - `sty`: Strategy (future)
-
-## Model Assignment
-
-All agents use **`opencode/claude-sonnet-4-6`** — single unified model.
 
 ## Capabilities Absorbed
 
