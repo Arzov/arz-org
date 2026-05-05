@@ -1,4 +1,4 @@
-// ui/login/web/LoginRoutes.kt
+// ui/user/web/AuthRoutes.kt — `user` entity exposes both /auth/* (public) and /user/* (authenticated)
 fun Route.loginRoutes(loginUseCase: LoginUseCase) {
     route("auth") {
         post("login") {

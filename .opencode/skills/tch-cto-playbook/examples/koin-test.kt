@@ -1,4 +1,4 @@
-// test/app/login/LoginUseCaseTest.kt
+// test/app/user/LoginUseCaseTest.kt — use case lives in app/user/ (entity-based)
 class LoginUseCaseTest {
     private val userRepo = mockk<UserRepository>()
     private val hasher = mockk<PasswordHasher>()

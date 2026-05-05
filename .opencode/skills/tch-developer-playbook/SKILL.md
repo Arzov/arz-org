@@ -5,7 +5,7 @@ description: "Master playbook for the Developer of Arzov (BE + FE). Use this ski
 # Arzov Developer Playbook
 
 > Architecture layers and structure: `.opencode/skills/tch-cto-playbook/references/hexagon-architecture.md`
-> Code examples: `.opencode/skills/tch-cto-playbook/references/examples/`
+> Code examples: `.opencode/skills/tch-cto-playbook/examples/`
 
 This playbook covers both backend (Ktor) and frontend (KMP/Compose) development.
 Load the appropriate section based on your current task context.
@@ -14,9 +14,12 @@ Load the appropriate section based on your current task context.
 
 ## Shared Standards (BE + FE)
 
-Two cross-cutting policies apply to every task. Full definitions live in the CTO playbook — do not duplicate them here.
+Cross-cutting policies apply to every task. Full definitions live in the CTO playbook — do not duplicate them here.
 
-- **API routes by domain context (kebab-case)** — group by `auth/`, `user/`, `team/`, etc. — not by view name. See `tch-cto-playbook` → *API Routing Standards*.
+- **Domain entities are project-defined and fixed per project**, plus a `shared` entity for cross-cutting code. The list lives in `docs/architecture.md` of each repo. FLAT structure inside each entity (no `vo/`, `validation/`, `member/`, `temp/`). See `tch-cto-playbook` → *Domain Entity Organization*.
+- **API routes start with the owning entity** (verb-based kebab-case) — `/{entity}/{action-verb}`. The `user` entity (when present) is the conventional exception with two prefixes: `/auth/*` (public) and `/user/*` (authenticated). See `tch-cto-playbook` → *API Routing Standards*.
+- **WebSocket paths do not include `ws`** — `/{entity}/{channel}/{id}`, not `/{entity}/ws/{channel}/{id}`. The `ws/` folder is for code organization only. See `tch-cto-playbook` → *WebSocket Standards*.
+- **Per-domain exception files** in `app/{entity}/{Entity}Exceptions.kt`. Cross-cutting (`AppException`, `NotAuthorizedException`, `NetworkException`) in `core/shared/`. See `tch-cto-playbook` → *Exception Organization*.
 - **Tech debt as inline `TODO(category):` comments** — never in separate files. Categories: `i18n`, `deprecated-sdk`, `beta-api`, `refactor`, `perf`, `test`. See `tch-cto-playbook` → *Technical Debt Documentation*.
 
 ---
@@ -34,40 +37,52 @@ Kotlin · Ktor · MongoDB · Koin · GCP
 
 ### Layer Conventions
 
+All 4 backend layers are organized by ENTITY. The set of entities is defined per project (declared in `docs/architecture.md`); `shared` is always present for cross-cutting code. FLAT structure inside each entity — no `vo/`, `validation/`, etc.
+
 | Layer | Location | Organized by |
 |---|---|---|
 | Entities + VO | `core/{entity}/` | ENTITY |
-| Use Cases | `app/{view}/` | VIEW |
-| Routes | `ui/{view}/web/` | VIEW |
+| Use Cases | `app/{entity}/` | ENTITY |
+| Per-domain exceptions | `app/{entity}/{Entity}Exceptions.kt` | ENTITY |
+| HTTP Routes | `ui/{entity}/web/` | ENTITY |
+| WS Routes | `ui/{entity}/ws/` | ENTITY (only when WS exists) |
 | Mongo Repos | `infra/{entity}/mongo/` | ENTITY |
-| Config | `infra/_config/` | — |
+| Mongo plugins / serializers | `infra/shared/mongo/` | — |
+| Ktor plugins (Auth, Routing, CORS, ...) | `ui/shared/web/` | — |
+| Cross-cutting exceptions | `core/shared/` | — |
 
 ### Ktor Standards
-- Route naming: grouped by **domain context** in **kebab-case** (e.g., `auth/login`, `auth/forgot-password`) — not by view name. Full policy in `tch-cto-playbook` → *API Routing Standards*.
+- **Route prefix follows the owning entity** — `/{entity}/*`. The `user` entity (when present) is the conventional exception, also exposing `/auth/*` for public endpoints. Full policy in `tch-cto-playbook` → *API Routing Standards*.
+- **Verb-based kebab-case** — `/{entity}/{action-verb}`. Example (Streeling): `/match/get-near-matches`, `/offer/cancel-offer`, `/team/create-team`.
+- **WebSocket paths do not include `ws`** — `WS /{entity}/{channel}/{id}`, not `WS /{entity}/ws/{channel}/{id}`. See *WebSocket Standards*. Example (Streeling): `WS /team/chat/{teamId}`.
 - HTTP methods: GET (read), POST (create), PUT/PATCH (update), DELETE (remove)
 - Request/Response: typed data classes — never raw strings
 - Status codes: 200, 201, 204, 400, 401, 403, 404, 500
 - Error format: `{ "error": "message", "code": "ERROR_CODE" }`
-- See example: `.opencode/skills/tch-cto-playbook/references/examples/ktor-route.kt`
+- See example: `.opencode/skills/tch-cto-playbook/examples/ktor-route.kt`
 
 ### MongoDB Standards
-- Collections: singular, snake_case (`users`, `matches`)
+- Collections: singular, snake_case (e.g., `users`, `orders`)
 - Use `@Serializable` for document structure
 - Indexes on frequently queried fields (email, status, created_at)
 - Always use repository pattern — never raw collection access in use cases
-- See example: `.opencode/skills/tch-cto-playbook/references/examples/mongo-repo.kt`
+- **Prefer `$lookup` aggregation over application-layer N+1 loops** when populating nested entities. Apply pagination (`$skip`/`$limit`) before `$lookup`. See `tch-cto-playbook` → *Performance Patterns*.
+- Mongo plugins/serializers/codecs live in `infra/shared/mongo/` — never in a `_serializers/` folder.
+- **Shared TTL constants in `core/shared/`** when multiple related collections must expire together. Example (Streeling): `core/shared/MessageTtl.kt` reused by reactions and replies of the parent message.
+- See example: `.opencode/skills/tch-cto-playbook/examples/mongo-repo.kt`
 
 ### Use Case Pattern
 - One use case = one business operation
+- Located in `app/{entity}/` (the entity that owns the operation)
 - Constructor injection for all dependencies
 - Methods are `suspend` functions
 - Return domain objects — not DTOs
-- Input validation in use case layer; throw domain exceptions (not HTTP exceptions)
+- Input validation in use case layer; throw domain exceptions from `app/{entity}/{Entity}Exceptions.kt` (not HTTP exceptions)
 
 ### Koin DI
-- Config in `infra/_config/koin/`
+- Modules live in `ui/shared/web/` (Ktor app wiring) or alongside the entity they configure
 - `single` for singletons, `factory` for per-request instances
-- See example: `.opencode/skills/tch-cto-playbook/references/examples/koin-setup.kt`
+- See example: `.opencode/skills/tch-cto-playbook/examples/koin-setup.kt`
 
 ### Auth & Security
 - JWT tokens in `Authorization: Bearer {token}` header
@@ -78,7 +93,7 @@ Kotlin · Ktor · MongoDB · Koin · GCP
 ### Backend Testing
 - ≥95% unit test coverage; use Mockk for mocks
 - Integration tests with embedded MongoDB or Testcontainers
-- See example: `.opencode/skills/tch-cto-playbook/references/examples/koin-test.kt`
+- See example: `.opencode/skills/tch-cto-playbook/examples/koin-test.kt`
 
 ### Backend Environment
 ```
@@ -90,7 +105,7 @@ API_PORT=8080
 ### Backend Report Template
 ```
 ✅ {Feature} implemented
-📝 Files: ui/{view}/web/{Route}.kt, app/{view}/{UseCase}.kt, infra/{entity}/mongo/{Repo}.kt
+📝 Files: ui/{entity}/web/{Route}.kt, app/{entity}/{UseCase}.kt, infra/{entity}/mongo/{Repo}.kt
 🔍 Build: ✓ Compiled, ✓ {n} tests pass, ✓ Coverage {n}%
 📋 Architecture: ✓ Hexagonal, ✓ 1:1 with frontend, ✓ JWT auth
 ```
@@ -110,27 +125,40 @@ Kotlin Multiplatform · Compose Multiplatform · Koin · KMP
 
 ### Layer Conventions
 
+`core/`, `app/`, `infra/` mirror the backend's entity grouping. Only `ui/` is organized by VIEW.
+
 | Layer | Location | Organized by |
 |---|---|---|
 | Entities + VO | `core/{entity}/` | ENTITY |
-| Use Cases + Ports | `app/{view}/` | VIEW |
+| Use Cases + Ports | `app/{entity}/` | ENTITY |
+| Per-domain exceptions | `app/{entity}/{Entity}Exceptions.kt` | ENTITY |
+| Cross-cutting (validators, exceptions) | `core/shared/`, `app/shared/` | — |
+| HTTP Web Repos | `infra/{entity}/web/` | ENTITY |
+| WS Clients | `infra/{entity}/ws/` | ENTITY (only when WS exists) |
 | Screens | `ui/{view}/screen/` | VIEW |
-| Remote Repos | `infra/{view}/remote/` | VIEW |
-| Config | `infra/_config/` | — |
+| Components | `ui/{view}/components/` | VIEW |
+| Cross-view screens (shell / main / permissions) | `ui/shared/screen/` | — |
+| Cross-view components (avatars, cards, bars, ...) | `ui/shared/components/` | — |
+| Error translator | `ui/shared/error/ErrorCodeTranslator.kt` | — |
+
+`ui/` views are project-defined (declared in `docs/architecture.md`). A `shared` view always exists for cross-cutting screens/components.
+
+> **Example (Streeling):** views = `auth`, `match`, `team`, `requests`, `user`, `shared`. Cross-view examples: `ui/shared/screen/MainScreen.kt`, `ui/shared/MainNavState.kt`.
 
 ### State Management
 - **ViewModel** as source of truth — StateFlow for reactive state
+- ViewModel + UiState live in `app/{entity}/` (the entity that owns the data)
 - Emit immutable UI state events from ViewModel
 - Never access `infra/` directly from `ui/` — always through `app/` use cases
-- Define Ports (interfaces) in `app/`; implement in `infra/`
-- See example: `.opencode/skills/tch-cto-playbook/references/examples/compose-state.kt`
+- Define Ports (interfaces) in `app/{entity}/`; implement in `infra/{entity}/web/` or `infra/{entity}/ws/`
+- See example: `.opencode/skills/tch-cto-playbook/examples/compose-state.kt`
 
 ### Compose Standards
 - Naming: `{Feature}Screen()`, `{Feature}Card()`, `{Feature}Button()`
 - Always accept optional `Modifier` parameter
 - Use `remember` / `rememberCoroutineScope` to avoid unnecessary recomposition
 - Lazy lists (`LazyColumn`, `LazyRow`) for all scrollable content
-- Theming in `_config/theme/`; design tokens in `_config/design/`
+- Theme + design tokens live in `ui/shared/` — no `_config/theme/` or `_config/design/` folders
 
 ### KMP Specifics
 - Shared code in `commonMain/`; platform-specific in `androidMain/`, `iosMain/`
@@ -149,9 +177,13 @@ Kotlin Multiplatform · Compose Multiplatform · Koin · KMP
 - Test: phones, tablets, foldables
 
 ### Remote Repository Pattern (1:1 with Backend)
-- `infra/{view}/remote/` implements Port from `app/{view}/`
-- Every `{View}RemoteRepository` maps 1:1 to `{View}Routes.kt` in backend
-- No hardcoded URLs — load from `_config/`
+- `infra/{entity}/web/` implements HTTP Port from `app/{entity}/`
+- `infra/{entity}/ws/` implements WS Port from `app/{entity}/` (only when WS exists)
+- 1:1 entity mapping — `FE infra/{entity}/web/{Entity}WebRepository.kt` ↔ `BE ui/{entity}/web/{Entity}Routes.kt`
+- 1:1 entity mapping — `FE infra/{entity}/ws/{Entity}{Channel}WsClient.kt` ↔ `BE ui/{entity}/ws/{Entity}{Channel}WsRoutes.kt`
+- No hardcoded URLs — load from env / build config
+
+> **Concrete example (Streeling):** `FE infra/match/web/MatchWebRepository.kt` ↔ `BE ui/match/web/MatchRoutes.kt`; `FE infra/team/ws/TeamChatWsClient.kt` ↔ `BE ui/team/ws/TeamChatWsRoutes.kt`.
 
 ### Frontend Testing
 - ≥80% coverage for UI logic (ViewModels, use cases); Mockk for mocks
@@ -161,7 +193,7 @@ Kotlin Multiplatform · Compose Multiplatform · Koin · KMP
 ### Frontend Report Template
 ```
 ✅ {Feature}Screen implemented
-📝 Files: ui/{view}/screen/{Screen}.kt, app/{view}/{UseCase}.kt, infra/{view}/remote/{Repo}.kt
+📝 Files: ui/{view}/screen/{Screen}.kt, app/{entity}/{UseCase}.kt, infra/{entity}/web/{Repo}.kt
 🔍 Build: ✓ Compiled, ✓ Preview renders, ✓ Tested on emulator
-📋 Architecture: ✓ Hexagonal, ✓ 1:1 with backend /{endpoint}, ✓ WCAG AA
+📋 Architecture: ✓ Hexagonal, ✓ 1:1 with backend /{entity}/{endpoint}, ✓ WCAG AA
 ```

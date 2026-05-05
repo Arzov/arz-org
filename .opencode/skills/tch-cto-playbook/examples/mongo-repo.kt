@@ -14,7 +14,7 @@ class UserMongoRepository(private val db: MongoDatabase) : UserRepository {
         col.findOne(User::id eq id)
 }
 
-// core/user/UserRepository.kt (Port)
+// core/user/port/UserRepository.kt (Port)
 interface UserRepository {
     suspend fun save(user: User): User
     suspend fun findByEmail(email: String): User?

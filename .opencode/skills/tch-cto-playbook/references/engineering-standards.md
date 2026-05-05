@@ -39,8 +39,8 @@ Required when ANY trigger applies:
 - **Validation**: through `FieldValidator` wrapper (returns `ValidationError?` enum) — never call `*Validator.validate(...)` directly from composables.
 
 ### Location
-- VM + UiState in `app/{feature}/` (application layer — coherent with services, testable without Compose).
-- `FieldValidator` + `ValidationError` enum in `core/shared/validation/` (domain wrapper over VOs).
+- VM + UiState in `app/{entity}/` (application layer — coherent with services and use cases for that entity, testable without Compose). The entity is the one that owns the data the screen primarily mutates (e.g., `RegisterViewModel` lives in `app/user/`).
+- `FieldValidator` + `ValidationError` enum live FLAT in `core/shared/` — **not** under a `validation/` subfolder. The `shared/` entity is FLAT like every other entity.
 
 ### Lifecycle
 - Construct VM with `remember { ... }` **inside the screen branch** in `App.kt`, never at `App()` global level. Discarded on navigation away. No manual `reset()` needed.

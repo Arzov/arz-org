@@ -29,17 +29,70 @@ description: "Master playbook for the CTO of Arzov. Use this skill in every inte
 - Coverage ≥95% — CI must pass before any deploy
 - Never duplicate code — extract reusable components
 
+## Domain Entity Organization
+
+Each project defines its own entities (e.g., `user`, `order`, `product`, `invoice`, ...) plus a `shared` entity for cross-cutting code. The set is fixed per project and declared in `docs/architecture.md`.
+
+- The declared entities are the **only** allowed top-level folders inside `core/`, `app/`, `infra/` (and `ui/` in the backend).
+- Inside each entity, the structure is **FLAT**. Do not create `vo/`, `validation/`, or sub-entity folders (`member/`, `message/`, `temp/`, ...).
+- Persistence sub-entities (members, votes, messages, reactions, replies, items, lines, ...) live FLAT in their parent entity folder — `core/{entity}/{Entity}{SubEntity}.kt`, not `core/{entity}/{sub}/{Entity}{SubEntity}.kt`.
+- The only allowed subdirectories inside an entity are by adapter responsibility: `port/`, `web/`, `ws/`, `mongo/`.
+- Layer-by-layer, **the backend is organized by entity in all 4 layers**. The frontend mirrors this for `core/`, `app/`, `infra/`, but `ui/` is organized **by view** (since screens compose multiple entities).
+
+> **Example (Streeling):** entities are `user`, `team`, `match`, `offer`, `shared`.
+
+Full structure and templates: `references/hexagon-architecture.md`.
+
 ## API Routing Standards
 
-- **Group routes by domain context, not by frontend view.** A view can call multiple endpoints from the same context, and an endpoint can serve multiple views — routes must reflect the domain.
-- **Format: kebab-case.** No camelCase, no snake_case in paths.
-- **Internal UI layer (`ui/{view}/web/`) may stay organized by view**, but the exposed route path groups under the context.
-- Typical contexts: `auth/`, `user/`, `team/`, `match/`, `chat/`, `offer/`.
+- **Routes start with the owning entity.** The first path segment is the entity name: `/{entity}/*`.
+- **The `user` entity (when present) is the conventional exception:** it is allowed two prefixes — `/auth/*` for public endpoints (no JWT) and `/user/*` for authenticated endpoints. Both live in `ui/user/web/`. No other entity may split its route prefix.
+- **Format: verb-based kebab-case.** No camelCase, no snake_case. The path expresses the action: `/{entity}/{action-verb}`.
+- A view can call multiple endpoints from multiple entities — routes must reflect the domain, never the caller view.
 
 ```
-✅ auth/login, auth/forgot-password, auth/validate-email, auth/sign-in-provider
-❌ login/login, forgotPassword/forgotPassword, forgot_password/recover
+✅ /{entity}/{action-verb}, /auth/{action-verb}, /user/{action-verb}
+❌ /{view}/{action}, /camelCaseAction, /snake_case_action
 ```
+
+> **Concrete example (Streeling):**
+> ✅ `/match/get-near-matches`, `/offer/cancel-offer`, `/team/create-team`, `/auth/login`, `/auth/forgot-password`, `/user/update-profile`
+> ❌ `/login/login`, `/forgotPassword/recover`, `/home/get-matches`
+
+## WebSocket Standards
+
+- **Folder:** `ui/{entity}/ws/` (BE) and `infra/{entity}/ws/` (FE). Only create the folder when WS code actually exists — no empty `ws/` placeholders.
+- **Path:** `/{entity}/{channel}/{id}` — the URL **does not include** a `ws` segment. Differentiation is by protocol (`Upgrade: websocket` header), not by path.
+- 1:1 mapping with the HTTP rule: `BE ui/{entity}/ws/{Entity}{Channel}WsRoutes.kt` ↔ `FE infra/{entity}/ws/{Entity}{Channel}WsClient.kt`.
+
+```
+✅ WS /{entity}/{channel}/{id}
+❌ WS /{entity}/ws/{channel}/{id}     ❌ WS /ws/{entity}/{channel}/{id}
+```
+
+> **Concrete example (Streeling):** ✅ `WS /team/chat/{teamId}`, `WS /match/chat/{matchId}` — ❌ `WS /team/ws/chat/{teamId}`.
+
+## Exception Organization
+
+- **Per-domain exception files in `app/{entity}/{Entity}Exceptions.kt`.** Do not dump every domain exception into a single shared file.
+- **Cross-cutting exceptions live in `core/shared/`**, one file per type. Typical baseline:
+  - `core/shared/AppException.kt` — base/sealed root
+  - `core/shared/NotAuthorizedException.kt`
+  - `core/shared/NetworkException.kt`
+- All domain exceptions still inherit from `AppException` (or `DomainException`/`CodedException` as defined in i18n) to preserve the structured `code` contract.
+
+> **Example (Streeling):** `app/user/UserExceptions.kt`, `app/team/TeamExceptions.kt`, `app/match/MatchExceptions.kt`, `app/offer/OfferExceptions.kt`.
+
+## Performance Patterns
+
+- **Mongo `$lookup` over application-layer N+1 loops.** When a route returns nested entities, use a single `$lookup` aggregation pipeline in the Mongo repository instead of calling sub-repos in a `forEach`. Standard pipeline shape: `$match` → `$sort` → `$skip`/`$limit` → `$lookup` → project.
+- **Apply pagination (`$skip`/`$limit`) before `$lookup`** — never lookup the entire collection then paginate.
+- **Shared TTL constants per domain context.** When multiple related collections must expire together (e.g., a parent record plus its append-only children), define one TTL constant in `core/shared/` and reuse it across the affected repositories. Never duplicate TTL values across entities.
+- **Append-only sub-entities as separate write-only collections** with the same TTL as their parent. They do not mutate the parent record; they are streams.
+
+> **Concrete example (Streeling):**
+> - `OfferRepositoryMongo.findReceivedByUserIdPopulated` populates `team + sender user` via `$lookup`.
+> - `core/shared/MessageTtl.kt` is reused by `MatchMsgReaction`, `TeamMsgReaction`, `MatchMsgReply`, `TeamMsgReply` (all share the same TTL as the parent message).
 
 ## Technical Debt Documentation
 
@@ -64,13 +117,13 @@ Three-layer strategy. Apply consistently across all repos.
 - Structure (qualifier-explicit + brand-aligned fallback):
   ```
   composeApp/src/commonMain/composeResources/
-    values/strings.xml         # FALLBACK for unsupported locales (pt, fr, de, etc.) — use brand language (es-CL)
-    values-es/strings.xml      # any es-* locale (es-CL, es-MX, es-ES, ...)
-    values-en/strings.xml      # any en-* locale (en-US, en-GB, ...)
-    values-es-rCL/strings.xml  # OPTIONAL: only if region differs from values-es/
+    values/strings.xml             # FALLBACK for unsupported locales — duplicates the brand's primary language
+    values-{primary-lang}/...      # explicit qualifier for the brand's primary language
+    values-{secondary-lang}/...    # explicit qualifier for each additional supported language
+    values-{lang}-r{REGION}/...    # OPTIONAL: only when region content differs from values-{lang}/
   ```
-- **Critical:** `values/` is NOT "the default language" — it is the **fallback when no locale qualifier matches**. Put the brand's primary language here (es-CL for Streeling/Latam) so users with exotic locales (Portuguese, French, etc.) see the brand language instead of a random default.
-- Always create the explicit `values-{lang}/` for each supported language. Do NOT rely on `values/` to mean "Spanish" — name it explicitly with `values-es/`.
+- **Critical:** `values/` is NOT "the default language" — it is the **fallback when no locale qualifier matches**. Put the brand's primary language here so users with exotic locales (e.g., Portuguese, French, German) see the brand language instead of a random default.
+- Always create the explicit `values-{lang}/` for each supported language. Do NOT rely on `values/` to carry an implicit language identity — name it explicitly with `values-{lang}/`.
 - Use `stringResource(Res.string.<key>)` in composables — never hardcode user-facing literals.
 - Args: `stringResource(Res.string.<key>, arg1, arg2)` for parametrized strings (`%1$s`).
 - **No XML escape for apostrophes** in compose-resources (unlike Android XML). Use `Don't`, NOT `Don\'t` — the backslash is not unescaped and will be visible to users.
@@ -98,21 +151,21 @@ Three-layer strategy. Apply consistently across all repos.
 - **Error codes (BE):** `{CONTEXT}_{ERROR_TYPE}` SCREAMING_SNAKE — e.g., `AUTH_INVALID_CREDENTIALS`, `VALIDATION_INVALID_EMAIL`. Codes follow the cause (the exception), not the caller endpoint, so they are reusable across contexts.
 
 ### Locale policy
-- **Brand language:** `es-CL` — preserves local idiosyncrasy. Lives in `values-es/` AND `values/` (the latter as fallback for unsupported locales).
-- **Secondary:** `en-US` — lives in `values-en/`.
+- Each project declares its **brand (primary) language** and **supported secondary languages** in `docs/architecture.md`. The brand language lives in `values-{primary}/` AND in `values/` (the latter as fallback for unsupported locales).
 - **Locale resolution:** automatic from system locale. **No manual setting in v1.**
-- A device in `en-*` will see English. A device in `es-*` will see Spanish. A device in any other locale (pt, fr, de, …) will fall back to `values/` and see the brand language (Spanish).
+- A device in `{lang}-*` resolves to `values-{lang}/`; any other locale falls back to `values/` (the brand language).
 - **Testing locales:** use Android per-app locale to test without changing system settings:
   ```
-  adb shell cmd locale set-app-locales <package> --locales es-CL
-  adb shell cmd locale set-app-locales <package> --locales en-US
+  adb shell cmd locale set-app-locales <package> --locales {lang}-{REGION}
   adb shell cmd locale set-app-locales <package> --locales ""        # reset
   ```
 - New languages: add `values-{lang}/strings.xml` with the exact same keys; missing keys fall back to `values/` (brand language).
 
+> **Example (Streeling):** brand language = `es-CL` (lives in `values-es/` and `values/`); secondary = `en-US` (lives in `values-en/`). A device in `pt-BR` falls back to `values/` and sees Spanish.
+
 ### Migration policy
 - Migrate views in scope only — leave `// TODO(i18n): ...` markers (see Technical Debt Documentation) on out-of-scope files.
-- BE error-code refactor must be scoped per context (auth, team, match, etc.) — don't refactor everything in one PR. Out-of-scope contexts get `TODO(i18n)` on each exception file and on each route catch.
+- BE error-code refactor must be scoped per context (one entity / one context at a time) — don't refactor everything in one PR. Out-of-scope contexts get `TODO(i18n)` on each exception file and on each route catch.
 
 ## Investigation Methodology
 

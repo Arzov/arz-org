@@ -12,7 +12,7 @@
 // Pattern 2 — Plain state-holder ViewModel (the standard)
 // ============================================================
 
-// app/{feature}/{Feature}UiState.kt
+// app/{entity}/{Feature}UiState.kt   — entity that owns the data (e.g. app/user/ for register/login)
 data class RegisterUiState(
     val email: String = "",
     val password: String = "",
@@ -22,7 +22,7 @@ data class RegisterUiState(
     val codeSentPayload: PendingRegistration? = null, // side-effect signal
 )
 
-// app/{feature}/{Feature}ViewModel.kt
+// app/{entity}/{Feature}ViewModel.kt
 class RegisterViewModel(
     private val scope: CoroutineScope,         // injected from rememberCoroutineScope()
     private val sendValidationCodeService: SendValidationCodeService,
@@ -62,7 +62,7 @@ class RegisterViewModel(
     }
 }
 
-// ui/{feature}/screen/{Feature}Screen.kt
+// ui/{view}/screen/{Feature}Screen.kt   — VIEW grouping (e.g. ui/auth/screen/RegisterScreen.kt)
 @Composable
 fun RegisterScreen(
     viewModel: RegisterViewModel,

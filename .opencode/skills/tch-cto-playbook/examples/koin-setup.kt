@@ -1,7 +1,7 @@
-// infra/_config/koin/AppModule.kt
+// ui/shared/web/AppModule.kt — Koin app wiring lives alongside Ktor plugins in ui/shared/web/
 val appModule = module {
     // Infrastructure
-    single { MongoClient(getProperty("MONGO_URI")).getDatabase("streeling") }
+    single { MongoClient(getProperty("MONGO_URI")).getDatabase(getProperty("MONGO_DB")) }
     single<UserRepository> { UserMongoRepository(get()) }
 
     // Use Cases
