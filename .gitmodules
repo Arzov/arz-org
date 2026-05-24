@@ -4,3 +4,6 @@
 [submodule "streeling/stg-app"]
 	path = projects/streeling/stg-app
 	url = https://github.com/Arzov/stg-app.git
+[submodule "streeling/stg-infra"]
+	path = projects/streeling/stg-infra
+	url = https://github.com/Arzov/stg-infra.git
