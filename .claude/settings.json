@@ -1,0 +1,20 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(/Users/franco.barrientos/Library/Android/sdk/platform-tools/adb devices *)",
+      "Bash(/Users/franco.barrientos/Library/Android/sdk/platform-tools/adb kill-server *)",
+      "Bash(/Users/franco.barrientos/Library/Android/sdk/platform-tools/adb start-server *)",
+      "Bash(/Users/franco.barrientos/Library/Android/sdk/emulator/emulator -list-avds)",
+      "Bash(./gradlew test *)",
+      "Bash(./gradlew compileKotlinIosArm64)",
+      "Bash(grep -v \"^build$\")",
+      "Bash(grep -E \"\\\\.\\(kt|kts\\)$\")"
+    ],
+    "additionalDirectories": [
+      "/Users/franco.barrientos/Documents/GitHub/stg-app-rnative/src/assets/translations/types",
+      "/Users/franco.barrientos/Documents/GitHub/stg-app-rnative/src/assets/translations/locales/es",
+      "/Users/franco.barrientos/Documents/GitHub/stg-app-rnative/src/design-system/button",
+      "/Users/franco.barrientos/Documents/GitHub/stg-app-rnative/src/app/protected/forms"
+    ]
+  }
+}
