@@ -7,3 +7,6 @@
 [submodule "streeling/stg-infra"]
 	path = projects/streeling/stg-infra
 	url = https://github.com/Arzov/stg-infra.git
+[submodule "arzov/arz-credentials"]
+	path = projects/arzov/arz-credentials
+	url = https://github.com/Arzov/arz-credentials.git
