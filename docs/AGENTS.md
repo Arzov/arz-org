@@ -134,15 +134,6 @@ When adding agents for other departments (Design, Finance, Growth, Legal, Strate
 - `fin-analyst` (Finance → Analyst)
 - etc.
 
-## Claude Code Mirror
-
-The same system is usable from Claude Code via `.claude/` at the workspace root:
-
-- **Agents:** `.claude/agents/{org-ceo,tch-cto,tch-developer}.md` — adapted copies (Claude Code frontmatter). Models map to Claude tiers: CEO/CTO → `opus`, Developer → `sonnet` (Claude Code cannot run OpenAI/Copilot models).
-- **Skills:** `.claude/skills/*` — **symlinks** to `.opencode/skills/*`. Edit skills only in `.opencode/skills/`; the mirror updates automatically.
-
-**Key difference:** Claude Code subagents cannot spawn other subagents, so the CEO → CTO → Developer chain is orchestrated by the main conversation, handing off through the SDD artifacts on disk (`spec.md` → `plan.md`/`tasks.md` → implementation). Each agent ends its response saying which agent to invoke next.
-
 ---
 
-> **Configuration:** Source of truth in `.opencode/agents/` and `.opencode/skills/`. Claude Code mirror in `.claude/` (agents adapted, skills symlinked).
+> **Configuration:** All agent definitions in `.opencode/agents/`. All playbooks in `.opencode/skills/`.
