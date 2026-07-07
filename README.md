@@ -1,6 +1,6 @@
 # Arzov Workspace
 
-**Arzov** is a multi-agent orchestration platform for strategic planning and technical execution. Using 3 specialized AI agents (CEO, CTO, Developer) on a unified model, Arzov coordinates decision-making across organizational and technical domains.
+**Arzov** is a multi-agent orchestration platform for strategic planning and technical execution. Using 3 specialized AI agents (CEO, CTO, Developer), each on a model suited to its role, Arzov coordinates decision-making across organizational and technical domains following **Spec-Driven Development (SDD)**.
 
 Powered by [opencode](https://opencode.ai) — a platform for autonomous AI agents and multi-agent orchestration.
 
@@ -10,13 +10,13 @@ Requires [opencode](https://opencode.ai) installed and configured.
 
 ### Main Agents
 
-| Agent | Invoke | Purpose |
-|-------|--------|---------|
-| **org-ceo** | `@ceo` | Strategic decisions, planning, delegation to CTO |
-| **tch-cto** | `@cto` | Architecture, repos, CI/CD, investigation, adversarial review, code review |
-| **tch-developer** | `@dev` | Full-stack: Ktor (backend), Compose/KMP (frontend), simple/fast tasks |
+| Agent | Invoke | Purpose | Model |
+|-------|--------|---------|-------|
+| **org-ceo** | `@ceo` | Strategic decisions, planning, spec ownership, delegation to CTO | `openai/gpt-5.5` |
+| **tch-cto** | `@cto` | Architecture, repos, CI/CD, investigation, adversarial review, code review | `github-copilot/claude-sonnet-5` |
+| **tch-developer** | `@dev` | Full-stack: Ktor (backend), Compose/KMP (frontend), simple/fast tasks | `github-copilot/claude-sonnet-4.6` |
 
-All agents run on `opencode/claude-sonnet-4-6`.
+Models are pinned per agent in `.opencode/agents/` — deep reasoning for planning (CEO), Copilot subscription models for engineering (no pay-per-use).
 
 ## Documentation
 
@@ -34,14 +34,16 @@ All agents run on `opencode/claude-sonnet-4-6`.
 │
 ├── projects/             # Project folders (git submodules)
 │   ├── streeling/        # Project: Streeling (code: stg)
+│   │   ├── specs/        # SDD artifacts per feature (spec.md, plan.md, tasks.md)
 │   │   ├── stg-api/      # Backend (Ktor + MongoDB)
 │   │   └── stg-app/      # Frontend (Compose/KMP)
 │   └── [others]/
 │
 ├── .opencode/            # Agent config and skills
-│   ├── agents/           # Agent definitions (JSON/YAML)
+│   ├── agents/           # Agent definitions (Markdown + frontmatter)
 │   ├── skills/           # Playbooks and reference materials
-│   │   ├── core/         # Shared standards & architecture guides
+│   │   ├── core/         # Shared standards
+│   │   ├── sdd/          # Spec-Driven Development workflow + templates
 │   │   ├── org-ceo-playbook/
 │   │   ├── tch-cto-playbook/
 │   │   └── tch-developer-playbook/
@@ -68,14 +70,17 @@ See [hexagon-architecture.md](.opencode/skills/tch-cto-playbook/references/hexag
 
 ## Agent Communication
 
-Agents communicate via the `task()` function:
+Agents communicate via the `task()` function. Features follow SDD: `spec.md` (CEO) → `plan.md` + `tasks.md` (CTO) → implementation (Developer).
 
 ```python
-# CEO delegates to CTO
-task(subagent_type="tch-cto", prompt="Diseña arquitectura para pagos")
+# CEO delegates a feature to CTO (after spec approval)
+task(subagent_type="tch-cto", prompt="Spec approved at projects/{project}/specs/{slug}/spec.md — produce plan and tasks")
 
-# CTO delegates to Developer (BE / FE / full-stack / simple)
-task(subagent_type="tch-developer", prompt="Implementa POST /users")
+# CEO consults CTO without triggering work
+task(subagent_type="tch-cto", prompt="CONSULT ONLY (no implementation): ...")
+
+# CTO delegates to Developer (feature / fix / simple)
+task(subagent_type="tch-developer", prompt="Execute tasks.md at projects/{project}/specs/{slug}/ — repo stg-api")
 ```
 
 Investigation, adversarial review, and architectural code review are CTO responsibilities — see `tch-cto-playbook`.
@@ -85,9 +90,10 @@ See [`docs/AGENTS.md`](docs/AGENTS.md#usage-examples) for more examples.
 ## Company Standards
 
 All projects follow:
-- **GitFlow branching** (main, develop, feature/*, hotfix/*)
+- **GitFlow branching** (master, develop, feature/*, fix/*, release/*, hotfix/*, chore/*)
 - **Git commit conventions** (type: scope: message)
-- **Test coverage ≥95%** across all layers
+- **Test coverage** ≥95% backend, ≥80% frontend UI logic
+- **Spec-Driven Development** for all features (see `.opencode/skills/sdd/`)
 - **No hardcoded secrets** (use `.env`)
 - **Terraform-managed infrastructure** (GCP)
 

@@ -10,6 +10,8 @@ description: "Master playbook for the Developer of Arzov (BE + FE). Use this ski
 This playbook covers both backend (Ktor) and frontend (KMP/Compose) development.
 Load the appropriate section based on your current task context.
 
+**Features arrive as a `tasks.md` in a spec folder (SDD)** — implement only what is listed there, check boxes as you go, report with evidence. See `.opencode/skills/sdd/SKILL.md`.
+
 ---
 
 ## Shared Standards (BE + FE)
@@ -37,24 +39,13 @@ Kotlin · Ktor · MongoDB · Koin · GCP
 
 ### Layer Conventions
 
-All 4 backend layers are organized by ENTITY. The set of entities is defined per project (declared in `docs/architecture.md`); `shared` is always present for cross-cutting code. FLAT structure inside each entity — no `vo/`, `validation/`, etc.
-
-| Layer | Location | Organized by |
-|---|---|---|
-| Entities + VO | `core/{entity}/` | ENTITY |
-| Use Cases | `app/{entity}/` | ENTITY |
-| Per-domain exceptions | `app/{entity}/{Entity}Exceptions.kt` | ENTITY |
-| HTTP Routes | `ui/{entity}/web/` | ENTITY |
-| WS Routes | `ui/{entity}/ws/` | ENTITY (only when WS exists) |
-| Mongo Repos | `infra/{entity}/mongo/` | ENTITY |
-| Mongo plugins / serializers | `infra/shared/mongo/` | — |
-| Ktor plugins (Auth, Routing, CORS, ...) | `ui/shared/web/` | — |
-| Cross-cutting exceptions | `core/shared/` | — |
+Canonical structure and layer tables: `.opencode/skills/tch-cto-playbook/references/hexagon-architecture.md` → *Backend Structure*.
+Key points: all 4 layers organized by ENTITY (set declared in the repo's `docs/architecture.md`), FLAT inside each entity; Mongo plugins/serializers in `infra/shared/mongo/`; Ktor plugins in `ui/shared/web/`; cross-cutting exceptions in `core/shared/`.
 
 ### Ktor Standards
 - **Route prefix follows the owning entity** — `/{entity}/*`. The `user` entity (when present) is the conventional exception, also exposing `/auth/*` for public endpoints. Full policy in `tch-cto-playbook` → *API Routing Standards*.
-- **Verb-based kebab-case** — `/{entity}/{action-verb}`. Example (Streeling): `/match/get-near-matches`, `/offer/cancel-offer`, `/team/create-team`.
-- **WebSocket paths do not include `ws`** — `WS /{entity}/{channel}/{id}`, not `WS /{entity}/ws/{channel}/{id}`. See *WebSocket Standards*. Example (Streeling): `WS /team/chat/{teamId}`.
+- **Verb-based kebab-case** — `/{entity}/{action-verb}` (e.g., `/order/cancel-order`).
+- **WebSocket paths do not include `ws`** — `WS /{entity}/{channel}/{id}`, not `WS /{entity}/ws/{channel}/{id}`. See *WebSocket Standards*.
 - HTTP methods: GET (read), POST (create), PUT/PATCH (update), DELETE (remove)
 - Request/Response: typed data classes — never raw strings
 - Status codes: 200, 201, 204, 400, 401, 403, 404, 500
@@ -68,7 +59,7 @@ All 4 backend layers are organized by ENTITY. The set of entities is defined per
 - Always use repository pattern — never raw collection access in use cases
 - **Prefer `$lookup` aggregation over application-layer N+1 loops** when populating nested entities. Apply pagination (`$skip`/`$limit`) before `$lookup`. See `tch-cto-playbook` → *Performance Patterns*.
 - Mongo plugins/serializers/codecs live in `infra/shared/mongo/` — never in a `_serializers/` folder.
-- **Shared TTL constants in `core/shared/`** when multiple related collections must expire together. Example (Streeling): `core/shared/MessageTtl.kt` reused by reactions and replies of the parent message.
+- **Shared TTL constants in `core/shared/`** when multiple related collections must expire together.
 - See example: `.opencode/skills/tch-cto-playbook/examples/mongo-repo.kt`
 
 ### Use Case Pattern
@@ -125,25 +116,8 @@ Kotlin Multiplatform · Compose Multiplatform · Koin · KMP
 
 ### Layer Conventions
 
-`core/`, `app/`, `infra/` mirror the backend's entity grouping. Only `ui/` is organized by VIEW.
-
-| Layer | Location | Organized by |
-|---|---|---|
-| Entities + VO | `core/{entity}/` | ENTITY |
-| Use Cases + Ports | `app/{entity}/` | ENTITY |
-| Per-domain exceptions | `app/{entity}/{Entity}Exceptions.kt` | ENTITY |
-| Cross-cutting (validators, exceptions) | `core/shared/`, `app/shared/` | — |
-| HTTP Web Repos | `infra/{entity}/web/` | ENTITY |
-| WS Clients | `infra/{entity}/ws/` | ENTITY (only when WS exists) |
-| Screens | `ui/{view}/screen/` | VIEW |
-| Components | `ui/{view}/components/` | VIEW |
-| Cross-view screens (shell / main / permissions) | `ui/shared/screen/` | — |
-| Cross-view components (avatars, cards, bars, ...) | `ui/shared/components/` | — |
-| Error translator | `ui/shared/error/ErrorCodeTranslator.kt` | — |
-
-`ui/` views are project-defined (declared in `docs/architecture.md`). A `shared` view always exists for cross-cutting screens/components.
-
-> **Example (Streeling):** views = `auth`, `match`, `team`, `requests`, `user`, `shared`. Cross-view examples: `ui/shared/screen/MainScreen.kt`, `ui/shared/MainNavState.kt`.
+Canonical structure and layer tables: `.opencode/skills/tch-cto-playbook/references/hexagon-architecture.md` → *Frontend Structure*.
+Key points: `core/`, `app/`, `infra/` mirror the backend's entities; only `ui/` is organized by VIEW (set declared in the repo's `docs/architecture.md`); cross-view screens/components in `ui/shared/`; error translator at `ui/shared/error/ErrorCodeTranslator.kt`.
 
 ### State Management
 - **ViewModel** as source of truth — StateFlow for reactive state
@@ -182,8 +156,6 @@ Kotlin Multiplatform · Compose Multiplatform · Koin · KMP
 - 1:1 entity mapping — `FE infra/{entity}/web/{Entity}WebRepository.kt` ↔ `BE ui/{entity}/web/{Entity}Routes.kt`
 - 1:1 entity mapping — `FE infra/{entity}/ws/{Entity}{Channel}WsClient.kt` ↔ `BE ui/{entity}/ws/{Entity}{Channel}WsRoutes.kt`
 - No hardcoded URLs — load from env / build config
-
-> **Concrete example (Streeling):** `FE infra/match/web/MatchWebRepository.kt` ↔ `BE ui/match/web/MatchRoutes.kt`; `FE infra/team/ws/TeamChatWsClient.kt` ↔ `BE ui/team/ws/TeamChatWsRoutes.kt`.
 
 ### Frontend Testing
 - ≥80% coverage for UI logic (ViewModels, use cases); Mockk for mocks

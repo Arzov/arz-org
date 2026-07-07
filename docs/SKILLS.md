@@ -9,7 +9,8 @@ Playbooks contain role-specific instructions, decision frameworks, and best prac
 | Skill | Agents | Purpose | Location |
 |-------|--------|---------|----------|
 | **core** | (reference) | Shared transversal standards (mission, vision, decision filters, response format, language standard) | `.opencode/skills/core/` |
-| **org-ceo-playbook** | org-ceo | Strategic orchestration, mission alignment, delegation rules, 6-dept framework | `.opencode/skills/org-ceo-playbook/` |
+| **sdd** | all | Spec-Driven Development workflow: spec → plan → tasks lifecycle, gates, ownership per role, artifact templates | `.opencode/skills/sdd/` |
+| **org-ceo-playbook** | org-ceo | Strategic orchestration, mission alignment, delegation rules, advisory consultation, 6-dept framework | `.opencode/skills/org-ceo-playbook/` |
 | **tch-cto-playbook** | tch-cto | Architecture decisions, repo patterns, CI/CD, engineering standards, hexagonal architecture, GitFlow, code examples, investigation methodology, adversarial review, code review | `.opencode/skills/tch-cto-playbook/` |
 | **tch-developer-playbook** | tch-developer | Hexagonal layers (ui→app→core→infra), BE/FE patterns, testing strategy | `.opencode/skills/tch-developer-playbook/` |
 
@@ -21,6 +22,9 @@ Playbooks contain role-specific instructions, decision frameworks, and best prac
 │   ├── SKILL.md                              # Skill definition
 │   └── references/
 │       └── standards.md                      # Transversal standards (mission, vision, filters)
+│
+├── sdd/
+│   └── SKILL.md                              # SDD workflow + spec/plan/tasks templates
 │
 ├── org-ceo-playbook/
 │   └── SKILL.md                              # CEO role definition
@@ -41,15 +45,15 @@ Playbooks contain role-specific instructions, decision frameworks, and best prac
 
 ### org-ceo
 - **Primary:** `org-ceo-playbook`
-- **Reference:** `core`
+- **Reference:** `core`, `sdd` (owns `spec.md`)
 
 ### tch-cto
 - **Primary:** `tch-cto-playbook`
-- **Reference:** `core`
+- **Reference:** `core`, `sdd` (owns `plan.md` + `tasks.md`)
 
 ### tch-developer
 - **Primary:** `tch-developer-playbook`
-- **Reference:** `core`, `tch-cto-playbook` (architecture + examples)
+- **Reference:** `core`, `sdd` (executes `tasks.md`), `tch-cto-playbook` (architecture + examples)
 
 ## How Skills Work
 
@@ -59,10 +63,18 @@ Playbooks contain role-specific instructions, decision frameworks, and best prac
 
 ## Playbook Contents
 
+### sdd
+- Lifecycle: `spec.md` (CEO) → `plan.md` + `tasks.md` (CTO) → implementation (Developer)
+- Gates between stages; artifacts live at `projects/{project}/specs/{feature-slug}/`
+- Templates for all three artifacts
+- Scope exception: fixes/chores skip SDD, features never do
+
 ### org-ceo-playbook
 - Mission alignment (entertain/connect/transcend)
 - 6-department framework (org, tch, dsg, fin, grw, leg)
 - Delegation patterns (CEO → CTO only)
+- Advisory consultation (`CONSULT ONLY` prefix — technical input without execution)
+- Feature flow via SDD (`spec.md` ownership)
 - Strategic decision criteria
 
 ### tch-cto-playbook
@@ -95,10 +107,10 @@ To reference skill content in your agent prompts or decision-making:
 
 ```python
 # Load CTO playbook for an architectural task
-task(subagent_type="tch-cto", prompt="Usa tch-cto-playbook para revisar: ...")
+task(subagent_type="tch-cto", prompt="Using tch-cto-playbook, review: ...")
 
 # Reference architecture standards from a developer task
-task(subagent_type="tch-developer", prompt="Basándote en tch-cto-playbook/references/hexagon-architecture.md, ...")
+task(subagent_type="tch-developer", prompt="Following tch-cto-playbook/references/hexagon-architecture.md, ...")
 ```
 
 ---

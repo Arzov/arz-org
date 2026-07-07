@@ -32,6 +32,9 @@ Skills and agents reference these files using paths from `.opencode/`:
 .opencode/skills/core/references/standards.md
 ```
 
+Cross-role workflows:
+- SDD (spec → plan → tasks): `.opencode/skills/sdd/SKILL.md`
+
 Technical references are now located in department playbooks:
 - Engineering standards: `.opencode/skills/tch-cto-playbook/references/engineering-standards.md`
 - Architecture: `.opencode/skills/tch-cto-playbook/references/hexagon-architecture.md`

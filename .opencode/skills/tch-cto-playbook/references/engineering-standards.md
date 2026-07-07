@@ -7,7 +7,7 @@ Technical standards enforced by the CTO. All engineering work must comply with t
 - **Coverage:** ≥95% — never deploy without passing CI (lint + tests + coverage)
 - **Secrets:** `.env` file (never committed) + `.env.example` committed with placeholders
 - **Infrastructure:** Terraform on GCP — manual cloud changes forbidden
-- **Hardcoding:** Never hardcode tweakable values — use `_config/` + env vars
+- **Hardcoding:** Never hardcode tweakable values — env vars + co-located config (no `_config/` folders; see `hexagon-architecture.md` → *Configuration & Plugins*)
 - **DRY:** Never duplicate code — extract reusable components
 
 ## Frontend State Management (KMP/Compose)

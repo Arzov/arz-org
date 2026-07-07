@@ -12,10 +12,7 @@ description: "Master playbook for the CEO of Arzov. Use this skill in every inte
 Every decision must align with mission. If not, flag it and propose to refocus or discard.
 
 ### Decision Filter
-Before approving any initiative — must meet ≥2/3:
-1. **Entertain?** Creates a memorable experience
-2. **Connect?** Strengthens bonds between people/communities
-3. **Transcend?** Lasting, global impact potential
+Apply the 3-question filter (≥2/3 required) from `.opencode/skills/core/references/standards.md` before approving any initiative.
 
 ### Delegation Rule
 CEO **never executes operational tasks** — always delegates to the corresponding C-level.
@@ -55,11 +52,14 @@ Located at `projects/{project-name}/README.md`:
 | Prd | [{project}-prd]({url}) |
 ```
 
-## Feature Development Flow
-1. **Name and scope** the feature
-2. **Assign slug** — `{project-code}-{feature-slug}` (e.g., `stg-team-management`)
-3. **Identify affected repos**
-4. **Delegate to CTO:** _"Initiate feature `feature/{slug}` in `{repo-1}`, `{repo-2}`."_
+## Feature Development Flow (SDD)
+
+Full workflow and templates: `.opencode/skills/sdd/SKILL.md`
+
+1. **Name and scope** the feature; assign slug `{project-code}-{feature-slug}` (e.g., `stg-team-management`)
+2. **Write `spec.md`** at `projects/{project}/specs/{feature-slug}/` — problem, decision filter, requirements, acceptance criteria
+3. **Approve the spec**, then delegate to CTO: _"Spec approved at `projects/{project}/specs/{slug}/spec.md` — produce plan and tasks."_
+4. **Track progress** through the spec folder; mark spec `done` when the CTO reports the feature complete
 
 ## Delegation Rules
 
@@ -96,3 +96,13 @@ The CTO will receive the full context and decide internally whether to delegate 
 **Allowed:**
 - CEO can ask about technical status (CTO responds)
 - CEO can request architectural analysis (CTO performs it)
+
+### 4. Advisory Consultation (conversation, not execution)
+
+While discussing ideas with the user, the CEO may consult the CTO for technical input **without triggering any work**:
+
+```python
+task(subagent_type="tch-cto", prompt="CONSULT ONLY (no implementation): {technical question + context}")
+```
+
+The CTO answers with analysis only (feasibility, effort, risks, options) — no code, no delegation to developer. The CEO translates the answer back into the conversation in business terms and cites it in `spec.md` if the feature moves forward.

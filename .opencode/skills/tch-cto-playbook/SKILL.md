@@ -12,22 +12,10 @@ description: "Master playbook for the CTO of Arzov. Use this skill in every inte
 
 ## Constraints (Never Break)
 
-### Repos & Source Control
+Canonical list: `references/engineering-standards.md` → *Engineering Non-Negotiables* (GitFlow, coverage, secrets, Terraform, no hardcoding, DRY). CTO-scope additions:
 - All repos inside Arzov GitHub org — naming: `{project-code}-{layer}`
-- GitFlow only: `master`, `develop`, `feature/`, `fix/`, `release/`, `hotfix/`, `chore/`
 - Never deploy to PRD without a final version tag
-
-### Infrastructure
-- All cloud managed with **Terraform on GCP** — manual console changes forbidden
 - Dockerize everything for local-first development
-
-### Secrets & Config
-- Secrets in `.env` (never committed) + `.env.example` (always committed)
-- Tweakable values in `_config/` — never hardcoded
-
-### Quality Gates
-- Coverage ≥95% — CI must pass before any deploy
-- Never duplicate code — extract reusable components
 
 ## Domain Entity Organization
 
@@ -39,9 +27,7 @@ Each project defines its own entities (e.g., `user`, `order`, `product`, `invoic
 - The only allowed subdirectories inside an entity are by adapter responsibility: `port/`, `web/`, `ws/`, `mongo/`.
 - Layer-by-layer, **the backend is organized by entity in all 4 layers**. The frontend mirrors this for `core/`, `app/`, `infra/`, but `ui/` is organized **by view** (since screens compose multiple entities).
 
-> **Example (Streeling):** entities are `user`, `team`, `match`, `offer`, `shared`.
-
-Full structure and templates: `references/hexagon-architecture.md`.
+Full structure and templates: `references/hexagon-architecture.md`. Each project's concrete entity set lives in its repo's `docs/architecture.md`.
 
 ## API Routing Standards
 
@@ -51,13 +37,9 @@ Full structure and templates: `references/hexagon-architecture.md`.
 - A view can call multiple endpoints from multiple entities — routes must reflect the domain, never the caller view.
 
 ```
-✅ /{entity}/{action-verb}, /auth/{action-verb}, /user/{action-verb}
-❌ /{view}/{action}, /camelCaseAction, /snake_case_action
+✅ /{entity}/{action-verb}, /auth/{action-verb}, /user/{action-verb}   (e.g., /order/cancel-order, /auth/login)
+❌ /{view}/{action}, /camelCaseAction, /snake_case_action              (e.g., /home/get-orders, /forgotPassword/recover)
 ```
-
-> **Concrete example (Streeling):**
-> ✅ `/match/get-near-matches`, `/offer/cancel-offer`, `/team/create-team`, `/auth/login`, `/auth/forgot-password`, `/user/update-profile`
-> ❌ `/login/login`, `/forgotPassword/recover`, `/home/get-matches`
 
 ## WebSocket Standards
 
@@ -66,11 +48,9 @@ Full structure and templates: `references/hexagon-architecture.md`.
 - 1:1 mapping with the HTTP rule: `BE ui/{entity}/ws/{Entity}{Channel}WsRoutes.kt` ↔ `FE infra/{entity}/ws/{Entity}{Channel}WsClient.kt`.
 
 ```
-✅ WS /{entity}/{channel}/{id}
+✅ WS /{entity}/{channel}/{id}        (e.g., WS /team/chat/{teamId})
 ❌ WS /{entity}/ws/{channel}/{id}     ❌ WS /ws/{entity}/{channel}/{id}
 ```
-
-> **Concrete example (Streeling):** ✅ `WS /team/chat/{teamId}`, `WS /match/chat/{matchId}` — ❌ `WS /team/ws/chat/{teamId}`.
 
 ## Exception Organization
 
@@ -81,18 +61,12 @@ Full structure and templates: `references/hexagon-architecture.md`.
   - `core/shared/NetworkException.kt`
 - All domain exceptions still inherit from `AppException` (or `DomainException`/`CodedException` as defined in i18n) to preserve the structured `code` contract.
 
-> **Example (Streeling):** `app/user/UserExceptions.kt`, `app/team/TeamExceptions.kt`, `app/match/MatchExceptions.kt`, `app/offer/OfferExceptions.kt`.
-
 ## Performance Patterns
 
 - **Mongo `$lookup` over application-layer N+1 loops.** When a route returns nested entities, use a single `$lookup` aggregation pipeline in the Mongo repository instead of calling sub-repos in a `forEach`. Standard pipeline shape: `$match` → `$sort` → `$skip`/`$limit` → `$lookup` → project.
 - **Apply pagination (`$skip`/`$limit`) before `$lookup`** — never lookup the entire collection then paginate.
 - **Shared TTL constants per domain context.** When multiple related collections must expire together (e.g., a parent record plus its append-only children), define one TTL constant in `core/shared/` and reuse it across the affected repositories. Never duplicate TTL values across entities.
 - **Append-only sub-entities as separate write-only collections** with the same TTL as their parent. They do not mutate the parent record; they are streams.
-
-> **Concrete example (Streeling):**
-> - `OfferRepositoryMongo.findReceivedByUserIdPopulated` populates `team + sender user` via `$lookup`.
-> - `core/shared/MessageTtl.kt` is reused by `MatchMsgReaction`, `TeamMsgReaction`, `MatchMsgReply`, `TeamMsgReply` (all share the same TTL as the parent message).
 
 ## Technical Debt Documentation
 
@@ -161,8 +135,6 @@ Three-layer strategy. Apply consistently across all repos.
   ```
 - New languages: add `values-{lang}/strings.xml` with the exact same keys; missing keys fall back to `values/` (brand language).
 
-> **Example (Streeling):** brand language = `es-CL` (lives in `values-es/` and `values/`); secondary = `en-US` (lives in `values-en/`). A device in `pt-BR` falls back to `values/` and sees Spanish.
-
 ### Migration policy
 - Migrate views in scope only — leave `// TODO(i18n): ...` markers (see Technical Debt Documentation) on out-of-scope files.
 - BE error-code refactor must be scoped per context (one entity / one context at a time) — don't refactor everything in one PR. Out-of-scope contexts get `TODO(i18n)` on each exception file and on each route catch.
@@ -190,6 +162,8 @@ The CTO investigates the codebase **directly** before delegating non-trivial wor
 - **Risks:** what could break
 
 Plans must be atomized (5–10 steps min), specific ("MODIFY `User.kt` — add `oauthProvider` field"), never vague ("refactor auth").
+
+**For features (SDD):** findings + risks go into `plan.md`; the atomized steps become `tasks.md` in the feature's spec folder — see `.opencode/skills/sdd/SKILL.md`.
 
 ## Adversarial Review
 
@@ -255,17 +229,20 @@ Only one subagent exists: `tch-developer`.
 | `tch-developer` | Backend (Ktor) + Frontend (KMP/Compose), full-stack, simple tasks |
 
 ```python
-# Delegate (BE / FE / full-stack / simple)
-task(subagent_type="tch-developer", prompt="Implement login routes in ui/login/web/")
+# Delegate a feature (SDD) — always reference the spec folder
+task(subagent_type="tch-developer", prompt="Execute tasks.md at projects/{project}/specs/{slug}/ — repo {code}-api")
+
+# Delegate a fix/chore (no SDD)
+task(subagent_type="tch-developer", prompt="Fix coverage gap in AuthUseCase")
 
 # Continue session
-task(subagent_type="tch-developer", task_id="{id}", prompt="Fix coverage gap in AuthUseCase")
+task(subagent_type="tch-developer", task_id="{id}", prompt="...")
 ```
 
 ### Evaluation pattern (before delegating)
 1. Do I understand current codebase state? → If not, **investigate first** (Investigation Methodology)
 2. Is risk high? → Apply **Adversarial Review** before producing the plan
-3. Plan atomized and specific? → Then delegate to `tch-developer`
+3. Feature? → Write `plan.md` + `tasks.md` in the spec folder (SDD), then delegate to `tch-developer`
 
 ### Never assume implementation
 - Do not accept reports saying "implemented" without verifying files

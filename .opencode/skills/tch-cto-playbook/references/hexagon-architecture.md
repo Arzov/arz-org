@@ -18,9 +18,7 @@ All projects (BE + FE) follow hexagonal / DDD architecture. Core domain is isola
 
 Each project defines its own domain entities (e.g., `user`, `order`, `product`, `invoice`, ...) plus a `shared` entity for cross-cutting code.
 
-The set of entities is **fixed per project**: once defined, they are the only allowed top-level folders inside `core/`, `app/`, `infra/` (and `ui/` in the backend). Adding a new entity is an architectural decision, not a per-PR choice.
-
-> **Example (Streeling):** entities are `user`, `team`, `match`, `offer`, `shared`. Other projects will declare a different set in their `docs/architecture.md`.
+The set of entities is **fixed per project**: once defined, they are the only allowed top-level folders inside `core/`, `app/`, `infra/` (and `ui/` in the backend). Adding a new entity is an architectural decision, not a per-PR choice. Each project declares its concrete entity and view sets in its repo's `docs/architecture.md`.
 
 ### FLAT structure inside each entity
 
@@ -68,12 +66,6 @@ src/.../com/arzov/{project}/
     └── shared/web/                ← Ktor plugins (Auth, Routing, ContentNegotiation, CORS, ...)
 ```
 
-> **Concrete example — Streeling backend (`stg-api`):**
-> entities = `user, team, match, offer, shared`. Files include `core/user/User.kt`,
-> `core/team/TeamMember.kt`, `core/match/MatchMsgReaction.kt`, `core/shared/MessageTtl.kt`,
-> `app/user/LoginUseCase.kt`, `infra/user/mongo/UserMongoRepository.kt`,
-> `ui/user/web/AuthRoutes.kt`, `ui/team/ws/TeamChatWsRoutes.kt`.
-
 ## Frontend Structure (generic template)
 
 `core/`, `app/`, `infra/` mirror the BE entities. `ui/` is organized by VIEW — view names are project-defined.
@@ -103,11 +95,6 @@ src/.../com/arzov/{project}/
     └── shared/{NavState}.kt       ← project-specific navigation state holder
 ```
 
-> **Concrete example — Streeling frontend (`stg-app`):**
-> entities mirror BE (`user, team, match, offer, shared`). Views = `auth, match, team, requests, user, shared`.
-> Files include `ui/auth/screen/RegisterScreen.kt`, `ui/match/screen/MatchDetail.kt`,
-> `ui/team/screen/TeamChat.kt`, `ui/shared/screen/MainScreen.kt`, `ui/shared/MainNavState.kt`.
-
 ## 1:1 Alignment Rule
 
 `FE infra/{entity}/web/` ↔ `BE ui/{entity}/web/` — every frontend HTTP call maps to a backend route file in the same entity.
@@ -118,10 +105,6 @@ Generic pattern:
 - FE: `infra/{entity}/web/{Entity}WebRepository.kt` → calls `POST /{entity}/{action-verb}`
 - BE: `ui/{entity}/ws/{Entity}{Channel}WsRoutes.kt` → `WS /{entity}/{channel}/{id}`
 - FE: `infra/{entity}/ws/{Entity}{Channel}WsClient.kt` → connects `WS /{entity}/{channel}/{id}`
-
-> **Concrete example (Streeling):**
-> - BE `ui/match/web/MatchRoutes.kt` → `POST /match/get-near-matches`; FE `infra/match/web/MatchWebRepository.kt` calls it.
-> - BE `ui/team/ws/TeamChatWsRoutes.kt` → `WS /team/chat/{teamId}`; FE `infra/team/ws/TeamChatWsClient.kt` connects it.
 
 > The route path's first segment matches the owning entity. The conventional exception is the `user` entity (when present), which typically exposes both `/auth/*` (public, no JWT) and `/user/*` (authenticated) — both live in `ui/user/web/`. Other entities should not split their route prefix.
 

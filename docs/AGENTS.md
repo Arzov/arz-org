@@ -29,11 +29,13 @@
 
 ## Agents
 
-| Agent | Prefix | Function | Type |
-|:---|:---:|:---|:---:|
-| `org-ceo` | `org` | Strategic orchestration, mission alignment, delegation to CTO | primary |
-| `tch-cto` | `tch` | Architecture, repos, CI/CD, investigation, adversarial review, code review | subagent |
-| `tch-developer` | `tch` | Coding (Ktor BE + KMP/Compose FE + full-stack + simple/fast tasks) | subagent |
+| Agent | Prefix | Function | Type | Model |
+|:---|:---:|:---|:---:|:---|
+| `org-ceo` | `org` | Strategic orchestration, mission alignment, spec ownership (SDD), delegation to CTO | primary | `openai/gpt-5.5` |
+| `tch-cto` | `tch` | Architecture, repos, CI/CD, investigation, adversarial review, code review, plan/tasks (SDD) | subagent | `github-copilot/claude-sonnet-5` |
+| `tch-developer` | `tch` | Coding (Ktor BE + KMP/Compose FE + full-stack + simple/fast tasks), executes tasks.md (SDD) | subagent | `github-copilot/claude-sonnet-4.6` |
+
+**Model rationale:** CEO uses a deep-reasoning model for planning; CTO and Developer use Copilot subscription models (no pay-per-use). Avoid `opencode/*` (Zen) models — they bill per use.
 
 ## Naming Convention
 
@@ -60,17 +62,32 @@ The system was simplified from 8 agents to 3. The capabilities that previously h
 | `tch-cto-review` | Architectural sanity check | `tch-cto` (self-review) |
 | `tch-developer-fast` | Simple, fast coding tasks | `tch-developer` (same agent) |
 
-## Usage Examples
+## Feature Flow (SDD)
 
-CEO → CTO:
-```python
-task(subagent_type="tch-cto", prompt="Diseña arquitectura para pagos")
+Features follow **Spec-Driven Development** — three persistent artifacts before any code, at `projects/{project}/specs/{feature-slug}/`. Full workflow and templates: `.opencode/skills/sdd/SKILL.md`.
+
+```
+spec.md (CEO) → plan.md + tasks.md (CTO) → implementation (Developer) → review (CTO) → done (CEO)
 ```
 
-CTO → Developer (BE / FE / full-stack / simple):
+Bug fixes and chores skip SDD; features never do.
+
+## Usage Examples
+
+CEO → CTO (feature, after spec approval):
 ```python
-task(subagent_type="tch-developer", prompt="Implementa POST /users en stg-api")
-task(subagent_type="tch-developer", prompt="Renombra variable en RouteX")
+task(subagent_type="tch-cto", prompt="Spec approved at projects/{project}/specs/{slug}/spec.md — produce plan and tasks")
+```
+
+CEO → CTO (advisory consultation, no execution):
+```python
+task(subagent_type="tch-cto", prompt="CONSULT ONLY (no implementation): feasibility of real-time notifications in stg-app?")
+```
+
+CTO → Developer (feature / fix / simple):
+```python
+task(subagent_type="tch-developer", prompt="Execute tasks.md at projects/{project}/specs/{slug}/ — repo stg-api")
+task(subagent_type="tch-developer", prompt="Rename variable in RouteX")
 ```
 
 Continue an existing developer session:
@@ -83,6 +100,7 @@ task(subagent_type="tch-developer", task_id="{id}", prompt="Fix coverage gap in 
 ```
 .opencode/skills/
 ├── core/                         (shared reference — no prefix)
+├── sdd/                          (Spec-Driven Development workflow — all agents)
 ├── org-ceo-playbook/             (CEO strategic orchestration)
 ├── tch-cto-playbook/             (Architecture + investigation + adversarial review + code review)
 └── tch-developer-playbook/       (BE/FE implementation)
@@ -97,6 +115,7 @@ See [`SKILLS.md`](./SKILLS.md) for details on each skill and agent assignments.
 task(subagent_type="tch-cto", prompt="...")
 ```
 CEO never calls `tch-developer` directly.
+For technical questions during conversation, the CEO uses the `CONSULT ONLY (no implementation):` prefix — the CTO answers with analysis only (no code, no delegation).
 
 ### CTO delegates only to Developer
 ```python
