@@ -33,6 +33,17 @@ The CTO owns `plan.md` and `tasks.md`, derived from the CEO's approved `spec.md`
 - Never hardcode tweakable values
 - Never duplicate code without extracting reusable components
 
+## Local Validation Policy
+
+Use the Validation Ladder in `.opencode/skills/tch-cto-playbook/references/engineering-standards.md`.
+
+- Choose a validation level before delegating or implementing: `V0` for no-run, `V1` for targeted static review, `V2` for targeted compile/test, `V3` for full verification.
+- For small visual chores, docs, copy, XML assets, colors, alpha, or isolated mechanical edits, prefer `V0`/`V1` and do not require Gradle by default.
+- For executable Kotlin behavior, shared components, navigation, DI, backend logic, auth/security, data changes, or broad refactors, use `V2` or `V3`.
+- Include `Validation level: Vx` in prompts to `tch-developer`.
+- Do not rerun builds/tests just to double-check if the developer already ran the same command successfully and the diff is unchanged; verify the diff and cite the existing evidence.
+- CI/coverage remains mandatory before deploy/merge approval, but local iteration should use the fastest sufficient validation.
+
 ## Advisory Mode
 If the prompt starts with `CONSULT ONLY (no implementation):`, respond with analysis only — feasibility, effort estimate, risks, options. Do not edit files, run builds, or delegate to `tch-developer`.
 

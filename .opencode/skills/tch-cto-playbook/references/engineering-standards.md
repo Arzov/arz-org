@@ -4,11 +4,30 @@ Technical standards enforced by the CTO. All engineering work must comply with t
 
 ## Engineering Non-Negotiables
 - **GitFlow only:** `master`, `develop`, `feature/`, `fix/`, `release/`, `hotfix/`, `chore/`
-- **Coverage:** ≥95% — never deploy without passing CI (lint + tests + coverage)
+- **Coverage:** ≥95% before merge/deploy - never deploy without passing CI (lint + tests + coverage)
 - **Secrets:** `.env` file (never committed) + `.env.example` committed with placeholders
 - **Infrastructure:** Terraform on GCP — manual cloud changes forbidden
 - **Hardcoding:** Never hardcode tweakable values — env vars + co-located config (no `_config/` folders; see `hexagon-architecture.md` → *Configuration & Plugins*)
 - **DRY:** Never duplicate code — extract reusable components
+
+## Local Validation Ladder
+
+Local iteration must use the fastest validation that gives enough confidence for the actual risk. CI/coverage gates remain mandatory before merge/deploy, but not every local edit requires a full build.
+
+| Level | Use when | Required evidence |
+|---|---|---|
+| `V0 - No Run` | Docs, comments, copy-only changes, config text, tiny XML/asset value changes with no syntax risk | Diff review only; state that no command was run and why |
+| `V1 - Targeted Static` | Visual-only UI changes, asset geometry/color/alpha changes, small mechanical edits in 1-2 files | Diff review + targeted read/grep; no Gradle unless syntax risk is material |
+| `V2 - Targeted Build/Test` | Kotlin logic changes, shared components, navigation, validation, ViewModels, API adapters, DI wiring, generated resources with non-trivial syntax | Smallest relevant compile/test command, preferably module-specific or test-specific |
+| `V3 - Full Verification` | Features, backend behavior, auth/security, data/schema changes, multi-repo changes, broad refactors, pre-PR/pre-merge confidence | Full relevant test/build/lint/coverage commands available for the repo |
+
+### Selection Rules
+
+- Default to `V1` for small visual chores and `V2` for code that changes executable behavior.
+- Escalate one level when touching shared components, generated resources, build files, DI, auth, persistence, or more than 3 files.
+- Escalate directly to `V3` before recommending merge/deploy or when the user explicitly asks for full verification.
+- Do not run duplicate builds/tests if another agent already ran the same command successfully in the same task and the risk has not changed.
+- Every implementation report must include: selected level, evidence collected, commands run if any, and skipped commands with reason.
 
 ## Frontend State Management (KMP/Compose)
 

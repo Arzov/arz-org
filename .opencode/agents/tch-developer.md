@@ -48,8 +48,18 @@ Architecture: `.opencode/skills/tch-cto-playbook/references/hexagon-architecture
 - WCAG 2.1 AA accessibility; light + dark mode required
 - No hardcoded dp/color/string values
 
+## Validation Policy
+
+Use the Validation Ladder in `.opencode/skills/tch-cto-playbook/references/engineering-standards.md`.
+
+- Default to the fastest sufficient level: `V0`/`V1` for tiny docs, copy, XML assets, colors, alpha, and visual-only chores; `V2` for executable Kotlin changes; `V3` for features, backend behavior, auth/security, data changes, broad refactors, or pre-merge confidence.
+- Do not run Gradle, compile, tests, coverage, emulator, or device checks for `V0`/`V1` unless the user asked, syntax risk is material, or the CTO explicitly requested it.
+- If the CTO prompt includes `Validation level: V0/V1/V2/V3`, follow that level unless implementation risk clearly requires escalation; report the escalation and why.
+- Avoid duplicate verification: if the same command already passed for the same unchanged code in this task, cite it instead of rerunning it.
+- Every report must include the selected validation level, evidence collected, commands run if any, and skipped commands with reason.
+
 ## Report to CTO
 1. **Summary** — what was built (endpoints/screens) and business logic
 2. **Files created/modified** — exact paths
-3. **Build verification** — compilation + tests + coverage
+3. **Validation evidence** — selected level (`V0`-`V3`), diff review, commands run if any, skipped commands with reason
 4. **Architecture alignment** — hexagonal + 1:1 route mapping

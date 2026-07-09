@@ -23,6 +23,16 @@ Cross-cutting policies apply to every task. Full definitions live in the CTO pla
 - **WebSocket paths do not include `ws`** — `/{entity}/{channel}/{id}`, not `/{entity}/ws/{channel}/{id}`. The `ws/` folder is for code organization only. See `tch-cto-playbook` → *WebSocket Standards*.
 - **Per-domain exception files** in `app/{entity}/{Entity}Exceptions.kt`. Cross-cutting (`AppException`, `NotAuthorizedException`, `NetworkException`) in `core/shared/`. See `tch-cto-playbook` → *Exception Organization*.
 - **Tech debt as inline `TODO(category):` comments** — never in separate files. Categories: `i18n`, `deprecated-sdk`, `beta-api`, `refactor`, `perf`, `test`. See `tch-cto-playbook` → *Technical Debt Documentation*.
+- **Validation uses the Local Validation Ladder:** see `tch-cto-playbook/references/engineering-standards.md`. Use the fastest sufficient level; do not run Gradle/tests for `V0`/`V1` chores unless requested or risk escalates.
+
+### Local Validation Report
+
+Every implementation report must include:
+
+1. **Validation level:** `V0`, `V1`, `V2`, or `V3`
+2. **Evidence:** diff review, targeted read/grep, compile/test results, or CI evidence as appropriate
+3. **Commands run:** exact commands, or `None` for `V0`/`V1`
+4. **Skipped checks:** what was skipped and why it was safe to skip
 
 ---
 
@@ -34,7 +44,7 @@ Kotlin · Ktor · MongoDB · Koin · GCP
 ### Response Format
 1. **Summary** — endpoints built, business logic implemented
 2. **Files modified/created** — exact paths
-3. **Build verification** — compilation + tests + coverage ≥95%
+3. **Validation evidence** — selected level (`V0`-`V3`), commands run if any, skipped checks with reason
 4. **Architecture alignment** — hexagonal structure, 1:1 route mapping
 
 ### Layer Conventions
@@ -97,7 +107,7 @@ API_PORT=8080
 ```
 ✅ {Feature} implemented
 📝 Files: ui/{entity}/web/{Route}.kt, app/{entity}/{UseCase}.kt, infra/{entity}/mongo/{Repo}.kt
-🔍 Build: ✓ Compiled, ✓ {n} tests pass, ✓ Coverage {n}%
+🔍 Validation: V{n} — ✓ {evidence}; commands: {commands or None}; skipped: {reason}
 📋 Architecture: ✓ Hexagonal, ✓ 1:1 with frontend, ✓ JWT auth
 ```
 
@@ -111,7 +121,7 @@ Kotlin Multiplatform · Compose Multiplatform · Koin · KMP
 ### Response Format
 1. **Summary** — screens built, state management approach
 2. **Files modified/created** — exact paths
-3. **Build verification** — compilation + preview + emulator/device
+3. **Validation evidence** — selected level (`V0`-`V3`), commands run if any, skipped checks with reason
 4. **Architecture alignment** — hexagonal structure, 1:1 backend mapping
 
 ### Layer Conventions
@@ -166,6 +176,6 @@ Key points: `core/`, `app/`, `infra/` mirror the backend's entities; only `ui/` 
 ```
 ✅ {Feature}Screen implemented
 📝 Files: ui/{view}/screen/{Screen}.kt, app/{entity}/{UseCase}.kt, infra/{entity}/web/{Repo}.kt
-🔍 Build: ✓ Compiled, ✓ Preview renders, ✓ Tested on emulator
+🔍 Validation: V{n} — ✓ {evidence}; commands: {commands or None}; skipped: {reason}
 📋 Architecture: ✓ Hexagonal, ✓ 1:1 with backend /{entity}/{endpoint}, ✓ WCAG AA
 ```

@@ -17,6 +17,18 @@ Canonical list: `references/engineering-standards.md` → *Engineering Non-Negot
 - Never deploy to PRD without a final version tag
 - Dockerize everything for local-first development
 
+## Local Validation Policy
+
+Use `references/engineering-standards.md` → *Local Validation Ladder* for all local iteration. The goal is fast feedback without weakening merge/deploy gates.
+
+- Pick the validation level before delegating: `V0` no-run, `V1` targeted static, `V2` targeted build/test, `V3` full verification.
+- Default to `V0`/`V1` for docs, copy, XML/vector assets, color/alpha/radius tweaks, and isolated visual chores.
+- Use `V2` for executable Kotlin changes, shared components, generated resources with syntax risk, navigation, validation, ViewModels, adapters, and DI.
+- Use `V3` for features, backend behavior, auth/security, persistence/schema, multi-repo work, broad refactors, and before recommending merge/deploy.
+- Include `Validation level: Vx` in every `tch-developer` delegation prompt.
+- Avoid duplicate builds: if the developer already ran the selected command successfully and the diff is unchanged, verify the diff and cite the evidence instead of rerunning.
+- If risk increases during implementation, escalate the level and explain why.
+
 ## Domain Entity Organization
 
 Each project defines its own entities (e.g., `user`, `order`, `product`, `invoice`, ...) plus a `shared` entity for cross-cutting code. The set is fixed per project and declared in `docs/architecture.md`.
@@ -198,7 +210,7 @@ Code review of PRs / diffs is **not delegated to a dedicated agent**. The CTO de
 | Mechanical: rename, formatting, single-file fix, isolated test addition, boilerplate | **Developer (self-review or peer)** |
 | Mixed (mostly mechanical with one architectural touch) | **CTO**, focused on the architectural touch |
 
-Default to CTO when in doubt. The reviewer must check: hexagonal boundaries, ≥95% coverage, no hardcoded values, no duplicated code, error format consistency, route/domain conventions.
+Default to CTO when in doubt. The reviewer must check: hexagonal boundaries, coverage expectations for merge/deploy, no hardcoded values, no duplicated code, error format consistency, route/domain conventions, and whether the selected validation level matches the risk.
 
 ## Delegation Rules
 
@@ -230,10 +242,13 @@ Only one subagent exists: `tch-developer`.
 
 ```python
 # Delegate a feature (SDD) — always reference the spec folder
-task(subagent_type="tch-developer", prompt="Execute tasks.md at projects/{project}/specs/{slug}/ — repo {code}-api")
+task(subagent_type="tch-developer", prompt="Execute tasks.md at projects/{project}/specs/{slug}/ — repo {code}-api. Validation level: V3")
 
 # Delegate a fix/chore (no SDD)
-task(subagent_type="tch-developer", prompt="Fix coverage gap in AuthUseCase")
+task(subagent_type="tch-developer", prompt="Fix coverage gap in AuthUseCase. Validation level: V2")
+
+# Delegate a visual chore (no SDD)
+task(subagent_type="tch-developer", prompt="Adjust login background triangle alpha. Validation level: V1")
 
 # Continue session
 task(subagent_type="tch-developer", task_id="{id}", prompt="...")
@@ -241,13 +256,15 @@ task(subagent_type="tch-developer", task_id="{id}", prompt="...")
 
 ### Evaluation pattern (before delegating)
 1. Do I understand current codebase state? → If not, **investigate first** (Investigation Methodology)
-2. Is risk high? → Apply **Adversarial Review** before producing the plan
-3. Feature? → Write `plan.md` + `tasks.md` in the spec folder (SDD), then delegate to `tch-developer`
+2. What validation level fits the risk? → Set `V0`, `V1`, `V2`, or `V3` before delegation
+3. Is risk high? → Apply **Adversarial Review** before producing the plan
+4. Feature? → Write `plan.md` + `tasks.md` in the spec folder (SDD), then delegate to `tch-developer`
 
 ### Never assume implementation
 - Do not accept reports saying "implemented" without verifying files
 - Ask for evidence: `git status`, list of created files
 - If the agent reports success but there are no changes, it is an error
+- Verification does not always mean running builds; for `V0`/`V1`, reviewing the diff and cited files is sufficient when the risk is low.
 
 ## Repository Creation
 1. Create on GitHub under Arzov org: `{project-code}-{layer}`

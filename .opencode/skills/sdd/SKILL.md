@@ -35,7 +35,7 @@ Status values (top of each file): `draft` → `approved` → `in-progress` → `
 
 1. **CEO** — captures the request, applies the decision filter, writes `spec.md`, delegates to CTO referencing the spec folder.
 2. **CTO** — investigates the codebase (see `tch-cto-playbook` → *Investigation Methodology*), writes `plan.md` and `tasks.md`, delegates to Developer referencing the spec folder.
-3. **Developer** — implements task by task, checks boxes in `tasks.md`, reports back with evidence (files, build, coverage).
+3. **Developer** — implements task by task, checks boxes as tasks are completed, reports back with evidence using the CTO Validation Ladder (`V0`-`V3`). Features normally require `V3` before merge/approval.
 4. **CTO** — reviews (adversarial review when triggers apply), marks the feature done, reports to CEO.
 
 ## Templates

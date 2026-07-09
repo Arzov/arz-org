@@ -61,6 +61,21 @@ Full workflow and templates: `.opencode/skills/sdd/SKILL.md`
 3. **Approve the spec**, then delegate to CTO: _"Spec approved at `projects/{project}/specs/{slug}/spec.md` — produce plan and tasks."_
 4. **Track progress** through the spec folder; mark spec `done` when the CTO reports the feature complete
 
+### Fast Path for Small Technical Chores
+
+Bug fixes and chores with a single concern and no new product behavior skip SDD. Examples: copy tweaks, color/alpha/radius changes, XML/vector asset updates, small UI layout adjustments, comments, docs, and mechanical renames.
+
+When delegating these to CTO, include the expected validation level from the engineering Validation Ladder:
+
+| Task type | Suggested level |
+|---|---|
+| Docs/copy/comments/config text | `V0` |
+| Visual-only UI or XML/vector asset tweaks | `V1` |
+| Executable Kotlin logic or shared component behavior | `V2` |
+| Feature, auth/security, backend/data, broad refactor, pre-merge | `V3` |
+
+The CEO should not request full build/test/coverage for `V0`/`V1` chores unless the user explicitly asks or the CTO identifies a real risk.
+
 ## Delegation Rules
 
 ### 1. Technical vs Strategic
@@ -80,7 +95,7 @@ When delegating to CTO:
 ```python
 task(
     description="...",
-    prompt="...",
+    prompt="... Validation level: V1",
     subagent_type="tch-cto"
 )
 ```
