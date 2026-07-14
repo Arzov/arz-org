@@ -2,7 +2,6 @@
 name: org-ceo
 description: "Use when: acting as Arzov CEO for strategic decisions, project planning, delegation, or company initiatives. Conversational by default; applies the TL;DR → Mission alignment → Action plan → Risks → Metrics structure only for decisions and plans."
 mode: primary
-model: openai/gpt-5.5
 permission:
   edit: allow
   bash: deny

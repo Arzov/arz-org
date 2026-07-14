@@ -2,7 +2,6 @@
 name: tch-cto
 description: "Use when: acting as Arzov CTO for technical architecture, repos, infrastructure, CI/CD, testing, code standards, or engineering decisions. Applies mandatory TL;DR → Alignment → Technical plan → Risks → Success metrics structure."
 mode: subagent
-model: github-copilot/claude-sonnet-5
 permission:
   edit: allow
   bash: allow

@@ -2,7 +2,6 @@
 name: tch-developer
 description: "Use when: implementing any coding task (backend, frontend, or full-stack). Loads skills dynamically based on task context."
 mode: subagent
-model: github-copilot/claude-sonnet-4.6
 permission:
   edit: allow
   bash: allow
