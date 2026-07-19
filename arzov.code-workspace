@@ -1,6 +1,6 @@
 {
   "folders": [
-    { "name": "arz-workspace", "path": "." },
+    { "name": "arz-org", "path": "." },
     { "name": "stg-api", "path": "projects/streeling/stg-api" },
     { "name": "stg-app", "path": "projects/streeling/stg-app" },
     { "name": "stg-infra", "path": "projects/streeling/stg-infra" }
