@@ -2,7 +2,7 @@
 
 > **Canonical company specification.** Relocated from the temporary bootstrap project spec root on 2026-07-19. Under the approved `SPEC-ROOTS-4` amendment, the old artifact stub is removed and only `projects/arzov/specs/README.md` may point here.
 
-Slug: `cmp-responsibility-boundaries` · Status: in-progress · Date: 2026-07-19 · Canonical location: root company scope
+Slug: `org-responsibility-boundaries` · Status: in-progress · Date: 2026-07-19 · Canonical location: root company scope
 
 ## Problem
 
@@ -17,7 +17,7 @@ Entertain: indirect · Connect: ✅ · Transcend: ✅
 - Root `.opencode/**` owns company-wide agent/runtime structure, global agents, global skills, canonical references, company-wide specifications, and agent-system history.
 - `projects/arzov` and `projects/streeling` are peer ordinary projects.
 - `ARZ` identifies only the Arzov product/project context, such as public-facing company product surfaces; it does not identify company governance.
-- Reserve `CMP`/`cmp` for company-wide work that is not owned by an ordinary product project.
+- Use `ORG`/`org` for company-wide work that is not owned by an ordinary product project.
 - Project-local skills may specialize only genuine project context and may never restate or own company policy.
 - Existing completed company-wide `arz-*` specs are preserved as historical records but relocated to root `.opencode` history.
 - External GitHub Project field/view changes remain human-confirmed operations and are not implied by the local migration.
@@ -40,9 +40,9 @@ Entertain: indirect · Connect: ✅ · Transcend: ✅
 ### R3 — Company Spec Migration
 
 - Relocate completed company-wide specs from `projects/arzov/specs/` to `.opencode/specs/history/` without rewriting their historical identifiers or bodies beyond relocation/supersession notices.
-- Move this approved bootstrap spec to `.opencode/specs/cmp-responsibility-boundaries/` before CTO planning.
+- Keep this approved bootstrap spec at `.opencode/specs/org-responsibility-boundaries/`.
 - Preserve legacy navigation with at most one non-spec `README.md` pointer per old project spec root; remove redirect `spec.md`, `plan.md`, and `tasks.md` files.
-- Route future company specs to `.opencode/specs/cmp-{feature}/`; route ordinary project specs to `projects/{project}/.opencode/specs/{code}-{feature}/`.
+- Route future company specs to `.opencode/specs/org-{feature}/`; route ordinary project specs to `projects/{project}/.opencode/specs/{code}-{feature}/`.
 
 ### R6 — Applicable `.opencode/specs/` Roots (`SPEC-ROOTS-4` Amendment)
 
@@ -54,16 +54,16 @@ Entertain: indirect · Connect: ✅ · Transcend: ✅
 
 ### R4 — Scope Identity
 
-- Use `CMP` for company scope, `ARZ` for the ordinary Arzov project, and `STG` for Streeling.
-- Keep `ORG`, `TCH`, and `GRW` exclusively as department codes.
+- Use `ORG` for company scope, `ARZ` for the ordinary Arzov project, and `STG` for Streeling.
+- Keep department options `ORG`, `TCH`, and `GRW`. Distinguish the reused `ORG` value by field/context: `Scope=ORG` is company-wide; `Department=ORG` is the Organization department.
 - Update central Issue taxonomy/forms, IDs, branches, work management, GitFlow, GitHub operations, tests, and docs from mandatory project identity to mandatory scope identity.
 - Company work must never default to `ARZ`.
 
 ### R5 — Portfolio Contract
 
-- The target portfolio field is `Scope`, with options `CMP`, `ARZ`, and `STG`.
+- The target portfolio field is `Scope`, with options `ORG`, `ARZ`, and `STG`.
 - Preserve exactly one `Portfolio` view and the existing Department, Priority, Status, and Target Date contracts.
-- Because GitHub CLI cannot safely rename the existing custom field within the approved command surface, document the exact manual UI migration from `Project` to `Scope` and addition of `CMP`.
+- Because GitHub CLI cannot safely rename the existing custom field or migrate its company option within the approved command surface, document the exact manual UI migration from `Project` to `Scope` and replacement/addition of the `ORG` company option.
 - Do not claim external migration is complete until human evidence or a read-only receipt proves it.
 
 ## Acceptance Criteria
@@ -73,16 +73,25 @@ Entertain: indirect · Connect: ✅ · Transcend: ✅
 - [x] AC3: `projects/arzov/README.md` and `projects/streeling/README.md` present peer ordinary projects.
 - [x] AC4: `arz-operations` is removed and no ARZ-only skill path is privileged in runtime discovery.
 - [x] AC5: Company-wide historical specs are available under `.opencode/specs/history/`, with legacy artifact stubs removed.
-- [x] AC6: SDD and agent permissions support root `cmp-*` specs and ordinary `arz-*`/`stg-*` specs under each project `.opencode/specs/` root.
-- [x] AC7: Active taxonomy, forms, work-management, GitFlow, GitHub operations, and tests consistently use `scope:cmp|arz|stg` and never classify company work as ARZ.
-- [x] AC8: Active documentation defines `CMP`, `ARZ`, and `STG` without conflating scope and department.
-- [x] AC9: Portfolio policy targets `Scope` (`CMP`, `ARZ`, `STG`) and exactly one `Portfolio` view; manual external steps are documented but not falsely claimed complete.
+- [x] AC6: SDD and agent permissions support root `org-*` specs and ordinary `arz-*`/`stg-*` specs under each project `.opencode/specs/` root.
+- [x] AC7: Active taxonomy, forms, work-management, GitFlow, GitHub operations, and tests consistently use `scope:org|arz|stg` and never classify company work as ARZ.
+- [x] AC8: Active documentation defines `ORG`, `ARZ`, and `STG` as scopes while explicitly distinguishing `Scope=ORG` from `Department=ORG`.
+- [x] AC9: Portfolio policy targets `Scope` (`ORG`, `ARZ`, `STG`) and exactly one `Portfolio` view; manual external steps are documented but not falsely claimed complete.
 - [x] AC10: OpenCode config, permissions, discovery, contract tests, links, protected paths, and submodule pointers validate with no product-repository or external-state mutation.
 - [x] AC11: Active CEO, SDD, CTO, commit, work-management, GitHub, README, documentation, form, and test contracts consistently use the applicable `.opencode/specs/` roots.
 - [x] AC12: No `spec.md`, `plan.md`, or `tasks.md` remains below a legacy `projects/{project}/specs/` directory; at most a non-spec README pointer remains.
 - [x] AC13: Existing company history remains at root, and every genuine project specification artifact found in scope is under the matching ARZ/STG project `.opencode/specs/` root.
 - [x] AC14: Project skills remain independently located under project `.opencode/skills/`, with no broad project-skill discovery change.
 - [x] AC15: FAST V1 evidence covers one OpenCode config debug, targeted path/legacy scans, link checks, touched JSON/YAML parsing, one targeted test command, `git diff --check`, and protected submodule status.
+
+## `SCOPE-ORG-6` Amendment
+
+The user explicitly approved replacing the company-wide scope code with `ORG`/`org` across active contracts. ARZ and STG remain ordinary-project scopes. The same uppercase value remains valid for the Organization department only when used in the Department dimension; every active contract must make the `Scope=ORG` versus `Department=ORG` context explicit. External GitHub field/option changes remain pending human UI evidence and are not performed by this amendment.
+
+- [x] AC16: Active company spec folders/slugs, visible IDs, labels, branch tokens, forms, taxonomy, GitFlow, work management, GitHub procedures, agents, playbooks, docs, tests, and knowledge records use `ORG`/`org`.
+- [x] AC17: The portfolio target is exactly `Scope=ORG|ARZ|STG`, Department remains exactly `ORG|TCH|GRW`, and the sole `Portfolio` view contract is unchanged.
+- [x] AC18: Active paths and content contain no superseded company scope code except the operator guide's explicitly labeled legacy option needed for the exact manual UI migration; completed history remains preserved under `.opencode/specs/history/`.
+- [x] AC19: FAST V1 evidence covers OpenCode config/skill discovery once, targeted scans, path/link checks, JSON/YAML parsing, one targeted contract-test command, `git diff --check`, and protected submodule status.
 
 ## Out of Scope
 

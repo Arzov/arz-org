@@ -17,8 +17,8 @@ body:
     id: scope_code
     attributes:
       label: Scope code
-      description: Use cmp for CMP company scope; use arz or stg for ARZ and STG ordinary project scopes. ORG, TCH, and GRW are department codes, not scopes.
-      placeholder: cmp
+      description: Use org for ORG company scope; use arz or stg for ARZ and STG ordinary project scopes. ORG also remains the Organization department code, distinguished by field context; TCH and GRW are department codes only.
+      placeholder: org
     validations:
       required: true
   - type: dropdown

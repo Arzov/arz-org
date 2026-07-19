@@ -14,9 +14,9 @@ The CTO reconciled this checklist from the recovered worktree and direct validat
 - [x] T04 MODIFY `.opencode/agents/grw-cgo.md` — use the target Scope portfolio contract without changing delegation or mutation boundaries.
 - [x] T05 MODIFY `.opencode/agents/tch-developer.md` — use the target Scope portfolio contract/evidence terminology without broadening permissions.
 - [x] T06 MODIFY `.opencode/agents/grw-social-acquisition.md` — use scope identity and preserve evidence-only restrictions.
-- [x] T07 MODIFY `.opencode/skills/sdd/SKILL.md` — route company `cmp-*` specs to root and ordinary project specs to peer project folders.
+- [x] T07 MODIFY `.opencode/skills/sdd/SKILL.md` — route company `org-*` specs to root and ordinary project specs to peer project folders.
 - [x] T08 MODIFY `.opencode/skills/org-ceo-playbook/SKILL.md` — define CEO ownership/routing for root company and ordinary project specs.
-- [x] T09 MODIFY `.opencode/skills/core/references/standards.md` — reserve CMP and distinguish scope codes from department codes.
+- [x] T09 MODIFY `.opencode/skills/core/references/standards.md` — define company scope identity and distinguish scope codes from department codes.
 - [x] T10 MODIFY `.opencode/skills/core/references/work-tracking.md` — make Scope identity and portfolio metadata canonical terminology.
 - [x] T11 MODIFY `.opencode/skills/work-management/references/work-management.md` — use scope planning/branch identity and Scope portfolio columns; remove active Shared Sheet/Drive guidance.
 - [x] T12 MODIFY `.opencode/skills/tch-cto-playbook/references/engineering-standards.md` — define visible/branch IDs from scope code.
@@ -49,17 +49,17 @@ T28–T37 record the completed recovery-era redirect step. `SPEC-ROOTS-4` supers
 - [x] T34 REPLACE `projects/arzov/specs/arz-work-management/spec.md` — leave a non-authoritative redirect only.
 - [x] T35 REPLACE `projects/arzov/specs/arz-work-management/plan.md` — leave a non-authoritative redirect only.
 - [x] T36 REPLACE `projects/arzov/specs/arz-work-management/tasks.md` — leave a non-authoritative redirect only.
-- [x] T37 CREATE `projects/arzov/specs/cmp-responsibility-boundaries/spec.md` — leave a non-authoritative redirect to the active canonical root spec.
+- [x] T37 CREATE the former legacy-root responsibility-boundaries pointer — leave a non-authoritative redirect to the active canonical root spec.
 - [x] T38 DELETE `projects/arzov/.opencode/skills/arz-operations/SKILL.md` — remove the non-project global operations skill.
 
 ## N3 — Central Contracts, Forms, GitFlow, and Tests
 
-- [x] T39 MODIFY `.github/issue-taxonomy.json` — register `cmp|arz|stg`, derive IDs from scope code, require scope, and define `scope:*` labels.
+- [x] T39 MODIFY `.github/issue-taxonomy.json` — register the three approved scope codes, derive IDs from scope code, require scope, and define `scope:*` labels.
 - [x] T40 MODIFY `.github/gitflow/contract.json` — rename project-code/label keys to scope-code/`scope:` while preserving branch grammar.
 - [x] T41 MODIFY `.github/scripts/sync-labels.mjs` — validate the exact scope taxonomy and no active Shared Sheet/Drive storage contract.
 - [x] T42 MODIFY `.github/scripts/sync-labels.test.mjs` — TDD scope taxonomy, labels, and stale-project rejection.
 - [x] T43 MODIFY `.github/scripts/release-process.mjs` — parse scope codes and verify matching `scope:*` central labels.
-- [x] T44 MODIFY `.github/scripts/release-process.test.mjs` — TDD CMP/ARZ/STG branch IDs and scope-label validation; targeted tests passed, while coverage was intentionally skipped under FAST V1.
+- [x] T44 MODIFY `.github/scripts/release-process.test.mjs` — TDD company/ARZ/STG branch IDs and scope-label validation; targeted tests passed, while coverage was intentionally skipped under FAST V1.
 - [x] T45 MODIFY `.github/scripts/artifact-contracts.test.mjs` — enforce root discovery, root specs/history, redirects, peer projects, forms, docs, and Scope portfolio contracts.
 - [x] T46 MODIFY `.github/scripts/work-management-permissions.test.mjs` — enforce only the target Scope field-create shape and forbidden legacy Project identity shape.
 - [x] T47 MODIFY `.github/ISSUE_TEMPLATE/initiative.yml` — collect required `scope_code` and remove active Shared Sheet/Drive guidance.
@@ -84,7 +84,7 @@ T28–T37 record the completed recovery-era redirect step. `SPEC-ROOTS-4` supers
 - [x] T63 MODIFY `docs/operations/gitflow.md` — define branch token as scope code while preserving grammar.
 - [x] T64 MODIFY `docs/operations/rulesets.md` — align validation terminology with scope labels/codes.
 - [x] T65 MODIFY `docs/operations/github-cli.md` — describe target Scope field and pending human-only rename boundary.
-- [x] T66 MODIFY `docs/operations/github-project-preview.md` — add exact pending manual UI rename/add-CMP steps and preserve historical preview as history only.
+- [x] T66 MODIFY `docs/operations/github-project-preview.md` — add exact pending manual UI field/option migration steps and preserve historical preview as history only.
 - [x] T67 MODIFY `projects/arzov/README.md` — present ARZ as an ordinary peer project only.
 - [x] T68 MODIFY `projects/streeling/README.md` — present STG with the same scope/project framing as ARZ.
 - [x] T69 MODIFY `projects/arzov/.opencode/skill-candidates/README.md` — remove privileged registration claims; preserve quarantine and manual promotion rules.
@@ -105,12 +105,12 @@ T28–T37 record the completed recovery-era redirect step. `SPEC-ROOTS-4` supers
 - Targeted executable validation: `node --test .github/scripts/release-process.test.mjs .github/scripts/sync-labels.test.mjs` passed 49/49.
 - Static checks: active scope/reference scans found only deliberate rejection fixtures or explicitly labeled historical evidence; all 10 redirect targets resolved; all 9 relocated historical bodies matched their prior tracked bodies after the relocation banner.
 - Safety: `git diff --check` passed; protected submodule status showed unchanged recorded commits; no product build, external GitHub mutation, commit, push, PR, release, or deployment ran.
-- Pending external UI evidence: rename the existing `Project` field to `Scope`, add `CMP`, retain `ARZ` and `STG`, and verify the sole `Portfolio` table view and exact seven visible columns.
+- Pending external UI evidence: ensure the existing identity field is `Scope`, set options to exactly `ORG`, `ARZ`, and `STG`, and verify the sole `Portfolio` table view and exact seven visible columns.
 - Runtime note: quit and restart OpenCode to load the changed runtime, agent, and skill files.
 
 ## N6 — `SPEC-ROOTS-4` Applicable Spec Roots
 
-- [x] T76 MODIFY `.opencode/specs/cmp-responsibility-boundaries/spec.md` — record the approved consistency amendment and evidence-gated AC11–AC15.
+- [x] T76 MODIFY the canonical responsibility-boundaries `spec.md` — record the approved consistency amendment and evidence-gated AC11–AC15.
 - [x] T77 MODIFY `.opencode/agents/org-ceo.md` — move ordinary-project spec permission and ownership to project `.opencode/specs/` roots.
 - [x] T78 MODIFY `.opencode/skills/sdd/SKILL.md` — define company/project active and history roots and forbid legacy spec artifacts.
 - [x] T79 MODIFY `.opencode/skills/org-ceo-playbook/SKILL.md` — route project `spec.md` creation to the project `.opencode/specs/` root.
@@ -120,7 +120,7 @@ T28–T37 record the completed recovery-era redirect step. `SPEC-ROOTS-4` supers
 - [x] T83 MODIFY `.opencode/skills/core/references/work-tracking.md` — constrain form spec links to canonical roots.
 - [x] T84 MODIFY `.opencode/skills/work-management/references/work-management.md` — add canonical active/history SDD locations without changing lifecycle.
 - [x] T85 MODIFY `.opencode/skills/github-operations/SKILL.md` — reject legacy spec links during reviewed Issue operations.
-- [x] T86 MODIFY `.github/ISSUE_TEMPLATE/feature.yml` — provide exact CMP and project spec-link paths.
+- [x] T86 MODIFY `.github/ISSUE_TEMPLATE/feature.yml` — provide exact company and project spec-link paths.
 - [x] T87 MODIFY `.github/scripts/artifact-contracts.test.mjs` — enforce canonical roots, legacy absence, permissions, forms, and peer README paths.
 - [x] T88 MODIFY `README.md` — document applicable `.opencode/specs/` roots and legacy pointer limit.
 - [x] T89 MODIFY `docs/AGENTS.md` — update SDD routing and forbid legacy spec artifacts.
@@ -142,10 +142,10 @@ T28–T37 record the completed recovery-era redirect step. `SPEC-ROOTS-4` supers
 - [x] T105 DELETE `projects/arzov/specs/arz-work-management/spec.md` — remove the legacy company-history redirect artifact.
 - [x] T106 DELETE `projects/arzov/specs/arz-work-management/plan.md` — remove the legacy company-history redirect artifact.
 - [x] T107 DELETE `projects/arzov/specs/arz-work-management/tasks.md` — remove the legacy company-history redirect artifact.
-- [x] T108 DELETE `projects/arzov/specs/cmp-responsibility-boundaries/spec.md` — remove the active-spec legacy redirect artifact.
+- [x] T108 DELETE the legacy responsibility-boundaries redirect artifact — remove the active-spec legacy redirect artifact.
 - [x] T109 VERIFY FAST V1 — run the approved config, scan, link, parse, targeted test, diff, and protected-submodule checks only.
-- [x] T110 MODIFY `.opencode/specs/cmp-responsibility-boundaries/tasks.md` — record verified evidence and reconcile only AC11–AC15 after checks pass.
-- [x] T111 MODIFY `.opencode/specs/cmp-responsibility-boundaries/plan.md` — record findings, dependency graph, risks, and FAST V1 strategy for the approved amendment.
+- [x] T110 MODIFY the canonical responsibility-boundaries `tasks.md` — record verified evidence and reconcile only AC11–AC15 after checks pass.
+- [x] T111 MODIFY the canonical responsibility-boundaries `plan.md` — record findings, dependency graph, risks, and FAST V1 strategy for the approved amendment.
 
 ## `SPEC-ROOTS-4` Evidence
 
@@ -156,3 +156,20 @@ T28–T37 record the completed recovery-era redirect step. `SPEC-ROOTS-4` supers
 - Targeted executable check: `node --test .github/scripts/artifact-contracts.test.mjs` ran once. The new applicable-spec-root subtest and 11 other subtests passed; one unrelated pre-existing product-submodule workflow-contract subtest failed because protected `stg-api` still exposes its legacy local release workflow. This task did not and could not modify that submodule.
 - Safety: `git diff --check` passed. Protected submodule hashes remained `75940cea397c16c60f02de84201616a1fa98d5c9`, `00b1105b445eb5db6b186fc544d8d326895a13ef`, `6afa90b0495a6845417944ac1f05bd76d5345b21`, and `d5a1028ebfc9c9f43d2b7178057bcf49f63ac091` before and after; no product build or external mutation ran.
 - Runtime note: quit and restart OpenCode to load the changed agent and skill files.
+
+## N7 — `SCOPE-ORG-6` Coordinated Scope-Code Migration
+
+- [x] T112 MOVE active company specifications to `.opencode/specs/org-responsibility-boundaries/` and `.opencode/specs/org-llm-wiki/`; update active slugs, IDs, and links.
+- [x] T113 MODIFY active root agents, global skills, canonical references, README/docs, and project README pointers — use `ORG`/`org` for company scope and distinguish `Scope=ORG` from `Department=ORG`.
+- [x] T114 MODIFY `.github/**` taxonomy, GitFlow contract, scripts, forms, workflow text, templates, and tests — use `scope:org`, `ORG-*`, and `org-*` consistently.
+- [x] T115 MODIFY company and project knowledge frontmatter, schemas, indexes, manifests, and logs — use ORG scope and current spec paths while preserving project isolation.
+- [x] T116 MODIFY `docs/operations/github-project-preview.md` — document the exact human-only field/option migration to `Scope=ORG|ARZ|STG` without claiming external completion.
+- [x] T117 VERIFY FAST V1 — OpenCode config/skill discovery once, targeted active-code/path scans, spec/knowledge links, JSON/YAML parsing, one targeted contract-test command, `git diff --check`, and protected submodule status.
+
+## `SCOPE-ORG-6` Evidence
+
+- OpenCode: `opencode debug config && opencode debug skill` ran once and exited 0. The resolved runtime retained `org-ceo`, `subagent_depth: 2`, CEO permission for `.opencode/specs/org-*/**`, and discovery of `knowledge-management`; its resolved active content contained no superseded scope token.
+- Targeted scans: active agents, skills, knowledge, active specs, `.github`, docs, project READMEs, and root README contained no superseded company scope path, label, ID, branch token, or contract usage. The only non-history text matches are the two explicitly labeled legacy-option references required by the exact human UI migration in `docs/operations/github-project-preview.md`.
+- Paths and parsing: the active spec root contains only `org-responsibility-boundaries`, `org-llm-wiki`, and `history`; a targeted checker validated all 19 knowledge files, frontmatter scopes, source paths, active spec paths, and relative links. A separate static parse validated 3 JSON and 11 YAML files.
+- Targeted contract command: `node --test --test-name-pattern='root OpenCode configuration|taxonomy and all eight Issue Forms|all Issue Forms parse|target portfolio identity|all specification artifacts' .github/scripts/artifact-contracts.test.mjs` passed 5/5 with no skips or failures.
+- Safety: `git diff --check` passed. Protected submodule pointers remained `75940cea397c16c60f02de84201616a1fa98d5c9`, `00b1105b445eb5db6b186fc544d8d326895a13ef`, `6afa90b0495a6845417944ac1f05bd76d5345b21`, and `d5a1028ebfc9c9f43d2b7178057bcf49f63ac091`. No product build, coverage, full suite, external mutation, commit, push, PR, release, or deployment ran.

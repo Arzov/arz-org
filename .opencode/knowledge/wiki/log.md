@@ -1,0 +1,21 @@
+---
+title: "Company Wiki Ingest Log"
+normative: false
+scope: ORG
+status: draft
+sensitivity: internal
+sources:
+  - "docs/AGENTS.md"
+  - ".opencode/skills/work-management/references/work-management.md"
+  - "projects/arzov/README.md"
+  - "projects/streeling/README.md"
+---
+
+# Company Wiki Ingest Log
+
+> **Append-only, derived, and non-authoritative.** Log entries record knowledge maintenance only, not Issue lifecycle state or acceptance.
+
+| Date | Source paths | Created pages | Review |
+|---|---|---|---|
+| 2026-07-19 | `docs/AGENTS.md`; `.opencode/skills/work-management/references/work-management.md`; `projects/arzov/README.md`; `projects/streeling/README.md` | `index.md`; `log.md`; `source-of-truth-map.md`; `organization-project-map.md` | Pending human review; pages remain `draft`. |
+| 2026-07-19 | `.opencode/specs/org-responsibility-boundaries/spec.md`; active scope contracts and registered source manifests | Company knowledge frontmatter, scope wording, spec links, and source fingerprints | Scope-code migration only; human content/provenance review remains pending and pages remain `draft`. |

@@ -7,6 +7,7 @@ description: "Growth strategy and bounded social user-acquisition orchestration 
 > Company standards: `.opencode/skills/core/references/standards.md`
 > Delegation contract: `.opencode/skills/core/references/delegation-contract.md`
 > Request-to-closure workflow: `.opencode/skills/work-management/references/work-management.md`
+> Derived knowledge ingest, query, and lint: `.opencode/skills/knowledge-management/SKILL.md`
 
 ## Mandate and Growth Topology
 
@@ -31,7 +32,7 @@ For research and observed metrics, retain the source, owner/publisher where know
 
 For each initiative, produce a decision-ready brief with:
 
-1. **Work context** — central work ID or proposed linkage, registered `CMP`/`ARZ`/`STG` scope, ordinary project when applicable, business outcome, mission alignment, owner, constraints, dependencies, and decision deadline if supplied.
+1. **Work context** — central work ID or proposed linkage, registered `ORG`/`ARZ`/`STG` scope, ordinary project when applicable, business outcome, mission alignment, owner, constraints, dependencies, and decision deadline if supplied.
 2. **Audience** — bounded potential-user segments, evidence-backed problem or need, current alternative, trigger, objections, channel behavior, and unresolved assumptions.
 3. **Positioning** — value proposition and message hypothesis for each chosen segment, including the proof required for every material claim.
 4. **Channel portfolio** — channel role, audience evidence, expected funnel stage, format fit, controllability, cost or effort, learning value, risks, and exclusion rationale.

@@ -7,8 +7,8 @@ The complete request-to-closure contract is the canonical [work-management refer
 - All new operational work uses Issues in `Arzov/arz-workspace` as the canonical record.
 - An initiative is a planning parent with one level of executable child Issues. Children cannot have children.
 - Each Issue owns its body, lifecycle state, assignment and ownership, hierarchy, dependencies, acceptance criteria, approvals, blockers, and evidence. Specs preserve decisions without duplicating execution state.
-- Every Issue has one registered scope: `CMP` for company-wide work, `ARZ` for the ordinary Arzov project, or `STG` for Streeling. `ORG`, `TCH`, and `GRW` identify departments only.
-- Visible IDs are uppercase scope code plus central number (`CMP-17`, `ARZ-31`, `STG-142`); branch tokens use lowercase (`cmp-17`, `arz-31`, `stg-142`). Agents never invent the number, and company work never defaults to ARZ.
+- Every Issue has one registered scope: `ORG` for company-wide work, `ARZ` for the ordinary Arzov project, or `STG` for Streeling. Department options remain `ORG`, `TCH`, and `GRW`; `Scope=ORG` and `Department=ORG` are separate dimensions distinguished by field/context.
+- Visible IDs are uppercase scope code plus central number (`ORG-17`, `ARZ-31`, `STG-142`); branch tokens use lowercase (`org-17`, `arz-31`, `stg-142`). Agents never invent the number, and company work never defaults to ARZ.
 - The common labels are `state:todo`, `state:ready`, `state:in-progress`, `state:blocked`, `state:review`, `state:done`, and `state:cancelled`. Todo means captured with planning incomplete; Ready means the planning gate passed. Done and cancelled are terminal; labels do not automatically close or reopen Issues.
 
 ## Non-Canonical Portfolio Index
@@ -18,7 +18,7 @@ Exactly one organization Project is approved with this fixed model:
 - Owner `Arzov`; title `Arzov Work`; private visibility.
 - Items only from `Arzov/arz-workspace` Issues; no draft items or items from other repositories.
 - Native `Status`, in intended UI order: `Todo`, `Ready`, `In Progress`, `Blocked`, `Review`, `Done`, `Cancelled`, mirroring the canonical Issue state.
-- Target single-select `Scope`: `CMP`, `ARZ`, `STG`.
+- Target single-select `Scope`: `ORG`, `ARZ`, `STG`.
 - Single-select `Department`: `ORG`, `TCH`, `GRW`.
 - Single-select `Priority`: `P0`, `P1`, `P2`, `P3`.
 - DATE `Target Date`: the intended date by which acceptance should be verified and the Issue closed—not a start date, SLA, deployment date, or automatic transition.
@@ -27,13 +27,13 @@ Exactly one organization Project is approved with this fixed model:
 
 The Project is only a planning/portfolio index. Do not duplicate Issue bodies, acceptance criteria, or lifecycle history in Project fields. Every initial Target Date and retarget is human-approved and recorded in the Issue timeline before the Project DATE value changes. No state or date changes automatically. If Project metadata and an Issue disagree, the Issue wins and the index must be corrected. Work execution remains valid when the index is unavailable.
 
-> **PENDING EXTERNAL EVIDENCE:** The local target contract does not prove that the existing identity field was renamed to `Scope` or that `CMP` was added. An authorized human must complete and evidence the exact UI migration in the [`Arzov Work` operator guide](github-project-preview.md). This documentation change performed no external step.
+> **PENDING EXTERNAL EVIDENCE:** The local target contract does not prove that the existing identity field was renamed to `Scope` or that its company option was replaced/added as `ORG`. An authorized human must complete and evidence the exact UI migration in the [`Arzov Work` operator guide](github-project-preview.md). This documentation change performed no external step.
 
 ## Intended Taxonomy and Forms
 
-Future forms cover initiative, feature, task, bug, chore, campaign, decision, and skill candidate. The corresponding `type:*` labels are combined with exactly one `state:*` (including terminal `state:done` or `state:cancelled`), one `scope:cmp|arz|stg`, and one `work:parent|child`; `work:final` belongs only on the completing PR. Priority is optional and singular.
+Future forms cover initiative, feature, task, bug, chore, campaign, decision, and skill candidate. The corresponding `type:*` labels are combined with exactly one `state:*` (including terminal `state:done` or `state:cancelled`), one `scope:org|arz|stg`, and one `work:parent|child`; `work:final` belongs only on the completing PR. Priority is optional and singular.
 
-Forms collect the applicable owner, dependencies, allowed/forbidden writes, frozen contracts, acceptance criteria, validation/evidence, approvals, and spec/artifact links. Feature spec links use `.opencode/specs/cmp-{feature}/` for company work or `projects/{project}/.opencode/specs/{scope-code}-{feature}/` for ordinary project work; legacy project `specs/` roots are invalid. Local form or taxonomy definitions do not prove that matching GitHub state exists; synchronization and every GitHub call require a separately authorized operation.
+Forms collect the applicable owner, dependencies, allowed/forbidden writes, frozen contracts, acceptance criteria, validation/evidence, approvals, and spec/artifact links. Feature spec links use `.opencode/specs/org-{feature}/` for company work or `projects/{project}/.opencode/specs/{scope-code}-{feature}/` for ordinary project work; legacy project `specs/` roots are invalid. Local form or taxonomy definitions do not prove that matching GitHub state exists; synchronization and every GitHub call require a separately authorized operation.
 
 ## Planning and Terminal Gates
 

@@ -6,7 +6,7 @@ GitFlow applies only when an executable child changes an artifact in an approved
 
 ## Complete Branch Grammar
 
-`{scope-code}` is one registered lowercase scope code: `cmp`, `arz`, or `stg`. `{issue-number}` is a positive decimal integer without leading zeroes. `{shortname}` is lowercase kebab-case with no empty segment. Semantic-version numbers have no leading zeroes. `{source-sha7}` is exactly seven lowercase hexadecimal characters. `org`, `tch`, and `grw` are departments and are invalid branch identity tokens.
+`{scope-code}` is one registered lowercase scope code: `org`, `arz`, or `stg`. `{issue-number}` is a positive decimal integer without leading zeroes. `{shortname}` is lowercase kebab-case with no empty segment. Semantic-version numbers have no leading zeroes. `{source-sha7}` is exactly seven lowercase hexadecimal characters. `org` is also the Organization department code, but in a branch identity token it unambiguously means company scope; `tch` and `grw` are not scope codes.
 
 | Kind | Exact branch | Required base | PR target |
 |---|---|---|---|
@@ -23,7 +23,7 @@ Validation must anchor the complete branch string and reject unregistered scopes
 
 ## Central Issue and PR Contract
 
-Every temporary branch derives its ID from an executable child Issue in `Arzov/arz-workspace` under `.opencode/skills/core/references/work-tracking.md`. A future validator must confirm the matching `scope:cmp|arz|stg` label, one-level hierarchy, exact child reference, and approved versioned-artifact branch decision.
+Every temporary branch derives its ID from an executable child Issue in `Arzov/arz-workspace` under `.opencode/skills/core/references/work-tracking.md`. A future validator must confirm the matching `scope:org|arz|stg` label, one-level hierarchy, exact child reference, and approved versioned-artifact branch decision.
 
 Every executing-repository PR contains a non-closing `Arzov/arz-workspace#{number}` reference. Intermediate PRs never close the child. Only the final completing PR may carry the approved closing reference, only with `work:final`, only for the same child, and only after verified fan-in. Human approval and merge of that final PR are the code closure gate; GitFlow automation validates policy but never approves, merges, accepts, or closes independently.
 

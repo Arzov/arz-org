@@ -4,7 +4,7 @@
   "centralIssueRepository": "Arzov/arz-workspace",
   "permanentBranches": ["main", "dev"],
   "scopeCodePattern": "^[a-z][a-z0-9]{2}$",
-  "scopeCodes": ["cmp", "arz", "stg"],
+  "scopeCodes": ["org", "arz", "stg"],
   "shortnamePattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
   "versionPattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
   "sourceShaPattern": "^[0-9a-f]{40}$",

@@ -8,7 +8,7 @@ Streeling is an ordinary project and a peer of [Arzov](../arzov/README.md). This
 
 ## Scope
 
-`STG` identifies this ordinary project in central Issues and portfolio metadata. Company-wide work uses `CMP`; `ORG`, `TCH`, and `GRW` are departments, not project scopes.
+`STG` identifies this ordinary project in central Issues and portfolio metadata. Company-wide work uses scope `ORG`. Department options are `ORG`, `TCH`, and `GRW`; field context distinguishes `Scope=ORG` from `Department=ORG`.
 
 ## Code
 
@@ -16,7 +16,7 @@ Streeling is an ordinary project and a peer of [Arzov](../arzov/README.md). This
 
 ## Specifications
 
-Ordinary Streeling specifications live at `projects/streeling/.opencode/specs/stg-{feature}/`; optional STG history lives under `projects/streeling/.opencode/specs/history/`. Company specifications live at root `.opencode/specs/cmp-{feature}/` and company history under `.opencode/specs/history/`. Legacy `projects/streeling/specs/` is not a specification root.
+Ordinary Streeling specifications live at `projects/streeling/.opencode/specs/stg-{feature}/`; optional STG history lives under `projects/streeling/.opencode/specs/history/`. Company specifications live at root `.opencode/specs/org-{feature}/` and company history under `.opencode/specs/history/`. Legacy `projects/streeling/specs/` is not a specification root.
 
 ## Repositories
 

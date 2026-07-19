@@ -9,6 +9,7 @@ description: "Technology Developer playbook for bounded Ktor, MongoDB, KMP/Compo
 > Quality gates: `.opencode/skills/tch-quality/references/quality-gates.md`
 > Delegation boundary: `.opencode/skills/core/references/delegation-contract.md`
 > Request-to-closure workflow: `.opencode/skills/work-management/references/work-management.md`
+> Delegated derived knowledge work: `.opencode/skills/knowledge-management/SKILL.md`
 
 This playbook covers bounded Technology work, including backend (Ktor) and frontend (KMP/Compose) development. Load the appropriate implementation section and load `tch-quality` whenever executable behavior or `V2`/`V3` technical validation is in scope.
 

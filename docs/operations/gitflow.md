@@ -5,11 +5,11 @@ The canonical active agent policy is [`.opencode/skills/tch-cto-playbook/referen
 ## Required Future Behavior
 
 - Permanent branches are `main` and `dev`.
-- The three-letter identity token is always the owning lowercase scope code: `cmp` for company work, `arz` for the ordinary Arzov project, or `stg` for Streeling. `org`, `tch`, and `grw` are departments and are invalid branch identity tokens. Company work must not use `arz` by default.
+- The three-letter identity token is always the owning lowercase scope code: `org` for company work, `arz` for the ordinary Arzov project, or `stg` for Streeling. In branch context, `org` means company scope; `Department=ORG` remains a separate field value. `tch` and `grw` are not scope identities. Company work must not use `arz` by default.
 - Feature, fix, and chore branches use `feat/{scope-code}-{central-issue-number}-{shortname}`, `fix/{scope-code}-{central-issue-number}-{shortname}`, and `chore/{scope-code}-{central-issue-number}-{shortname}`.
 - Release branches use `rel/{scope-code}-{central-issue-number}-v{major}.{minor}.{patch}-{shortname}`; hotfix branches use `hfx/{scope-code}-{central-issue-number}-v{major}.{minor}.{patch}-{shortname}`. Generated reconciliation uses `backport/{scope-code}-{central-issue-number}-v{major}.{minor}.{patch}-{shortname}-{source-sha7}`.
 - Every temporary branch therefore carries the complete lowercase central Issue token and preserves the exact version/source grammar in the canonical guide.
-- The central child has exactly one matching `scope:cmp|arz|stg` label, and validation compares that label with the branch scope code before accepting the branch/PR linkage.
+- The central child has exactly one matching `scope:org|arz|stg` label, and validation compares that label with the branch scope code before accepting the branch/PR linkage.
 - Work/backport PRs target `dev`; release/hotfix PRs target `main`.
 - Controlled release starts branch from `dev`; controlled hotfix starts branch from `main`. A start creates one branch only and never opens or merges a PR.
 - After a release/hotfix merge to `main`, source-SHA idempotent reconciliation opens at most one backport PR to `dev` and never merges it.

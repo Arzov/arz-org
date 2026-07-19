@@ -14,7 +14,7 @@ Technical standards enforced by the CTO. All engineering work must comply with t
 
 The active agent-policy source is `.opencode/skills/tch-cto-playbook/references/gitflow-guide.md`. Future machine-readable contracts and GitHub Actions must derive from that reviewed reference and pass their own tests; they are not present merely because this policy exists.
 
-- Visible work ID: uppercase `{SCOPE_CODE}-{central-issue-number}`; branch ID: lowercase `{scope-code}-{central-issue-number}`. Registered scopes are company `CMP` and ordinary projects `ARZ` and `STG`; department codes never occupy this identity slot.
+- Visible work ID: uppercase `{SCOPE_CODE}-{central-issue-number}`; branch ID: lowercase `{scope-code}-{central-issue-number}`. Registered scopes are company `ORG` and ordinary projects `ARZ` and `STG`. `ORG` also remains a department code, so the surrounding Scope or Department field/context is mandatory.
 - Work: `feat|fix|chore/{id}-{shortname}` → `dev`.
 - Release: `rel/{id}-v{major}.{minor}.{patch}-{shortname}` starts from `dev` → `main`.
 - Hotfix: `hfx/{id}-v{major}.{minor}.{patch}-{shortname}` starts from `main` → `main`.

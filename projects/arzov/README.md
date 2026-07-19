@@ -8,7 +8,7 @@ Arzov is an ordinary project and a peer of [Streeling](../streeling/README.md). 
 
 ## Scope
 
-`ARZ` identifies this ordinary project in central Issues and portfolio metadata. Company-wide work uses `CMP`; `ORG`, `TCH`, and `GRW` are departments, not project scopes.
+`ARZ` identifies this ordinary project in central Issues and portfolio metadata. Company-wide work uses scope `ORG`. Department options are `ORG`, `TCH`, and `GRW`; field context distinguishes `Scope=ORG` from `Department=ORG`.
 
 ## Code
 
@@ -16,7 +16,7 @@ Arzov is an ordinary project and a peer of [Streeling](../streeling/README.md). 
 
 ## Specifications
 
-Ordinary Arzov specifications live at `projects/arzov/.opencode/specs/arz-{feature}/`; optional ARZ history lives under `projects/arzov/.opencode/specs/history/`. Company specifications live at root `.opencode/specs/cmp-{feature}/` and company history under `.opencode/specs/history/`. The legacy `projects/arzov/specs/` directory must not exist.
+Ordinary Arzov specifications live at `projects/arzov/.opencode/specs/arz-{feature}/`; optional ARZ history lives under `projects/arzov/.opencode/specs/history/`. Company specifications live at root `.opencode/specs/org-{feature}/` and company history under `.opencode/specs/history/`. The legacy `projects/arzov/specs/` directory must not exist.
 
 ## Repositories
 

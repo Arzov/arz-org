@@ -95,8 +95,8 @@ test('taxonomy and all eight Issue Forms enforce scope identity and one-level ce
   assert.deepEqual(Object.keys(taxonomy.workTypes), expectedTypes);
   assert.equal(taxonomy.hierarchy.maximumChildDepth, 1);
   assert.equal(taxonomy.hierarchy.githubProjectRequired, false);
-  assert.deepEqual(Object.keys(taxonomy.scopeCodes.registered), ['cmp', 'arz', 'stg']);
-  assert.deepEqual(taxonomy.labels.filter(({ name }) => name.startsWith('scope:')).map(({ name }) => name), ['scope:cmp', 'scope:arz', 'scope:stg']);
+  assert.deepEqual(Object.keys(taxonomy.scopeCodes.registered), ['org', 'arz', 'stg']);
+  assert.deepEqual(taxonomy.labels.filter(({ name }) => name.startsWith('scope:')).map(({ name }) => name), ['scope:org', 'scope:arz', 'scope:stg']);
   assert.equal(taxonomy.labels.some(({ name }) => name.startsWith('project:')), false);
   const forms = (await readdir(join(root, '.github/ISSUE_TEMPLATE'))).filter((name) => name.endsWith('.yml') && name !== 'config.yml').sort();
   assert.deepEqual(forms, expectedTypes.map((name) => `${name}.yml`).sort());
@@ -107,7 +107,7 @@ test('taxonomy and all eight Issue Forms enforce scope identity and one-level ce
     assert.match(source, /^body:/m);
     assert.doesNotMatch(source, /^projects:/m);
     assert.match(source, /^\s+id:\s*scope_code$/m);
-    assert.match(source, /CMP.*company scope/i);
+    assert.match(source, /ORG.*company scope/i);
     assert.match(source, /ARZ.*STG.*project scopes/i);
     assert.match(source, /ORG.*TCH.*GRW.*department/i);
     assert.doesNotMatch(source, /Shared Sheet|Shared Drive/i);
@@ -209,7 +209,7 @@ test('all Issue Forms parse as YAML with the expected top-level schema', async (
 
 test('target portfolio identity is Scope while external migration remains pending human evidence', async () => {
   const taxonomy = JSON.parse(await text('.github/issue-taxonomy.json'));
-  assert.deepEqual(taxonomy.portfolio.identityField, { name: 'Scope', type: 'SINGLE_SELECT', options: ['CMP', 'ARZ', 'STG'] });
+  assert.deepEqual(taxonomy.portfolio.identityField, { name: 'Scope', type: 'SINGLE_SELECT', options: ['ORG', 'ARZ', 'STG'] });
   assert.deepEqual(taxonomy.portfolio.soleView, {
     name: 'Portfolio',
     layout: 'table',
@@ -219,9 +219,14 @@ test('target portfolio identity is Scope while external migration remains pendin
 });
 
 test('all specification artifacts use applicable .opencode/specs roots while ARZ and STG remain peer projects', async () => {
-  for (const artifact of ['spec.md', 'plan.md', 'tasks.md']) {
-    assert.equal(await exists(join(root, `.opencode/specs/cmp-responsibility-boundaries/${artifact}`)), true);
+  for (const slug of ['org-responsibility-boundaries', 'org-llm-wiki']) {
+    for (const artifact of ['spec.md', 'plan.md', 'tasks.md']) {
+      assert.equal(await exists(join(root, `.opencode/specs/${slug}/${artifact}`)), true);
+    }
   }
+  const supersededCompanyCode = String.fromCharCode(99, 109, 112);
+  assert.equal(await exists(join(root, `.opencode/specs/${supersededCompanyCode}-responsibility-boundaries`)), false);
+  assert.equal(await exists(join(root, `.opencode/specs/${supersededCompanyCode}-llm-wiki`)), false);
   for (const slug of ['arz-agentic-ops', 'arz-global-work-project', 'arz-work-management']) {
     for (const artifact of ['spec.md', 'plan.md', 'tasks.md']) {
       assert.equal(await exists(join(root, `.opencode/specs/history/${slug}/${artifact}`)), true);

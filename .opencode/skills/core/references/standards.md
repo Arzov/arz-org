@@ -28,10 +28,10 @@ For **conversation** (questions, clarifications, status updates, exploring an id
 
 ## Scope Codes
 
-- `CMP`/`cmp` is reserved for company-wide work not owned by an ordinary product project.
+- `ORG`/`org` is the company-wide scope code for work not owned by an ordinary product project.
 - `ARZ`/`arz` identifies the ordinary Arzov project; `STG`/`stg` identifies the ordinary Streeling project.
 - Scope codes are the three-letter identity used for central work IDs, labels, specifications, and branch tokens. Company work never defaults to `ARZ`.
-- `ORG`, `TCH`, and `GRW` are department codes only and must not be used as scope identities.
+- Department codes remain `ORG`, `TCH`, and `GRW`. `ORG` is deliberately reused across dimensions: `Scope=ORG` means company-wide scope; `Department=ORG` means the Organization department. The field or record context is mandatory and prevents conflation.
 
 ## Departments and Initial Leadership
 
@@ -56,6 +56,10 @@ All leaders use dependency graphs and complete work-package envelopes. The canon
 ## Central Work
 
 All future operational work follows the request-to-closure workflow in `.opencode/skills/work-management/references/work-management.md`. Central `Arzov/arz-workspace` Issues are canonical; exactly one private organization Project, `Arzov Work`, may hold non-canonical planning/portfolio metadata only through exactly one table view named `Portfolio`. Identity, taxonomy, index fields, and view columns are defined in `.opencode/skills/core/references/work-tracking.md`. Creating or changing GitHub state always requires separate exact authorization and the applicable approval gates.
+
+## Derived Knowledge
+
+Company and project knowledge roots are a non-authoritative synthesis layer. Load `.opencode/skills/knowledge-management/SKILL.md` for manual ingest, query, or lint and route action to the canonical source for the concern.
 
 ## Environments
 

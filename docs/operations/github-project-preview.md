@@ -15,7 +15,7 @@ This guide defines the target configuration and exact human-only UI migration fo
 | Role | Non-canonical planning/portfolio index; Issues remain canonical |
 | Item source | Issues from `Arzov/arz-workspace` only; no draft items or items from other repositories |
 | Native `Status` | Intended UI order: `Todo`, `Ready`, `In Progress`, `Blocked`, `Review`, `Done`, `Cancelled` |
-| `Scope` | Single select with exactly `CMP`, `ARZ`, `STG` |
+| `Scope` | Single select with exactly `ORG`, `ARZ`, `STG` |
 | `Department` | Single select with exactly `ORG`, `TCH`, `GRW` |
 | `Priority` | Single select with exactly `P0`, `P1`, `P2`, `P3` |
 | `Target Date` | Exactly one field of type DATE |
@@ -23,7 +23,7 @@ This guide defines the target configuration and exact human-only UI migration fo
 | Visible columns | Exactly `Title`, `Assignees`, `Status`, `Scope`, `Department`, `Priority`, `Target Date` |
 | Saved view settings | No required grouping, sort, or filter |
 
-`CMP`, `ARZ`, and `STG` are scopes; `ORG`, `TCH`, and `GRW` are departments. `Scope` and `Department` may be used for optional on-demand grouping or filtering, and `assignee:@me` may be a temporary filter. Reset or discard temporary changes without creating another saved view or changing the baseline `Portfolio` view.
+`ORG`, `ARZ`, and `STG` are scopes; `ORG`, `TCH`, and `GRW` are departments. `Scope=ORG` means company-wide ownership, while `Department=ORG` means the Organization department; the field/context distinguishes these uses. `Scope` and `Department` may be used for optional on-demand grouping or filtering, and `assignee:@me` may be a temporary filter. Reset or discard temporary changes without creating another saved view or changing the baseline `Portfolio` view.
 
 Central Issues own bodies, lifecycle state, assignment and ownership, hierarchy, dependencies, acceptance criteria, approvals, blockers, scheduling decisions, evidence, and closure history. The GitHub Project must not duplicate those records. If Project metadata conflicts with an Issue, the Issue wins. No workflow may automatically change lifecycle, Target Date, or closure state.
 
@@ -47,11 +47,11 @@ Every step below is an external operation for an authorized human. Agents must n
 
 ### 2. Rename the existing identity field; do not create a duplicate
 
-1. In Project **Settings** → fields, locate the existing single-select field named exactly `Project`.
-2. Before changing it, verify there is exactly one such field, its type is single select, and it contains `ARZ` and `STG`. Stop if it is absent, duplicated, has another type, or has unexpected options; do not create a new identity field as a workaround.
-3. Rename that existing field from `Project` to exactly `Scope`. **Do not create a second field.**
-4. Add the `CMP` option to that renamed field. Retain `ARZ` and `STG`; do not rename or replace them.
-5. Reopen the field and verify its name is exactly `Scope`, its type is single select, and its options are exactly `CMP`, `ARZ`, `STG`, with no missing, duplicate, or extra option. Stop and record the mismatch if the exact result is not present.
+1. In Project **Settings** → fields, locate the single existing identity field named `Project` or `Scope`. Stop if both or neither exists; do not create a duplicate identity field.
+2. Before changing it, verify its type is single select and it contains `ARZ` and `STG`. Its company option may be absent or may still use the explicitly superseded legacy code `CMP`. Stop if the field is duplicated, has another type, or has any other unexpected option.
+3. If the field is named `Project`, rename that existing field to exactly `Scope`. If it is already named `Scope`, retain it. **Do not create a second field.**
+4. Set the company option to `ORG`: rename the superseded legacy `CMP` option to `ORG` when present, or add `ORG` when no company option exists. Retain `ARZ` and `STG`; do not rename or replace them. Do not leave the legacy company option or create duplicate `ORG` options.
+5. Reopen the field and verify its name is exactly `Scope`, its type is single select, and its options are exactly `ORG`, `ARZ`, `STG`, with no missing, duplicate, or extra option. Stop and record the mismatch if the exact result is not present.
 
 ### 3. Verify the other fields
 
@@ -82,8 +82,8 @@ Project workflows must not automatically approve, transition, close, reopen, ret
 The authorized human records secret-free evidence with the Project URL, inspection date, reviewer identity, and redacted screenshots or written observations. Attribute each fact as human-observed, machine-visible, or unresolved; never present this local edit or dated pre-migration receipts as proof of completion.
 
 - [ ] Confirmed organization `Arzov`, `Arzov Work`, Project #6, open and private.
-- [ ] Confirmed the existing single-select field was renamed from `Project` to exactly `Scope`; no duplicate identity field was created.
-- [ ] Confirmed Scope options are exactly `CMP`, `ARZ`, `STG`.
+- [ ] Confirmed the existing single-select identity field is named exactly `Scope`; no duplicate identity field was created.
+- [ ] Confirmed Scope options are exactly `ORG`, `ARZ`, `STG`, with no superseded company option remaining.
 - [ ] Confirmed Status UI order is exactly Todo, Ready, In Progress, Blocked, Review, Done, Cancelled.
 - [ ] Confirmed Department and Priority options match the active target contract.
 - [ ] Confirmed exactly one `Target Date` field and UI type Date.

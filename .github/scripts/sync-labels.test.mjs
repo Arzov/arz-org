@@ -30,12 +30,12 @@ test('taxonomy is canonical, scope-complete, one-level, and independent from Git
   assert.equal(taxonomy.hierarchy.maximumChildDepth, 1);
   assert.equal(taxonomy.hierarchy.githubProjectRequired, false);
   assert.deepEqual(Object.keys(taxonomy.workTypes), ['initiative', 'feature', 'task', 'bug', 'chore', 'campaign', 'decision', 'skill-candidate']);
-  assert.deepEqual(Object.keys(taxonomy.scopeCodes.registered), ['cmp', 'arz', 'stg']);
+  assert.deepEqual(Object.keys(taxonomy.scopeCodes.registered), ['org', 'arz', 'stg']);
   assert.equal(taxonomy.scopeCodes.visibleIdDerivation, "uppercase(scope-code) + '-' + central-issue-number");
   assert.equal(taxonomy.scopeCodes.branchTokenDerivation, "lowercase(scope-code) + '-' + central-issue-number");
   assert.deepEqual(
     taxonomy.labels.filter((label) => label.name.startsWith('scope:')).map((label) => label.name),
-    ['scope:cmp', 'scope:arz', 'scope:stg'],
+    ['scope:org', 'scope:arz', 'scope:stg'],
   );
   assert.equal(taxonomy.labels.some((label) => label.name.startsWith('project:')), false);
   assert.equal(new Set(taxonomy.labels.map((label) => label.name)).size, taxonomy.labels.length);
@@ -108,7 +108,7 @@ test('taxonomy is canonical, scope-complete, one-level, and independent from Git
     title: 'Arzov Work',
     canonicalRecord: 'issue',
     metadataOnly: true,
-    identityField: { name: 'Scope', type: 'SINGLE_SELECT', options: ['CMP', 'ARZ', 'STG'] },
+    identityField: { name: 'Scope', type: 'SINGLE_SELECT', options: ['ORG', 'ARZ', 'STG'] },
     soleView: {
       name: 'Portfolio',
       layout: 'table',
@@ -134,7 +134,7 @@ test('taxonomy validation rejects schema, repository, labels, colors, descriptio
     { ...taxonomy, scopeCodes: { ...taxonomy.scopeCodes, visibleIdDerivation: 'custom' } },
     { ...taxonomy, scopeCodes: { ...taxonomy.scopeCodes, registered: { arz: 'Arzov', stg: 'Streeling' } } },
     { ...taxonomy, labels: [...taxonomy.labels, { name: 'project:stg', color: 'FFFFFF', description: 'Legacy identity' }] },
-    { ...taxonomy, labels: taxonomy.labels.filter((label) => label.name !== 'scope:cmp') },
+    { ...taxonomy, labels: taxonomy.labels.filter((label) => label.name !== 'scope:org') },
   ];
   for (const candidate of cases) assert.throws(() => validateTaxonomy(candidate));
 });

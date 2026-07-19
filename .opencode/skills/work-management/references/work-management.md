@@ -7,9 +7,9 @@ This is Arzov's single request-to-closure workflow for code and non-code work. R
 - Every operational work item is a canonical Issue in `Arzov/arz-workspace`. The Issue owns scope, accountable owner, lifecycle, hierarchy, dependencies, acceptance, approvals, blockers, evidence, scheduling decisions, and closure history.
 - Use at most one non-executable initiative level with direct executable child Issues. Initiatives are never nested; executable children never have children; each child belongs to one initiative and one registered scope.
 - Artifact content and evidence live in the canonical Issue body, comments, or attachments, or in an approved versioned project repository. Specs, plans, task lists, branches, commits, PRs, and tests remain linked evidence or durable artifacts; they never become a second lifecycle record.
-- SDD artifacts use only the applicable `.opencode/specs/` root: `.opencode/specs/cmp-{feature}/` for company work and `projects/{project}/.opencode/specs/{scope-code}-{feature}/` for ordinary project work. Company history remains under `.opencode/specs/history/`; optional project history remains under the corresponding project `.opencode/specs/history/`. Legacy `projects/{project}/specs/` directories must not exist.
+- SDD artifacts use only the applicable `.opencode/specs/` root: `.opencode/specs/org-{feature}/` for company work and `projects/{project}/.opencode/specs/{scope-code}-{feature}/` for ordinary project work. Company history remains under `.opencode/specs/history/`; optional project history remains under the corresponding project `.opencode/specs/history/`. Legacy `projects/{project}/specs/` directories must not exist.
 - Exactly one private organization Project, `Arzov Work`, may index only the central Issues. It contains planning and portfolio metadata only. Its native `Status` may mirror the Issue state in intended UI order `Todo`, `Ready`, `In Progress`, `Blocked`, `Review`, `Done`, and `Cancelled`; the matching Issue `state:*` label remains canonical. If it conflicts with an Issue, the Issue wins and the Project is reconciled.
-- `Arzov Work` has exactly one table view named `Portfolio`. Its visible columns are exactly `Title`, `Assignees`, `Status`, `Scope`, `Department`, `Priority`, and `Target Date`, with no required saved grouping, sort, or filter. `Scope` has exactly `CMP`, `ARZ`, and `STG`; `Scope` and `Department` remain available for optional on-demand grouping/filtering, and `assignee:@me` may be a temporary filter only when the operator resets or discards it without creating another saved view. Former extra saved-view proposals are superseded and are not active requirements. The external rename from the legacy identity field and addition of `CMP` remain pending human UI evidence; this local target contract does not prove completion.
+- `Arzov Work` has exactly one table view named `Portfolio`. Its visible columns are exactly `Title`, `Assignees`, `Status`, `Scope`, `Department`, `Priority`, and `Target Date`, with no required saved grouping, sort, or filter. `Scope` has exactly `ORG`, `ARZ`, and `STG`; `Department` has `ORG`, `TCH`, and `GRW`. `Scope=ORG` means company-wide ownership, while `Department=ORG` means the Organization department. `Scope` and `Department` remain available for optional on-demand grouping/filtering, and `assignee:@me` may be a temporary filter only when the operator resets or discards it without creating another saved view. Former extra saved-view proposals are superseded and are not active requirements. The external field/option migration remains pending human UI evidence; this local target contract does not prove completion.
 - Identity, labels, and Project field definitions remain indexed in `.opencode/skills/core/references/work-tracking.md`.
 
 ## 2. Request Intake and Planning Gate
@@ -27,7 +27,7 @@ Before a child may enter `state:ready`, its canonical Issue must state:
 |---|---|
 | Outcome and scope | Bounded result, in-scope work, and explicit exclusions. |
 | Owner | One accountable human owner and the responsible department. |
-| Scope and hierarchy | Registered `CMP`, `ARZ`, or `STG` scope, initiative link, and direct-child status. |
+| Scope and hierarchy | Registered `ORG`, `ARZ`, or `STG` scope, initiative link, and direct-child status. |
 | Acceptance | Observable criteria and the human who can accept them. |
 | Dependencies | Predecessors, supplied completion evidence, and unresolved blockers. |
 | Validation and evidence | Required `V0`–`V3` level or non-technical review, artifact locations, and evidence format. |
@@ -147,7 +147,7 @@ Publication, scheduling, paid activation, spend, contact/outreach, and scaling e
 ```text
 Work: <central child or proposed—not created>
 Outcome / exclusions: <bounded result> / <out of scope>
-Scope / department / owner: <CMP|ARZ|STG> / <ORG|TCH|GRW> / <human>
+Scope / department / owner: <ORG|ARZ|STG> / <ORG|TCH|GRW> / <human>
 Acceptance / approver: <criteria> / <human>
 Dependencies: <IDs and evidence, or none>
 Validation and evidence: <V0–V3 or review; artifact paths>

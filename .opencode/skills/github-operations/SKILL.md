@@ -59,7 +59,7 @@ Keep limits finite. Project inspection is limited to the `Arzov` organization an
 
 ## Private Repository Creation
 
-The target must be `Arzov/{scope-code}-{layer}`, with registered scope code `cmp`, `arz`, or `stg` and an approved layer. The secure defaults are private visibility, repository Issues disabled because operations are tracked centrally, wiki disabled, and no automatic README, license, template, local source push, remote configuration, or branch initialization. Department codes are not repository identity codes.
+The target must be `Arzov/{scope-code}-{layer}`, with registered scope code `org`, `arz`, or `stg` and an approved layer. The secure defaults are private visibility, repository Issues disabled because operations are tracked centrally, wiki disabled, and no automatic README, license, template, local source push, remote configuration, or branch initialization. In repository identity context, `org` means company scope; `Department=ORG` is a separate dimension.
 
 After the authorization and confirmation gate, the sole creation shape is:
 
@@ -79,9 +79,9 @@ Fail closed if the receipt does not show the exact owner/name, private visibilit
 
 ## Central Issue Operations
 
-Issues may be created or changed only in `Arzov/arz-workspace` and remain the source of truth. The one organization Project is planning/portfolio metadata only. Follow the canonical workflow in `.opencode/skills/work-management/references/work-management.md`. A reviewed spec link must use `.opencode/specs/cmp-{feature}/` for company work or `projects/{project}/.opencode/specs/{scope-code}-{feature}/` for ordinary project work; reject legacy project `specs/` roots. No plan, Target Date, evidence, validation result, approval, or merge implies authorization for an Issue mutation.
+Issues may be created or changed only in `Arzov/arz-workspace` and remain the source of truth. The one organization Project is planning/portfolio metadata only. Follow the canonical workflow in `.opencode/skills/work-management/references/work-management.md`. A reviewed spec link must use `.opencode/specs/org-{feature}/` for company work or `projects/{project}/.opencode/specs/{scope-code}-{feature}/` for ordinary project work; reject legacy project `specs/` roots. No plan, Target Date, evidence, validation result, approval, or merge implies authorization for an Issue mutation.
 
-Before every central-Issue mutation, use the fixed Issue view receipt to validate the GitHub-assigned number and exact central URL, open/closed state, and current labels. The Issue must have exactly one current `type:*`, `state:*`, `scope:cmp|arz|stg`, and `work:parent|child` label. Validate labels against the current fixed label-list output; never invent an Issue number or label. Stop on stale preview data, an unexpected state or label, or a target outside `Arzov/arz-workspace`.
+Before every central-Issue mutation, use the fixed Issue view receipt to validate the GitHub-assigned number and exact central URL, open/closed state, and current labels. The Issue must have exactly one current `type:*`, `state:*`, `scope:org|arz|stg`, and `work:parent|child` label. Validate labels against the current fixed label-list output; never invent an Issue number or label. Stop on stale preview data, an unexpected state or label, or a target outside `Arzov/arz-workspace`.
 
 ### Create a Central Issue
 
@@ -142,14 +142,14 @@ The sole approved Project is an organization-owned, private portfolio index over
 - owner: `Arzov`;
 - title: `Arzov Work`;
 - native field: `Status`, with lifecycle values in intended UI order `Todo`, `Ready`, `In Progress`, `Blocked`, `Review`, `Done`, and `Cancelled` mirroring the canonical Issue state;
-- target single-select field `Scope`: `CMP`, `ARZ`, `STG`;
+- target single-select field `Scope`: `ORG`, `ARZ`, `STG`;
 - single-select field `Department`: `ORG`, `TCH`, `GRW`;
 - single-select field `Priority`: `P0`, `P1`, `P2`, `P3`; and
 - date field `Target Date`, the intended date by which acceptance should be verified and the Issue closed.
 
 The Project has exactly one table view named `Portfolio`, with visible columns exactly `Title`, `Assignees`, `Status`, `Scope`, `Department`, `Priority`, and `Target Date`, and no required saved grouping, sort, or filter. `Scope` and `Department` may be grouped or filtered on demand, and `assignee:@me` may be a temporary filter, only when the operator resets or discards the change without creating another saved view. Former extra saved-view proposals are superseded and are not active requirements.
 
-The target `Scope` contract is local policy only until verified externally. The approved CLI surface cannot rename the existing legacy identity field or add an option to it safely. An authorized human must use the GitHub UI to rename that field to exactly `Scope`, add `CMP`, retain `ARZ` and `STG`, and verify the sole `Portfolio` view columns. Never claim that migration complete without attributed human UI evidence or a supported read-only receipt.
+The target `Scope` contract is local policy only until verified externally. The approved CLI surface cannot rename the existing legacy identity field or safely replace/add its company option. An authorized human must use the GitHub UI to rename that field to exactly `Scope`, set its options to exactly `ORG`, `ARZ`, and `STG`, retain `ARZ` and `STG`, remove any superseded company option, and verify the sole `Portfolio` view columns. Never claim that migration complete without attributed human UI evidence or a supported read-only receipt.
 
 `Target Date` is not a start date, SLA, deployment date, lifecycle state, closure authority, or automation trigger. Every Target Date change requires a human-approved scheduling decision recorded first in the central Issue timeline. The Project remains non-canonical planning metadata; no Project update may automatically transition or close an Issue.
 
@@ -176,7 +176,7 @@ Immediately run the fixed `gh project view` inspection again. Stop before creati
 The native `Status` field is not created or replaced. After confirming that each field is absent, the only approved custom-field creation shapes are:
 
 ```sh
-gh project field-create '<project-number>' --owner Arzov --name Scope --data-type SINGLE_SELECT --single-select-options CMP,ARZ,STG --format json
+gh project field-create '<project-number>' --owner Arzov --name Scope --data-type SINGLE_SELECT --single-select-options ORG,ARZ,STG --format json
 gh project field-create '<project-number>' --owner Arzov --name Department --data-type SINGLE_SELECT --single-select-options ORG,TCH,GRW --format json
 gh project field-create '<project-number>' --owner Arzov --name Priority --data-type SINGLE_SELECT --single-select-options P0,P1,P2,P3 --format json
 gh project field-create '<project-number>' --owner Arzov --name 'Target Date' --data-type DATE --format json

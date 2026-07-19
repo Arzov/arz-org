@@ -102,7 +102,7 @@ test('contract declares the frozen grammar, matrix, starts, reconciliation, and 
   assert.equal(contract.reconciliation.automaticMerge, false);
   assert.deepEqual(contract.permanentBranches, ['main', 'dev']);
   assert.equal(contract.issuePolicy.maximumChildDepth, 1);
-  assert.deepEqual(contract.scopeCodes, ['cmp', 'arz', 'stg']);
+  assert.deepEqual(contract.scopeCodes, ['org', 'arz', 'stg']);
   assert.equal(contract.scopeCodePattern, '^[a-z][a-z0-9]{2}$');
   assert.equal(contract.issuePolicy.scopeLabelPrefix, 'scope:');
   assert.equal('projectLabelPrefix' in contract.issuePolicy, false);
@@ -141,9 +141,9 @@ test('repository validation accepts owner/name and rejects unsafe forms', () => 
   }
 });
 
-test('all canonical CMP, ARZ, and STG branch forms parse complete scope IDs, versions, shortnames, and SHA keys', () => {
+test('all canonical ORG, ARZ, and STG branch forms parse complete scope IDs, versions, shortnames, and SHA keys', () => {
   const examples = [
-    ['feat/cmp-42-agent-policy', { prefix: 'feat', target: 'dev', shortname: 'agent-policy' }],
+    ['feat/org-42-agent-policy', { prefix: 'feat', target: 'dev', shortname: 'agent-policy' }],
     ['fix/arz-7-stop-race', { prefix: 'fix', target: 'dev', shortname: 'stop-race' }],
     ['chore/stg-8-update-docs', { prefix: 'chore', target: 'dev', shortname: 'update-docs' }],
     ['rel/stg-42-v1.2.3-mobile-release', { prefix: 'rel', target: 'main', version: '1.2.3', shortname: 'mobile-release' }],
@@ -153,7 +153,7 @@ test('all canonical CMP, ARZ, and STG branch forms parse complete scope IDs, ver
   for (const [branch, expected] of examples) {
     const parsed = parseBranch(branch, contract);
     assert.equal(parsed.branch, branch);
-    const expectedScope = branch.includes('/cmp-') ? 'cmp' : branch.includes('/arz-') ? 'arz' : 'stg';
+    const expectedScope = branch.includes('/org-') ? 'org' : branch.includes('/arz-') ? 'arz' : 'stg';
     assert.equal(parsed.scopeCode, expectedScope);
     assert.equal(parsed.issueNumber, branch.includes('-7-') ? 7 : branch.includes('-8-') ? 8 : 42);
     assert.equal(parsed.visibleId, `${parsed.scopeCode.toUpperCase()}-${parsed.issueNumber}`);

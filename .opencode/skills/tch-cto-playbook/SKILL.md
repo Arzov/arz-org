@@ -12,11 +12,12 @@ description: "Master playbook for the CTO of Arzov. Use this skill in every inte
 > Delegation and fan-in: `.opencode/skills/core/references/delegation-contract.md`
 > Central work: `.opencode/skills/core/references/work-tracking.md`
 > Request-to-closure workflow: `.opencode/skills/work-management/references/work-management.md`
+> Derived knowledge ingest, query, and lint: `.opencode/skills/knowledge-management/SKILL.md`
 
 ## Constraints (Never Break)
 
 Canonical list: `references/engineering-standards.md` → *Engineering Non-Negotiables* (GitFlow, coverage, secrets, Terraform, no hardcoding, DRY). CTO-scope additions:
-- All repos inside Arzov GitHub org — naming: `{scope-code}-{layer}`, where the registered scope identifies company (`cmp`) or ordinary-project (`arz`, `stg`) ownership
+- All repos inside Arzov GitHub org — naming: `{scope-code}-{layer}`, where the registered scope identifies company (`org`) or ordinary-project (`arz`, `stg`) ownership
 - Never deploy to PRD without an exact approved release-candidate or final version tag
 - Dockerize everything for local-first development
 

@@ -8,7 +8,7 @@ This guide explains how an operator takes work from request to closure. The comp
 
 ## Operating Model
 
-`Arzov/arz-workspace` Issues are canonical for scope, owner, acceptance, dependencies, approvals, blockers, evidence, Target Date decisions, and closure history. Scope is exactly one of `CMP` (company), `ARZ` (ordinary Arzov project), or `STG` (Streeling); `ORG`, `TCH`, and `GRW` remain departments only. There is exactly one initiative level, and an initiative has direct executable children only; children never have children. Exactly one private organization Project, `Arzov Work`, may index only those central Issues for planning and portfolio metadata. It is not a second system of record. Its target view contract is exactly one table view named `Portfolio`, with visible columns exactly `Title`, `Assignees`, `Status`, `Scope`, `Department`, `Priority`, and `Target Date`; optional Scope/Department grouping or filtering is temporary and must be reset or discarded rather than saved as another view. The manual identity-field migration remains pending external evidence and was not performed by this documentation work.
+`Arzov/arz-workspace` Issues are canonical for scope, owner, acceptance, dependencies, approvals, blockers, evidence, Target Date decisions, and closure history. Scope is exactly one of `ORG` (company), `ARZ` (ordinary Arzov project), or `STG` (Streeling); Department is exactly one of `ORG`, `TCH`, or `GRW`. The repeated `ORG` value is distinguished by field/context: `Scope=ORG` is company-wide, while `Department=ORG` is the Organization department. There is exactly one initiative level, and an initiative has direct executable children only; children never have children. Exactly one private organization Project, `Arzov Work`, may index only those central Issues for planning and portfolio metadata. It is not a second system of record. Its target view contract is exactly one table view named `Portfolio`, with visible columns exactly `Title`, `Assignees`, `Status`, `Scope`, `Department`, `Priority`, and `Target Date`; optional Scope/Department grouping or filtering is temporary and must be reset or discarded rather than saved as another view. The manual field/option migration remains pending external evidence and was not performed by this documentation work.
 
 ### Request to execution
 
@@ -67,7 +67,7 @@ The initiative and every direct child have their own accountable owner, acceptan
 
 - [ ] One accountable owner, registered scope code, and department.
 - [ ] Clear outcome and acceptance criteria; the initiative remains non-executable.
-- [ ] For a feature, an approved spec link under `.opencode/specs/cmp-{feature}/` for company scope or `projects/{project}/.opencode/specs/{scope-code}-{feature}/` for ordinary project scope; legacy project `specs/` roots are invalid.
+- [ ] For a feature, an approved spec link under `.opencode/specs/org-{feature}/` for company scope or `projects/{project}/.opencode/specs/{scope-code}-{feature}/` for ordinary project scope; legacy project `specs/` roots are invalid.
 - [ ] Direct parent initiative and no nested executable children.
 - [ ] Dependencies, blockers, frozen contracts, allowed writes, and forbidden writes.
 - [ ] Validation level and expected evidence, including the human review gate.
@@ -210,7 +210,7 @@ Use this compact record to request human planning acceptance; it is not an execu
 
 - Initiative outcome: <outcome>
 - Direct child: <type and bounded deliverable>
-- Owner / scope / department: <owner> / <CMP|ARZ|STG> / <ORG|TCH|GRW>
+- Owner / scope / department: <owner> / <ORG|ARZ|STG> / <ORG|TCH|GRW>
 - Acceptance: <verifiable criteria>
 - Dependencies and blockers: <list or none>
 - Validation and evidence: <level, checks, artifacts>

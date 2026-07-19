@@ -29,7 +29,7 @@ export function validateContract(contract) {
   requireValue(contract.centralIssueRepository === 'Arzov/arz-workspace', 'Central Issue repository must be Arzov/arz-workspace.', 'INVALID_CONTRACT');
   requireValue(JSON.stringify(contract.permanentBranches) === JSON.stringify(['main', 'dev']), 'Permanent branches must be exactly main and dev.', 'INVALID_CONTRACT');
   requireValue(contract.scopeCodePattern === '^[a-z][a-z0-9]{2}$', 'Scope-code pattern does not match the frozen contract.', 'INVALID_CONTRACT');
-  requireValue(JSON.stringify(contract.scopeCodes) === JSON.stringify(['cmp', 'arz', 'stg']), 'Registered scopes must be exactly cmp, arz, and stg.', 'INVALID_CONTRACT');
+  requireValue(JSON.stringify(contract.scopeCodes) === JSON.stringify(['org', 'arz', 'stg']), 'Registered scopes must be exactly org, arz, and stg.', 'INVALID_CONTRACT');
   requireValue(contract.issuePolicy?.scopeLabelPrefix === 'scope:' && !('projectLabelPrefix' in contract.issuePolicy), 'Issue identity must use the scope label prefix.', 'INVALID_CONTRACT');
   requireValue(contract.visibleId === '{SCOPE_CODE_UPPER}-{central-issue-number}' && contract.branchIssueToken === '{scope-code-lower}-{central-issue-number}', 'Scope ID derivation does not match the frozen contract.', 'INVALID_CONTRACT');
   requireValue(JSON.stringify(contract.tagEnvironmentMap.map(({ environment }) => environment)) === JSON.stringify(['DEV', 'PRD', 'PRD']), 'Tag environments must map only to DEV and PRD.', 'INVALID_CONTRACT');
@@ -174,7 +174,7 @@ export function validateCleanupEvent(event, repository, contract) {
 export function validateStartInput(operation, input, contract) {
   const start = contract.startOperations[operation];
   requireValue(start, `Unsupported start operation '${operation}'.`, 'INVALID_OPERATION');
-  requireValue(new RegExp(contract.scopeCodePattern).test(input.scopeCode ?? '') && contract.scopeCodes.includes(input.scopeCode), 'Scope code must be one of cmp, arz, or stg.', 'INVALID_SCOPE_CODE');
+  requireValue(new RegExp(contract.scopeCodePattern).test(input.scopeCode ?? '') && contract.scopeCodes.includes(input.scopeCode), 'Scope code must be one of org, arz, or stg.', 'INVALID_SCOPE_CODE');
   requireValue(Number.isSafeInteger(input.issueNumber) && input.issueNumber > 0, 'Central Issue number must be a positive integer.', 'INVALID_ISSUE_NUMBER');
   validateVersion(input.version, contract);
   requireValue(new RegExp(contract.shortnamePattern).test(input.shortname ?? ''), 'Shortname must be lowercase kebab-case.', 'INVALID_SHORTNAME');

@@ -21,6 +21,7 @@ An active entrypoint is named exactly `SKILL.md` and has valid YAML frontmatter 
 | `core` | Shared mission, terminology, leadership, language, and delegation references. |
 | `sdd` | Spec → plan → tasks lifecycle for features. |
 | `work-management` | Canonical request, planning, scheduling, review, closure, cancellation, and reopen workflow for code and non-code work. |
+| `knowledge-management` | Manual source-manifest ingest, concern-routed wiki query, and provenance/frontmatter/link/scope/sensitivity lint for derived knowledge roots. |
 | `org-ceo-playbook` | CEO strategy, central Issues, department routing, ready-node orchestration, fan-in. |
 | `tch-cto-playbook` | Architecture, investigation, GitFlow, engineering plans, adversarial review, Technology fan-out/fan-in. |
 | `tch-developer-playbook` | Technology leaf implementation for Ktor and KMP/Compose. |
@@ -43,6 +44,8 @@ The commit and GitHub operations skills never grant authorization. `github-opera
 - `grw-social-acquisition` loads `grw-social-acquisition-playbook` and applicable approved project skills.
 
 Agents load skills on demand; an agent prompt remains thin. Project skills may specialize but cannot weaken global policy, permissions, security, TDD, or quality gates.
+
+All roles load `knowledge-management` when a request explicitly concerns manual knowledge ingest, scoped wiki query, or knowledge lint. Leaves use it only inside a delegated envelope; loading it never makes the wiki authoritative or broadens permissions.
 
 All roles load `work-management` when its operational triggers apply. Leaders own planning, approvals, routing, and fan-in within their role; leaves use the workflow only to return evidence and never to mutate external state or approve/perform closure.
 

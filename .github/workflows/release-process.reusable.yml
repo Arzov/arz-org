@@ -9,7 +9,7 @@ on:
         default: ""
         type: string
       scope-code:
-        description: Registered lowercase scope code (cmp, arz, or stg) for an explicit start
+        description: Registered lowercase scope code (org, arz, or stg) for an explicit start
         required: false
         default: ""
         type: string

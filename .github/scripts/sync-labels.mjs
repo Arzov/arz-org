@@ -99,7 +99,7 @@ const EXPECTED_PORTFOLIO = {
   title: 'Arzov Work',
   canonicalRecord: 'issue',
   metadataOnly: true,
-  identityField: { name: 'Scope', type: 'SINGLE_SELECT', options: ['CMP', 'ARZ', 'STG'] },
+  identityField: { name: 'Scope', type: 'SINGLE_SELECT', options: ['ORG', 'ARZ', 'STG'] },
   soleView: {
     name: 'Portfolio',
     layout: 'table',
@@ -160,12 +160,12 @@ export function validateTaxonomy(taxonomy) {
   requireValue(taxonomy.hierarchy?.maximumChildDepth === 1 && taxonomy.hierarchy?.githubProjectRequired === false, 'Taxonomy hierarchy must be one level and Project-free.');
   requireExact(taxonomy.scopeCodes, {
     pattern: '^[a-z][a-z0-9]{2}$',
-    registered: { cmp: 'Company-wide work', arz: 'Arzov', stg: 'Streeling' },
+    registered: { org: 'Company-wide work', arz: 'Arzov', stg: 'Streeling' },
     visibleIdDerivation: "uppercase(scope-code) + '-' + central-issue-number",
     branchTokenDerivation: "lowercase(scope-code) + '-' + central-issue-number",
   }, 'Scope registry and ID derivation must match exactly.');
   const scopeLabels = taxonomy.labels.map((label) => label.name).filter((name) => name.startsWith('scope:'));
-  requireExact(scopeLabels, ['scope:cmp', 'scope:arz', 'scope:stg'], 'Scope labels must match the registered scopes exactly.');
+  requireExact(scopeLabels, ['scope:org', 'scope:arz', 'scope:stg'], 'Scope labels must match the registered scopes exactly.');
   requireValue(!taxonomy.labels.some((label) => label.name.startsWith('project:')), 'Legacy project identity labels are forbidden.');
   requireExact(taxonomy.states, EXPECTED_STATES, 'Lifecycle states, order, and terminal markers must match exactly.');
   const declaredStates = taxonomy.labels.map((label) => label.name).filter((name) => name.startsWith('state:')).sort();

@@ -19,7 +19,7 @@
   "scopeCodes": {
     "pattern": "^[a-z][a-z0-9]{2}$",
     "registered": {
-      "cmp": "Company-wide work",
+      "org": "Company-wide work",
       "arz": "Arzov",
       "stg": "Streeling"
     },
@@ -132,7 +132,7 @@
     "identityField": {
       "name": "Scope",
       "type": "SINGLE_SELECT",
-      "options": ["CMP", "ARZ", "STG"]
+      "options": ["ORG", "ARZ", "STG"]
     },
     "soleView": {
       "name": "Portfolio",
@@ -194,7 +194,7 @@
     { "name": "work:parent", "color": "5319E7", "description": "Initiative parent; may have direct executable children only" },
     { "name": "work:child", "color": "006B75", "description": "Direct executable child of one central initiative" },
     { "name": "work:final", "color": "0E8A16", "description": "PR is the final completing change and may close its central child" },
-    { "name": "scope:cmp", "color": "1F6FEB", "description": "Company-wide work (visible ID prefix CMP)" },
+    { "name": "scope:org", "color": "1F6FEB", "description": "Company-wide work (visible ID prefix ORG)" },
     { "name": "scope:arz", "color": "0052CC", "description": "Arzov project work (visible ID prefix ARZ)" },
     { "name": "scope:stg", "color": "6554C0", "description": "Streeling project work (visible ID prefix STG)" }
   ]

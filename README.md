@@ -31,21 +31,26 @@ Leaders use dependency graphs, dispatch independent ready nodes concurrently, an
 
 ## Durable Work
 
-- All future operational Issues live in `Arzov/arz-workspace` and remain canonical. Exactly one private organization Project, `Arzov Work`, may index only those Issues through exactly one table view named `Portfolio`; the target visible columns are exactly Title, Assignees, Status, Scope, Department, Priority, and Target Date, and Scope options are exactly CMP, ARZ, and STG. The manual field migration remains pending external evidence; local policy does not prove or create external state.
+- All future operational Issues live in `Arzov/arz-workspace` and remain canonical. Exactly one private organization Project, `Arzov Work`, may index only those Issues through exactly one table view named `Portfolio`; the target visible columns are exactly Title, Assignees, Status, Scope, Department, Priority, and Target Date, and Scope options are exactly ORG, ARZ, and STG. The manual field/option migration remains pending external evidence; local policy does not prove or create external state.
 - An initiative has direct executable children only. Executing repositories reference the central child; only a `work:final` PR may close it.
 - Issues own bodies, lifecycle, ownership, hierarchy, dependencies, acceptance, approvals, blockers, and evidence. The Project must not duplicate those records, and conflicts resolve to the Issue.
 - The Project has one DATE `Target Date` for intended acceptance verification/Issue closure. Every initial date and retarget is human-approved and recorded in the Issue timeline; it never changes state automatically.
 - Done/cancelled, closure, cancellation, and reopen remain exact human gates. Leaves submit evidence only; routine Growth planning defaults to one central Issue artifact, table, or attachment with no branch. Durable artifacts use one versioned Markdown or CSV file in an approved project repository, with a branch only when that file changes. Neither path authorizes publication, spend, outreach, or scaling.
-- Features use `spec.md` (CEO) → `plan.md`/`tasks.md` (CTO) → leaf execution → leader fan-in. Every specification uses an applicable `.opencode/specs/` root: company specifications route to `.opencode/specs/cmp-{feature}/`, ordinary project specifications route to `projects/{project}/.opencode/specs/{scope-code}-{feature}/`, completed company records live under `.opencode/specs/history/`, and optional project history remains under the same project `.opencode/specs/history/`. Legacy `projects/{project}/specs/` directories must not exist.
+- Features use `spec.md` (CEO) → `plan.md`/`tasks.md` (CTO) → leaf execution → leader fan-in. Every specification uses an applicable `.opencode/specs/` root: company specifications route to `.opencode/specs/org-{feature}/`, ordinary project specifications route to `projects/{project}/.opencode/specs/{scope-code}-{feature}/`, completed company records live under `.opencode/specs/history/`, and optional project history remains under the same project `.opencode/specs/history/`. Legacy `projects/{project}/specs/` directories must not exist.
 - A project skill may live at `projects/{project}/.opencode/skills/{scope-code}-{capability}/` only for genuine project context. Each approved stable skill folder is registered explicitly in runtime discovery; parent project skill roots are never scanned, and no project path is registered while no stable project skill exists. Generated candidates remain quarantined and non-discoverable.
 
 ## Company and Project Boundary
 
-- `CMP`/`cmp` identifies company-wide work that is not owned by an ordinary product project.
+- `ORG`/`org` identifies company-wide work that is not owned by an ordinary product project.
 - `ARZ`/`arz` identifies only the ordinary [Arzov project](projects/arzov/README.md).
 - `STG`/`stg` identifies the ordinary [Streeling project](projects/streeling/README.md).
-- `ORG`, `TCH`, and `GRW` are department codes only; they are not scope codes.
+- `ORG`, `TCH`, and `GRW` remain department codes. `ORG` is intentionally valid in both dimensions: `Scope=ORG` means company-wide ownership, while `Department=ORG` means the Organization department. Field/context distinguishes the two uses.
 - `projects/arzov` and `projects/streeling` are peer ordinary projects. Neither owns root company governance.
+
+## Derived Knowledge
+
+- [Company knowledge](.opencode/knowledge/index.md), [ARZ knowledge](projects/arzov/.opencode/knowledge/index.md), and [STG knowledge](projects/streeling/.opencode/knowledge/index.md) provide small, scoped, non-authoritative synthesis layers.
+- [`knowledge-management`](.opencode/skills/knowledge-management/SKILL.md) defines manual ingest, query, and lint; canonical Issues, skills, approved specs/ADRs, code, and tests remain authoritative by concern.
 
 ## Canonical Terminology
 
