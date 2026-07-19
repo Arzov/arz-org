@@ -4,6 +4,9 @@ import { test } from "node:test";
 
 const canonicalWorkManagementReference =
   ".opencode/skills/work-management/references/work-management.md";
+const taxonomyPath = ".github/issue-taxonomy.json";
+const fixedLabelReceipt =
+  "gh label list --repo Arzov/arz-org --limit 100 --json name,color,description";
 
 const agentPaths = [
   ".opencode/agents/tch-cto.md",
@@ -22,6 +25,40 @@ const approvedMutations = [
   "gh project field-create '7' --owner Arzov --name Scope --data-type SINGLE_SELECT --single-select-options ORG,ARZ,STG --format json",
   "gh project field-create '7' --owner Arzov --name 'Target Date' --data-type DATE --format json",
   "gh project item-edit --id 'PVTI_item' --project-id 'PVT_project' --field-id 'PVTF_date' --date '2026-08-15' --format json",
+];
+
+const taxonomy = JSON.parse(readFileSync(taxonomyPath, "utf8"));
+const canonicalLabelCommands = taxonomy.labels.map(
+  ({ name, color, description }) =>
+    `gh label create '${name}' --repo Arzov/arz-org --color '${color}' --description '${description}'`,
+);
+
+const [firstLabel] = taxonomy.labels;
+const firstLabelCommand = canonicalLabelCommands[0];
+const labelForbiddenNearMisses = [
+  `gh label create '${firstLabel.name}-changed' --repo Arzov/arz-org --color '${firstLabel.color}' --description '${firstLabel.description}'`,
+  `gh label create '${firstLabel.name.toUpperCase()}' --repo Arzov/arz-org --color '${firstLabel.color}' --description '${firstLabel.description}'`,
+  `gh label create '${firstLabel.name}' --repo Arzov/arz-org --color '000000' --description '${firstLabel.description}'`,
+  `gh label create '${firstLabel.name}' --repo Arzov/arz-org --color '${firstLabel.color}' --description '${firstLabel.description} changed'`,
+  `gh label create '${firstLabel.name}' --repo Arzov/other --color '${firstLabel.color}' --description '${firstLabel.description}'`,
+  `gh label create '${firstLabel.name}' --color '${firstLabel.color}' --repo Arzov/arz-org --description '${firstLabel.description}'`,
+  `${firstLabelCommand} --help`,
+  `${firstLabelCommand} --force`,
+  `gh label edit '${firstLabel.name}' --repo Arzov/arz-org --color '${firstLabel.color}' --description '${firstLabel.description}'`,
+  `gh label delete '${firstLabel.name}' --repo Arzov/arz-org --yes`,
+  `gh label clone Arzov/other --repo Arzov/arz-org --force`,
+  "gh api repos/Arzov/arz-org/labels",
+  "gh api graphql -f query='mutation { createLabel(input: {}) { label { id } } }'",
+  "node .github/scripts/sync-labels.mjs --apply",
+  `for label in '${firstLabel.name}'; do ${firstLabelCommand}; done`,
+  `${firstLabelCommand} | tee /tmp/label-receipt`,
+  `${firstLabelCommand} && gh label list --repo Arzov/arz-org`,
+  `gh label create '${firstLabel.name}' '${taxonomy.labels[1].name}' --repo Arzov/arz-org --color '${firstLabel.color}' --description '${firstLabel.description}'`,
+  `sh -c "${firstLabelCommand}"`,
+  `LABEL_COMMAND="${firstLabelCommand}"; $LABEL_COMMAND`,
+  `$(printf "%s" "${firstLabelCommand}")`,
+  `${firstLabelCommand} > /tmp/label-receipt`,
+  `gh alias set bootstrap-label "${firstLabelCommand}"`,
 ];
 
 const forbiddenNearMisses = [
@@ -85,6 +122,57 @@ function resolve(permission, command) {
   return result;
 }
 
+test("canonical label taxonomy identifies exactly 25 tuples for Arzov/arz-org", () => {
+  assert.equal(taxonomy.repository, "Arzov/arz-org");
+  assert.equal(taxonomy.labels.length, 25);
+  assert.equal(new Set(taxonomy.labels.map(({ name }) => name)).size, 25);
+  assert.ok(taxonomy.labels.some(({ name }) => name === "work:final"));
+  for (const tuple of taxonomy.labels) {
+    assert.deepEqual(Object.keys(tuple), ["name", "color", "description"]);
+    assert.match(tuple.name, /^[a-z0-9-]+:[a-z0-9-]+$/);
+    assert.match(tuple.color, /^[0-9A-F]{6}$/);
+    assert.ok(tuple.description.length > 0);
+  }
+});
+
+test("CTO has one fixed receipt and exactly 25 literal canonical label-create rules", () => {
+  const { rules } = parseBashPermission(readAgent(agentPaths[0]));
+  const receiptRules = rules.filter(({ pattern }) => pattern === fixedLabelReceipt);
+  const createRules = rules.filter(({ pattern }) => pattern.startsWith("gh label create "));
+
+  assert.deepEqual(receiptRules, [{ pattern: fixedLabelReceipt, action: "ask" }]);
+  assert.equal(createRules.length, 25);
+  assert.deepEqual(
+    createRules.map(({ pattern }) => pattern),
+    canonicalLabelCommands,
+  );
+  assert.ok(createRules.every(({ action }) => action === "ask"));
+  assert.equal(
+    rules.some(
+      ({ pattern, action }) =>
+        action === "ask" && pattern.startsWith("gh label create ") && pattern.includes("*"),
+    ),
+    false,
+  );
+});
+
+test("all canonical label commands and the fixed receipt resolve to CTO ask", () => {
+  const permission = parseBashPermission(readAgent(agentPaths[0]));
+
+  assert.equal(resolve(permission, fixedLabelReceipt), "ask");
+  for (const command of canonicalLabelCommands) {
+    assert.equal(resolve(permission, command), "ask", command);
+  }
+});
+
+test("label mutation near misses and alternate execution surfaces resolve to CTO deny", () => {
+  const permission = parseBashPermission(readAgent(agentPaths[0]));
+
+  for (const command of labelForbiddenNearMisses) {
+    assert.equal(resolve(permission, command), "deny", command);
+  }
+});
+
 test("all agents point to canonical work management", () => {
   for (const path of agentPaths) {
     assert.match(readAgent(path), new RegExp(canonicalWorkManagementReference.replaceAll(".", "\\.")), path);
@@ -119,6 +207,19 @@ test("CTO broad GitHub denies precede every narrow work-management exception", (
   }
 });
 
+test("CTO broad GitHub deny precedes the fixed receipt and every literal label exception", () => {
+  const { rules } = parseBashPermission(readAgent(agentPaths[0]));
+  const githubDenyIndex = rules.findIndex(({ pattern }) => pattern === "gh *");
+  const commands = [fixedLabelReceipt, ...canonicalLabelCommands];
+
+  assert.notEqual(githubDenyIndex, -1);
+  for (const command of commands) {
+    const index = rules.findIndex(({ pattern }) => pattern === command);
+    assert.ok(index > githubDenyIndex, command);
+    assert.equal(rules[index].action, "ask");
+  }
+});
+
 test("last matching CTO rule wins for fixed receipts and existing narrow operations", () => {
   const permission = parseBashPermission(readAgent(agentPaths[0]));
   const commands = [
@@ -135,7 +236,7 @@ test("last matching CTO rule wins for fixed receipts and existing narrow operati
 test("CEO, CGO, and both leaves remain denied from every approved mutation", () => {
   for (const path of agentPaths.slice(1)) {
     const permission = parseBashPermission(readAgent(path));
-    for (const command of approvedMutations) {
+    for (const command of [fixedLabelReceipt, ...approvedMutations, ...canonicalLabelCommands]) {
       assert.equal(resolve(permission, command), "deny", `${path}: ${command}`);
     }
   }

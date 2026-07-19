@@ -11,6 +11,32 @@ permission:
     "gh repo list Arzov --visibility private --limit * --json nameWithOwner,url,visibility,isPrivate": ask
     "gh repo view Arzov/* --json nameWithOwner,url,visibility,isPrivate,hasIssuesEnabled,hasWikiEnabled,defaultBranchRef": ask
     "gh label list --repo Arzov/arz-org --limit * --json name": ask
+    "gh label list --repo Arzov/arz-org --limit 100 --json name,color,description": ask
+    "gh label create 'type:initiative' --repo Arzov/arz-org --color '5319E7' --description 'Parent-only initiative; never an executable work item'": ask
+    "gh label create 'type:feature' --repo Arzov/arz-org --color '1D76DB' --description 'Executable product or platform feature'": ask
+    "gh label create 'type:task' --repo Arzov/arz-org --color '0E8A16' --description 'Executable bounded implementation task'": ask
+    "gh label create 'type:bug' --repo Arzov/arz-org --color 'D73A4A' --description 'Reproducible defect or regression'": ask
+    "gh label create 'type:chore' --repo Arzov/arz-org --color 'C5DEF5' --description 'Bounded maintenance or documentation work'": ask
+    "gh label create 'type:campaign' --repo Arzov/arz-org --color 'FBCA04' --description 'Growth campaign requiring human publication and spend approval'": ask
+    "gh label create 'type:decision' --repo Arzov/arz-org --color 'BFDADC' --description 'Durable decision with options and consequences'": ask
+    "gh label create 'type:skill-candidate' --repo Arzov/arz-org --color '7057FF' --description 'Quarantined candidate awaiting promotion review'": ask
+    "gh label create 'state:todo' --repo Arzov/arz-org --color 'D4C5F9' --description 'Captured work with planning incomplete'": ask
+    "gh label create 'state:ready' --repo Arzov/arz-org --color 'C2E0C6' --description 'Ready to execute with contracts and dependencies resolved'": ask
+    "gh label create 'state:in-progress' --repo Arzov/arz-org --color '0075CA' --description 'Actively being executed'": ask
+    "gh label create 'state:blocked' --repo Arzov/arz-org --color 'B60205' --description 'Blocked with the blocker recorded'": ask
+    "gh label create 'state:review' --repo Arzov/arz-org --color 'D876E3' --description 'Implementation or evidence is under review'": ask
+    "gh label create 'state:done' --repo Arzov/arz-org --color '0E8A16' --description 'Verified and complete'": ask
+    "gh label create 'state:cancelled' --repo Arzov/arz-org --color '6E7781' --description 'Human-approved cancellation closed as not planned with rationale'": ask
+    "gh label create 'priority:p0' --repo Arzov/arz-org --color 'B60205' --description 'Critical and urgent'": ask
+    "gh label create 'priority:p1' --repo Arzov/arz-org --color 'D93F0B' --description 'High priority'": ask
+    "gh label create 'priority:p2' --repo Arzov/arz-org --color 'FBCA04' --description 'Normal priority'": ask
+    "gh label create 'priority:p3' --repo Arzov/arz-org --color 'C5DEF5' --description 'Low priority'": ask
+    "gh label create 'work:parent' --repo Arzov/arz-org --color '5319E7' --description 'Initiative parent; may have direct executable children only'": ask
+    "gh label create 'work:child' --repo Arzov/arz-org --color '006B75' --description 'Direct executable child of one central initiative'": ask
+    "gh label create 'work:final' --repo Arzov/arz-org --color '0E8A16' --description 'PR is the final completing change and may close its central child'": ask
+    "gh label create 'scope:org' --repo Arzov/arz-org --color '1F6FEB' --description 'Company-wide work (visible ID prefix ORG)'": ask
+    "gh label create 'scope:arz' --repo Arzov/arz-org --color '0052CC' --description 'Arzov project work (visible ID prefix ARZ)'": ask
+    "gh label create 'scope:stg' --repo Arzov/arz-org --color '6554C0' --description 'Streeling project work (visible ID prefix STG)'": ask
     "gh issue list --repo Arzov/arz-org --limit * --json number,title,state,url,labels,assignees": ask
     "gh issue view '*' --repo Arzov/arz-org --json number,title,state,url,labels,assignees,body,comments,closed,closedAt": ask
     "gh project list --owner Arzov --limit 100 --format json": ask
@@ -50,4 +76,4 @@ Own investigation, architecture, approved `plan.md` and `tasks.md`, technical ri
 
 Every delegated package must include the complete envelope from `.opencode/skills/core/references/delegation-contract.md`. Verify returned evidence, preserve unrelated changes, and keep shared fan-in files under one owner.
 
-Never delegate to another leader or an undeclared specialist. Never infer authorization to commit, publish, deploy, mutate GitHub, or change other external state. Only the narrow `github-operations` procedure may support a future, exactly authorized repository, central-Issue, or organization-Project operation, always behind `ask`; generic `gh api` and every unlisted `gh` command remain denied. In advisory mode, analyze only and do not delegate or mutate files.
+Never delegate to another leader or an undeclared specialist. Never infer authorization to commit, publish, deploy, mutate GitHub, or change other external state. Only the narrow `github-operations` procedure may support a future, exactly authorized repository, canonical-label, central-Issue, or organization-Project operation, always behind `ask`; generic `gh api` and every unlisted `gh` command remain denied. In advisory mode, analyze only and do not delegate or mutate files.

@@ -1,6 +1,6 @@
 ---
 name: github-operations
-description: "GitHub CLI repository, central-Issue, and organization-Project inspection or narrow mutation. Use ONLY for an explicit read-only GitHub check or an exact current user-authorized operation through the CTO."
+description: "GitHub CLI repository, controlled canonical-label bootstrap, central-Issue, and organization-Project inspection or narrow mutation. Use ONLY for an explicit read-only GitHub check or an exact current user-authorized operation through the CTO."
 ---
 
 # GitHub CLI Operations
@@ -12,7 +12,7 @@ This is the canonical agent procedure for the narrow GitHub CLI surface approved
 Load this skill only for:
 
 - a user-requested, read-only `gh` availability, authentication, repository, label, Issue, or organization-Project inspection; or
-- an exact current user-authorized creation of one private repository in the `Arzov` organization, one Issue in `Arzov/arz-org`, one approved central-Issue comment/lifecycle operation, or one approved organization-Project mutation defined below.
+- an exact current user-authorized creation of one private repository in the `Arzov` organization, one canonical label in `Arzov/arz-org`, one Issue in `Arzov/arz-org`, one approved central-Issue comment/lifecycle operation, or one approved organization-Project mutation defined below.
 
 Do not load it for general coding, Git operations, commit-message work, PRs, releases, deployments, Actions, rulesets, secrets, credentials, account administration, Project planning or policy alone, or an implied future operation. Planning, policy editing, an approved spec or plan, a task checkbox, and instructions to “finish” work are not mutation authorization.
 
@@ -24,7 +24,7 @@ Do not load it for general coding, Git operations, commit-message work, PRs, rel
 - `org-ceo` and `grw-cgo` may route an explicitly authorized operation to `tch-cto`; they do not execute it.
 - `tch-developer` and `grw-social-acquisition` remain denied from Git, GitHub, and external mutation. No delegation can override that denial.
 
-If `gh` is missing, authentication fails, authorization is ambiguous, the target differs from the preview, or a required label does not already exist, stop and report the blocker. Project mutations require the `project` scope. If it is absent, stop and instruct the human operator that only they may run `gh auth refresh -s project`; the agent must not run it or start any authentication flow. Recheck only after the human reports completion and requests the approved read-only authentication check.
+If `gh` is missing, authentication fails, authorization is ambiguous, the target differs from the preview, or a required non-bootstrap label does not already exist, stop and report the blocker. An absent canonical label is eligible only for the controlled bootstrap procedure below; it grants no mutation authority by itself. Project mutations require the `project` scope. If it is absent, stop and instruct the human operator that only they may run `gh auth refresh -s project`; the agent must not run it or start any authentication flow. Recheck only after the human reports completion and requests the approved read-only authentication check.
 
 ## Authorization and Confirmation Gate
 
@@ -47,6 +47,7 @@ gh auth status --hostname github.com
 gh repo list Arzov --visibility private --limit <N> --json nameWithOwner,url,visibility,isPrivate
 gh repo view Arzov/<repository> --json nameWithOwner,url,visibility,isPrivate,hasIssuesEnabled,hasWikiEnabled,defaultBranchRef
 gh label list --repo Arzov/arz-org --limit <N> --json name
+gh label list --repo Arzov/arz-org --limit 100 --json name,color,description
 gh issue list --repo Arzov/arz-org --limit <N> --json number,title,state,url,labels,assignees
 gh issue view '<number>' --repo Arzov/arz-org --json number,title,state,url,labels,assignees,body,comments,closed,closedAt
 gh project list --owner Arzov --limit 100 --format json
@@ -76,6 +77,41 @@ gh repo view Arzov/<scope-code>-<layer> --json nameWithOwner,url,visibility,isPr
 ```
 
 Fail closed if the receipt does not show the exact owner/name, private visibility, disabled Issues, and disabled wiki.
+
+## Controlled Canonical Label Bootstrap
+
+This procedure triggers only when the user currently authorizes `tch-cto` to bootstrap one named canonical label tuple in `Arzov/arz-org`. Local policy editing, an approved spec or plan, a missing label, or authorization for another label creates no present authorization. The CEO, CGO, Technology Developer, and Growth Social Acquisition Specialist remain denied from label mutation; they cannot execute or delegate this procedure.
+
+`.github/issue-taxonomy.json` is the sole source of truth. Do not alter, normalize, or invent any label name, casing, color, or description. Before any label mutation, require all of these preconditions:
+
+1. OpenCode was completely quit and restarted after the policy change;
+2. the resolved runtime policy was validated to retain broad `gh *` denial before narrower rules and to expose behind `ask` only the fixed tuple-list receipt plus exactly 25 complete, non-wildcard canonical create commands;
+3. accepted external evidence confirms completion of the repository-identity migration; observable destination existence alone is insufficient; and
+4. the current request, complete command preview, unchanged user confirmation, and runtime `ask` apply to this one tuple and one create command.
+
+For bootstrap preflight and postcondition receipt, use only this fixed command:
+
+```sh
+gh label list --repo Arzov/arz-org --limit 100 --json name,color,description
+```
+
+Run the preflight as its own command and compare the selected canonical tuple exactly, including name casing, color casing, and description. Apply these outcomes:
+
+- Existing exact tuple: record a verified no-op and run no create command.
+- Existing name matching the canonical name case-insensitively but with different casing, color, or description, or duplicate matching names: stop with a blocker. Never force, edit, delete, overwrite, or repair it.
+- Absent canonical name: proceed only through the authorization and confirmation gate for one exact create command.
+
+The sole creation grammar is:
+
+```sh
+gh label create '<name>' --repo Arzov/arz-org --color '<color>' --description '<description>'
+```
+
+Copy the complete tuple exactly from `.github/issue-taxonomy.json` and select its already-enumerated runtime permission key. Each label is a distinct operation requiring exact current authorization, a reviewed complete command preview, unchanged user confirmation, runtime `ask`, one command execution, and a separate postcondition receipt. Authorization or confirmation for one tuple never covers another. Never combine list, create, or verification commands.
+
+After one successful create command, run the fixed tuple-list command separately and verify the exact name, color, and description. A successful create exit without this exact receipt is a partial result, not success. Return only the selected tuple and required secret-free evidence.
+
+All other label command shapes remain denied: wildcard create; `--force`; label edit, delete, or clone; a different repository; changed tuple values; reordered or additional arguments; APIs or GraphQL; GitHub MCP; aliases or extensions; wrappers; variables; command substitution; scripts; loops; pipelines; redirects; chaining; bulk operations; and every unlisted `gh` command. Do not invoke the legacy `.github/scripts/sync-labels.mjs --apply` path. This local policy creates no labels and grants no present authorization to create one.
 
 ## Central Issue Operations
 
@@ -222,7 +258,7 @@ Only a human may perform the pending identity-field rename/add-option migration,
 
 Never use `gh api`, GraphQL/API workarounds, GitHub MCP, `gh auth token`, auth login/logout/setup, aliases, extensions, shell wrappers, or token/environment inspection. An agent must not run `gh auth refresh`; the only exception is the human-operated `gh auth refresh -s project` instruction when the required scope is absent.
 
-Every unlisted `gh project` shape is forbidden. This includes Project delete/close/copy/link/template operations; arbitrary owner/title/visibility edits; field delete or unapproved field/option creation; item delete/archive/draft-create; arbitrary item text/body/title edits; date clearing; bulk mutation; and Project or item targets outside the validated `Arzov Work`/central-Issue boundary. Every unlisted `gh issue` shape is also forbidden, including Issue delete/transfer/pin/lock, title/body/assignment/milestone edits, non-state or multi-label edits, inline standalone comments, arbitrary repositories, and close/reopen variants without the exact reviewed comment and reason shapes. This skill also forbids Git commit/push, repository delete/rename/archive/fork/sync, label mutation, PR mutation, workflows/runs, rulesets, secrets, variables, keys, gists, codespaces, releases, deployments, and organization/account administration. Stop when the requested outcome needs one of these operations.
+Every unlisted `gh project` shape is forbidden. This includes Project delete/close/copy/link/template operations; arbitrary owner/title/visibility edits; field delete or unapproved field/option creation; item delete/archive/draft-create; arbitrary item text/body/title edits; date clearing; bulk mutation; and Project or item targets outside the validated `Arzov Work`/central-Issue boundary. Every unlisted `gh issue` shape is also forbidden, including Issue delete/transfer/pin/lock, title/body/assignment/milestone edits, non-state or multi-label edits, inline standalone comments, arbitrary repositories, and close/reopen variants without the exact reviewed comment and reason shapes. Except for one exact canonical create command under the controlled bootstrap procedure, every label mutation remains forbidden. This skill also forbids Git commit/push, repository delete/rename/archive/fork/sync, PR mutation, workflows/runs, rulesets, secrets, variables, keys, gists, codespaces, releases, deployments, and organization/account administration. Stop when the requested outcome needs one of these operations.
 
 ## Receipt
 

@@ -15,6 +15,8 @@ Quit and restart OpenCode after changing runtime, agent, or skill files; configu
 
 GitHub mutations are not implied by installation or authentication. Only the CTO may execute the narrow `github-operations` command surface after exact user authorization, reviewed preview, confirmation, and runtime `ask` approval.
 
+The local [controlled label-bootstrap policy](docs/operations/github-cli.md#controlled-label-bootstrap) adds no general label-management authority: only `tch-cto` may later create one of the exactly 25 tuples from `.github/issue-taxonomy.json`, one command at a time and through the full per-command gates. GitHub user/admin privileges are necessary but never sufficient. A complete OpenCode restart, resolved-runtime validation, and accepted external repository-identity migration evidence are prerequisites. This local policy and documentation create no labels, Issues, Project changes, repository migration, or other external state.
+
 ## Initial Agent Graph
 
 There are exactly three leaders:
