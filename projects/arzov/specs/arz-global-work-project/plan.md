@@ -1,10 +1,27 @@
 # Plan — Global Work Project
 
-Status: done · Owner: CTO · Date: 2026-07-18
+Status: done · Owner: CTO · Date: 2026-07-18 · Amended: 2026-07-19
 
 ## TL;DR
 
 Remove the local Canvas and its dedicated root hooks, replace active no-Project policy with one private organization Project used only as a portfolio index, and extend the CTO-only `github-operations` surface with fixed `gh project` command shapes. This package prepares but does not execute any external mutation.
+
+## 2026-07-19 Amendment — PROJECT-PORTFOLIO-10
+
+The human owner's final decision supersedes the original four-view proposal: `Arzov Work` has exactly one table view named `Portfolio`. `Project` and `Department` remain available for temporary grouping/filtering, and `assignee:@me` remains available as a temporary filter, without dedicated saved views. Every later reference in this 2026-07-18 plan to `By Project`, `By Department`, or `My Work` is preserved as historical proposal evidence only and is not an active requirement.
+
+Current read-only evidence identifies organization Project #6 as open, private, titled `Arzov Work`, and containing zero items. Machine output verifies the required field and single-select option names, but it cannot inspect views, workflows, the `Target Date` DATE subtype, or exact UI display order. Its returned Status sequence differs from the intended UI order, so the guide records that discrepancy and treats the user's completed manual Status/view setup as attributed human evidence rather than machine proof.
+
+Amendment dependency graph and atomized approach:
+
+1. **N5.0 — CTO investigation:** inspect active references and obtain the fixed read-only Project `field-list`, `view`, and `item-list` receipts.
+2. **N5.1 — Developer active-contract package:** modify `.opencode/agents/tch-cto.md`, the global work-tracking/work-management/GitHub-operation references, and `projects/arzov/.opencode/skills/arz-operations/SKILL.md` to require exactly one `Portfolio` view and preserve all mutation gates.
+3. **N5.1 — Developer operator package:** convert `docs/operations/github-project-preview.md` into the active reproducible UI guide while retaining the 2026-07-18 creation preview under an explicit dated historical supersession boundary.
+4. **N5.1 — Developer documentation links:** align `README.md`, `docs/operations/work-tracking.md`, `docs/operations/github-cli.md`, and `docs/operations/way-of-working.md` with the active guide and exactly-one-view contract.
+5. **N5.2 — CTO fan-in:** update this plan and `tasks.md`, verify the delegated paths and evidence, classify every discarded-view reference as historical/superseded, and validate links, discovery/config, work-management contracts, protected paths, and whitespace at V1.
+6. **N5.2 — External boundary:** perform no Project, view, workflow, field, item, Issue, Git, or other external mutation; report the manual-only claims and restart requirement.
+
+Risk assessment: **⚠️ Controlled.** The main residual risk is an external UI mismatch that the approved CLI cannot inspect. The guide therefore requires final human evidence and does not claim the observed Status sequence discrepancy was corrected by this work package.
 
 ## Alignment with Mission/Vision
 
@@ -25,7 +42,7 @@ The change connects Organization, Technology, and Growth through one low-mainten
 
 1. Remove `apps/canvas/` in full, including generated local content, and remove only the proven Canvas-dedicated portions of mixed root files.
 2. Keep `Arzov/arz-workspace` Issues canonical for bodies, ownership, lifecycle, dependencies, approvals, blockers, and evidence. Define exactly one future private organization Project as a non-canonical portfolio index.
-3. Keep the Project model minimal: native `Status`; single-select `Project` (`ARZ`, `STG`), `Department` (`ORG`, `TCH`, `GRW`), and `Priority` (`P0`–`P3`); intended views `Portfolio`, `By Project`, `By Department`, and `My Work`.
+3. Historical 2026-07-18 proposal, superseded by PROJECT-PORTFOLIO-10: keep the Project model minimal with native `Status`; single-select `Project` (`ARZ`, `STG`), `Department` (`ORG`, `TCH`, `GRW`), and `Priority` (`P0`–`P3`); the then-intended views were `Portfolio`, `By Project`, `By Department`, and `My Work`.
 4. Extend only the CTO runtime with fixed read-only Project inspection and narrowly parameterized create/private-visibility/field/item command shapes. Keep broad `gh *` denied before the later exact `ask` rules.
 5. Permit item field updates only through the single-select-ID form of `gh project item-edit`; forbid draft-item creation, arbitrary text/body edits, clear/delete/archive, field deletion, Project close/delete/copy/link/template operations, generic API/GraphQL, and bulk mutation.
 6. Require exact current authorization, reviewed preview, confirmation, one command at a time, runtime `ask`, read-only verification, and a secret-free receipt for every Project mutation.

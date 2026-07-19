@@ -2,6 +2,8 @@
 
 Slug: `arz-global-work-project` · Status: done · Date: 2026-07-18
 
+Supersession note: On 2026-07-19, the human owner simplified the approved Project configuration to exactly one `Portfolio` view. The previously proposed `By Project`, `By Department`, and `My Work` views are no longer required.
+
 ## Problem
 
 The local Astro Canvas duplicates a view that GitHub Projects can provide directly from the central Issue system. Maintaining local application code, credentials, cache behavior, and agent policy for Canvas adds unnecessary operational surface. Arzov instead needs one organization-level GitHub Project that indexes central Issues and groups them by product/project while keeping GitHub Issues as the source of truth.
@@ -36,7 +38,7 @@ Entertain: indirect · Connect: ✅ · Transcend: ✅
 - Group work by registered project code, with initial support for `ARZ` and `STG`.
 - Keep exactly one initiative level with direct executable children.
 - Avoid duplicated status or acceptance criteria between Issues, specs, and Project fields.
-- Define minimal Project fields and views rather than recreating a custom application model.
+- Define minimal Project fields and exactly one `Portfolio` view rather than recreating a custom application model.
 
 ### R3 — GitHub CLI Capability
 
@@ -63,11 +65,7 @@ Entertain: indirect · Connect: ✅ · Transcend: ✅
   - `Project` — single select, initially `ARZ` and `STG`.
   - `Department` — single select, initially `ORG`, `TCH`, and `GRW`.
   - `Priority` — single select, `P0`, `P1`, `P2`, and `P3`.
-- Initial views:
-  - Portfolio.
-  - By Project.
-  - By Department.
-  - My Work.
+- View: exactly one table view named `Portfolio`.
 
 ## Acceptance Criteria
 

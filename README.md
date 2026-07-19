@@ -31,7 +31,7 @@ Leaders use dependency graphs, dispatch independent ready nodes concurrently, an
 
 ## Durable Work
 
-- All future operational Issues live in `Arzov/arz-workspace` and remain canonical. Exactly one future private organization Project, `Arzov Work`, may index only those Issues for non-canonical portfolio views; agent policy does not prove or create it.
+- All future operational Issues live in `Arzov/arz-workspace` and remain canonical. Exactly one private organization Project, `Arzov Work`, may index only those Issues through exactly one table view named `Portfolio`; its visible columns are exactly Title, Assignees, Status, Project, Department, Priority, and Target Date. Agent policy does not itself prove or create external state.
 - An initiative has direct executable children only. Executing repositories reference the central child; only a `work:final` PR may close it.
 - Issues own bodies, lifecycle, ownership, hierarchy, dependencies, acceptance, approvals, blockers, and evidence. The Project must not duplicate those records, and conflicts resolve to the Issue.
 - The Project has one DATE `Target Date` for intended acceptance verification/Issue closure. Every initial date and retarget is human-approved and recorded in the Issue timeline; it never changes state automatically.
@@ -56,7 +56,7 @@ Leaders use dependency graphs, dispatch independent ready nodes concurrently, an
 - [Canonical work management](.opencode/skills/work-management/references/work-management.md) — complete planning, lifecycle, Target Date, evidence, branch, closure, cancellation, and reopen contract.
 - [GitHub CLI operations](docs/operations/github-cli.md) — required dependency, role permissions, and narrow authorization boundary.
 - [Central work tracking](.opencode/skills/core/references/work-tracking.md) — intended taxonomy, hierarchy, ownership, and PR linkage.
-- [Project creation preview](docs/operations/github-project-preview.md) — non-executed metadata, command sequence, verification, and manual view steps.
+- [`Arzov Work` Project operator guide](docs/operations/github-project-preview.md) — active manual UI setup and evidence checklist, with the 2026-07-18 non-executed creation preview preserved as historical evidence.
 - [Future GitFlow](.opencode/skills/tch-cto-playbook/references/gitflow-guide.md) — canonical agent policy for later Actions/ruleset work.
 - [Hexagonal architecture](.opencode/skills/tch-cto-playbook/references/hexagon-architecture.md) — Technology code structure.
 - [Legacy configuration removal](docs/operations/legacy-config-removal.md) — evidence, impact, and rollback.

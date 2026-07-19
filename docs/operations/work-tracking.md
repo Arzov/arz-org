@@ -1,6 +1,6 @@
-# Central Work Tracking — Future Operations Policy
+# Central Work Tracking — Operations Policy
 
-The complete request-to-closure contract is the canonical [work-management reference](../../.opencode/skills/work-management/references/work-management.md). The supporting agent record model is [central work tracking](../../.opencode/skills/core/references/work-tracking.md), and the operator flow is the [Arzov way of working](way-of-working.md). This overview does not create or prove the existence of GitHub Issues, labels, forms, milestones, hierarchy links, or a Project.
+The complete request-to-closure contract is the canonical [work-management reference](../../.opencode/skills/work-management/references/work-management.md). The supporting agent record model is [central work tracking](../../.opencode/skills/core/references/work-tracking.md), the operator flow is the [Arzov way of working](way-of-working.md), and the Project's reproducible UI procedure and evidence boundaries are in the [`Arzov Work` operator guide](github-project-preview.md). This overview does not itself create or prove the existence or configuration of GitHub Issues, labels, forms, milestones, hierarchy links, or a Project.
 
 ## Intended Model
 
@@ -12,16 +12,17 @@ The complete request-to-closure contract is the canonical [work-management refer
 
 ## Non-Canonical Portfolio Index
 
-Exactly one future organization Project is approved with this fixed model:
+Exactly one organization Project is approved with this fixed model:
 
 - Owner `Arzov`; title `Arzov Work`; private visibility.
 - Items only from `Arzov/arz-workspace` Issues; no draft items or items from other repositories.
-- Native `Status`: `Todo`, `Ready`, `In Progress`, `Review`, `Done`, `Blocked`, `Cancelled`, mirroring the canonical Issue state.
+- Native `Status`, in intended UI order: `Todo`, `Ready`, `In Progress`, `Blocked`, `Review`, `Done`, `Cancelled`, mirroring the canonical Issue state.
 - Single-select `Project`: `ARZ`, `STG`.
 - Single-select `Department`: `ORG`, `TCH`, `GRW`.
 - Single-select `Priority`: `P0`, `P1`, `P2`, `P3`.
 - DATE `Target Date`: the intended date by which acceptance should be verified and the Issue closed—not a start date, SLA, deployment date, or automatic transition.
-- Views: `Portfolio`, `By Project`, `By Department`, `My Work`.
+- View: exactly one table view named `Portfolio`, with visible columns exactly `Title`, `Assignees`, `Status`, `Project`, `Department`, `Priority`, and `Target Date`; it has no required saved grouping, sort, or filter.
+- Optional temporary use: group or filter by `Project` or `Department`, or filter with `assignee:@me`, then reset or discard the change without creating another saved view. The former `By Project`, `By Department`, and `My Work` saved views are superseded and are not active requirements.
 
 The Project is only a planning/portfolio index. Do not duplicate Issue bodies, acceptance criteria, or lifecycle history in Project fields. Every initial Target Date and retarget is human-approved and recorded in the Issue timeline before the Project DATE value changes. No state or date changes automatically. If Project metadata and an Issue disagree, the Issue wins and the index must be corrected. Work execution remains valid when the index is unavailable.
 

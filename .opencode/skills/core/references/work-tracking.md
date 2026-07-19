@@ -6,14 +6,15 @@ This reference defines central Issue identity, taxonomy, and portfolio-index met
 
 All new operational work is tracked in `Arzov/arz-workspace` Issues. Those Issues are canonical and own the body, lifecycle state, assignment and ownership, hierarchy, dependencies, acceptance criteria, approvals, blockers, and evidence. Specs preserve approved decisions; commits, PRs, tests, ADRs, project folders, and Google Shared Drive/Sheets remain supporting durable memory.
 
-Exactly one future private organization Project is approved only as a non-canonical portfolio index:
+Exactly one private organization Project is approved only as a non-canonical portfolio index:
 
 - Owner: `Arzov`.
 - Title: `Arzov Work`.
 - Visibility: private.
 - Item source: only Issues from `Arzov/arz-workspace`; draft items and items from other repositories are forbidden.
-- Fields: native `Status` with `Todo`, `Ready`, `In Progress`, `Review`, `Done`, `Blocked`, and `Cancelled`; single-select `Project` with `ARZ` and `STG`; single-select `Department` with `ORG`, `TCH`, and `GRW`; single-select `Priority` with `P0`, `P1`, `P2`, and `P3`; DATE `Target Date`.
-- Views: `Portfolio`, `By Project`, `By Department`, and `My Work`.
+- Fields: native `Status` in intended UI order `Todo`, `Ready`, `In Progress`, `Blocked`, `Review`, `Done`, and `Cancelled`; single-select `Project` with `ARZ` and `STG`; single-select `Department` with `ORG`, `TCH`, and `GRW`; single-select `Priority` with `P0`, `P1`, `P2`, and `P3`; one DATE `Target Date`.
+- View: exactly one table view named `Portfolio`, with visible columns exactly `Title`, `Assignees`, `Status`, `Project`, `Department`, `Priority`, and `Target Date`. It has no required saved grouping, sort, or filter.
+- Optional temporary use: operators may group or filter by `Project` or `Department`, or filter with `assignee:@me`, then reset or discard the change without creating another saved view. The former `By Project`, `By Department`, and `My Work` saved-view proposal is superseded and is not an active requirement.
 
 The Project never replaces the central Issue system. Do not copy Issue bodies, acceptance criteria, or lifecycle history into Project fields. If Project metadata conflicts with an Issue, the Issue wins and the index must be reconciled to it.
 

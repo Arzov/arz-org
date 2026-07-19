@@ -1,6 +1,8 @@
 # Tasks — Global Work Project
 
-Status: done · Executor: Technology · Fan-in owner: CTO
+Status: done · Executor: Technology · Fan-in owner: CTO · Amended: 2026-07-19
+
+Supersession note: PROJECT-PORTFOLIO-10 replaces the original four-view proposal with exactly one `Portfolio` table view. References in completed N0–N4 tasks to multiple views remain historical evidence of the 2026-07-18 package and are not active requirements.
 
 ## N0 — CTO Planning
 
@@ -65,3 +67,22 @@ Status: done · Executor: Technology · Fan-in owner: CTO
 ## External Mutation Boundary
 
 No GitHub Project, field, view, item, Issue, label, repository, auth scope, credential, PR, release, deployment, Git history, branch, or submodule mutation is authorized. The preview is documentation only.
+
+## N5 — PROJECT-PORTFOLIO-10 Portfolio Contract Amendment
+
+- [x] T34 VERIFY current Project read-only — inspect Project #6 with the approved `gh project field-list`, `view`, and `item-list` shapes; record machine-visible fields/options, private/open state, item count, and CLI limitations without exposing private item content.
+- [x] T35 MODIFY active OpenCode contracts — align the CEO, CTO, and CGO agents; shared standards/work-tracking/work-management/GitHub-operation references; and `arz-operations` project skill to exactly one `Portfolio` table view with the seven approved columns and optional temporary grouping/filtering only.
+- [x] T36 MODIFY `docs/operations/github-project-preview.md` — provide complete reproducible manual private/status/date/view/workflow setup and a final human evidence checklist while preserving the original non-executed four-view preview under an explicit dated supersession boundary.
+- [x] T37 MODIFY operator links and summaries — align `README.md`, `docs/AGENTS.md`, `docs/operations/work-tracking.md`, `docs/operations/github-cli.md`, and `docs/operations/way-of-working.md` with the active guide and current Project contract.
+- [x] T38 VERIFY V1 fan-in — validate OpenCode config/agent/skill discovery, active discarded-view references, documentation links, work-management contracts/tests when applicable, protected paths, and `git diff --check`; run no product build.
+- [x] T39 REPORT evidence boundary — distinguish machine receipts from user-supplied/manual-only view, workflow, DATE-subtype, and UI-order claims; report blockers, no external mutation, no commit, and OpenCode restart instructions.
+
+## N5 Fan-In Evidence
+
+- Read-only GitHub receipts: Project #6 is `Arzov Work`, organization-owned, open, private, and has zero items. `Title`, `Assignees`, `Status`, `Project`, `Department`, `Priority`, and `Target Date` are machine-visible; all expected single-select option names are present.
+- Status limitation: the CLI returned `Todo`, `In Progress`, `Done`, `Ready`, `Blocked`, `Review`, `Cancelled`, not the intended UI order. The approved CLI cannot prove UI order, view count/configuration, workflows, or the generic `ProjectV2Field`-reported `Target Date` DATE subtype. No external correction is claimed; the user's report of completed manual Status/view setup remains attributed human evidence.
+- Active-reference scan: every remaining `By Project`, `By Department`, or `My Work` occurrence is either an explicit supersession statement or content inside the clearly bounded 2026-07-18 historical preview/plan. Active contracts require exactly one `Portfolio` table view with the seven approved columns.
+- OpenCode: `opencode debug config`, `opencode debug agent tch-cto`, `opencode debug agent org-ceo`, `opencode debug agent grw-cgo`, and `opencode debug skill` resolved successfully; the global and `arz-operations` skills remain discoverable.
+- Tests/static: `node --test .github/scripts/work-management-permissions.test.mjs` passed 5/5; `git diff --check` passed. The broader artifact-contract suite passed 10/11 and retained its pre-existing protected-product failure for the Streeling reusable release-workflow caller; no in-scope assertion failed.
+- Links/protected paths: modified local Markdown links resolve by path inspection. No JSON, `.github/**`, product repository, credential repository, or submodule-pointer change is present. No product build ran.
+- External boundary: no Project, field, Status, view, workflow, item, Issue, label, auth, token, Git history, branch, commit, PR, release, deployment, or other external mutation occurred. Restart OpenCode to load the changed agents and skills.

@@ -8,7 +8,7 @@ This guide explains how an operator takes work from request to closure. The comp
 
 ## Operating Model
 
-`Arzov/arz-workspace` Issues are canonical for scope, owner, acceptance, dependencies, approvals, blockers, evidence, Target Date decisions, and closure history. There is exactly one initiative level, and an initiative has direct executable children only; children never have children. Exactly one future private organization Project, `Arzov Work`, may index only those central Issues for planning and portfolio metadata. It is not a second system of record.
+`Arzov/arz-workspace` Issues are canonical for scope, owner, acceptance, dependencies, approvals, blockers, evidence, Target Date decisions, and closure history. There is exactly one initiative level, and an initiative has direct executable children only; children never have children. Exactly one private organization Project, `Arzov Work`, may index only those central Issues for planning and portfolio metadata. It is not a second system of record. Its active view contract is exactly one table view named `Portfolio`, with visible columns exactly `Title`, `Assignees`, `Status`, `Project`, `Department`, `Priority`, and `Target Date`; optional grouping/filtering is temporary and must be reset or discarded rather than saved as another view.
 
 ### Request to execution
 
@@ -219,4 +219,4 @@ Use this compact record to request human planning acceptance; it is not an execu
 - External-mutation authorization: none
 ```
 
-For exact command gates and receipts, use the [GitHub CLI overview](github-cli.md) and the non-executed [Project preview](github-project-preview.md). Neither document grants authority.
+For exact command gates and receipts, use the [GitHub CLI overview](github-cli.md) and the [`Arzov Work` operator guide with its historical non-executed creation preview](github-project-preview.md). Neither document grants authority.
