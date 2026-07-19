@@ -2,7 +2,7 @@
 
 Status: policy-only · External operations: not executed
 
-This guide explains how an operator takes work from request to closure. The complete contract lives in the canonical [work-management reference](../../.opencode/skills/work-management/references/work-management.md); [central work tracking](work-tracking.md) defines the supporting Issue model. This guide does not create or prove the existence of any Issue, label, Project, branch, PR, Shared Drive/Sheet, publication, or other external state.
+This guide explains how an operator takes work from request to closure. The complete contract lives in the canonical [work-management reference](../../.opencode/skills/work-management/references/work-management.md); [central work tracking](work-tracking.md) defines the supporting Issue model. This guide does not create or prove the existence of any Issue, label, Project, branch, PR, Issue attachment, repository artifact, publication, or other external state.
 
 > **No external mutation:** Planning or reading this guide authorizes nothing. Agents must not infer permission to run Git, GitHub, publication, spend, outreach, release, deployment, or infrastructure operations. Only the CTO may execute a separately authorized command from the narrow GitHub procedure. Leaves provide evidence only and never mutate Git, GitHub, or other external state.
 
@@ -83,8 +83,8 @@ The initiative and every direct child have their own accountable owner, acceptan
 | Deliverable | Durable location | Branch decision | Rule |
 |---|---|---|---|
 | Code or versioned configuration/documentation | Versioned repository | Branch | Use the canonical `feat`, `fix`, `chore`, `rel`, `hfx`, or `backport` flow. |
-| Routine Growth brief, calendar, drafts, UTMs, or report | Issue, Shared Sheet, or Shared Drive | No branch | This is the default; one calendar contains the post rows. |
-| Durable Growth artifact that is reusable, reviewable, or machine-validated | Versioned repository, when justified | Usually `chore/{project-code}-{issue-number}-{shortname}` from `dev` to `dev` | Its PR is evidence and does not close the non-code Issue. |
+| Routine Growth brief, calendar, drafts, UTMs, or report | One central Issue artifact, table, or attachment | No branch | This is the default; one calendar contains all post rows. |
+| Durable Growth artifact that is reusable, reviewable, or machine-validated | One versioned Markdown or CSV file in an approved project repository | Usually `chore/{project-code}-{issue-number}-{shortname}` from `dev` to `dev` | Create a branch only when the file changes; its PR is evidence and does not close the non-code Issue. |
 | Decision or evidence recorded only in the central Issue | Issue timeline | No branch | A repository is not created merely to track work. |
 
 If no versioned repository artifact changes, do not create a branch. Planning approval never authorizes branch creation or any Git mutation.
@@ -186,7 +186,7 @@ Evidence, validation, a passing check, planning acceptance, or an agent recommen
 ### Routine Growth plan — planning only
 
 1. One campaign initiative has a small set of direct children: brief/metrics, audience evidence, calendar/drafts/UTMs, and human plan review.
-2. The calendar is one Shared Sheet (or Issue/Shared Drive artifact) with one row per planned post—not one Issue per post. No versioned artifact changes, so every child records **no branch**.
+2. The calendar is one table in the central Issue body or comments, or one Issue attachment, with one row per planned post—not one Issue per post. No versioned artifact changes, so every child records **no branch**. If the calendar later becomes a durable artifact, use one versioned Markdown or CSV file in an approved project repository and reassess the branch decision.
 3. The Social Acquisition Specialist supplies research and draft evidence to the CGO. Nothing is published and no outreach or spend occurs.
 4. A human accepts the reviewed plan. The non-code children and then the initiative may close as completed after their acceptance evidence is recorded. This acceptance does not authorize publication, measurement, spend, outreach, or scaling.
 

@@ -12,10 +12,11 @@ Company-level project for shared repositories and artifacts that serve multiple 
 |---|---|---|
 | — | — | No repos yet |
 
-## Google Drive
+## GitHub Artifacts
 
-| Environment | Drive |
+| Artifact | GitHub location |
 |---|---|
-| LOC | arzov-loc (link TBD) |
-| DEV | arzov-dev (link TBD) |
-| PRD | arzov-prd (link TBD) |
+| Canonical work, decisions, and evidence | [`Arzov/arz-workspace` Issues](https://github.com/Arzov/arz-workspace/issues) bodies, comments, or attachments |
+| Durable reusable artifacts | An approved project repository recorded in the canonical Issue, as one versioned Markdown or CSV file |
+
+Create a repository or branch only when a versioned artifact changes. Issue-only artifacts require no branch.

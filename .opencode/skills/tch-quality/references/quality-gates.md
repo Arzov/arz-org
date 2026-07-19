@@ -2,7 +2,7 @@
 
 ## Applicability
 
-Apply these gates to executable behavior and its tests. Do not mechanically create tests for Markdown, operational policy, campaign plans or drafts, Sheets, localized copy, or static evidence. Review non-executable artifacts at the appropriate validation level; an explicitly required `V3` may still use full relevant parsers, discovery checks, or policy assertions without pretending that document TDD occurred.
+Apply these gates to executable behavior and its tests. Do not mechanically create tests for Markdown, operational policy, campaign plans or drafts, non-executable Markdown or CSV tables, localized copy, or static evidence. Review non-executable artifacts at the appropriate validation level; an explicitly required `V3` may still use full relevant parsers, discovery checks, or policy assertions without pretending that document TDD occurred.
 
 ## Behavior Test Selection
 

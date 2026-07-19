@@ -4,6 +4,8 @@ Slug: `arz-work-management` · Status: done · Date: 2026-07-18
 
 Terminology update `WOW-TODO-1` (2026-07-18): `Todo`/`state:todo` is the canonical captured, planning-incomplete state; `Ready` remains the planning-gate-passed state.
 
+> **Artifact-storage supersession — 2026-07-19 (`GH-ONLY-11`):** Any Drive/Sheets artifact-storage references below are historical and no longer active guidance. Current artifacts live in central Issue bodies, comments, or attachments, or in approved versioned project repositories. Routine Growth calendars use one Issue artifact/table or durable versioned Markdown/CSV. No external storage integration is active.
+
 ## Problem
 
 Arzov needs one understandable operating workflow for code and non-code work. A user must be able to request or plan work, have leaders decompose it into central Issues with target dates, follow progress in the organization Project, review evidence, and explicitly approve closure or reopening. Growth deliverables such as social publication plans must fit the same model without forcing unnecessary repositories, branches, or engineering validation.

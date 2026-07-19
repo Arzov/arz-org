@@ -47,12 +47,19 @@ Located at `projects/{project-name}/README.md`:
 |---|---|---|
 | [{code}-api](https://github.com/Arzov/{code}-api) | Backend API | {description} |
 
-## Environments and Google Drive
-| Environment | Execution and management boundary | Drive |
-|---|---|---|
-| LOC | Local execution only; never provisioned, deployed, or managed by CI/infrastructure | [{project}-loc]({url}) |
-| DEV | Managed by CI/infrastructure | [{project}-dev]({url}) |
-| PRD | Managed by CI/infrastructure | [{project}-prd]({url}) |
+## Environments
+| Environment | Execution and management boundary |
+|---|---|
+| LOC | Local execution only; never provisioned, deployed, or managed by CI/infrastructure |
+| DEV | Managed by CI/infrastructure |
+| PRD | Managed by CI/infrastructure |
+
+## Artifacts
+| Artifact kind | GitHub-native location |
+|---|---|
+| Canonical work and evidence | [`Arzov/arz-workspace` Issues](https://github.com/Arzov/arz-workspace/issues): body, comments, or attachments |
+| Routine non-code artifact | Its canonical Issue body, comments, or attachments |
+| Durable versioned artifact | `{approved-repository}/{path}` — only when reusable, reviewable, or machine-validated |
 ```
 
 ## Feature Development Flow (SDD)

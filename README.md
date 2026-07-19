@@ -35,7 +35,7 @@ Leaders use dependency graphs, dispatch independent ready nodes concurrently, an
 - An initiative has direct executable children only. Executing repositories reference the central child; only a `work:final` PR may close it.
 - Issues own bodies, lifecycle, ownership, hierarchy, dependencies, acceptance, approvals, blockers, and evidence. The Project must not duplicate those records, and conflicts resolve to the Issue.
 - The Project has one DATE `Target Date` for intended acceptance verification/Issue closure. Every initial date and retarget is human-approved and recorded in the Issue timeline; it never changes state automatically.
-- Done/cancelled, closure, cancellation, and reopen remain exact human gates. Leaves submit evidence only; routine Growth planning defaults to an Issue, Shared Sheet, or Shared Drive with no branch and never authorizes publication, spend, outreach, or scaling.
+- Done/cancelled, closure, cancellation, and reopen remain exact human gates. Leaves submit evidence only; routine Growth planning defaults to one central Issue artifact, table, or attachment with no branch. Durable artifacts use one versioned Markdown or CSV file in an approved project repository, with a branch only when that file changes. Neither path authorizes publication, spend, outreach, or scaling.
 - Features use `spec.md` (CEO) → `plan.md`/`tasks.md` (CTO) → leaf execution → leader fan-in.
 - Project skills live at `projects/{project}/.opencode/skills/{project-code}-{capability}/`; generated candidates remain quarantined outside discovery.
 

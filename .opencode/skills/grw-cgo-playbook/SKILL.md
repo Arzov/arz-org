@@ -80,7 +80,7 @@ At minimum, define the applicable path from qualified reach or impressions to me
 
 Follow `.opencode/skills/work-management/references/work-management.md`; Growth agents do not create or modify GitHub state. The CGO owns Growth planning-gate completeness, direct-child decomposition, evidence fan-in, and the acceptance recommendation presented to the declared human approver. When no central Issue is supplied, use `proposed central Issue — not created` and return the required metadata for authorized routing.
 
-Routine plans default to the central Issue plus a Shared Sheet or Shared Drive artifact and `no branch`. Use a versioned Growth repository only for a durable, reusable, reviewable, or machine-validated artifact, normally through canonical `chore` GitFlow; its PR is evidence and never closes non-code work. Planning-only work may close after explicit human acceptance without publication or measurement children. Publication, spend, outreach, and scaling remain separately approved actions for an authorized human/operator.
+Routine plans default to one artifact or table in the central Issue body, comments, or attachments and `no branch`; one calendar contains all post rows. When durability beyond the Issue is required, use one versioned Markdown or CSV file in an approved project repository. A Growth repository is justified only for a durable, reusable, reviewable, or machine-validated artifact and normally uses canonical `chore` GitFlow; its PR is evidence and never closes non-code work. Planning-only work may close after explicit human acceptance without publication or measurement children. Publication, spend, outreach, and scaling remain separately approved actions for an authorized human/operator.
 
 ## Dependency Graph and Delegation
 

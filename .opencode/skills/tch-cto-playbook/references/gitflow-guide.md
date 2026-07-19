@@ -2,7 +2,7 @@
 
 This is the active agent-policy source for GitFlow. A future repository slice may derive tested machine-readable contracts and GitHub Actions from it, but this document neither creates those artifacts nor authorizes Git/GitHub mutations.
 
-GitFlow applies only when an executable child changes a versioned repository artifact. Routine Issue, Shared Sheet, and Shared Drive work uses no branch. The canonical planning, human closure, cancellation, and reopen gates are defined in `.opencode/skills/work-management/references/work-management.md`.
+GitFlow applies only when an executable child changes an artifact in an approved versioned project repository. Routine artifacts held in Issue bodies, comments, or attachments use no branch. The canonical planning, human closure, cancellation, and reopen gates are defined in `.opencode/skills/work-management/references/work-management.md`.
 
 ## Complete Branch Grammar
 

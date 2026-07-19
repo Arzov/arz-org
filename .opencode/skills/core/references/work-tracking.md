@@ -4,7 +4,7 @@ This reference defines central Issue identity, taxonomy, and portfolio-index met
 
 ## System of Record
 
-All new operational work is tracked in `Arzov/arz-workspace` Issues. Those Issues are canonical and own the body, lifecycle state, assignment and ownership, hierarchy, dependencies, acceptance criteria, approvals, blockers, and evidence. Specs preserve approved decisions; commits, PRs, tests, ADRs, project folders, and Google Shared Drive/Sheets remain supporting durable memory.
+All new operational work is tracked in `Arzov/arz-workspace` Issues. Those Issues are canonical and own the body, lifecycle state, assignment and ownership, hierarchy, dependencies, acceptance criteria, approvals, blockers, and evidence. Artifact content belongs in Issue bodies, comments, or attachments, or in approved versioned project repositories. Specs preserve approved decisions; commits, PRs, tests, ADRs, and project folders remain supporting durable memory.
 
 Exactly one private organization Project is approved only as a non-canonical portfolio index:
 

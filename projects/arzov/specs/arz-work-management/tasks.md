@@ -4,6 +4,8 @@ Status: done · Executor: Technology · Fan-in owner: CTO
 
 Terminology update `WOW-TODO-1` (2026-07-18): completed task descriptions use the current `Todo`/`state:todo` intake-state contract; `Ready` remains planning-gate-passed.
 
+> **Artifact-storage supersession — 2026-07-19 (`GH-ONLY-11`):** Any Drive/Sheets artifact-storage references below are historical and no longer active guidance. Current artifacts live in central Issue bodies, comments, or attachments, or in approved versioned project repositories. Routine Growth calendars use one Issue artifact/table or durable versioned Markdown/CSV. No external storage integration is active.
+
 ## N0 — CTO Plan and Dependency Graph
 
 - [x] T1 CREATE `projects/arzov/specs/arz-work-management/plan.md` — record findings, architecture, dependency graph, frozen contracts, validation, risks, and rollback.

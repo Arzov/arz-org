@@ -4,6 +4,8 @@ Slug: `arz-agentic-ops` · Status: done · Date: 2026-07-18 · Revision: agent-l
 
 > **Superseded on 2026-07-18:** The completed record below is preserved unchanged as historical truth, but its no-GitHub-Project and local Canvas decisions were superseded by the approved `arz-global-work-project` spec. Current policy keeps central Issues canonical and permits exactly one private organization Project as a non-canonical portfolio index.
 
+> **Artifact-storage supersession — 2026-07-19 (`GH-ONLY-11`):** Any Drive/Sheets artifact-storage references below are historical and no longer active guidance. Current artifacts live in central Issue bodies, comments, or attachments, or in approved versioned project repositories. Routine Growth calendars use one Issue artifact/table or durable versioned Markdown/CSV. No external storage integration is active.
+
 ## Problem
 
 Arzov's current agent configuration, work tracking, GitFlow documentation, quality rules, and project knowledge are fragmented or inconsistent. Work is not identified through a durable central ID, repeated instructions are not systematically converted into reusable skills, technical execution cannot safely fan out across specialists, and there is no simple local view of company work.

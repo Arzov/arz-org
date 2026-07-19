@@ -35,7 +35,7 @@ Forms collect the applicable owner, dependencies, allowed/forbidden writes, froz
 ## Planning and Terminal Gates
 
 - Ready requires human-accepted owner, project, department, acceptance, dependencies, validation/evidence, human gates, Target Date, and branch/no-branch decision.
-- Create a branch only when a versioned repository artifact changes. Routine Growth work defaults to an Issue, Shared Sheet, or Shared Drive and one calendar rather than one Issue per post.
+- Create a branch only when a versioned repository artifact changes. Routine Growth work defaults to one central Issue artifact, table, or attachment with no branch and one calendar containing all post rows rather than one Issue per post. When the artifact must be durable, reusable, reviewable, or machine-validated, use one versioned Markdown or CSV file in an approved project repository and create a branch only when that file changes.
 - Non-code closure requires exact human acceptance. Planning-only Growth work may close after plan acceptance, but that approval never authorizes publication, spend, outreach, scaling, or measurement claims.
 - Code closes through a human-approved final PR merge carrying `work:final` and the approved close reference, or through an explicitly authorized repair close after that merge is verified.
 - Cancellation records a human-approved rationale, uses `state:cancelled`, and closes as not planned.

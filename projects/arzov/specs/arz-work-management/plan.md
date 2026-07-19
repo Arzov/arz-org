@@ -4,6 +4,8 @@ Status: approved · Owner: CTO · Date: 2026-07-18
 
 Terminology update `WOW-TODO-1` (2026-07-18): `Todo`/`state:todo` is the canonical captured, planning-incomplete state; `Ready` remains the planning-gate-passed state.
 
+> **Artifact-storage supersession — 2026-07-19 (`GH-ONLY-11`):** Any Drive/Sheets artifact-storage references below are historical and no longer active guidance. Current artifacts live in central Issue bodies, comments, or attachments, or in approved versioned project repositories. Routine Growth calendars use one Issue artifact/table or durable versioned Markdown/CSV. No external storage integration is active.
+
 ## Approach
 
 Implement one local, policy-only request-to-closure workflow without mutating GitHub or product repositories. The global `work-management` skill will be the trigger entrypoint and its reference will be the canonical lifecycle contract. Existing role, SDD, GitFlow, quality, commit, GitHub-operation, project, and operator documents will point to that contract and retain only role-specific rules.
