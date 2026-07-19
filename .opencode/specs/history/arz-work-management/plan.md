@@ -1,3 +1,5 @@
+> **Canonical historical record — relocated 2026-07-19.** Canonical history location: `.opencode/specs/history/arz-work-management/plan.md`. Prior path: `projects/arzov/specs/arz-work-management/plan.md`. Historical identifiers and body below are preserved unchanged.
+
 # Plan — Work Management and Human Closure
 
 Status: approved · Owner: CTO · Date: 2026-07-18

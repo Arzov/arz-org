@@ -9,11 +9,6 @@
     "docs/AGENTS.md",
     ".opencode/skills/core/references/standards.md"
   ],
-  "skills": {
-    "paths": [
-      "projects/arzov/.opencode/skills"
-    ]
-  },
   "watcher": {
     "ignore": [
       ".env*",

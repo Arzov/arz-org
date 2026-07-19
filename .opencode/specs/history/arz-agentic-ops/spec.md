@@ -1,3 +1,5 @@
+> **Canonical historical record — relocated 2026-07-19.** Canonical history location: `.opencode/specs/history/arz-agentic-ops/spec.md`. Prior path: `projects/arzov/specs/arz-agentic-ops/spec.md`. Historical identifiers and body below are preserved unchanged.
+
 # Spec — Agentic Operations
 
 Slug: `arz-agentic-ops` · Status: done · Date: 2026-07-18 · Revision: agent-layer-only-loc-dev-prd

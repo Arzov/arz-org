@@ -1,3 +1,5 @@
+> **Canonical historical record — relocated 2026-07-19.** Canonical history location: `.opencode/specs/history/arz-work-management/tasks.md`. Prior path: `projects/arzov/specs/arz-work-management/tasks.md`. Historical identifiers and body below are preserved unchanged.
+
 # Tasks — Work Management and Human Closure
 
 Status: done · Executor: Technology · Fan-in owner: CTO

@@ -6,28 +6,28 @@ GitFlow applies only when an executable child changes an artifact in an approved
 
 ## Complete Branch Grammar
 
-`{project-code}` is exactly three lowercase letters. `{issue-number}` is a positive decimal integer without leading zeroes. `{shortname}` is lowercase kebab-case with no empty segment. Semantic-version numbers have no leading zeroes. `{source-sha7}` is exactly seven lowercase hexadecimal characters.
+`{scope-code}` is one registered lowercase scope code: `cmp`, `arz`, or `stg`. `{issue-number}` is a positive decimal integer without leading zeroes. `{shortname}` is lowercase kebab-case with no empty segment. Semantic-version numbers have no leading zeroes. `{source-sha7}` is exactly seven lowercase hexadecimal characters. `org`, `tch`, and `grw` are departments and are invalid branch identity tokens.
 
 | Kind | Exact branch | Required base | PR target |
 |---|---|---|---|
 | Permanent production | `main` | — | — |
 | Permanent integration | `dev` | `main` at repository initialization | — |
-| Feature | `feat/{project-code}-{issue-number}-{shortname}` | `dev` | `dev` |
-| Fix | `fix/{project-code}-{issue-number}-{shortname}` | `dev` | `dev` |
-| Chore | `chore/{project-code}-{issue-number}-{shortname}` | `dev` | `dev` |
-| Release | `rel/{project-code}-{issue-number}-v{major}.{minor}.{patch}-{shortname}` | `dev` | `main` |
-| Hotfix | `hfx/{project-code}-{issue-number}-v{major}.{minor}.{patch}-{shortname}` | `main` | `main` |
-| Reconciliation | `backport/{project-code}-{issue-number}-v{major}.{minor}.{patch}-{shortname}-{source-sha7}` | resulting merged `main` SHA | `dev` |
+| Feature | `feat/{scope-code}-{issue-number}-{shortname}` | `dev` | `dev` |
+| Fix | `fix/{scope-code}-{issue-number}-{shortname}` | `dev` | `dev` |
+| Chore | `chore/{scope-code}-{issue-number}-{shortname}` | `dev` | `dev` |
+| Release | `rel/{scope-code}-{issue-number}-v{major}.{minor}.{patch}-{shortname}` | `dev` | `main` |
+| Hotfix | `hfx/{scope-code}-{issue-number}-v{major}.{minor}.{patch}-{shortname}` | `main` | `main` |
+| Reconciliation | `backport/{scope-code}-{issue-number}-v{major}.{minor}.{patch}-{shortname}-{source-sha7}` | resulting merged `main` SHA | `dev` |
 
-Validation must anchor the complete branch string and reject aliases, uppercase tokens, underscores, extra path segments, malformed versions, unknown prefixes, and every source/target pair outside this matrix. The uppercase visible ID remains `{PROJECT_CODE}-{issue-number}`; only branch tokens are lowercase.
+Validation must anchor the complete branch string and reject unregistered scopes, aliases, uppercase tokens, underscores, extra path segments, malformed versions, unknown prefixes, and every source/target pair outside this matrix. The uppercase visible ID remains `{SCOPE_CODE}-{issue-number}`; only branch tokens are lowercase.
 
 ## Central Issue and PR Contract
 
-Every temporary branch derives its ID from an executable child Issue in `Arzov/arz-workspace` under `.opencode/skills/core/references/work-tracking.md`. A future validator must confirm the project label, one-level hierarchy, exact child reference, and approved versioned-artifact branch decision.
+Every temporary branch derives its ID from an executable child Issue in `Arzov/arz-workspace` under `.opencode/skills/core/references/work-tracking.md`. A future validator must confirm the matching `scope:cmp|arz|stg` label, one-level hierarchy, exact child reference, and approved versioned-artifact branch decision.
 
 Every executing-repository PR contains a non-closing `Arzov/arz-workspace#{number}` reference. Intermediate PRs never close the child. Only the final completing PR may carry the approved closing reference, only with `work:final`, only for the same child, and only after verified fan-in. Human approval and merge of that final PR are the code closure gate; GitFlow automation validates policy but never approves, merges, accepts, or closes independently.
 
-Versioned Growth plans, when a repository is justified, normally use `chore/{project-code}-{issue-number}-{shortname}` from `dev` to `dev`. Their PRs are evidence and do not close non-code Issues. Reopened work returns to planning and reassesses whether a branch is still needed and which current base applies; reopening never creates or reuses a branch automatically.
+Versioned Growth plans, when a repository is justified, normally use `chore/{scope-code}-{issue-number}-{shortname}` from `dev` to `dev`. Their PRs are evidence and do not close non-code Issues. Reopened work returns to planning and reassesses whether a branch is still needed and which current base applies; reopening never creates or reuses a branch automatically.
 
 ## Controlled Starts
 

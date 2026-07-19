@@ -7,12 +7,12 @@ Skills are instruction entrypoints discovered by OpenCode. Active skills and qua
 | Class | Location | Discovery |
 |---|---|---|
 | Global company skills | `.opencode/skills/{name}/SKILL.md` | OpenCode default project discovery |
-| Active project skills | `projects/{project}/.opencode/skills/{project-code}-{capability}/SKILL.md` | Only approved stable paths explicitly listed in root `opencode.json` |
-| Quarantined candidates | `projects/{project}/.opencode/skill-candidates/{project-code}-{capability}/` | Never registered or discovered; `SKILL.md` is forbidden |
+| Approved project skills | `projects/{project}/.opencode/skills/{scope-code}-{capability}/SKILL.md` | Exact stable skill folder registered only after explicit review and approval |
+| Quarantined candidates | `projects/{project}/.opencode/skill-candidates/{scope-code}-{capability}/` | Never registered or discovered; `SKILL.md` is forbidden |
 
-The root configuration explicitly registers the active Arzov path `projects/arzov/.opencode/skills`. It does not scan all projects, submodules, or candidate directories. Stable project skill folders and frontmatter names use exactly one project-code prefix: Arzov uses `arz-{capability}`, not a company/department double prefix.
+Root runtime discovery does not privilege ARZ, STG, or any other project-skill path. When an approved stable project skill exists, its exact `projects/{project}/.opencode/skills/{scope-code}-{capability}/` folder must be registered explicitly in root `opencode.json`; omitting `skills.paths` while none exists does not prohibit future project skills. Runtime discovery must never register or recursively scan a parent project skill root, project root, submodule, candidate directory, company-spec history, or ordinary `projects/{project}/.opencode/specs/` directory. Specification placement and skill discovery are independent. Stable project skill folders and frontmatter names use exactly one scope-code prefix, such as `arz-{capability}` or `stg-{capability}`, never a company or department prefix.
 
-An active entrypoint is named exactly `SKILL.md` and has valid YAML frontmatter whose lowercase hyphenated `name` matches its folder and whose `description` states what the skill does and when it triggers. A project skill may specialize global policy but cannot broaden runtime permissions or weaken company policy, security, human approvals, TDD, or quality gates.
+An active entrypoint is named exactly `SKILL.md` and has valid YAML frontmatter whose lowercase hyphenated `name` matches its folder and whose `description` states what the skill does and when it triggers. A project skill may apply global policy only to genuine project context; it may not restate or own company policy, broaden runtime permissions, or weaken security, human approvals, TDD, or quality gates.
 
 ## Global Skills
 
@@ -61,7 +61,7 @@ For an explicit GitHub CLI inspection or exact repository/central-Issue/Project 
 | temporary instruction | Keep it bounded to the work item. |
 | contextual skill | May generate a quarantined proposal. |
 
-Only contextual skill evidence is eligible. The canonical candidate folder is `projects/{project}/.opencode/skill-candidates/{project-code}-{capability}/`; generation writes only `candidate.json` and `PROPOSAL.md`, records pending owner/scope/trigger/example/validation/permissions/security/PR/CI review metadata, and rejects secret-bearing input. Dry runs write nothing. Path escape, symlink traversal, forged active paths, and existing active entrypoints fail closed.
+Only contextual skill evidence is eligible. The canonical candidate folder is `projects/{project}/.opencode/skill-candidates/{scope-code}-{capability}/`; generation writes only `candidate.json` and `PROPOSAL.md`, records pending owner/scope/trigger/example/validation/permissions/security/PR/CI/runtime-discovery review metadata, and rejects secret-bearing input. Dry runs write nothing. Path escape, symlink traversal, forged active paths, and existing active entrypoints fail closed.
 
 Example dry run:
 
@@ -74,11 +74,12 @@ node .opencode/scripts/skill-candidate.mjs --input /temporary/path/evidence.json
 1. Keep the generated proposal quarantined and non-discoverable.
 2. Review owner, bounded scope, triggers, non-triggers, examples, validation, requested/forbidden permissions, and secret/security boundaries.
 3. Confirm the proposal is contextual project knowledge, does not duplicate another durable destination, and cannot weaken global policy or permissions.
-4. Author a valid active entrypoint under `projects/{project}/.opencode/skills/{project-code}-{capability}/SKILL.md`.
-5. Obtain a reviewed PR and passing required CI.
-6. Only after merge/restart does the explicitly registered stable path make the skill discoverable.
+4. Author a valid active entrypoint under `projects/{project}/.opencode/skills/{scope-code}-{capability}/SKILL.md`.
+5. Review and explicitly approve registration of that exact stable skill folder in root `opencode.json`; no parent project skill root or project path is pre-approved or privileged.
+6. Obtain a reviewed PR and passing required CI for the skill and discovery change.
+7. Only after the approved merge and OpenCode restart may the explicitly registered stable skill folder make the skill discoverable.
 
-Promotion is never automatic and candidate generation performs none of these steps. See `projects/arzov/.opencode/skill-candidates/README.md` for the Arzov quarantine contract.
+Promotion is never automatic and candidate generation performs none of these steps. See [`projects/arzov/.opencode/skill-candidates/README.md`](../projects/arzov/.opencode/skill-candidates/README.md) for the ordinary ARZ project's quarantine contract.
 
 ## Discovery Validation
 

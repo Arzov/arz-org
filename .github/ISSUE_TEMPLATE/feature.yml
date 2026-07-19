@@ -8,7 +8,7 @@ labels:
 body:
   - type: markdown
     attributes:
-      value: After creation, the visible ID is `UPPERCASE(project code)-issue number`; branch names use the lowercase token. This Issue cannot have children.
+      value: After creation, the visible ID is `UPPERCASE(scope code)-issue number`; branch names use the lowercase token. This Issue cannot have children.
   - type: input
     id: parent
     attributes:
@@ -18,10 +18,10 @@ body:
     validations:
       required: true
   - type: input
-    id: project_code
+    id: scope_code
     attributes:
-      label: Project code
-      description: Registered three-character lowercase code from the central taxonomy, such as arz or stg.
+      label: Scope code
+      description: Use cmp for CMP company scope; use arz or stg for ARZ and STG ordinary project scopes. ORG, TCH, and GRW are department codes, not scopes.
       placeholder: stg
     validations:
       required: true
@@ -67,7 +67,7 @@ body:
     id: spec
     attributes:
       label: Approved spec link
-      description: Repository path or immutable URL to the approved spec.
+      description: Use `.opencode/specs/cmp-{feature}/spec.md` for CMP company scope or `projects/{project}/.opencode/specs/{scope-code}-{feature}/spec.md` for ARZ/STG project scope. Legacy `projects/{project}/specs/` paths are invalid.
     validations:
       required: true
   - type: textarea
@@ -101,7 +101,7 @@ body:
       description: A branch is permitted only when a versioned repository artifact changes.
       options:
         - Branch required — versioned repository artifact changes
-        - No branch — Issue, Shared Sheet, or Shared Drive only
+        - No branch — Issue body, comments, or attachments only
     validations:
       required: true
   - type: input

@@ -1,3 +1,5 @@
+> **Canonical historical record — relocated 2026-07-19.** Canonical history location: `.opencode/specs/history/arz-global-work-project/plan.md`. Prior path: `projects/arzov/specs/arz-global-work-project/plan.md`. Historical identifiers and body below are preserved unchanged.
+
 # Plan — Global Work Project
 
 Status: done · Owner: CTO · Date: 2026-07-18 · Amended: 2026-07-19

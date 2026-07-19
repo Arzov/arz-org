@@ -24,13 +24,20 @@ function jsonResponse(body, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 }
 
-test('taxonomy is canonical, complete, one-level, and independent from GitHub Projects', () => {
+test('taxonomy is canonical, scope-complete, one-level, and independent from GitHub Projects', () => {
   assert.equal(validateTaxonomy(taxonomy), taxonomy);
   assert.equal(taxonomy.repository, 'Arzov/arz-workspace');
   assert.equal(taxonomy.hierarchy.maximumChildDepth, 1);
   assert.equal(taxonomy.hierarchy.githubProjectRequired, false);
   assert.deepEqual(Object.keys(taxonomy.workTypes), ['initiative', 'feature', 'task', 'bug', 'chore', 'campaign', 'decision', 'skill-candidate']);
-  assert.deepEqual(Object.keys(taxonomy.projectCodes.registered), ['arz', 'stg']);
+  assert.deepEqual(Object.keys(taxonomy.scopeCodes.registered), ['cmp', 'arz', 'stg']);
+  assert.equal(taxonomy.scopeCodes.visibleIdDerivation, "uppercase(scope-code) + '-' + central-issue-number");
+  assert.equal(taxonomy.scopeCodes.branchTokenDerivation, "lowercase(scope-code) + '-' + central-issue-number");
+  assert.deepEqual(
+    taxonomy.labels.filter((label) => label.name.startsWith('scope:')).map((label) => label.name),
+    ['scope:cmp', 'scope:arz', 'scope:stg'],
+  );
+  assert.equal(taxonomy.labels.some((label) => label.name.startsWith('project:')), false);
   assert.equal(new Set(taxonomy.labels.map((label) => label.name)).size, taxonomy.labels.length);
   assert.deepEqual(taxonomy.states, [
     { name: 'state:todo', order: 0, terminal: false },
@@ -79,7 +86,7 @@ test('taxonomy is canonical, complete, one-level, and independent from GitHub Pr
   });
   assert.deepEqual(taxonomy.planning.readyGate.required, [
     'accountableOwner',
-    'project',
+    'scope',
     'department',
     'acceptanceOrOutcome',
     'dependencies',
@@ -96,9 +103,22 @@ test('taxonomy is canonical, complete, one-level, and independent from GitHub Pr
   assert.equal(taxonomy.planning.targetDate.automaticTransition, false);
   assert.equal(taxonomy.closure.automaticClosure, false);
   assert.equal(taxonomy.closure.leavesMayCloseOrReopen, false);
+  assert.deepEqual(taxonomy.planning.branchDecision.noBranchStorage, ['issue']);
+  assert.deepEqual(taxonomy.portfolio, {
+    title: 'Arzov Work',
+    canonicalRecord: 'issue',
+    metadataOnly: true,
+    identityField: { name: 'Scope', type: 'SINGLE_SELECT', options: ['CMP', 'ARZ', 'STG'] },
+    soleView: {
+      name: 'Portfolio',
+      layout: 'table',
+      visibleColumns: ['Title', 'Assignees', 'Status', 'Scope', 'Department', 'Priority', 'Target Date'],
+    },
+    externalMigration: { status: 'pending-human-evidence', cliRenameSupported: false },
+  });
 });
 
-test('taxonomy validation rejects schema, repository, labels, colors, descriptions, type drift, hierarchy, and ID drift', () => {
+test('taxonomy validation rejects schema, repository, labels, colors, descriptions, type drift, hierarchy, scope, and ID drift', () => {
   const cases = [
     { ...taxonomy, schemaVersion: 2 },
     { ...taxonomy, repository: 'Arzov/stg-app' },
@@ -111,7 +131,10 @@ test('taxonomy validation rejects schema, repository, labels, colors, descriptio
     { ...taxonomy, workTypes: { ...taxonomy.workTypes, task: { ...taxonomy.workTypes.task, label: 'type:other' } } },
     { ...taxonomy, hierarchy: { ...taxonomy.hierarchy, maximumChildDepth: 2 } },
     { ...taxonomy, hierarchy: { ...taxonomy.hierarchy, githubProjectRequired: true } },
-    { ...taxonomy, projectCodes: { ...taxonomy.projectCodes, visibleIdDerivation: 'custom' } },
+    { ...taxonomy, scopeCodes: { ...taxonomy.scopeCodes, visibleIdDerivation: 'custom' } },
+    { ...taxonomy, scopeCodes: { ...taxonomy.scopeCodes, registered: { arz: 'Arzov', stg: 'Streeling' } } },
+    { ...taxonomy, labels: [...taxonomy.labels, { name: 'project:stg', color: 'FFFFFF', description: 'Legacy identity' }] },
+    { ...taxonomy, labels: taxonomy.labels.filter((label) => label.name !== 'scope:cmp') },
   ];
   for (const candidate of cases) assert.throws(() => validateTaxonomy(candidate));
 });
@@ -136,6 +159,7 @@ test('taxonomy validation fails closed on lifecycle, terminal, planning, closure
     (candidate) => { candidate.lifecycle.reopen.targetState = 'state:ready'; },
     (candidate) => { candidate.lifecycle.reopen.reassess.pop(); },
     (candidate) => { candidate.planning.readyGate.required.pop(); },
+    (candidate) => { candidate.planning.branchDecision.noBranchStorage.push('shared-drive'); },
     (candidate) => { candidate.planning.projectRole = 'canonical-work-record'; },
     (candidate) => { candidate.planning.targetDate.fieldType = 'TEXT'; },
     (candidate) => { candidate.planning.targetDate.meaning = 'Start date'; },
@@ -152,6 +176,10 @@ test('taxonomy validation fails closed on lifecycle, terminal, planning, closure
     (candidate) => { candidate.closure.cancelled.closeStateReason = 'completed'; },
     (candidate) => { candidate.closure.automaticClosure = true; },
     (candidate) => { candidate.closure.leavesMayCloseOrReopen = true; },
+    (candidate) => { candidate.portfolio.identityField.name = 'Project'; },
+    (candidate) => { candidate.portfolio.identityField.options.pop(); },
+    (candidate) => { candidate.portfolio.soleView.visibleColumns[3] = 'Project'; },
+    (candidate) => { candidate.portfolio.externalMigration.status = 'complete'; },
   ];
   for (const mutate of mutations) {
     const candidate = clone(taxonomy);
@@ -178,6 +206,7 @@ test('label planning reports deterministic create, update, and no-op operations 
   });
   assert.throws(() => planLabelSync(null, []), /must be arrays/);
   assert.throws(() => planLabelSync(canonical, [existing[0], { ...existing[0], name: 'Type:Task' }]), /duplicate label/i);
+  assert.throws(() => planLabelSync(canonical, [{ name: 'project:stg', color: 'FFFFFF', description: 'Legacy' }]), /legacy project identity/i);
 });
 
 test('label planning compares color and description independently and normalizes null descriptions', () => {

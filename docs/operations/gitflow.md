@@ -5,12 +5,16 @@ The canonical active agent policy is [`.opencode/skills/tch-cto-playbook/referen
 ## Required Future Behavior
 
 - Permanent branches are `main` and `dev`.
-- Temporary branches use only `feat`, `fix`, `chore`, `rel`, `hfx`, or generated `backport`, with a complete lowercase central Issue token and shortname.
+- The three-letter identity token is always the owning lowercase scope code: `cmp` for company work, `arz` for the ordinary Arzov project, or `stg` for Streeling. `org`, `tch`, and `grw` are departments and are invalid branch identity tokens. Company work must not use `arz` by default.
+- Feature, fix, and chore branches use `feat/{scope-code}-{central-issue-number}-{shortname}`, `fix/{scope-code}-{central-issue-number}-{shortname}`, and `chore/{scope-code}-{central-issue-number}-{shortname}`.
+- Release branches use `rel/{scope-code}-{central-issue-number}-v{major}.{minor}.{patch}-{shortname}`; hotfix branches use `hfx/{scope-code}-{central-issue-number}-v{major}.{minor}.{patch}-{shortname}`. Generated reconciliation uses `backport/{scope-code}-{central-issue-number}-v{major}.{minor}.{patch}-{shortname}-{source-sha7}`.
+- Every temporary branch therefore carries the complete lowercase central Issue token and preserves the exact version/source grammar in the canonical guide.
+- The central child has exactly one matching `scope:cmp|arz|stg` label, and validation compares that label with the branch scope code before accepting the branch/PR linkage.
 - Work/backport PRs target `dev`; release/hotfix PRs target `main`.
 - Controlled release starts branch from `dev`; controlled hotfix starts branch from `main`. A start creates one branch only and never opens or merges a PR.
 - After a release/hotfix merge to `main`, source-SHA idempotent reconciliation opens at most one backport PR to `dev` and never merges it.
 - Cleanup is allowlisted and explicitly protects `main`, `dev`, forks, unmerged/protected/changed refs, malformed branches, and invalid source/target pairs.
-- Future jobs use least privilege, fail-closed API handling, and repository/source concurrency. GitHub Actions supplement rather than replace rulesets.
+- Future jobs use least privilege, fail-closed API handling, and repository/source concurrency. A missing, duplicated, unknown, or mismatched scope label/code fails closed. GitHub Actions supplement rather than replace rulesets.
 - Deployment remains separate from release-process automation.
 
 ## Canonical Environments and Tag Mapping

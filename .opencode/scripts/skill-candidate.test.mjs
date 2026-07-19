@@ -32,15 +32,15 @@ afterEach(async () => {
 });
 
 async function temporaryWorkspace() {
-  const path = await mkdtemp(join(tmpdir(), "arz-skill-candidate-"));
+  const path = await mkdtemp(join(tmpdir(), "project-skill-candidate-"));
   temporaryDirectories.push(path);
   return path;
 }
 
 function evidence(classification = "contextual skill", overrides = {}) {
   return [1, 2, 3].map((number) => ({
-    workItem: `ARZ-${100 + number}`,
-    repository: `Arzov/repository-${number}`,
+    workItem: `STG-${100 + number}`,
+    repository: `Arzov/stg-repository-${number}`,
     pattern: number === 2 ? "  Verify repeated   release evidence " : "Verify repeated release evidence",
     source: `Arzov/arz-workspace#${100 + number}`,
     classification,
@@ -50,14 +50,14 @@ function evidence(classification = "contextual skill", overrides = {}) {
 
 function validInput(classification = "contextual skill") {
   return {
-    project: "arzov",
-    projectCode: "arz",
+    project: "streeling",
+    projectCode: "stg",
     capability: "release-evidence",
     owner: "tch-cto",
     scope: "Validate repeated release evidence without performing a release.",
     triggers: ["A release-evidence review is requested."],
     nonTriggers: ["A release or deployment is requested."],
-    examples: ["Review evidence for ARZ-101."],
+    examples: ["Review evidence for STG-101."],
     validation: {
       commands: ["node --test release-evidence.test.mjs"],
       expected: ["All evidence checks pass."],
@@ -76,6 +76,26 @@ function captureIo() {
   const lines = [];
   return { lines, io: { log: (value) => lines.push(value) } };
 }
+
+describe("root runtime skill discovery", () => {
+  test("allows exact stable project skill folders without broad or quarantine paths", async () => {
+    const config = JSON.parse(await readFile(new URL("../../opencode.json", import.meta.url), "utf8"));
+    const configuredPaths = config.skills?.paths ?? [];
+    const exactProjectSkillFolder = /^projects\/[^/]+\/\.opencode\/skills\/[a-z]{3}-[a-z0-9]+(?:-[a-z0-9]+)*\/?$/;
+
+    assert.equal(
+      configuredPaths.some((path) => /^projects\/[^/]+\/\.opencode\/skills\/?$/.test(path)),
+      false,
+    );
+    for (const path of configuredPaths.filter((value) => value.includes("/.opencode/skills/"))) {
+      assert.match(path, exactProjectSkillFolder);
+    }
+    assert.equal(
+      configuredPaths.some((path) => /skill-candidates|specs|history/.test(path)),
+      false,
+    );
+  });
+});
 
 describe("evidence classification", () => {
   test("requires the independent-work-item threshold", () => {
@@ -101,7 +121,7 @@ describe("evidence classification", () => {
   });
 
   test("rejects duplicate work items or sources, unrelated patterns, and mixed classifications", () => {
-    const duplicates = evidence().map((item) => ({ ...item, workItem: "ARZ-101" }));
+    const duplicates = evidence().map((item) => ({ ...item, workItem: "STG-101" }));
     assert.throws(() => classifyEvidence(duplicates), /independent work items/);
 
     const duplicateSources = evidence().map((item) => ({
@@ -136,12 +156,12 @@ describe("candidate planning", () => {
   test("uses exactly one project-code prefix and quarantine path", () => {
     const plan = buildCandidate(validInput(), { now: () => "2026-07-18T12:00:00.000Z" });
     assert.equal(plan.eligible, true);
-    assert.equal(plan.candidatePath, "projects/arzov/.opencode/skill-candidates/arz-release-evidence");
+    assert.equal(plan.candidatePath, "projects/streeling/.opencode/skill-candidates/stg-release-evidence");
     assert.equal(
-      candidateRelativePath({ project: "arzov", name: "arz-release-evidence" }),
+      candidateRelativePath({ project: "streeling", name: "stg-release-evidence" }),
       plan.candidatePath,
     );
-    assert.equal(plan.metadata.name, "arz-release-evidence");
+    assert.equal(plan.metadata.name, "stg-release-evidence");
     assert.equal(plan.metadata.generatedAt, "2026-07-18T12:00:00.000Z");
     assert.equal(plan.metadata.status, "quarantined");
     assert.equal(plan.metadata.discoverable, false);
@@ -213,9 +233,9 @@ describe("candidate planning", () => {
 
   test("rejects invalid identity and incomplete proposal metadata", () => {
     assert.throws(() => buildCandidate(null), /input must be an object/);
-    assert.throws(() => buildCandidate({ ...validInput(), project: "../arzov" }), /project has an invalid format/);
-    assert.throws(() => buildCandidate({ ...validInput(), projectCode: "ARZ" }), /projectCode has an invalid format/);
-    assert.throws(() => buildCandidate({ ...validInput(), capability: "arz-release" }), /must not repeat/);
+    assert.throws(() => buildCandidate({ ...validInput(), project: "../streeling" }), /project has an invalid format/);
+    assert.throws(() => buildCandidate({ ...validInput(), projectCode: "STG" }), /projectCode has an invalid format/);
+    assert.throws(() => buildCandidate({ ...validInput(), capability: "stg-release" }), /must not repeat/);
     assert.throws(() => buildCandidate({ ...validInput(), capability: "release_evidence" }), /capability has an invalid format/);
     assert.throws(() => buildCandidate({ ...validInput(), owner: null }), /owner must be a non-empty string/);
     assert.throws(() => buildCandidate({ ...validInput(), triggers: [] }), /triggers must be a non-empty string array/);
@@ -224,7 +244,7 @@ describe("candidate planning", () => {
     assert.throws(() => buildCandidate({ ...validInput(), permissions: null }), /permissions must be an object/);
     assert.throws(() => buildCandidate(validInput(), { now: () => "not-a-timestamp" }), /ISO-8601/);
     assert.throws(
-      () => candidateRelativePath({ project: "../arzov", name: "arz-release-evidence" }),
+      () => candidateRelativePath({ project: "../streeling", name: "stg-release-evidence" }),
       /identity.project has an invalid format/,
     );
   });
@@ -257,7 +277,7 @@ describe("quarantine generation", () => {
 
     const metadata = JSON.parse(await readFile(join(result.destination, "candidate.json"), "utf8"));
     assert.equal(metadata.discoverable, false);
-    assert.equal(metadata.name, "arz-release-evidence");
+    assert.equal(metadata.name, "stg-release-evidence");
     assert.equal(metadata.review.sensitiveContent.secretMaterialStored, false);
     assert.match(await readFile(join(result.destination, "PROPOSAL.md"), "utf8"), /not an active skill/i);
     assert.equal((await stat(join(result.destination, "candidate.json"))).mode & 0o077, 0);
@@ -302,7 +322,7 @@ describe("quarantine generation", () => {
         writeCandidate(
           {
             ...plan,
-            candidatePath: "projects/arzov/.opencode/skills/arz-release-evidence",
+            candidatePath: "projects/streeling/.opencode/skills/stg-release-evidence",
           },
           workspace,
         ),
@@ -320,7 +340,7 @@ describe("quarantine generation", () => {
       { ...plan, metadata: { ...plan.metadata, classification: "policy" } },
       { ...plan, metadata: { ...plan.metadata, status: "active" } },
       { ...plan, metadata: { ...plan.metadata, discoverable: true } },
-      { ...plan, metadata: { ...plan.metadata, name: "arz-other" } },
+      { ...plan, metadata: { ...plan.metadata, name: "stg-other" } },
     ];
     for (const invalidPlan of invalidPlans) {
       await assert.rejects(() => writeCandidate(invalidPlan, workspace), /quarantined contextual skill/);
@@ -351,7 +371,7 @@ describe("quarantine generation", () => {
     const workspace = await temporaryWorkspace();
     const plan = buildCandidate(validInput());
     await mkdir(join(workspace, "projects"), { recursive: true });
-    await writeFile(join(workspace, "projects", "arzov"), "not-a-directory", "utf8");
+    await writeFile(join(workspace, "projects", "streeling"), "not-a-directory", "utf8");
     await assert.rejects(() => writeCandidate(plan, workspace), /not a directory/);
   });
 

@@ -1,3 +1,5 @@
+> **Canonical historical record — relocated 2026-07-19.** Canonical history location: `.opencode/specs/history/arz-work-management/spec.md`. Prior path: `projects/arzov/specs/arz-work-management/spec.md`. Historical identifiers and body below are preserved unchanged.
+
 # Spec — Work Management and Human Closure
 
 Slug: `arz-work-management` · Status: done · Date: 2026-07-18

@@ -1,10 +1,10 @@
 # Arzov Workspace
 
-Arzov's workspace coordinates company strategy, Technology execution, and Growth acquisition through [OpenCode](https://opencode.ai) and Spec-Driven Development (SDD).
+Arzov's workspace coordinates company strategy, Technology execution, and Growth acquisition through [OpenCode](https://opencode.ai) and Spec-Driven Development (SDD). Root `opencode.json`, `.opencode/**`, `.github/**`, this README, and `docs/**` own company runtime and governance; project directories own only their ordinary project context.
 
 ## Runtime
 
-Root [`opencode.json`](opencode.json) is the reproducible runtime entrypoint. It selects `org-ceo`, permits two delegation levels, disables session sharing, registers only the approved Arzov project-skill path, and protects credentials, signing material, release artifacts, `.git`, and the credentials repository. The published schema requires an OpenCode release that supports `subagent_depth`; use OpenCode 1.18.3 or newer.
+Root [`opencode.json`](opencode.json) is the reproducible runtime entrypoint. It selects `org-ceo`, permits two delegation levels, disables session sharing, and protects credentials, signing material, release artifacts, `.git`, and the credentials repository. No ordinary project or project-skill path is privileged by company identity. The published schema requires an OpenCode release that supports `subagent_depth`; use OpenCode 1.18.3 or newer.
 
 Quit and restart OpenCode after changing runtime, agent, or skill files; configuration is loaded only at startup.
 
@@ -31,13 +31,21 @@ Leaders use dependency graphs, dispatch independent ready nodes concurrently, an
 
 ## Durable Work
 
-- All future operational Issues live in `Arzov/arz-workspace` and remain canonical. Exactly one private organization Project, `Arzov Work`, may index only those Issues through exactly one table view named `Portfolio`; its visible columns are exactly Title, Assignees, Status, Project, Department, Priority, and Target Date. Agent policy does not itself prove or create external state.
+- All future operational Issues live in `Arzov/arz-workspace` and remain canonical. Exactly one private organization Project, `Arzov Work`, may index only those Issues through exactly one table view named `Portfolio`; the target visible columns are exactly Title, Assignees, Status, Scope, Department, Priority, and Target Date, and Scope options are exactly CMP, ARZ, and STG. The manual field migration remains pending external evidence; local policy does not prove or create external state.
 - An initiative has direct executable children only. Executing repositories reference the central child; only a `work:final` PR may close it.
 - Issues own bodies, lifecycle, ownership, hierarchy, dependencies, acceptance, approvals, blockers, and evidence. The Project must not duplicate those records, and conflicts resolve to the Issue.
 - The Project has one DATE `Target Date` for intended acceptance verification/Issue closure. Every initial date and retarget is human-approved and recorded in the Issue timeline; it never changes state automatically.
 - Done/cancelled, closure, cancellation, and reopen remain exact human gates. Leaves submit evidence only; routine Growth planning defaults to one central Issue artifact, table, or attachment with no branch. Durable artifacts use one versioned Markdown or CSV file in an approved project repository, with a branch only when that file changes. Neither path authorizes publication, spend, outreach, or scaling.
-- Features use `spec.md` (CEO) → `plan.md`/`tasks.md` (CTO) → leaf execution → leader fan-in.
-- Project skills live at `projects/{project}/.opencode/skills/{project-code}-{capability}/`; generated candidates remain quarantined outside discovery.
+- Features use `spec.md` (CEO) → `plan.md`/`tasks.md` (CTO) → leaf execution → leader fan-in. Every specification uses an applicable `.opencode/specs/` root: company specifications route to `.opencode/specs/cmp-{feature}/`, ordinary project specifications route to `projects/{project}/.opencode/specs/{scope-code}-{feature}/`, completed company records live under `.opencode/specs/history/`, and optional project history remains under the same project `.opencode/specs/history/`. Legacy `projects/{project}/specs/` directories must not exist.
+- A project skill may live at `projects/{project}/.opencode/skills/{scope-code}-{capability}/` only for genuine project context. Each approved stable skill folder is registered explicitly in runtime discovery; parent project skill roots are never scanned, and no project path is registered while no stable project skill exists. Generated candidates remain quarantined and non-discoverable.
+
+## Company and Project Boundary
+
+- `CMP`/`cmp` identifies company-wide work that is not owned by an ordinary product project.
+- `ARZ`/`arz` identifies only the ordinary [Arzov project](projects/arzov/README.md).
+- `STG`/`stg` identifies the ordinary [Streeling project](projects/streeling/README.md).
+- `ORG`, `TCH`, and `GRW` are department codes only; they are not scope codes.
+- `projects/arzov` and `projects/streeling` are peer ordinary projects. Neither owns root company governance.
 
 ## Canonical Terminology
 
@@ -56,7 +64,7 @@ Leaders use dependency graphs, dispatch independent ready nodes concurrently, an
 - [Canonical work management](.opencode/skills/work-management/references/work-management.md) — complete planning, lifecycle, Target Date, evidence, branch, closure, cancellation, and reopen contract.
 - [GitHub CLI operations](docs/operations/github-cli.md) — required dependency, role permissions, and narrow authorization boundary.
 - [Central work tracking](.opencode/skills/core/references/work-tracking.md) — intended taxonomy, hierarchy, ownership, and PR linkage.
-- [`Arzov Work` Project operator guide](docs/operations/github-project-preview.md) — active manual UI setup and evidence checklist, with the 2026-07-18 non-executed creation preview preserved as historical evidence.
+- [`Arzov Work` Project operator guide](docs/operations/github-project-preview.md) — pending human-only `Project`-to-`Scope` field migration and evidence checklist, with the 2026-07-18 non-executed creation preview preserved as historical evidence.
 - [Future GitFlow](.opencode/skills/tch-cto-playbook/references/gitflow-guide.md) — canonical agent policy for later Actions/ruleset work.
 - [Hexagonal architecture](.opencode/skills/tch-cto-playbook/references/hexagon-architecture.md) — Technology code structure.
 - [Legacy configuration removal](docs/operations/legacy-config-removal.md) — evidence, impact, and rollback.

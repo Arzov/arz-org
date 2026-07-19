@@ -59,12 +59,12 @@ Keep limits finite. Project inspection is limited to the `Arzov` organization an
 
 ## Private Repository Creation
 
-The target must be `Arzov/{project-code}-{layer}`, with a CEO-assigned three-letter project code and an approved layer. The secure defaults are private visibility, repository Issues disabled because operations are tracked centrally, wiki disabled, and no automatic README, license, template, local source push, remote configuration, or branch initialization.
+The target must be `Arzov/{scope-code}-{layer}`, with registered scope code `cmp`, `arz`, or `stg` and an approved layer. The secure defaults are private visibility, repository Issues disabled because operations are tracked centrally, wiki disabled, and no automatic README, license, template, local source push, remote configuration, or branch initialization. Department codes are not repository identity codes.
 
 After the authorization and confirmation gate, the sole creation shape is:
 
 ```sh
-gh repo create Arzov/<project-code>-<layer> --private --disable-issues --disable-wiki --description <reviewed-description>
+gh repo create Arzov/<scope-code>-<layer> --private --disable-issues --disable-wiki --description <reviewed-description>
 ```
 
 Repository creation does not authorize local Git changes, `main`/`dev` initialization, rulesets, teams, collaborators, secrets, Actions, submodules, or a second repository. Each requires a separate authorized package and an approved command surface.
@@ -72,25 +72,25 @@ Repository creation does not authorize local Git changes, `main`/`dev` initializ
 Verify the receipt read-only:
 
 ```sh
-gh repo view Arzov/<project-code>-<layer> --json nameWithOwner,url,visibility,isPrivate,hasIssuesEnabled,hasWikiEnabled,defaultBranchRef
+gh repo view Arzov/<scope-code>-<layer> --json nameWithOwner,url,visibility,isPrivate,hasIssuesEnabled,hasWikiEnabled,defaultBranchRef
 ```
 
 Fail closed if the receipt does not show the exact owner/name, private visibility, disabled Issues, and disabled wiki.
 
 ## Central Issue Operations
 
-Issues may be created or changed only in `Arzov/arz-workspace` and remain the source of truth. The one organization Project is planning/portfolio metadata only. Follow the canonical workflow in `.opencode/skills/work-management/references/work-management.md`. No plan, Target Date, evidence, validation result, approval, or merge implies authorization for an Issue mutation.
+Issues may be created or changed only in `Arzov/arz-workspace` and remain the source of truth. The one organization Project is planning/portfolio metadata only. Follow the canonical workflow in `.opencode/skills/work-management/references/work-management.md`. A reviewed spec link must use `.opencode/specs/cmp-{feature}/` for company work or `projects/{project}/.opencode/specs/{scope-code}-{feature}/` for ordinary project work; reject legacy project `specs/` roots. No plan, Target Date, evidence, validation result, approval, or merge implies authorization for an Issue mutation.
 
-Before every central-Issue mutation, use the fixed Issue view receipt to validate the GitHub-assigned number and exact central URL, open/closed state, and current labels. The Issue must have exactly one current `type:*`, `state:*`, `project:*`, and `work:parent|child` label. Validate labels against the current fixed label-list output; never invent an Issue number or label. Stop on stale preview data, an unexpected state or label, or a target outside `Arzov/arz-workspace`.
+Before every central-Issue mutation, use the fixed Issue view receipt to validate the GitHub-assigned number and exact central URL, open/closed state, and current labels. The Issue must have exactly one current `type:*`, `state:*`, `scope:cmp|arz|stg`, and `work:parent|child` label. Validate labels against the current fixed label-list output; never invent an Issue number or label. Stop on stale preview data, an unexpected state or label, or a target outside `Arzov/arz-workspace`.
 
 ### Create a Central Issue
 
-Create exactly one reviewed Issue from an existing non-secret body file. Labels must already exist and include exactly one applicable type, state, project, and hierarchy label; priority is optional and singular.
+Create exactly one reviewed Issue from an existing non-secret body file. Labels must already exist and include exactly one applicable type, state, registered scope, and hierarchy label; priority is optional and singular.
 
 Preflight labels with `gh label list`, then use only:
 
 ```sh
-gh issue create --repo Arzov/arz-workspace --title <reviewed-title> --body-file <reviewed-path> --label <type> --label <state> --label <project> --label <hierarchy>
+gh issue create --repo Arzov/arz-workspace --title <reviewed-title> --body-file <reviewed-path> --label <type> --label <state> --label <scope> --label <hierarchy>
 ```
 
 Do not create labels or forms. If a native parent/child link is required but unavailable through this approved CLI surface, create nothing and return the blocker rather than using an API workaround. Verify the returned Issue read-only with the fixed Issue view and only then derive the visible uppercase ID from the assigned number.
@@ -109,7 +109,7 @@ Verify the exact new comment in the fixed Issue view receipt. For a lifecycle tr
 gh issue edit '<issue-number>' --repo Arzov/arz-workspace --remove-label 'state:<old-state>' --add-label 'state:<new-state>'
 ```
 
-This shape removes one state label and adds one state label; it does not authorize type, project, hierarchy, priority, assignment, title, body, milestone, or arbitrary label edits. Verify immediately that the Issue remains in its expected open/closed state and has exactly the reviewed new state label. A state transition is a separate human decision and command; it is never caused automatically by a Target Date, Project value, validation result, merge, comment, or elapsed time.
+This shape removes one state label and adds one state label; it does not authorize type, scope, hierarchy, priority, assignment, title, body, milestone, or arbitrary label edits. Verify immediately that the Issue remains in its expected open/closed state and has exactly the reviewed new state label. A state transition is a separate human decision and command; it is never caused automatically by a Target Date, Project value, validation result, merge, comment, or elapsed time.
 
 ### Complete, Cancel, and Reopen
 
@@ -142,12 +142,14 @@ The sole approved Project is an organization-owned, private portfolio index over
 - owner: `Arzov`;
 - title: `Arzov Work`;
 - native field: `Status`, with lifecycle values in intended UI order `Todo`, `Ready`, `In Progress`, `Blocked`, `Review`, `Done`, and `Cancelled` mirroring the canonical Issue state;
-- single-select field `Project`: `ARZ`, `STG`;
+- target single-select field `Scope`: `CMP`, `ARZ`, `STG`;
 - single-select field `Department`: `ORG`, `TCH`, `GRW`;
 - single-select field `Priority`: `P0`, `P1`, `P2`, `P3`; and
 - date field `Target Date`, the intended date by which acceptance should be verified and the Issue closed.
 
-The Project has exactly one table view named `Portfolio`, with visible columns exactly `Title`, `Assignees`, `Status`, `Project`, `Department`, `Priority`, and `Target Date`, and no required saved grouping, sort, or filter. `Project` and `Department` may be grouped or filtered on demand, and `assignee:@me` may be a temporary filter, only when the operator resets or discards the change without creating another saved view. The former `By Project`, `By Department`, and `My Work` saved-view proposal is superseded and is not an active requirement.
+The Project has exactly one table view named `Portfolio`, with visible columns exactly `Title`, `Assignees`, `Status`, `Scope`, `Department`, `Priority`, and `Target Date`, and no required saved grouping, sort, or filter. `Scope` and `Department` may be grouped or filtered on demand, and `assignee:@me` may be a temporary filter, only when the operator resets or discards the change without creating another saved view. Former extra saved-view proposals are superseded and are not active requirements.
+
+The target `Scope` contract is local policy only until verified externally. The approved CLI surface cannot rename the existing legacy identity field or add an option to it safely. An authorized human must use the GitHub UI to rename that field to exactly `Scope`, add `CMP`, retain `ARZ` and `STG`, and verify the sole `Portfolio` view columns. Never claim that migration complete without attributed human UI evidence or a supported read-only receipt.
 
 `Target Date` is not a start date, SLA, deployment date, lifecycle state, closure authority, or automation trigger. Every Target Date change requires a human-approved scheduling decision recorded first in the central Issue timeline. The Project remains non-canonical planning metadata; no Project update may automatically transition or close an Issue.
 
@@ -174,13 +176,13 @@ Immediately run the fixed `gh project view` inspection again. Stop before creati
 The native `Status` field is not created or replaced. After confirming that each field is absent, the only approved custom-field creation shapes are:
 
 ```sh
-gh project field-create '<project-number>' --owner Arzov --name Project --data-type SINGLE_SELECT --single-select-options ARZ,STG --format json
+gh project field-create '<project-number>' --owner Arzov --name Scope --data-type SINGLE_SELECT --single-select-options CMP,ARZ,STG --format json
 gh project field-create '<project-number>' --owner Arzov --name Department --data-type SINGLE_SELECT --single-select-options ORG,TCH,GRW --format json
 gh project field-create '<project-number>' --owner Arzov --name Priority --data-type SINGLE_SELECT --single-select-options P0,P1,P2,P3 --format json
 gh project field-create '<project-number>' --owner Arzov --name 'Target Date' --data-type DATE --format json
 ```
 
-Create at most one field per confirmed command. Before creation, verify the exact field is absent. After each mutation, run the fixed `gh project field-list` inspection and verify the exact field name and field ID and, for single-select fields, data type, option names, and option IDs before continuing. `Target Date` must map to exactly one field with that exact name, but the CLI's generic `ProjectV2Field` output does not prove its DATE subtype; require current human UI verification of the Date type before any Target Date item update. Do not create duplicate fields, additional fields, or additional options.
+Create at most one field per confirmed command. Before creation, verify the exact field is absent. The `Scope` create shape is allowed only for a new Project with no legacy identity field; if the existing Project still has that legacy field, stop for the human-only rename/add-option migration instead of creating a duplicate `Scope` field. After each mutation, run the fixed `gh project field-list` inspection and verify the exact field name and field ID and, for single-select fields, data type, option names, and option IDs before continuing. `Target Date` must map to exactly one field with that exact name, but the CLI's generic `ProjectV2Field` output does not prove its DATE subtype; require current human UI verification of the Date type before any Target Date item update. Do not create duplicate fields, additional fields, or additional options.
 
 ### Add a Central Issue and Set a Single-Select Value
 
@@ -214,7 +216,7 @@ Immediately rerun the fixed Project item list and verify that the exact central 
 
 The approved GitHub CLI has no view-creation or workflow-inspection command. It cannot prove the `Portfolio` view, its visible columns, exact UI display order, saved settings, or Project workflows. It also emits generic `ProjectV2Field` for `Target Date`, which does not by itself prove the required DATE subtype. The CLI may verify field and Status option names, but its returned option sequence must not be presented as proof of UI display order.
 
-Only a human may configure and verify the exactly-one-`Portfolio` contract and inspect or disable unsafe Project workflows in the GitHub UI. The agent must not use `gh api`, GraphQL, browser automation, or another workaround. Treat completion as user-supplied/manual-only evidence unless a supported read-only surface later proves it, and never convert that evidence into authorization. Follow the reproducible [`Arzov Work` operator guide](../../../docs/operations/github-project-preview.md). Project and field authorization does not authorize any manual UI mutation.
+Only a human may perform the pending identity-field rename/add-option migration, configure and verify the exactly-one-`Portfolio` contract, and inspect or disable unsafe Project workflows in the GitHub UI. The agent must not use `gh api`, GraphQL, browser automation, or another workaround. Treat completion as user-supplied/manual-only evidence unless a supported read-only surface later proves it, and never convert that evidence into authorization. Follow the reproducible [`Arzov Work` operator guide](../../../docs/operations/github-project-preview.md). Project and field authorization does not authorize any manual UI mutation.
 
 ## Forbidden GitHub CLI Surface
 

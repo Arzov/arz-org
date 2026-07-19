@@ -26,8 +26,12 @@ For **conversation** (questions, clarifications, status updates, exploring an id
 - Code, code comments, agent/runtime configuration, engineering evidence, and operational documentation are English-only.
 - User-facing content may be localized under a project's declared localization policy; identifiers and technical records remain English.
 
-## Project Codes
-- Unique 3-letter codes assigned by CEO (e.g., Streeling → `stg`)
+## Scope Codes
+
+- `CMP`/`cmp` is reserved for company-wide work not owned by an ordinary product project.
+- `ARZ`/`arz` identifies the ordinary Arzov project; `STG`/`stg` identifies the ordinary Streeling project.
+- Scope codes are the three-letter identity used for central work IDs, labels, specifications, and branch tokens. Company work never defaults to `ARZ`.
+- `ORG`, `TCH`, and `GRW` are department codes only and must not be used as scope identities.
 
 ## Departments and Initial Leadership
 
@@ -43,6 +47,8 @@ Technology Developer and Growth Social Acquisition Specialist are leaf specialis
 
 ## Feature Development
 All features follow Spec-Driven Development (spec → plan → tasks): `.opencode/skills/sdd/SKILL.md`
+
+Company specification artifacts live under `.opencode/specs/`; ordinary project specification artifacts live under `projects/{project}/.opencode/specs/`. Legacy `projects/{project}/specs/` is not a specification root.
 
 ## Delegation
 All leaders use dependency graphs and complete work-package envelopes. The canonical contract is `.opencode/skills/core/references/delegation-contract.md`.

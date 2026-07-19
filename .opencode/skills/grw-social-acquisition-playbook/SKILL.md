@@ -137,7 +137,7 @@ Propose, but never create, shorten, publish, or test a live link. Use lowercase 
 
 - `utm_source`: canonical platform, such as the declared social channel.
 - `utm_medium`: declared traffic class, such as `organic-social` or proposed `paid-social`.
-- `utm_campaign`: `<project-code>-<central-issue-number>-<objective>-<period>`.
+- `utm_campaign`: `<scope-code>-<central-issue-number>-<objective>-<period>`, where the registered scope code is `cmp`, `arz`, or `stg`.
 - `utm_content`: `<pillar-id>-<format>-<variant>`.
 - `utm_term`: optional audience/message test token; omit when unused.
 
@@ -147,7 +147,7 @@ Maintain a proposal register containing UTM set ID, proposed destination, all pa
 
 Return one traceable package containing:
 
-1. Work item, envelope/task IDs, project, objective, covered channels/period, artifact paths or supplied document references, and proposed central Issue linkage.
+1. Work item, envelope/task IDs, registered `CMP`/`ARZ`/`STG` scope, ordinary project when applicable, objective, covered channels/period, artifact paths or supplied document references, and proposed central Issue linkage.
 2. Source register with stable source IDs, title/publisher, URL/reference, access date, covered period, method/sample, relevance, and limitations.
 3. Claim ledger mapping every material observation/inference/hypothesis/proposal to source IDs, confidence, contrary evidence, and caveats.
 4. Listening log and synthesis; segment cards; competitive/channel scan; pillar set; complete daily calendar; draft packet; channel/frequency plan; initial funnel/metric dictionary; and UTM proposal register.

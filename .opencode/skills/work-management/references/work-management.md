@@ -5,10 +5,11 @@ This is Arzov's single request-to-closure workflow for code and non-code work. R
 ## 1. Records and Hierarchy
 
 - Every operational work item is a canonical Issue in `Arzov/arz-workspace`. The Issue owns scope, accountable owner, lifecycle, hierarchy, dependencies, acceptance, approvals, blockers, evidence, scheduling decisions, and closure history.
-- Use at most one non-executable initiative level with direct executable child Issues. Initiatives are never nested; executable children never have children; each child belongs to one initiative and one project.
+- Use at most one non-executable initiative level with direct executable child Issues. Initiatives are never nested; executable children never have children; each child belongs to one initiative and one registered scope.
 - Artifact content and evidence live in the canonical Issue body, comments, or attachments, or in an approved versioned project repository. Specs, plans, task lists, branches, commits, PRs, and tests remain linked evidence or durable artifacts; they never become a second lifecycle record.
+- SDD artifacts use only the applicable `.opencode/specs/` root: `.opencode/specs/cmp-{feature}/` for company work and `projects/{project}/.opencode/specs/{scope-code}-{feature}/` for ordinary project work. Company history remains under `.opencode/specs/history/`; optional project history remains under the corresponding project `.opencode/specs/history/`. Legacy `projects/{project}/specs/` directories must not exist.
 - Exactly one private organization Project, `Arzov Work`, may index only the central Issues. It contains planning and portfolio metadata only. Its native `Status` may mirror the Issue state in intended UI order `Todo`, `Ready`, `In Progress`, `Blocked`, `Review`, `Done`, and `Cancelled`; the matching Issue `state:*` label remains canonical. If it conflicts with an Issue, the Issue wins and the Project is reconciled.
-- `Arzov Work` has exactly one table view named `Portfolio`. Its visible columns are exactly `Title`, `Assignees`, `Status`, `Project`, `Department`, `Priority`, and `Target Date`, with no required saved grouping, sort, or filter. `Project` and `Department` remain available for optional on-demand grouping/filtering, and `assignee:@me` may be a temporary filter only when the operator resets or discards it without creating another saved view. The former `By Project`, `By Department`, and `My Work` saved views are explicitly superseded and are not active requirements.
+- `Arzov Work` has exactly one table view named `Portfolio`. Its visible columns are exactly `Title`, `Assignees`, `Status`, `Scope`, `Department`, `Priority`, and `Target Date`, with no required saved grouping, sort, or filter. `Scope` has exactly `CMP`, `ARZ`, and `STG`; `Scope` and `Department` remain available for optional on-demand grouping/filtering, and `assignee:@me` may be a temporary filter only when the operator resets or discards it without creating another saved view. Former extra saved-view proposals are superseded and are not active requirements. The external rename from the legacy identity field and addition of `CMP` remain pending human UI evidence; this local target contract does not prove completion.
 - Identity, labels, and Project field definitions remain indexed in `.opencode/skills/core/references/work-tracking.md`.
 
 ## 2. Request Intake and Planning Gate
@@ -18,7 +19,7 @@ A request to create work starts planning; it does not itself authorize Issue or 
 1. **Outcome:** the user-visible or operational result and mission/decision-filter fit.
 2. **Shape:** one executable child, or one initiative with the smallest useful set of direct executable children.
 3. **Work kind:** code/versioned artifact or non-code deliverable.
-4. **Owning context:** project, department, accountable human owner, and participating leader.
+4. **Owning context:** registered scope, ordinary project when applicable, department, accountable human owner, and participating leader.
 
 Before a child may enter `state:ready`, its canonical Issue must state:
 
@@ -26,7 +27,7 @@ Before a child may enter `state:ready`, its canonical Issue must state:
 |---|---|
 | Outcome and scope | Bounded result, in-scope work, and explicit exclusions. |
 | Owner | One accountable human owner and the responsible department. |
-| Project and hierarchy | Registered project, initiative link, and direct-child status. |
+| Scope and hierarchy | Registered `CMP`, `ARZ`, or `STG` scope, initiative link, and direct-child status. |
 | Acceptance | Observable criteria and the human who can accept them. |
 | Dependencies | Predecessors, supplied completion evidence, and unresolved blockers. |
 | Validation and evidence | Required `V0`–`V3` level or non-technical review, artifact locations, and evidence format. |
@@ -54,7 +55,7 @@ Create a branch only when the executable child changes an artifact in a versione
 - Environments are exactly LOC, DEV, and PRD. LOC is local execution only and is never provisioned, deployed, or managed by CI/infrastructure; CI/infrastructure manages only DEV and PRD.
 - Exact grammar, bases, targets, and PR linkage: `.opencode/skills/tch-cto-playbook/references/gitflow-guide.md`.
 - Routine Growth plans default to one artifact or table in the central Issue body, comments, or attachments, with all calendar post rows kept together, and use `no branch`. When durability beyond the Issue is required, use one versioned Markdown or CSV file in an approved project repository. A Growth repository is justified only for durable, reusable, reviewable, or machine-validated artifacts.
-- A versioned Growth plan normally uses `chore/{project-code}-{issue-number}-{shortname}` from `dev` to `dev`. Its PR is evidence and does not close a non-code Issue.
+- A versioned Growth plan normally uses `chore/{scope-code}-{issue-number}-{shortname}` from `dev` to `dev`. Its PR is evidence and does not close a non-code Issue.
 
 No-branch work still requires durable, reviewable evidence. Planning approval never creates a branch, and reopening never creates or reuses one automatically; branch need and current base must be reassessed.
 
@@ -146,7 +147,7 @@ Publication, scheduling, paid activation, spend, contact/outreach, and scaling e
 ```text
 Work: <central child or proposed—not created>
 Outcome / exclusions: <bounded result> / <out of scope>
-Project / department / owner: <code> / <ORG|TCH|GRW> / <human>
+Scope / department / owner: <CMP|ARZ|STG> / <ORG|TCH|GRW> / <human>
 Acceptance / approver: <criteria> / <human>
 Dependencies: <IDs and evidence, or none>
 Validation and evidence: <V0–V3 or review; artifact paths>

@@ -1,3 +1,5 @@
+> **Canonical historical record — relocated 2026-07-19.** Canonical history location: `.opencode/specs/history/arz-global-work-project/spec.md`. Prior path: `projects/arzov/specs/arz-global-work-project/spec.md`. Historical identifiers and body below are preserved unchanged.
+
 # Spec — Global Work Project
 
 Slug: `arz-global-work-project` · Status: done · Date: 2026-07-18

@@ -31,7 +31,7 @@ For research and observed metrics, retain the source, owner/publisher where know
 
 For each initiative, produce a decision-ready brief with:
 
-1. **Work context** — central work ID or proposed linkage, project, business outcome, mission alignment, owner, constraints, dependencies, and decision deadline if supplied.
+1. **Work context** — central work ID or proposed linkage, registered `CMP`/`ARZ`/`STG` scope, ordinary project when applicable, business outcome, mission alignment, owner, constraints, dependencies, and decision deadline if supplied.
 2. **Audience** — bounded potential-user segments, evidence-backed problem or need, current alternative, trigger, objections, channel behavior, and unresolved assumptions.
 3. **Positioning** — value proposition and message hypothesis for each chosen segment, including the proof required for every material claim.
 4. **Channel portfolio** — channel role, audience evidence, expected funnel stage, format fit, controllability, cost or effort, learning value, risks, and exclusion rationale.
@@ -80,7 +80,7 @@ At minimum, define the applicable path from qualified reach or impressions to me
 
 Follow `.opencode/skills/work-management/references/work-management.md`; Growth agents do not create or modify GitHub state. The CGO owns Growth planning-gate completeness, direct-child decomposition, evidence fan-in, and the acceptance recommendation presented to the declared human approver. When no central Issue is supplied, use `proposed central Issue — not created` and return the required metadata for authorized routing.
 
-Routine plans default to one artifact or table in the central Issue body, comments, or attachments and `no branch`; one calendar contains all post rows. When durability beyond the Issue is required, use one versioned Markdown or CSV file in an approved project repository. A Growth repository is justified only for a durable, reusable, reviewable, or machine-validated artifact and normally uses canonical `chore` GitFlow; its PR is evidence and never closes non-code work. Planning-only work may close after explicit human acceptance without publication or measurement children. Publication, spend, outreach, and scaling remain separately approved actions for an authorized human/operator.
+Routine plans default to one artifact or table in the central Issue body, comments, or attachments and `no branch`; one calendar contains all post rows. When durability beyond the Issue is required, use one versioned Markdown or CSV file in an approved project repository. A Growth repository is justified only for a durable, reusable, reviewable, or machine-validated artifact and normally uses canonical `chore/{scope-code}-{issue-number}-{shortname}` GitFlow; its PR is evidence and never closes non-code work. Planning-only work may close after explicit human acceptance without publication or measurement children. Publication, spend, outreach, and scaling remain separately approved actions for an authorized human/operator.
 
 ## Dependency Graph and Delegation
 

@@ -8,7 +8,7 @@ This guide explains how an operator takes work from request to closure. The comp
 
 ## Operating Model
 
-`Arzov/arz-workspace` Issues are canonical for scope, owner, acceptance, dependencies, approvals, blockers, evidence, Target Date decisions, and closure history. There is exactly one initiative level, and an initiative has direct executable children only; children never have children. Exactly one private organization Project, `Arzov Work`, may index only those central Issues for planning and portfolio metadata. It is not a second system of record. Its active view contract is exactly one table view named `Portfolio`, with visible columns exactly `Title`, `Assignees`, `Status`, `Project`, `Department`, `Priority`, and `Target Date`; optional grouping/filtering is temporary and must be reset or discarded rather than saved as another view.
+`Arzov/arz-workspace` Issues are canonical for scope, owner, acceptance, dependencies, approvals, blockers, evidence, Target Date decisions, and closure history. Scope is exactly one of `CMP` (company), `ARZ` (ordinary Arzov project), or `STG` (Streeling); `ORG`, `TCH`, and `GRW` remain departments only. There is exactly one initiative level, and an initiative has direct executable children only; children never have children. Exactly one private organization Project, `Arzov Work`, may index only those central Issues for planning and portfolio metadata. It is not a second system of record. Its target view contract is exactly one table view named `Portfolio`, with visible columns exactly `Title`, `Assignees`, `Status`, `Scope`, `Department`, `Priority`, and `Target Date`; optional Scope/Department grouping or filtering is temporary and must be reset or discarded rather than saved as another view. The manual identity-field migration remains pending external evidence and was not performed by this documentation work.
 
 ### Request to execution
 
@@ -65,8 +65,9 @@ Done or Cancelled (closed) --> human reopen gate --> open + Todo
 
 The initiative and every direct child have their own accountable owner, acceptance/outcome, and Target Date. Before moving any Issue to `state:ready`, a human accepts a plan containing all applicable items:
 
-- [ ] One accountable owner, project code, and department.
+- [ ] One accountable owner, registered scope code, and department.
 - [ ] Clear outcome and acceptance criteria; the initiative remains non-executable.
+- [ ] For a feature, an approved spec link under `.opencode/specs/cmp-{feature}/` for company scope or `projects/{project}/.opencode/specs/{scope-code}-{feature}/` for ordinary project scope; legacy project `specs/` roots are invalid.
 - [ ] Direct parent initiative and no nested executable children.
 - [ ] Dependencies, blockers, frozen contracts, allowed writes, and forbidden writes.
 - [ ] Validation level and expected evidence, including the human review gate.
@@ -84,7 +85,7 @@ The initiative and every direct child have their own accountable owner, acceptan
 |---|---|---|---|
 | Code or versioned configuration/documentation | Versioned repository | Branch | Use the canonical `feat`, `fix`, `chore`, `rel`, `hfx`, or `backport` flow. |
 | Routine Growth brief, calendar, drafts, UTMs, or report | One central Issue artifact, table, or attachment | No branch | This is the default; one calendar contains all post rows. |
-| Durable Growth artifact that is reusable, reviewable, or machine-validated | One versioned Markdown or CSV file in an approved project repository | Usually `chore/{project-code}-{issue-number}-{shortname}` from `dev` to `dev` | Create a branch only when the file changes; its PR is evidence and does not close the non-code Issue. |
+| Durable Growth artifact that is reusable, reviewable, or machine-validated | One versioned Markdown or CSV file in an approved project repository | Usually `chore/{scope-code}-{issue-number}-{shortname}` from `dev` to `dev` | Create a branch only when the file changes; its PR is evidence and does not close the non-code Issue. |
 | Decision or evidence recorded only in the central Issue | Issue timeline | No branch | A repository is not created merely to track work. |
 
 If no versioned repository artifact changes, do not create a branch. Planning approval never authorizes branch creation or any Git mutation.
@@ -111,7 +112,7 @@ The owner moves work deliberately through the non-terminal states. A blocker rep
 ```markdown
 ## Review evidence
 
-- Work ID: <PROJECT-NUMBER>
+- Work ID: <SCOPE-NUMBER>
 - Outcome reviewed: <acceptance criterion or deliverable>
 - Evidence: <PR/link/artifact/receipt supplied for review>
 - Validation: <V0/V1/V2/V3, commands/results, coverage when required>
@@ -209,7 +210,7 @@ Use this compact record to request human planning acceptance; it is not an execu
 
 - Initiative outcome: <outcome>
 - Direct child: <type and bounded deliverable>
-- Owner / project / department: <owner> / <code> / <ORG|TCH|GRW>
+- Owner / scope / department: <owner> / <CMP|ARZ|STG> / <ORG|TCH|GRW>
 - Acceptance: <verifiable criteria>
 - Dependencies and blockers: <list or none>
 - Validation and evidence: <level, checks, artifacts>

@@ -16,7 +16,7 @@ description: "Master playbook for the CTO of Arzov. Use this skill in every inte
 ## Constraints (Never Break)
 
 Canonical list: `references/engineering-standards.md` → *Engineering Non-Negotiables* (GitFlow, coverage, secrets, Terraform, no hardcoding, DRY). CTO-scope additions:
-- All repos inside Arzov GitHub org — naming: `{project-code}-{layer}`
+- All repos inside Arzov GitHub org — naming: `{scope-code}-{layer}`, where the registered scope identifies company (`cmp`) or ordinary-project (`arz`, `stg`) ownership
 - Never deploy to PRD without an exact approved release-candidate or final version tag
 - Dockerize everything for local-first development
 
@@ -266,7 +266,7 @@ The only Technology leaf is `tch-developer`.
 
 ```python
 # Delegate a feature (SDD) — always reference the spec folder
-task(subagent_type="tch-developer", prompt="Execute tasks.md at projects/{project}/specs/{slug}/ — repo {code}-api. Validation level: V3")
+task(subagent_type="tch-developer", prompt="Execute tasks.md at projects/{project}/.opencode/specs/{slug}/ — repo {code}-api. Validation level: V3")
 
 # Delegate a fix/chore (no SDD)
 task(subagent_type="tch-developer", prompt="Fix coverage gap in AuthUseCase. Validation level: V2")
@@ -293,7 +293,7 @@ The abbreviated examples above illustrate routing only. An actual delegation is 
 - Verification does not always mean running builds; for `V0`/`V1`, reviewing the diff and cited files is sufficient when the risk is low.
 
 ## Repository Creation
-1. Create on GitHub under Arzov org: `{project-code}-{layer}`
+1. Create on GitHub under Arzov org: `{scope-code}-{layer}`
 2. Initialize permanent `main` and `dev` branches under the canonical GitFlow contract
 3. Notify CEO to register as git submodule in `arz-workspace`
 

@@ -1,0 +1,93 @@
+# Spec — Company and Project Responsibility Boundaries
+
+> **Canonical company specification.** Relocated from the temporary bootstrap project spec root on 2026-07-19. Under the approved `SPEC-ROOTS-4` amendment, the old artifact stub is removed and only `projects/arzov/specs/README.md` may point here.
+
+Slug: `cmp-responsibility-boundaries` · Status: in-progress · Date: 2026-07-19 · Canonical location: root company scope
+
+## Problem
+
+Company-wide agent governance is partially coupled to the ordinary `ARZ` project. The root workspace already owns most agents and global skills, but `projects/arzov` still contains a global operations skill and company-wide historical specs. This makes `ARZ` appear to govern the agentic company instead of being a peer project alongside `STG`.
+
+## Decision Filter (≥2/3 required)
+
+Entertain: indirect · Connect: ✅ · Transcend: ✅
+
+## Approved Decisions
+
+- Root `.opencode/**` owns company-wide agent/runtime structure, global agents, global skills, canonical references, company-wide specifications, and agent-system history.
+- `projects/arzov` and `projects/streeling` are peer ordinary projects.
+- `ARZ` identifies only the Arzov product/project context, such as public-facing company product surfaces; it does not identify company governance.
+- Reserve `CMP`/`cmp` for company-wide work that is not owned by an ordinary product project.
+- Project-local skills may specialize only genuine project context and may never restate or own company policy.
+- Existing completed company-wide `arz-*` specs are preserved as historical records but relocated to root `.opencode` history.
+- External GitHub Project field/view changes remain human-confirmed operations and are not implied by the local migration.
+
+## Requirements
+
+### R1 — Root Governance Boundary
+
+- Keep runtime, agents, global skills, work management, GitHub operations, quality, delegation, and company policy exclusively under root `opencode.json`, `.opencode/**`, `.github/**`, and root `docs/**` as applicable.
+- Add a canonical root location for company-wide specs under `.opencode/specs/`.
+- Allow the CEO to own company specs there while preserving project-spec ownership under `projects/{project}/.opencode/specs/`.
+
+### R2 — Peer Project Boundary
+
+- Treat `projects/arzov` and `projects/streeling` symmetrically as ordinary projects.
+- Delete `projects/arzov/.opencode/skills/arz-operations/` because it contains no genuine ARZ-only capability.
+- Remove any privileged ARZ project-skill discovery path until an approved ARZ-specific skill exists.
+- Rewrite `projects/arzov/README.md` so it describes only the ordinary ARZ project, not company governance.
+
+### R3 — Company Spec Migration
+
+- Relocate completed company-wide specs from `projects/arzov/specs/` to `.opencode/specs/history/` without rewriting their historical identifiers or bodies beyond relocation/supersession notices.
+- Move this approved bootstrap spec to `.opencode/specs/cmp-responsibility-boundaries/` before CTO planning.
+- Preserve legacy navigation with at most one non-spec `README.md` pointer per old project spec root; remove redirect `spec.md`, `plan.md`, and `tasks.md` files.
+- Route future company specs to `.opencode/specs/cmp-{feature}/`; route ordinary project specs to `projects/{project}/.opencode/specs/{code}-{feature}/`.
+
+### R6 — Applicable `.opencode/specs/` Roots (`SPEC-ROOTS-4` Amendment)
+
+- Every active company and project `spec.md`, `plan.md`, and `tasks.md` must live below its applicable `.opencode/specs/` directory.
+- Preserve completed company records at root `.opencode/specs/history/`; optional project history belongs under `projects/{project}/.opencode/specs/history/`.
+- Migrate genuine ARZ/STG specification artifacts to their project `.opencode/specs/{scope-code}-{feature}/` roots when present. Do not reclassify company history as project history.
+- Keep project skills independently under `projects/{project}/.opencode/skills/`. Specification placement must not broaden project-skill discovery or promotion.
+- Legacy `projects/{project}/specs/` directories may contain only a non-spec `README.md` pointer and must contain no `spec.md`, `plan.md`, or `tasks.md`.
+
+### R4 — Scope Identity
+
+- Use `CMP` for company scope, `ARZ` for the ordinary Arzov project, and `STG` for Streeling.
+- Keep `ORG`, `TCH`, and `GRW` exclusively as department codes.
+- Update central Issue taxonomy/forms, IDs, branches, work management, GitFlow, GitHub operations, tests, and docs from mandatory project identity to mandatory scope identity.
+- Company work must never default to `ARZ`.
+
+### R5 — Portfolio Contract
+
+- The target portfolio field is `Scope`, with options `CMP`, `ARZ`, and `STG`.
+- Preserve exactly one `Portfolio` view and the existing Department, Priority, Status, and Target Date contracts.
+- Because GitHub CLI cannot safely rename the existing custom field within the approved command surface, document the exact manual UI migration from `Project` to `Scope` and addition of `CMP`.
+- Do not claim external migration is complete until human evidence or a read-only receipt proves it.
+
+## Acceptance Criteria
+
+- [x] AC1: No active company governance source remains under `projects/arzov` or `projects/streeling`.
+- [x] AC2: All global agents, skills, references, and company specs are owned by root `.opencode/**` or other approved root governance paths.
+- [x] AC3: `projects/arzov/README.md` and `projects/streeling/README.md` present peer ordinary projects.
+- [x] AC4: `arz-operations` is removed and no ARZ-only skill path is privileged in runtime discovery.
+- [x] AC5: Company-wide historical specs are available under `.opencode/specs/history/`, with legacy artifact stubs removed.
+- [x] AC6: SDD and agent permissions support root `cmp-*` specs and ordinary `arz-*`/`stg-*` specs under each project `.opencode/specs/` root.
+- [x] AC7: Active taxonomy, forms, work-management, GitFlow, GitHub operations, and tests consistently use `scope:cmp|arz|stg` and never classify company work as ARZ.
+- [x] AC8: Active documentation defines `CMP`, `ARZ`, and `STG` without conflating scope and department.
+- [x] AC9: Portfolio policy targets `Scope` (`CMP`, `ARZ`, `STG`) and exactly one `Portfolio` view; manual external steps are documented but not falsely claimed complete.
+- [x] AC10: OpenCode config, permissions, discovery, contract tests, links, protected paths, and submodule pointers validate with no product-repository or external-state mutation.
+- [x] AC11: Active CEO, SDD, CTO, commit, work-management, GitHub, README, documentation, form, and test contracts consistently use the applicable `.opencode/specs/` roots.
+- [x] AC12: No `spec.md`, `plan.md`, or `tasks.md` remains below a legacy `projects/{project}/specs/` directory; at most a non-spec README pointer remains.
+- [x] AC13: Existing company history remains at root, and every genuine project specification artifact found in scope is under the matching ARZ/STG project `.opencode/specs/` root.
+- [x] AC14: Project skills remain independently located under project `.opencode/skills/`, with no broad project-skill discovery change.
+- [x] AC15: FAST V1 evidence covers one OpenCode config debug, targeted path/legacy scans, link checks, touched JSON/YAML parsing, one targeted test command, `git diff --check`, and protected submodule status.
+
+## Out of Scope
+
+- Modifying product repositories or credential contents.
+- Creating an ARZ-specific skill without demonstrated project knowledge.
+- Mutating the external `Arzov Work` Project or existing Issues in this local migration.
+- Reclassifying existing Issues automatically.
+- Creating additional leaders, projects, or repositories.

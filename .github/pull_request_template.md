@@ -2,7 +2,7 @@
 
 <!-- Use the exact non-closing reference to the direct child, not its initiative parent. Example: Arzov/arz-workspace#123. -->
 Central Issue: Arzov/arz-workspace#
-Visible ID: <!-- UPPERCASE project code plus Issue number, for example STG-123 -->
+Visible ID: <!-- UPPERCASE scope code plus Issue number, for example CMP-42 or STG-123 -->
 
 ## Change
 

@@ -14,11 +14,11 @@ body:
     validations:
       required: true
   - type: input
-    id: project_code
+    id: scope_code
     attributes:
-      label: Project code
-      description: Registered three-character lowercase code; it becomes the uppercase visible-ID prefix.
-      placeholder: arz
+      label: Scope code
+      description: Use cmp for CMP company scope; use arz or stg for ARZ and STG ordinary project scopes. ORG, TCH, and GRW are department codes, not scopes.
+      placeholder: cmp
     validations:
       required: true
   - type: input
@@ -107,7 +107,7 @@ body:
       description: A branch is permitted only when a versioned repository artifact changes.
       options:
         - Branch required — versioned repository artifact changes
-        - No branch — Issue, Shared Sheet, or Shared Drive only
+        - No branch — Issue body, comments, or attachments only
     validations:
       required: true
   - type: input

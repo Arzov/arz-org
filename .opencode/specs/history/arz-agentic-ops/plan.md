@@ -1,3 +1,5 @@
+> **Canonical historical record — relocated 2026-07-19.** Canonical history location: `.opencode/specs/history/arz-agentic-ops/plan.md`. Prior path: `projects/arzov/specs/arz-agentic-ops/plan.md`. Historical identifiers and body below are preserved unchanged.
+
 # Plan — Agentic Operations (`agent-layer-only-loc-dev-prd`)
 
 Status: approved · Owner: CTO · Base validation: V3 · Environment correction: V1 · Date: 2026-07-18

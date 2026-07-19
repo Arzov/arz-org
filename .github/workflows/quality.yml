@@ -41,8 +41,11 @@ jobs:
           .opencode/scripts/skill-candidate.test.mjs
           .github/scripts/release-process.test.mjs
           .github/scripts/sync-labels.test.mjs
-      - name: Validate cross-package artifact contracts
-        run: node --test .github/scripts/artifact-contracts.test.mjs
+      - name: Validate cross-package artifact and permission contracts
+        run: >-
+          node --test
+          .github/scripts/artifact-contracts.test.mjs
+          .github/scripts/work-management-permissions.test.mjs
       - name: Exercise label sync without network mutation
         run: |
           node -e "require('node:fs').writeFileSync(process.env.RUNNER_TEMP + '/labels.json', '[]\n')"

@@ -24,7 +24,7 @@ skills/core/
 
 | File | Purpose |
 |---|---|
-| `references/standards.md` | Mission, vision, decision filter, language, leadership, project codes, environments |
+| `references/standards.md` | Mission, vision, decision filter, language, leadership, scope codes, environments |
 | `references/delegation-contract.md` | Dependency graphs, complete work-package envelopes, leaf restrictions, fan-in evidence |
 | `references/work-tracking.md` | Intended central Issue taxonomy, hierarchy, ownership, visible IDs, and PR linkage |
 

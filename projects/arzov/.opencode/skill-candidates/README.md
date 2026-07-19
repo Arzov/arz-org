@@ -4,8 +4,10 @@ This directory is a non-discoverable quarantine for generated proposals. It is n
 
 | State | Path | Entrypoint | OpenCode discovery |
 |---|---|---|---|
-| Active project skill | `projects/arzov/.opencode/skills/arz-{capability}/` | Reviewed `SKILL.md` required | Explicitly registered stable path |
+| Approved project skill | `projects/arzov/.opencode/skills/arz-{capability}/` | Reviewed `SKILL.md` required | Exact stable skill folder registered only after explicit approval and review |
 | Quarantined candidate | `projects/arzov/.opencode/skill-candidates/arz-{capability}/` | `SKILL.md` forbidden | Never registered or discovered |
+
+No ARZ project-skill path is privileged or pre-registered by company identity. This quarantine belongs only to the ordinary ARZ project. A future active skill must contain genuine ARZ-specific context; company policy, global playbooks, and shared governance remain root-owned durable destinations.
 
 Candidate generation may write only `candidate.json` and `PROPOSAL.md`. It fails closed if the path is non-canonical, traverses a symlink or workspace boundary, or contains an active skill entrypoint. It never moves a proposal, writes `SKILL.md`, edits OpenCode configuration, opens a PR, or promotes a skill.
 
@@ -38,7 +40,8 @@ Promotion is manual and requires:
 6. requested and forbidden permissions receive least-privilege security review;
 7. company policy, security, and quality gates are confirmed unchanged or stronger;
 8. a valid active `SKILL.md` is authored under `projects/arzov/.opencode/skills/arz-{capability}/` with matching name/frontmatter;
-9. the promotion is reviewed in a PR; and
-10. required CI passes.
+9. that exact stable skill folder is explicitly approved and registered in root runtime discovery without a parent skill-root, project-root, candidate, spec, or submodule scan;
+10. the promotion and discovery change are reviewed in a PR; and
+11. required CI passes.
 
-Only the reviewed PR may perform the file move/addition. Passing generation is evidence for review, not approval. Never register the candidate directory as a skill path or promote automatically. Rejected and superseded proposals may remain quarantined as evidence or be removed in a reviewed change.
+Only the reviewed PR may perform the file move/addition and approved discovery change. Passing generation is evidence for review, not approval. Never register the candidate directory as a skill path or promote automatically. Discovery starts only after approved merge and OpenCode restart. Rejected and superseded proposals may remain quarantined as evidence or be removed in a reviewed change.

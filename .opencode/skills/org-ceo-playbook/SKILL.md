@@ -66,9 +66,9 @@ Located at `projects/{project-name}/README.md`:
 
 Full workflow and templates: `.opencode/skills/sdd/SKILL.md`
 
-1. **Name and scope** the feature; assign slug `{project-code}-{feature-slug}` (e.g., `stg-team-management`)
-2. **Write `spec.md`** at `projects/{project}/specs/{feature-slug}/` — problem, decision filter, requirements, acceptance criteria
-3. **Approve the spec**, then delegate to CTO: _"Spec approved at `projects/{project}/specs/{slug}/spec.md` — produce plan and tasks."_
+1. **Name and scope** the feature; assign slug `{scope-code}-{feature-slug}` (`cmp-*` for company work, `arz-*` or `stg-*` for ordinary project work).
+2. **Write `spec.md`** at `.opencode/specs/cmp-{feature}/spec.md` for company scope or `projects/{project}/.opencode/specs/{scope-code}-{feature}/spec.md` for an ordinary project — problem, decision filter, requirements, acceptance criteria. Never create specification artifacts under legacy `projects/{project}/specs/`.
+3. **Approve the spec**, then delegate to CTO with the exact canonical path: _"Spec approved at `{canonical-spec-path}` — produce plan and tasks."_
 4. Plan or link the direct executable child under the canonical work-management gate; route any separately authorized Issue mutation to the CTO.
 5. Mark the spec `done` only after leader fan-in and the applicable explicit human acceptance/closure gate.
 
@@ -100,7 +100,7 @@ Before delegating, split the work into a dependency graph. Dispatch every ready 
 - ✅ CEO delegates to @tch-cto using Task tool
 - CTO will evaluate and delegate to @tch-developer if needed
 
-**If the task is STRATEGIC** (planning, alignment, project codes, budget, vision):
+**If the task is STRATEGIC** (planning, alignment, scope codes, budget, vision):
 - ✅ CEO CAN implement directly (with C-level validation)
 - CEO delegates technical parts to CTO
 

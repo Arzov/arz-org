@@ -4,17 +4,19 @@ description: "Spec-Driven Development workflow for Arzov. Use when creating, pla
 ---
 # Spec-Driven Development (SDD) — Arzov
 
-Every feature moves through three persistent artifacts **before code is written**.
-They live in the workspace (features usually span multiple repos):
+Every feature moves through three persistent artifacts **before code is written**. Their canonical folder depends on scope:
 
 ```
-projects/{project}/specs/{feature-slug}/
+.opencode/specs/cmp-{feature-slug}/                           # company scope
+projects/{project}/.opencode/specs/{scope-code}-{feature-slug}/  # ordinary ARZ/STG scope
 ├── spec.md      ← WHAT & WHY   (owner: CEO)
 ├── plan.md      ← HOW           (owner: CTO)
 └── tasks.md     ← STEPS         (written by CTO, executed by Developer)
 ```
 
-Feature slug: `{project-code}-{feature-slug}` (e.g., `stg-team-management`).
+Scope codes are `cmp` for company work and `arz`/`stg` for ordinary projects. The canonical feature slug is `{scope-code}-{feature-slug}` (for example, `cmp-responsibility-boundaries` or `stg-team-management`). Company work never defaults to `arz`.
+
+Every specification artifact lives below the applicable `.opencode/specs/` root. Company history remains at `.opencode/specs/history/`; optional project history lives at `projects/{project}/.opencode/specs/history/`. Legacy `projects/{project}/specs/` directories must not exist. Project skills remain independently located under `projects/{project}/.opencode/skills/`; spec placement neither discovers nor promotes a skill.
 
 SDD records approved product intent and the implementation design. The linked central executable Issue owns operational state, owner, dependencies, evidence, approvals, Target Date, and closure under `.opencode/skills/work-management/references/work-management.md`. Do not duplicate that execution record in these artifacts.
 
@@ -29,13 +31,13 @@ SDD records approved product intent and the implementation design. The linked ce
 
 Status values (top of each file): `draft` → `approved` → `in-progress` → `done`.
 
-**Scope exception:** bug fixes and chores (single concern, no new behavior) skip SDD and go straight to the CTO → Developer flow. Features never skip it.
+**SDD exception:** bug fixes and chores (single concern, no new behavior) skip SDD and go straight to the CTO → Developer flow. Features never skip it.
 
 **Divergence rule:** if implementation reveals the spec/plan was wrong, stop and return the linked child to planning before updating the artifact and continuing. The spec remains the source of approved feature intent; the central Issue remains the operational source of truth.
 
 ## Flow
 
-1. **CEO** — captures the request, applies the decision filter, writes `spec.md`, and plans or links the central initiative/direct child before delegating to the CTO.
+1. **CEO** — captures the request, applies the decision filter, writes `spec.md` at `.opencode/specs/cmp-{feature}/` for company scope or `projects/{project}/.opencode/specs/{scope-code}-{feature}/` for an ordinary project, and plans or links the central initiative/direct child before delegating to the CTO.
 2. **CTO** — completes the canonical planning gate, investigates the codebase (see `tch-cto-playbook` → *Investigation Methodology*), writes `plan.md` and `tasks.md`, and delegates bounded task IDs.
 3. **Developer** — implements only delegated task IDs and reports evidence using the CTO Validation Ladder (`V0`-`V3`). The Developer does not update a shared checklist unless that exact path is allowed and never mutates the central Issue. Features normally require `V3` before merge approval.
 4. **CTO** — verifies fan-in and requests the declared human decision. Only the canonical code/non-code closure gate may close the Issue; the CEO marks the spec done after that verified outcome.
@@ -47,7 +49,7 @@ Status values (top of each file): `draft` → `approved` → `in-progress` → `
 ```markdown
 # Spec — {Feature Name}
 
-Slug: `{project-code}-{feature-slug}` · Status: draft · Date: YYYY-MM-DD
+Slug: `{scope-code}-{feature-slug}` · Status: draft · Date: YYYY-MM-DD
 
 Central work: `{initiative/child link or proposed—not created}`
 
@@ -84,8 +86,8 @@ Central child: `{Arzov/arz-workspace#number or proposed—not created}`
 ## Affected Repos
 | Repo | Branch | Changes |
 |---|---|---|
-| {code}-api | feat/{project-code}-{central-issue-number}-{shortname} | ... |
-| {code}-app | feat/{project-code}-{central-issue-number}-{shortname} | ... |
+| {code}-api | feat/{scope-code}-{central-issue-number}-{shortname} | ... |
+| {code}-app | feat/{scope-code}-{central-issue-number}-{shortname} | ... |
 
 ## Domain Impact
 {New/modified entities, endpoints (per API Routing Standards), schema changes.}

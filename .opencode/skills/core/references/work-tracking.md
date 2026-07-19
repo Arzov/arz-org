@@ -12,9 +12,10 @@ Exactly one private organization Project is approved only as a non-canonical por
 - Title: `Arzov Work`.
 - Visibility: private.
 - Item source: only Issues from `Arzov/arz-workspace`; draft items and items from other repositories are forbidden.
-- Fields: native `Status` in intended UI order `Todo`, `Ready`, `In Progress`, `Blocked`, `Review`, `Done`, and `Cancelled`; single-select `Project` with `ARZ` and `STG`; single-select `Department` with `ORG`, `TCH`, and `GRW`; single-select `Priority` with `P0`, `P1`, `P2`, and `P3`; one DATE `Target Date`.
-- View: exactly one table view named `Portfolio`, with visible columns exactly `Title`, `Assignees`, `Status`, `Project`, `Department`, `Priority`, and `Target Date`. It has no required saved grouping, sort, or filter.
-- Optional temporary use: operators may group or filter by `Project` or `Department`, or filter with `assignee:@me`, then reset or discard the change without creating another saved view. The former `By Project`, `By Department`, and `My Work` saved-view proposal is superseded and is not an active requirement.
+- Fields: native `Status` in intended UI order `Todo`, `Ready`, `In Progress`, `Blocked`, `Review`, `Done`, and `Cancelled`; single-select `Scope` with `CMP`, `ARZ`, and `STG`; single-select `Department` with `ORG`, `TCH`, and `GRW`; single-select `Priority` with `P0`, `P1`, `P2`, and `P3`; one DATE `Target Date`.
+- View: exactly one table view named `Portfolio`, with visible columns exactly `Title`, `Assignees`, `Status`, `Scope`, `Department`, `Priority`, and `Target Date`. It has no required saved grouping, sort, or filter.
+- Optional temporary use: operators may group or filter by `Scope` or `Department`, or filter with `assignee:@me`, then reset or discard the change without creating another saved view. Former extra saved-view proposals are superseded and are not active requirements.
+- External migration status: renaming the legacy identity field to `Scope` and adding `CMP` remain pending human GitHub UI evidence. This target contract neither performs nor proves that migration.
 
 The Project never replaces the central Issue system. Do not copy Issue bodies, acceptance criteria, or lifecycle history into Project fields. If Project metadata conflicts with an Issue, the Issue wins and the index must be reconciled to it.
 
@@ -22,9 +23,9 @@ The Project never replaces the central Issue system. Do not copy Issue bodies, a
 
 - An initiative is a parent planning outcome and may have one level of direct executable child Issues.
 - Executable children cannot have children. Initiatives cannot be nested.
-- Each child belongs to one initiative and one owning project.
-- Visible work ID: uppercase `{PROJECT_CODE}-{central-issue-number}`, for example `STG-142`.
-- Branch token: lowercase `{project-code}-{central-issue-number}`, for example `stg-142`.
+- Each child belongs to one initiative and exactly one registered scope: company `CMP`, ordinary Arzov `ARZ`, or ordinary Streeling `STG`.
+- Visible work ID: uppercase `{SCOPE_CODE}-{central-issue-number}`, for example `CMP-42` or `STG-142`.
+- Branch token: lowercase `{scope-code}-{central-issue-number}`, for example `cmp-42` or `stg-142`.
 - The central Issue number is assigned by GitHub and is never invented or renumbered by an agent.
 
 ## Intended Canonical Taxonomy
@@ -34,14 +35,14 @@ Future Issue/PR metadata uses these mutually consistent groups:
 - **Type:** `type:initiative`, `type:feature`, `type:task`, `type:bug`, `type:chore`, `type:campaign`, `type:decision`, `type:skill-candidate`.
 - **Hierarchy:** `work:parent` or `work:child` on Issues; `work:final` only on the one completing PR.
 - **State:** `state:todo`, `state:ready`, `state:in-progress`, `state:review`, `state:blocked`, `state:done`, `state:cancelled`.
-- **Project:** one registered `project:{project-code}` label.
+- **Scope:** one registered `scope:cmp`, `scope:arz`, or `scope:stg` label.
 - **Priority:** at most one approved `priority:*` label when prioritization is required.
 
-Every Issue has exactly one type, one state, one project, and one hierarchy label. `state:todo` means captured work whose planning gate is incomplete; `state:ready` means that gate has passed. A blocked item records its blocker and replaces its active state with `state:blocked` until the owner deliberately resumes it. `state:done` means closed as completed; `state:cancelled` means closed as not planned with a recorded rationale. Open Issues use non-terminal states only. Project `Status` uses the corresponding display values but never replaces the Issue state.
+Every Issue has exactly one type, one state, one scope, and one hierarchy label. `state:todo` means captured work whose planning gate is incomplete; `state:ready` means that gate has passed. A blocked item records its blocker and replaces its active state with `state:blocked` until the owner deliberately resumes it. `state:done` means closed as completed; `state:cancelled` means closed as not planned with a recorded rationale. Open Issues use non-terminal states only. Project `Status` uses the corresponding display values but never replaces the Issue state.
 
 ## Intended Issue Forms
 
-Future forms correspond to initiative, feature, task, bug, chore, campaign, decision, and skill candidate. Forms must collect the applicable outcome, project code, department, owner, dependencies, allowed/forbidden writes, frozen contracts, acceptance criteria, validation/evidence, human gates, branch/no-branch decision, Target Date synchronization, terminal approval, and spec/artifact links. Blank Issues are not part of the intended model, and execution must not depend on the portfolio index.
+Future forms correspond to initiative, feature, task, bug, chore, campaign, decision, and skill candidate. Forms must collect the applicable outcome, registered scope code, department, owner, dependencies, allowed/forbidden writes, frozen contracts, acceptance criteria, validation/evidence, human gates, branch/no-branch decision, Target Date synchronization, terminal approval, and spec/artifact links. Specification links use `.opencode/specs/cmp-{feature}/` for company scope or `projects/{project}/.opencode/specs/{scope-code}-{feature}/` for ordinary project scope; legacy project `specs/` roots are invalid. Blank Issues are not part of the intended model, and execution must not depend on the portfolio index.
 
 Forms and labels are future operational artifacts. Agents in an agent-layer-only slice may draft form metadata or policy text only in an explicitly allowed documentation path; they must not create `.github/**` files or mutate GitHub.
 

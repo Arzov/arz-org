@@ -7,7 +7,8 @@ The complete request-to-closure contract is the canonical [work-management refer
 - All new operational work uses Issues in `Arzov/arz-workspace` as the canonical record.
 - An initiative is a planning parent with one level of executable child Issues. Children cannot have children.
 - Each Issue owns its body, lifecycle state, assignment and ownership, hierarchy, dependencies, acceptance criteria, approvals, blockers, and evidence. Specs preserve decisions without duplicating execution state.
-- Visible IDs are uppercase project code plus central number (`STG-142`); branch tokens use lowercase (`stg-142`). Agents never invent the number.
+- Every Issue has one registered scope: `CMP` for company-wide work, `ARZ` for the ordinary Arzov project, or `STG` for Streeling. `ORG`, `TCH`, and `GRW` identify departments only.
+- Visible IDs are uppercase scope code plus central number (`CMP-17`, `ARZ-31`, `STG-142`); branch tokens use lowercase (`cmp-17`, `arz-31`, `stg-142`). Agents never invent the number, and company work never defaults to ARZ.
 - The common labels are `state:todo`, `state:ready`, `state:in-progress`, `state:blocked`, `state:review`, `state:done`, and `state:cancelled`. Todo means captured with planning incomplete; Ready means the planning gate passed. Done and cancelled are terminal; labels do not automatically close or reopen Issues.
 
 ## Non-Canonical Portfolio Index
@@ -17,24 +18,26 @@ Exactly one organization Project is approved with this fixed model:
 - Owner `Arzov`; title `Arzov Work`; private visibility.
 - Items only from `Arzov/arz-workspace` Issues; no draft items or items from other repositories.
 - Native `Status`, in intended UI order: `Todo`, `Ready`, `In Progress`, `Blocked`, `Review`, `Done`, `Cancelled`, mirroring the canonical Issue state.
-- Single-select `Project`: `ARZ`, `STG`.
+- Target single-select `Scope`: `CMP`, `ARZ`, `STG`.
 - Single-select `Department`: `ORG`, `TCH`, `GRW`.
 - Single-select `Priority`: `P0`, `P1`, `P2`, `P3`.
 - DATE `Target Date`: the intended date by which acceptance should be verified and the Issue closed—not a start date, SLA, deployment date, or automatic transition.
-- View: exactly one table view named `Portfolio`, with visible columns exactly `Title`, `Assignees`, `Status`, `Project`, `Department`, `Priority`, and `Target Date`; it has no required saved grouping, sort, or filter.
-- Optional temporary use: group or filter by `Project` or `Department`, or filter with `assignee:@me`, then reset or discard the change without creating another saved view. The former `By Project`, `By Department`, and `My Work` saved views are superseded and are not active requirements.
+- View: exactly one table view named `Portfolio`, with target visible columns exactly `Title`, `Assignees`, `Status`, `Scope`, `Department`, `Priority`, and `Target Date`; it has no required saved grouping, sort, or filter.
+- Optional temporary use: group or filter by `Scope` or `Department`, or filter with `assignee:@me`, then reset or discard the change without creating another saved view. Former multi-view proposals are superseded and are not active requirements.
 
 The Project is only a planning/portfolio index. Do not duplicate Issue bodies, acceptance criteria, or lifecycle history in Project fields. Every initial Target Date and retarget is human-approved and recorded in the Issue timeline before the Project DATE value changes. No state or date changes automatically. If Project metadata and an Issue disagree, the Issue wins and the index must be corrected. Work execution remains valid when the index is unavailable.
 
+> **PENDING EXTERNAL EVIDENCE:** The local target contract does not prove that the existing identity field was renamed to `Scope` or that `CMP` was added. An authorized human must complete and evidence the exact UI migration in the [`Arzov Work` operator guide](github-project-preview.md). This documentation change performed no external step.
+
 ## Intended Taxonomy and Forms
 
-Future forms cover initiative, feature, task, bug, chore, campaign, decision, and skill candidate. The corresponding `type:*` labels are combined with exactly one `state:*` (including terminal `state:done` or `state:cancelled`), one `project:{code}`, and one `work:parent|child`; `work:final` belongs only on the completing PR. Priority is optional and singular.
+Future forms cover initiative, feature, task, bug, chore, campaign, decision, and skill candidate. The corresponding `type:*` labels are combined with exactly one `state:*` (including terminal `state:done` or `state:cancelled`), one `scope:cmp|arz|stg`, and one `work:parent|child`; `work:final` belongs only on the completing PR. Priority is optional and singular.
 
-Forms collect the applicable owner, dependencies, allowed/forbidden writes, frozen contracts, acceptance criteria, validation/evidence, approvals, and spec/artifact links. Local form or taxonomy definitions do not prove that matching GitHub state exists; synchronization and every GitHub call require a separately authorized operation.
+Forms collect the applicable owner, dependencies, allowed/forbidden writes, frozen contracts, acceptance criteria, validation/evidence, approvals, and spec/artifact links. Feature spec links use `.opencode/specs/cmp-{feature}/` for company work or `projects/{project}/.opencode/specs/{scope-code}-{feature}/` for ordinary project work; legacy project `specs/` roots are invalid. Local form or taxonomy definitions do not prove that matching GitHub state exists; synchronization and every GitHub call require a separately authorized operation.
 
 ## Planning and Terminal Gates
 
-- Ready requires human-accepted owner, project, department, acceptance, dependencies, validation/evidence, human gates, Target Date, and branch/no-branch decision.
+- Ready requires human-accepted owner, scope, department, acceptance, dependencies, validation/evidence, human gates, Target Date, and branch/no-branch decision.
 - Create a branch only when a versioned repository artifact changes. Routine Growth work defaults to one central Issue artifact, table, or attachment with no branch and one calendar containing all post rows rather than one Issue per post. When the artifact must be durable, reusable, reviewable, or machine-validated, use one versioned Markdown or CSV file in an approved project repository and create a branch only when that file changes.
 - Non-code closure requires exact human acceptance. Planning-only Growth work may close after plan acceptance, but that approval never authorizes publication, spend, outreach, scaling, or measurement claims.
 - Code closes through a human-approved final PR merge carrying `work:final` and the approved close reference, or through an explicitly authorized repair close after that merge is verified.

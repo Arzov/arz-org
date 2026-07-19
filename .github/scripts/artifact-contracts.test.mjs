@@ -48,7 +48,7 @@ test('root OpenCode configuration discovers only approved stable paths and prote
   const config = JSON.parse(configSource);
   assert.equal(config.default_agent, 'org-ceo');
   assert.notEqual(config.share, true);
-  assert.match(configSource, /projects\/arzov\/\.opencode\/skills/);
+  assert.doesNotMatch(configSource, /projects\/arzov\/\.opencode\/skills/);
   assert.doesNotMatch(configSource, /skill-candidates/);
   for (const boundary of ['.env', 'credentials', 'service-account', 'keystore', 'release']) {
     assert.match(configSource.toLowerCase(), new RegExp(boundary.replace('.', '\\.')));
@@ -89,12 +89,15 @@ test('leaf agents explicitly deny delegation, Git-history mutation, publication,
   assert.match(growthLeaf, /outreach/);
 });
 
-test('taxonomy and all eight Issue Forms enforce one-level central work without a Project dependency', async () => {
+test('taxonomy and all eight Issue Forms enforce scope identity and one-level central work without a Project dependency', async () => {
   const taxonomy = JSON.parse(await text('.github/issue-taxonomy.json'));
   const expectedTypes = ['initiative', 'feature', 'task', 'bug', 'chore', 'campaign', 'decision', 'skill-candidate'];
   assert.deepEqual(Object.keys(taxonomy.workTypes), expectedTypes);
   assert.equal(taxonomy.hierarchy.maximumChildDepth, 1);
   assert.equal(taxonomy.hierarchy.githubProjectRequired, false);
+  assert.deepEqual(Object.keys(taxonomy.scopeCodes.registered), ['cmp', 'arz', 'stg']);
+  assert.deepEqual(taxonomy.labels.filter(({ name }) => name.startsWith('scope:')).map(({ name }) => name), ['scope:cmp', 'scope:arz', 'scope:stg']);
+  assert.equal(taxonomy.labels.some(({ name }) => name.startsWith('project:')), false);
   const forms = (await readdir(join(root, '.github/ISSUE_TEMPLATE'))).filter((name) => name.endsWith('.yml') && name !== 'config.yml').sort();
   assert.deepEqual(forms, expectedTypes.map((name) => `${name}.yml`).sort());
   for (const form of forms) {
@@ -103,6 +106,11 @@ test('taxonomy and all eight Issue Forms enforce one-level central work without 
     assert.match(source, /^description:/m);
     assert.match(source, /^body:/m);
     assert.doesNotMatch(source, /^projects:/m);
+    assert.match(source, /^\s+id:\s*scope_code$/m);
+    assert.match(source, /CMP.*company scope/i);
+    assert.match(source, /ARZ.*STG.*project scopes/i);
+    assert.match(source, /ORG.*TCH.*GRW.*department/i);
+    assert.doesNotMatch(source, /Shared Sheet|Shared Drive/i);
   }
   const config = await text('.github/ISSUE_TEMPLATE/config.yml');
   assert.match(config, /^blank_issues_enabled:\s*false$/m);
@@ -113,7 +121,7 @@ test('all Issue Forms collect the common planning, evidence, branch, Target Date
   const forms = ['initiative', 'feature', 'task', 'bug', 'chore', 'campaign', 'decision', 'skill-candidate'];
   const requiredIds = [
     'owner',
-    'project_code',
+    'scope_code',
     'department',
     'dependencies',
     'acceptance',
@@ -160,7 +168,7 @@ test('Issue Forms retain type-specific planning and closure distinctions', async
   }
 
   const campaign = await text('.github/ISSUE_TEMPLATE/campaign.yml');
-  assert.match(campaign, /Issue, Shared Sheet, or Shared Drive/);
+  assert.match(campaign, /Issue body, comments, or attachments/);
   assert.match(campaign, /Do not create one Issue per post/);
   assert.match(campaign, /planning-only/i);
   assert.match(campaign, /publication, spend, outreach, or measurement/i);
@@ -186,7 +194,7 @@ test('all Issue Forms parse as YAML with the expected top-level schema', async (
     assert.ok(Array.isArray(value.labels));
     assert.ok(Array.isArray(value.body));
     const fields = new Map(value.body.filter((item) => item.id).map((item) => [item.id, item]));
-    for (const id of ['owner', 'project_code', 'department', 'dependencies', 'acceptance', 'validation', 'evidence', 'target_date', 'human_gates']) {
+    for (const id of ['owner', 'scope_code', 'department', 'dependencies', 'acceptance', 'validation', 'evidence', 'target_date', 'human_gates']) {
       assert.equal(fields.get(id)?.validations?.required, true, `${form}.${id} must be required.`);
     }
     for (const id of ['branch_decision', 'terminal_contract']) {
@@ -196,6 +204,65 @@ test('all Issue Forms parse as YAML with the expected top-level schema', async (
       assert.ok(requiredByValidation || requiredByOptions, `${form}.${id} must be required.`);
     }
     assert.equal(fields.size, value.body.filter((item) => item.id).length, `${form} field IDs must be unique.`);
+  }
+});
+
+test('target portfolio identity is Scope while external migration remains pending human evidence', async () => {
+  const taxonomy = JSON.parse(await text('.github/issue-taxonomy.json'));
+  assert.deepEqual(taxonomy.portfolio.identityField, { name: 'Scope', type: 'SINGLE_SELECT', options: ['CMP', 'ARZ', 'STG'] });
+  assert.deepEqual(taxonomy.portfolio.soleView, {
+    name: 'Portfolio',
+    layout: 'table',
+    visibleColumns: ['Title', 'Assignees', 'Status', 'Scope', 'Department', 'Priority', 'Target Date'],
+  });
+  assert.deepEqual(taxonomy.portfolio.externalMigration, { status: 'pending-human-evidence', cliRenameSupported: false });
+});
+
+test('all specification artifacts use applicable .opencode/specs roots while ARZ and STG remain peer projects', async () => {
+  for (const artifact of ['spec.md', 'plan.md', 'tasks.md']) {
+    assert.equal(await exists(join(root, `.opencode/specs/cmp-responsibility-boundaries/${artifact}`)), true);
+  }
+  for (const slug of ['arz-agentic-ops', 'arz-global-work-project', 'arz-work-management']) {
+    for (const artifact of ['spec.md', 'plan.md', 'tasks.md']) {
+      assert.equal(await exists(join(root, `.opencode/specs/history/${slug}/${artifact}`)), true);
+    }
+  }
+
+  assert.equal(await exists(join(root, 'projects/arzov/specs')), false);
+  assert.equal(await exists(join(root, 'projects/streeling/specs')), false);
+  for (const project of ['arzov', 'streeling']) {
+    const artifacts = (await filesBelow(`projects/${project}/.opencode/specs`))
+      .filter((path) => /\/(?:spec|plan|tasks)\.md$/.test(path));
+    const scope = project === 'arzov' ? 'arz' : 'stg';
+    for (const path of artifacts) {
+      assert.match(path, new RegExp(`^projects/${project}/\\.opencode/specs/(?:history/|${scope}-)`));
+    }
+  }
+
+  const ceo = await text('.opencode/agents/org-ceo.md');
+  assert.match(ceo, /projects\/\*\/\.opencode\/specs\/\*\*/);
+  assert.doesNotMatch(ceo, /projects\/\*\/specs\/\*\*/);
+  for (const path of [
+    '.opencode/skills/sdd/SKILL.md',
+    '.opencode/skills/org-ceo-playbook/SKILL.md',
+    '.opencode/skills/tch-cto-playbook/SKILL.md',
+    '.opencode/skills/commit/SKILL.md',
+    '.opencode/skills/work-management/references/work-management.md',
+    '.opencode/skills/github-operations/SKILL.md',
+    'README.md',
+    'docs/AGENTS.md',
+  ]) {
+    assert.match(await text(path), /projects\/\{project\}\/\.opencode\/specs\//, `${path} must use the canonical project spec root.`);
+  }
+  const featureForm = await text('.github/ISSUE_TEMPLATE/feature.yml');
+  assert.match(featureForm, /projects\/\{project\}\/\.opencode\/specs\/\{scope-code\}-\{feature\}\/spec\.md/);
+  assert.match(featureForm, /Legacy.*projects\/\{project\}\/specs\/.*invalid/i);
+
+  const arz = await text('projects/arzov/README.md');
+  const stg = await text('projects/streeling/README.md');
+  for (const [code, project, source] of [['ARZ', 'arzov', arz], ['STG', 'streeling', stg]]) {
+    assert.match(source, new RegExp(`${code}.*ordinary project|ordinary project.*${code}`, 'i'));
+    assert.match(source, new RegExp(`projects/${project}/\\.opencode/specs/`));
   }
 });
 

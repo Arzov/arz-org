@@ -9,7 +9,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Routine Growth planning defaults to this Issue, a Shared Sheet, or Shared Drive with no branch. Do not create one Issue per post; posts remain rows in the accepted calendar. A repository is justified only for a durable, reusable, reviewable, or machine-validated versioned artifact.
+        Routine Growth planning defaults to one artifact or table in this Issue body, comments, or attachments with no branch. Do not create one Issue per post; posts remain rows in the accepted calendar. A repository is justified only for a durable, reusable, reviewable, or machine-validated versioned artifact.
   - type: input
     id: parent
     attributes:
@@ -18,9 +18,10 @@ body:
     validations:
       required: true
   - type: input
-    id: project_code
+    id: scope_code
     attributes:
-      label: Project code
+      label: Scope code
+      description: Use cmp for CMP company scope; use arz or stg for ARZ and STG ordinary project scopes. ORG, TCH, and GRW are department codes, not scopes.
       placeholder: stg
     validations:
       required: true
@@ -117,7 +118,7 @@ body:
       label: Branch decision
       description: Select No branch for routine plans. A branch is permitted only when a versioned repository artifact changes.
       options:
-        - No branch — Issue, Shared Sheet, or Shared Drive only
+        - No branch — Issue body, comments, or attachments only
         - Branch required — durable versioned repository artifact changes
     validations:
       required: true

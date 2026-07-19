@@ -1,124 +1,101 @@
-# `Arzov Work` Project — Operator Guide and Historical Creation Preview
+# `Arzov Work` Project — Pending Scope Migration and Historical Preview
 
-Status: active manual operator guide · Last contract update: 2026-07-19 · External execution by this work package: none
+Status: active target contract · Last contract update: 2026-07-19 · External execution by this work package: none
 
-This is the active, reproducible GitHub UI guide for organization Project #6, `Arzov Work`. The lifecycle and scheduling semantics remain canonical in the [work-management reference](../../.opencode/skills/work-management/references/work-management.md), and the authorization boundary remains canonical in the [GitHub operations skill](../../.opencode/skills/github-operations/SKILL.md). Reading or editing this guide authorizes no GitHub, Git, browser, API, workflow, authentication, or other external mutation.
+> **PENDING EXTERNAL EVIDENCE — HUMAN-ONLY UI MIGRATION:** The current local contract targets `Scope`, but this local task did not open GitHub or perform any field, option, view, workflow, or other external change. Do not claim the migration is complete until an authorized human supplies attributed evidence or an approved read-only receipt establishes the relevant result.
 
-## Active Contract
+This guide defines the target configuration and exact human-only UI migration for organization Project #6, `Arzov Work`. The lifecycle and scheduling semantics remain canonical in the [work-management reference](../../.opencode/skills/work-management/references/work-management.md), and the authorization boundary remains canonical in the [GitHub operations skill](../../.opencode/skills/github-operations/SKILL.md). Reading or editing this guide authorizes no GitHub, Git, browser, API, workflow, authentication, or other external mutation.
 
-| Property | Required value |
+## Active Target Contract
+
+| Property | Required target value |
 |---|---|
 | Owner | Organization `Arzov` |
-| Project | `Arzov Work`, Project #6, open and private |
+| GitHub Project | `Arzov Work`, Project #6, open and private |
 | Role | Non-canonical planning/portfolio index; Issues remain canonical |
 | Item source | Issues from `Arzov/arz-workspace` only; no draft items or items from other repositories |
 | Native `Status` | Intended UI order: `Todo`, `Ready`, `In Progress`, `Blocked`, `Review`, `Done`, `Cancelled` |
-| `Project` | Single select: `ARZ`, `STG` |
-| `Department` | Single select: `ORG`, `TCH`, `GRW` |
-| `Priority` | Single select: `P0`, `P1`, `P2`, `P3` |
+| `Scope` | Single select with exactly `CMP`, `ARZ`, `STG` |
+| `Department` | Single select with exactly `ORG`, `TCH`, `GRW` |
+| `Priority` | Single select with exactly `P0`, `P1`, `P2`, `P3` |
 | `Target Date` | Exactly one field of type DATE |
 | View | Exactly one table view named `Portfolio` |
-| Visible columns | Exactly `Title`, `Assignees`, `Status`, `Project`, `Department`, `Priority`, `Target Date` |
+| Visible columns | Exactly `Title`, `Assignees`, `Status`, `Scope`, `Department`, `Priority`, `Target Date` |
 | Saved view settings | No required grouping, sort, or filter |
 
-`Project` and `Department` remain available for optional on-demand grouping or filtering. `assignee:@me` may be used as an optional temporary filter. The operator must reset or discard such changes so they do not create another saved view or alter the baseline `Portfolio` view. The former `By Project`, `By Department`, and `My Work` saved-view proposal is superseded and is not an active contract requirement.
+`CMP`, `ARZ`, and `STG` are scopes; `ORG`, `TCH`, and `GRW` are departments. `Scope` and `Department` may be used for optional on-demand grouping or filtering, and `assignee:@me` may be a temporary filter. Reset or discard temporary changes without creating another saved view or changing the baseline `Portfolio` view.
 
-Central Issues own bodies, lifecycle state, assignment and ownership, hierarchy, dependencies, acceptance criteria, approvals, blockers, scheduling decisions, evidence, and closure history. The Project must not duplicate those records. If Project metadata conflicts with an Issue, the Issue wins. No workflow may automatically change lifecycle, Target Date, or closure state.
+Central Issues own bodies, lifecycle state, assignment and ownership, hierarchy, dependencies, acceptance criteria, approvals, blockers, scheduling decisions, evidence, and closure history. The GitHub Project must not duplicate those records. If Project metadata conflicts with an Issue, the Issue wins. No workflow may automatically change lifecycle, Target Date, or closure state.
 
-## Evidence Boundaries as of 2026-07-19
+## Evidence Boundary
 
-### Machine-visible evidence supplied to this work package
+The following facts are **not established by this local task** and remain pending external evidence: the identity-field rename, exact Scope options, exact Status UI order, Target Date subtype, sole-view count, table layout and column order, baseline grouping/sort/filter state, and workflow configuration. GitHub CLI cannot safely rename the existing custom identity field or inspect the view/workflow details needed for complete proof. Do not fill those gaps with generic API/GraphQL, browser automation, GitHub MCP, or another workaround.
 
-- Read-only receipts identified organization `Arzov`, title `Arzov Work`, Project #6, private, open, with 0 items.
-- Receipts identified native `Title`, `Assignees`, and `Status`, plus `Project`, `Department`, `Priority`, and `Target Date`; the expected single-select option names were present.
-- `gh project field-list` returned Status options in this sequence: `Todo`, `In Progress`, `Done`, `Ready`, `Blocked`, `Review`, `Cancelled`.
+### Historical pre-migration evidence — 2026-07-19, non-active
 
-That observed sequence differs from the intended UI order. The CLI output does not necessarily establish UI display order, and this work package does **not** claim that the discrepancy was externally corrected.
+Read-only receipts supplied before this target migration identified `Arzov Work` Project #6 as open and private with 0 items. They showed the former single-select identity field named `Project` with `ARZ` and `STG`, plus `Department`, `Priority`, and `Target Date`. They also returned Status options in the sequence `Todo`, `In Progress`, `Done`, `Ready`, `Blocked`, `Review`, `Cancelled`. These are dated pre-migration observations only: they do not satisfy the active target contract, prove UI order or DATE subtype, or show that any correction occurred.
 
-### User-supplied/manual-only evidence
+## Exact Human-Only GitHub UI Migration
 
-The user reports that manual Status and view configuration was completed. This is attributed human evidence; no agent performed or independently observed the UI actions in this work package. It does not convert the manual changes into machine-visible proof or authorize a later mutation.
+Every step below is an external operation for an authorized human. Agents must not perform it. Stop on every mismatch; do not create duplicates, silently repair unexpected state, delete or repurpose another field/view, or continue on assumptions.
 
-### Not established by the approved CLI
+### 1. Open and confirm `Arzov Work`
 
-- GitHub CLI cannot inspect Project views, so it cannot prove the `Portfolio` name, table layout, seven visible columns, saved grouping/sort/filter state, or exactly-one-view count.
-- `gh project field-list` emits generic `ProjectV2Field` for `Target Date`; that output does not itself prove the exact DATE subtype.
-- The approved CLI cannot inspect Project workflows/automations.
-- Status option names are machine-visible, but the CLI sequence is not proof of the exact UI display order.
+1. In the GitHub organization UI, open `Arzov` → **Projects** → `Arzov Work` and confirm the URL identifies Project #6.
+2. Confirm the Project is open, organization-owned by `Arzov`, and **Private**.
+3. Stop if owner, number, title, open state, or visibility differs. Do not copy, replace, delete, close, or repurpose another Project.
 
-These manual-only facts remain part of the final human evidence checklist below. Do not fill a CLI gap with `gh api`, GraphQL, browser automation, GitHub MCP, or another workaround.
+### 2. Rename the existing identity field; do not create a duplicate
 
-## Reproducible Manual GitHub UI Setup
+1. In Project **Settings** → fields, locate the existing single-select field named exactly `Project`.
+2. Before changing it, verify there is exactly one such field, its type is single select, and it contains `ARZ` and `STG`. Stop if it is absent, duplicated, has another type, or has unexpected options; do not create a new identity field as a workaround.
+3. Rename that existing field from `Project` to exactly `Scope`. **Do not create a second field.**
+4. Add the `CMP` option to that renamed field. Retain `ARZ` and `STG`; do not rename or replace them.
+5. Reopen the field and verify its name is exactly `Scope`, its type is single select, and its options are exactly `CMP`, `ARZ`, `STG`, with no missing, duplicate, or extra option. Stop and record the mismatch if the exact result is not present.
 
-Every UI change is an external mutation. A human operator must have exact authority for the Project configuration being changed. Agents may document or review supplied evidence but must not perform these steps.
+### 3. Verify the other fields
 
-### 1. Verify the Project and private visibility
+1. Verify native `Status` has exactly this intended UI order: `Todo`, `Ready`, `In Progress`, `Blocked`, `Review`, `Done`, `Cancelled`. Do not create a second Status field.
+2. Verify `Department` is single select with exactly `ORG`, `TCH`, `GRW`, and `Priority` is single select with exactly `P0`, `P1`, `P2`, `P3`.
+3. Verify exactly one field is named `Target Date` and the UI identifies its type as **Date**. A generic CLI field type or matching name alone is insufficient.
+4. Stop on any missing, duplicated, extra, mistyped, or misconfigured field/option. Any corrective mutation beyond the approved migration needs separate exact human authorization.
 
-1. In the GitHub organization UI, open `Arzov` → **Projects** → `Arzov Work` and verify the URL identifies Project #6.
-2. Verify the Project is open and owned by the `Arzov` organization.
-3. Open Project **Settings** and verify visibility is **Private**. Stop if the owner, number, title, open state, or visibility differs; do not repurpose, copy, delete, or replace another Project.
+### 4. Update and retain the sole `Portfolio` view
 
-### 2. Configure native Status labels and intended order
+1. Return to the Project and confirm exactly one saved view/tab exists and is named `Portfolio`. Stop if another saved view exists; do not delete, rename, merge, or repurpose it without separate exact human authorization.
+2. Open `Portfolio`, select **Table** layout, and use the **Fields** menu to show only `Title`, `Assignees`, `Status`, `Scope`, `Department`, `Priority`, and `Target Date`.
+3. Drag the visible columns into exactly that order. Hide every other field.
+4. Clear saved grouping, sorting, and filtering. Confirm there is still exactly one saved view/tab named `Portfolio`; do not create another view.
+5. Optional Scope/Department grouping or filtering and `assignee:@me` filtering are temporary only. Discard or reset them, reopen `Portfolio`, and verify the exact baseline and sole-view count remain unchanged.
 
-1. In Project **Settings**, open the native `Status` field; do not create a second Status field.
-2. Use **Add option** for any missing label and the option menu to rename an incorrect label. Remove an extra option only as an explicitly authorized corrective UI mutation; do not delete or merge options implicitly.
-3. Drag the option handles into exactly this UI order: `Todo`, `Ready`, `In Progress`, `Blocked`, `Review`, `Done`, `Cancelled`, then save the field settings if GitHub presents a save control.
-4. Preserve the lifecycle meanings: Todo is captured with planning incomplete; Ready is reserved for work whose planning gate passed; Done and Cancelled are terminal and remain human-gated.
-5. Reopen the Status field and record the displayed labels and order as manual evidence. Do not describe the previously observed CLI sequence as proof of this UI order.
-
-### 3. Verify fields and the Target Date subtype
-
-1. In Project **Settings** → fields, verify `Project` is single select with exactly `ARZ`, `STG`; `Department` is single select with exactly `ORG`, `TCH`, `GRW`; and `Priority` is single select with exactly `P0`, `P1`, `P2`, `P3`.
-2. Verify there is exactly one field named `Target Date` and that the UI identifies its type as **Date**. A field name or generic CLI field type is insufficient evidence.
-3. Do not add duplicate fields or options. `Target Date` means the intended date by which acceptance should be verified and the Issue closed; it is not a start date, SLA, deployment date, lifecycle trigger, or closure authority.
-
-### 4. Configure the single Portfolio view
-
-1. Return to the Project, open the default view tab's menu, choose **Rename**, and enter exactly `Portfolio`.
-2. Open the view menu, choose **Layout**, and select **Table**.
-3. Open the **Fields** menu and show only `Title`, `Assignees`, `Status`, `Project`, `Department`, `Priority`, and `Target Date`. Hide every other field, then drag visible column headers into that exact order.
-4. Clear grouping, sorting, and filtering so none is a required saved baseline setting.
-5. Confirm the Project has exactly one saved view/tab, `Portfolio`. Do not create another saved view. If an unexpected extra saved view exists, stop and obtain exact human authorization for any corrective UI mutation rather than deleting or repurposing it implicitly.
-
-### 5. Use optional temporary organization without saving another view
-
-When a human needs a temporary perspective, use the existing `Portfolio` view only:
-
-1. Optionally group or filter by `Project` or `Department`, or apply `assignee:@me` as a temporary filter.
-2. Do not duplicate the view, save a new view, or rename the baseline.
-3. When finished, use GitHub's **Discard changes** or equivalent reset control. Reopen `Portfolio` and verify it remains an ungrouped, unsorted, unfiltered table with the exact seven columns and that no new saved view/tab exists.
-
-### 6. Inspect and disable unsafe workflows/automations
+### 5. Inspect workflows and canonical boundaries
 
 1. Open Project **Settings** → **Workflows** and inspect every enabled built-in or custom workflow.
-2. Disable any workflow that automatically adds items, changes Status, archives items, reacts to Issue/PR close or reopen, or otherwise changes lifecycle-like Project metadata without the required human gate.
-3. Verify no workflow changes `Target Date` or treats a date as a state, escalation, or closure trigger.
-4. Record the workflow names and enabled/disabled states as manual evidence. The approved CLI cannot supply this proof.
+2. Verify no workflow automatically adds items, changes Status or Scope, archives items, reacts to Issue/PR close or reopen, changes Target Date, or treats a date as a state, escalation, or closure trigger.
+3. Record every workflow name and enabled/disabled state. Stop and obtain separate exact authorization before disabling or otherwise changing any unexpected workflow.
+4. Verify every current item, if any, is an Issue from `Arzov/arz-workspace`; no draft or other-repository item is permitted. Do not copy Issue bodies, acceptance, lifecycle history, approvals, or evidence into fields.
 
 Project workflows must not automatically approve, transition, close, reopen, retarget, publish, deploy, or override the canonical Issue. Human lifecycle, Target Date, cancellation, terminal, and reopen gates remain unchanged.
 
-### 7. Verify item-source and canonical-record boundaries
+## Required Attributed Evidence
 
-The supplied machine receipt showed 0 items. Whenever items are later added under separate authorization, verify each is an Issue from `Arzov/arz-workspace`. Do not add drafts or content from another repository, and do not copy Issue bodies, acceptance criteria, lifecycle history, approvals, or evidence into Project fields.
+The authorized human records secret-free evidence with the Project URL, inspection date, reviewer identity, and redacted screenshots or written observations. Attribute each fact as human-observed, machine-visible, or unresolved; never present this local edit or dated pre-migration receipts as proof of completion.
 
-## Final Human Evidence Checklist
+- [ ] Confirmed organization `Arzov`, `Arzov Work`, Project #6, open and private.
+- [ ] Confirmed the existing single-select field was renamed from `Project` to exactly `Scope`; no duplicate identity field was created.
+- [ ] Confirmed Scope options are exactly `CMP`, `ARZ`, `STG`.
+- [ ] Confirmed Status UI order is exactly Todo, Ready, In Progress, Blocked, Review, Done, Cancelled.
+- [ ] Confirmed Department and Priority options match the active target contract.
+- [ ] Confirmed exactly one `Target Date` field and UI type Date.
+- [ ] Confirmed exactly one saved table view named `Portfolio`.
+- [ ] Confirmed visible columns are exactly Title, Assignees, Status, Scope, Department, Priority, Target Date, in that order.
+- [ ] Confirmed no required saved grouping, sort, or filter and no extra saved view.
+- [ ] Confirmed every workflow was inspected and recorded; no unsafe automatic lifecycle/scope/date behavior remains enabled.
+- [ ] Confirmed every current item, if any, comes only from `Arzov/arz-workspace`.
+- [ ] Recorded any mismatch or unresolved fact and stopped rather than claiming completion.
+- [ ] Recorded that this local documentation task performed no external step.
 
-- [ ] UI shows organization `Arzov`, `Arzov Work`, Project #6, open, private.
-- [ ] Native Status labels appear in intended UI order: Todo, Ready, In Progress, Blocked, Review, Done, Cancelled.
-- [ ] The observed CLI sequence mismatch is retained in the evidence record and is not presented as corrected by this work package.
-- [ ] `Project`, `Department`, and `Priority` have exactly the approved options.
-- [ ] UI proves exactly one `Target Date` field and identifies its type as Date.
-- [ ] Exactly one saved view/tab exists and is named `Portfolio`.
-- [ ] `Portfolio` uses table layout.
-- [ ] Visible columns are exactly Title, Assignees, Status, Project, Department, Priority, Target Date.
-- [ ] The baseline has no required saved grouping, sort, or filter.
-- [ ] Any temporary grouping/filter was discarded or reset and created no saved view.
-- [ ] Every workflow was inspected; unsafe automatic item/status/date/lifecycle behavior is disabled.
-- [ ] Every current item, if any, comes only from `Arzov/arz-workspace`; supplied machine evidence recorded 0 items at inspection time.
-- [ ] Evidence labels each fact as machine-visible, user-supplied/manual-only, or unresolved.
-- [ ] No automatic lifecycle, date, closure, publication, deployment, or other external action is claimed or authorized.
-
-Store only secret-free evidence approved by the human operator, such as the Project URL, inspection date, reviewer identity, and redacted screenshots or written observations. Do not include tokens, unrelated private item content, or account details.
+Do not include tokens, unrelated private item content, account details, or other secrets in the evidence.
 
 ## Historical Evidence — Original 2026-07-18 Non-Executed Creation Preview
 

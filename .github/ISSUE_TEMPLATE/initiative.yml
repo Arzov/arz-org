@@ -19,11 +19,11 @@ body:
     validations:
       required: true
   - type: input
-    id: project_code
+    id: scope_code
     attributes:
-      label: Project code
-      description: Registered three-character lowercase project code.
-      placeholder: arz
+      label: Scope code
+      description: Use cmp for CMP company scope; use arz or stg for ARZ and STG ordinary project scopes. ORG, TCH, and GRW are department codes, not scopes.
+      placeholder: cmp
     validations:
       required: true
   - type: dropdown

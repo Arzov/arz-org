@@ -1,3 +1,5 @@
+> **Canonical historical record — relocated 2026-07-19.** Canonical history location: `.opencode/specs/history/arz-global-work-project/tasks.md`. Prior path: `projects/arzov/specs/arz-global-work-project/tasks.md`. Historical identifiers and body below are preserved unchanged.
+
 # Tasks — Global Work Project
 
 Status: done · Executor: Technology · Fan-in owner: CTO · Amended: 2026-07-19

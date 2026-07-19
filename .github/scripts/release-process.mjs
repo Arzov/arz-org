@@ -28,6 +28,11 @@ export function validateContract(contract) {
   requireValue(contract?.schemaVersion === 1, 'Unsupported GitFlow contract version.', 'INVALID_CONTRACT');
   requireValue(contract.centralIssueRepository === 'Arzov/arz-workspace', 'Central Issue repository must be Arzov/arz-workspace.', 'INVALID_CONTRACT');
   requireValue(JSON.stringify(contract.permanentBranches) === JSON.stringify(['main', 'dev']), 'Permanent branches must be exactly main and dev.', 'INVALID_CONTRACT');
+  requireValue(contract.scopeCodePattern === '^[a-z][a-z0-9]{2}$', 'Scope-code pattern does not match the frozen contract.', 'INVALID_CONTRACT');
+  requireValue(JSON.stringify(contract.scopeCodes) === JSON.stringify(['cmp', 'arz', 'stg']), 'Registered scopes must be exactly cmp, arz, and stg.', 'INVALID_CONTRACT');
+  requireValue(contract.issuePolicy?.scopeLabelPrefix === 'scope:' && !('projectLabelPrefix' in contract.issuePolicy), 'Issue identity must use the scope label prefix.', 'INVALID_CONTRACT');
+  requireValue(contract.visibleId === '{SCOPE_CODE_UPPER}-{central-issue-number}' && contract.branchIssueToken === '{scope-code-lower}-{central-issue-number}', 'Scope ID derivation does not match the frozen contract.', 'INVALID_CONTRACT');
+  requireValue(JSON.stringify(contract.tagEnvironmentMap.map(({ environment }) => environment)) === JSON.stringify(['DEV', 'PRD', 'PRD']), 'Tag environments must map only to DEV and PRD.', 'INVALID_CONTRACT');
   const expectedMatrix = {
     feat: ['dev'],
     fix: ['dev'],
@@ -65,17 +70,18 @@ export function parseBranch(branch, contract) {
   for (const [prefix, definition] of Object.entries(contract.branchTypes)) {
     const match = new RegExp(definition.pattern).exec(branch);
     if (!match) continue;
-    const [, projectCode, issueText, firstExtra, secondExtra, thirdExtra] = match;
+    const [, scopeCode, issueText, firstExtra, secondExtra, thirdExtra] = match;
+    requireValue(contract.scopeCodes.includes(scopeCode), `Scope code '${scopeCode}' is not registered.`, 'INVALID_SCOPE_CODE');
     const issueNumber = Number(issueText);
     const parsed = {
       branch,
       prefix,
       kind: definition.kind,
       target: definition.target,
-      projectCode,
+      scopeCode,
       issueNumber,
-      issueToken: `${projectCode}-${issueNumber}`,
-      visibleId: `${projectCode.toUpperCase()}-${issueNumber}`,
+      issueToken: `${scopeCode}-${issueNumber}`,
+      visibleId: `${scopeCode.toUpperCase()}-${issueNumber}`,
     };
     if (definition.kind === 'work') parsed.shortname = firstExtra;
     if (definition.kind === 'versioned') {
@@ -168,11 +174,11 @@ export function validateCleanupEvent(event, repository, contract) {
 export function validateStartInput(operation, input, contract) {
   const start = contract.startOperations[operation];
   requireValue(start, `Unsupported start operation '${operation}'.`, 'INVALID_OPERATION');
-  requireValue(new RegExp(contract.projectCodePattern).test(input.projectCode ?? ''), 'Project code must be a three-character lowercase token.', 'INVALID_PROJECT_CODE');
+  requireValue(new RegExp(contract.scopeCodePattern).test(input.scopeCode ?? '') && contract.scopeCodes.includes(input.scopeCode), 'Scope code must be one of cmp, arz, or stg.', 'INVALID_SCOPE_CODE');
   requireValue(Number.isSafeInteger(input.issueNumber) && input.issueNumber > 0, 'Central Issue number must be a positive integer.', 'INVALID_ISSUE_NUMBER');
   validateVersion(input.version, contract);
   requireValue(new RegExp(contract.shortnamePattern).test(input.shortname ?? ''), 'Shortname must be lowercase kebab-case.', 'INVALID_SHORTNAME');
-  const branch = `${start.prefix}/${input.projectCode}-${input.issueNumber}-v${input.version}-${input.shortname}`;
+  const branch = `${start.prefix}/${input.scopeCode}-${input.issueNumber}-v${input.version}-${input.shortname}`;
   const parsed = parseBranch(branch, contract);
   requireValue(parsed.prefix === start.prefix, 'Start operation generated the wrong branch type.', 'INVALID_OPERATION');
   return { ...parsed, source: start.source };
@@ -182,7 +188,7 @@ export function buildBackportBranch(sourceBranch, sourceSha, contract) {
   const parsed = parseBranch(sourceBranch, contract);
   requireValue(parsed.prefix === 'rel' || parsed.prefix === 'hfx', 'Reconciliation source must be a release or hotfix branch.', 'INVALID_RECONCILIATION_SOURCE');
   requireValue(new RegExp(contract.sourceShaPattern).test(sourceSha ?? ''), 'Reconciliation requires a full lowercase source SHA.', 'INVALID_SOURCE_SHA');
-  return `backport/${parsed.projectCode}-${parsed.issueNumber}-v${parsed.version}-${parsed.shortname}-${sourceSha.slice(0, 7)}`;
+  return `backport/${parsed.scopeCode}-${parsed.issueNumber}-v${parsed.version}-${parsed.shortname}-${sourceSha.slice(0, 7)}`;
 }
 
 export function redactSecrets(value, secrets = []) {
@@ -235,7 +241,7 @@ function labelNames(issue) {
   return (issue?.labels ?? []).map((label) => typeof label === 'string' ? label : label?.name).filter(Boolean);
 }
 
-export async function validateCentralIssue(client, issueNumber, projectCode, contract, { allowClosed = false } = {}) {
+export async function validateCentralIssue(client, issueNumber, scopeCode, contract, { allowClosed = false } = {}) {
   requireValue(Number.isSafeInteger(issueNumber) && issueNumber > 0, 'Central Issue number is invalid.', 'INVALID_ISSUE_NUMBER');
   const base = `/repos/${contract.centralIssueRepository}/issues`;
   const childResponse = await client.request('GET', `${base}/${issueNumber}`);
@@ -244,7 +250,7 @@ export async function validateCentralIssue(client, issueNumber, projectCode, con
   if (contract.issuePolicy.requireOpenChild && !allowClosed) requireValue(child.state === 'open', `Central child #${issueNumber} must be open.`, 'CLOSED_CENTRAL_ISSUE');
   const childLabels = labelNames(child);
   requireValue(childLabels.includes(contract.issuePolicy.childLabel), `Central Issue #${issueNumber} is not labeled as a direct child.`, 'INVALID_HIERARCHY');
-  requireValue(childLabels.includes(`${contract.issuePolicy.projectLabelPrefix}${projectCode}`), `Central Issue #${issueNumber} does not match project '${projectCode}'.`, 'PROJECT_MISMATCH');
+  requireValue(childLabels.includes(`${contract.issuePolicy.scopeLabelPrefix}${scopeCode}`), `Central Issue #${issueNumber} does not match scope '${scopeCode}'.`, 'SCOPE_MISMATCH');
   const typeLabels = childLabels.filter((label) => contract.issuePolicy.executableTypeLabels.includes(label));
   requireValue(typeLabels.length === 1, `Central Issue #${issueNumber} must have exactly one executable type.`, 'INVALID_ISSUE_TYPE');
 
@@ -286,7 +292,7 @@ async function createRefRaceSafe(client, repository, branch, sha) {
 export async function startRef({ operation, input, repository, issueClient, repoClient, contract }) {
   parseRepository(repository);
   const parsed = validateStartInput(operation, input, contract);
-  await validateCentralIssue(issueClient, parsed.issueNumber, parsed.projectCode, contract);
+  await validateCentralIssue(issueClient, parsed.issueNumber, parsed.scopeCode, contract);
   const source = await readRef(repoClient, repository, parsed.source);
   requireValue(source.status === 200 && source.data?.object?.sha, `Start source '${parsed.source}' does not exist.`, 'MISSING_SOURCE_REF');
   const result = await createRefRaceSafe(repoClient, repository, parsed.branch, source.data.object.sha);
@@ -295,7 +301,7 @@ export async function startRef({ operation, input, repository, issueClient, repo
 
 export async function cleanupMergedBranch({ event, repository, issueClient, repoClient, contract }) {
   const { pullRequest, parsed } = validateCleanupEvent(event, repository, contract);
-  await validateCentralIssue(issueClient, parsed.issueNumber, parsed.projectCode, contract, { allowClosed: true });
+  await validateCentralIssue(issueClient, parsed.issueNumber, parsed.scopeCode, contract, { allowClosed: true });
   const branchPath = encodeURIComponent(parsed.branch);
   const branchResponse = await repoClient.request('GET', `/repos/${repository}/branches/${branchPath}`, { allowStatuses: [404] });
   if (branchResponse.status === 404) return { branch: parsed.branch, deleted: false, reason: 'missing' };
@@ -335,7 +341,7 @@ export async function reconcileMainToDev({ sourceSha, repository, issueClient, r
   const sourcePullRequest = await findReconciliationSource(repoClient, repository, sourceSha, contract);
   const parsed = validateSourceTarget(sourcePullRequest.head.ref, 'main', contract);
   validatePrBody(sourcePullRequest.body ?? '', sourcePullRequest.labels ?? [], parsed.issueNumber, contract);
-  await validateCentralIssue(issueClient, parsed.issueNumber, parsed.projectCode, contract, { allowClosed: true });
+  await validateCentralIssue(issueClient, parsed.issueNumber, parsed.scopeCode, contract, { allowClosed: true });
   const branch = buildBackportBranch(parsed.branch, sourceSha, contract);
   const initialPulls = await listBackportPullRequests(repoClient, repository, repo.owner, branch);
   if (initialPulls.length === 1) return { branch, pullRequestNumber: initialPulls[0].number, createdRef: false, createdPullRequest: false };
@@ -388,7 +394,7 @@ export async function runCommand({ args, env = process.env, fetchImpl = globalTh
     const event = JSON.parse(await readFile(options.event, 'utf8'));
     if (command === 'validate-pr') {
       const validated = validatePullRequestEvent(event, repository, contract);
-      await validateCentralIssue(issueClient, validated.parsed.issueNumber, validated.parsed.projectCode, contract);
+      await validateCentralIssue(issueClient, validated.parsed.issueNumber, validated.parsed.scopeCode, contract);
       result = { valid: true, branch: validated.parsed.branch, visibleId: validated.parsed.visibleId };
     } else {
       result = await cleanupMergedBranch({ event, repository, issueClient, repoClient, contract });
@@ -396,7 +402,7 @@ export async function runCommand({ args, env = process.env, fetchImpl = globalTh
   } else if (command === 'start-release' || command === 'start-hotfix') {
     result = await startRef({
       operation: command,
-      input: { projectCode: options.project, issueNumber: Number(options.issue), version: options.version, shortname: options.shortname },
+      input: { scopeCode: options.scope, issueNumber: Number(options.issue), version: options.version, shortname: options.shortname },
       repository,
       issueClient,
       repoClient,

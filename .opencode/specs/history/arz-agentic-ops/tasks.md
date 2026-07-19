@@ -1,3 +1,5 @@
+> **Canonical historical record — relocated 2026-07-19.** Canonical history location: `.opencode/specs/history/arz-agentic-ops/tasks.md`. Prior path: `projects/arzov/specs/arz-agentic-ops/tasks.md`. Historical identifiers and body below are preserved unchanged.
+
 # Tasks — Agentic Operations (`agent-layer-only-loc-dev-prd`)
 
 Status: done · Executor: CTO-coordinated Developer · Base validation: V3 · Environment correction: V1

@@ -19,6 +19,7 @@ const approvedMutations = [
   "gh issue close '42' --repo Arzov/arz-workspace --reason completed --comment 'Human acceptance recorded.'",
   "gh issue close '42' --repo Arzov/arz-workspace --reason 'not planned' --comment 'Cancelled with approved rationale.'",
   "gh issue reopen '42' --repo Arzov/arz-workspace --comment 'Reassessment approved.'",
+  "gh project field-create '7' --owner Arzov --name Scope --data-type SINGLE_SELECT --single-select-options CMP,ARZ,STG --format json",
   "gh project field-create '7' --owner Arzov --name 'Target Date' --data-type DATE --format json",
   "gh project item-edit --id 'PVTI_item' --project-id 'PVT_project' --field-id 'PVTF_date' --date '2026-08-15' --format json",
 ];
@@ -33,6 +34,9 @@ const forbiddenNearMisses = [
   "gh issue close '42' --repo Arzov/other --reason completed --comment 'Accepted.'",
   "gh issue reopen '42' --repo Arzov/arz-workspace",
   "gh issue delete '42' --repo Arzov/arz-workspace",
+  "gh project field-create '7' --owner Arzov --name Project --data-type SINGLE_SELECT --single-select-options ARZ,STG --format json",
+  "gh project field-create '7' --owner Arzov --name Scope --data-type SINGLE_SELECT --single-select-options ARZ,STG --format json",
+  "gh project field-create '7' --owner Arzov --name Scope --data-type SINGLE_SELECT --single-select-options CMP,ARZ,STG,ORG --format json",
   "gh project field-create '7' --owner Arzov --name 'Due Date' --data-type DATE --format json",
   "gh project field-create '7' --owner Arzov --name 'Target Date' --data-type TEXT --format json",
   "gh project item-edit --id 'PVTI_item' --project-id 'PVT_project' --field-id 'PVTF_date' --clear --format json",

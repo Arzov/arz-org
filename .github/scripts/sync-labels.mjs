@@ -67,7 +67,7 @@ const EXPECTED_PLANNING = {
   readyGate: {
     required: [
       'accountableOwner',
-      'project',
+      'scope',
       'department',
       'acceptanceOrOutcome',
       'dependencies',
@@ -80,7 +80,7 @@ const EXPECTED_PLANNING = {
   branchDecision: {
     required: true,
     branchOnlyForVersionedArtifact: true,
-    noBranchStorage: ['issue', 'shared-sheet', 'shared-drive'],
+    noBranchStorage: ['issue'],
     routineGrowthNoBranch: true,
   },
   targetDate: {
@@ -94,6 +94,18 @@ const EXPECTED_PLANNING = {
     issueTimelineRecordRequired: true,
     automaticTransition: false,
   },
+};
+const EXPECTED_PORTFOLIO = {
+  title: 'Arzov Work',
+  canonicalRecord: 'issue',
+  metadataOnly: true,
+  identityField: { name: 'Scope', type: 'SINGLE_SELECT', options: ['CMP', 'ARZ', 'STG'] },
+  soleView: {
+    name: 'Portfolio',
+    layout: 'table',
+    visibleColumns: ['Title', 'Assignees', 'Status', 'Scope', 'Department', 'Priority', 'Target Date'],
+  },
+  externalMigration: { status: 'pending-human-evidence', cliRenameSupported: false },
 };
 const EXPECTED_CLOSURE = {
   automaticClosure: false,
@@ -146,13 +158,22 @@ export function validateTaxonomy(taxonomy) {
   const declaredTypes = taxonomy.labels.map((label) => label.name).filter((name) => name.startsWith('type:')).sort();
   requireValue(JSON.stringify(typeLabels) === JSON.stringify(declaredTypes), 'Work types and type labels must match exactly.');
   requireValue(taxonomy.hierarchy?.maximumChildDepth === 1 && taxonomy.hierarchy?.githubProjectRequired === false, 'Taxonomy hierarchy must be one level and Project-free.');
-  requireValue(taxonomy.projectCodes?.visibleIdDerivation === "uppercase(project-code) + '-' + central-issue-number", 'Visible-ID derivation is not canonical.');
+  requireExact(taxonomy.scopeCodes, {
+    pattern: '^[a-z][a-z0-9]{2}$',
+    registered: { cmp: 'Company-wide work', arz: 'Arzov', stg: 'Streeling' },
+    visibleIdDerivation: "uppercase(scope-code) + '-' + central-issue-number",
+    branchTokenDerivation: "lowercase(scope-code) + '-' + central-issue-number",
+  }, 'Scope registry and ID derivation must match exactly.');
+  const scopeLabels = taxonomy.labels.map((label) => label.name).filter((name) => name.startsWith('scope:'));
+  requireExact(scopeLabels, ['scope:cmp', 'scope:arz', 'scope:stg'], 'Scope labels must match the registered scopes exactly.');
+  requireValue(!taxonomy.labels.some((label) => label.name.startsWith('project:')), 'Legacy project identity labels are forbidden.');
   requireExact(taxonomy.states, EXPECTED_STATES, 'Lifecycle states, order, and terminal markers must match exactly.');
   const declaredStates = taxonomy.labels.map((label) => label.name).filter((name) => name.startsWith('state:')).sort();
   const stateNames = EXPECTED_STATES.map((state) => state.name).sort();
   requireExact(declaredStates, stateNames, 'Lifecycle states and state labels must match exactly.');
   requireExact(taxonomy.lifecycle, EXPECTED_LIFECYCLE, 'Lifecycle transitions, terminals, and reopen contract must match exactly.');
   requireExact(taxonomy.planning, EXPECTED_PLANNING, 'Planning gate and Target Date contract must match exactly.');
+  requireExact(taxonomy.portfolio, EXPECTED_PORTFOLIO, 'Portfolio Scope contract must match exactly.');
   requireExact(taxonomy.closure, EXPECTED_CLOSURE, 'Human closure and cancellation contract must match exactly.');
   return taxonomy;
 }
@@ -170,6 +191,7 @@ export function planLabelSync(canonicalLabels, existingLabels) {
   const existingByName = new Map();
   for (const raw of existingLabels) {
     const label = normalizedLabel(raw);
+    requireValue(!label.name.toLowerCase().startsWith('project:'), `Existing label '${label.name}' uses legacy project identity.`, 'INVALID_LABEL_INPUT');
     const key = label.name.toLowerCase();
     requireValue(!existingByName.has(key), `GitHub returned duplicate label '${label.name}'.`, 'INVALID_LABEL_INPUT');
     existingByName.set(key, label);

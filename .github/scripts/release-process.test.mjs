@@ -34,11 +34,11 @@ import {
 const contract = await loadContract();
 const fullSha = '0123456789abcdef0123456789abcdef01234567';
 
-function childIssue({ number = 42, project = 'stg', state = 'open', labels = null, pullRequest = false } = {}) {
+function childIssue({ number = 42, scope = 'stg', state = 'open', labels = null, pullRequest = false } = {}) {
   return {
     number,
     state,
-    labels: labels ?? [{ name: 'work:child' }, { name: `project:${project}` }, { name: 'type:task' }],
+    labels: labels ?? [{ name: 'work:child' }, { name: `scope:${scope}` }, { name: 'type:task' }],
     ...(pullRequest ? { pull_request: {} } : {}),
   };
 }
@@ -102,6 +102,13 @@ test('contract declares the frozen grammar, matrix, starts, reconciliation, and 
   assert.equal(contract.reconciliation.automaticMerge, false);
   assert.deepEqual(contract.permanentBranches, ['main', 'dev']);
   assert.equal(contract.issuePolicy.maximumChildDepth, 1);
+  assert.deepEqual(contract.scopeCodes, ['cmp', 'arz', 'stg']);
+  assert.equal(contract.scopeCodePattern, '^[a-z][a-z0-9]{2}$');
+  assert.equal(contract.issuePolicy.scopeLabelPrefix, 'scope:');
+  assert.equal('projectLabelPrefix' in contract.issuePolicy, false);
+  assert.equal(contract.visibleId, '{SCOPE_CODE_UPPER}-{central-issue-number}');
+  assert.equal(contract.branchIssueToken, '{scope-code-lower}-{central-issue-number}');
+  assert.deepEqual(contract.tagEnvironmentMap.map(({ environment }) => environment), ['DEV', 'PRD', 'PRD']);
 });
 
 test('contract validation fails closed on altered frozen values', () => {
@@ -118,6 +125,9 @@ test('contract validation fails closed on altered frozen values', () => {
     [{ ...contract, startOperations: { ...contract.startOperations, 'start-release': { source: 'main' } } }, 'INVALID_CONTRACT'],
     [{ ...contract, startOperations: { ...contract.startOperations, 'start-hotfix': { source: 'dev' } } }, 'INVALID_CONTRACT'],
     [{ ...contract, reconciliation: { ...contract.reconciliation, automaticMerge: true } }, 'INVALID_CONTRACT'],
+    [{ ...contract, scopeCodes: ['arz', 'stg'] }, 'INVALID_CONTRACT'],
+    [{ ...contract, issuePolicy: { ...contract.issuePolicy, scopeLabelPrefix: 'project:' } }, 'INVALID_CONTRACT'],
+    [{ ...contract, tagEnvironmentMap: contract.tagEnvironmentMap.map((mapping, index) => index === 1 ? { ...mapping, environment: 'pre-prd' } : mapping) }, 'INVALID_CONTRACT'],
   ];
   for (const [candidate, code] of invalidCases) {
     assert.throws(() => validateContract(candidate), (error) => error.code === code);
@@ -131,9 +141,9 @@ test('repository validation accepts owner/name and rejects unsafe forms', () => 
   }
 });
 
-test('all canonical branch forms parse complete IDs, versions, shortnames, and SHA keys', () => {
+test('all canonical CMP, ARZ, and STG branch forms parse complete scope IDs, versions, shortnames, and SHA keys', () => {
   const examples = [
-    ['feat/stg-42-add-login', { prefix: 'feat', target: 'dev', shortname: 'add-login' }],
+    ['feat/cmp-42-agent-policy', { prefix: 'feat', target: 'dev', shortname: 'agent-policy' }],
     ['fix/arz-7-stop-race', { prefix: 'fix', target: 'dev', shortname: 'stop-race' }],
     ['chore/stg-8-update-docs', { prefix: 'chore', target: 'dev', shortname: 'update-docs' }],
     ['rel/stg-42-v1.2.3-mobile-release', { prefix: 'rel', target: 'main', version: '1.2.3', shortname: 'mobile-release' }],
@@ -143,9 +153,10 @@ test('all canonical branch forms parse complete IDs, versions, shortnames, and S
   for (const [branch, expected] of examples) {
     const parsed = parseBranch(branch, contract);
     assert.equal(parsed.branch, branch);
-    assert.equal(parsed.projectCode, branch.includes('/arz-') ? 'arz' : 'stg');
+    const expectedScope = branch.includes('/cmp-') ? 'cmp' : branch.includes('/arz-') ? 'arz' : 'stg';
+    assert.equal(parsed.scopeCode, expectedScope);
     assert.equal(parsed.issueNumber, branch.includes('-7-') ? 7 : branch.includes('-8-') ? 8 : 42);
-    assert.equal(parsed.visibleId, `${parsed.projectCode.toUpperCase()}-${parsed.issueNumber}`);
+    assert.equal(parsed.visibleId, `${parsed.scopeCode.toUpperCase()}-${parsed.issueNumber}`);
     assert.deepEqual(parsed, { ...parsed, ...expected });
   }
 });
@@ -162,6 +173,7 @@ test('branch parsing rejects partial prefixes, aliases, malformed IDs, versions,
     'feat/stg-42-Add-Login',
     'feat/stg-42-add_login',
     'feat/stg-42-add-login/extra',
+    'feat/abc-42-unregistered-scope',
     'rel/stg-42-v01.2.3-release',
     'rel/stg-42-v1.2-release',
     'backport/stg-42-v1.2.3-release-XYZ1234',
@@ -184,9 +196,9 @@ test('source/target matrix permits only work/backport to dev and release/hotfix 
 test('versions and tags use exact semantic and environment mappings', () => {
   assert.equal(validateVersion('0.0.0', contract), '0.0.0');
   assert.equal(validateVersion('12.34.56', contract), '12.34.56');
-  assert.equal(deriveEnvironment('v1.2.3-dev.1', contract), 'dev');
-  assert.equal(deriveEnvironment('v1.2.3-rc.2', contract), 'pre-prd');
-  assert.equal(deriveEnvironment('v1.2.3', contract), 'prd');
+  assert.equal(deriveEnvironment('v1.2.3-dev.1', contract), 'DEV');
+  assert.equal(deriveEnvironment('v1.2.3-rc.2', contract), 'PRD');
+  assert.equal(deriveEnvironment('v1.2.3', contract), 'PRD');
   for (const version of [null, '01.2.3', '1.2', 'v1.2.3']) assert.throws(() => validateVersion(version, contract), /Invalid semantic version/);
   for (const tag of [null, '1.2.3', 'v1.2.3-beta.1', 'v1.2.3-dev.0', 'v01.2.3']) assert.throws(() => deriveEnvironment(tag, contract), PolicyError);
 });
@@ -245,16 +257,17 @@ test('cleanup policy accepts only merged same-repo allowlisted branch pairs', ()
 });
 
 test('start validation creates only canonical release/hotfix names from frozen bases', () => {
-  const input = { projectCode: 'stg', issueNumber: 42, version: '1.2.3', shortname: 'summer-release' };
+  const input = { scopeCode: 'stg', issueNumber: 42, version: '1.2.3', shortname: 'summer-release' };
   assert.deepEqual(validateStartInput('start-release', input, contract), {
-    branch: 'rel/stg-42-v1.2.3-summer-release', prefix: 'rel', kind: 'versioned', target: 'main', projectCode: 'stg', issueNumber: 42,
+    branch: 'rel/stg-42-v1.2.3-summer-release', prefix: 'rel', kind: 'versioned', target: 'main', scopeCode: 'stg', issueNumber: 42,
     issueToken: 'stg-42', visibleId: 'STG-42', version: '1.2.3', shortname: 'summer-release', source: 'dev',
   });
   assert.equal(validateStartInput('start-hotfix', input, contract).source, 'main');
   const invalidInputs = [
     ['unknown', input],
-    ['start-release', { ...input, projectCode: 'STG' }],
-    ['start-release', { ...input, projectCode: undefined }],
+    ['start-release', { ...input, scopeCode: 'STG' }],
+    ['start-release', { ...input, scopeCode: 'abc' }],
+    ['start-release', { ...input, scopeCode: undefined }],
     ['start-release', { ...input, issueNumber: 0 }],
     ['start-release', { ...input, issueNumber: 1.5 }],
     ['start-release', { ...input, version: '1.2' }],
@@ -304,7 +317,7 @@ test('GitHub client fails closed on network and malformed JSON without exposing 
   await assert.rejects(() => malformedAllowed.request('GET', '/x', { allowStatuses: [404] }), (error) => error.code === 'API_FAILURE');
 });
 
-test('central Issue validation enforces open executable child, project, initiative parent, and depth one', async () => {
+test('central Issue validation enforces open executable child, matching scope, initiative parent, and depth one', async () => {
   const client = validIssueClient();
   const result = await validateCentralIssue(client, 42, 'stg', contract);
   assert.equal(result.child.number, 42);
@@ -314,12 +327,13 @@ test('central Issue validation enforces open executable child, project, initiati
   const invalidChildren = [
     [childIssue({ pullRequest: true }), 'INVALID_CENTRAL_ISSUE'],
     [childIssue({ state: 'closed' }), 'CLOSED_CENTRAL_ISSUE'],
-    [childIssue({ labels: ['project:stg', 'type:task'] }), 'INVALID_HIERARCHY'],
-    [childIssue({ labels: ['work:child', 'project:arz', 'type:task'] }), 'PROJECT_MISMATCH'],
-    [childIssue({ labels: ['work:child', 'project:stg'] }), 'INVALID_ISSUE_TYPE'],
-    [childIssue({ labels: ['work:child', 'project:stg', 'type:task', 'type:bug'] }), 'INVALID_ISSUE_TYPE'],
+    [childIssue({ labels: ['scope:stg', 'type:task'] }), 'INVALID_HIERARCHY'],
+    [childIssue({ labels: ['work:child', 'scope:arz', 'type:task'] }), 'SCOPE_MISMATCH'],
+    [childIssue({ labels: ['work:child', 'project:stg', 'type:task'] }), 'SCOPE_MISMATCH'],
+    [childIssue({ labels: ['work:child', 'scope:stg'] }), 'INVALID_ISSUE_TYPE'],
+    [childIssue({ labels: ['work:child', 'scope:stg', 'type:task', 'type:bug'] }), 'INVALID_ISSUE_TYPE'],
     [{ ...childIssue(), labels: undefined }, 'INVALID_HIERARCHY'],
-    [childIssue({ labels: [null, 'work:child', 'project:stg', 'type:task'] }), null],
+    [childIssue({ labels: [null, 'work:child', 'scope:stg', 'type:task'] }), null],
   ];
   for (const [child, code] of invalidChildren) {
     if (code) await assert.rejects(() => validateCentralIssue(validIssueClient({ child }), 42, 'stg', contract), (error) => error.code === code);
@@ -353,7 +367,7 @@ test('explicit start creates one ref from dev and never creates a PR or merge', 
   });
   const result = await startRef({
     operation: 'start-release',
-    input: { projectCode: 'stg', issueNumber: 42, version: '1.2.3', shortname: 'release' },
+    input: { scopeCode: 'stg', issueNumber: 42, version: '1.2.3', shortname: 'release' },
     repository: 'Arzov/stg-app', issueClient, repoClient, contract,
   });
   assert.deepEqual(result, { operation: 'start-release', branch: 'rel/stg-42-v1.2.3-release', source: 'dev', created: true });
@@ -362,7 +376,7 @@ test('explicit start creates one ref from dev and never creates a PR or merge', 
 });
 
 test('start is idempotent, rejects ref conflicts/missing bases, and handles a create race', async () => {
-  const input = { projectCode: 'stg', issueNumber: 42, version: '1.2.3', shortname: 'release' };
+  const input = { scopeCode: 'stg', issueNumber: 42, version: '1.2.3', shortname: 'release' };
   await assert.rejects(
     () => startRef({ operation: 'start-release', input, repository: 'Arzov/stg-app', issueClient: validIssueClient({ child: childIssue({ state: 'closed' }) }), repoClient: fakeClient(() => ({ status: 404 })), contract }),
     (error) => error.code === 'CLOSED_CENTRAL_ISSUE',
@@ -612,7 +626,7 @@ test('CLI routes cleanup, start, and reconciliation through mocked APIs without 
       throw new Error(`Unexpected start ${init.method} ${pathname}`);
     };
     const started = await runCommand({
-      args: ['start-release', '--repo', 'Arzov/stg-app', '--project', 'stg', '--issue', '42', '--version', '1.2.3', '--shortname', 'release'],
+      args: ['start-release', '--repo', 'Arzov/stg-app', '--scope', 'stg', '--issue', '42', '--version', '1.2.3', '--shortname', 'release'],
       env: { CENTRAL_ISSUE_TOKEN: 'read-token', GITHUB_TOKEN: 'repo-token' },
       fetchImpl: startFetch,
       write: () => {},
