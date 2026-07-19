@@ -27,8 +27,9 @@ An active entrypoint is named exactly `SKILL.md` and has valid YAML frontmatter 
 | `grw-social-acquisition-playbook` | Listening, research, content pillars, daily calendars, drafts, funnels, UTM and evidence outputs. |
 | `tch-quality` | TDD, clean ≥95% coverage, lint/warnings, duplication, dead code, and truthful V2/V3 evidence. |
 | `commit` | The single commit skill; use only for commit-message questions or an explicit commit request. |
+| `github-operations` | Narrow GitHub CLI inspection and exact user-authorized private-repository or central-Issue creation through the CTO. |
 
-The commit skill never grants authorization. A message request produces text only; explicit commit authorization still excludes amend, push, tag, PR, merge, release, deploy, hook bypass, unrelated staging, and every operation denied to leaf agents.
+The commit and GitHub operations skills never grant authorization. `github-operations` is non-triggering for general Git/GitHub work, denies generic API/MCP access, and keeps authenticated inspection and its two creation shapes behind CTO `ask`; all leaves remain denied.
 
 ## Agent Mapping
 
@@ -39,6 +40,8 @@ The commit skill never grants authorization. A message request produces text onl
 - `grw-social-acquisition` loads `grw-social-acquisition-playbook` and applicable approved project skills.
 
 Agents load skills on demand; an agent prompt remains thin. Project skills may specialize but cannot weaken global policy, permissions, security, TDD, or quality gates.
+
+For an explicit GitHub CLI inspection or exact repository/central-Issue creation request, the CTO additionally loads `github-operations`. The CEO and CGO route authorized operations to the CTO rather than loading an execution surface; leaves never execute it.
 
 ## Candidate Classification and Generation
 

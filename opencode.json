@@ -141,7 +141,11 @@
       "**/*.ipa": "deny",
       "**/*.xcarchive/**": "deny"
     },
-    "bash": "ask",
+    "bash": {
+      "*": "ask",
+      "gh *": "deny",
+      "gh --version": "allow"
+    },
     "task": "deny",
     "external_directory": {
       "*": "ask",

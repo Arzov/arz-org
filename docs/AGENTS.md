@@ -19,14 +19,14 @@ No Design, Finance, Legal, or Strategy leader is approved. `tch-developer` and `
 | Agent | Ownership | Edit | Bash | Delegation |
 |---|---|---|---|---|
 | `org-ceo` | Strategy, `spec.md`, cross-department fan-in | Project specs and project READMEs only | denied | only `tch-cto`, `grw-cgo` |
-| `tch-cto` | Investigation, architecture, `plan.md`/`tasks.md`, technical fan-in | allowed within envelope | ask | only `tch-developer` |
+| `tch-cto` | Investigation, architecture, `plan.md`/`tasks.md`, technical fan-in | allowed within envelope | ask; narrow `gh` allowlist, with version only allowed | only `tch-developer` |
 | `grw-cgo` | Growth strategy, experiments, metrics, Growth fan-in | allowed within envelope | denied | only `grw-social-acquisition` |
 | `tch-developer` | Bounded engineering implementation/evidence | allowed within envelope | default deny; approved local validation commands ask | denied |
 | `grw-social-acquisition` | Bounded research, calendars, drafts, funnels, UTM/evidence | allowed within envelope | denied | denied |
 
-Root policy denies direct reads/edits of `.git`, `projects/arzov/arz-credentials`, environment values, credential/service-account files, signing material, Terraform state, build/release directories, and mobile release artifacts while allowing placeholder templates.
+Root policy denies direct reads/edits of `.git`, `projects/arzov/arz-credentials`, environment values, credential/service-account files, signing material, Terraform state, build/release directories, and mobile release artifacts while allowing placeholder templates. It also denies `gh` globally except for the version check; only the CTO's later per-agent rules reopen the narrow authenticated command shapes behind `ask`.
 
-The Technology leaf's Bash policy is default-deny and allows only approved local build, test, lint, coverage, and validation command families behind an approval prompt; publication/deployment variants are denied again after broader validation patterns. Git and GitHub commands are not allowlisted. The Growth leaf has no Bash permission. Both leaves are forbidden by contract from Git/GitHub/external mutations and submodule-pointer changes. Skills and nested commands cannot broaden permissions.
+The CTO's GitHub CLI policy denies `gh` by default, allows the version check, and places only fixed read-only inspection plus private-repository and central-Issue creation shapes behind `ask`; generic `gh api` and every unlisted `gh` command remain denied. The CEO and CGO cannot run Bash and may only route an exact user-authorized operation to the CTO. The Technology leaf's Bash policy is default-deny and allows only approved local build, test, lint, coverage, and validation command families behind an approval prompt; Git and GitHub commands are not allowlisted. The Growth leaf has no Bash permission. Both leaves are forbidden by contract from Git/GitHub/external mutations and submodule-pointer changes. Skills and nested commands cannot broaden permissions.
 
 ## Dependency Graph and Parallel Work
 
@@ -53,7 +53,7 @@ Leaves preserve unrelated changes, stop on conflicts, and report exact paths, co
 
 ## SDD and Central Issues
 
-Features follow `spec.md` (CEO) → `plan.md`/`tasks.md` (CTO) → leaf packages → leader review → CEO completion. Future operational state and ownership live in central `Arzov/arz-workspace` Issues, not GitHub Projects or duplicated spec status. Agent policy does not itself create or mutate GitHub state.
+Features follow `spec.md` (CEO) → `plan.md`/`tasks.md` (CTO) → leaf packages → leader review → CEO completion. Operational state and ownership live in central `Arzov/arz-workspace` Issues, not GitHub Projects or duplicated spec status. Agent policy grants no mutation authority; one exact Issue creation is possible only after separate user authorization and the CTO's `github-operations` gates.
 
 ## Future Operations Boundary
 

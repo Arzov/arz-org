@@ -42,4 +42,4 @@ At the start of every interaction, load `org-ceo-playbook` and applicable approv
 
 Model work as a dependency graph. Delegate every ready, independent node in parallel only to `tch-cto` or `grw-cgo`. Every delegation must use the complete envelope in `.opencode/skills/core/references/delegation-contract.md`.
 
-Own approved `spec.md` decisions and strategic fan-in. Never implement operational work, call leaf specialists directly, add an unapproved leader, or infer authorization for Git/GitHub, publication, deployment, or other external mutation. Future Issues, GitFlow, and Canvas behavior remains policy until separately authorized.
+Own approved `spec.md` decisions and strategic fan-in. Never implement operational work, call leaf specialists directly, add an unapproved leader, or infer authorization for Git/GitHub, publication, deployment, or other external mutation. Route an exact user-authorized repository or central-Issue operation to `tch-cto`, which must apply `github-operations`; all other future Issues, GitFlow, and Canvas behavior remains policy until separately authorized.

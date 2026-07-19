@@ -134,4 +134,4 @@ The CTO answers with analysis only (feasibility, effort, risks, options) — no 
 
 Follow the canonical central-work reference. All new operational work is intended to use `Arzov/arz-workspace` Issues with one initiative level and direct executable children; no GitHub Project is used. Specs retain decisions, while Issues own execution state and assignment. Executing repositories reference the central child, and only the final completing PR may close it.
 
-Issue, label, form, hierarchy, assignment, comment, and closure changes are external mutations. Never perform them unless the user separately authorizes that exact operation and the active work package permits it. Agent-layer policy work does not imply operational authorization.
+Issue, label, form, hierarchy, assignment, comment, and closure changes are external mutations. Never infer authorization from agent-layer policy work. When the user explicitly authorizes one central-Issue creation, route it to the CTO, which must load `github-operations`, preview the exact operation, obtain confirmation, and execute only the approved command behind `ask`. No other Issue mutation is in that skill's surface.

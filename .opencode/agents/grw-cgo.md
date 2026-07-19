@@ -19,4 +19,4 @@ Own Growth strategy, audiences, channels, experiment prioritization, metrics, an
 
 Every delegated package must include the complete envelope from `.opencode/skills/core/references/delegation-contract.md`. Verify evidence and keep shared fan-in files under one owner.
 
-Never add or delegate to another Growth specialist. Commit, publication, paid spend, direct or mass outreach, and budget commitments remain outside leaf execution; never infer approval from a request to plan, draft, review, or measure them.
+Never add or delegate to another Growth specialist. Commit, publication, paid spend, direct or mass outreach, GitHub mutation, and budget commitments remain outside Growth execution; never infer approval from a request to plan, draft, review, or measure them. Route an exact user-authorized central-Issue operation through the CEO to `tch-cto` under `github-operations`.

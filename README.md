@@ -8,6 +8,13 @@ Root [`opencode.json`](opencode.json) is the reproducible runtime entrypoint. It
 
 Quit and restart OpenCode after changing runtime, agent, or skill files; configuration is loaded only at startup.
 
+### Operator Dependencies
+
+- OpenCode 1.18.3 or newer.
+- GitHub CLI (`gh`) 2.x for user-authorized repository and central-Issue operations. Authentication is operator-managed; agents may check status but never request or print a token.
+
+GitHub mutations are not implied by installation or authentication. Only the CTO may execute the narrow `github-operations` command surface after exact user authorization, reviewed preview, confirmation, and runtime `ask` approval.
+
 ## Initial Agent Graph
 
 There are exactly three leaders:
@@ -46,6 +53,7 @@ The approved future Canvas location is `apps/canvas/`; this agent-layer contract
 
 - [`docs/AGENTS.md`](docs/AGENTS.md) — exact graph, permissions, envelopes, and fan-in.
 - [`docs/SKILLS.md`](docs/SKILLS.md) — global/project/candidate discovery and promotion.
+- [GitHub CLI operations](docs/operations/github-cli.md) — required dependency, role permissions, and narrow authorization boundary.
 - [Central work tracking](.opencode/skills/core/references/work-tracking.md) — intended taxonomy, hierarchy, ownership, and PR linkage.
 - [Future GitFlow](.opencode/skills/tch-cto-playbook/references/gitflow-guide.md) — canonical agent policy for later Actions/ruleset work.
 - [Future local Canvas](docs/operations/canvas.md) — local-only read/security/cache contract without application code.

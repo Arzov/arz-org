@@ -87,7 +87,7 @@ Lean Tier 1. Promote to Tier 2 only when a concrete trigger appears — prematur
 ## Required Local Tools
 | Tool | Purpose | Verify |
 |---|---|---|
-| `gh` | GitHub repos, branches, PRs | `gh --version` |
+| `gh` 2.x | Authorized repository and central-Issue inspection/creation | `gh --version`; redacted `gh auth status --hostname github.com` |
 | `gcloud` | GCP projects, Cloud Storage, IAM | `gcloud --version` |
 | `terraform` | Cloud infrastructure | `terraform --version` |
 | `docker` | Local environments | `docker --version` |

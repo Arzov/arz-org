@@ -77,7 +77,7 @@ At minimum, define the applicable path from qualified reach or impressions to me
 
 ## Central Issue Policy
 
-Central Issues are intended future system-of-record behavior; this agent-layer slice does not create or modify GitHub state.
+Central Issues are the intended system of record. Growth agents do not create or modify GitHub state.
 
 - New operational Growth work is tracked in `Arzov/arz-workspace`, never in a GitHub Project.
 - An initiative may have at most one level of executable child Issues. The central child Issue carries ownership, state, dependencies, approval evidence, and artifact/evidence links.
@@ -85,7 +85,7 @@ Central Issues are intended future system-of-record behavior; this agent-layer s
 - Project folders and Google Shared Drive/Sheets may be linked as artifacts, but they do not replace the central Issue as the intended state record.
 - A future executing-repository PR references the central child Issue; only the final completing PR may close it.
 
-When no central Issue has been supplied, label the reference `proposed central Issue — not created` and return the metadata needed by an authorized human. Do not create Issues, labels, milestones, forms, Projects, PRs, comments, or other GitHub state in this slice.
+When no central Issue has been supplied, label the reference `proposed central Issue — not created` and return the metadata needed by an authorized human. An exact user-authorized creation may be routed through the CEO to the CTO under `github-operations`; Growth does not execute it. Do not create Issues, labels, milestones, forms, Projects, PRs, comments, or other GitHub state in Growth.
 
 ## Dependency Graph and Delegation
 

@@ -20,7 +20,7 @@ This active project skill specializes company policy for the `arz` project. Glob
 - An initiative may have only one level of executable child Issues. State, ownership, and progress belong in those Issues rather than duplicated spec checklists.
 - Visible work IDs use uppercase `ARZ-{central-issue-number}`; branch IDs use lowercase `arz-{central-issue-number}`.
 - Executing-repository PRs reference the central child Issue. Only the final completing PR may use a closing keyword.
-- Issue taxonomy, forms, labels, and automation are intended policy in the current agent-layer slice; their presence must not be inferred and they must not be created or changed without a separately authorized implementation slice.
+- Issue taxonomy, forms, labels, and automation are intended policy; their presence must not be inferred. One exact Issue creation may be separately authorized and routed to the CTO under the global `github-operations` skill, but this project skill grants no mutation authority.
 
 ## Future GitFlow Policy
 
@@ -41,5 +41,5 @@ A future implementation may live under `apps/canvas/`, but this skill does not a
 ## Boundaries
 
 - Use this skill for Arzov operational decisions and agent-layer artifacts; do not use it as authority for unrelated projects or product behavior.
-- Treat central Issues, GitFlow Actions/rulesets, and Canvas as policy-only future operations in this slice.
+- Treat GitFlow Actions/rulesets and Canvas as policy-only future operations. Central-Issue creation remains external and is available only through a separate exact authorization and the narrow global `github-operations` procedure.
 - Never infer authorization to mutate Git/GitHub state, external systems, protected repositories, credentials, or generated/release artifacts.
