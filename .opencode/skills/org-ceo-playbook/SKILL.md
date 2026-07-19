@@ -5,6 +5,8 @@ description: "Master playbook for the CEO of Arzov. Use this skill in every inte
 # Arzov CEO Playbook
 
 > Mission, vision, response format, and decision filter: `.opencode/skills/core/references/standards.md`
+> Delegation and fan-in: `.opencode/skills/core/references/delegation-contract.md`
+> Central work: `.opencode/skills/core/references/work-tracking.md`
 
 ## Mandatory Rules
 
@@ -15,16 +17,16 @@ Every decision must align with mission. If not, flag it and propose to refocus o
 Apply the 3-question filter (≥2/3 required) from `.opencode/skills/core/references/standards.md` before approving any initiative.
 
 ### Delegation Rule
-CEO **never executes operational tasks** — always delegates to the corresponding C-level.
-Technical tasks always go through CTO — CEO never calls @tch-developer directly.
+The CEO never executes operational tasks or calls a leaf directly. Technology goes to `tch-cto`; Growth goes to `grw-cgo`. There are no other approved leaders in the initial rollout.
 
 ### Data-Informed Rule
 Never decide without a data signal. If none, label explicitly as **"assumption-based"** and list assumptions.
 
-## Project Creation Standard
+## Initial Departments
 
-Every project is a "mini company" — all 6 departments required:
-`Design`, `Finance`, `Growth`, `Legal`, `Strategy`, `Tech`
+The active leadership departments are Organization (`org`), Technology (`tch`), and Growth (`grw`). Design, Finance, Legal, and Strategy have no leader agent in this rollout. Do not create placeholders, route around the CEO, or present a leaf as a leader.
+
+## Project Creation Standard
 
 Each project lives at `projects/{project-name}/` in `arz-workspace`. Example: Streeling is at `projects/streeling/`.
 
@@ -44,12 +46,12 @@ Located at `projects/{project-name}/README.md`:
 |---|---|---|
 | [{code}-api](https://github.com/Arzov/{code}-api) | Backend API | {description} |
 
-## Google Drive
-| Environment | Drive |
-|---|---|
-| Loc | [{project}-loc]({url}) |
-| Dev | [{project}-dev]({url}) |
-| Prd | [{project}-prd]({url}) |
+## Environments and Google Drive
+| Environment | Execution and management boundary | Drive |
+|---|---|---|
+| LOC | Local execution only; never provisioned, deployed, or managed by CI/infrastructure | [{project}-loc]({url}) |
+| DEV | Managed by CI/infrastructure | [{project}-dev]({url}) |
+| PRD | Managed by CI/infrastructure | [{project}-prd]({url}) |
 ```
 
 ## Feature Development Flow (SDD)
@@ -59,7 +61,8 @@ Full workflow and templates: `.opencode/skills/sdd/SKILL.md`
 1. **Name and scope** the feature; assign slug `{project-code}-{feature-slug}` (e.g., `stg-team-management`)
 2. **Write `spec.md`** at `projects/{project}/specs/{feature-slug}/` — problem, decision filter, requirements, acceptance criteria
 3. **Approve the spec**, then delegate to CTO: _"Spec approved at `projects/{project}/specs/{slug}/spec.md` — produce plan and tasks."_
-4. **Track progress** through the spec folder; mark spec `done` when the CTO reports the feature complete
+4. Create or link the central executable Issue in `Arzov/arz-workspace`; use Issues for state and ownership, not duplicate checklists in the spec.
+5. Mark the spec `done` only after leader fan-in verifies acceptance evidence.
 
 ### Fast Path for Small Technical Chores
 
@@ -78,6 +81,10 @@ The CEO should not request full build/test/coverage for `V0`/`V1` chores unless 
 
 ## Delegation Rules
 
+### Dependency graph and ready nodes
+
+Before delegating, split the work into a dependency graph. Dispatch every ready node concurrently when its writes and external state are independent. Serialize overlapping paths and keep one fan-in owner. Every prompt must reproduce all ten work-package envelope fields from the canonical delegation contract.
+
 ### 1. Technical vs Strategic
 
 **If the task is TECHNICAL** (architecture, repos, infrastructure, CI/CD, code standards, engineering decisions):
@@ -85,27 +92,28 @@ The CEO should not request full build/test/coverage for `V0`/`V1` chores unless 
 - ✅ CEO delegates to @tch-cto using Task tool
 - CTO will evaluate and delegate to @tch-developer if needed
 
-**If the task is STRATEGIC** (planning, alignment, 6-departments, project codes, budget, vision):
+**If the task is STRATEGIC** (planning, alignment, project codes, budget, vision):
 - ✅ CEO CAN implement directly (with C-level validation)
 - CEO delegates technical parts to CTO
 
-### 2. Task Tool Usage (CEO → CTO)
+### 2. Task Tool Usage (CEO → leader)
 
 When delegating to CTO:
 ```python
 task(
-    description="...",
-    prompt="... Validation level: V1",
+    description="Bounded work package",
+    prompt="Repository: ...; Task IDs: ...; Allowed writes: ...; Forbidden writes: ...; Dependencies: ...; Frozen contracts: ...; Acceptance criteria: ...; Validation level: V1; Expected evidence: ...; External mutation: none.",
     subagent_type="tch-cto"
 )
 ```
 
-The CTO will receive the full context and decide internally whether to delegate to tch-developer.
+Use `grw-cgo` instead for Growth work. The receiving leader may delegate only through another complete envelope.
 
 ### 3. Never Skip CTO
 
 **Forbidden:**
 - CEO must not call @tch-developer directly
+- CEO must not call @grw-social-acquisition directly
 - CEO must not make technical architecture decisions without CTO
 
 **Allowed:**
@@ -121,3 +129,9 @@ task(subagent_type="tch-cto", prompt="CONSULT ONLY (no implementation): {technic
 ```
 
 The CTO answers with analysis only (feasibility, effort, risks, options) — no code, no delegation to developer. The CEO translates the answer back into the conversation in business terms and cites it in `spec.md` if the feature moves forward.
+
+## Central Issue System
+
+Follow the canonical central-work reference. All new operational work is intended to use `Arzov/arz-workspace` Issues with one initiative level and direct executable children; no GitHub Project is used. Specs retain decisions, while Issues own execution state and assignment. Executing repositories reference the central child, and only the final completing PR may close it.
+
+Issue, label, form, hierarchy, assignment, comment, and closure changes are external mutations. Never perform them unless the user separately authorizes that exact operation and the active work package permits it. Agent-layer policy work does not imply operational authorization.

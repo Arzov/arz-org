@@ -16,6 +16,6 @@ Company-level project for shared repositories and artifacts that serve multiple 
 
 | Environment | Drive |
 |---|---|
-| Loc | arzov-loc (link TBD) |
-| Dev | arzov-dev (link TBD) |
-| Prd | arzov-prd (link TBD) |
+| LOC | arzov-loc (link TBD) |
+| DEV | arzov-dev (link TBD) |
+| PRD | arzov-prd (link TBD) |

@@ -12,12 +12,12 @@ Football social network for organizing matches, managing teams, and connecting p
 |---|---|---|
 | [stg-api](https://github.com/Arzov/stg-api) | Backend API | Ktor REST API — auth, users, teams, matches |
 | [stg-app](https://github.com/Arzov/stg-app) | Mobile app | Kotlin Multiplatform app (Android + iOS) |
-| stg-infra | Infrastructure | Terraform infrastructure scaffold for loc/dev/prd environments |
+| stg-infra | Infrastructure | Terraform infrastructure scaffold for DEV and PRD; excludes local-only LOC |
 
 ## Google Drive
 
 | Environment | Drive |
 |---|---|
-| Loc | streeling-loc (link TBD) |
-| Dev | streeling-dev (link TBD) |
-| Prd | streeling-prd (link TBD) |
+| LOC | streeling-loc (link TBD) |
+| DEV | streeling-dev (link TBD) |
+| PRD | streeling-prd (link TBD) |

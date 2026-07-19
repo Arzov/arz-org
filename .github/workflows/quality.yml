@@ -1,0 +1,95 @@
+name: Operations quality
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - dev
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: operations-quality-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  operations:
+    name: Runtime and operations contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out workspace
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - name: Validate JSON artifacts
+        run: node -e "for (const path of ['opencode.json','.github/issue-taxonomy.json','.github/gitflow/contract.json']) JSON.parse(require('node:fs').readFileSync(path,'utf8'))"
+      - name: Run executable tests with clean coverage
+        run: >-
+          node --test --experimental-test-coverage
+          --test-coverage-lines=95
+          --test-coverage-functions=95
+          --test-coverage-branches=95
+          .opencode/scripts/skill-candidate.test.mjs
+          .github/scripts/release-process.test.mjs
+          .github/scripts/sync-labels.test.mjs
+      - name: Validate cross-package artifact contracts
+        run: node --test .github/scripts/artifact-contracts.test.mjs
+      - name: Exercise label sync without network mutation
+        run: |
+          node -e "require('node:fs').writeFileSync(process.env.RUNNER_TEMP + '/labels.json', '[]\n')"
+          node .github/scripts/sync-labels.mjs --repo Arzov/arz-workspace --existing-labels "$RUNNER_TEMP/labels.json"
+
+  yaml-and-actions:
+    name: YAML and action lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out workspace
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - name: Parse YAML artifacts
+        run: >-
+          ruby -e "require 'yaml';
+          Dir['.github/**/*.{yml,yaml}'].sort.each { |path|
+          YAML.safe_load(File.read(path), permitted_classes: [], permitted_symbols: [], aliases: true) }"
+      - name: Lint GitHub Actions
+        run: docker run --rm -v "$GITHUB_WORKSPACE:/repo" -w /repo rhysd/actionlint:1.7.7
+
+  canvas:
+    name: Canvas check, test, coverage, and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/canvas
+    steps:
+      - name: Check out workspace
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/canvas/package-lock.json
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Check
+        run: npm run check
+      - name: Test with clean coverage
+        run: npm run coverage
+      - name: Build local server artifact
+        run: npm run build

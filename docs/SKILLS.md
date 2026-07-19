@@ -1,119 +1,77 @@
-# Arzov Skills & Playbooks
+# Arzov Skills
 
-## Overview
+Skills are instruction entrypoints discovered by OpenCode. Active skills and quarantined proposals have different locations and lifecycle gates; a candidate is never an active skill.
 
-Playbooks contain role-specific instructions, decision frameworks, and best practices. Each agent loads its designated skill(s) at runtime.
+## Active Discovery Boundaries
 
-## Active Skills
+| Class | Location | Discovery |
+|---|---|---|
+| Global company skills | `.opencode/skills/{name}/SKILL.md` | OpenCode default project discovery |
+| Active project skills | `projects/{project}/.opencode/skills/{project-code}-{capability}/SKILL.md` | Only approved stable paths explicitly listed in root `opencode.json` |
+| Quarantined candidates | `projects/{project}/.opencode/skill-candidates/{project-code}-{capability}/` | Never registered or discovered; `SKILL.md` is forbidden |
 
-| Skill | Agents | Purpose | Location |
-|-------|--------|---------|----------|
-| **core** | (reference) | Shared transversal standards (mission, vision, decision filters, response format, language standard) | `.opencode/skills/core/` |
-| **sdd** | all | Spec-Driven Development workflow: spec → plan → tasks lifecycle, gates, ownership per role, artifact templates | `.opencode/skills/sdd/` |
-| **org-ceo-playbook** | org-ceo | Strategic orchestration, mission alignment, delegation rules, advisory consultation, 6-dept framework | `.opencode/skills/org-ceo-playbook/` |
-| **tch-cto-playbook** | tch-cto | Architecture decisions, repo patterns, CI/CD, engineering standards, hexagonal architecture, GitFlow, code examples, investigation methodology, adversarial review, code review | `.opencode/skills/tch-cto-playbook/` |
-| **tch-developer-playbook** | tch-developer | Hexagonal layers (ui→app→core→infra), BE/FE patterns, testing strategy | `.opencode/skills/tch-developer-playbook/` |
+The root configuration explicitly registers the active Arzov path `projects/arzov/.opencode/skills`. It does not scan all projects, submodules, or candidate directories. Stable project skill folders and frontmatter names use exactly one project-code prefix: Arzov uses `arz-{capability}`, not a company/department double prefix.
 
-## Skill Structure
+An active entrypoint is named exactly `SKILL.md` and has valid YAML frontmatter whose lowercase hyphenated `name` matches its folder and whose `description` states what the skill does and when it triggers. A project skill may specialize global policy but cannot broaden runtime permissions or weaken company policy, security, human approvals, TDD, or quality gates.
 
-```
-.opencode/skills/
-├── core/
-│   ├── SKILL.md                              # Skill definition
-│   └── references/
-│       └── standards.md                      # Transversal standards (mission, vision, filters)
-│
-├── sdd/
-│   └── SKILL.md                              # SDD workflow + spec/plan/tasks templates
-│
-├── org-ceo-playbook/
-│   └── SKILL.md                              # CEO role definition
-│
-├── tch-cto-playbook/
-│   ├── SKILL.md                              # CTO role definition (incl. investigation + adversarial review + code review)
-│   ├── references/
-│   │   ├── engineering-standards.md          # Engineering non-negotiables + required tools
-│   │   ├── hexagon-architecture.md           # Hexagonal/DDD patterns
-│   │   └── gitflow-guide.md                  # GitFlow standards
-│   └── examples/                             # Code examples (ktor, koin, mongo, compose)
-│
-└── tch-developer-playbook/
-    └── SKILL.md                              # Developer role definition (BE + FE)
-```
+## Global Skills
 
-## Agent → Skill Mapping
+| Skill | Purpose / trigger |
+|---|---|
+| `core` | Shared mission, terminology, leadership, language, and delegation references. |
+| `sdd` | Spec → plan → tasks lifecycle for features. |
+| `org-ceo-playbook` | CEO strategy, central Issues, department routing, ready-node orchestration, fan-in. |
+| `tch-cto-playbook` | Architecture, investigation, GitFlow, engineering plans, adversarial review, Technology fan-out/fan-in. |
+| `tch-developer-playbook` | Technology leaf implementation for Ktor and KMP/Compose. |
+| `grw-cgo-playbook` | Growth strategy, audiences, channels, experiments, metrics, and approval gates. |
+| `grw-social-acquisition-playbook` | Listening, research, content pillars, daily calendars, drafts, funnels, UTM and evidence outputs. |
+| `tch-quality` | TDD, clean ≥95% coverage, lint/warnings, duplication, dead code, and truthful V2/V3 evidence. |
+| `commit` | The single commit skill; use only for commit-message questions or an explicit commit request. |
 
-### org-ceo
-- **Primary:** `org-ceo-playbook`
-- **Reference:** `core`, `sdd` (owns `spec.md`)
+The commit skill never grants authorization. A message request produces text only; explicit commit authorization still excludes amend, push, tag, PR, merge, release, deploy, hook bypass, unrelated staging, and every operation denied to leaf agents.
 
-### tch-cto
-- **Primary:** `tch-cto-playbook`
-- **Reference:** `core`, `sdd` (owns `plan.md` + `tasks.md`)
+## Agent Mapping
 
-### tch-developer
-- **Primary:** `tch-developer-playbook`
-- **Reference:** `core`, `sdd` (executes `tasks.md`), `tch-cto-playbook` (architecture + examples)
+- `org-ceo` loads `org-ceo-playbook` and applicable approved project skills.
+- `tch-cto` loads `tch-cto-playbook` and applicable approved project skills.
+- `tch-developer` loads `tch-developer-playbook`, `tch-quality` for executable work, and applicable project skills.
+- `grw-cgo` loads `grw-cgo-playbook` and applicable approved project skills.
+- `grw-social-acquisition` loads `grw-social-acquisition-playbook` and applicable approved project skills.
 
-## How Skills Work
+Agents load skills on demand; an agent prompt remains thin. Project skills may specialize but cannot weaken global policy, permissions, security, TDD, or quality gates.
 
-1. **Skill Loading:** When an agent is invoked, its designated playbook(s) are automatically loaded into context
-2. **Reference Material:** The `core` skill provides common standards, patterns, and decision frameworks
-3. **Role-Specific Rules:** Each playbook defines decision-making criteria specific to that role
+## Candidate Classification and Generation
 
-## Playbook Contents
+`.opencode/scripts/skill-candidate.mjs` accepts structured, secret-free evidence for the same normalized pattern from at least three independent work items and corresponding sources. It classifies repetition before writing:
 
-### sdd
-- Lifecycle: `spec.md` (CEO) → `plan.md` + `tasks.md` (CTO) → implementation (Developer)
-- Gates between stages; artifacts live at `projects/{project}/specs/{feature-slug}/`
-- Templates for all three artifacts
-- Scope exception: fixes/chores skip SDD, features never do
+| Classification | Disposition |
+|---|---|
+| policy | Update canonical company policy. |
+| playbook | Update the owning role playbook. |
+| reference | Update canonical reference material. |
+| script/CI | Implement tested automation. |
+| temporary instruction | Keep it bounded to the work item. |
+| contextual skill | May generate a quarantined proposal. |
 
-### org-ceo-playbook
-- Mission alignment (entertain/connect/transcend)
-- 6-department framework (org, tch, dsg, fin, grw, leg)
-- Delegation patterns (CEO → CTO only)
-- Advisory consultation (`CONSULT ONLY` prefix — technical input without execution)
-- Feature flow via SDD (`spec.md` ownership)
-- Strategic decision criteria
+Only contextual skill evidence is eligible. The canonical candidate folder is `projects/{project}/.opencode/skill-candidates/{project-code}-{capability}/`; generation writes only `candidate.json` and `PROPOSAL.md`, records pending owner/scope/trigger/example/validation/permissions/security/PR/CI review metadata, and rejects secret-bearing input. Dry runs write nothing. Path escape, symlink traversal, forged active paths, and existing active entrypoints fail closed.
 
-### tch-cto-playbook
-- Architecture decision frameworks
-- Repo naming and organization
-- CI/CD standards (GitHub Actions)
-- Engineering standards (non-negotiables, required tools)
-- Hexagonal/DDD architecture references
-- GitFlow guides and standards
-- Code examples (BE/FE reference implementations)
-- Secrets and configuration management
-- API routing standards (domain context, kebab-case)
-- Technical debt documentation (`TODO(category):` inline)
-- i18n strategy (3 layers: compose-resources, BE error codes, FE translator)
-- **Investigation Methodology** (absorbed from former `org-analyzer-playbook`) — when and how to investigate before delegating
-- **Adversarial Review** (absorbed from former `tch-auditor-playbook`) — when and how to apply adversarial lens for high-risk decisions
-- **Code Review** — criteria for when CTO reviews vs delegates to Developer
+Example dry run:
 
-### tch-developer-playbook
-- Hexagonal/DDD layer patterns
-- Backend (Ktor) patterns: routes, use cases, MongoDB repositories, Koin DI, auth
-- Frontend (Compose/KMP) patterns: screens, state management, remote repositories
-- Accessibility (WCAG 2.1 AA), responsive design
-- Testing and coverage standards (≥95% BE, ≥80% FE UI logic)
-- Backend + Frontend report templates
-
-## Accessing Skill Content
-
-To reference skill content in your agent prompts or decision-making:
-
-```python
-# Load CTO playbook for an architectural task
-task(subagent_type="tch-cto", prompt="Using tch-cto-playbook, review: ...")
-
-# Reference architecture standards from a developer task
-task(subagent_type="tch-developer", prompt="Following tch-cto-playbook/references/hexagon-architecture.md, ...")
+```sh
+node .opencode/scripts/skill-candidate.mjs --input /temporary/path/evidence.json --workspace /temporary/workspace --dry-run
 ```
 
----
+## Manual Promotion Lifecycle
 
-> **Configuration:** Skills are defined in `.opencode/skills/{skill-name}/SKILL.md`
-> **See also:** [`AGENTS.md`](./AGENTS.md) for agent hierarchy and delegation rules.
+1. Keep the generated proposal quarantined and non-discoverable.
+2. Review owner, bounded scope, triggers, non-triggers, examples, validation, requested/forbidden permissions, and secret/security boundaries.
+3. Confirm the proposal is contextual project knowledge, does not duplicate another durable destination, and cannot weaken global policy or permissions.
+4. Author a valid active entrypoint under `projects/{project}/.opencode/skills/{project-code}-{capability}/SKILL.md`.
+5. Obtain a reviewed PR and passing required CI.
+6. Only after merge/restart does the explicitly registered stable path make the skill discoverable.
+
+Promotion is never automatic and candidate generation performs none of these steps. See `projects/arzov/.opencode/skill-candidates/README.md` for the Arzov quarantine contract.
+
+## Discovery Validation
+
+After changing active skill/frontmatter or registered paths, restart OpenCode and run `opencode debug skill` from the workspace root. Verify expected global/project names and folder alignment, and verify no path under `.opencode/skill-candidates/` appears. Discovery proves loading only; it does not approve or promote a skill.

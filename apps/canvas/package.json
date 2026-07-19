@@ -1,0 +1,31 @@
+{
+  "name": "@arzov/canvas",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.0.0",
+    "npm": ">=11.0.0"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "check": "astro check",
+    "test": "vitest run",
+    "coverage:clean": "node -e \"require('node:fs').rmSync('coverage', { recursive: true, force: true })\"",
+    "coverage": "npm run coverage:clean && vitest run --coverage --coverage.provider=v8 --coverage.include='src/**/*.ts' --coverage.reporter=text --coverage.reporter=json-summary --coverage.thresholds.lines=95 --coverage.thresholds.functions=95 --coverage.thresholds.branches=95 --coverage.thresholds.statements=95",
+    "build": "astro build",
+    "start": "node --env-file-if-exists=.env --input-type=module -e \"process.env.HOST ??= process.env.CANVAS_HOST ?? '127.0.0.1'; process.env.PORT ??= process.env.CANVAS_PORT ?? '4321'; await import('./dist/server/entry.mjs')\""
+  },
+  "dependencies": {
+    "@astrojs/node": "11.0.2",
+    "astro": "7.1.1"
+  },
+  "devDependencies": {
+    "@astrojs/check": "0.9.9",
+    "@types/node": "24.13.3",
+    "@vitest/coverage-v8": "4.1.10",
+    "typescript": "5.9.3",
+    "vite": "8.1.5",
+    "vitest": "4.1.10"
+  }
+}

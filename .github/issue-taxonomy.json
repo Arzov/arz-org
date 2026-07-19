@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 1,
+  "repository": "Arzov/arz-workspace",
+  "hierarchy": {
+    "parentType": "initiative",
+    "directChildTypes": [
+      "feature",
+      "task",
+      "bug",
+      "chore",
+      "campaign",
+      "decision",
+      "skill-candidate"
+    ],
+    "maximumChildDepth": 1,
+    "githubProjectRequired": false
+  },
+  "projectCodes": {
+    "pattern": "^[a-z][a-z0-9]{2}$",
+    "registered": {
+      "arz": "Arzov operations",
+      "stg": "Streeling"
+    },
+    "visibleIdDerivation": "uppercase(project-code) + '-' + central-issue-number",
+    "branchTokenDerivation": "lowercase(project-code) + '-' + central-issue-number"
+  },
+  "workTypes": {
+    "initiative": { "label": "type:initiative", "executable": false, "hierarchyRole": "parent" },
+    "feature": { "label": "type:feature", "executable": true, "hierarchyRole": "child" },
+    "task": { "label": "type:task", "executable": true, "hierarchyRole": "child" },
+    "bug": { "label": "type:bug", "executable": true, "hierarchyRole": "child" },
+    "chore": { "label": "type:chore", "executable": true, "hierarchyRole": "child" },
+    "campaign": { "label": "type:campaign", "executable": true, "hierarchyRole": "child" },
+    "decision": { "label": "type:decision", "executable": true, "hierarchyRole": "child" },
+    "skill-candidate": { "label": "type:skill-candidate", "executable": true, "hierarchyRole": "child" }
+  },
+  "states": [
+    { "name": "state:triage", "order": 0 },
+    { "name": "state:ready", "order": 1 },
+    { "name": "state:in-progress", "order": 2 },
+    { "name": "state:blocked", "order": 3 },
+    { "name": "state:review", "order": 4 },
+    { "name": "state:done", "order": 5 }
+  ],
+  "priorities": [
+    { "name": "priority:p0", "rank": 0, "meaning": "Critical and urgent" },
+    { "name": "priority:p1", "rank": 1, "meaning": "High priority" },
+    { "name": "priority:p2", "rank": 2, "meaning": "Normal priority" },
+    { "name": "priority:p3", "rank": 3, "meaning": "Low priority" }
+  ],
+  "labels": [
+    { "name": "type:initiative", "color": "5319E7", "description": "Parent-only initiative; never an executable work item" },
+    { "name": "type:feature", "color": "1D76DB", "description": "Executable product or platform feature" },
+    { "name": "type:task", "color": "0E8A16", "description": "Executable bounded implementation task" },
+    { "name": "type:bug", "color": "D73A4A", "description": "Reproducible defect or regression" },
+    { "name": "type:chore", "color": "C5DEF5", "description": "Bounded maintenance or documentation work" },
+    { "name": "type:campaign", "color": "FBCA04", "description": "Growth campaign requiring human publication and spend approval" },
+    { "name": "type:decision", "color": "BFDADC", "description": "Durable decision with options and consequences" },
+    { "name": "type:skill-candidate", "color": "7057FF", "description": "Quarantined candidate awaiting promotion review" },
+    { "name": "state:triage", "color": "D4C5F9", "description": "Needs classification or ownership" },
+    { "name": "state:ready", "color": "C2E0C6", "description": "Ready to execute with contracts and dependencies resolved" },
+    { "name": "state:in-progress", "color": "0075CA", "description": "Actively being executed" },
+    { "name": "state:blocked", "color": "B60205", "description": "Blocked with the blocker recorded" },
+    { "name": "state:review", "color": "D876E3", "description": "Implementation or evidence is under review" },
+    { "name": "state:done", "color": "0E8A16", "description": "Verified and complete" },
+    { "name": "priority:p0", "color": "B60205", "description": "Critical and urgent" },
+    { "name": "priority:p1", "color": "D93F0B", "description": "High priority" },
+    { "name": "priority:p2", "color": "FBCA04", "description": "Normal priority" },
+    { "name": "priority:p3", "color": "C5DEF5", "description": "Low priority" },
+    { "name": "work:parent", "color": "5319E7", "description": "Initiative parent; may have direct executable children only" },
+    { "name": "work:child", "color": "006B75", "description": "Direct executable child of one central initiative" },
+    { "name": "work:final", "color": "0E8A16", "description": "PR is the final completing change and may close its central child" },
+    { "name": "project:arz", "color": "0052CC", "description": "Arzov operations work (visible ID prefix ARZ)" },
+    { "name": "project:stg", "color": "6554C0", "description": "Streeling work (visible ID prefix STG)" }
+  ]
+}

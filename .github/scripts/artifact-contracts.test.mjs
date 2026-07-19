@@ -1,0 +1,166 @@
+import assert from 'node:assert/strict';
+import { access, readdir, readFile } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { join, relative } from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('../../', import.meta.url));
+
+async function exists(path) {
+  try {
+    await access(path, constants.F_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function text(path) {
+  return readFile(join(root, path), 'utf8');
+}
+
+async function filesBelow(path, { ignore = new Set() } = {}) {
+  const absolute = join(root, path);
+  if (!(await exists(absolute))) return [];
+  const output = [];
+  async function visit(directory) {
+    for (const entry of await readdir(directory, { withFileTypes: true })) {
+      if (ignore.has(entry.name)) continue;
+      const child = join(directory, entry.name);
+      if (entry.isDirectory()) await visit(child);
+      else if (entry.isFile()) output.push(relative(root, child));
+    }
+  }
+  await visit(absolute);
+  return output.sort();
+}
+
+function frontmatter(source) {
+  const match = /^---\n([\s\S]*?)\n---/.exec(source);
+  assert.ok(match, 'Agent must have YAML frontmatter.');
+  return match[1];
+}
+
+test('root OpenCode configuration discovers only approved stable paths and protects sensitive artifacts', async () => {
+  const configSource = await text('opencode.json');
+  const config = JSON.parse(configSource);
+  assert.equal(config.default_agent, 'org-ceo');
+  assert.notEqual(config.share, true);
+  assert.match(configSource, /projects\/arzov\/\.opencode\/skills/);
+  assert.doesNotMatch(configSource, /skill-candidates/);
+  for (const boundary of ['.env', 'credentials', 'service-account', 'keystore', 'release']) {
+    assert.match(configSource.toLowerCase(), new RegExp(boundary.replace('.', '\\.')));
+  }
+});
+
+test('agent discovery yields exactly three leaders and two non-delegating leaves', async () => {
+  const directory = join(root, '.opencode/agents');
+  const names = (await readdir(directory)).filter((name) => name.endsWith('.md')).sort();
+  assert.deepEqual(names, ['grw-cgo.md', 'grw-social-acquisition.md', 'org-ceo.md', 'tch-cto.md', 'tch-developer.md']);
+  const leaderTargets = {
+    'org-ceo': ['tch-cto', 'grw-cgo'],
+    'tch-cto': ['tch-developer'],
+    'grw-cgo': ['grw-social-acquisition'],
+  };
+  for (const [leader, targets] of Object.entries(leaderTargets)) {
+    const metadata = frontmatter(await readFile(join(directory, `${leader}.md`), 'utf8'));
+    assert.match(metadata, /^\s*task:\s*$/m);
+    for (const target of targets) assert.match(metadata, new RegExp(`^\\s*${target}:\\s*allow\\s*$`, 'm'));
+  }
+  for (const leaf of ['grw-social-acquisition', 'tch-developer']) {
+    assert.match(frontmatter(await readFile(join(directory, `${leaf}.md`), 'utf8')), /^\s*task:\s*deny\s*$/m);
+  }
+});
+
+test('leaf agents explicitly deny delegation, Git-history mutation, publication, and submodule changes', async () => {
+  for (const name of ['tch-developer', 'grw-social-acquisition']) {
+    const source = (await text(`.opencode/agents/${name}.md`)).toLowerCase();
+    assert.match(frontmatter(source), /^\s*task:\s*deny\s*$/m);
+    for (const boundary of ['stage', 'commit', 'amend', 'push', 'tag', 'merge', 'submodule']) {
+      assert.match(source, new RegExp(boundary), `${name} must mention the '${boundary}' restriction.`);
+    }
+    assert.match(source, /pull request|\bpr\b/, `${name} must prohibit PR creation.`);
+  }
+  const growthLeaf = (await text('.opencode/agents/grw-social-acquisition.md')).toLowerCase();
+  assert.match(growthLeaf, /publication|publish/);
+  assert.match(growthLeaf, /spend|buy media/);
+  assert.match(growthLeaf, /outreach/);
+});
+
+test('taxonomy and all eight Issue Forms enforce one-level central work without a Project dependency', async () => {
+  const taxonomy = JSON.parse(await text('.github/issue-taxonomy.json'));
+  const expectedTypes = ['initiative', 'feature', 'task', 'bug', 'chore', 'campaign', 'decision', 'skill-candidate'];
+  assert.deepEqual(Object.keys(taxonomy.workTypes), expectedTypes);
+  assert.equal(taxonomy.hierarchy.maximumChildDepth, 1);
+  assert.equal(taxonomy.hierarchy.githubProjectRequired, false);
+  const forms = (await readdir(join(root, '.github/ISSUE_TEMPLATE'))).filter((name) => name.endsWith('.yml') && name !== 'config.yml').sort();
+  assert.deepEqual(forms, expectedTypes.map((name) => `${name}.yml`).sort());
+  for (const form of forms) {
+    const source = await text(`.github/ISSUE_TEMPLATE/${form}`);
+    assert.match(source, /^name:/m);
+    assert.match(source, /^description:/m);
+    assert.match(source, /^body:/m);
+    assert.doesNotMatch(source, /^projects:/m);
+  }
+  const config = await text('.github/ISSUE_TEMPLATE/config.yml');
+  assert.match(config, /^blank_issues_enabled:\s*false$/m);
+  assert.match(config, /^contact_links:\s*\[\]$/m);
+});
+
+test('quarantined candidates are absent from discovery and never contain SKILL.md', async () => {
+  const candidates = await filesBelow('projects/arzov/.opencode/skill-candidates');
+  assert.ok(candidates.length > 0, 'The candidate quarantine documentation must exist.');
+  assert.equal(candidates.some((path) => path.endsWith('/SKILL.md')), false);
+  const config = await text('opencode.json');
+  assert.doesNotMatch(config, /skill-candidates/);
+});
+
+test('all participating repositories use only the canonical reusable release workflow caller', async () => {
+  for (const repository of ['stg-app', 'stg-api', 'stg-infra']) {
+    const base = `projects/streeling/${repository}`;
+    const caller = await text(`${base}/.github/workflows/rp.main.yml`);
+    assert.match(caller, /uses:\s*Arzov\/arz-workspace\/\.github\/workflows\/release-process\.reusable\.yml@/);
+    assert.match(caller, /ARZOV_OPS_READ_TOKEN/);
+    assert.doesNotMatch(caller, /\.\/\.github\/actions\/rp\//);
+    for (const action of ['validate-branch-naming', 'cleanup-merged-branch', 'sync-main-to-dev']) {
+      assert.equal(await exists(join(root, `${base}/.github/actions/rp/${action}/action.yml`)), false, `${repository} still contains ${action}.`);
+    }
+  }
+});
+
+test('canonical workflows have explicit security boundaries and no deploy coupling', async () => {
+  const reusable = await text('.github/workflows/release-process.reusable.yml');
+  assert.match(reusable, /ARZOV_OPS_READ_TOKEN:[\s\S]*required:\s*true/);
+  assert.match(reusable, /start-release\|start-hotfix[\s\S]*workflow_dispatch/);
+  assert.match(reusable, /^concurrency:/m);
+  assert.match(reusable, /^permissions:\s*\n\s*contents:\s*read/m);
+  assert.doesNotMatch(reusable, /deploy/i);
+  assert.doesNotMatch(reusable, /pull-requests:\s*write[\s\S]*validate-pull-request:/);
+  const releaseScript = await text('.github/scripts/release-process.mjs');
+  assert.doesNotMatch(releaseScript, /\/merges(?:['"`?])/);
+  assert.doesNotMatch(releaseScript, /auto[_-]?merge/i);
+});
+
+test('Canvas and root operations add no Project, deployment, telemetry, or public-token artifact', async () => {
+  const rootWorkflowFiles = await filesBelow('.github/workflows');
+  assert.deepEqual(rootWorkflowFiles, ['.github/workflows/quality.yml', '.github/workflows/release-process.reusable.yml']);
+  const canvasFiles = await filesBelow('apps/canvas', { ignore: new Set(['node_modules', 'dist', 'coverage', '.astro']) });
+  assert.ok(canvasFiles.length > 0, 'Canvas package must exist for boundary validation.');
+  for (const path of canvasFiles) {
+    const source = await text(path);
+    assert.doesNotMatch(path, /\.github\/workflows|vercel|netlify/i);
+    assert.doesNotMatch(source, /PUBLIC_[A-Z0-9_]*TOKEN\s*=|projectV2|createProjectV2|updateProjectV2/i);
+    if (!path.endsWith('.md')) assert.doesNotMatch(source, /@sentry|posthog|segment\.com|google-analytics|mixpanel/i);
+  }
+  const operationsFiles = [
+    ...await filesBelow('.github/ISSUE_TEMPLATE'),
+    ...await filesBelow('.github/workflows'),
+    '.github/issue-taxonomy.json',
+  ];
+  for (const path of operationsFiles) {
+    const source = await text(path);
+    assert.doesNotMatch(source, /^projects:\s*$/m);
+    assert.doesNotMatch(source, /projectV2|createProjectV2|updateProjectV2/);
+  }
+});

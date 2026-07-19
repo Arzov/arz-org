@@ -3,12 +3,25 @@
 Technical standards enforced by the CTO. All engineering work must comply with these non-negotiable rules.
 
 ## Engineering Non-Negotiables
-- **GitFlow only:** `master`, `develop`, `feature/`, `fix/`, `release/`, `hotfix/`, `chore/`
-- **Coverage:** ≥95% before merge/deploy - never deploy without passing CI (lint + tests + coverage)
+- **GitFlow only:** permanent `main` and `dev`; temporary `feat/`, `fix/`, `chore/`, `rel/`, `hfx/`, and generated `backport/` branches following the central Issue grammar below.
+- **Clean coverage:** delete prior coverage output, run the full relevant suite, and require ≥95% lines, branches, and functions with no repository coverage regression before merge or deploy.
 - **Secrets:** `.env` file (never committed) + `.env.example` committed with placeholders
-- **Infrastructure:** Terraform on GCP — manual cloud changes forbidden
+- **Infrastructure:** CI/infrastructure manages DEV and PRD only, using Terraform on GCP; manual cloud changes are forbidden. LOC is exclusively local execution and must never be provisioned, deployed, or managed by CI/infrastructure.
 - **Hardcoding:** Never hardcode tweakable values — env vars + co-located config (no `_config/` folders; see `hexagon-architecture.md` → *Configuration & Plugins*)
-- **DRY:** Never duplicate code — extract reusable components
+- **Quality:** TDD for executable behavior, English-only code/comments, warning-free lint/compile, no accepted new duplication, and no dead code.
+
+## Canonical Branch and Issue Grammar
+
+The active agent-policy source is `.opencode/skills/tch-cto-playbook/references/gitflow-guide.md`. Future machine-readable contracts and GitHub Actions must derive from that reviewed reference and pass their own tests; they are not present merely because this policy exists.
+
+- Visible work ID: uppercase `{PROJECT_CODE}-{central-issue-number}`; branch ID: lowercase `{project-code}-{central-issue-number}`.
+- Work: `feat|fix|chore/{id}-{shortname}` → `dev`.
+- Release: `rel/{id}-v{major}.{minor}.{patch}-{shortname}` starts from `dev` → `main`.
+- Hotfix: `hfx/{id}-v{major}.{minor}.{patch}-{shortname}` starts from `main` → `main`.
+- Reconciliation: `backport/{id}-v{major}.{minor}.{patch}-{shortname}-{source-sha7}` → `dev`.
+- PRs reference the central `Arzov/arz-workspace` child Issue. A closing keyword is valid only on a PR labeled `work:final`.
+- Start operations create a branch only. Reconciliation opens at most one PR and never merges it. Cleanup protects `main` and `dev` and accepts only contract-approved ephemeral branches.
+- Arzov has exactly three environments: LOC, DEV, and PRD. LOC has no CI/deployment tag intent. Exact managed-environment intent is `v{major}.{minor}.{patch}-dev.{N}` → DEV and `v{major}.{minor}.{patch}-rc.{N}`/`v{major}.{minor}.{patch}` → PRD.
 
 ## Local Validation Ladder
 
@@ -19,7 +32,7 @@ Local iteration must use the fastest validation that gives enough confidence for
 | `V0 - No Run` | Docs, comments, copy-only changes, config text, tiny XML/asset value changes with no syntax risk | Diff review only; state that no command was run and why |
 | `V1 - Targeted Static` | Visual-only UI changes, asset geometry/color/alpha changes, small mechanical edits in 1-2 files | Diff review + targeted read/grep; no Gradle unless syntax risk is material |
 | `V2 - Targeted Build/Test` | Kotlin logic changes, shared components, navigation, validation, ViewModels, API adapters, DI wiring, generated resources with non-trivial syntax | Smallest relevant compile/test command, preferably module-specific or test-specific |
-| `V3 - Full Verification` | Features, backend behavior, auth/security, data/schema changes, multi-repo changes, broad refactors, pre-PR/pre-merge confidence | Full relevant test/build/lint/coverage commands available for the repo |
+| `V3 - Full Verification` | Features, backend behavior, auth/security, data/schema changes, multi-repo changes, broad refactors, pre-PR/pre-merge confidence | Clean full relevant test/build/lint/coverage commands available for the repo; ≥95% lines, branches, and functions |
 
 ### Selection Rules
 
@@ -28,6 +41,7 @@ Local iteration must use the fastest validation that gives enough confidence for
 - Escalate directly to `V3` before recommending merge/deploy or when the user explicitly asks for full verification.
 - Do not run duplicate builds/tests if another agent already ran the same command successfully in the same task and the risk has not changed.
 - Every implementation report must include: selected level, evidence collected, commands run if any, and skipped commands with reason.
+- Coverage evidence must identify the clean command and each enforced metric. Never infer or invent a result.
 
 ## Frontend State Management (KMP/Compose)
 

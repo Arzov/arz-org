@@ -1,0 +1,94 @@
+name: Skill candidate
+description: Review repeated independent evidence before promoting a quarantined candidate.
+title: "[Skill candidate] "
+labels:
+  - type:skill-candidate
+  - work:child
+  - state:triage
+body:
+  - type: input
+    id: parent
+    attributes:
+      label: Parent initiative
+      placeholder: "Arzov/arz-workspace#100"
+    validations:
+      required: true
+  - type: input
+    id: project_code
+    attributes:
+      label: Project code
+      placeholder: arz
+    validations:
+      required: true
+  - type: dropdown
+    id: classification
+    attributes:
+      label: Candidate classification
+      options:
+        - Policy
+        - Playbook
+        - Reference
+        - Script or CI
+        - Temporary instruction
+        - Contextual skill
+    validations:
+      required: true
+  - type: input
+    id: owner
+    attributes:
+      label: Proposed owner
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Independent structured evidence
+      description: Provide repeated evidence from independent work items, including references and the repeated instruction.
+      placeholder: |
+        1. Work item:
+           Repeated instruction:
+           Evidence:
+        2. Work item:
+           Repeated instruction:
+           Evidence:
+        3. Work item:
+           Repeated instruction:
+           Evidence:
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope, triggers, and non-triggers
+    validations:
+      required: true
+  - type: textarea
+    id: examples
+    attributes:
+      label: Examples and counterexamples
+    validations:
+      required: true
+  - type: textarea
+    id: validation
+    attributes:
+      label: Validation and permissions review
+      description: Define tests, policy compatibility, required permissions, and security review.
+    validations:
+      required: true
+  - type: input
+    id: quarantine_path
+    attributes:
+      label: Quarantine path
+      description: Must be below projects/{project}/.opencode/skill-candidates/ and must not contain SKILL.md.
+      placeholder: projects/arzov/.opencode/skill-candidates/arz-example/
+    validations:
+      required: true
+  - type: checkboxes
+    id: promotion_contract
+    attributes:
+      label: Quarantine and promotion contract
+      options:
+        - label: I confirm the candidate is non-discoverable, contains no SKILL.md, and cannot be promoted without owner review, PR, permissions review, and CI.
+          required: true
+        - label: I confirm this is a direct executable child and will not have child Issues.
+          required: true

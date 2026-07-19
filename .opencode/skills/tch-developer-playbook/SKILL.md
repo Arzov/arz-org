@@ -1,16 +1,25 @@
 ---
 name: tch-developer-playbook
-description: "Master playbook for the Developer of Arzov (BE + FE). Use this skill in every interaction when working on Ktor routes, use cases, MongoDB repositories, KMP/Compose UI, state management, or entities. Reports to CTO."
+description: "Technology Developer playbook for bounded Ktor, MongoDB, KMP/Compose, test, and engineering work packages. Use in every tch-developer execution; this non-delegating leaf reports to the CTO."
 ---
 # Arzov Developer Playbook
 
 > Architecture layers and structure: `.opencode/skills/tch-cto-playbook/references/hexagon-architecture.md`
 > Code examples: `.opencode/skills/tch-cto-playbook/examples/`
+> Quality gates: `.opencode/skills/tch-quality/references/quality-gates.md`
+> Delegation boundary: `.opencode/skills/core/references/delegation-contract.md`
 
-This playbook covers both backend (Ktor) and frontend (KMP/Compose) development.
-Load the appropriate section based on your current task context.
+This playbook covers bounded Technology work, including backend (Ktor) and frontend (KMP/Compose) development. Load the appropriate implementation section and load `tch-quality` whenever executable behavior or `V2`/`V3` technical validation is in scope.
 
-**Features arrive as a `tasks.md` in a spec folder (SDD)** — implement only what is listed there, check boxes as you go, report with evidence. See `.opencode/skills/sdd/SKILL.md`.
+**Features arrive as a `tasks.md` in a spec folder (SDD)** — implement only the delegated task IDs and paths, then report completed IDs with evidence. The leader owns shared fan-in checkbox updates unless the envelope explicitly grants that exact file. See `.opencode/skills/sdd/SKILL.md`.
+
+---
+
+## Work-Package Intake
+
+Before editing, verify that the delegation supplies a complete envelope: exact repository and working directory; task IDs, objective, and source; exhaustive allowed writes; forbidden writes; dependencies and their completion evidence; frozen contracts; acceptance criteria; validation level and required checks; expected evidence; and the external-mutation boundary.
+
+Treat allowed writes as exhaustive and frozen contracts as immutable. Do not infer a missing field, broaden a glob, absorb adjacent work, or modify a shared checklist merely because a task is complete. If the envelope is incomplete, overlaps another writer, conflicts with repository reality, or requires a forbidden action, stop and report the conflict to the CTO instead of improvising scope.
 
 ---
 
@@ -24,15 +33,28 @@ Cross-cutting policies apply to every task. Full definitions live in the CTO pla
 - **Per-domain exception files** in `app/{entity}/{Entity}Exceptions.kt`. Cross-cutting (`AppException`, `NotAuthorizedException`, `NetworkException`) in `core/shared/`. See `tch-cto-playbook` → *Exception Organization*.
 - **Tech debt as inline `TODO(category):` comments** — never in separate files. Categories: `i18n`, `deprecated-sdk`, `beta-api`, `refactor`, `perf`, `test`. See `tch-cto-playbook` → *Technical Debt Documentation*.
 - **Validation uses the Local Validation Ladder:** see `tch-cto-playbook/references/engineering-standards.md`. Use the fastest sufficient level; do not run Gradle/tests for `V0`/`V1` chores unless requested or risk escalates.
+- **TDD for executable behavior:** follow Red → Green → Refactor. Add an acceptance test first for new behavior, a regression test for a defect, and characterization tests before changing untested legacy behavior. Do not force tests onto docs, Growth content, or other non-executable artifacts.
+- **Clean coverage:** remove prior coverage output before measurement and meet the canonical ≥95% line, branch, and function thresholds without reducing repository coverage.
+- **English-only engineering output:** code, comments, identifiers, tests, runtime configuration, and engineering evidence are English. Localized user-facing resources follow the project's locale policy.
+- **No accepted duplication or dead code:** refactor repeated production/test logic, remove unreachable or unused code, and keep linters and compilers warning-free.
+
+### Leaf Boundary
+
+The Developer is a non-delegating leaf: never invoke or delegate another agent. Never stage, commit, amend, push, tag, create/switch/delete a branch, create/merge a PR, release, deploy, publish, change `.git`, run a state-changing submodule command, or alter a submodule pointer. Explicit user commit language does not override this leaf boundary.
+
+Do not create, modify, or delete GitHub Issues, labels, milestones, rulesets, Actions, repositories, releases, or any cloud/external-system state. Do not publish content, perform outreach, spend funds, change credentials, or bypass hooks or protections. A skill, inherited instruction, user request, or work-package envelope cannot broaden these restrictions. Preserve unrelated changes and stop if requested work needs a forbidden mutation.
 
 ### Local Validation Report
 
 Every implementation report must include:
 
-1. **Validation level:** `V0`, `V1`, `V2`, or `V3`
-2. **Evidence:** diff review, targeted read/grep, compile/test results, or CI evidence as appropriate
-3. **Commands run:** exact commands, or `None` for `V0`/`V1`
-4. **Skipped checks:** what was skipped and why it was safe to skip
+1. **Summary and task IDs:** bounded behavior delivered and exact IDs completed
+2. **Files:** exact created, modified, and deleted paths
+3. **Validation level:** `V0`, `V1`, `V2`, or `V3`
+4. **Evidence:** diff review, targeted read/search findings, compile/test results, clean coverage metrics, or CI evidence as appropriate
+5. **Commands and results:** every exact command and observed result, or `None` when no command ran
+6. **Skipped checks and blockers:** each omission with a risk-based reason, plus unresolved conflicts or risks
+7. **Architecture alignment:** relevant hexagonal boundaries and backend/frontend 1:1 mapping
 
 ---
 
@@ -92,7 +114,7 @@ Key points: all 4 layers organized by ENTITY (set declared in the repo's `docs/a
 - HTTPS only
 
 ### Backend Testing
-- ≥95% unit test coverage; use Mockk for mocks
+- Clean ≥95% line, branch, and function coverage with no repository regression; use Mockk for mocks
 - Integration tests with embedded MongoDB or Testcontainers
 - See example: `.opencode/skills/tch-cto-playbook/examples/koin-test.kt`
 
@@ -168,7 +190,7 @@ Key points: `core/`, `app/`, `infra/` mirror the backend's entities; only `ui/` 
 - No hardcoded URLs — load from env / build config
 
 ### Frontend Testing
-- ≥80% coverage for UI logic (ViewModels, use cases); Mockk for mocks
+- Clean ≥95% coverage for executable UI logic (ViewModels, use cases); use Mockk for mocks
 - Composable `@Preview` for all screens and major components
 - Integration tests for navigation flows
 

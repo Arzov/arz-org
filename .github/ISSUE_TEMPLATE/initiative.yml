@@ -1,0 +1,57 @@
+name: Initiative
+description: Create a parent-only outcome that may contain one level of executable children.
+title: "[Initiative] "
+labels:
+  - type:initiative
+  - work:parent
+  - state:triage
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Initiatives are planning parents, not executable work. Attach only direct executable child Issues in this repository. Children must not have children, and no GitHub Project is required.
+  - type: input
+    id: owner
+    attributes:
+      label: Accountable owner
+      description: Name the leader accountable for the outcome.
+      placeholder: org-ceo
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem and strategic context
+      description: Explain the durable problem and why it matters now.
+    validations:
+      required: true
+  - type: textarea
+    id: outcomes
+    attributes:
+      label: Measurable outcomes
+      description: List outcome measures rather than implementation tasks.
+      placeholder: |
+        - Outcome:
+          Measure:
+    validations:
+      required: true
+  - type: textarea
+    id: boundaries
+    attributes:
+      label: Scope boundaries
+      description: State what this initiative includes and excludes.
+    validations:
+      required: true
+  - type: textarea
+    id: children
+    attributes:
+      label: Direct executable children
+      description: Add central child Issue references after creation. Do not add grandchildren.
+      placeholder: "- Arzov/arz-workspace#123 — ARZ-123"
+  - type: checkboxes
+    id: hierarchy_contract
+    attributes:
+      label: Hierarchy contract
+      options:
+        - label: I confirm this Issue is parent-only, has at most direct executable children, and does not depend on a GitHub Project.
+          required: true

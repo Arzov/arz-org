@@ -1,0 +1,82 @@
+name: Bug
+description: Report a reproducible defect with regression and validation expectations.
+title: "[Bug] "
+labels:
+  - type:bug
+  - work:child
+  - state:triage
+body:
+  - type: input
+    id: parent
+    attributes:
+      label: Parent initiative
+      placeholder: "Arzov/arz-workspace#100"
+    validations:
+      required: true
+  - type: input
+    id: project_code
+    attributes:
+      label: Project code
+      placeholder: stg
+    validations:
+      required: true
+  - type: textarea
+    id: observed
+    attributes:
+      label: Observed behavior
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction steps
+      placeholder: |
+        1. Given ...
+        2. When ...
+        3. Then the defect occurs ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment and version
+      description: Include the affected version, platform, and relevant non-secret configuration.
+    validations:
+      required: true
+  - type: textarea
+    id: regression
+    attributes:
+      label: Regression evidence
+      description: Identify the last known good version or state that this is not known to be a regression.
+    validations:
+      required: true
+  - type: dropdown
+    id: validation
+    attributes:
+      label: Required validation level
+      options:
+        - V1 — targeted static review
+        - V2 — targeted executable validation
+        - V3 — full verification
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Required fix evidence
+      description: Name the regression test, affected checks, coverage expectation, and any safety checks.
+    validations:
+      required: true
+  - type: checkboxes
+    id: child_contract
+    attributes:
+      label: Child contract
+      options:
+        - label: I confirm this is a direct executable child and will not have child Issues.
+          required: true

@@ -4,8 +4,51 @@ __pycache__/
 *.pyc
 
 # Environment
-.env
-.env.local
+.env*
+!**/.env.example
+!**/.env.sample
+!**/.env.template
+
+# Credentials and signing material
+credentials*.json
+!**/credentials.example.json
+!**/credentials.sample.json
+!**/credentials.template.json
+*service-account*.json
+*service_account*.json
+!**/*service-account*.example.json
+!**/*service_account*.example.json
+google-services.json
+GoogleService-Info.plist
+*.pem
+*.key
+*.p8
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.mobileprovision
+*.kubeconfig
+.npmrc
+.pypirc
+*.tfvars
+*.tfstate*
+!**/*.tfvars.example
+!**/*.tfstate.example
+
+# Release and signing artifacts
+*.apk
+*.aab
+*.ipa
+*.xcarchive/
+*.dSYM/
+*.app/
+*.dmg
+*.pkg
+
+# Local Canvas state
+apps/canvas/.cache/
+apps/canvas/.data/
 
 # IDE
 .vscode/settings.json

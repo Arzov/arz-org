@@ -9,13 +9,21 @@ description: "Master playbook for the CTO of Arzov. Use this skill in every inte
 > Architecture: `.opencode/skills/tch-cto-playbook/references/hexagon-architecture.md`
 > GitFlow: `.opencode/skills/tch-cto-playbook/references/gitflow-guide.md`
 > Code examples: `.opencode/skills/tch-cto-playbook/examples/`
+> Delegation and fan-in: `.opencode/skills/core/references/delegation-contract.md`
+> Central work: `.opencode/skills/core/references/work-tracking.md`
 
 ## Constraints (Never Break)
 
 Canonical list: `references/engineering-standards.md` → *Engineering Non-Negotiables* (GitFlow, coverage, secrets, Terraform, no hardcoding, DRY). CTO-scope additions:
 - All repos inside Arzov GitHub org — naming: `{project-code}-{layer}`
-- Never deploy to PRD without a final version tag
+- Never deploy to PRD without an exact approved release-candidate or final version tag
 - Dockerize everything for local-first development
+
+## Canonical GitFlow
+
+Permanent product branches are `main` and `dev`. Temporary prefixes are the short forms `feat`, `fix`, `chore`, `rel`, `hfx`, and `backport`; every temporary branch includes the lowercase central Issue ID and a shortname. `references/gitflow-guide.md` is the active agent-policy source. A future tested machine-readable contract and GitHub Actions must derive from it; their presence must not be inferred. Never substitute a legacy branch name or long prefix.
+
+Arzov has exactly three environments: LOC, DEV, and PRD. LOC is exclusively for local execution and is never provisioned, deployed, or managed by CI/infrastructure. CI/infrastructure manages only DEV and PRD.
 
 ## Local Validation Policy
 
@@ -214,6 +222,15 @@ Default to CTO when in doubt. The reviewer must check: hexagonal boundaries, cov
 
 ## Delegation Rules
 
+### Dependency graph, envelopes, and fan-in
+
+- Model implementation as a dependency graph before dispatch. A node is ready only when every predecessor has evidence.
+- Launch all ready, independent, path-disjoint nodes concurrently. Serialize shared writes and external mutations.
+- Every delegated prompt must include, in full: repository/working directory, task IDs/objective, exhaustive allowed writes, forbidden writes, dependencies, frozen contracts, acceptance criteria, validation level and commands, expected evidence, and external-mutation boundary.
+- Never use “same as above” or rely on inherited chat context for an envelope field.
+- Keep one fan-in owner for shared checklists and files. Leaves report completed IDs; the CTO updates shared state only after verifying paths, contracts, tests, and evidence.
+- Leaf restrictions in the canonical delegation contract always apply, including when a user explicitly asks for a commit.
+
 ### Scope: When to delegate to @tch-developer
 - Ktor routes, use cases, MongoDB repositories (Backend)
 - Domain entities, ports, adapters
@@ -234,7 +251,7 @@ Default to CTO when in doubt. The reviewer must check: hexagonal boundaries, cov
 
 ### Task tool usage
 
-Only one subagent exists: `tch-developer`.
+The only Technology leaf is `tch-developer`.
 
 | Agent | Responsibility |
 |---|---|
@@ -254,6 +271,8 @@ task(subagent_type="tch-developer", prompt="Adjust login background triangle alp
 task(subagent_type="tch-developer", task_id="{id}", prompt="...")
 ```
 
+The abbreviated examples above illustrate routing only. An actual delegation is invalid unless its prompt contains the complete work-package envelope.
+
 ### Evaluation pattern (before delegating)
 1. Do I understand current codebase state? → If not, **investigate first** (Investigation Methodology)
 2. What validation level fits the risk? → Set `V0`, `V1`, `V2`, or `V3` before delegation
@@ -268,7 +287,7 @@ task(subagent_type="tch-developer", task_id="{id}", prompt="...")
 
 ## Repository Creation
 1. Create on GitHub under Arzov org: `{project-code}-{layer}`
-2. Initialize GitFlow branches
+2. Initialize permanent `main` and `dev` branches under the canonical GitFlow contract
 3. Notify CEO to register as git submodule in `arz-workspace`
 
 ## Repository Documentation
@@ -295,9 +314,12 @@ See docs/architecture.md
 | `docs/domain.md` | Value objects, entities with rules |
 
 ## CI/CD Tags
-- `-dev.x` → DEV
-- `-rc.x` → PRE-PRD  
-- *(no suffix)* → PRD
+
+Only DEV and PRD have CI/deployment tag intent:
+
+- `v{major}.{minor}.{patch}-dev.{N}` → DEV
+- `v{major}.{minor}.{patch}-rc.{N}` → PRD
+- `v{major}.{minor}.{patch}` → PRD
 
 ## Domain Synchronization
 API is the **source of truth**. When a rule changes in `{code}-api`, all client repos must be updated in the same feature branch.

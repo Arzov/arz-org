@@ -15,14 +15,18 @@ It centralizes shared transversal standards used across all Arzov playbooks.
 skills/core/
 ├── SKILL.md                        ← this file (index + usage guide)
 └── references/                     ← transversal reference material only
-    └── standards.md                ← mission, vision, decision filter, language standard, project codes
+    ├── standards.md                ← mission, leadership, language, environments
+    ├── delegation-contract.md      ← dependency graphs, envelopes, leaf/fan-in boundaries
+    └── work-tracking.md            ← intended central Issue taxonomy and lifecycle
 ```
 
 ## Contents Index
 
 | File | Purpose |
 |---|---|
-| `references/standards.md` | Mission, vision, decision filter, language standard, project codes, department structure |
+| `references/standards.md` | Mission, vision, decision filter, language, leadership, project codes, environments |
+| `references/delegation-contract.md` | Dependency graphs, complete work-package envelopes, leaf restrictions, fan-in evidence |
+| `references/work-tracking.md` | Intended central Issue taxonomy, hierarchy, ownership, visible IDs, and PR linkage |
 
 ## How to Reference
 
@@ -30,6 +34,8 @@ Skills and agents reference these files using paths from `.opencode/`:
 
 ```
 .opencode/skills/core/references/standards.md
+.opencode/skills/core/references/delegation-contract.md
+.opencode/skills/core/references/work-tracking.md
 ```
 
 Cross-role workflows:

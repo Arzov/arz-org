@@ -1,106 +1,53 @@
 # Arzov Workspace
 
-**Arzov** is a multi-agent orchestration platform for strategic planning and technical execution. Using 3 specialized AI agents (CEO, CTO, Developer), each on a model suited to its role, Arzov coordinates decision-making across organizational and technical domains following **Spec-Driven Development (SDD)**.
+Arzov's workspace coordinates company strategy, Technology execution, and Growth acquisition through [OpenCode](https://opencode.ai) and Spec-Driven Development (SDD).
 
-Powered by [opencode](https://opencode.ai) — a platform for autonomous AI agents and multi-agent orchestration.
+## Runtime
 
-## Quick Start
+Root [`opencode.json`](opencode.json) is the reproducible runtime entrypoint. It selects `org-ceo`, permits two delegation levels, disables session sharing, registers only the approved Arzov project-skill path, and protects credentials, signing material, release artifacts, `.git`, and the credentials repository. The published schema requires an OpenCode release that supports `subagent_depth`; use OpenCode 1.18.3 or newer.
 
-Requires [opencode](https://opencode.ai) installed and configured.
+Quit and restart OpenCode after changing runtime, agent, or skill files; configuration is loaded only at startup.
 
-### Main Agents
+## Initial Agent Graph
 
-| Agent | Invoke | Purpose | Model |
-|-------|--------|---------|-------|
-| **org-ceo** | `@ceo` | Strategic decisions, planning, spec ownership, delegation to CTO | `openai/gpt-5.5` |
-| **tch-cto** | `@cto` | Architecture, repos, CI/CD, investigation, adversarial review, code review | `github-copilot/claude-sonnet-5` |
-| **tch-developer** | `@dev` | Full-stack: Ktor (backend), Compose/KMP (frontend), simple/fast tasks | `github-copilot/claude-sonnet-4.6` |
+There are exactly three leaders:
 
-Models are pinned per agent in `.opencode/agents/` — deep reasoning for planning (CEO), Copilot subscription models for engineering (no pay-per-use).
+| Leader | Department | Ownership | Direct report |
+|---|---|---|---|
+| `org-ceo` | Organization | Strategy, approved specs, cross-department fan-in | `tch-cto`, `grw-cgo` |
+| `tch-cto` | Technology | Architecture, engineering plans/tasks, technical fan-in | `tch-developer` |
+| `grw-cgo` | Growth | Audiences, channels, experiments, metrics, Growth fan-in | `grw-social-acquisition` |
+
+The two specialists are non-delegating leaves. They cannot mutate Git history, branches, PRs, releases, deployments, or submodule pointers. The Growth leaf also cannot publish, spend, or perform outreach.
+
+Leaders use dependency graphs, dispatch independent ready nodes concurrently, and provide complete work-package envelopes. See [`docs/AGENTS.md`](docs/AGENTS.md).
+
+## Durable Work
+
+- All future operational Issues live in `Arzov/arz-workspace`; there is no GitHub Project. Agent policy does not create or mutate them.
+- An initiative has direct executable children only. Executing repositories reference the central child; only a `work:final` PR may close it.
+- Features use `spec.md` (CEO) → `plan.md`/`tasks.md` (CTO) → leaf execution → leader fan-in.
+- Project skills live at `projects/{project}/.opencode/skills/{project-code}-{capability}/`; generated candidates remain quarantined outside discovery.
+
+## Canonical Terminology
+
+- Permanent product branches: `main`, `dev`.
+- Temporary prefixes: `feat`, `fix`, `chore`, `rel`, `hfx`, `backport`.
+- Environments: exactly LOC, DEV, and PRD. LOC is exclusively local execution and is never provisioned, deployed, or managed by CI/infrastructure. CI/infrastructure manages only DEV and PRD: development prereleases → DEV; release candidates and final releases → PRD.
+- Validation: `V0` no-run, `V1` targeted static, `V2` targeted build/test, `V3` full verification.
+- Executable changes use TDD and clean ≥95% line, branch, and function coverage.
+- Code, comments, runtime configuration, and engineering evidence are English-only.
+
+## Future Local Canvas
+
+The approved future Canvas location is `apps/canvas/`; this agent-layer contract does not create application code. Its required behavior is local and read-only: GitHub → Canvas, loopback binding, server-only read credential, token-free snapshot state, visible stale/offline status, malformed-item isolation, and no hosting, telemetry, remote database, mutation, or deployment.
 
 ## Documentation
 
-→ See **[`docs/`](docs/)** for:
-- **[`AGENTS.md`](docs/AGENTS.md)** — Agent hierarchy, roles, naming conventions, and delegation rules
-- **[`SKILLS.md`](docs/SKILLS.md)** — Playbooks, agent-to-skill mapping, and role-specific guidelines
-
-## Workspace Structure
-
-```
-.
-├── docs/                  # Documentation (AGENTS.md, SKILLS.md)
-│   ├── AGENTS.md         # Agent catalog, hierarchy, usage examples
-│   └── SKILLS.md         # Skills, playbooks, agent assignments
-│
-├── projects/             # Project folders (git submodules)
-│   ├── streeling/        # Project: Streeling (code: stg)
-│   │   ├── specs/        # SDD artifacts per feature (spec.md, plan.md, tasks.md)
-│   │   ├── stg-api/      # Backend (Ktor + MongoDB)
-│   │   └── stg-app/      # Frontend (Compose/KMP)
-│   └── [others]/
-│
-├── .opencode/            # Agent config and skills
-│   ├── agents/           # Agent definitions (Markdown + frontmatter)
-│   ├── skills/           # Playbooks and reference materials
-│   │   ├── core/         # Shared standards
-│   │   ├── sdd/          # Spec-Driven Development workflow + templates
-│   │   ├── org-ceo-playbook/
-│   │   ├── tch-cto-playbook/
-│   │   └── tch-developer-playbook/
-│   └── node_modules/
-│
-└── arzov.code-workspace  # VS Code workspace config
-```
-
-## Architecture
-
-All projects follow **hexagonal/DDD architecture** with 4 layers:
-- **UI Layer** (`ui/`) — HTTP routes (BE) or UI screens (FE)
-- **Application Layer** (`app/`) — Use cases, business logic
-- **Core Layer** (`core/`) — Domain models, repository interfaces
-- **Infrastructure Layer** (`infra/`) — Database, external services, implementations
-
-See [hexagon-architecture.md](.opencode/skills/tch-cto-playbook/references/hexagon-architecture.md) for detailed patterns.
-
-## Technology Stack
-
-- **Backend:** Kotlin, Ktor, MongoDB, Koin DI, GitHub Actions
-- **Frontend:** Kotlin Multiplatform (KMP), Jetpack Compose, Koin DI
-- **Infrastructure:** GCP (Terraform), GitHub, Secrets via `.env`
-
-## Agent Communication
-
-Agents communicate via the `task()` function. Features follow SDD: `spec.md` (CEO) → `plan.md` + `tasks.md` (CTO) → implementation (Developer).
-
-```python
-# CEO delegates a feature to CTO (after spec approval)
-task(subagent_type="tch-cto", prompt="Spec approved at projects/{project}/specs/{slug}/spec.md — produce plan and tasks")
-
-# CEO consults CTO without triggering work
-task(subagent_type="tch-cto", prompt="CONSULT ONLY (no implementation): ...")
-
-# CTO delegates to Developer (feature / fix / simple)
-task(subagent_type="tch-developer", prompt="Execute tasks.md at projects/{project}/specs/{slug}/ — repo stg-api")
-```
-
-Investigation, adversarial review, and architectural code review are CTO responsibilities — see `tch-cto-playbook`.
-
-See [`docs/AGENTS.md`](docs/AGENTS.md#usage-examples) for more examples.
-
-## Company Standards
-
-All projects follow:
-- **GitFlow branching** (master, develop, feature/*, fix/*, release/*, hotfix/*, chore/*)
-- **Git commit conventions** (type: scope: message)
-- **Test coverage** ≥95% backend, ≥80% frontend UI logic
-- **Spec-Driven Development** for all features (see `.opencode/skills/sdd/`)
-- **No hardcoded secrets** (use `.env`)
-- **Terraform-managed infrastructure** (GCP)
-
-See [`core` skill](/.opencode/skills/core/) for detailed standards.
-
----
-
-**Need help?** See [docs/](docs/) or ask any agent.
-
-**Report bugs or request features?** Create an issue on the relevant project repo.
+- [`docs/AGENTS.md`](docs/AGENTS.md) — exact graph, permissions, envelopes, and fan-in.
+- [`docs/SKILLS.md`](docs/SKILLS.md) — global/project/candidate discovery and promotion.
+- [Central work tracking](.opencode/skills/core/references/work-tracking.md) — intended taxonomy, hierarchy, ownership, and PR linkage.
+- [Future GitFlow](.opencode/skills/tch-cto-playbook/references/gitflow-guide.md) — canonical agent policy for later Actions/ruleset work.
+- [Future local Canvas](docs/operations/canvas.md) — local-only read/security/cache contract without application code.
+- [Hexagonal architecture](.opencode/skills/tch-cto-playbook/references/hexagon-architecture.md) — Technology code structure.
+- [Legacy configuration removal](docs/operations/legacy-config-removal.md) — evidence, impact, and rollback.

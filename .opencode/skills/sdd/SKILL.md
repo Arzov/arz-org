@@ -78,8 +78,8 @@ Status: draft · Owner: CTO
 ## Affected Repos
 | Repo | Branch | Changes |
 |---|---|---|
-| {code}-api | feature/{slug} | ... |
-| {code}-app | feature/{slug} | ... |
+| {code}-api | feat/{project-code}-{central-issue-number}-{shortname} | ... |
+| {code}-app | feat/{project-code}-{central-issue-number}-{shortname} | ... |
 
 ## Domain Impact
 {New/modified entities, endpoints (per API Routing Standards), schema changes.}

@@ -1,139 +1,60 @@
-# Arzov Multi-Agent System
+# Arzov Agent Graph
 
-## Overview
+Root `opencode.json` fixes maximum subagent depth at two. Agent files are thin role boundaries; playbooks contain operating detail. OpenCode 1.18.3 or newer is required for the published `subagent_depth` schema field.
 
-3 agents organized by function and responsibility. All communication via `task(subagent_type="...", ...)`.
+## Exactly Three Leaders
 
-## Agent Hierarchy
-
-```
-        ┌──────────────────┐
-        │     org-ceo      │
-        │     (Primary)    │
-        └────────┬─────────┘
-                 │
-        ┌────────▼─────────┐
-        │     tch-cto      │
-        │  (Architecture +  │
-        │   Investigation + │
-        │   Adversarial    │
-        │   Review)        │
-        └────────┬─────────┘
-                 │
-        ┌────────▼─────────┐
-        │  tch-developer   │
-        │  Coding (BE/FE/  │
-        │   full-stack)    │
-        └──────────────────┘
+```text
+org-ceo (primary Organization leader)
+├── tch-cto (Technology leader)
+│   └── tch-developer (Technology leaf)
+└── grw-cgo (Growth leader)
+    └── grw-social-acquisition (Growth leaf)
 ```
 
-## Agents
+No Design, Finance, Legal, or Strategy leader is approved. `tch-developer` and `grw-social-acquisition` are the only initial specialist leaves.
 
-| Agent | Prefix | Function | Type | Model |
-|:---|:---:|:---|:---:|:---|
-| `org-ceo` | `org` | Strategic orchestration, mission alignment, spec ownership (SDD), delegation to CTO | primary | `openai/gpt-5.5` |
-| `tch-cto` | `tch` | Architecture, repos, CI/CD, investigation, adversarial review, code review, plan/tasks (SDD) | subagent | `github-copilot/claude-sonnet-5` |
-| `tch-developer` | `tch` | Coding (Ktor BE + KMP/Compose FE + full-stack + simple/fast tasks), executes tasks.md (SDD) | subagent | `github-copilot/claude-sonnet-4.6` |
+## Ownership and Exact Runtime Permissions
 
-**Model rationale:** CEO uses a deep-reasoning model for planning; CTO and Developer use Copilot subscription models (no pay-per-use). Avoid `opencode/*` (Zen) models — they bill per use.
+| Agent | Ownership | Edit | Bash | Delegation |
+|---|---|---|---|---|
+| `org-ceo` | Strategy, `spec.md`, cross-department fan-in | Project specs and project READMEs only | denied | only `tch-cto`, `grw-cgo` |
+| `tch-cto` | Investigation, architecture, `plan.md`/`tasks.md`, technical fan-in | allowed within envelope | ask | only `tch-developer` |
+| `grw-cgo` | Growth strategy, experiments, metrics, Growth fan-in | allowed within envelope | denied | only `grw-social-acquisition` |
+| `tch-developer` | Bounded engineering implementation/evidence | allowed within envelope | default deny; approved local validation commands ask | denied |
+| `grw-social-acquisition` | Bounded research, calendars, drafts, funnels, UTM/evidence | allowed within envelope | denied | denied |
 
-## Naming Convention
+Root policy denies direct reads/edits of `.git`, `projects/arzov/arz-credentials`, environment values, credential/service-account files, signing material, Terraform state, build/release directories, and mobile release artifacts while allowing placeholder templates.
 
-`{prefix}-{role}[-{variant}]`
+The Technology leaf's Bash policy is default-deny and allows only approved local build, test, lint, coverage, and validation command families behind an approval prompt; publication/deployment variants are denied again after broader validation patterns. Git and GitHub commands are not allowlisted. The Growth leaf has no Bash permission. Both leaves are forbidden by contract from Git/GitHub/external mutations and submodule-pointer changes. Skills and nested commands cannot broaden permissions.
 
-Prefixes by department:
-- `org`: Transversal (Organization)
-- `tch`: Tech
-- `dsg`: Design (future)
-- `fin`: Finance (future)
-- `grw`: Growth (future)
-- `leg`: Legal (future)
-- `sty`: Strategy (future)
+## Dependency Graph and Parallel Work
 
-## Capabilities Absorbed
+Leaders map work to a dependency graph. A node is ready after all predecessors have verified evidence. Dispatch every independent, path-disjoint ready node concurrently; serialize overlapping writes and external state. One leader owns fan-in and shared checklists.
 
-The system was simplified from 8 agents to 3. The capabilities that previously had dedicated agents are now absorbed as follows:
+Every delegation repeats the complete envelope:
 
-| Former agent | Capability | New owner |
-|---|---|---|
-| `org-analyzer` | Codebase investigation + atomized planning | `tch-cto` — see `tch-cto-playbook` → *Investigation Methodology* |
-| `tch-auditor` | Adversarial architectural review, risk assessment | `tch-cto` — see `tch-cto-playbook` → *Adversarial Review* |
-| `tch-auditor-coder` | Code review of PRs / diffs | `tch-cto` (architectural diffs) or `tch-developer` (mechanical diffs) — see `tch-cto-playbook` → *Code Review* |
-| `tch-cto-review` | Architectural sanity check | `tch-cto` (self-review) |
-| `tch-developer-fast` | Simple, fast coding tasks | `tch-developer` (same agent) |
+1. repository and working directory;
+2. task IDs and objective;
+3. exhaustive allowed writes;
+4. forbidden writes;
+5. dependencies;
+6. frozen contracts;
+7. acceptance criteria;
+8. validation level and required checks;
+9. expected evidence; and
+10. external-mutation boundary.
 
-## Feature Flow (SDD)
+The canonical wording is [delegation-contract.md](../.opencode/skills/core/references/delegation-contract.md). “Same as above” is invalid.
 
-Features follow **Spec-Driven Development** — three persistent artifacts before any code, at `projects/{project}/specs/{feature-slug}/`. Full workflow and templates: `.opencode/skills/sdd/SKILL.md`.
+## Fan-In
 
-```
-spec.md (CEO) → plan.md + tasks.md (CTO) → implementation (Developer) → review (CTO) → done (CEO)
-```
+Leaves preserve unrelated changes, stop on conflicts, and report exact paths, completed IDs, commands/results, clean coverage when required, skipped checks, and blockers. They do not update shared task checkboxes unless that exact file is allowed. The leader verifies scope, contracts, evidence, and path overlap; reconciles shared files once; and records only verified completion.
 
-Bug fixes and chores skip SDD; features never do.
+## SDD and Central Issues
 
-## Usage Examples
+Features follow `spec.md` (CEO) → `plan.md`/`tasks.md` (CTO) → leaf packages → leader review → CEO completion. Future operational state and ownership live in central `Arzov/arz-workspace` Issues, not GitHub Projects or duplicated spec status. Agent policy does not itself create or mutate GitHub state.
 
-CEO → CTO (feature, after spec approval):
-```python
-task(subagent_type="tch-cto", prompt="Spec approved at projects/{project}/specs/{slug}/spec.md — produce plan and tasks")
-```
+## Future Operations Boundary
 
-CEO → CTO (advisory consultation, no execution):
-```python
-task(subagent_type="tch-cto", prompt="CONSULT ONLY (no implementation): feasibility of real-time notifications in stg-app?")
-```
-
-CTO → Developer (feature / fix / simple):
-```python
-task(subagent_type="tch-developer", prompt="Execute tasks.md at projects/{project}/specs/{slug}/ — repo stg-api")
-task(subagent_type="tch-developer", prompt="Rename variable in RouteX")
-```
-
-Continue an existing developer session:
-```python
-task(subagent_type="tch-developer", task_id="{id}", prompt="Fix coverage gap in AuthUseCase")
-```
-
-## Skills & Playbooks
-
-```
-.opencode/skills/
-├── core/                         (shared reference — no prefix)
-├── sdd/                          (Spec-Driven Development workflow — all agents)
-├── org-ceo-playbook/             (CEO strategic orchestration)
-├── tch-cto-playbook/             (Architecture + investigation + adversarial review + code review)
-└── tch-developer-playbook/       (BE/FE implementation)
-```
-
-See [`SKILLS.md`](./SKILLS.md) for details on each skill and agent assignments.
-
-## Delegation Rules
-
-### CEO delegates only to CTO
-```python
-task(subagent_type="tch-cto", prompt="...")
-```
-CEO never calls `tch-developer` directly.
-For technical questions during conversation, the CEO uses the `CONSULT ONLY (no implementation):` prefix — the CTO answers with analysis only (no code, no delegation).
-
-### CTO delegates only to Developer
-```python
-task(subagent_type="tch-developer", prompt="...")
-```
-Investigation and adversarial review are CTO responsibilities — not delegated.
-
-### Developer never delegates
-Permission: `task: deny`
-
-## Future Expansion
-
-When adding agents for other departments (Design, Finance, Growth, Legal, Strategy), follow the naming convention:
-
-- `dsg-ux` (Design → UX specialist)
-- `fin-analyst` (Finance → Analyst)
-- etc.
-
----
-
-> **Configuration:** All agent definitions in `.opencode/agents/`. All playbooks in `.opencode/skills/`.
+Central Issue forms/labels, GitFlow Actions/rulesets, and the local Canvas application are future implementation slices. Agents may apply their documented policy only inside an explicitly authorized envelope. Arzov has exactly three environments: LOC, DEV, and PRD. LOC is exclusively local execution and is never provisioned, deployed, or managed by CI/infrastructure. Only DEV and PRD exist in CI/infrastructure: development prereleases target DEV; release candidates and final releases target PRD.

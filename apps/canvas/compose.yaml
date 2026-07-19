@@ -1,0 +1,28 @@
+services:
+  canvas:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: arzov-canvas:local
+    init: true
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      CANVAS_GITHUB_TOKEN: ${CANVAS_GITHUB_TOKEN:?Set CANVAS_GITHUB_TOKEN in apps/canvas/.env}
+      CANVAS_REPOSITORY: ${CANVAS_REPOSITORY:-Arzov/arz-workspace}
+      CANVAS_CACHE_PATH: /data/snapshot.json
+      CANVAS_STALE_AFTER_SECONDS: ${CANVAS_STALE_AFTER_SECONDS:-900}
+      CANVAS_HOST: 0.0.0.0
+      CANVAS_PORT: 4321
+    ports:
+      - "127.0.0.1:${CANVAS_PORT:-4321}:4321"
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    volumes:
+      - canvas-cache:/data
+
+volumes:
+  canvas-cache:

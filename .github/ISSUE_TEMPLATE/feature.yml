@@ -1,0 +1,69 @@
+name: Feature
+description: Define an executable feature as a direct child of a central initiative.
+title: "[Feature] "
+labels:
+  - type:feature
+  - work:child
+  - state:triage
+body:
+  - type: markdown
+    attributes:
+      value: After creation, the visible ID is `UPPERCASE(project code)-issue number`; branch names use the lowercase token. This Issue cannot have children.
+  - type: input
+    id: parent
+    attributes:
+      label: Parent initiative
+      description: Reference the one central initiative that directly owns this work.
+      placeholder: "Arzov/arz-workspace#100"
+    validations:
+      required: true
+  - type: input
+    id: project_code
+    attributes:
+      label: Project code
+      description: Registered three-character lowercase code from the central taxonomy, such as arz or stg.
+      placeholder: stg
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: User or business outcome
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Use observable Given/When/Then criteria.
+      placeholder: "- [ ] Given ..., when ..., then ..."
+    validations:
+      required: true
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Dependencies
+      description: Reference blocking work or write None.
+    validations:
+      required: true
+  - type: input
+    id: spec
+    attributes:
+      label: Approved spec link
+      description: Repository path or immutable URL to the approved spec.
+    validations:
+      required: true
+  - type: textarea
+    id: repositories
+    attributes:
+      label: Executing repositories
+      description: List repositories that may produce PRs referencing this child.
+    validations:
+      required: true
+  - type: checkboxes
+    id: child_contract
+    attributes:
+      label: Child contract
+      options:
+        - label: I confirm this is a direct executable child and will not have child Issues.
+          required: true

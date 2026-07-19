@@ -1,0 +1,76 @@
+name: Growth campaign
+description: Propose an evidence-based campaign without authorizing publication, outreach, spend, or budget.
+title: "[Campaign] "
+labels:
+  - type:campaign
+  - work:child
+  - state:triage
+body:
+  - type: input
+    id: parent
+    attributes:
+      label: Parent initiative
+      placeholder: "Arzov/arz-workspace#100"
+    validations:
+      required: true
+  - type: input
+    id: project_code
+    attributes:
+      label: Project code
+      placeholder: stg
+    validations:
+      required: true
+  - type: textarea
+    id: audience
+    attributes:
+      label: Audience and evidence
+      description: Define the segment, need, and evidence supporting the hypothesis.
+    validations:
+      required: true
+  - type: textarea
+    id: channels
+    attributes:
+      label: Channels, content, and frequency
+      description: Propose channels and cadence; this is not publication approval.
+    validations:
+      required: true
+  - type: textarea
+    id: funnel
+    attributes:
+      label: Funnel and call to action
+    validations:
+      required: true
+  - type: textarea
+    id: metrics
+    attributes:
+      label: Success and guardrail metrics
+      placeholder: |
+        Primary metric:
+        Baseline:
+        Target hypothesis:
+        Guardrails:
+    validations:
+      required: true
+  - type: textarea
+    id: utm
+    attributes:
+      label: UTM proposal
+      description: Define source, medium, campaign, content, and term conventions.
+    validations:
+      required: true
+  - type: textarea
+    id: approvals
+    attributes:
+      label: Human approval gates
+      description: Name the approvers required before publication, paid spend, mass outreach, or budget commitment.
+    validations:
+      required: true
+  - type: checkboxes
+    id: safety_contract
+    attributes:
+      label: Campaign safety contract
+      options:
+        - label: I understand this Issue authorizes research and drafts only; publication, outreach, spend, and budget require explicit human approval.
+          required: true
+        - label: I confirm this is a direct executable child and will not have child Issues.
+          required: true
