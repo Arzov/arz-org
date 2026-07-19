@@ -27,9 +27,9 @@ An active entrypoint is named exactly `SKILL.md` and has valid YAML frontmatter 
 | `grw-social-acquisition-playbook` | Listening, research, content pillars, daily calendars, drafts, funnels, UTM and evidence outputs. |
 | `tch-quality` | TDD, clean ≥95% coverage, lint/warnings, duplication, dead code, and truthful V2/V3 evidence. |
 | `commit` | The single commit skill; use only for commit-message questions or an explicit commit request. |
-| `github-operations` | Narrow GitHub CLI inspection and exact user-authorized private-repository or central-Issue creation through the CTO. |
+| `github-operations` | Narrow GitHub CLI inspection and exact user-authorized private-repository, central-Issue, or Project operations through the CTO. |
 
-The commit and GitHub operations skills never grant authorization. `github-operations` is non-triggering for general Git/GitHub work, denies generic API/MCP access, and keeps authenticated inspection and its two creation shapes behind CTO `ask`; all leaves remain denied.
+The commit and GitHub operations skills never grant authorization. `github-operations` is non-triggering for general Git/GitHub work. Project triggers are an explicit read-only Project inspection or an exact current user authorization for one supported Project create/private-visibility/field/item command. Authenticated inspection and mutation remain behind CTO `ask`; every mutation also requires a reviewed command-specific preview and user confirmation. Generic API/GraphQL, GitHub MCP, destructive/project-wide commands, token exposure, bulk mutation, and unlisted commands remain denied, as do all GitHub commands for both leaves.
 
 ## Agent Mapping
 
@@ -41,7 +41,7 @@ The commit and GitHub operations skills never grant authorization. `github-opera
 
 Agents load skills on demand; an agent prompt remains thin. Project skills may specialize but cannot weaken global policy, permissions, security, TDD, or quality gates.
 
-For an explicit GitHub CLI inspection or exact repository/central-Issue creation request, the CTO additionally loads `github-operations`. The CEO and CGO route authorized operations to the CTO rather than loading an execution surface; leaves never execute it.
+For an explicit GitHub CLI inspection or exact repository/central-Issue/Project operation, the CTO additionally loads `github-operations`. The CEO and CGO route exact authorized operations to the CTO rather than loading an execution surface; leaves never execute it. Project commands run one at a time only after exact authorization, preview, confirmation, and runtime `ask`, with a read-only receipt after mutation.
 
 ## Candidate Classification and Generation
 

@@ -1,13 +1,27 @@
 # Central Work Tracking — Future Operations Policy
 
-The canonical agent contract is [`.opencode/skills/core/references/work-tracking.md`](../../.opencode/skills/core/references/work-tracking.md). This document is an operator-facing overview. Neither file creates or proves the existence of GitHub Issues, labels, forms, milestones, hierarchy links, or Projects.
+The canonical agent contract is [`.opencode/skills/core/references/work-tracking.md`](../../.opencode/skills/core/references/work-tracking.md). This document is an operator-facing overview. Neither file creates or proves the existence of GitHub Issues, labels, forms, milestones, hierarchy links, or a Project.
 
 ## Intended Model
 
-- All new operational work is intended to use Issues in `Arzov/arz-workspace`; GitHub Projects are not used.
+- All new operational work uses Issues in `Arzov/arz-workspace` as the canonical record.
 - An initiative is a planning parent with one level of executable child Issues. Children cannot have children.
-- A child owns state, assignment, dependencies, approvals, blockers, and evidence links. Specs preserve decisions without duplicating execution state.
+- Each Issue owns its body, lifecycle state, assignment and ownership, hierarchy, dependencies, acceptance criteria, approvals, blockers, and evidence. Specs preserve decisions without duplicating execution state.
 - Visible IDs are uppercase project code plus central number (`STG-142`); branch tokens use lowercase (`stg-142`). Agents never invent the number.
+
+## Non-Canonical Portfolio Index
+
+Exactly one future organization Project is approved with this fixed model:
+
+- Owner `Arzov`; title `Arzov Work`; private visibility.
+- Items only from `Arzov/arz-workspace` Issues; no draft items or items from other repositories.
+- Native `Status`.
+- Single-select `Project`: `ARZ`, `STG`.
+- Single-select `Department`: `ORG`, `TCH`, `GRW`.
+- Single-select `Priority`: `P0`, `P1`, `P2`, `P3`.
+- Views: `Portfolio`, `By Project`, `By Department`, `My Work`.
+
+The Project is only an index. Do not duplicate Issue bodies, acceptance criteria, or lifecycle history in Project fields. If Project metadata and an Issue disagree, the Issue wins and the index must be corrected. Work execution remains valid when the index is unavailable.
 
 ## Intended Taxonomy and Forms
 
@@ -21,4 +35,4 @@ Every executing-repository PR uses the exact non-closing child reference such as
 
 ## Authorization Boundary
 
-Creating/editing/commenting on/closing Issues, changing hierarchy/labels/milestones/assignees, creating forms or Projects, and applying PR labels are external mutations. They require a separately authorized work package and suitable permissions. A planning, implementation, validation, or evidence request does not imply authorization.
+Creating/editing/commenting on/closing Issues, changing hierarchy/labels/milestones/assignees, creating forms, changing Project fields/views/items, and applying PR labels are external mutations. Only the CTO may execute the narrow `github-operations` surface. Every Project mutation requires exact current authorization, a reviewed command-specific preview, confirmation, runtime `ask`, and a read-only receipt, one command at a time. The CEO and CGO route exact authorized operations; leaves cannot mutate GitHub. Generic API/GraphQL, GitHub MCP, destructive/project-wide commands, token exposure, bulk mutation, and unlisted commands remain forbidden. A planning, implementation, validation, authentication, or evidence request does not imply authorization.

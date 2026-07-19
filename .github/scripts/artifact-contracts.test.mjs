@@ -142,17 +142,9 @@ test('canonical workflows have explicit security boundaries and no deploy coupli
   assert.doesNotMatch(releaseScript, /auto[_-]?merge/i);
 });
 
-test('Canvas and root operations add no Project, deployment, telemetry, or public-token artifact', async () => {
+test('root operations use no generic Project API or workflow dependency', async () => {
   const rootWorkflowFiles = await filesBelow('.github/workflows');
   assert.deepEqual(rootWorkflowFiles, ['.github/workflows/quality.yml', '.github/workflows/release-process.reusable.yml']);
-  const canvasFiles = await filesBelow('apps/canvas', { ignore: new Set(['node_modules', 'dist', 'coverage', '.astro']) });
-  assert.ok(canvasFiles.length > 0, 'Canvas package must exist for boundary validation.');
-  for (const path of canvasFiles) {
-    const source = await text(path);
-    assert.doesNotMatch(path, /\.github\/workflows|vercel|netlify/i);
-    assert.doesNotMatch(source, /PUBLIC_[A-Z0-9_]*TOKEN\s*=|projectV2|createProjectV2|updateProjectV2/i);
-    if (!path.endsWith('.md')) assert.doesNotMatch(source, /@sentry|posthog|segment\.com|google-analytics|mixpanel/i);
-  }
   const operationsFiles = [
     ...await filesBelow('.github/ISSUE_TEMPLATE'),
     ...await filesBelow('.github/workflows'),

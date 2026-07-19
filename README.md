@@ -11,7 +11,7 @@ Quit and restart OpenCode after changing runtime, agent, or skill files; configu
 ### Operator Dependencies
 
 - OpenCode 1.18.3 or newer.
-- GitHub CLI (`gh`) 2.x for user-authorized repository and central-Issue operations. Authentication is operator-managed; agents may check status but never request or print a token.
+- GitHub CLI (`gh`) 2.x for user-authorized repository, central-Issue, and narrow Project operations. Authentication is operator-managed; agents may check status but never request or print a token.
 
 GitHub mutations are not implied by installation or authentication. Only the CTO may execute the narrow `github-operations` command surface after exact user authorization, reviewed preview, confirmation, and runtime `ask` approval.
 
@@ -31,8 +31,9 @@ Leaders use dependency graphs, dispatch independent ready nodes concurrently, an
 
 ## Durable Work
 
-- All future operational Issues live in `Arzov/arz-workspace`; there is no GitHub Project. Agent policy does not create or mutate them.
+- All future operational Issues live in `Arzov/arz-workspace` and remain canonical. Exactly one future private organization Project, `Arzov Work`, may index only those Issues for non-canonical portfolio views; agent policy does not prove or create it.
 - An initiative has direct executable children only. Executing repositories reference the central child; only a `work:final` PR may close it.
+- Issues own bodies, lifecycle, ownership, hierarchy, dependencies, acceptance, approvals, blockers, and evidence. The Project must not duplicate those records, and conflicts resolve to the Issue.
 - Features use `spec.md` (CEO) → `plan.md`/`tasks.md` (CTO) → leaf execution → leader fan-in.
 - Project skills live at `projects/{project}/.opencode/skills/{project-code}-{capability}/`; generated candidates remain quarantined outside discovery.
 
@@ -45,17 +46,13 @@ Leaders use dependency graphs, dispatch independent ready nodes concurrently, an
 - Executable changes use TDD and clean ≥95% line, branch, and function coverage.
 - Code, comments, runtime configuration, and engineering evidence are English-only.
 
-## Future Local Canvas
-
-The approved future Canvas location is `apps/canvas/`; this agent-layer contract does not create application code. Its required behavior is local and read-only: GitHub → Canvas, loopback binding, server-only read credential, token-free snapshot state, visible stale/offline status, malformed-item isolation, and no hosting, telemetry, remote database, mutation, or deployment.
-
 ## Documentation
 
 - [`docs/AGENTS.md`](docs/AGENTS.md) — exact graph, permissions, envelopes, and fan-in.
 - [`docs/SKILLS.md`](docs/SKILLS.md) — global/project/candidate discovery and promotion.
 - [GitHub CLI operations](docs/operations/github-cli.md) — required dependency, role permissions, and narrow authorization boundary.
 - [Central work tracking](.opencode/skills/core/references/work-tracking.md) — intended taxonomy, hierarchy, ownership, and PR linkage.
+- [Project creation preview](docs/operations/github-project-preview.md) — non-executed metadata, command sequence, verification, and manual view steps.
 - [Future GitFlow](.opencode/skills/tch-cto-playbook/references/gitflow-guide.md) — canonical agent policy for later Actions/ruleset work.
-- [Future local Canvas](docs/operations/canvas.md) — local-only read/security/cache contract without application code.
 - [Hexagonal architecture](.opencode/skills/tch-cto-playbook/references/hexagon-architecture.md) — Technology code structure.
 - [Legacy configuration removal](docs/operations/legacy-config-removal.md) — evidence, impact, and rollback.

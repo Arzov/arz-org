@@ -31,9 +31,7 @@
       "**/build/**",
       "**/dist/**",
       "**/release/**",
-      "**/.terraform/**",
-      "apps/canvas/.cache/**",
-      "apps/canvas/.data/**"
+      "**/.terraform/**"
     ]
   },
   "permission": {

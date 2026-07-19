@@ -1,6 +1,6 @@
 ---
 name: arz-operations
-description: "Arzov agentic-operations context for central Issues, future GitFlow Actions, future local Canvas, and project skills. Use ONLY when work targets Arzov/arz-workspace operations policy or projects/arzov agent artifacts."
+description: "Arzov operations context for central Issues, the portfolio Project, future GitFlow Actions, and project skills. Use ONLY when work targets Arzov/arz-workspace operations policy or projects/arzov agent artifacts."
 ---
 
 # Arzov Operations
@@ -14,23 +14,21 @@ This active project skill specializes company policy for the `arz` project. Glob
 - Global agent/runtime policy lives under root `.opencode/`; this skill provides project context only.
 - Credentials, environment values, signing material, release artifacts, `.git`, and submodule pointers remain protected.
 
-## Central Issues Policy
+## Central Work Policy
 
-- Future operational work is tracked in central `Arzov/arz-workspace` Issues, never a GitHub Project.
+- Future operational work is tracked in central `Arzov/arz-workspace` Issues. Issues are canonical for body, lifecycle state, assignment and ownership, hierarchy, dependencies, acceptance criteria, approvals, blockers, and evidence.
 - An initiative may have only one level of executable child Issues. State, ownership, and progress belong in those Issues rather than duplicated spec checklists.
 - Visible work IDs use uppercase `ARZ-{central-issue-number}`; branch IDs use lowercase `arz-{central-issue-number}`.
 - Executing-repository PRs reference the central child Issue. Only the final completing PR may use a closing keyword.
-- Issue taxonomy, forms, labels, and automation are intended policy; their presence must not be inferred. One exact Issue creation may be separately authorized and routed to the CTO under the global `github-operations` skill, but this project skill grants no mutation authority.
+- Exactly one future private organization Project is approved as a non-canonical portfolio index: owner `Arzov`, title `Arzov Work`, and items only from central Issues. It uses native `Status`; single-select `Project` (`ARZ`, `STG`), `Department` (`ORG`, `TCH`, `GRW`), and `Priority` (`P0`, `P1`, `P2`, `P3`); and views `Portfolio`, `By Project`, `By Department`, and `My Work`.
+- The Project never replaces Issues or duplicates Issue bodies, acceptance criteria, or lifecycle history. Conflicts resolve to the Issue.
+- Issue taxonomy, forms, labels, automation, and the Project are intended policy; their presence must not be inferred. Exact authorized operations route to the CTO under the global `github-operations` skill, but this project skill grants no mutation authority.
 
 ## Future GitFlow Policy
 
 Future repository Actions may implement the canonical Technology GitFlow contract; this skill does not claim those Actions or rulesets are installed. Permanent branches are `main` and `dev`; approved temporary prefixes are `feat`, `fix`, `chore`, `rel`, `hfx`, and `backport`. Start operations create branches only, reconciliation is idempotent and opens at most one backport PR, cleanup protects permanent branches, and release-process automation remains separate from deployment.
 
 Arzov has exactly three environments: LOC, DEV, and PRD. LOC is exclusively for local execution and is never provisioned, deployed, or managed by CI/infrastructure. CI/infrastructure manages only DEV and PRD: development prereleases target DEV; release candidates and final releases target PRD.
-
-## Future Local Canvas Policy
-
-A future implementation may live under `apps/canvas/`, but this skill does not authorize or represent Canvas code, hosting, or deployment. The contract is loopback-only, read-only GitHub-to-local sync, token-safe, telemetry-free, and remote-database-free. A token-free local snapshot may support startup and manual refresh with visible stale/offline state; malformed Issues must be isolated instead of breaking the view.
 
 ## Project-Skill Lifecycle
 
@@ -41,5 +39,6 @@ A future implementation may live under `apps/canvas/`, but this skill does not a
 ## Boundaries
 
 - Use this skill for Arzov operational decisions and agent-layer artifacts; do not use it as authority for unrelated projects or product behavior.
-- Treat GitFlow Actions/rulesets and Canvas as policy-only future operations. Central-Issue creation remains external and is available only through a separate exact authorization and the narrow global `github-operations` procedure.
+- Treat central Issues, the portfolio Project, and GitFlow Actions/rulesets as policy-only future operations. Only the CTO may execute the narrow global `github-operations` procedure; the CEO and CGO route exact authorized operations, and both leaves remain denied.
+- Every Project mutation requires exact authorization, a command-specific preview, confirmation, and runtime `ask`. Generic API/GraphQL, GitHub MCP, deletion/destructive/project-wide commands, token exposure, bulk mutation, and unlisted GitHub commands remain forbidden.
 - Never infer authorization to mutate Git/GitHub state, external systems, protected repositories, credentials, or generated/release artifacts.

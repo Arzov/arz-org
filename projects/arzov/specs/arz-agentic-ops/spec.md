@@ -2,6 +2,8 @@
 
 Slug: `arz-agentic-ops` · Status: done · Date: 2026-07-18 · Revision: agent-layer-only-loc-dev-prd
 
+> **Superseded on 2026-07-18:** The completed record below is preserved unchanged as historical truth, but its no-GitHub-Project and local Canvas decisions were superseded by the approved `arz-global-work-project` spec. Current policy keeps central Issues canonical and permits exactly one private organization Project as a non-canonical portfolio index.
+
 ## Problem
 
 Arzov's current agent configuration, work tracking, GitFlow documentation, quality rules, and project knowledge are fragmented or inconsistent. Work is not identified through a durable central ID, repeated instructions are not systematically converted into reusable skills, technical execution cannot safely fan out across specialists, and there is no simple local view of company work.

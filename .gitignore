@@ -46,10 +46,6 @@ GoogleService-Info.plist
 *.dmg
 *.pkg
 
-# Local Canvas state
-apps/canvas/.cache/
-apps/canvas/.data/
-
 # IDE
 .vscode/settings.json
 .idea/

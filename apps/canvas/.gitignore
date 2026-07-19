@@ -1,9 +1,0 @@
-.env
-.env.*
-!.env.example
-.canvas/
-.astro/
-coverage/
-dist/
-node_modules/
-npm-debug.log*

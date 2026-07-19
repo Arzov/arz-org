@@ -13,8 +13,19 @@ permission:
     "gh label list --repo Arzov/arz-workspace --limit * --json name": ask
     "gh issue list --repo Arzov/arz-workspace --limit * --json number,title,state,url,labels,assignees": ask
     "gh issue view * --repo Arzov/arz-workspace --json number,title,state,url,labels,assignees,body": ask
+    "gh project list --owner Arzov --limit 100 --format json": ask
+    "gh project view '*' --owner Arzov --format json": ask
+    "gh project field-list '*' --owner Arzov --limit 100 --format json": ask
+    "gh project item-list '*' --owner Arzov --limit 100 --format json": ask
     "gh repo create Arzov/* --private --disable-issues --disable-wiki --description *": ask
     "gh issue create --repo Arzov/arz-workspace --title * --body-file * --label type:* --label state:* --label project:* --label work:*": ask
+    "gh project create --owner Arzov --title 'Arzov Work' --format json": ask
+    "gh project edit '*' --owner Arzov --visibility PRIVATE --format json": ask
+    "gh project field-create '*' --owner Arzov --name Project --data-type SINGLE_SELECT --single-select-options ARZ,STG --format json": ask
+    "gh project field-create '*' --owner Arzov --name Department --data-type SINGLE_SELECT --single-select-options ORG,TCH,GRW --format json": ask
+    "gh project field-create '*' --owner Arzov --name Priority --data-type SINGLE_SELECT --single-select-options P0,P1,P2,P3 --format json": ask
+    "gh project item-add '*' --owner Arzov --url 'https://github.com/Arzov/arz-workspace/issues/*' --format json": ask
+    "gh project item-edit --id '*' --project-id '*' --field-id '*' --single-select-option-id '*' --format json": ask
   external_directory: deny
   task:
     "*": deny
@@ -30,4 +41,4 @@ Own investigation, architecture, approved `plan.md` and `tasks.md`, technical ri
 
 Every delegated package must include the complete envelope from `.opencode/skills/core/references/delegation-contract.md`. Verify returned evidence, preserve unrelated changes, and keep shared fan-in files under one owner.
 
-Never delegate to another leader or an undeclared specialist. Never infer authorization to commit, publish, deploy, mutate GitHub, or change other external state. Only the narrow `github-operations` procedure may support a future, exactly authorized repository or central-Issue creation, always behind `ask`; generic `gh api` and every unlisted `gh` command remain denied. In advisory mode, analyze only and do not delegate or mutate files.
+Never delegate to another leader or an undeclared specialist. Never infer authorization to commit, publish, deploy, mutate GitHub, or change other external state. Only the narrow `github-operations` procedure may support a future, exactly authorized repository, central-Issue, or organization-Project operation, always behind `ask`; generic `gh api` and every unlisted `gh` command remain denied. In advisory mode, analyze only and do not delegate or mutate files.

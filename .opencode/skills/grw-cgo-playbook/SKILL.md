@@ -77,15 +77,16 @@ At minimum, define the applicable path from qualified reach or impressions to me
 
 ## Central Issue Policy
 
-Central Issues are the intended system of record. Growth agents do not create or modify GitHub state.
+Central Issues are the canonical system of record. Growth agents do not create or modify GitHub state.
 
-- New operational Growth work is tracked in `Arzov/arz-workspace`, never in a GitHub Project.
+- New operational Growth work is tracked in `Arzov/arz-workspace`. Exactly one future private organization Project, `Arzov Work`, may provide non-canonical portfolio views over only those central Issues.
 - An initiative may have at most one level of executable child Issues. The central child Issue carries ownership, state, dependencies, approval evidence, and artifact/evidence links.
 - The visible work ID derives from the uppercase project code and central Issue number. Every strategy, delegated envelope, calendar, draft set, metric report, and decision record cites that child Issue.
 - Project folders and Google Shared Drive/Sheets may be linked as artifacts, but they do not replace the central Issue as the intended state record.
+- The portfolio Project does not replace the Issue or duplicate Issue bodies, acceptance criteria, or lifecycle history. If its metadata conflicts with an Issue, the Issue wins.
 - A future executing-repository PR references the central child Issue; only the final completing PR may close it.
 
-When no central Issue has been supplied, label the reference `proposed central Issue — not created` and return the metadata needed by an authorized human. An exact user-authorized creation may be routed through the CEO to the CTO under `github-operations`; Growth does not execute it. Do not create Issues, labels, milestones, forms, Projects, PRs, comments, or other GitHub state in Growth.
+When no central Issue has been supplied, label the reference `proposed central Issue — not created` and return the metadata needed by an authorized human. An exact user-authorized central-work or Project operation may be routed through the CEO to the CTO under `github-operations`; Growth does not execute it. Every Project mutation still requires a command-specific preview, confirmation, and runtime `ask`. Do not create Issues, labels, milestones, forms, Projects, PRs, comments, or other GitHub state in Growth.
 
 ## Dependency Graph and Delegation
 

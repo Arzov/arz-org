@@ -157,9 +157,9 @@ Return one traceable package containing:
 
 ## Central Issue Linkage
 
-Central Issues are intended future system-of-record behavior. All outputs cite the supplied `Arzov/arz-workspace` executable child Issue; linked project folders or Google Shared Drive/Sheets are artifacts, not replacements for central ownership, state, dependencies, approvals, and evidence. No GitHub Project is used.
+Central Issues are the canonical system of record. All outputs cite the supplied `Arzov/arz-workspace` executable child Issue; linked project folders or Google Shared Drive/Sheets are artifacts, not replacements for central ownership, state, dependencies, approvals, and evidence. Exactly one future private organization Project, `Arzov Work`, may index only those Issues as a non-canonical portfolio view. It does not duplicate Issue bodies, acceptance criteria, or lifecycle history, and the Issue wins any conflict.
 
-If no central Issue exists in the envelope, write `proposed central Issue — not created` and return suggested metadata to the CGO. Never create or mutate the Issue, its hierarchy, labels, forms, comments, milestones, PR linkage, or any GitHub state. A calendar, draft, approval record, or proposed linkage is never proof that publication, spend, or outreach occurred.
+If no central Issue exists in the envelope, write `proposed central Issue — not created` and return suggested metadata to the CGO. Never create or mutate the Issue, its hierarchy, labels, forms, comments, milestones, PR linkage, Project fields/views/items, or any GitHub state. A calendar, draft, approval record, or proposed linkage is never proof that publication, spend, or outreach occurred.
 
 ## Completion Check
 
