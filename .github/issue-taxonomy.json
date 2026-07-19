@@ -36,7 +36,7 @@
     "skill-candidate": { "label": "type:skill-candidate", "executable": true, "hierarchyRole": "child" }
   },
   "states": [
-    { "name": "state:triage", "order": 0, "terminal": false },
+    { "name": "state:todo", "order": 0, "terminal": false },
     { "name": "state:ready", "order": 1, "terminal": false },
     { "name": "state:in-progress", "order": 2, "terminal": false },
     { "name": "state:blocked", "order": 3, "terminal": false },
@@ -45,14 +45,14 @@
     { "name": "state:cancelled", "order": 6, "terminal": true }
   ],
   "lifecycle": {
-    "initialState": "state:triage",
+    "initialState": "state:todo",
     "nonTerminalIssueStatus": "open",
     "automaticTransitions": false,
     "allowedTransitions": {
-      "state:triage": ["state:ready", "state:blocked", "state:cancelled"],
+      "state:todo": ["state:ready", "state:blocked", "state:cancelled"],
       "state:ready": ["state:in-progress", "state:blocked", "state:cancelled"],
       "state:in-progress": ["state:blocked", "state:review", "state:cancelled"],
-      "state:blocked": ["state:triage", "state:ready", "state:in-progress", "state:cancelled"],
+      "state:blocked": ["state:todo", "state:ready", "state:in-progress", "state:cancelled"],
       "state:review": ["state:in-progress", "state:blocked", "state:done", "state:cancelled"],
       "state:done": [],
       "state:cancelled": []
@@ -73,8 +73,21 @@
     "reopen": {
       "humanApprovalRequired": true,
       "issueStatus": "open",
-      "targetState": "state:triage",
+      "targetState": "state:todo",
       "reassess": ["scope", "dependencies", "validation", "branch", "targetDate"]
+    },
+    "projectStatus": {
+      "fieldName": "Status",
+      "canonicalRecord": "issue",
+      "values": {
+        "state:todo": "Todo",
+        "state:ready": "Ready",
+        "state:in-progress": "In Progress",
+        "state:review": "Review",
+        "state:done": "Done",
+        "state:blocked": "Blocked",
+        "state:cancelled": "Cancelled"
+      }
     }
   },
   "planning": {
@@ -147,7 +160,7 @@
     { "name": "type:campaign", "color": "FBCA04", "description": "Growth campaign requiring human publication and spend approval" },
     { "name": "type:decision", "color": "BFDADC", "description": "Durable decision with options and consequences" },
     { "name": "type:skill-candidate", "color": "7057FF", "description": "Quarantined candidate awaiting promotion review" },
-    { "name": "state:triage", "color": "D4C5F9", "description": "Needs classification or ownership" },
+    { "name": "state:todo", "color": "D4C5F9", "description": "Captured work with planning incomplete" },
     { "name": "state:ready", "color": "C2E0C6", "description": "Ready to execute with contracts and dependencies resolved" },
     { "name": "state:in-progress", "color": "0075CA", "description": "Actively being executed" },
     { "name": "state:blocked", "color": "B60205", "description": "Blocked with the blocker recorded" },

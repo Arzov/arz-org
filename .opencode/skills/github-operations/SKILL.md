@@ -133,7 +133,7 @@ Reopening requires exact human approval and a reviewed comment that records reas
 gh issue reopen '<issue-number>' --repo Arzov/arz-workspace --comment '<reviewed-reassessment>'
 ```
 
-Verify the Issue is open and the comment is present. Then separately preview, authorize, confirm, and execute the one-label transition from the verified terminal label to `state:triage`. Verify the Issue is open with exactly `state:triage`. Any Target Date adjustment is a later, separately audited procedure. Report and stop on a partial reopen; never hide or automatically repair state/open-status divergence.
+Verify the Issue is open and the comment is present. Then separately preview, authorize, confirm, and execute the one-label transition from the verified terminal label to `state:todo`. Verify the Issue is open with exactly `state:todo`. Any Target Date adjustment is a later, separately audited procedure. Report and stop on a partial reopen; never hide or automatically repair state/open-status divergence.
 
 ## Organization Project Operations
 
@@ -141,7 +141,7 @@ The sole approved Project is an organization-owned, private portfolio index over
 
 - owner: `Arzov`;
 - title: `Arzov Work`;
-- native field: `Status`;
+- native field: `Status`, with lifecycle values `Todo`, `Ready`, `In Progress`, `Review`, `Done`, `Blocked`, and `Cancelled` mirroring the canonical Issue state;
 - single-select field `Project`: `ARZ`, `STG`;
 - single-select field `Department`: `ORG`, `TCH`, `GRW`;
 - single-select field `Priority`: `P0`, `P1`, `P2`, `P3`; and

@@ -2,6 +2,8 @@
 
 Status: approved · Owner: CTO · Date: 2026-07-18
 
+Terminology update `WOW-TODO-1` (2026-07-18): `Todo`/`state:todo` is the canonical captured, planning-incomplete state; `Ready` remains the planning-gate-passed state.
+
 ## Approach
 
 Implement one local, policy-only request-to-closure workflow without mutating GitHub or product repositories. The global `work-management` skill will be the trigger entrypoint and its reference will be the canonical lifecycle contract. Existing role, SDD, GitFlow, quality, commit, GitHub-operation, project, and operator documents will point to that contract and retain only role-specific rules.
@@ -42,7 +44,7 @@ N1–N4 are path-disjoint and may run concurrently. The CTO is the sole owner of
 - Exactly one initiative level with direct executable children; Issues remain canonical and the one private organization Project remains planning/portfolio metadata only.
 - `Target Date` is a DATE planning field for intended acceptance verification and Issue closure; every change is human-approved and recorded in the Issue timeline. It causes no automatic transition.
 - Non-code closure requires explicit human acceptance. Code closure requires a human-approved final merge with the approved closing reference or a separately authorized repair close after merge verification.
-- Cancellation closes as not planned with rationale. Reopen requires explicit human approval, returns to triage, and reassesses scope, dependencies, validation, branch need, and Target Date.
+- Cancellation closes as not planned with rationale. Reopen requires explicit human approval, returns to Todo, and reassesses scope, dependencies, validation, branch need, and Target Date.
 - A branch exists only when a versioned repository artifact changes. Routine Growth plans default to an Issue, Shared Sheet, or Shared Drive; publication, spend, outreach, and scaling remain separate human gates.
 - Leaves never mutate Git, GitHub, publication, deployment, or external state. LOC is local-only; CI/infrastructure manage DEV and PRD only.
 

@@ -4,7 +4,7 @@ title: "[Decision] "
 labels:
   - type:decision
   - work:child
-  - state:triage
+  - state:todo
 body:
   - type: input
     id: parent
@@ -133,7 +133,7 @@ body:
           required: true
         - label: state:cancelled requires human approval, a recorded rationale, and closure as not planned.
           required: true
-        - label: Reopen requires exact human approval, returns the open Issue to state:triage, and reassesses scope, dependencies, validation, branch need, and Target Date.
+        - label: Reopen requires exact human approval, returns the open Issue to state:todo, and reassesses scope, dependencies, validation, branch need, and Target Date before Ready.
           required: true
   - type: checkboxes
     id: child_contract

@@ -8,7 +8,7 @@ The complete request-to-closure contract is the canonical [work-management refer
 - An initiative is a planning parent with one level of executable child Issues. Children cannot have children.
 - Each Issue owns its body, lifecycle state, assignment and ownership, hierarchy, dependencies, acceptance criteria, approvals, blockers, and evidence. Specs preserve decisions without duplicating execution state.
 - Visible IDs are uppercase project code plus central number (`STG-142`); branch tokens use lowercase (`stg-142`). Agents never invent the number.
-- The common labels are `state:triage`, `state:ready`, `state:in-progress`, `state:blocked`, `state:review`, `state:done`, and `state:cancelled`. Done and cancelled are terminal; labels do not automatically close or reopen Issues.
+- The common labels are `state:todo`, `state:ready`, `state:in-progress`, `state:blocked`, `state:review`, `state:done`, and `state:cancelled`. Todo means captured with planning incomplete; Ready means the planning gate passed. Done and cancelled are terminal; labels do not automatically close or reopen Issues.
 
 ## Non-Canonical Portfolio Index
 
@@ -16,7 +16,7 @@ Exactly one future organization Project is approved with this fixed model:
 
 - Owner `Arzov`; title `Arzov Work`; private visibility.
 - Items only from `Arzov/arz-workspace` Issues; no draft items or items from other repositories.
-- Native `Status`.
+- Native `Status`: `Todo`, `Ready`, `In Progress`, `Review`, `Done`, `Blocked`, `Cancelled`, mirroring the canonical Issue state.
 - Single-select `Project`: `ARZ`, `STG`.
 - Single-select `Department`: `ORG`, `TCH`, `GRW`.
 - Single-select `Priority`: `P0`, `P1`, `P2`, `P3`.
@@ -38,7 +38,7 @@ Forms collect the applicable owner, dependencies, allowed/forbidden writes, froz
 - Non-code closure requires exact human acceptance. Planning-only Growth work may close after plan acceptance, but that approval never authorizes publication, spend, outreach, scaling, or measurement claims.
 - Code closes through a human-approved final PR merge carrying `work:final` and the approved close reference, or through an explicitly authorized repair close after that merge is verified.
 - Cancellation records a human-approved rationale, uses `state:cancelled`, and closes as not planned.
-- Reopen is human-approved, returns the open Issue to `state:triage`, and requires reassessment of scope, dependencies, validation/evidence, branch need, and Target Date before Ready.
+- Reopen is human-approved, returns the open Issue to `state:todo`, and requires reassessment of scope, dependencies, validation/evidence, branch need, and Target Date before Ready.
 
 ## PR Linkage
 

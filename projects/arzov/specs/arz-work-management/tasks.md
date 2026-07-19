@@ -2,6 +2,8 @@
 
 Status: done · Executor: Technology · Fan-in owner: CTO
 
+Terminology update `WOW-TODO-1` (2026-07-18): completed task descriptions use the current `Todo`/`state:todo` intake-state contract; `Ready` remains planning-gate-passed.
+
 ## N0 — CTO Plan and Dependency Graph
 
 - [x] T1 CREATE `projects/arzov/specs/arz-work-management/plan.md` — record findings, architecture, dependency graph, frozen contracts, validation, risks, and rollback.
@@ -36,7 +38,7 @@ Status: done · Executor: Technology · Fan-in owner: CTO
 
 ## N3 — Taxonomy, Issue Forms, and Executable Contracts
 
-- [x] T24 MODIFY `.github/issue-taxonomy.json` — add `state:cancelled`, transition/terminal metadata, planning requirements, Target Date semantics, closure gates, and reopen-to-triage metadata.
+- [x] T24 MODIFY `.github/issue-taxonomy.json` — add `state:cancelled`, transition/terminal metadata, planning requirements, Target Date semantics, closure gates, and reopen-to-Todo metadata.
 - [x] T25 MODIFY `.github/scripts/sync-labels.mjs` — validate the expanded lifecycle/terminal taxonomy contract without changing synchronization scope.
 - [x] T26 MODIFY `.github/scripts/sync-labels.test.mjs` — add TDD coverage for cancelled state, transition/terminal metadata, and invalid lifecycle drift.
 - [x] T27 MODIFY `.github/scripts/artifact-contracts.test.mjs` — assert all forms express owner, planning, evidence, Target Date synchronization, branch decision, and terminal/human gates.

@@ -12,7 +12,7 @@ Exactly one future private organization Project is approved only as a non-canoni
 - Title: `Arzov Work`.
 - Visibility: private.
 - Item source: only Issues from `Arzov/arz-workspace`; draft items and items from other repositories are forbidden.
-- Fields: native `Status`; single-select `Project` with `ARZ` and `STG`; single-select `Department` with `ORG`, `TCH`, and `GRW`; single-select `Priority` with `P0`, `P1`, `P2`, and `P3`; DATE `Target Date`.
+- Fields: native `Status` with `Todo`, `Ready`, `In Progress`, `Review`, `Done`, `Blocked`, and `Cancelled`; single-select `Project` with `ARZ` and `STG`; single-select `Department` with `ORG`, `TCH`, and `GRW`; single-select `Priority` with `P0`, `P1`, `P2`, and `P3`; DATE `Target Date`.
 - Views: `Portfolio`, `By Project`, `By Department`, and `My Work`.
 
 The Project never replaces the central Issue system. Do not copy Issue bodies, acceptance criteria, or lifecycle history into Project fields. If Project metadata conflicts with an Issue, the Issue wins and the index must be reconciled to it.
@@ -32,11 +32,11 @@ Future Issue/PR metadata uses these mutually consistent groups:
 
 - **Type:** `type:initiative`, `type:feature`, `type:task`, `type:bug`, `type:chore`, `type:campaign`, `type:decision`, `type:skill-candidate`.
 - **Hierarchy:** `work:parent` or `work:child` on Issues; `work:final` only on the one completing PR.
-- **State:** `state:triage`, `state:ready`, `state:in-progress`, `state:review`, `state:blocked`, `state:done`, `state:cancelled`.
+- **State:** `state:todo`, `state:ready`, `state:in-progress`, `state:review`, `state:blocked`, `state:done`, `state:cancelled`.
 - **Project:** one registered `project:{project-code}` label.
 - **Priority:** at most one approved `priority:*` label when prioritization is required.
 
-Every Issue has exactly one type, one state, one project, and one hierarchy label. A blocked item records its blocker and replaces its active state with `state:blocked` until the owner deliberately resumes it. `state:done` means closed as completed; `state:cancelled` means closed as not planned with a recorded rationale. Open Issues use non-terminal states only.
+Every Issue has exactly one type, one state, one project, and one hierarchy label. `state:todo` means captured work whose planning gate is incomplete; `state:ready` means that gate has passed. A blocked item records its blocker and replaces its active state with `state:blocked` until the owner deliberately resumes it. `state:done` means closed as completed; `state:cancelled` means closed as not planned with a recorded rationale. Open Issues use non-terminal states only. Project `Status` uses the corresponding display values but never replaces the Issue state.
 
 ## Intended Issue Forms
 
@@ -46,7 +46,7 @@ Forms and labels are future operational artifacts. Agents in an agent-layer-only
 
 ## Ownership and Lifecycle
 
-Follow `.opencode/skills/work-management/references/work-management.md` for intake, the Ready planning gate, Target Date audit, state transitions, evidence review, human completion/cancellation gates, and reopen-to-triage reassessment. Leaders delegate through `delegation-contract.md`; leaves submit evidence and never mutate the Issue. No state, date, closure, or reopen transition is automatic.
+Follow `.opencode/skills/work-management/references/work-management.md` for intake, the Ready planning gate, Target Date audit, state transitions, evidence review, human completion/cancellation gates, and reopen-to-Todo reassessment. Leaders delegate through `delegation-contract.md`; leaves submit evidence and never mutate the Issue. No state, date, closure, or reopen transition is automatic.
 
 ## Cross-Repository PR Linkage
 

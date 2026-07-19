@@ -33,7 +33,7 @@ test('taxonomy is canonical, complete, one-level, and independent from GitHub Pr
   assert.deepEqual(Object.keys(taxonomy.projectCodes.registered), ['arz', 'stg']);
   assert.equal(new Set(taxonomy.labels.map((label) => label.name)).size, taxonomy.labels.length);
   assert.deepEqual(taxonomy.states, [
-    { name: 'state:triage', order: 0, terminal: false },
+    { name: 'state:todo', order: 0, terminal: false },
     { name: 'state:ready', order: 1, terminal: false },
     { name: 'state:in-progress', order: 2, terminal: false },
     { name: 'state:blocked', order: 3, terminal: false },
@@ -41,6 +41,21 @@ test('taxonomy is canonical, complete, one-level, and independent from GitHub Pr
     { name: 'state:done', order: 5, terminal: true },
     { name: 'state:cancelled', order: 6, terminal: true },
   ]);
+  assert.equal(taxonomy.lifecycle.initialState, 'state:todo');
+  assert.deepEqual(taxonomy.lifecycle.allowedTransitions['state:todo'], ['state:ready', 'state:blocked', 'state:cancelled']);
+  assert.deepEqual(taxonomy.lifecycle.projectStatus, {
+    fieldName: 'Status',
+    canonicalRecord: 'issue',
+    values: {
+      'state:todo': 'Todo',
+      'state:ready': 'Ready',
+      'state:in-progress': 'In Progress',
+      'state:review': 'Review',
+      'state:done': 'Done',
+      'state:blocked': 'Blocked',
+      'state:cancelled': 'Cancelled',
+    },
+  });
   assert.ok(taxonomy.labels.some((label) => label.name === 'state:cancelled'));
   assert.equal(taxonomy.lifecycle.automaticTransitions, false);
   assert.deepEqual(taxonomy.lifecycle.allowedTransitions['state:done'], []);
@@ -59,7 +74,7 @@ test('taxonomy is canonical, complete, one-level, and independent from GitHub Pr
   assert.deepEqual(taxonomy.lifecycle.reopen, {
     humanApprovalRequired: true,
     issueStatus: 'open',
-    targetState: 'state:triage',
+    targetState: 'state:todo',
     reassess: ['scope', 'dependencies', 'validation', 'branch', 'targetDate'],
   });
   assert.deepEqual(taxonomy.planning.readyGate.required, [
@@ -109,7 +124,7 @@ test('taxonomy validation fails closed on lifecycle, terminal, planning, closure
     (candidate) => { candidate.labels = candidate.labels.filter((label) => label.name !== 'state:cancelled'); },
     (candidate) => { candidate.lifecycle.initialState = 'state:ready'; },
     (candidate) => { candidate.lifecycle.allowedTransitions['state:ready'].push('state:done'); },
-    (candidate) => { candidate.lifecycle.allowedTransitions['state:done'].push('state:triage'); },
+    (candidate) => { candidate.lifecycle.allowedTransitions['state:done'].push('state:todo'); },
     (candidate) => { delete candidate.lifecycle.allowedTransitions['state:blocked']; },
     (candidate) => { candidate.lifecycle.automaticTransitions = true; },
     (candidate) => { candidate.lifecycle.terminalStates['state:done'].issueStatus = 'open'; },

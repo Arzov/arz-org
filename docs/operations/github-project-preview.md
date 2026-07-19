@@ -14,6 +14,7 @@ No command in this document was executed by this work package. No Project, field
 | Role | Non-canonical planning/portfolio metadata only |
 | Canonical source | Issues in `Arzov/arz-workspace` only |
 | Fields | Native `Status`; single-select `Project`, `Department`, `Priority`; DATE `Target Date` |
+| Native `Status` options | `Todo`, `Ready`, `In Progress`, `Review`, `Done`, `Blocked`, `Cancelled` |
 | `Project` options | `ARZ`, `STG` |
 | `Department` options | `ORG`, `TCH`, `GRW` |
 | `Priority` options | `P0`, `P1`, `P2`, `P3` |
@@ -85,7 +86,7 @@ First verify the native field read-only:
 gh project field-list '<returned-number>' --owner Arzov --limit 100 --format json
 ```
 
-Do not create a second `Status` field. Create only these four custom fields, one separately approved command at a time:
+Do not create a second `Status` field. Verify its lifecycle options use `Todo` for captured work with planning incomplete and retain `Ready` only for work whose planning gate passed. The other canonical options are `In Progress`, `Review`, `Done`, `Blocked`, and `Cancelled`. Any option change is an external mutation outside this preview. Create only these four custom fields, one separately approved command at a time:
 
 ```sh
 gh project field-create '<returned-number>' --owner Arzov --name Project --data-type SINGLE_SELECT --single-select-options ARZ,STG --format json

@@ -7,7 +7,7 @@ import { PolicyError, createGitHubClient, redactSecrets } from './release-proces
 const REQUIRED_REPOSITORY = 'Arzov/arz-workspace';
 const DEFAULT_TAXONOMY_PATH = fileURLToPath(new URL('../issue-taxonomy.json', import.meta.url));
 const EXPECTED_STATES = [
-  { name: 'state:triage', order: 0, terminal: false },
+  { name: 'state:todo', order: 0, terminal: false },
   { name: 'state:ready', order: 1, terminal: false },
   { name: 'state:in-progress', order: 2, terminal: false },
   { name: 'state:blocked', order: 3, terminal: false },
@@ -16,14 +16,14 @@ const EXPECTED_STATES = [
   { name: 'state:cancelled', order: 6, terminal: true },
 ];
 const EXPECTED_LIFECYCLE = {
-  initialState: 'state:triage',
+  initialState: 'state:todo',
   nonTerminalIssueStatus: 'open',
   automaticTransitions: false,
   allowedTransitions: {
-    'state:triage': ['state:ready', 'state:blocked', 'state:cancelled'],
+    'state:todo': ['state:ready', 'state:blocked', 'state:cancelled'],
     'state:ready': ['state:in-progress', 'state:blocked', 'state:cancelled'],
     'state:in-progress': ['state:blocked', 'state:review', 'state:cancelled'],
-    'state:blocked': ['state:triage', 'state:ready', 'state:in-progress', 'state:cancelled'],
+    'state:blocked': ['state:todo', 'state:ready', 'state:in-progress', 'state:cancelled'],
     'state:review': ['state:in-progress', 'state:blocked', 'state:done', 'state:cancelled'],
     'state:done': [],
     'state:cancelled': [],
@@ -44,8 +44,21 @@ const EXPECTED_LIFECYCLE = {
   reopen: {
     humanApprovalRequired: true,
     issueStatus: 'open',
-    targetState: 'state:triage',
+    targetState: 'state:todo',
     reassess: ['scope', 'dependencies', 'validation', 'branch', 'targetDate'],
+  },
+  projectStatus: {
+    fieldName: 'Status',
+    canonicalRecord: 'issue',
+    values: {
+      'state:todo': 'Todo',
+      'state:ready': 'Ready',
+      'state:in-progress': 'In Progress',
+      'state:review': 'Review',
+      'state:done': 'Done',
+      'state:blocked': 'Blocked',
+      'state:cancelled': 'Cancelled',
+    },
   },
 };
 const EXPECTED_PLANNING = {

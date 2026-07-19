@@ -16,7 +16,7 @@ This guide explains how an operator takes work from request to closure. The comp
 Human request
     |
     v
-Triage: clarify outcome and classify work
+Todo: captured; planning incomplete
     |
     +--> Initiative (planning parent; never executable)
              |
@@ -42,11 +42,13 @@ Ready --> In progress --> Review --> human gate --> Done --> closed as completed
 Any open non-terminal state --> human cancellation gate
                              --> Cancelled --> closed as not planned
 
-Done or Cancelled (closed) --> human reopen gate --> open + Triage
+Done or Cancelled (closed) --> human reopen gate --> open + Todo
                                                     --> full reassessment
 ```
 
 `state:done` and `state:cancelled` are terminal. A state label never closes, reopens, retargets, approves, publishes, or deploys anything automatically. GitHub open/closed state and the terminal label must be verified together after an authorized terminal operation.
+
+`state:todo` and Project `Status: Todo` mean the work is captured but its planning gate is incomplete or being reassessed. `state:ready` and `Status: Ready` are reserved for work whose complete planning gate has passed. The Issue label remains canonical if Project metadata differs.
 
 ## Roles and Human Gates
 
@@ -154,7 +156,7 @@ The owner moves work deliberately through the non-terminal states. A blocker rep
 - Reason and new information: <rationale>
 - Human decision: approved
 - Approved by: <human approver>
-- Required next state: triage
+- Required next state: todo
 - Reassessment required: scope, acceptance, dependencies, validation/evidence, branch decision, and Target Date
 ```
 
@@ -167,7 +169,7 @@ Comments are technical records and remain English-only. Posting any template is 
 | Non-code done | Human explicitly accepts the reviewed outcome | Record acceptance; set `state:done`; close as completed; verify closed + done. |
 | Code done | Human approves the final PR merge; the final PR carries `work:final` and the approved close reference to the same central child | Merge is the closure path; verify merged + Issue closed + done. If the approved close reference failed, use only an explicitly authorized repair close after merge verification. |
 | Cancelled | Human approves cancellation and records why work will not proceed | Record rationale; set `state:cancelled`; close as not planned; verify closed + cancelled. |
-| Reopened | Human explicitly approves reopen and the reviewed reassessment comment | Reopen with that comment; set `state:triage`; verify open + triage; complete the full planning reassessment before Ready. |
+| Reopened | Human explicitly approves reopen and the reviewed reassessment comment | Reopen with that comment; set `state:todo`; verify open + Todo; complete the full planning reassessment before Ready. |
 
 Evidence, validation, a passing check, planning acceptance, or an agent recommendation never closes or reopens an Issue. Intermediate PRs use a non-closing `Arzov/arz-workspace#<number>` reference. Only the human-approved final code PR may carry the approved closing reference.
 
@@ -196,7 +198,7 @@ If the approved outcome includes execution beyond planning, add only the necessa
 
 Cancellation means the work will not proceed; it is not a substitute for “done.” Record the human-approved rationale, transition to `state:cancelled`, close as **not planned**, and verify label plus closed reason. Do not automatically clear or retarget the Target Date.
 
-Reopening is never automatic. After a human approves the reviewed reassessment comment, use that comment in the separately authorized reopen operation, then replace the terminal state with `state:triage` under another separately authorized operation. Verify that the Issue is open with exactly the triage state. Before returning to Ready, complete the reassessment of outcome and acceptance criteria, owner, direct-child structure, dependencies/blockers, frozen contracts, validation/evidence, branch/no-branch decision, human gates, and Target Date. Any retarget then follows the Target Date audit order above.
+Reopening is never automatic. After a human approves the reviewed reassessment comment, use that comment in the separately authorized reopen operation, then replace the terminal state with `state:todo` under another separately authorized operation. Verify that the Issue is open with exactly the Todo state. Before returning to Ready, complete the reassessment of outcome and acceptance criteria, owner, direct-child structure, dependencies/blockers, frozen contracts, validation/evidence, branch/no-branch decision, human gates, and Target Date. Any retarget then follows the Target Date audit order above.
 
 ## Operator Planning Record
 

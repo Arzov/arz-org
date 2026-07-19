@@ -2,6 +2,8 @@
 
 Slug: `arz-work-management` · Status: done · Date: 2026-07-18
 
+Terminology update `WOW-TODO-1` (2026-07-18): `Todo`/`state:todo` is the canonical captured, planning-incomplete state; `Ready` remains the planning-gate-passed state.
+
 ## Problem
 
 Arzov needs one understandable operating workflow for code and non-code work. A user must be able to request or plan work, have leaders decompose it into central Issues with target dates, follow progress in the organization Project, review evidence, and explicitly approve closure or reopening. Growth deliverables such as social publication plans must fit the same model without forcing unnecessary repositories, branches, or engineering validation.
@@ -14,7 +16,7 @@ Entertain: indirect · Connect: ✅ · Transcend: ✅
 
 ### R1 — Common Lifecycle
 
-- Define one lifecycle for initiatives and direct executable children: triage, ready, in progress, blocked, review, done, and cancelled.
+- Define one lifecycle for initiatives and direct executable children: Todo, Ready, In Progress, Review, Done, with Blocked and Cancelled.
 - Keep `Arzov/arz-workspace` Issues canonical for scope, owner, acceptance, dependencies, approvals, blockers, evidence, and closure history.
 - Use at most one initiative level with direct executable children.
 - Treat the organization Project as the planning and portfolio index, not a duplicate Issue body.
@@ -33,7 +35,7 @@ Entertain: indirect · Connect: ✅ · Transcend: ✅
 - Non-code Issues require explicit human acceptance before close.
 - Code Issues may close only through a human-approved final PR merge that has the approved closing reference, or through an explicitly authorized repair close after verifying that merge.
 - Cancellation closes as not planned with a recorded rationale.
-- Reopen requires explicit human approval and returns the work to triage for scope/date reassessment.
+- Reopen requires explicit human approval and returns the work to Todo for scope/date reassessment.
 - GitHub operations for comments, lifecycle labels, close, reopen, and Target Date updates must use exact preview, confirmation, runtime `ask`, one command at a time, and postcondition receipts.
 
 ### R4 — Code and Non-Code Branch Policy
@@ -66,7 +68,7 @@ Entertain: indirect · Connect: ✅ · Transcend: ✅
 - [x] AC3: Project policy and preview include one DATE field named `Target Date` with auditable retargeting semantics.
 - [x] AC4: Runtime permissions and `github-operations` expose only narrow, confirmed Issue comment/state/close/reopen and Target Date operations to the CTO; CEO/CGO route and leaves remain denied.
 - [x] AC5: Non-code closure always requires explicit human acceptance; code closure requires a human-approved final merge or explicitly authorized repair.
-- [x] AC6: Reopened work returns to triage and requires scope, dependency, validation, branch, and Target Date reassessment.
+- [x] AC6: Reopened work returns to Todo and requires scope, dependency, validation, branch, and Target Date reassessment.
 - [x] AC7: Growth documentation clearly defaults social planning to no branch/repo, while defining when a versioned Growth artifact follows `chore` GitFlow.
 - [x] AC8: Planning-only Growth work can close after plan acceptance without implying publication, spend, outreach, or measurement.
 - [x] AC9: Issue forms/taxonomy and operator docs consistently express owner, approval, evidence, Target Date synchronization, and terminal-state rules.

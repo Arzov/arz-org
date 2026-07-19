@@ -136,7 +136,7 @@ test('all Issue Forms collect the common planning, evidence, branch, Target Date
     assert.match(source, /state:done/);
     assert.match(source, /state:cancelled/);
     assert.match(source, /not planned/i);
-    assert.match(source, /state:triage/);
+    assert.match(source, /state:todo/);
     for (const reassessment of ['scope', 'dependencies', 'validation', 'branch', 'Target Date']) {
       assert.match(source, new RegExp(reassessment, 'i'), `${form} must mention ${reassessment} reassessment.`);
     }

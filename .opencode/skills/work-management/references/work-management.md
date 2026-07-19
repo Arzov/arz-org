@@ -7,7 +7,7 @@ This is Arzov's single request-to-closure workflow for code and non-code work. R
 - Every operational work item is a canonical Issue in `Arzov/arz-workspace`. The Issue owns scope, accountable owner, lifecycle, hierarchy, dependencies, acceptance, approvals, blockers, evidence, scheduling decisions, and closure history.
 - Use at most one non-executable initiative level with direct executable child Issues. Initiatives are never nested; executable children never have children; each child belongs to one initiative and one project.
 - Specs, plans, task lists, branches, commits, PRs, tests, Shared Drive documents, and Shared Sheets are linked evidence or durable artifacts. They never become a second lifecycle record.
-- Exactly one future private organization Project, `Arzov Work`, may index only the central Issues. It contains planning and portfolio metadata only. If it conflicts with an Issue, the Issue wins and the Project is reconciled.
+- Exactly one future private organization Project, `Arzov Work`, may index only the central Issues. It contains planning and portfolio metadata only. Its native `Status` may mirror `Todo`, `Ready`, `In Progress`, `Review`, `Done`, `Blocked`, and `Cancelled`; the matching Issue `state:*` label remains canonical. If it conflicts with an Issue, the Issue wins and the Project is reconciled.
 - Identity, labels, and Project field definitions remain indexed in `.opencode/skills/core/references/work-tracking.md`.
 
 ## 2. Request Intake and Planning Gate
@@ -34,7 +34,7 @@ Before a child may enter `state:ready`, its canonical Issue must state:
 | Target Date | Exact completion-planning date and approving human. |
 | Mutation boundary | Allowed local writes and explicit external actions that remain prohibited or separately authorized. |
 
-Planning approval is a deliberate human decision recorded in the Issue. Missing ownership, acceptance, dependencies, evidence requirements, branch decision, human gates, or scheduling keeps the item in `state:triage`. Planning creates no permission to execute an external action.
+Planning approval is a deliberate human decision recorded in the Issue. Missing ownership, acceptance, dependencies, evidence requirements, branch decision, human gates, or scheduling keeps the captured item in `state:todo`. Only the complete approved planning gate permits `state:ready`; planning creates no permission to execute an external action.
 
 ## 3. Target Date
 
@@ -63,7 +63,7 @@ Each Issue has exactly one lifecycle state. State changes are deliberate, human-
 
 | State | Meaning and exit gate |
 |---|---|
-| `state:triage` | Request is being clarified or reassessed. Exit only after the complete planning gate is approved. |
+| `state:todo` | Work is captured, but planning is incomplete or being reassessed. Exit only after the complete planning gate is approved. |
 | `state:ready` | Planning is complete and dependencies permit work to start. Execution begins only through an approved owner/delegation path. |
 | `state:in-progress` | Approved execution is underway. Move to review with mapped evidence, or to blocked with a named blocker. |
 | `state:blocked` | Progress cannot continue. Record blocker, owner, impact, and next review; resume deliberately to the appropriate active state. |
@@ -71,7 +71,7 @@ Each Issue has exactly one lifecycle state. State changes are deliberate, human-
 | `state:done` | Terminal completed state. Acceptance and the applicable human closure gate have passed, and the Issue is closed as completed. |
 | `state:cancelled` | Terminal not-planned state. The Issue is closed with a human-approved cancellation rationale. |
 
-Normal flow is `triage → ready → in-progress → review → done`. `blocked` temporarily replaces an active state. Material scope, dependency, acceptance, validation, branch, or scheduling change returns work to `triage` for replanning. Cancellation may be proposed from any non-terminal state but requires the terminal procedure below.
+Normal flow is `todo → ready → in-progress → review → done`. `blocked` temporarily replaces an active state. Material scope, dependency, acceptance, validation, branch, or scheduling change returns work to `todo` for replanning. Cancellation may be proposed from any non-terminal state but requires the terminal procedure below.
 
 Open Issues use only non-terminal states. Closed Issues use exactly `state:done` or `state:cancelled`. Every transition receipt verifies GitHub open/closed status, the single expected state label, and the timeline evidence. Portfolio `Status` may mirror the Issue for views but is not the lifecycle source.
 
@@ -111,7 +111,7 @@ Cancellation requires a human decision and rationale covering why work is no lon
 
 ### Reopen
 
-Reopening `done` or `cancelled` work requires explicit human approval and a stated reason. The authorized operation reopens the Issue, removes the terminal state, returns it to `state:triage`, and verifies the receipt. Before it can become ready again, reassess and record:
+Reopening `done` or `cancelled` work requires explicit human approval and a stated reason. The authorized operation reopens the Issue, removes the terminal state, returns it to `state:todo`, and verifies the receipt. Before it can become ready again, reassess and record:
 
 - scope and acceptance;
 - owner and dependencies;
