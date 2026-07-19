@@ -8,6 +8,7 @@ description: "Technology Developer playbook for bounded Ktor, MongoDB, KMP/Compo
 > Code examples: `.opencode/skills/tch-cto-playbook/examples/`
 > Quality gates: `.opencode/skills/tch-quality/references/quality-gates.md`
 > Delegation boundary: `.opencode/skills/core/references/delegation-contract.md`
+> Request-to-closure workflow: `.opencode/skills/work-management/references/work-management.md`
 
 This playbook covers bounded Technology work, including backend (Ktor) and frontend (KMP/Compose) development. Load the appropriate implementation section and load `tch-quality` whenever executable behavior or `V2`/`V3` technical validation is in scope.
 
@@ -43,6 +44,8 @@ Cross-cutting policies apply to every task. Full definitions live in the CTO pla
 The Developer is a non-delegating leaf: never invoke or delegate another agent. Never stage, commit, amend, push, tag, create/switch/delete a branch, create/merge a PR, release, deploy, publish, change `.git`, run a state-changing submodule command, or alter a submodule pointer. Explicit user commit language does not override this leaf boundary.
 
 Do not create, modify, or delete GitHub Issues, labels, milestones, rulesets, Actions, repositories, releases, or any cloud/external-system state. Do not publish content, perform outreach, spend funds, change credentials, or bypass hooks or protections. A skill, inherited instruction, user request, or work-package envelope cannot broaden these restrictions. Preserve unrelated changes and stop if requested work needs a forbidden mutation.
+
+Submit truthful implementation evidence to the CTO under the canonical work-management review gate: exact work/task IDs, paths, acceptance mapping, selected validation, observed results, skipped checks, and blockers. A completed task, passing validation, commit, PR, or evidence report never authorizes this leaf to accept, close, cancel, reopen, or otherwise mutate work.
 
 ### Local Validation Report
 

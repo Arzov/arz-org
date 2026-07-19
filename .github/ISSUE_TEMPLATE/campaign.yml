@@ -6,6 +6,10 @@ labels:
   - work:child
   - state:triage
 body:
+  - type: markdown
+    attributes:
+      value: |
+        Routine Growth planning defaults to this Issue, a Shared Sheet, or Shared Drive with no branch. Do not create one Issue per post; posts remain rows in the accepted calendar. A repository is justified only for a durable, reusable, reviewable, or machine-validated versioned artifact.
   - type: input
     id: parent
     attributes:
@@ -18,6 +22,23 @@ body:
     attributes:
       label: Project code
       placeholder: stg
+    validations:
+      required: true
+  - type: input
+    id: owner
+    attributes:
+      label: Accountable owner
+      description: Name the human accountable for plan acceptance and any separately authorized execution.
+    validations:
+      required: true
+  - type: dropdown
+    id: department
+    attributes:
+      label: Accountable department
+      options:
+        - Growth
+        - Organization
+        - Technology
     validations:
       required: true
   - type: textarea
@@ -59,12 +80,73 @@ body:
     validations:
       required: true
   - type: textarea
-    id: approvals
+    id: dependencies
     attributes:
-      label: Human approval gates
-      description: Name the approvers required before publication, paid spend, mass outreach, or budget commitment.
+      label: Dependencies
+      description: Reference audience, brand, legal, product, publication, or measurement dependencies, or write None.
     validations:
       required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Planning acceptance criteria
+      description: Define what a human must accept for planning-only closure. Plan acceptance never implies publication, spend, outreach, or measurement.
+      placeholder: "- [ ] Brief, audience evidence, calendar, drafts, UTMs, and metrics plan reviewed and accepted."
+    validations:
+      required: true
+  - type: dropdown
+    id: validation
+    attributes:
+      label: Validation level
+      options:
+        - V0 — no-run review
+        - V1 — targeted static review
+        - V2 — targeted executable validation for machine-validated artifacts only
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Required planning or execution evidence
+      description: List review evidence for the plan and separate operator-supplied publication or measurement evidence when those activities are in scope.
+    validations:
+      required: true
+  - type: dropdown
+    id: branch_decision
+    attributes:
+      label: Branch decision
+      description: Select No branch for routine plans. A branch is permitted only when a versioned repository artifact changes.
+      options:
+        - No branch — Issue, Shared Sheet, or Shared Drive only
+        - Branch required — durable versioned repository artifact changes
+    validations:
+      required: true
+  - type: input
+    id: target_date
+    attributes:
+      label: Proposed Target Date
+      description: Enter YYYY-MM-DD for intended acceptance verification and Issue closure. After creation, a human must synchronize it to the Project DATE field named Target Date and record every approved change in the Issue timeline. It is not a start date, SLA, deployment date, or automatic state transition; Project indexing is not required for execution.
+      placeholder: YYYY-MM-DD
+    validations:
+      required: true
+  - type: textarea
+    id: human_gates
+    attributes:
+      label: Human approval gates
+      description: Name who approves Ready, Target Date changes, plan acceptance, cancellation, reopening, and separately any publication, paid spend, mass outreach, or measurement.
+    validations:
+      required: true
+  - type: checkboxes
+    id: terminal_contract
+    attributes:
+      label: Planning closure, cancellation, and reopen contract
+      options:
+        - label: A planning-only campaign may reach state:done after explicit human plan acceptance; this never authorizes or implies publication, spend, outreach, or measurement. Publication or measurement acceptance remains open until a human operator supplies evidence.
+          required: true
+        - label: state:cancelled requires human approval, a recorded rationale, and closure as not planned.
+          required: true
+        - label: Reopen requires exact human approval, returns the open Issue to state:triage, and reassesses scope, dependencies, validation, branch need, and Target Date.
+          required: true
   - type: checkboxes
     id: safety_contract
     attributes:

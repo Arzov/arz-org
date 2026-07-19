@@ -1,6 +1,6 @@
 # Central Work Tracking — Future Operations Policy
 
-The canonical agent contract is [`.opencode/skills/core/references/work-tracking.md`](../../.opencode/skills/core/references/work-tracking.md). This document is an operator-facing overview. Neither file creates or proves the existence of GitHub Issues, labels, forms, milestones, hierarchy links, or a Project.
+The complete request-to-closure contract is the canonical [work-management reference](../../.opencode/skills/work-management/references/work-management.md). The supporting agent record model is [central work tracking](../../.opencode/skills/core/references/work-tracking.md), and the operator flow is the [Arzov way of working](way-of-working.md). This overview does not create or prove the existence of GitHub Issues, labels, forms, milestones, hierarchy links, or a Project.
 
 ## Intended Model
 
@@ -8,6 +8,7 @@ The canonical agent contract is [`.opencode/skills/core/references/work-tracking
 - An initiative is a planning parent with one level of executable child Issues. Children cannot have children.
 - Each Issue owns its body, lifecycle state, assignment and ownership, hierarchy, dependencies, acceptance criteria, approvals, blockers, and evidence. Specs preserve decisions without duplicating execution state.
 - Visible IDs are uppercase project code plus central number (`STG-142`); branch tokens use lowercase (`stg-142`). Agents never invent the number.
+- The common labels are `state:triage`, `state:ready`, `state:in-progress`, `state:blocked`, `state:review`, `state:done`, and `state:cancelled`. Done and cancelled are terminal; labels do not automatically close or reopen Issues.
 
 ## Non-Canonical Portfolio Index
 
@@ -19,15 +20,25 @@ Exactly one future organization Project is approved with this fixed model:
 - Single-select `Project`: `ARZ`, `STG`.
 - Single-select `Department`: `ORG`, `TCH`, `GRW`.
 - Single-select `Priority`: `P0`, `P1`, `P2`, `P3`.
+- DATE `Target Date`: the intended date by which acceptance should be verified and the Issue closed—not a start date, SLA, deployment date, or automatic transition.
 - Views: `Portfolio`, `By Project`, `By Department`, `My Work`.
 
-The Project is only an index. Do not duplicate Issue bodies, acceptance criteria, or lifecycle history in Project fields. If Project metadata and an Issue disagree, the Issue wins and the index must be corrected. Work execution remains valid when the index is unavailable.
+The Project is only a planning/portfolio index. Do not duplicate Issue bodies, acceptance criteria, or lifecycle history in Project fields. Every initial Target Date and retarget is human-approved and recorded in the Issue timeline before the Project DATE value changes. No state or date changes automatically. If Project metadata and an Issue disagree, the Issue wins and the index must be corrected. Work execution remains valid when the index is unavailable.
 
 ## Intended Taxonomy and Forms
 
-Future forms cover initiative, feature, task, bug, chore, campaign, decision, and skill candidate. The corresponding `type:*` labels are combined with exactly one `state:*`, one `project:{code}`, and one `work:parent|child`; `work:final` belongs only on the completing PR. Priority is optional and singular.
+Future forms cover initiative, feature, task, bug, chore, campaign, decision, and skill candidate. The corresponding `type:*` labels are combined with exactly one `state:*` (including terminal `state:done` or `state:cancelled`), one `project:{code}`, and one `work:parent|child`; `work:final` belongs only on the completing PR. Priority is optional and singular.
 
-Forms collect the applicable owner, dependencies, allowed/forbidden writes, frozen contracts, acceptance criteria, validation/evidence, approvals, and spec/artifact links. This slice does not create `.github/**`, synchronize labels, or call GitHub.
+Forms collect the applicable owner, dependencies, allowed/forbidden writes, frozen contracts, acceptance criteria, validation/evidence, approvals, and spec/artifact links. Local form or taxonomy definitions do not prove that matching GitHub state exists; synchronization and every GitHub call require a separately authorized operation.
+
+## Planning and Terminal Gates
+
+- Ready requires human-accepted owner, project, department, acceptance, dependencies, validation/evidence, human gates, Target Date, and branch/no-branch decision.
+- Create a branch only when a versioned repository artifact changes. Routine Growth work defaults to an Issue, Shared Sheet, or Shared Drive and one calendar rather than one Issue per post.
+- Non-code closure requires exact human acceptance. Planning-only Growth work may close after plan acceptance, but that approval never authorizes publication, spend, outreach, scaling, or measurement claims.
+- Code closes through a human-approved final PR merge carrying `work:final` and the approved close reference, or through an explicitly authorized repair close after that merge is verified.
+- Cancellation records a human-approved rationale, uses `state:cancelled`, and closes as not planned.
+- Reopen is human-approved, returns the open Issue to `state:triage`, and requires reassessment of scope, dependencies, validation/evidence, branch need, and Target Date before Ready.
 
 ## PR Linkage
 
@@ -35,4 +46,4 @@ Every executing-repository PR uses the exact non-closing child reference such as
 
 ## Authorization Boundary
 
-Creating/editing/commenting on/closing Issues, changing hierarchy/labels/milestones/assignees, creating forms, changing Project fields/views/items, and applying PR labels are external mutations. Only the CTO may execute the narrow `github-operations` surface. Every Project mutation requires exact current authorization, a reviewed command-specific preview, confirmation, runtime `ask`, and a read-only receipt, one command at a time. The CEO and CGO route exact authorized operations; leaves cannot mutate GitHub. Generic API/GraphQL, GitHub MCP, destructive/project-wide commands, token exposure, bulk mutation, and unlisted commands remain forbidden. A planning, implementation, validation, authentication, or evidence request does not imply authorization.
+Creating/editing/commenting on/closing/reopening Issues, changing hierarchy/labels/milestones/assignees, creating forms, changing Project fields/views/items, and applying PR labels are external mutations. Only the CTO may execute the narrow `github-operations` surface. Every mutation requires exact current authorization, a reviewed command-specific preview, confirmation, runtime `ask`, one command at a time, and a postcondition receipt. The CEO and CGO route exact authorized operations; leaves submit evidence only and cannot mutate GitHub. Generic API/GraphQL, GitHub MCP, destructive/project-wide commands, token exposure, bulk mutation, and unlisted commands remain forbidden. A planning, implementation, validation, authentication, or evidence request does not imply authorization.

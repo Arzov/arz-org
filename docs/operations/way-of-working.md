@@ -1,0 +1,220 @@
+# Arzov Way of Working — Operator Guide
+
+Status: policy-only · External operations: not executed
+
+This guide explains how an operator takes work from request to closure. The complete contract lives in the canonical [work-management reference](../../.opencode/skills/work-management/references/work-management.md); [central work tracking](work-tracking.md) defines the supporting Issue model. This guide does not create or prove the existence of any Issue, label, Project, branch, PR, Shared Drive/Sheet, publication, or other external state.
+
+> **No external mutation:** Planning or reading this guide authorizes nothing. Agents must not infer permission to run Git, GitHub, publication, spend, outreach, release, deployment, or infrastructure operations. Only the CTO may execute a separately authorized command from the narrow GitHub procedure. Leaves provide evidence only and never mutate Git, GitHub, or other external state.
+
+## Operating Model
+
+`Arzov/arz-workspace` Issues are canonical for scope, owner, acceptance, dependencies, approvals, blockers, evidence, Target Date decisions, and closure history. There is exactly one initiative level, and an initiative has direct executable children only; children never have children. Exactly one future private organization Project, `Arzov Work`, may index only those central Issues for planning and portfolio metadata. It is not a second system of record.
+
+### Request to execution
+
+```text
+Human request
+    |
+    v
+Triage: clarify outcome and classify work
+    |
+    +--> Initiative (planning parent; never executable)
+             |
+             +--> Direct executable child
+             +--> Direct executable child
+             +--> Direct executable child
+                       |
+                       v
+              Initiative and child plans accepted
+                       |
+                       v
+                     Ready
+```
+
+### Execution to terminal outcome
+
+```text
+Ready --> In progress --> Review --> human gate --> Done --> closed as completed
+              |            ^
+              v            |
+           Blocked --------+
+
+Any open non-terminal state --> human cancellation gate
+                             --> Cancelled --> closed as not planned
+
+Done or Cancelled (closed) --> human reopen gate --> open + Triage
+                                                    --> full reassessment
+```
+
+`state:done` and `state:cancelled` are terminal. A state label never closes, reopens, retargets, approves, publishes, or deploys anything automatically. GitHub open/closed state and the terminal label must be verified together after an authorized terminal operation.
+
+## Roles and Human Gates
+
+| Role | Responsibility | May not infer |
+|---|---|---|
+| Human requester/approver | Accept planning, Target Date and retargeting, non-code outcomes, final code merge, cancellation, reopening, and any publication/spend/outreach/scaling decision | That one approval grants a later or broader action |
+| CEO | Own strategy/spec decisions and cross-department fan-in; route an exact external operation | Bash or GitHub execution authority |
+| CTO | Own technical plans/tasks, dependency graph, technical fan-in, and the only narrow GitHub CLI procedure | Authority without a current exact request, preview, confirmation, and runtime `ask` |
+| CGO | Own Growth brief, audience/channel strategy, experiments, metrics, and Growth fan-in; route an exact external operation | Publication, spend, outreach, or GitHub execution authority |
+| Technology Developer | Execute a bounded engineering package and return truthful validation/evidence | Git, GitHub, Issue closure/reopen, branch/PR, release, or deployment mutation |
+| Social Acquisition Specialist | Produce bounded research, calendar/draft/UTM, funnel, and evidence outputs | GitHub mutation, publication, spend, outreach, or scaling |
+
+## Planning Gate
+
+The initiative and every direct child have their own accountable owner, acceptance/outcome, and Target Date. Before moving any Issue to `state:ready`, a human accepts a plan containing all applicable items:
+
+- [ ] One accountable owner, project code, and department.
+- [ ] Clear outcome and acceptance criteria; the initiative remains non-executable.
+- [ ] Direct parent initiative and no nested executable children.
+- [ ] Dependencies, blockers, frozen contracts, allowed writes, and forbidden writes.
+- [ ] Validation level and expected evidence, including the human review gate.
+- [ ] One `Target Date`: the intended date by which acceptance should be verified and the Issue closed.
+- [ ] A branch/no-branch decision using the table below.
+- [ ] Closure type: code, non-code, or cancellation, with the corresponding human gate.
+- [ ] For Growth, whether the scope ends at planning or separately includes publication/measurement.
+- [ ] Confirmation that planning acceptance grants no external-mutation authority.
+
+`Target Date` is not a start date, SLA, deployment date, or automatic state/date transition. LOC is exclusively local and is never provisioned, deployed, or managed by CI/infrastructure; CI/infrastructure manage only DEV and PRD.
+
+### Branch decision
+
+| Deliverable | Durable location | Branch decision | Rule |
+|---|---|---|---|
+| Code or versioned configuration/documentation | Versioned repository | Branch | Use the canonical `feat`, `fix`, `chore`, `rel`, `hfx`, or `backport` flow. |
+| Routine Growth brief, calendar, drafts, UTMs, or report | Issue, Shared Sheet, or Shared Drive | No branch | This is the default; one calendar contains the post rows. |
+| Durable Growth artifact that is reusable, reviewable, or machine-validated | Versioned repository, when justified | Usually `chore/{project-code}-{issue-number}-{shortname}` from `dev` to `dev` | Its PR is evidence and does not close the non-code Issue. |
+| Decision or evidence recorded only in the central Issue | Issue timeline | No branch | A repository is not created merely to track work. |
+
+If no versioned repository artifact changes, do not create a branch. Planning approval never authorizes branch creation or any Git mutation.
+
+## Target Date Audit Order
+
+Initial scheduling (unset to a date) and every retarget use the same strict order:
+
+1. A human explicitly approves the exact `YYYY-MM-DD` value and rationale.
+2. Prepare the Target Date decision comment from the template below. It states the previous value, approved value, rationale, dependency/scope impact, and approver.
+3. Under a separately authorized CTO operation, post that comment to the central Issue **before** editing the Project item. Verify the exact comment with the fixed Issue receipt and record its URL; if the comment or receipt fails, stop and do not change the date.
+4. Under a new exact authorization/preview/confirmation/runtime-`ask` cycle, edit only the `Target Date` DATE field for that Issue's confirmed Project item.
+5. Read the item back and verify the exact Issue URL, item ID, field ID, and `YYYY-MM-DD` value. Verify separately that the Issue retained its prior lifecycle/open state. Record a secret-free receipt.
+6. If the date edit or verification fails, leave the audit comment intact, record the failed/partial result, and obtain a new human decision before any repair. Never silently retry, clear, or substitute a date.
+
+No state transition follows from a Target Date edit. Do not automatically move overdue work, close an Issue, or change the date on cancellation/reopen.
+
+## Working, Review, and Evidence
+
+The owner moves work deliberately through the non-terminal states. A blocker replaces the active state with `state:blocked` and is recorded with impact and the condition for resuming. Leaves return evidence to their leader; they do not post it to GitHub or change state themselves. Fan-in verifies all packages and acceptance criteria before requesting a terminal gate. An initiative remains open until its direct children and initiative outcome are reconciled; as a non-code planning parent, it still needs exact human acceptance before closure.
+
+### Evidence comment template
+
+```markdown
+## Review evidence
+
+- Work ID: <PROJECT-NUMBER>
+- Outcome reviewed: <acceptance criterion or deliverable>
+- Evidence: <PR/link/artifact/receipt supplied for review>
+- Validation: <V0/V1/V2/V3, commands/results, coverage when required>
+- Dependencies/blockers: <resolved, open, or none>
+- External mutations performed by this package: none
+- Reviewer decision requested: <accept / changes required>
+```
+
+### Target Date decision comment template
+
+```markdown
+## Target Date decision
+
+- Previous Target Date: <unset or YYYY-MM-DD>
+- Approved Target Date: <YYYY-MM-DD>
+- Rationale: <human scheduling rationale>
+- Dependency or scope impact: <impact or none>
+- Approved by: <human approver>
+- Decision recorded before Project item edit: yes
+```
+
+### Terminal decision comment template
+
+```markdown
+## Terminal decision
+
+- Requested outcome: <done or cancelled>
+- Acceptance/evidence reviewed: <summary and links>
+- Code closure path: <final PR + approved close reference / repair after merge verification / not applicable>
+- Cancellation rationale: <required for cancelled / not applicable>
+- Human decision: <approved or rejected>
+- Approved by: <human approver>
+- Approved operation: <close as completed or close as not planned>
+```
+
+### Reopen decision comment template
+
+```markdown
+## Reopen decision
+
+- Terminal state being reopened: <done or cancelled>
+- Reason and new information: <rationale>
+- Human decision: approved
+- Approved by: <human approver>
+- Required next state: triage
+- Reassessment required: scope, acceptance, dependencies, validation/evidence, branch decision, and Target Date
+```
+
+Comments are technical records and remain English-only. Posting any template is an external mutation and must follow the narrow CTO-only GitHub procedure.
+
+## Closure Decision Table
+
+| Outcome | Required evidence and human gate | Ordered terminal result |
+|---|---|---|
+| Non-code done | Human explicitly accepts the reviewed outcome | Record acceptance; set `state:done`; close as completed; verify closed + done. |
+| Code done | Human approves the final PR merge; the final PR carries `work:final` and the approved close reference to the same central child | Merge is the closure path; verify merged + Issue closed + done. If the approved close reference failed, use only an explicitly authorized repair close after merge verification. |
+| Cancelled | Human approves cancellation and records why work will not proceed | Record rationale; set `state:cancelled`; close as not planned; verify closed + cancelled. |
+| Reopened | Human explicitly approves reopen and the reviewed reassessment comment | Reopen with that comment; set `state:triage`; verify open + triage; complete the full planning reassessment before Ready. |
+
+Evidence, validation, a passing check, planning acceptance, or an agent recommendation never closes or reopens an Issue. Intermediate PRs use a non-closing `Arzov/arz-workspace#<number>` reference. Only the human-approved final code PR may carry the approved closing reference.
+
+## Examples
+
+### Code change
+
+1. A human requests a Streeling authentication repair. The initiative captures the outcome; direct child `STG-143` owns the executable change.
+2. Planning records owner `TCH`, acceptance, dependency and validation evidence, an approved Target Date, and branch decision `fix/stg-143-refresh-token-race` because a versioned artifact changes.
+3. The Developer works only inside the delegated paths and returns tests, clean coverage when required, and no external mutation.
+4. The final PR references `Arzov/arz-workspace#143`, carries `work:final`, and contains the approved close reference. A human reviews and approves its merge.
+5. The human-approved merge is verified as merged and closing the child. The receipt must also verify `state:done`; a repair close is allowed only after merge verification and a separate exact human authorization.
+
+### Routine Growth plan — planning only
+
+1. One campaign initiative has a small set of direct children: brief/metrics, audience evidence, calendar/drafts/UTMs, and human plan review.
+2. The calendar is one Shared Sheet (or Issue/Shared Drive artifact) with one row per planned post—not one Issue per post. No versioned artifact changes, so every child records **no branch**.
+3. The Social Acquisition Specialist supplies research and draft evidence to the CGO. Nothing is published and no outreach or spend occurs.
+4. A human accepts the reviewed plan. The non-code children and then the initiative may close as completed after their acceptance evidence is recorded. This acceptance does not authorize publication, measurement, spend, outreach, or scaling.
+
+### Optional publication and measurement
+
+If the approved outcome includes execution beyond planning, add only the necessary direct publication and/or measurement children. Keep them open until a human separately authorizes the exact publication/spend/outreach action and later supplies the applicable publication or measurement evidence. Planning acceptance cannot satisfy either gate. Agents do not publish, spend, contact people, scale a campaign, or claim external results.
+
+## Cancellation and Reopening
+
+Cancellation means the work will not proceed; it is not a substitute for “done.” Record the human-approved rationale, transition to `state:cancelled`, close as **not planned**, and verify label plus closed reason. Do not automatically clear or retarget the Target Date.
+
+Reopening is never automatic. After a human approves the reviewed reassessment comment, use that comment in the separately authorized reopen operation, then replace the terminal state with `state:triage` under another separately authorized operation. Verify that the Issue is open with exactly the triage state. Before returning to Ready, complete the reassessment of outcome and acceptance criteria, owner, direct-child structure, dependencies/blockers, frozen contracts, validation/evidence, branch/no-branch decision, human gates, and Target Date. Any retarget then follows the Target Date audit order above.
+
+## Operator Planning Record
+
+Use this compact record to request human planning acceptance; it is not an execution command:
+
+```markdown
+## Planning record
+
+- Initiative outcome: <outcome>
+- Direct child: <type and bounded deliverable>
+- Owner / project / department: <owner> / <code> / <ORG|TCH|GRW>
+- Acceptance: <verifiable criteria>
+- Dependencies and blockers: <list or none>
+- Validation and evidence: <level, checks, artifacts>
+- Target Date: <YYYY-MM-DD, rationale, impact, and approver>
+- Branch decision: <branch + reason / no branch + reason>
+- Human gates: <planning, closure, and any publication/spend/outreach gates>
+- External-mutation authorization: none
+```
+
+For exact command gates and receipts, use the [GitHub CLI overview](github-cli.md) and the non-executed [Project preview](github-project-preview.md). Neither document grants authority.

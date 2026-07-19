@@ -17,7 +17,7 @@ skills/core/
 └── references/                     ← transversal reference material only
     ├── standards.md                ← mission, leadership, language, environments
     ├── delegation-contract.md      ← dependency graphs, envelopes, leaf/fan-in boundaries
-    └── work-tracking.md            ← intended central Issue taxonomy and lifecycle
+    └── work-tracking.md            ← central Issue identity, taxonomy, and portfolio metadata
 ```
 
 ## Contents Index
@@ -39,6 +39,8 @@ Skills and agents reference these files using paths from `.opencode/`:
 ```
 
 Cross-role workflows:
+- Work management (request → human-gated closure): `.opencode/skills/work-management/SKILL.md`
+- Canonical work-management reference: `.opencode/skills/work-management/references/work-management.md`
 - SDD (spec → plan → tasks): `.opencode/skills/sdd/SKILL.md`
 
 Technical references are now located in department playbooks:

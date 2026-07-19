@@ -11,6 +11,7 @@ description: "Master playbook for the CTO of Arzov. Use this skill in every inte
 > Code examples: `.opencode/skills/tch-cto-playbook/examples/`
 > Delegation and fan-in: `.opencode/skills/core/references/delegation-contract.md`
 > Central work: `.opencode/skills/core/references/work-tracking.md`
+> Request-to-closure workflow: `.opencode/skills/work-management/references/work-management.md`
 
 ## Constraints (Never Break)
 
@@ -24,6 +25,12 @@ Canonical list: `references/engineering-standards.md` → *Engineering Non-Negot
 Permanent product branches are `main` and `dev`. Temporary prefixes are the short forms `feat`, `fix`, `chore`, `rel`, `hfx`, and `backport`; every temporary branch includes the lowercase central Issue ID and a shortname. `references/gitflow-guide.md` is the active agent-policy source. A future tested machine-readable contract and GitHub Actions must derive from it; their presence must not be inferred. Never substitute a legacy branch name or long prefix.
 
 Arzov has exactly three environments: LOC, DEV, and PRD. LOC is exclusively for local execution and is never provisioned, deployed, or managed by CI/infrastructure. CI/infrastructure manages only DEV and PRD.
+
+## Technology Work Management
+
+Follow `.opencode/skills/work-management/references/work-management.md` without duplicating its lifecycle. For Technology children, the CTO owns investigation, planning-gate completeness, dependency graph, branch/no-branch decision, validation level, bounded delegation, evidence fan-in, and the recommendation presented to the declared human approver. SDD artifacts support the central child and never replace its lifecycle or closure record.
+
+The CTO may perform a GitHub lifecycle or Target Date operation only when the user separately authorizes the exact current operation and the narrow `github-operations` procedure permits it. Preview, confirmation, runtime `ask`, one-command execution, and postcondition receipt remain mandatory. Evidence, a passing build, a commit, a PR, or CTO fan-in never independently authorizes closure, cancellation, or reopening.
 
 ## Local Validation Policy
 

@@ -36,13 +36,102 @@
     "skill-candidate": { "label": "type:skill-candidate", "executable": true, "hierarchyRole": "child" }
   },
   "states": [
-    { "name": "state:triage", "order": 0 },
-    { "name": "state:ready", "order": 1 },
-    { "name": "state:in-progress", "order": 2 },
-    { "name": "state:blocked", "order": 3 },
-    { "name": "state:review", "order": 4 },
-    { "name": "state:done", "order": 5 }
+    { "name": "state:triage", "order": 0, "terminal": false },
+    { "name": "state:ready", "order": 1, "terminal": false },
+    { "name": "state:in-progress", "order": 2, "terminal": false },
+    { "name": "state:blocked", "order": 3, "terminal": false },
+    { "name": "state:review", "order": 4, "terminal": false },
+    { "name": "state:done", "order": 5, "terminal": true },
+    { "name": "state:cancelled", "order": 6, "terminal": true }
   ],
+  "lifecycle": {
+    "initialState": "state:triage",
+    "nonTerminalIssueStatus": "open",
+    "automaticTransitions": false,
+    "allowedTransitions": {
+      "state:triage": ["state:ready", "state:blocked", "state:cancelled"],
+      "state:ready": ["state:in-progress", "state:blocked", "state:cancelled"],
+      "state:in-progress": ["state:blocked", "state:review", "state:cancelled"],
+      "state:blocked": ["state:triage", "state:ready", "state:in-progress", "state:cancelled"],
+      "state:review": ["state:in-progress", "state:blocked", "state:done", "state:cancelled"],
+      "state:done": [],
+      "state:cancelled": []
+    },
+    "terminalStates": {
+      "state:done": {
+        "issueStatus": "closed",
+        "stateReason": "completed",
+        "humanGate": "verified-acceptance-or-human-approved-final-merge"
+      },
+      "state:cancelled": {
+        "issueStatus": "closed",
+        "stateReason": "not_planned",
+        "humanGate": "explicit-human-approval",
+        "rationaleRequired": true
+      }
+    },
+    "reopen": {
+      "humanApprovalRequired": true,
+      "issueStatus": "open",
+      "targetState": "state:triage",
+      "reassess": ["scope", "dependencies", "validation", "branch", "targetDate"]
+    }
+  },
+  "planning": {
+    "canonicalRecord": "issue",
+    "projectRole": "portfolio-and-planning-metadata-only",
+    "readyGate": {
+      "required": [
+        "accountableOwner",
+        "project",
+        "department",
+        "acceptanceOrOutcome",
+        "dependencies",
+        "validationAndEvidence",
+        "humanGates",
+        "branchDecision",
+        "targetDate"
+      ]
+    },
+    "branchDecision": {
+      "required": true,
+      "branchOnlyForVersionedArtifact": true,
+      "noBranchStorage": ["issue", "shared-sheet", "shared-drive"],
+      "routineGrowthNoBranch": true
+    },
+    "targetDate": {
+      "fieldName": "Target Date",
+      "fieldType": "DATE",
+      "meaning": "intended date for acceptance verification and Issue closure",
+      "notPurpose": ["start-date", "sla", "deployment-date"],
+      "synchronizeToProject": true,
+      "projectDependencyForExecution": false,
+      "humanApprovalRequired": true,
+      "issueTimelineRecordRequired": true,
+      "automaticTransition": false
+    }
+  },
+  "closure": {
+    "automaticClosure": false,
+    "leavesMayCloseOrReopen": false,
+    "nonCode": {
+      "humanAcceptanceRequired": true,
+      "acceptanceRecordedInIssueTimeline": true
+    },
+    "code": {
+      "humanApprovedFinalMergeRequired": true,
+      "approvedClosingReferenceRequired": true,
+      "authorizedRepairClose": {
+        "separateAuthorizationRequired": true,
+        "mergeVerificationRequired": true
+      }
+    },
+    "cancelled": {
+      "humanApprovalRequired": true,
+      "closeStateReason": "not_planned",
+      "rationaleRequired": true
+    }
+  },
   "priorities": [
     { "name": "priority:p0", "rank": 0, "meaning": "Critical and urgent" },
     { "name": "priority:p1", "rank": 1, "meaning": "High priority" },
@@ -64,6 +153,7 @@
     { "name": "state:blocked", "color": "B60205", "description": "Blocked with the blocker recorded" },
     { "name": "state:review", "color": "D876E3", "description": "Implementation or evidence is under review" },
     { "name": "state:done", "color": "0E8A16", "description": "Verified and complete" },
+    { "name": "state:cancelled", "color": "6E7781", "description": "Human-approved cancellation closed as not planned with rationale" },
     { "name": "priority:p0", "color": "B60205", "description": "Critical and urgent" },
     { "name": "priority:p1", "color": "D93F0B", "description": "High priority" },
     { "name": "priority:p2", "color": "FBCA04", "description": "Normal priority" },

@@ -34,6 +34,8 @@ Leaders use dependency graphs, dispatch independent ready nodes concurrently, an
 - All future operational Issues live in `Arzov/arz-workspace` and remain canonical. Exactly one future private organization Project, `Arzov Work`, may index only those Issues for non-canonical portfolio views; agent policy does not prove or create it.
 - An initiative has direct executable children only. Executing repositories reference the central child; only a `work:final` PR may close it.
 - Issues own bodies, lifecycle, ownership, hierarchy, dependencies, acceptance, approvals, blockers, and evidence. The Project must not duplicate those records, and conflicts resolve to the Issue.
+- The Project has one DATE `Target Date` for intended acceptance verification/Issue closure. Every initial date and retarget is human-approved and recorded in the Issue timeline; it never changes state automatically.
+- Done/cancelled, closure, cancellation, and reopen remain exact human gates. Leaves submit evidence only; routine Growth planning defaults to an Issue, Shared Sheet, or Shared Drive with no branch and never authorizes publication, spend, outreach, or scaling.
 - Features use `spec.md` (CEO) → `plan.md`/`tasks.md` (CTO) → leaf execution → leader fan-in.
 - Project skills live at `projects/{project}/.opencode/skills/{project-code}-{capability}/`; generated candidates remain quarantined outside discovery.
 
@@ -50,6 +52,8 @@ Leaders use dependency graphs, dispatch independent ready nodes concurrently, an
 
 - [`docs/AGENTS.md`](docs/AGENTS.md) — exact graph, permissions, envelopes, and fan-in.
 - [`docs/SKILLS.md`](docs/SKILLS.md) — global/project/candidate discovery and promotion.
+- [Arzov way of working](docs/operations/way-of-working.md) — operator request-to-closure flow, planning checklist, human gates, and code/Growth examples.
+- [Canonical work management](.opencode/skills/work-management/references/work-management.md) — complete planning, lifecycle, Target Date, evidence, branch, closure, cancellation, and reopen contract.
 - [GitHub CLI operations](docs/operations/github-cli.md) — required dependency, role permissions, and narrow authorization boundary.
 - [Central work tracking](.opencode/skills/core/references/work-tracking.md) — intended taxonomy, hierarchy, ownership, and PR linkage.
 - [Project creation preview](docs/operations/github-project-preview.md) — non-executed metadata, command sequence, verification, and manual view steps.

@@ -7,6 +7,7 @@ description: "Master playbook for the CEO of Arzov. Use this skill in every inte
 > Mission, vision, response format, and decision filter: `.opencode/skills/core/references/standards.md`
 > Delegation and fan-in: `.opencode/skills/core/references/delegation-contract.md`
 > Central work: `.opencode/skills/core/references/work-tracking.md`
+> Request-to-closure workflow: `.opencode/skills/work-management/references/work-management.md`
 
 ## Mandatory Rules
 
@@ -61,8 +62,8 @@ Full workflow and templates: `.opencode/skills/sdd/SKILL.md`
 1. **Name and scope** the feature; assign slug `{project-code}-{feature-slug}` (e.g., `stg-team-management`)
 2. **Write `spec.md`** at `projects/{project}/specs/{feature-slug}/` — problem, decision filter, requirements, acceptance criteria
 3. **Approve the spec**, then delegate to CTO: _"Spec approved at `projects/{project}/specs/{slug}/spec.md` — produce plan and tasks."_
-4. Create or link the central executable Issue in `Arzov/arz-workspace`; use Issues for state and ownership, not duplicate checklists in the spec.
-5. Mark the spec `done` only after leader fan-in verifies acceptance evidence.
+4. Plan or link the direct executable child under the canonical work-management gate; route any separately authorized Issue mutation to the CTO.
+5. Mark the spec `done` only after leader fan-in and the applicable explicit human acceptance/closure gate.
 
 ### Fast Path for Small Technical Chores
 
@@ -132,6 +133,6 @@ The CTO answers with analysis only (feasibility, effort, risks, options) — no 
 
 ## Central Issue System
 
-Follow the canonical central-work reference. All new operational work uses `Arzov/arz-workspace` Issues with one initiative level and direct executable children. Issues own their bodies, lifecycle, ownership, hierarchy, dependencies, acceptance, approvals, blockers, and evidence. Exactly one future private organization Project, `Arzov Work`, may index only those Issues for non-canonical portfolio views; conflicts resolve to the Issue, and the Project must not duplicate Issue bodies, acceptance criteria, or lifecycle history. Executing repositories reference the central child, and only the final completing PR may close it.
+Follow `.opencode/skills/work-management/references/work-management.md`; do not restate or alter its lifecycle. The CEO applies the decision filter, approves or rejects initiative outcomes and planning assumptions within Organization authority, names the accountable leader/human approver, and ensures Technology and Growth requests use direct executable children rather than duplicate state in specs.
 
-Issue, label, form, hierarchy, assignment, comment, closure, and Project changes are external mutations. Never infer authorization from policy, planning, or authentication. Route an exact user-authorized central-Issue or Project operation to the CTO, which must load `github-operations`, preview the exact command, obtain confirmation, and execute only that command behind runtime `ask`. Project mutations are approved one command at a time. The CEO never executes GitHub operations, and generic API/GraphQL, GitHub MCP, destructive/project-wide commands, token exposure, and bulk mutation remain forbidden.
+The CEO never creates or mutates GitHub state. Route only an exact, currently user-authorized Issue or Project operation to the CTO; planning, acceptance, authentication, or a prior approval does not imply mutation authority.

@@ -4,6 +4,7 @@ import { constants } from 'node:fs';
 import { join, relative } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { parseDocument } from '../../.opencode/node_modules/yaml/dist/index.js';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 
@@ -106,6 +107,96 @@ test('taxonomy and all eight Issue Forms enforce one-level central work without 
   const config = await text('.github/ISSUE_TEMPLATE/config.yml');
   assert.match(config, /^blank_issues_enabled:\s*false$/m);
   assert.match(config, /^contact_links:\s*\[\]$/m);
+});
+
+test('all Issue Forms collect the common planning, evidence, branch, Target Date, and human terminal contract', async () => {
+  const forms = ['initiative', 'feature', 'task', 'bug', 'chore', 'campaign', 'decision', 'skill-candidate'];
+  const requiredIds = [
+    'owner',
+    'project_code',
+    'department',
+    'dependencies',
+    'acceptance',
+    'validation',
+    'evidence',
+    'branch_decision',
+    'target_date',
+    'human_gates',
+    'terminal_contract',
+  ];
+  for (const form of forms) {
+    const source = await text(`.github/ISSUE_TEMPLATE/${form}.yml`);
+    const ids = new Set([...source.matchAll(/^\s+-?\s*id:\s*([a-z0-9_]+)\s*$/gm)].map((match) => match[1]));
+    for (const id of requiredIds) assert.ok(ids.has(id), `${form} must collect '${id}'.`);
+    assert.match(source, /Target Date/);
+    assert.match(source, /Project DATE field/);
+    assert.match(source, /Issue timeline/);
+    assert.match(source, /not a start date, SLA, deployment date, or automatic state transition/);
+    assert.match(source, /human approval/i);
+    assert.match(source, /state:done/);
+    assert.match(source, /state:cancelled/);
+    assert.match(source, /not planned/i);
+    assert.match(source, /state:triage/);
+    for (const reassessment of ['scope', 'dependencies', 'validation', 'branch', 'Target Date']) {
+      assert.match(source, new RegExp(reassessment, 'i'), `${form} must mention ${reassessment} reassessment.`);
+    }
+  }
+});
+
+test('Issue Forms retain type-specific planning and closure distinctions', async () => {
+  const initiative = await text('.github/ISSUE_TEMPLATE/initiative.yml');
+  assert.match(initiative, /parent-only/i);
+  assert.match(initiative, /not executable/i);
+  assert.match(initiative, /No branch/);
+
+  for (const form of ['feature', 'task', 'bug', 'chore', 'skill-candidate']) {
+    assert.match(await text(`.github/ISSUE_TEMPLATE/${form}.yml`), /versioned repository artifact/);
+  }
+  for (const form of ['feature', 'task', 'bug', 'chore']) {
+    const source = await text(`.github/ISSUE_TEMPLATE/${form}.yml`);
+    assert.match(source, /human-approved final merge/i);
+    assert.match(source, /approved closing reference/i);
+    assert.match(source, /authorized repair close/i);
+  }
+
+  const campaign = await text('.github/ISSUE_TEMPLATE/campaign.yml');
+  assert.match(campaign, /Issue, Shared Sheet, or Shared Drive/);
+  assert.match(campaign, /Do not create one Issue per post/);
+  assert.match(campaign, /planning-only/i);
+  assert.match(campaign, /publication, spend, outreach, or measurement/i);
+  assert.match(campaign, /Publication or measurement acceptance remains open/i);
+
+  const decision = await text('.github/ISSUE_TEMPLATE/decision.yml');
+  assert.match(decision, /No branch/);
+  assert.match(decision, /explicit human acceptance/i);
+
+  const skillCandidate = await text('.github/ISSUE_TEMPLATE/skill-candidate.yml');
+  assert.match(skillCandidate, /acceptance does not promote/i);
+  assert.match(skillCandidate, /promotion/i);
+});
+
+test('all Issue Forms parse as YAML with the expected top-level schema', async () => {
+  for (const form of ['initiative', 'feature', 'task', 'bug', 'chore', 'campaign', 'decision', 'skill-candidate']) {
+    const document = parseDocument(await text(`.github/ISSUE_TEMPLATE/${form}.yml`), { prettyErrors: true });
+    assert.deepEqual(document.errors, [], `${form} must be valid YAML.`);
+    const value = document.toJS();
+    assert.equal(typeof value.name, 'string');
+    assert.equal(typeof value.description, 'string');
+    assert.equal(typeof value.title, 'string');
+    assert.ok(Array.isArray(value.labels));
+    assert.ok(Array.isArray(value.body));
+    const fields = new Map(value.body.filter((item) => item.id).map((item) => [item.id, item]));
+    for (const id of ['owner', 'project_code', 'department', 'dependencies', 'acceptance', 'validation', 'evidence', 'target_date', 'human_gates']) {
+      assert.equal(fields.get(id)?.validations?.required, true, `${form}.${id} must be required.`);
+    }
+    for (const id of ['branch_decision', 'terminal_contract']) {
+      const field = fields.get(id);
+      const requiredByValidation = field?.validations?.required === true;
+      const requiredByOptions = field?.attributes?.options?.every((option) => option.required === true) === true;
+      assert.ok(requiredByValidation || requiredByOptions, `${form}.${id} must be required.`);
+    }
+    assert.equal(fields.size, value.body.filter((item) => item.id).length, `${form} field IDs must be unique.`);
+  }
 });
 
 test('quarantined candidates are absent from discovery and never contain SKILL.md', async () => {

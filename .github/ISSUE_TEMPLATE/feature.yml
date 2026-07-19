@@ -25,6 +25,23 @@ body:
       placeholder: stg
     validations:
       required: true
+  - type: input
+    id: owner
+    attributes:
+      label: Accountable owner
+      description: Name the human accountable for acceptance and closure.
+    validations:
+      required: true
+  - type: dropdown
+    id: department
+    attributes:
+      label: Accountable department
+      options:
+        - Organization
+        - Technology
+        - Growth
+    validations:
+      required: true
   - type: textarea
     id: outcome
     attributes:
@@ -60,6 +77,59 @@ body:
       description: List repositories that may produce PRs referencing this child.
     validations:
       required: true
+  - type: dropdown
+    id: validation
+    attributes:
+      label: Validation level
+      options:
+        - V1 — targeted static review
+        - V2 — targeted executable validation
+        - V3 — full verification
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Required validation and closure evidence
+      description: Name tests, coverage, reviews, final PR evidence, and truthful skipped-check rationale.
+    validations:
+      required: true
+  - type: dropdown
+    id: branch_decision
+    attributes:
+      label: Branch decision
+      description: A branch is permitted only when a versioned repository artifact changes.
+      options:
+        - Branch required — versioned repository artifact changes
+        - No branch — Issue, Shared Sheet, or Shared Drive only
+    validations:
+      required: true
+  - type: input
+    id: target_date
+    attributes:
+      label: Proposed Target Date
+      description: Enter YYYY-MM-DD for intended acceptance verification and Issue closure. After creation, a human must synchronize it to the Project DATE field named Target Date and record every approved change in the Issue timeline. It is not a start date, SLA, deployment date, or automatic state transition; Project indexing is not required for execution.
+      placeholder: YYYY-MM-DD
+    validations:
+      required: true
+  - type: textarea
+    id: human_gates
+    attributes:
+      label: Human approval gates
+      description: Name who approves Ready, Target Date changes, the final merge or repair close, cancellation, and reopening.
+    validations:
+      required: true
+  - type: checkboxes
+    id: terminal_contract
+    attributes:
+      label: Terminal closure, cancellation, and reopen contract
+      options:
+        - label: state:done requires a human-approved final merge with the approved closing reference, or a separately authorized repair close after that merge is verified.
+          required: true
+        - label: state:cancelled requires human approval, a recorded rationale, and closure as not planned.
+          required: true
+        - label: Reopen requires exact human approval, returns the open Issue to state:triage, and reassesses scope, dependencies, validation, branch need, and Target Date.
+          required: true
   - type: checkboxes
     id: child_contract
     attributes:

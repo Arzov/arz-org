@@ -16,6 +16,8 @@ projects/{project}/specs/{feature-slug}/
 
 Feature slug: `{project-code}-{feature-slug}` (e.g., `stg-team-management`).
 
+SDD records approved product intent and the implementation design. The linked central executable Issue owns operational state, owner, dependencies, evidence, approvals, Target Date, and closure under `.opencode/skills/work-management/references/work-management.md`. Do not duplicate that execution record in these artifacts.
+
 ## Lifecycle & Gates
 
 | Gate | Rule |
@@ -23,20 +25,20 @@ Feature slug: `{project-code}-{feature-slug}` (e.g., `stg-team-management`).
 | spec → plan | CTO does not write `plan.md` until `spec.md` status is `approved` |
 | plan → tasks | `tasks.md` is derived from an approved `plan.md` |
 | tasks → code | Developer implements **only** what is listed in `tasks.md` |
-| done | All tasks checked + CTO review passed → CEO marks spec `done` |
+| done | CTO fan-in passes and the applicable human acceptance/closure gate completes → CEO marks the spec `done` |
 
 Status values (top of each file): `draft` → `approved` → `in-progress` → `done`.
 
 **Scope exception:** bug fixes and chores (single concern, no new behavior) skip SDD and go straight to the CTO → Developer flow. Features never skip it.
 
-**Divergence rule:** if implementation reveals the spec/plan was wrong, stop, update the artifact, then continue. The specs folder is the source of truth for the feature.
+**Divergence rule:** if implementation reveals the spec/plan was wrong, stop and return the linked child to planning before updating the artifact and continuing. The spec remains the source of approved feature intent; the central Issue remains the operational source of truth.
 
 ## Flow
 
-1. **CEO** — captures the request, applies the decision filter, writes `spec.md`, delegates to CTO referencing the spec folder.
-2. **CTO** — investigates the codebase (see `tch-cto-playbook` → *Investigation Methodology*), writes `plan.md` and `tasks.md`, delegates to Developer referencing the spec folder.
-3. **Developer** — implements task by task, checks boxes as tasks are completed, reports back with evidence using the CTO Validation Ladder (`V0`-`V3`). Features normally require `V3` before merge/approval.
-4. **CTO** — reviews (adversarial review when triggers apply), marks the feature done, reports to CEO.
+1. **CEO** — captures the request, applies the decision filter, writes `spec.md`, and plans or links the central initiative/direct child before delegating to the CTO.
+2. **CTO** — completes the canonical planning gate, investigates the codebase (see `tch-cto-playbook` → *Investigation Methodology*), writes `plan.md` and `tasks.md`, and delegates bounded task IDs.
+3. **Developer** — implements only delegated task IDs and reports evidence using the CTO Validation Ladder (`V0`-`V3`). The Developer does not update a shared checklist unless that exact path is allowed and never mutates the central Issue. Features normally require `V3` before merge approval.
+4. **CTO** — verifies fan-in and requests the declared human decision. Only the canonical code/non-code closure gate may close the Issue; the CEO marks the spec done after that verified outcome.
 
 ## Templates
 
@@ -46,6 +48,8 @@ Status values (top of each file): `draft` → `approved` → `in-progress` → `
 # Spec — {Feature Name}
 
 Slug: `{project-code}-{feature-slug}` · Status: draft · Date: YYYY-MM-DD
+
+Central work: `{initiative/child link or proposed—not created}`
 
 ## Problem
 {What user/business problem this solves, and for whom.}
@@ -72,6 +76,8 @@ Entertain: ✅/❌ · Connect: ✅/❌ · Transcend: ✅/❌
 
 Status: draft · Owner: CTO
 
+Central child: `{Arzov/arz-workspace#number or proposed—not created}`
+
 ## Approach
 {Technical design summary — key decisions and why.}
 
@@ -95,6 +101,8 @@ Status: draft · Owner: CTO
 
 Status: in-progress · Executor: Developer
 
+Central child: `{Arzov/arz-workspace#number or proposed—not created}`
+
 ## {code}-api
 - [ ] T1 CREATE `app/{entity}/{UseCase}.kt` — ...
 - [ ] T2 MODIFY `ui/{entity}/web/{Entity}Routes.kt` — add `POST /{entity}/{action-verb}`
@@ -105,4 +113,4 @@ Status: in-progress · Executor: Developer
 - [ ] T5 ...
 ```
 
-Task rules: each task = one file (CREATE / MODIFY / DELETE) with exact path and a specific description — never vague ("refactor auth").
+Task rules: each task = one file (CREATE / MODIFY / DELETE) with exact path and a specific description — never vague ("refactor auth"). Checkboxes are implementation-plan evidence, not Issue lifecycle state; the designated fan-in owner updates shared status unless an envelope explicitly grants the exact file.

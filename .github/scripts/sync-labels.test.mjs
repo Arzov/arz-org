@@ -16,6 +16,10 @@ import {
 
 const taxonomy = await loadTaxonomy();
 
+function clone(value) {
+  return structuredClone(value);
+}
+
 function jsonResponse(body, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 }
@@ -28,6 +32,55 @@ test('taxonomy is canonical, complete, one-level, and independent from GitHub Pr
   assert.deepEqual(Object.keys(taxonomy.workTypes), ['initiative', 'feature', 'task', 'bug', 'chore', 'campaign', 'decision', 'skill-candidate']);
   assert.deepEqual(Object.keys(taxonomy.projectCodes.registered), ['arz', 'stg']);
   assert.equal(new Set(taxonomy.labels.map((label) => label.name)).size, taxonomy.labels.length);
+  assert.deepEqual(taxonomy.states, [
+    { name: 'state:triage', order: 0, terminal: false },
+    { name: 'state:ready', order: 1, terminal: false },
+    { name: 'state:in-progress', order: 2, terminal: false },
+    { name: 'state:blocked', order: 3, terminal: false },
+    { name: 'state:review', order: 4, terminal: false },
+    { name: 'state:done', order: 5, terminal: true },
+    { name: 'state:cancelled', order: 6, terminal: true },
+  ]);
+  assert.ok(taxonomy.labels.some((label) => label.name === 'state:cancelled'));
+  assert.equal(taxonomy.lifecycle.automaticTransitions, false);
+  assert.deepEqual(taxonomy.lifecycle.allowedTransitions['state:done'], []);
+  assert.deepEqual(taxonomy.lifecycle.allowedTransitions['state:cancelled'], []);
+  assert.deepEqual(taxonomy.lifecycle.terminalStates['state:done'], {
+    issueStatus: 'closed',
+    stateReason: 'completed',
+    humanGate: 'verified-acceptance-or-human-approved-final-merge',
+  });
+  assert.deepEqual(taxonomy.lifecycle.terminalStates['state:cancelled'], {
+    issueStatus: 'closed',
+    stateReason: 'not_planned',
+    humanGate: 'explicit-human-approval',
+    rationaleRequired: true,
+  });
+  assert.deepEqual(taxonomy.lifecycle.reopen, {
+    humanApprovalRequired: true,
+    issueStatus: 'open',
+    targetState: 'state:triage',
+    reassess: ['scope', 'dependencies', 'validation', 'branch', 'targetDate'],
+  });
+  assert.deepEqual(taxonomy.planning.readyGate.required, [
+    'accountableOwner',
+    'project',
+    'department',
+    'acceptanceOrOutcome',
+    'dependencies',
+    'validationAndEvidence',
+    'humanGates',
+    'branchDecision',
+    'targetDate',
+  ]);
+  assert.equal(taxonomy.planning.targetDate.fieldName, 'Target Date');
+  assert.equal(taxonomy.planning.targetDate.fieldType, 'DATE');
+  assert.equal(taxonomy.planning.targetDate.projectDependencyForExecution, false);
+  assert.equal(taxonomy.planning.targetDate.humanApprovalRequired, true);
+  assert.equal(taxonomy.planning.targetDate.issueTimelineRecordRequired, true);
+  assert.equal(taxonomy.planning.targetDate.automaticTransition, false);
+  assert.equal(taxonomy.closure.automaticClosure, false);
+  assert.equal(taxonomy.closure.leavesMayCloseOrReopen, false);
 });
 
 test('taxonomy validation rejects schema, repository, labels, colors, descriptions, type drift, hierarchy, and ID drift', () => {
@@ -46,6 +99,50 @@ test('taxonomy validation rejects schema, repository, labels, colors, descriptio
     { ...taxonomy, projectCodes: { ...taxonomy.projectCodes, visibleIdDerivation: 'custom' } },
   ];
   for (const candidate of cases) assert.throws(() => validateTaxonomy(candidate));
+});
+
+test('taxonomy validation fails closed on lifecycle, terminal, planning, closure, and reopen drift', () => {
+  const mutations = [
+    (candidate) => { candidate.states.pop(); },
+    (candidate) => { candidate.states[1].order = 7; },
+    (candidate) => { candidate.states[5].terminal = false; },
+    (candidate) => { candidate.labels = candidate.labels.filter((label) => label.name !== 'state:cancelled'); },
+    (candidate) => { candidate.lifecycle.initialState = 'state:ready'; },
+    (candidate) => { candidate.lifecycle.allowedTransitions['state:ready'].push('state:done'); },
+    (candidate) => { candidate.lifecycle.allowedTransitions['state:done'].push('state:triage'); },
+    (candidate) => { delete candidate.lifecycle.allowedTransitions['state:blocked']; },
+    (candidate) => { candidate.lifecycle.automaticTransitions = true; },
+    (candidate) => { candidate.lifecycle.terminalStates['state:done'].issueStatus = 'open'; },
+    (candidate) => { candidate.lifecycle.terminalStates['state:done'].humanGate = 'automatic'; },
+    (candidate) => { candidate.lifecycle.terminalStates['state:cancelled'].stateReason = 'completed'; },
+    (candidate) => { candidate.lifecycle.terminalStates['state:cancelled'].rationaleRequired = false; },
+    (candidate) => { candidate.lifecycle.reopen.humanApprovalRequired = false; },
+    (candidate) => { candidate.lifecycle.reopen.issueStatus = 'closed'; },
+    (candidate) => { candidate.lifecycle.reopen.targetState = 'state:ready'; },
+    (candidate) => { candidate.lifecycle.reopen.reassess.pop(); },
+    (candidate) => { candidate.planning.readyGate.required.pop(); },
+    (candidate) => { candidate.planning.projectRole = 'canonical-work-record'; },
+    (candidate) => { candidate.planning.targetDate.fieldType = 'TEXT'; },
+    (candidate) => { candidate.planning.targetDate.meaning = 'Start date'; },
+    (candidate) => { candidate.planning.targetDate.issueTimelineRecordRequired = false; },
+    (candidate) => { candidate.planning.targetDate.synchronizeToProject = false; },
+    (candidate) => { candidate.planning.targetDate.projectDependencyForExecution = true; },
+    (candidate) => { candidate.planning.targetDate.automaticTransition = true; },
+    (candidate) => { candidate.planning.branchDecision.branchOnlyForVersionedArtifact = false; },
+    (candidate) => { candidate.closure.nonCode.humanAcceptanceRequired = false; },
+    (candidate) => { candidate.closure.code.humanApprovedFinalMergeRequired = false; },
+    (candidate) => { candidate.closure.code.approvedClosingReferenceRequired = false; },
+    (candidate) => { candidate.closure.code.authorizedRepairClose.separateAuthorizationRequired = false; },
+    (candidate) => { candidate.closure.code.authorizedRepairClose.mergeVerificationRequired = false; },
+    (candidate) => { candidate.closure.cancelled.closeStateReason = 'completed'; },
+    (candidate) => { candidate.closure.automaticClosure = true; },
+    (candidate) => { candidate.closure.leavesMayCloseOrReopen = true; },
+  ];
+  for (const mutate of mutations) {
+    const candidate = clone(taxonomy);
+    mutate(candidate);
+    assert.throws(() => validateTaxonomy(candidate));
+  }
 });
 
 test('label planning reports deterministic create, update, and no-op operations without deleting extras', () => {

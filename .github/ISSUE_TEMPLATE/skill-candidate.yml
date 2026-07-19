@@ -21,6 +21,16 @@ body:
     validations:
       required: true
   - type: dropdown
+    id: department
+    attributes:
+      label: Accountable department
+      options:
+        - Organization
+        - Technology
+        - Growth
+    validations:
+      required: true
+  - type: dropdown
     id: classification
     attributes:
       label: Candidate classification
@@ -36,7 +46,8 @@ body:
   - type: input
     id: owner
     attributes:
-      label: Proposed owner
+      label: Accountable owner
+      description: Name the human accountable for candidate acceptance and any separate promotion review.
     validations:
       required: true
   - type: textarea
@@ -83,6 +94,56 @@ body:
       placeholder: projects/arzov/.opencode/skill-candidates/arz-example/
     validations:
       required: true
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Dependencies
+      description: Reference prerequisite evidence, owners, policy reviews, or write None.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Candidate acceptance criteria
+      description: Define explicit human acceptance for completing candidate review. Candidate acceptance does not promote or activate the skill.
+    validations:
+      required: true
+  - type: dropdown
+    id: branch_decision
+    attributes:
+      label: Branch decision
+      description: A branch is permitted only when a versioned repository artifact changes; candidate review may remain Issue-only.
+      options:
+        - No branch — Issue and quarantined evidence review only
+        - Branch required — versioned repository artifact changes
+    validations:
+      required: true
+  - type: input
+    id: target_date
+    attributes:
+      label: Proposed Target Date
+      description: Enter YYYY-MM-DD for intended acceptance verification and Issue closure. After creation, a human must synchronize it to the Project DATE field named Target Date and record every approved change in the Issue timeline. It is not a start date, SLA, deployment date, or automatic state transition; Project indexing is not required for execution.
+      placeholder: YYYY-MM-DD
+    validations:
+      required: true
+  - type: textarea
+    id: human_gates
+    attributes:
+      label: Human approval gates
+      description: Name who approves Ready, Target Date changes, candidate acceptance, cancellation, reopening, and separately any promotion PR and activation.
+    validations:
+      required: true
+  - type: checkboxes
+    id: terminal_contract
+    attributes:
+      label: Candidate closure, cancellation, and reopen contract
+      options:
+        - label: state:done requires explicit human acceptance of the candidate review and evidence; acceptance does not promote or activate the candidate.
+          required: true
+        - label: state:cancelled requires human approval, a recorded rationale, and closure as not planned.
+          required: true
+        - label: Reopen requires exact human approval, returns the open Issue to state:triage, and reassesses scope, dependencies, validation, branch need, and Target Date.
+          required: true
   - type: checkboxes
     id: promotion_contract
     attributes:

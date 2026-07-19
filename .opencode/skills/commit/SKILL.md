@@ -6,6 +6,8 @@ description: "Commit-message drafting and explicitly authorized Conventional Com
 
 This is the single global commit procedure. It drafts or, only where the current agent is permitted, creates one atomic Conventional Commit. Loading this skill never grants authorization or broadens an agent's permissions.
 
+A commit and its validation text are evidence under `.opencode/skills/work-management/references/work-management.md`; commit drafting or execution never authorizes an Issue comment, state transition, close, cancellation, reopen, Target Date update, PR action, or other lifecycle mutation.
+
 ## Trigger and Authorization
 
 - A request for a **commit message**, message review, or message suggestion authorizes drafting only. Do not stage or commit.
@@ -13,6 +15,7 @@ This is the single global commit procedure. It drafts or, only where the current
 - Explicit commit authorization does not authorize amend, push, tag, branch creation/switch/deletion, PR creation/merge, release, deploy, publication, hook bypass, unrelated staging, destructive cleanup, or submodule-pointer changes.
 - Leaf agents remain unable to stage or commit, including after an explicit user commit request. If current permissions deny execution, return the proposed message and state the boundary.
 - Never infer authorization from completion, a branch name, an Issue, a previous commit request, or “finish the task.”
+- Never infer work acceptance or closure from commit authorization or a successful commit.
 
 ## Atomicity and Preflight
 

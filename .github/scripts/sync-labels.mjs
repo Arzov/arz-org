@@ -6,9 +6,110 @@ import { PolicyError, createGitHubClient, redactSecrets } from './release-proces
 
 const REQUIRED_REPOSITORY = 'Arzov/arz-workspace';
 const DEFAULT_TAXONOMY_PATH = fileURLToPath(new URL('../issue-taxonomy.json', import.meta.url));
+const EXPECTED_STATES = [
+  { name: 'state:triage', order: 0, terminal: false },
+  { name: 'state:ready', order: 1, terminal: false },
+  { name: 'state:in-progress', order: 2, terminal: false },
+  { name: 'state:blocked', order: 3, terminal: false },
+  { name: 'state:review', order: 4, terminal: false },
+  { name: 'state:done', order: 5, terminal: true },
+  { name: 'state:cancelled', order: 6, terminal: true },
+];
+const EXPECTED_LIFECYCLE = {
+  initialState: 'state:triage',
+  nonTerminalIssueStatus: 'open',
+  automaticTransitions: false,
+  allowedTransitions: {
+    'state:triage': ['state:ready', 'state:blocked', 'state:cancelled'],
+    'state:ready': ['state:in-progress', 'state:blocked', 'state:cancelled'],
+    'state:in-progress': ['state:blocked', 'state:review', 'state:cancelled'],
+    'state:blocked': ['state:triage', 'state:ready', 'state:in-progress', 'state:cancelled'],
+    'state:review': ['state:in-progress', 'state:blocked', 'state:done', 'state:cancelled'],
+    'state:done': [],
+    'state:cancelled': [],
+  },
+  terminalStates: {
+    'state:done': {
+      issueStatus: 'closed',
+      stateReason: 'completed',
+      humanGate: 'verified-acceptance-or-human-approved-final-merge',
+    },
+    'state:cancelled': {
+      issueStatus: 'closed',
+      stateReason: 'not_planned',
+      humanGate: 'explicit-human-approval',
+      rationaleRequired: true,
+    },
+  },
+  reopen: {
+    humanApprovalRequired: true,
+    issueStatus: 'open',
+    targetState: 'state:triage',
+    reassess: ['scope', 'dependencies', 'validation', 'branch', 'targetDate'],
+  },
+};
+const EXPECTED_PLANNING = {
+  canonicalRecord: 'issue',
+  projectRole: 'portfolio-and-planning-metadata-only',
+  readyGate: {
+    required: [
+      'accountableOwner',
+      'project',
+      'department',
+      'acceptanceOrOutcome',
+      'dependencies',
+      'validationAndEvidence',
+      'humanGates',
+      'branchDecision',
+      'targetDate',
+    ],
+  },
+  branchDecision: {
+    required: true,
+    branchOnlyForVersionedArtifact: true,
+    noBranchStorage: ['issue', 'shared-sheet', 'shared-drive'],
+    routineGrowthNoBranch: true,
+  },
+  targetDate: {
+    fieldName: 'Target Date',
+    fieldType: 'DATE',
+    meaning: 'intended date for acceptance verification and Issue closure',
+    notPurpose: ['start-date', 'sla', 'deployment-date'],
+    synchronizeToProject: true,
+    projectDependencyForExecution: false,
+    humanApprovalRequired: true,
+    issueTimelineRecordRequired: true,
+    automaticTransition: false,
+  },
+};
+const EXPECTED_CLOSURE = {
+  automaticClosure: false,
+  leavesMayCloseOrReopen: false,
+  nonCode: {
+    humanAcceptanceRequired: true,
+    acceptanceRecordedInIssueTimeline: true,
+  },
+  code: {
+    humanApprovedFinalMergeRequired: true,
+    approvedClosingReferenceRequired: true,
+    authorizedRepairClose: {
+      separateAuthorizationRequired: true,
+      mergeVerificationRequired: true,
+    },
+  },
+  cancelled: {
+    humanApprovalRequired: true,
+    closeStateReason: 'not_planned',
+    rationaleRequired: true,
+  },
+};
 
 function requireValue(condition, message, code = 'INVALID_TAXONOMY') {
   if (!condition) throw new PolicyError(message, code);
+}
+
+function requireExact(actual, expected, message) {
+  requireValue(JSON.stringify(actual) === JSON.stringify(expected), message);
 }
 
 export async function loadTaxonomy(path = DEFAULT_TAXONOMY_PATH) {
@@ -33,6 +134,13 @@ export function validateTaxonomy(taxonomy) {
   requireValue(JSON.stringify(typeLabels) === JSON.stringify(declaredTypes), 'Work types and type labels must match exactly.');
   requireValue(taxonomy.hierarchy?.maximumChildDepth === 1 && taxonomy.hierarchy?.githubProjectRequired === false, 'Taxonomy hierarchy must be one level and Project-free.');
   requireValue(taxonomy.projectCodes?.visibleIdDerivation === "uppercase(project-code) + '-' + central-issue-number", 'Visible-ID derivation is not canonical.');
+  requireExact(taxonomy.states, EXPECTED_STATES, 'Lifecycle states, order, and terminal markers must match exactly.');
+  const declaredStates = taxonomy.labels.map((label) => label.name).filter((name) => name.startsWith('state:')).sort();
+  const stateNames = EXPECTED_STATES.map((state) => state.name).sort();
+  requireExact(declaredStates, stateNames, 'Lifecycle states and state labels must match exactly.');
+  requireExact(taxonomy.lifecycle, EXPECTED_LIFECYCLE, 'Lifecycle transitions, terminals, and reopen contract must match exactly.');
+  requireExact(taxonomy.planning, EXPECTED_PLANNING, 'Planning gate and Target Date contract must match exactly.');
+  requireExact(taxonomy.closure, EXPECTED_CLOSURE, 'Human closure and cancellation contract must match exactly.');
   return taxonomy;
 }
 

@@ -6,6 +6,7 @@ description: "Growth strategy and bounded social user-acquisition orchestration 
 
 > Company standards: `.opencode/skills/core/references/standards.md`
 > Delegation contract: `.opencode/skills/core/references/delegation-contract.md`
+> Request-to-closure workflow: `.opencode/skills/work-management/references/work-management.md`
 
 ## Mandate and Growth Topology
 
@@ -77,16 +78,9 @@ At minimum, define the applicable path from qualified reach or impressions to me
 
 ## Central Issue Policy
 
-Central Issues are the canonical system of record. Growth agents do not create or modify GitHub state.
+Follow `.opencode/skills/work-management/references/work-management.md`; Growth agents do not create or modify GitHub state. The CGO owns Growth planning-gate completeness, direct-child decomposition, evidence fan-in, and the acceptance recommendation presented to the declared human approver. When no central Issue is supplied, use `proposed central Issue — not created` and return the required metadata for authorized routing.
 
-- New operational Growth work is tracked in `Arzov/arz-workspace`. Exactly one future private organization Project, `Arzov Work`, may provide non-canonical portfolio views over only those central Issues.
-- An initiative may have at most one level of executable child Issues. The central child Issue carries ownership, state, dependencies, approval evidence, and artifact/evidence links.
-- The visible work ID derives from the uppercase project code and central Issue number. Every strategy, delegated envelope, calendar, draft set, metric report, and decision record cites that child Issue.
-- Project folders and Google Shared Drive/Sheets may be linked as artifacts, but they do not replace the central Issue as the intended state record.
-- The portfolio Project does not replace the Issue or duplicate Issue bodies, acceptance criteria, or lifecycle history. If its metadata conflicts with an Issue, the Issue wins.
-- A future executing-repository PR references the central child Issue; only the final completing PR may close it.
-
-When no central Issue has been supplied, label the reference `proposed central Issue — not created` and return the metadata needed by an authorized human. An exact user-authorized central-work or Project operation may be routed through the CEO to the CTO under `github-operations`; Growth does not execute it. Every Project mutation still requires a command-specific preview, confirmation, and runtime `ask`. Do not create Issues, labels, milestones, forms, Projects, PRs, comments, or other GitHub state in Growth.
+Routine plans default to the central Issue plus a Shared Sheet or Shared Drive artifact and `no branch`. Use a versioned Growth repository only for a durable, reusable, reviewable, or machine-validated artifact, normally through canonical `chore` GitFlow; its PR is evidence and never closes non-code work. Planning-only work may close after explicit human acceptance without publication or measurement children. Publication, spend, outreach, and scaling remain separately approved actions for an authorized human/operator.
 
 ## Dependency Graph and Delegation
 

@@ -16,12 +16,16 @@ This active project skill specializes company policy for the `arz` project. Glob
 
 ## Central Work Policy
 
+- The complete global workflow is [work management](../../../../../.opencode/skills/work-management/references/work-management.md). Apply it to Arzov operations; do not duplicate or weaken it here.
 - Future operational work is tracked in central `Arzov/arz-workspace` Issues. Issues are canonical for body, lifecycle state, assignment and ownership, hierarchy, dependencies, acceptance criteria, approvals, blockers, and evidence.
 - An initiative may have only one level of executable child Issues. State, ownership, and progress belong in those Issues rather than duplicated spec checklists.
 - Visible work IDs use uppercase `ARZ-{central-issue-number}`; branch IDs use lowercase `arz-{central-issue-number}`.
 - Executing-repository PRs reference the central child Issue. Only the final completing PR may use a closing keyword.
-- Exactly one future private organization Project is approved as a non-canonical portfolio index: owner `Arzov`, title `Arzov Work`, and items only from central Issues. It uses native `Status`; single-select `Project` (`ARZ`, `STG`), `Department` (`ORG`, `TCH`, `GRW`), and `Priority` (`P0`, `P1`, `P2`, `P3`); and views `Portfolio`, `By Project`, `By Department`, and `My Work`.
+- Exactly one future private organization Project is approved as non-canonical planning/portfolio metadata: owner `Arzov`, title `Arzov Work`, and items only from central Issues. It uses native `Status`; single-select `Project` (`ARZ`, `STG`), `Department` (`ORG`, `TCH`, `GRW`), and `Priority` (`P0`, `P1`, `P2`, `P3`); one DATE `Target Date`; and views `Portfolio`, `By Project`, `By Department`, and `My Work`.
 - The Project never replaces Issues or duplicates Issue bodies, acceptance criteria, or lifecycle history. Conflicts resolve to the Issue.
+- For Arzov work, `Target Date` is the intended acceptance-verification/Issue-closure date. Initial scheduling and every retarget require human approval and an Issue timeline comment before the Project value changes; no state/date automation is authorized.
+- `state:done` and `state:cancelled` are terminal. Non-code close requires human acceptance; code closes through the human-approved final merge/approved close reference or an authorized repair after merge verification; cancellation closes as not planned with rationale; human-approved reopen returns to triage for full reassessment.
+- Routine Growth plans use an Issue, Shared Sheet, or Shared Drive and no branch. One calendar holds its post rows. A repository is justified only for a durable, reusable, reviewable, or machine-validated artifact and normally uses `chore` from `dev` to `dev`; planning acceptance never authorizes publication, spend, outreach, or scaling.
 - Issue taxonomy, forms, labels, automation, and the Project are intended policy; their presence must not be inferred. Exact authorized operations route to the CTO under the global `github-operations` skill, but this project skill grants no mutation authority.
 
 ## Future GitFlow Policy
@@ -39,6 +43,6 @@ Arzov has exactly three environments: LOC, DEV, and PRD. LOC is exclusively for 
 ## Boundaries
 
 - Use this skill for Arzov operational decisions and agent-layer artifacts; do not use it as authority for unrelated projects or product behavior.
-- Treat central Issues, the portfolio Project, and GitFlow Actions/rulesets as policy-only future operations. Only the CTO may execute the narrow global `github-operations` procedure; the CEO and CGO route exact authorized operations, and both leaves remain denied.
+- Treat central Issues, the portfolio Project, and GitFlow Actions/rulesets as policy-only future operations. Only the CTO may execute the narrow global `github-operations` procedure; the CEO and CGO route exact authorized operations, and both leaves remain evidence-only and denied from external mutation.
 - Every Project mutation requires exact authorization, a command-specific preview, confirmation, and runtime `ask`. Generic API/GraphQL, GitHub MCP, deletion/destructive/project-wide commands, token exposure, bulk mutation, and unlisted GitHub commands remain forbidden.
 - Never infer authorization to mutate Git/GitHub state, external systems, protected repositories, credentials, or generated/release artifacts.

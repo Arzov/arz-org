@@ -20,6 +20,7 @@ An active entrypoint is named exactly `SKILL.md` and has valid YAML frontmatter 
 |---|---|
 | `core` | Shared mission, terminology, leadership, language, and delegation references. |
 | `sdd` | Spec → plan → tasks lifecycle for features. |
+| `work-management` | Canonical request, planning, scheduling, review, closure, cancellation, and reopen workflow for code and non-code work. |
 | `org-ceo-playbook` | CEO strategy, central Issues, department routing, ready-node orchestration, fan-in. |
 | `tch-cto-playbook` | Architecture, investigation, GitFlow, engineering plans, adversarial review, Technology fan-out/fan-in. |
 | `tch-developer-playbook` | Technology leaf implementation for Ktor and KMP/Compose. |
@@ -29,7 +30,9 @@ An active entrypoint is named exactly `SKILL.md` and has valid YAML frontmatter 
 | `commit` | The single commit skill; use only for commit-message questions or an explicit commit request. |
 | `github-operations` | Narrow GitHub CLI inspection and exact user-authorized private-repository, central-Issue, or Project operations through the CTO. |
 
-The commit and GitHub operations skills never grant authorization. `github-operations` is non-triggering for general Git/GitHub work. Project triggers are an explicit read-only Project inspection or an exact current user authorization for one supported Project create/private-visibility/field/item command. Authenticated inspection and mutation remain behind CTO `ask`; every mutation also requires a reviewed command-specific preview and user confirmation. Generic API/GraphQL, GitHub MCP, destructive/project-wide commands, token exposure, bulk mutation, and unlisted commands remain denied, as do all GitHub commands for both leaves.
+`work-management` triggers when a request plans, creates, schedules/retargets, reviews, blocks/resumes, closes, cancels, or reopens operational work. Its canonical reference is [`.opencode/skills/work-management/references/work-management.md`](../.opencode/skills/work-management/references/work-management.md); role and project skills link to it rather than copying the full workflow.
+
+The commit and GitHub operations skills never grant authorization. `github-operations` is non-triggering for general Git/GitHub work. Its triggers are an explicit supported read-only inspection or exact current user authorization for one narrow repository, central-Issue comment/lifecycle/close/reopen, or Project/Target Date command. Authenticated inspection and mutation remain behind CTO `ask`; every mutation also requires a reviewed command-specific preview, user confirmation, one-command execution, and a postcondition receipt. Generic API/GraphQL, GitHub MCP, destructive/project-wide commands, token exposure, bulk mutation, and unlisted commands remain denied, as do all GitHub commands for both leaves.
 
 ## Agent Mapping
 
@@ -41,7 +44,9 @@ The commit and GitHub operations skills never grant authorization. `github-opera
 
 Agents load skills on demand; an agent prompt remains thin. Project skills may specialize but cannot weaken global policy, permissions, security, TDD, or quality gates.
 
-For an explicit GitHub CLI inspection or exact repository/central-Issue/Project operation, the CTO additionally loads `github-operations`. The CEO and CGO route exact authorized operations to the CTO rather than loading an execution surface; leaves never execute it. Project commands run one at a time only after exact authorization, preview, confirmation, and runtime `ask`, with a read-only receipt after mutation.
+All roles load `work-management` when its operational triggers apply. Leaders own planning, approvals, routing, and fan-in within their role; leaves use the workflow only to return evidence and never to mutate external state or approve/perform closure.
+
+For an explicit GitHub CLI inspection or exact repository/central-Issue/Project operation, the CTO additionally loads `github-operations`. The CEO and CGO route exact authorized operations to the CTO rather than loading an execution surface; leaves never execute it. Commands run one at a time only after exact authorization, preview, confirmation, and runtime `ask`, with a postcondition receipt after mutation. Target Date requires the approved Issue comment before the separate Project DATE edit; no date or state changes automatically.
 
 ## Candidate Classification and Generation
 

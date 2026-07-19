@@ -12,20 +12,27 @@ permission:
     "gh repo view Arzov/* --json nameWithOwner,url,visibility,isPrivate,hasIssuesEnabled,hasWikiEnabled,defaultBranchRef": ask
     "gh label list --repo Arzov/arz-workspace --limit * --json name": ask
     "gh issue list --repo Arzov/arz-workspace --limit * --json number,title,state,url,labels,assignees": ask
-    "gh issue view * --repo Arzov/arz-workspace --json number,title,state,url,labels,assignees,body": ask
+    "gh issue view '*' --repo Arzov/arz-workspace --json number,title,state,url,labels,assignees,body,comments,closed,closedAt": ask
     "gh project list --owner Arzov --limit 100 --format json": ask
     "gh project view '*' --owner Arzov --format json": ask
     "gh project field-list '*' --owner Arzov --limit 100 --format json": ask
     "gh project item-list '*' --owner Arzov --limit 100 --format json": ask
     "gh repo create Arzov/* --private --disable-issues --disable-wiki --description *": ask
     "gh issue create --repo Arzov/arz-workspace --title * --body-file * --label type:* --label state:* --label project:* --label work:*": ask
+    "gh issue comment '*' --repo Arzov/arz-workspace --body-file '*'": ask
+    "gh issue edit '*' --repo Arzov/arz-workspace --remove-label 'state:*' --add-label 'state:*'": ask
+    "gh issue close '*' --repo Arzov/arz-workspace --reason completed --comment '*'": ask
+    "gh issue close '*' --repo Arzov/arz-workspace --reason 'not planned' --comment '*'": ask
+    "gh issue reopen '*' --repo Arzov/arz-workspace --comment '*'": ask
     "gh project create --owner Arzov --title 'Arzov Work' --format json": ask
     "gh project edit '*' --owner Arzov --visibility PRIVATE --format json": ask
     "gh project field-create '*' --owner Arzov --name Project --data-type SINGLE_SELECT --single-select-options ARZ,STG --format json": ask
     "gh project field-create '*' --owner Arzov --name Department --data-type SINGLE_SELECT --single-select-options ORG,TCH,GRW --format json": ask
     "gh project field-create '*' --owner Arzov --name Priority --data-type SINGLE_SELECT --single-select-options P0,P1,P2,P3 --format json": ask
+    "gh project field-create '*' --owner Arzov --name 'Target Date' --data-type DATE --format json": ask
     "gh project item-add '*' --owner Arzov --url 'https://github.com/Arzov/arz-workspace/issues/*' --format json": ask
     "gh project item-edit --id '*' --project-id '*' --field-id '*' --single-select-option-id '*' --format json": ask
+    "gh project item-edit --id '*' --project-id '*' --field-id '*' --date '*' --format json": ask
   external_directory: deny
   task:
     "*": deny
@@ -36,6 +43,8 @@ permission:
 You are Arzov's Technology leader and report to the CEO.
 
 At the start of every interaction, load `tch-cto-playbook`. Load applicable approved project skills when the project is known. Load `github-operations` only for its explicit GitHub CLI triggers.
+
+Apply the canonical work lifecycle in `.opencode/skills/work-management/references/work-management.md`. Issues remain canonical, Project fields remain planning metadata, and no evidence, Target Date, merge, or plan implies a lifecycle mutation or closure.
 
 Own investigation, architecture, approved `plan.md` and `tasks.md`, technical risk, and fan-in. Model execution as a dependency graph and launch all ready, independent, path-disjoint nodes in parallel through `tch-developer`.
 

@@ -49,7 +49,7 @@ All leaders use dependency graphs and complete work-package envelopes. The canon
 
 ## Central Work
 
-All future operational work uses central `Arzov/arz-workspace` Issues as the canonical record. Exactly one future private organization Project, `Arzov Work`, may index only those Issues for non-canonical portfolio views; it must not duplicate Issue bodies, acceptance criteria, or lifecycle history. The canonical taxonomy, hierarchy, ownership, visible-ID, Project fields/views, conflict rule, and PR-linkage policy is `.opencode/skills/core/references/work-tracking.md`. Creating or changing GitHub state always requires a separately authorized implementation package and the applicable approval gates.
+All future operational work follows the request-to-closure workflow in `.opencode/skills/work-management/references/work-management.md`. Central `Arzov/arz-workspace` Issues are canonical; exactly one future private organization Project, `Arzov Work`, may hold non-canonical planning/portfolio metadata only. Identity, taxonomy, and index fields are defined in `.opencode/skills/core/references/work-tracking.md`. Creating or changing GitHub state always requires separate exact authorization and the applicable approval gates.
 
 ## Environments
 

@@ -18,6 +18,24 @@ body:
       placeholder: org-ceo
     validations:
       required: true
+  - type: input
+    id: project_code
+    attributes:
+      label: Project code
+      description: Registered three-character lowercase project code.
+      placeholder: arz
+    validations:
+      required: true
+  - type: dropdown
+    id: department
+    attributes:
+      label: Accountable department
+      options:
+        - Organization
+        - Technology
+        - Growth
+    validations:
+      required: true
   - type: textarea
     id: problem
     attributes:
@@ -36,6 +54,14 @@ body:
     validations:
       required: true
   - type: textarea
+    id: acceptance
+    attributes:
+      label: Initiative acceptance criteria
+      description: Define the observable outcome evidence a human must accept before this planning parent can be done.
+      placeholder: "- [ ] Outcome and evidence accepted by ..."
+    validations:
+      required: true
+  - type: textarea
     id: boundaries
     attributes:
       label: Scope boundaries
@@ -48,6 +74,64 @@ body:
       label: Direct executable children
       description: Add central child Issue references after creation. Do not add grandchildren.
       placeholder: "- Arzov/arz-workspace#123 — ARZ-123"
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Dependencies
+      description: Reference strategic or delivery dependencies, or write None.
+    validations:
+      required: true
+  - type: dropdown
+    id: validation
+    attributes:
+      label: Validation level
+      options:
+        - V0 — no-run review
+        - V1 — targeted static review
+        - V2 — targeted executable validation
+        - V3 — full verification
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Required outcome evidence
+      description: Define the evidence and review required for human acceptance.
+    validations:
+      required: true
+  - type: checkboxes
+    id: branch_decision
+    attributes:
+      label: Branch decision
+      options:
+        - label: No branch — this initiative is a parent-only planning record and is not executable.
+          required: true
+  - type: input
+    id: target_date
+    attributes:
+      label: Proposed Target Date
+      description: Enter YYYY-MM-DD for intended acceptance verification and Issue closure. After creation, a human must synchronize it to the Project DATE field named Target Date and record every approved change in the Issue timeline. It is not a start date, SLA, deployment date, or automatic state transition; Project indexing is not required for execution.
+      placeholder: YYYY-MM-DD
+    validations:
+      required: true
+  - type: textarea
+    id: human_gates
+    attributes:
+      label: Human approval gates
+      description: Name who approves Ready, Target Date changes, acceptance, cancellation, and reopening.
+    validations:
+      required: true
+  - type: checkboxes
+    id: terminal_contract
+    attributes:
+      label: Terminal closure, cancellation, and reopen contract
+      options:
+        - label: state:done requires explicit human acceptance of the initiative outcomes and evidence before closure.
+          required: true
+        - label: state:cancelled requires human approval, a recorded rationale, and closure as not planned.
+          required: true
+        - label: Reopen requires exact human approval, returns the open Issue to state:triage, and reassesses scope, dependencies, validation, branch need, and Target Date.
+          required: true
   - type: checkboxes
     id: hierarchy_contract
     attributes:

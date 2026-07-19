@@ -2,6 +2,8 @@
 
 This is the active agent-policy source for GitFlow. A future repository slice may derive tested machine-readable contracts and GitHub Actions from it, but this document neither creates those artifacts nor authorizes Git/GitHub mutations.
 
+GitFlow applies only when an executable child changes a versioned repository artifact. Routine Issue, Shared Sheet, and Shared Drive work uses no branch. The canonical planning, human closure, cancellation, and reopen gates are defined in `.opencode/skills/work-management/references/work-management.md`.
+
 ## Complete Branch Grammar
 
 `{project-code}` is exactly three lowercase letters. `{issue-number}` is a positive decimal integer without leading zeroes. `{shortname}` is lowercase kebab-case with no empty segment. Semantic-version numbers have no leading zeroes. `{source-sha7}` is exactly seven lowercase hexadecimal characters.
@@ -21,9 +23,11 @@ Validation must anchor the complete branch string and reject aliases, uppercase 
 
 ## Central Issue and PR Contract
 
-Every temporary branch derives its ID from an executable child Issue in `Arzov/arz-workspace` under `.opencode/skills/core/references/work-tracking.md`. A future validator must confirm the project label, one-level hierarchy, and exact child reference.
+Every temporary branch derives its ID from an executable child Issue in `Arzov/arz-workspace` under `.opencode/skills/core/references/work-tracking.md`. A future validator must confirm the project label, one-level hierarchy, exact child reference, and approved versioned-artifact branch decision.
 
-Every executing-repository PR contains a non-closing `Arzov/arz-workspace#{number}` reference. Intermediate PRs never close the child. Only the final completing PR may use a closing keyword, only with `work:final`, and only for the same child. GitFlow automation validates policy but never approves or merges a PR.
+Every executing-repository PR contains a non-closing `Arzov/arz-workspace#{number}` reference. Intermediate PRs never close the child. Only the final completing PR may carry the approved closing reference, only with `work:final`, only for the same child, and only after verified fan-in. Human approval and merge of that final PR are the code closure gate; GitFlow automation validates policy but never approves, merges, accepts, or closes independently.
+
+Versioned Growth plans, when a repository is justified, normally use `chore/{project-code}-{issue-number}-{shortname}` from `dev` to `dev`. Their PRs are evidence and do not close non-code Issues. Reopened work returns to planning and reassesses whether a branch is still needed and which current base applies; reopening never creates or reuses a branch automatically.
 
 ## Controlled Starts
 
