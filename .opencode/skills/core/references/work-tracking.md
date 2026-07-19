@@ -4,14 +4,14 @@ This reference defines central Issue identity, taxonomy, and portfolio-index met
 
 ## System of Record
 
-All new operational work is tracked in `Arzov/arz-workspace` Issues. Those Issues are canonical and own the body, lifecycle state, assignment and ownership, hierarchy, dependencies, acceptance criteria, approvals, blockers, and evidence. Artifact content belongs in Issue bodies, comments, or attachments, or in approved versioned project repositories. Specs preserve approved decisions; commits, PRs, tests, ADRs, and project folders remain supporting durable memory.
+All new operational work is tracked in `Arzov/arz-org` Issues. Those Issues are canonical and own the body, lifecycle state, assignment and ownership, hierarchy, dependencies, acceptance criteria, approvals, blockers, and evidence. `Arzov/arz-org` is the sole repository-naming exception: it is company/ORG governance despite its `arz-` prefix and never means `Scope=ARZ`. Artifact content belongs in Issue bodies, comments, or attachments, or in approved versioned project repositories. Specs preserve approved decisions; commits, PRs, tests, ADRs, and project folders remain supporting durable memory.
 
 Exactly one private organization Project is approved only as a non-canonical portfolio index:
 
 - Owner: `Arzov`.
 - Title: `Arzov Work`.
 - Visibility: private.
-- Item source: only Issues from `Arzov/arz-workspace`; draft items and items from other repositories are forbidden.
+- Item source: only Issues from `Arzov/arz-org`; draft items and items from other repositories are forbidden.
 - Fields: native `Status` in intended UI order `Todo`, `Ready`, `In Progress`, `Blocked`, `Review`, `Done`, and `Cancelled`; single-select `Scope` with `ORG`, `ARZ`, and `STG`; single-select `Department` with `ORG`, `TCH`, and `GRW`; single-select `Priority` with `P0`, `P1`, `P2`, and `P3`; one DATE `Target Date`. `Scope=ORG` means company-wide ownership; `Department=ORG` means the Organization department.
 - View: exactly one table view named `Portfolio`, with visible columns exactly `Title`, `Assignees`, `Status`, `Scope`, `Department`, `Priority`, and `Target Date`. It has no required saved grouping, sort, or filter.
 - Optional temporary use: operators may group or filter by `Scope` or `Department`, or filter with `assignee:@me`, then reset or discard the change without creating another saved view. Former extra saved-view proposals are superseded and are not active requirements.
@@ -55,7 +55,7 @@ Follow `.opencode/skills/work-management/references/work-management.md` for inta
 Every executing-repository PR cites the exact child non-closing reference, for example:
 
 ```text
-Arzov/arz-workspace#142
+Arzov/arz-org#142
 ```
 
 Intermediate PRs must not use a closing keyword. Only the final completing PR may carry the approved closing reference, and only when it carries `work:final`, targets the same child, has verified fan-in, and is human-approved for merge under the canonical work-management closure gate. Automation may validate this contract in a future slice but must never auto-approve or auto-merge.

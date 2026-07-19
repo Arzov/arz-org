@@ -2,7 +2,7 @@
 
 Status: active target contract · Last contract update: 2026-07-19 · External execution by this work package: none
 
-> **PENDING EXTERNAL EVIDENCE — HUMAN-ONLY UI MIGRATION:** The current local contract targets `Scope`, but this local task did not open GitHub or perform any field, option, view, workflow, or other external change. Do not claim the migration is complete until an authorized human supplies attributed evidence or an approved read-only receipt establishes the relevant result.
+> **PENDING EXTERNAL EVIDENCE — HUMAN-ONLY MIGRATIONS:** The current local contract targets repository `Arzov/arz-org` and field `Scope`, but this local task did not rename the repository or perform any field, option, view, workflow, or other external change. Follow the separate [repository identity runbook](repository-identity-migration.md) before using the future Issue/item source. Do not claim either migration complete until an authorized human supplies attributed evidence or an approved read-only receipt establishes the relevant result.
 
 This guide defines the target configuration and exact human-only UI migration for organization Project #6, `Arzov Work`. The lifecycle and scheduling semantics remain canonical in the [work-management reference](../../.opencode/skills/work-management/references/work-management.md), and the authorization boundary remains canonical in the [GitHub operations skill](../../.opencode/skills/github-operations/SKILL.md). Reading or editing this guide authorizes no GitHub, Git, browser, API, workflow, authentication, or other external mutation.
 
@@ -13,7 +13,7 @@ This guide defines the target configuration and exact human-only UI migration fo
 | Owner | Organization `Arzov` |
 | GitHub Project | `Arzov Work`, Project #6, open and private |
 | Role | Non-canonical planning/portfolio index; Issues remain canonical |
-| Item source | Issues from `Arzov/arz-workspace` only; no draft items or items from other repositories |
+| Item source | Issues from `Arzov/arz-org` only; no draft items or items from other repositories |
 | Native `Status` | Intended UI order: `Todo`, `Ready`, `In Progress`, `Blocked`, `Review`, `Done`, `Cancelled` |
 | `Scope` | Single select with exactly `ORG`, `ARZ`, `STG` |
 | `Department` | Single select with exactly `ORG`, `TCH`, `GRW` |
@@ -73,7 +73,7 @@ Every step below is an external operation for an authorized human. Agents must n
 1. Open Project **Settings** → **Workflows** and inspect every enabled built-in or custom workflow.
 2. Verify no workflow automatically adds items, changes Status or Scope, archives items, reacts to Issue/PR close or reopen, changes Target Date, or treats a date as a state, escalation, or closure trigger.
 3. Record every workflow name and enabled/disabled state. Stop and obtain separate exact authorization before disabling or otherwise changing any unexpected workflow.
-4. Verify every current item, if any, is an Issue from `Arzov/arz-workspace`; no draft or other-repository item is permitted. Do not copy Issue bodies, acceptance, lifecycle history, approvals, or evidence into fields.
+4. Verify every current item, if any, is an Issue from `Arzov/arz-org`; no draft or other-repository item is permitted. Do not copy Issue bodies, acceptance, lifecycle history, approvals, or evidence into fields.
 
 Project workflows must not automatically approve, transition, close, reopen, retarget, publish, deploy, or override the canonical Issue. Human lifecycle, Target Date, cancellation, terminal, and reopen gates remain unchanged.
 
@@ -91,7 +91,7 @@ The authorized human records secret-free evidence with the Project URL, inspecti
 - [ ] Confirmed visible columns are exactly Title, Assignees, Status, Scope, Department, Priority, Target Date, in that order.
 - [ ] Confirmed no required saved grouping, sort, or filter and no extra saved view.
 - [ ] Confirmed every workflow was inspected and recorded; no unsafe automatic lifecycle/scope/date behavior remains enabled.
-- [ ] Confirmed every current item, if any, comes only from `Arzov/arz-workspace`.
+- [ ] Confirmed every current item, if any, comes only from `Arzov/arz-org`.
 - [ ] Recorded any mismatch or unresolved fact and stopped rather than claiming completion.
 - [ ] Recorded that this local documentation task performed no external step.
 

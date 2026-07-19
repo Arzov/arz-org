@@ -23,9 +23,9 @@ Validation must anchor the complete branch string and reject unregistered scopes
 
 ## Central Issue and PR Contract
 
-Every temporary branch derives its ID from an executable child Issue in `Arzov/arz-workspace` under `.opencode/skills/core/references/work-tracking.md`. A future validator must confirm the matching `scope:org|arz|stg` label, one-level hierarchy, exact child reference, and approved versioned-artifact branch decision.
+Every temporary branch derives its ID from an executable child Issue in `Arzov/arz-org` under `.opencode/skills/core/references/work-tracking.md`. A future validator must confirm the matching `scope:org|arz|stg` label, one-level hierarchy, exact child reference, and approved versioned-artifact branch decision.
 
-Every executing-repository PR contains a non-closing `Arzov/arz-workspace#{number}` reference. Intermediate PRs never close the child. Only the final completing PR may carry the approved closing reference, only with `work:final`, only for the same child, and only after verified fan-in. Human approval and merge of that final PR are the code closure gate; GitFlow automation validates policy but never approves, merges, accepts, or closes independently.
+Every executing-repository PR contains a non-closing `Arzov/arz-org#{number}` reference. Intermediate PRs never close the child. Only the final completing PR may carry the approved closing reference, only with `work:final`, only for the same child, and only after verified fan-in. Human approval and merge of that final PR are the code closure gate; GitFlow automation validates policy but never approves, merges, accepts, or closes independently.
 
 Versioned Growth plans, when a repository is justified, normally use `chore/{scope-code}-{issue-number}-{shortname}` from `dev` to `dev`. Their PRs are evidence and do not close non-code Issues. Reopened work returns to planning and reassesses whether a branch is still needed and which current base applies; reopening never creates or reuses a branch automatically.
 

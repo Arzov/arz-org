@@ -19,7 +19,7 @@ The active agent-policy source is `.opencode/skills/tch-cto-playbook/references/
 - Release: `rel/{id}-v{major}.{minor}.{patch}-{shortname}` starts from `dev` → `main`.
 - Hotfix: `hfx/{id}-v{major}.{minor}.{patch}-{shortname}` starts from `main` → `main`.
 - Reconciliation: `backport/{id}-v{major}.{minor}.{patch}-{shortname}-{source-sha7}` → `dev`.
-- PRs reference the central `Arzov/arz-workspace` child Issue. A closing keyword is valid only on a PR labeled `work:final`.
+- PRs reference the central `Arzov/arz-org` child Issue. A closing keyword is valid only on a PR labeled `work:final`.
 - Start operations create a branch only. Reconciliation opens at most one PR and never merges it. Cleanup protects `main` and `dev` and accepts only contract-approved ephemeral branches.
 - Arzov has exactly three environments: LOC, DEV, and PRD. LOC has no CI/deployment tag intent. Exact managed-environment intent is `v{major}.{minor}.{patch}-dev.{N}` → DEV and `v{major}.{minor}.{patch}-rc.{N}`/`v{major}.{minor}.{patch}` → PRD.
 

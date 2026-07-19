@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { PolicyError, createGitHubClient, redactSecrets } from './release-process.mjs';
 
-const REQUIRED_REPOSITORY = 'Arzov/arz-workspace';
+const REQUIRED_REPOSITORY = 'Arzov/arz-org';
 const DEFAULT_TAXONOMY_PATH = fileURLToPath(new URL('../issue-taxonomy.json', import.meta.url));
 const EXPECTED_STATES = [
   { name: 'state:todo', order: 0, terminal: false },

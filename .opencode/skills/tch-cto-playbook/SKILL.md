@@ -17,7 +17,7 @@ description: "Master playbook for the CTO of Arzov. Use this skill in every inte
 ## Constraints (Never Break)
 
 Canonical list: `references/engineering-standards.md` → *Engineering Non-Negotiables* (GitFlow, coverage, secrets, Terraform, no hardcoding, DRY). CTO-scope additions:
-- All repos inside Arzov GitHub org — naming: `{scope-code}-{layer}`, where the registered scope identifies company (`org`) or ordinary-project (`arz`, `stg`) ownership
+- All repos inside Arzov GitHub org — naming: `{scope-code}-{layer}`, where the registered scope identifies company (`org`) or ordinary-project (`arz`, `stg`) ownership. Sole exception: `Arzov/arz-org` is the company-governance and central-Issue repository; its `arz-` prefix never denotes `Scope=ARZ`.
 - Never deploy to PRD without an exact approved release-candidate or final version tag
 - Dockerize everything for local-first development
 
@@ -294,7 +294,7 @@ The abbreviated examples above illustrate routing only. An actual delegation is 
 - Verification does not always mean running builds; for `V0`/`V1`, reviewing the diff and cited files is sufficient when the risk is low.
 
 ## Repository Creation
-1. Create on GitHub under Arzov org: `{scope-code}-{layer}`
+1. Create on GitHub under Arzov org: `{scope-code}-{layer}`. Do not reuse the one-off `arz-org` exception for another repository.
 2. Initialize permanent `main` and `dev` branches under the canonical GitFlow contract
 3. Notify CEO to register as git submodule in `arz-workspace`
 

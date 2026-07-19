@@ -15,7 +15,7 @@ sources:
 
 | Concern | Canonical destination | Wiki use |
 |---|---|---|
-| Current operational state, owner, dependencies, blockers, evidence, approvals, or Target Date | The applicable central `Arzov/arz-workspace` Issue | Route only; never snapshot live state. |
+| Current operational state, owner, dependencies, blockers, evidence, approvals, or Target Date | The applicable central `Arzov/arz-org` Issue | Route only; never snapshot live state. |
 | Procedure or operating workflow | The applicable active skill | Help discover the skill; do not duplicate or change its procedure. |
 | Approved product, company, or architecture decision | The approved specification or ADR | Connect related decisions and disclose any conflict. |
 | Executable behavior | The relevant code and tests | Provide high-level context only; verify behavior at the executable source. |

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "schemaVersion": 1,
-  "centralIssueRepository": "Arzov/arz-workspace",
+  "centralIssueRepository": "Arzov/arz-org",
   "permanentBranches": ["main", "dev"],
   "scopeCodePattern": "^[a-z][a-z0-9]{2}$",
   "scopeCodes": ["org", "arz", "stg"],
@@ -62,7 +62,7 @@
     "automaticMerge": false
   },
   "closing": {
-    "centralReferencePattern": "Arzov/arz-workspace#{central-issue-number}",
+    "centralReferencePattern": "Arzov/arz-org#{central-issue-number}",
     "finalLabel": "work:final",
     "closingKeywordRequiresFinalLabel": true
   },

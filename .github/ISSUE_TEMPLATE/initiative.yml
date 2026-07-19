@@ -73,7 +73,7 @@ body:
     attributes:
       label: Direct executable children
       description: Add central child Issue references after creation. Do not add grandchildren.
-      placeholder: "- Arzov/arz-workspace#123 — ARZ-123"
+      placeholder: "- Arzov/arz-org#123 — ARZ-123"
   - type: textarea
     id: dependencies
     attributes:

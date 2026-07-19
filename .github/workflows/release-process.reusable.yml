@@ -35,7 +35,7 @@ on:
         type: string
     secrets:
       ARZOV_OPS_READ_TOKEN:
-        description: Dedicated fine-grained read-only token for Arzov/arz-workspace Issues and workflow contents
+        description: Dedicated fine-grained read-only token for Arzov/arz-org Issues and workflow contents
         required: true
 
 permissions:
@@ -114,7 +114,7 @@ jobs:
       - name: Check out canonical policy at the reusable workflow revision
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          repository: Arzov/arz-workspace
+          repository: Arzov/arz-org
           ref: ${{ github.workflow_sha }}
           token: ${{ secrets.ARZOV_OPS_READ_TOKEN }}
           persist-credentials: false
@@ -140,7 +140,7 @@ jobs:
       - name: Check out canonical policy at the reusable workflow revision
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          repository: Arzov/arz-workspace
+          repository: Arzov/arz-org
           ref: ${{ github.workflow_sha }}
           token: ${{ secrets.ARZOV_OPS_READ_TOKEN }}
           persist-credentials: false
@@ -179,7 +179,7 @@ jobs:
       - name: Check out canonical policy at the reusable workflow revision
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          repository: Arzov/arz-workspace
+          repository: Arzov/arz-org
           ref: ${{ github.workflow_sha }}
           token: ${{ secrets.ARZOV_OPS_READ_TOKEN }}
           persist-credentials: false
@@ -207,7 +207,7 @@ jobs:
       - name: Check out canonical policy at the reusable workflow revision
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          repository: Arzov/arz-workspace
+          repository: Arzov/arz-org
           ref: ${{ github.workflow_sha }}
           token: ${{ secrets.ARZOV_OPS_READ_TOKEN }}
           persist-credentials: false

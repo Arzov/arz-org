@@ -31,7 +31,7 @@ Leaders use dependency graphs, dispatch independent ready nodes concurrently, an
 
 ## Durable Work
 
-- All future operational Issues live in `Arzov/arz-workspace` and remain canonical. Exactly one private organization Project, `Arzov Work`, may index only those Issues through exactly one table view named `Portfolio`; the target visible columns are exactly Title, Assignees, Status, Scope, Department, Priority, and Target Date, and Scope options are exactly ORG, ARZ, and STG. The manual field/option migration remains pending external evidence; local policy does not prove or create external state.
+- All future operational Issues live in `Arzov/arz-org` and remain canonical. Exactly one private organization Project, `Arzov Work`, may index only those Issues through exactly one table view named `Portfolio`; the target visible columns are exactly Title, Assignees, Status, Scope, Department, Priority, and Target Date, and Scope options are exactly ORG, ARZ, and STG. The repository rename and manual field/option migration remain pending external evidence; local policy does not prove or create external state.
 - An initiative has direct executable children only. Executing repositories reference the central child; only a `work:final` PR may close it.
 - Issues own bodies, lifecycle, ownership, hierarchy, dependencies, acceptance, approvals, blockers, and evidence. The Project must not duplicate those records, and conflicts resolve to the Issue.
 - The Project has one DATE `Target Date` for intended acceptance verification/Issue closure. Every initial date and retarget is human-approved and recorded in the Issue timeline; it never changes state automatically.
@@ -46,6 +46,7 @@ Leaders use dependency graphs, dispatch independent ready nodes concurrently, an
 - `STG`/`stg` identifies the ordinary [Streeling project](projects/streeling/README.md).
 - `ORG`, `TCH`, and `GRW` remain department codes. `ORG` is intentionally valid in both dimensions: `Scope=ORG` means company-wide ownership, while `Department=ORG` means the Organization department. Field/context distinguishes the two uses.
 - `projects/arzov` and `projects/streeling` are peer ordinary projects. Neither owns root company governance.
+- `Arzov/arz-org` is the sole repository-naming exception: despite its `arz-` prefix, it owns company/ORG governance and never means `Scope=ARZ`. The local folder may remain `arz-workspace`.
 
 ## Derived Knowledge
 
@@ -68,6 +69,7 @@ Leaders use dependency graphs, dispatch independent ready nodes concurrently, an
 - [Arzov way of working](docs/operations/way-of-working.md) — operator request-to-closure flow, planning checklist, human gates, and code/Growth examples.
 - [Canonical work management](.opencode/skills/work-management/references/work-management.md) — complete planning, lifecycle, Target Date, evidence, branch, closure, cancellation, and reopen contract.
 - [GitHub CLI operations](docs/operations/github-cli.md) — required dependency, role permissions, and narrow authorization boundary.
+- [Repository identity migration](docs/operations/repository-identity-migration.md) — human-only rename/remote commands, pause, verification, and rollback guidance.
 - [Central work tracking](.opencode/skills/core/references/work-tracking.md) — intended taxonomy, hierarchy, ownership, and PR linkage.
 - [`Arzov Work` Project operator guide](docs/operations/github-project-preview.md) — pending human-only `Project`-to-`Scope` field migration and evidence checklist, with the 2026-07-18 non-executed creation preview preserved as historical evidence.
 - [Future GitFlow](.opencode/skills/tch-cto-playbook/references/gitflow-guide.md) — canonical agent policy for later Actions/ruleset work.

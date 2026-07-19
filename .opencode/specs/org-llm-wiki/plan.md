@@ -17,7 +17,7 @@ Work item: `ORG-LLM-WIKI-V1` (local versioned artifacts; no central Issue, Proje
 
 | Concern | Canonical destination | Wiki role |
 |---|---|---|
-| Current operational state, owner, blockers, evidence, Target Date | Central `Arzov/arz-workspace` Issue | Route only; never snapshot live state |
+| Current operational state, owner, blockers, evidence, Target Date | Central `Arzov/arz-org` Issue | Route only; never snapshot live state |
 | Procedure | Applicable active skill | Summarize discovery context and link |
 | Approved decision | Approved spec or ADR | Cross-link and disclose conflicts |
 | Executable behavior | Code and tests | Explain at a high level; defer verification |

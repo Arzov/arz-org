@@ -50,7 +50,7 @@ function parentIssue({ number = 10, labels = null } = {}) {
 function prEvent({
   source = 'feat/stg-42-add-login',
   target = 'dev',
-  body = 'Central Issue: Arzov/arz-workspace#42',
+  body = 'Central Issue: Arzov/arz-org#42',
   labels = [],
   merged = false,
   action = 'opened',
@@ -204,21 +204,21 @@ test('versions and tags use exact semantic and environment mappings', () => {
 });
 
 test('central references ignore template comments and closing references are explicit', () => {
-  const body = '<!-- Closes Arzov/arz-workspace#1 -->\nCentral Issue: Arzov/arz-workspace#42\nFixes: Arzov/arz-workspace#42';
+  const body = '<!-- Closes Arzov/arz-org#1 -->\nCentral Issue: Arzov/arz-org#42\nFixes: Arzov/arz-org#42';
   assert.equal(stripHtmlComments(body).includes('#1'), false);
   assert.deepEqual(centralIssueReferences(body), [42, 42]);
-  assert.deepEqual(closingReferences(body), [{ keyword: 'fixes', repository: 'Arzov/arz-workspace', issueNumber: 42 }]);
+  assert.deepEqual(closingReferences(body), [{ keyword: 'fixes', repository: 'Arzov/arz-org', issueNumber: 42 }]);
   assert.deepEqual(closingReferences('Resolved #42'), [{ keyword: 'resolved', repository: null, issueNumber: 42 }]);
 });
 
 test('PR body requires the matching central child and gates every closing keyword on work:final', () => {
-  assert.deepEqual(validatePrBody('Arzov/arz-workspace#42', [], 42, contract), { isFinal: false, references: [42], closings: [] });
-  assert.equal(validatePrBody('Closes Arzov/arz-workspace#42', ['work:final'], 42, contract).isFinal, true);
-  assert.equal(validatePrBody('Fix: Arzov/arz-workspace#42', [{ name: 'work:final' }], 42, contract).closings.length, 1);
+  assert.deepEqual(validatePrBody('Arzov/arz-org#42', [], 42, contract), { isFinal: false, references: [42], closings: [] });
+  assert.equal(validatePrBody('Closes Arzov/arz-org#42', ['work:final'], 42, contract).isFinal, true);
+  assert.equal(validatePrBody('Fix: Arzov/arz-org#42', [{ name: 'work:final' }], 42, contract).closings.length, 1);
   assert.throws(() => validatePrBody('No reference', [], 42, contract), (error) => error.code === 'MISSING_CENTRAL_REFERENCE');
-  assert.throws(() => validatePrBody('Closes Arzov/arz-workspace#42', [], 42, contract), (error) => error.code === 'FINAL_LABEL_REQUIRED');
-  assert.throws(() => validatePrBody('Arzov/arz-workspace#42\nCloses #42', ['work:final'], 42, contract), (error) => error.code === 'INVALID_CLOSING_REFERENCE');
-  assert.throws(() => validatePrBody('Arzov/arz-workspace#42\nCloses Arzov/arz-workspace#43', ['work:final'], 42, contract), (error) => error.code === 'INVALID_CLOSING_REFERENCE');
+  assert.throws(() => validatePrBody('Closes Arzov/arz-org#42', [], 42, contract), (error) => error.code === 'FINAL_LABEL_REQUIRED');
+  assert.throws(() => validatePrBody('Arzov/arz-org#42\nCloses #42', ['work:final'], 42, contract), (error) => error.code === 'INVALID_CLOSING_REFERENCE');
+  assert.throws(() => validatePrBody('Arzov/arz-org#42\nCloses Arzov/arz-org#43', ['work:final'], 42, contract), (error) => error.code === 'INVALID_CLOSING_REFERENCE');
 });
 
 test('pull request event validation combines grammar, matrix, ID reference, and final-close rules', () => {
@@ -232,7 +232,7 @@ test('pull request event validation combines grammar, matrix, ID reference, and 
   assert.throws(() => validatePullRequestEvent(noBody, 'Arzov/stg-app', contract), (error) => error.code === 'MISSING_CENTRAL_REFERENCE');
   assert.throws(() => validatePullRequestEvent({}, 'Arzov/stg-app', contract), (error) => error.code === 'INVALID_EVENT');
   assert.throws(() => validatePullRequestEvent(prEvent({ target: 'main' }), 'Arzov/stg-app', contract), (error) => error.code === 'INVALID_TARGET_PAIR');
-  assert.throws(() => validatePullRequestEvent(prEvent({ body: 'Arzov/arz-workspace#99' }), 'Arzov/stg-app', contract), (error) => error.code === 'MISSING_CENTRAL_REFERENCE');
+  assert.throws(() => validatePullRequestEvent(prEvent({ body: 'Arzov/arz-org#99' }), 'Arzov/stg-app', contract), (error) => error.code === 'MISSING_CENTRAL_REFERENCE');
 });
 
 test('cleanup policy accepts only merged same-repo allowlisted branch pairs', () => {

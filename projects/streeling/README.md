@@ -30,7 +30,7 @@ Ordinary Streeling specifications live at `projects/streeling/.opencode/specs/st
 
 | Artifact | GitHub location |
 |---|---|
-| Canonical work, decisions, and evidence | [`Arzov/arz-workspace` Issues](https://github.com/Arzov/arz-workspace/issues) bodies, comments, or attachments |
+| Canonical work, decisions, and evidence | [`Arzov/arz-org` Issues](https://github.com/Arzov/arz-org/issues) bodies, comments, or attachments |
 | Product code, configuration, and versioned documentation | The relevant approved Streeling project repository listed above |
 | Durable STG artifacts | An approved Streeling project repository recorded in the canonical Issue, as one versioned Markdown or CSV file |
 

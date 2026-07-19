@@ -4,7 +4,7 @@ The complete request-to-closure contract is the canonical [work-management refer
 
 ## Intended Model
 
-- All new operational work uses Issues in `Arzov/arz-workspace` as the canonical record.
+- All new operational work uses Issues in `Arzov/arz-org` as the canonical record. This repository is the sole naming exception and owns company/ORG governance despite its `arz-` prefix; it never means `Scope=ARZ`.
 - An initiative is a planning parent with one level of executable child Issues. Children cannot have children.
 - Each Issue owns its body, lifecycle state, assignment and ownership, hierarchy, dependencies, acceptance criteria, approvals, blockers, and evidence. Specs preserve decisions without duplicating execution state.
 - Every Issue has one registered scope: `ORG` for company-wide work, `ARZ` for the ordinary Arzov project, or `STG` for Streeling. Department options remain `ORG`, `TCH`, and `GRW`; `Scope=ORG` and `Department=ORG` are separate dimensions distinguished by field/context.
@@ -16,7 +16,7 @@ The complete request-to-closure contract is the canonical [work-management refer
 Exactly one organization Project is approved with this fixed model:
 
 - Owner `Arzov`; title `Arzov Work`; private visibility.
-- Items only from `Arzov/arz-workspace` Issues; no draft items or items from other repositories.
+- Items only from `Arzov/arz-org` Issues; no draft items or items from other repositories.
 - Native `Status`, in intended UI order: `Todo`, `Ready`, `In Progress`, `Blocked`, `Review`, `Done`, `Cancelled`, mirroring the canonical Issue state.
 - Target single-select `Scope`: `ORG`, `ARZ`, `STG`.
 - Single-select `Department`: `ORG`, `TCH`, `GRW`.
@@ -46,7 +46,7 @@ Forms collect the applicable owner, dependencies, allowed/forbidden writes, froz
 
 ## PR Linkage
 
-Every executing-repository PR uses the exact non-closing child reference such as `Arzov/arz-workspace#142`. Intermediate PRs never close the child. Only the final completing PR may use a closing keyword, only with `work:final`, and only for that same child. Future validation may enforce this policy but never auto-approve or auto-merge.
+Every executing-repository PR uses the exact non-closing child reference such as `Arzov/arz-org#142`. Intermediate PRs never close the child. Only the final completing PR may use a closing keyword, only with `work:final`, and only for that same child. Future validation may enforce this policy but never auto-approve or auto-merge.
 
 ## Authorization Boundary
 

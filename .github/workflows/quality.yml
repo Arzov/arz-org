@@ -49,7 +49,7 @@ jobs:
       - name: Exercise label sync without network mutation
         run: |
           node -e "require('node:fs').writeFileSync(process.env.RUNNER_TEMP + '/labels.json', '[]\n')"
-          node .github/scripts/sync-labels.mjs --repo Arzov/arz-workspace --existing-labels "$RUNNER_TEMP/labels.json"
+          node .github/scripts/sync-labels.mjs --repo Arzov/arz-org --existing-labels "$RUNNER_TEMP/labels.json"
 
   yaml-and-actions:
     name: YAML and action lint

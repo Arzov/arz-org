@@ -58,7 +58,7 @@ Located at `projects/{project-name}/README.md`:
 ## Artifacts
 | Artifact kind | GitHub-native location |
 |---|---|
-| Canonical work and evidence | [`Arzov/arz-workspace` Issues](https://github.com/Arzov/arz-workspace/issues): body, comments, or attachments |
+| Canonical work and evidence | [`Arzov/arz-org` Issues](https://github.com/Arzov/arz-org/issues): body, comments, or attachments |
 | Routine non-code artifact | Its canonical Issue body, comments, or attachments |
 | Durable versioned artifact | `{approved-repository}/{path}` — only when reusable, reviewable, or machine-validated |
 ```

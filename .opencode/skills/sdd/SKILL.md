@@ -78,7 +78,7 @@ Entertain: ✅/❌ · Connect: ✅/❌ · Transcend: ✅/❌
 
 Status: draft · Owner: CTO
 
-Central child: `{Arzov/arz-workspace#number or proposed—not created}`
+Central child: `{Arzov/arz-org#number or proposed—not created}`
 
 ## Approach
 {Technical design summary — key decisions and why.}
@@ -103,7 +103,7 @@ Central child: `{Arzov/arz-workspace#number or proposed—not created}`
 
 Status: in-progress · Executor: Developer
 
-Central child: `{Arzov/arz-workspace#number or proposed—not created}`
+Central child: `{Arzov/arz-org#number or proposed—not created}`
 
 ## {code}-api
 - [ ] T1 CREATE `app/{entity}/{UseCase}.kt` — ...

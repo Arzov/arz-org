@@ -26,7 +26,7 @@ export async function loadContract(path = DEFAULT_CONTRACT_PATH) {
 
 export function validateContract(contract) {
   requireValue(contract?.schemaVersion === 1, 'Unsupported GitFlow contract version.', 'INVALID_CONTRACT');
-  requireValue(contract.centralIssueRepository === 'Arzov/arz-workspace', 'Central Issue repository must be Arzov/arz-workspace.', 'INVALID_CONTRACT');
+  requireValue(contract.centralIssueRepository === 'Arzov/arz-org', 'Central Issue repository must be Arzov/arz-org.', 'INVALID_CONTRACT');
   requireValue(JSON.stringify(contract.permanentBranches) === JSON.stringify(['main', 'dev']), 'Permanent branches must be exactly main and dev.', 'INVALID_CONTRACT');
   requireValue(contract.scopeCodePattern === '^[a-z][a-z0-9]{2}$', 'Scope-code pattern does not match the frozen contract.', 'INVALID_CONTRACT');
   requireValue(JSON.stringify(contract.scopeCodes) === JSON.stringify(['org', 'arz', 'stg']), 'Registered scopes must be exactly org, arz, and stg.', 'INVALID_CONTRACT');
@@ -124,12 +124,12 @@ export function stripHtmlComments(text = '') {
 
 export function centralIssueReferences(body) {
   const visibleBody = stripHtmlComments(body);
-  return [...visibleBody.matchAll(/\bArzov\/arz-workspace#([1-9][0-9]*)\b/g)].map((match) => Number(match[1]));
+  return [...visibleBody.matchAll(/\bArzov\/arz-org#([1-9][0-9]*)\b/g)].map((match) => Number(match[1]));
 }
 
 export function closingReferences(body) {
   const visibleBody = stripHtmlComments(body);
-  const pattern = /\b(close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s*:?\s+(?:(Arzov\/arz-workspace)#|#)([1-9][0-9]*)\b/gi;
+  const pattern = /\b(close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s*:?\s+(?:(Arzov\/arz-org)#|#)([1-9][0-9]*)\b/gi;
   return [...visibleBody.matchAll(pattern)].map((match) => ({ keyword: match[1].toLowerCase(), repository: match[2] ?? null, issueNumber: Number(match[3]) }));
 }
 

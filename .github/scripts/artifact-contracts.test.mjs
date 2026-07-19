@@ -218,8 +218,49 @@ test('target portfolio identity is Scope while external migration remains pendin
   assert.deepEqual(taxonomy.portfolio.externalMigration, { status: 'pending-human-evidence', cliRenameSupported: false });
 });
 
+test('repository identity migration targets the sole ORG governance exception and remains human-gated', async () => {
+  const target = 'Arzov/arz-org';
+  const source = ['Arzov', 'arz-workspace'].join('/');
+  const taxonomy = JSON.parse(await text('.github/issue-taxonomy.json'));
+  const gitflow = JSON.parse(await text('.github/gitflow/contract.json'));
+  assert.equal(taxonomy.repository, target);
+  assert.equal(gitflow.centralIssueRepository, target);
+  assert.equal(gitflow.closing.centralReferencePattern, `${target}#{central-issue-number}`);
+
+  const activeRoots = [
+    '.github',
+    '.opencode/agents',
+    '.opencode/skills',
+    '.opencode/knowledge',
+    '.opencode/specs/org-llm-wiki',
+    '.opencode/specs/org-repository-identity-migration',
+    '.opencode/specs/org-responsibility-boundaries',
+  ];
+  for (const activeRoot of activeRoots) {
+    for (const path of await filesBelow(activeRoot, { ignore: new Set(['node_modules']) })) {
+      if (!/\.(?:json|md|mjs|js|ya?ml)$/.test(path)) continue;
+      assert.doesNotMatch(await text(path), new RegExp(source.replace('/', '\\/')), `${path} retains the pre-rename identity.`);
+    }
+  }
+  for (const path of (await filesBelow('docs')).filter((value) => value.endsWith('.md'))) {
+    if (path.endsWith('repository-identity-migration.md') || path.endsWith('github-project-preview.md')) continue;
+    assert.doesNotMatch(await text(path), new RegExp(source.replace('/', '\\/')), `${path} retains the pre-rename identity.`);
+  }
+  for (const path of ['README.md', 'projects/arzov/README.md', 'projects/streeling/README.md']) {
+    assert.doesNotMatch(await text(path), new RegExp(source.replace('/', '\\/')), `${path} retains the pre-rename identity.`);
+  }
+
+  const projectGuideActive = (await text('docs/operations/github-project-preview.md')).split('## Historical Evidence —')[0];
+  assert.doesNotMatch(projectGuideActive, new RegExp(source.replace('/', '\\/')));
+  const runbook = await text('docs/operations/repository-identity-migration.md');
+  assert.match(runbook, new RegExp(`gh repo rename -R ${source.replace('/', '\\/')} arz-org`));
+  assert.match(runbook, /git remote set-url origin https:\/\/github\.com\/Arzov\/arz-org\.git/);
+  assert.match(runbook, /sole repository-naming exception/);
+  assert.match(runbook, /External GitHub state remains/);
+});
+
 test('all specification artifacts use applicable .opencode/specs roots while ARZ and STG remain peer projects', async () => {
-  for (const slug of ['org-responsibility-boundaries', 'org-llm-wiki']) {
+  for (const slug of ['org-responsibility-boundaries', 'org-llm-wiki', 'org-repository-identity-migration']) {
     for (const artifact of ['spec.md', 'plan.md', 'tasks.md']) {
       assert.equal(await exists(join(root, `.opencode/specs/${slug}/${artifact}`)), true);
     }
@@ -283,7 +324,7 @@ test('all participating repositories use only the canonical reusable release wor
   for (const repository of ['stg-app', 'stg-api', 'stg-infra']) {
     const base = `projects/streeling/${repository}`;
     const caller = await text(`${base}/.github/workflows/rp.main.yml`);
-    assert.match(caller, /uses:\s*Arzov\/arz-workspace\/\.github\/workflows\/release-process\.reusable\.yml@/);
+    assert.match(caller, /uses:\s*Arzov\/arz-org\/\.github\/workflows\/release-process\.reusable\.yml@/);
     assert.match(caller, /ARZOV_OPS_READ_TOKEN/);
     assert.doesNotMatch(caller, /\.\/\.github\/actions\/rp\//);
     for (const action of ['validate-branch-naming', 'cleanup-merged-branch', 'sync-main-to-dev']) {

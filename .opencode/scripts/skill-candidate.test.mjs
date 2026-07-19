@@ -42,7 +42,7 @@ function evidence(classification = "contextual skill", overrides = {}) {
     workItem: `STG-${100 + number}`,
     repository: `Arzov/stg-repository-${number}`,
     pattern: number === 2 ? "  Verify repeated   release evidence " : "Verify repeated release evidence",
-    source: `Arzov/arz-workspace#${100 + number}`,
+    source: `Arzov/arz-org#${100 + number}`,
     classification,
     ...overrides,
   }));
@@ -126,7 +126,7 @@ describe("evidence classification", () => {
 
     const duplicateSources = evidence().map((item) => ({
       ...item,
-      source: "Arzov/arz-workspace#101",
+      source: "Arzov/arz-org#101",
     }));
     assert.throws(() => classifyEvidence(duplicateSources), /independent evidence sources/);
 

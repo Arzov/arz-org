@@ -14,7 +14,7 @@ body:
     attributes:
       label: Parent initiative
       description: Reference the one central initiative that directly owns this work.
-      placeholder: "Arzov/arz-workspace#100"
+      placeholder: "Arzov/arz-org#100"
     validations:
       required: true
   - type: input

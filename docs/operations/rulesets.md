@@ -18,7 +18,7 @@ Scope and department are separate contracts. `ORG`, `ARZ`, and `STG` identify sc
 
 ## Future Reusable Workflow and Token Policy
 
-If a future central reusable workflow is approved, private access is restricted to the exact Arzov repositories that need it. Callers pin an approved immutable revision. A dedicated fine-grained central token, if needed, receives only the minimum Issues/Contents read permissions for `Arzov/arz-workspace`, is stored as a restricted Actions secret, and never appears in inputs, logs, variables, repository files, caches, artifacts, or tests.
+If a future central reusable workflow is approved, private access is restricted to the exact Arzov repositories that need it. Callers pin an approved immutable revision. A dedicated fine-grained central token, if needed, receives only the minimum Issues/Contents read permissions for `Arzov/arz-org`, is stored as a restricted Actions secret, and never appears in inputs, logs, variables, repository files, caches, artifacts, or tests.
 
 ## Administrator Runbook Boundary
 

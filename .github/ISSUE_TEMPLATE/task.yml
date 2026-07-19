@@ -10,7 +10,7 @@ body:
     id: parent
     attributes:
       label: Parent initiative
-      placeholder: "Arzov/arz-workspace#100"
+      placeholder: "Arzov/arz-org#100"
     validations:
       required: true
   - type: input
@@ -58,7 +58,7 @@ body:
     attributes:
       label: Allowed writes
       description: List exact repositories and path globs. Everything else remains read-only.
-      placeholder: "- Arzov/arz-workspace: .github/**"
+      placeholder: "- Arzov/arz-org: .github/**"
     validations:
       required: true
   - type: textarea

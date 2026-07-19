@@ -26,7 +26,7 @@ function jsonResponse(body, status = 200) {
 
 test('taxonomy is canonical, scope-complete, one-level, and independent from GitHub Projects', () => {
   assert.equal(validateTaxonomy(taxonomy), taxonomy);
-  assert.equal(taxonomy.repository, 'Arzov/arz-workspace');
+  assert.equal(taxonomy.repository, 'Arzov/arz-org');
   assert.equal(taxonomy.hierarchy.maximumChildDepth, 1);
   assert.equal(taxonomy.hierarchy.githubProjectRequired, false);
   assert.deepEqual(Object.keys(taxonomy.workTypes), ['initiative', 'feature', 'task', 'bug', 'chore', 'campaign', 'decision', 'skill-candidate']);
@@ -319,7 +319,7 @@ test('CLI defaults to an offline dry-run when an existing-label file is supplied
   const output = [];
   try {
     const result = await runLabelSync({
-      args: ['--repo', 'Arzov/arz-workspace', '--existing-labels', existingPath],
+      args: ['--repo', 'Arzov/arz-org', '--existing-labels', existingPath],
       env: {},
       fetchImpl: async () => { throw new Error('must remain offline'); },
       write: (line) => output.push(line),
@@ -334,7 +334,7 @@ test('CLI defaults to an offline dry-run when an existing-label file is supplied
 
 test('CLI apply parsing requires token-backed API operations and rejects dangling arguments', async () => {
   await assert.rejects(() => runLabelSync({ args: ['--repo'], env: {} }), (error) => error.code === 'INVALID_ARGUMENT');
-  await assert.rejects(() => runLabelSync({ args: ['--apply', '--repo', 'Arzov/arz-workspace'], env: {} }), (error) => error.code === 'TOKEN_REQUIRED');
+  await assert.rejects(() => runLabelSync({ args: ['--apply', '--repo', 'Arzov/arz-org'], env: {} }), (error) => error.code === 'TOKEN_REQUIRED');
 });
 
 test('CLI apply fetches and creates labels using the environment repository default', async () => {
@@ -342,7 +342,7 @@ test('CLI apply fetches and creates labels using the environment repository defa
   const output = [];
   const result = await runLabelSync({
     args: ['--apply'],
-    env: { GITHUB_REPOSITORY: 'Arzov/arz-workspace', GITHUB_TOKEN: 'write-token' },
+    env: { GITHUB_REPOSITORY: 'Arzov/arz-org', GITHUB_TOKEN: 'write-token' },
     fetchImpl: async (_url, init) => {
       methods.push(init.method);
       if (init.method === 'GET') return jsonResponse([]);

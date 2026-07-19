@@ -28,7 +28,7 @@ Ordinary Arzov specifications live at `projects/arzov/.opencode/specs/arz-{featu
 
 | Artifact | GitHub location |
 |---|---|
-| Canonical work, decisions, and evidence | [`Arzov/arz-workspace` Issues](https://github.com/Arzov/arz-workspace/issues) bodies, comments, or attachments |
+| Canonical work, decisions, and evidence | [`Arzov/arz-org` Issues](https://github.com/Arzov/arz-org/issues) bodies, comments, or attachments |
 | Durable ARZ artifacts | An approved Arzov project repository recorded in the canonical Issue, as one versioned Markdown or CSV file |
 
 Create a repository or branch only when a versioned artifact changes. Issue-only artifacts require no branch.

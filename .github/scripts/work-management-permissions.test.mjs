@@ -14,26 +14,26 @@ const agentPaths = [
 ];
 
 const approvedMutations = [
-  "gh issue comment '42' --repo Arzov/arz-workspace --body-file '/tmp/approved-comment.md'",
-  "gh issue edit '42' --repo Arzov/arz-workspace --remove-label 'state:review' --add-label 'state:done'",
-  "gh issue close '42' --repo Arzov/arz-workspace --reason completed --comment 'Human acceptance recorded.'",
-  "gh issue close '42' --repo Arzov/arz-workspace --reason 'not planned' --comment 'Cancelled with approved rationale.'",
-  "gh issue reopen '42' --repo Arzov/arz-workspace --comment 'Reassessment approved.'",
+  "gh issue comment '42' --repo Arzov/arz-org --body-file '/tmp/approved-comment.md'",
+  "gh issue edit '42' --repo Arzov/arz-org --remove-label 'state:review' --add-label 'state:done'",
+  "gh issue close '42' --repo Arzov/arz-org --reason completed --comment 'Human acceptance recorded.'",
+  "gh issue close '42' --repo Arzov/arz-org --reason 'not planned' --comment 'Cancelled with approved rationale.'",
+  "gh issue reopen '42' --repo Arzov/arz-org --comment 'Reassessment approved.'",
   "gh project field-create '7' --owner Arzov --name Scope --data-type SINGLE_SELECT --single-select-options ORG,ARZ,STG --format json",
   "gh project field-create '7' --owner Arzov --name 'Target Date' --data-type DATE --format json",
   "gh project item-edit --id 'PVTI_item' --project-id 'PVT_project' --field-id 'PVTF_date' --date '2026-08-15' --format json",
 ];
 
 const forbiddenNearMisses = [
-  "gh api repos/Arzov/arz-workspace/issues/42",
+  "gh api repos/Arzov/arz-org/issues/42",
   "gh issue comment '42' --repo Arzov/other --body-file '/tmp/approved-comment.md'",
-  "gh issue comment '42' --repo Arzov/arz-workspace --body 'inline comment'",
-  "gh issue edit '42' --repo Arzov/arz-workspace --remove-label 'priority:P1' --add-label 'priority:P2'",
-  "gh issue edit '42' --repo Arzov/arz-workspace --add-label 'state:done'",
-  "gh issue close '42' --repo Arzov/arz-workspace --reason completed",
+  "gh issue comment '42' --repo Arzov/arz-org --body 'inline comment'",
+  "gh issue edit '42' --repo Arzov/arz-org --remove-label 'priority:P1' --add-label 'priority:P2'",
+  "gh issue edit '42' --repo Arzov/arz-org --add-label 'state:done'",
+  "gh issue close '42' --repo Arzov/arz-org --reason completed",
   "gh issue close '42' --repo Arzov/other --reason completed --comment 'Accepted.'",
-  "gh issue reopen '42' --repo Arzov/arz-workspace",
-  "gh issue delete '42' --repo Arzov/arz-workspace",
+  "gh issue reopen '42' --repo Arzov/arz-org",
+  "gh issue delete '42' --repo Arzov/arz-org",
   "gh project field-create '7' --owner Arzov --name Project --data-type SINGLE_SELECT --single-select-options ARZ,STG --format json",
   "gh project field-create '7' --owner Arzov --name Scope --data-type SINGLE_SELECT --single-select-options ARZ,STG --format json",
   "gh project field-create '7' --owner Arzov --name Scope --data-type SINGLE_SELECT --single-select-options ORG,ARZ,STG,TCH --format json",
@@ -122,14 +122,14 @@ test("CTO broad GitHub denies precede every narrow work-management exception", (
 test("last matching CTO rule wins for fixed receipts and existing narrow operations", () => {
   const permission = parseBashPermission(readAgent(agentPaths[0]));
   const commands = [
-    "gh issue view '42' --repo Arzov/arz-workspace --json number,title,state,url,labels,assignees,body,comments,closed,closedAt",
+    "gh issue view '42' --repo Arzov/arz-org --json number,title,state,url,labels,assignees,body,comments,closed,closedAt",
     "gh project field-list '7' --owner Arzov --limit 100 --format json",
     "gh project item-list '7' --owner Arzov --limit 100 --format json",
     "gh project item-edit --id 'PVTI_item' --project-id 'PVT_project' --field-id 'PVTF_priority' --single-select-option-id 'PVTSSF_P1' --format json",
   ];
 
   for (const command of commands) assert.equal(resolve(permission, command), "ask", command);
-  assert.equal(resolve(permission, "gh repo delete Arzov/arz-workspace --yes"), "deny");
+  assert.equal(resolve(permission, "gh repo delete Arzov/arz-org --yes"), "deny");
 });
 
 test("CEO, CGO, and both leaves remain denied from every approved mutation", () => {

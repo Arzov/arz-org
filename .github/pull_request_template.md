@@ -1,7 +1,7 @@
 ## Central executable child
 
-<!-- Use the exact non-closing reference to the direct child, not its initiative parent. Example: Arzov/arz-workspace#123. -->
-Central Issue: Arzov/arz-workspace#
+<!-- Use the exact non-closing reference to the direct child, not its initiative parent. Example: Arzov/arz-org#123. -->
+Central Issue: Arzov/arz-org#
 Visible ID: <!-- UPPERCASE scope code plus Issue number, for example ORG-42 or STG-123 -->
 
 ## Change
@@ -24,4 +24,4 @@ Visible ID: <!-- UPPERCASE scope code plus Issue number, for example ORG-42 or S
 - [ ] Non-final PR: no closing keyword is present and the central child remains open.
 - [ ] Final PR only: the `work:final` label is applied and one closing reference targets the same central child.
 
-<!-- A closing keyword is forbidden unless work:final is applied. For the final PR only, add a line such as: Closes Arzov/arz-workspace#123 -->
+<!-- A closing keyword is forbidden unless work:final is applied. For the final PR only, add a line such as: Closes Arzov/arz-org#123 -->

@@ -19,9 +19,9 @@ Fingerprints are SHA-256 values for the approved source versions used by the boo
 
 | Source path | Stable section(s) | SHA-256 fingerprint | Scope | Sensitivity |
 |---|---|---|---|---|
-| `docs/AGENTS.md` | `Exactly Three Leaders`; `SDD and Central Issues` | `d6aa6df92442982ef0ceac6f8f138c220b190ca0a8c71c5246c9c70ce1d31c33` | `ORG` | `internal` |
-| `.opencode/skills/work-management/references/work-management.md` | `Records and Hierarchy`; `Evidence and Review`; `Roles and Mutation Routing` | `ce9442c8486ecab6bd7f186da2a0558f540cdf860707b0f6ee30e9dc4c616cac` | `ORG` | `internal` |
-| `projects/arzov/README.md` | `Project Boundary`; `Scope`; `Repositories` | `cbc92fb988ca90a2de76cceac85dca545fea2427c05cd58a2e1499030fca56de` | `ARZ` | `public` |
-| `projects/streeling/README.md` | `Project Boundary`; `Scope`; `Repositories` | `5cc58001df1e6dcd0031930be9a3fb0f9fcabfbbf394cb06fe7fa20a18791c54` | `STG` | `public` |
+| `docs/AGENTS.md` | `Exactly Three Leaders`; `SDD and Central Issues` | `4fb8ee59598ebfc5c5aa1cd5602ad580fa4470aab8e495167d4504ba66a99388` | `ORG` | `internal` |
+| `.opencode/skills/work-management/references/work-management.md` | `Records and Hierarchy`; `Evidence and Review`; `Roles and Mutation Routing` | `d6e91faa767bbd8dd466622eaf52896c6ba54a615780358711f2c7c419e1d197` | `ORG` | `internal` |
+| `projects/arzov/README.md` | `Project Boundary`; `Scope`; `Repositories` | `b45a5b2b855cc3c3d5293b1fcd96fc95200f29cc61b327493a947a5292205b35` | `ARZ` | `public` |
+| `projects/streeling/README.md` | `Project Boundary`; `Scope`; `Repositories` | `a38c7c0e3c0c5eaac4cc34e1cb84ec8035841d34af4625613913c64dbcb05279` | `STG` | `public` |
 
 An ingest appends a new manifest record rather than placing canonical source content in `raw/`. A fingerprint mismatch requires revalidation and may make dependent synthesis stale.

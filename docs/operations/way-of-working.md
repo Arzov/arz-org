@@ -8,7 +8,7 @@ This guide explains how an operator takes work from request to closure. The comp
 
 ## Operating Model
 
-`Arzov/arz-workspace` Issues are canonical for scope, owner, acceptance, dependencies, approvals, blockers, evidence, Target Date decisions, and closure history. Scope is exactly one of `ORG` (company), `ARZ` (ordinary Arzov project), or `STG` (Streeling); Department is exactly one of `ORG`, `TCH`, or `GRW`. The repeated `ORG` value is distinguished by field/context: `Scope=ORG` is company-wide, while `Department=ORG` is the Organization department. There is exactly one initiative level, and an initiative has direct executable children only; children never have children. Exactly one private organization Project, `Arzov Work`, may index only those central Issues for planning and portfolio metadata. It is not a second system of record. Its target view contract is exactly one table view named `Portfolio`, with visible columns exactly `Title`, `Assignees`, `Status`, `Scope`, `Department`, `Priority`, and `Target Date`; optional Scope/Department grouping or filtering is temporary and must be reset or discarded rather than saved as another view. The manual field/option migration remains pending external evidence and was not performed by this documentation work.
+`Arzov/arz-org` Issues are canonical for scope, owner, acceptance, dependencies, approvals, blockers, evidence, Target Date decisions, and closure history. This repository is the sole naming exception and owns company/ORG governance despite its `arz-` prefix; it never means `Scope=ARZ`. Scope is exactly one of `ORG` (company), `ARZ` (ordinary Arzov project), or `STG` (Streeling); Department is exactly one of `ORG`, `TCH`, or `GRW`. The repeated `ORG` value is distinguished by field/context: `Scope=ORG` is company-wide, while `Department=ORG` is the Organization department. There is exactly one initiative level, and an initiative has direct executable children only; children never have children. Exactly one private organization Project, `Arzov Work`, may index only those central Issues for planning and portfolio metadata. It is not a second system of record. Its target view contract is exactly one table view named `Portfolio`, with visible columns exactly `Title`, `Assignees`, `Status`, `Scope`, `Department`, `Priority`, and `Target Date`; optional Scope/Department grouping or filtering is temporary and must be reset or discarded rather than saved as another view. The external repository rename and manual field/option migration remain pending evidence and were not performed by this documentation work.
 
 ### Request to execution
 
@@ -172,7 +172,7 @@ Comments are technical records and remain English-only. Posting any template is 
 | Cancelled | Human approves cancellation and records why work will not proceed | Record rationale; set `state:cancelled`; close as not planned; verify closed + cancelled. |
 | Reopened | Human explicitly approves reopen and the reviewed reassessment comment | Reopen with that comment; set `state:todo`; verify open + Todo; complete the full planning reassessment before Ready. |
 
-Evidence, validation, a passing check, planning acceptance, or an agent recommendation never closes or reopens an Issue. Intermediate PRs use a non-closing `Arzov/arz-workspace#<number>` reference. Only the human-approved final code PR may carry the approved closing reference.
+Evidence, validation, a passing check, planning acceptance, or an agent recommendation never closes or reopens an Issue. Intermediate PRs use a non-closing `Arzov/arz-org#<number>` reference. Only the human-approved final code PR may carry the approved closing reference.
 
 ## Examples
 
@@ -181,7 +181,7 @@ Evidence, validation, a passing check, planning acceptance, or an agent recommen
 1. A human requests a Streeling authentication repair. The initiative captures the outcome; direct child `STG-143` owns the executable change.
 2. Planning records owner `TCH`, acceptance, dependency and validation evidence, an approved Target Date, and branch decision `fix/stg-143-refresh-token-race` because a versioned artifact changes.
 3. The Developer works only inside the delegated paths and returns tests, clean coverage when required, and no external mutation.
-4. The final PR references `Arzov/arz-workspace#143`, carries `work:final`, and contains the approved close reference. A human reviews and approves its merge.
+4. The final PR references `Arzov/arz-org#143`, carries `work:final`, and contains the approved close reference. A human reviews and approves its merge.
 5. The human-approved merge is verified as merged and closing the child. The receipt must also verify `state:done`; a repair close is allowed only after merge verification and a separate exact human authorization.
 
 ### Routine Growth plan — planning only

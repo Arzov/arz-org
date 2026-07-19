@@ -4,7 +4,7 @@ This is Arzov's single request-to-closure workflow for code and non-code work. R
 
 ## 1. Records and Hierarchy
 
-- Every operational work item is a canonical Issue in `Arzov/arz-workspace`. The Issue owns scope, accountable owner, lifecycle, hierarchy, dependencies, acceptance, approvals, blockers, evidence, scheduling decisions, and closure history.
+- Every operational work item is a canonical Issue in `Arzov/arz-org`. The Issue owns scope, accountable owner, lifecycle, hierarchy, dependencies, acceptance, approvals, blockers, evidence, scheduling decisions, and closure history. This repository is the sole naming exception: it is company/ORG governance despite its `arz-` prefix and never means `Scope=ARZ`.
 - Use at most one non-executable initiative level with direct executable child Issues. Initiatives are never nested; executable children never have children; each child belongs to one initiative and one registered scope.
 - Artifact content and evidence live in the canonical Issue body, comments, or attachments, or in an approved versioned project repository. Specs, plans, task lists, branches, commits, PRs, and tests remain linked evidence or durable artifacts; they never become a second lifecycle record.
 - SDD artifacts use only the applicable `.opencode/specs/` root: `.opencode/specs/org-{feature}/` for company work and `projects/{project}/.opencode/specs/{scope-code}-{feature}/` for ordinary project work. Company history remains under `.opencode/specs/history/`; optional project history remains under the corresponding project `.opencode/specs/history/`. Legacy `projects/{project}/specs/` directories must not exist.
@@ -185,6 +185,6 @@ Authorized external operation: <exact operation, or none>
 
 ## 11. Examples
 
-**Code:** A feature child changes API code, so planning selects `feat/stg-142-team-invite` from `dev` to `dev`, SDD artifacts, `V3`, and a final human-reviewed PR. Intermediate PRs cite `Arzov/arz-workspace#142` without closing. Only the verified `work:final` PR carries the approved closing reference; its human-approved merge is the closure gate.
+**Code:** A feature child changes API code, so planning selects `feat/stg-142-team-invite` from `dev` to `dev`, SDD artifacts, `V3`, and a final human-reviewed PR. Intermediate PRs cite `Arzov/arz-org#142` without closing. Only the verified `work:final` PR carries the approved closing reference; its human-approved merge is the closure gate.
 
 **Growth:** A planning initiative has direct children for brief/metrics, audience evidence, and calendar/drafts/UTMs. One table in the central Issue contains all calendar post rows, so each child records `no branch`; individual posts are rows, not Issues. If the calendar instead requires a durable, reusable, reviewable, or machine-validated Markdown or CSV file in an approved project repository, planning records the versioned artifact and canonical branch route. After explicit human acceptance, the planning children may close as non-code. No publication child means nothing was authorized or published.
