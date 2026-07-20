@@ -1,5 +1,5 @@
 name: Skill candidate
-description: Review repeated independent evidence before promoting a quarantined candidate.
+description: Propose capturing a recurring pattern as a skill. Nothing is auto-generated or auto-promoted; a human writes the SKILL.md after review.
 title: "[Skill candidate] "
 labels:
   - type:skill-candidate
@@ -17,7 +17,7 @@ body:
     id: scope_code
     attributes:
       label: Scope code
-      description: Use org for ORG company scope; use arz or stg for ARZ and STG ordinary project scopes. ORG also remains the Organization department code, distinguished by field context; TCH and GRW are department codes only.
+      description: Use org for a company-wide (global) skill; use arz or stg for a project skill.
       placeholder: org
     validations:
       required: true
@@ -31,126 +31,47 @@ body:
         - Growth
     validations:
       required: true
-  - type: dropdown
-    id: classification
-    attributes:
-      label: Candidate classification
-      options:
-        - Policy
-        - Playbook
-        - Reference
-        - Script or CI
-        - Temporary instruction
-        - Contextual skill
-    validations:
-      required: true
   - type: input
     id: owner
     attributes:
       label: Accountable owner
-      description: Name the human accountable for candidate acceptance and any separate promotion review.
+      description: The human accountable for reviewing and, if accepted, authoring the skill.
     validations:
       required: true
   - type: textarea
     id: evidence
     attributes:
-      label: Independent structured evidence
-      description: Provide repeated evidence from independent work items, including references and the repeated instruction.
-      placeholder: |
-        1. Work item:
-           Repeated instruction:
-           Evidence:
-        2. Work item:
-           Repeated instruction:
-           Evidence:
-        3. Work item:
-           Repeated instruction:
-           Evidence:
+      label: Where the pattern repeats
+      description: Point to the independent tasks/Issues where the same non-trivial instruction or procedure recurred.
     validations:
       required: true
   - type: textarea
     id: scope
     attributes:
-      label: Scope, triggers, and non-triggers
+      label: Proposed skill — what it does, triggers, and non-triggers
+      description: One or two lines on the capability, when it should trigger, and when it should not.
     validations:
       required: true
   - type: textarea
-    id: examples
+    id: home
     attributes:
-      label: Examples and counterexamples
-    validations:
-      required: true
-  - type: textarea
-    id: validation
-    attributes:
-      label: Validation and permissions review
-      description: Define tests, policy compatibility, required permissions, and security review.
-    validations:
-      required: true
-  - type: input
-    id: quarantine_path
-    attributes:
-      label: Quarantine path
-      description: Must be below projects/{project}/.opencode/skill-candidates/ and must not contain SKILL.md.
-      placeholder: projects/arzov/.opencode/skill-candidates/arz-example/
-    validations:
-      required: true
-  - type: textarea
-    id: dependencies
-    attributes:
-      label: Dependencies
-      description: Reference prerequisite evidence, owners, policy reviews, or write None.
+      label: Right home
+      description: Is this genuinely a skill, or is it really policy, a playbook rule, or reference material that belongs in an existing durable destination?
     validations:
       required: true
   - type: textarea
     id: acceptance
     attributes:
-      label: Candidate acceptance criteria
-      description: Define explicit human acceptance for completing candidate review. Candidate acceptance does not promote or activate the skill.
-    validations:
-      required: true
-  - type: dropdown
-    id: branch_decision
-    attributes:
-      label: Branch decision
-      description: A branch is permitted only when a versioned repository artifact changes; candidate review may remain Issue-only.
-      options:
-        - No branch — Issue and quarantined evidence review only
-        - Branch required — versioned repository artifact changes
-    validations:
-      required: true
-  - type: input
-    id: target_date
-    attributes:
-      label: Proposed Target Date
-      description: Enter YYYY-MM-DD for intended acceptance verification and Issue closure. After creation, a human must synchronize it to the Project DATE field named Target Date and record every approved change in the Issue timeline. It is not a start date, SLA, deployment date, or automatic state transition; Project indexing is not required for execution.
-      placeholder: YYYY-MM-DD
-    validations:
-      required: true
-  - type: textarea
-    id: human_gates
-    attributes:
-      label: Human approval gates
-      description: Name who approves Ready, Target Date changes, candidate acceptance, cancellation, reopening, and separately any promotion PR and activation.
+      label: Acceptance criteria
+      description: What a human must confirm to accept this proposal. Acceptance of the proposal is not activation of a skill.
     validations:
       required: true
   - type: checkboxes
-    id: terminal_contract
+    id: contract
     attributes:
-      label: Candidate closure, cancellation, and reopen contract
+      label: Contract
       options:
-        - label: state:done requires explicit human acceptance of the candidate review and evidence; acceptance does not promote or activate the candidate.
+        - label: This is a direct executable child and will not have child Issues.
           required: true
-        - label: state:cancelled requires human approval, a recorded rationale, and closure as not planned.
-          required: true
-        - label: Reopen requires exact human approval, returns the open Issue to state:todo, and reassesses scope, dependencies, validation, branch need, and Target Date before Ready.
-          required: true
-  - type: checkboxes
-    id: promotion_contract
-    attributes:
-      label: Quarantine and promotion contract
-      options:
-        - label: I confirm the candidate is non-discoverable, contains no SKILL.md, and cannot be promoted without owner review, PR, permissions review, and CI.
-          required: true
-        - label: I confirm this is a direct executable child and will not have child Issues.
+        - label: Any resulting skill will be authored and reviewed as normal work and will not weaken company policy, permissions, security, or quality gates.
           required: true

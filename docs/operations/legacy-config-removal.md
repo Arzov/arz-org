@@ -6,7 +6,7 @@ Date: 2026-07-18 · Revision: `global-work-project`
 
 The earlier `agent-layer-only` revision truthfully removed no legacy agent/runtime file and treated the then-existing local portfolio application as out of scope. The approved `global-work-project` revision supersedes only that disposition: the duplicate local portfolio application and its dedicated root hooks are retired, while mixed files retain unrelated operations behavior.
 
-The active runtime remains the schema-declared root `opencode.json` plus `.opencode/agents/**` and `.opencode/skills/**`. No project path is registered while no stable project skill exists; exact stable project-skill folders are registered only when approved. Candidate folders remain quarantined and contain no active `SKILL.md`. The retired application is not an active runtime component or a supported fallback for portfolio tracking.
+The active runtime remains the schema-declared root `opencode.json` plus `.opencode/agents/**` and `.opencode/skills/**`. No project path is registered while no stable project skill exists; exact stable project-skill folders are registered only when approved. The retired application is not an active runtime component or a supported fallback for portfolio tracking.
 
 ## Removal Register
 

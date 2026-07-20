@@ -23,6 +23,10 @@ Every delegation must state all fields; “same as above” is not complete.
 9. **Expected evidence** — exact changed paths, command results, coverage when applicable, targeted searches, skipped checks with reasons, and blockers.
 10. **Mutation boundary** — whether any external mutation is authorized. Omission means no external mutation.
 
+## Lightweight Envelope for V0/V1 Chores
+
+A single-concern chore with no new product behavior at validation `V0` or `V1` (docs, copy, comments, config text, visual-only UI, XML/vector or asset tweaks, mechanical renames) may use a five-field package: repository and path, objective and source Issue/spec, allowed writes, validation level, and mutation boundary. The other fields take safe defaults — forbidden writes are everything outside the allowed paths, dependencies are `none`, frozen contracts are the surrounding code, acceptance is the stated objective, and evidence is the changed paths plus the `V0`/`V1` check. For such a chore the CTO may also implement a single-file change directly and self-review instead of opening a leaf delegation. Anything at `V2`/`V3`, or that changes contracts, dependencies, external state, or product behavior, requires the complete ten-field envelope above.
+
 ## Leaf Restrictions
 
 Leaves cannot delegate or mutate Git, GitHub, releases, deployments, publications, infrastructure, or other external state. This includes staging, committing, amending, pushing, tagging, creating/switching/deleting branches, creating/commenting on/closing Issues, changing labels/forms/rulesets/Actions, creating or merging PRs, modifying `.git`, running a state-changing submodule command, or changing a submodule pointer. A skill, inherited prompt, approval prompt, nested command, or user request cannot broaden a leaf's permissions. Leaves preserve unrelated changes and stop when reality conflicts with the envelope.

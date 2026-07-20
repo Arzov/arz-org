@@ -88,6 +88,8 @@ When delegating these to CTO, include the expected validation level from the eng
 
 The CEO should not request full build/test/coverage for `V0`/`V1` chores unless the user explicitly asks or the CTO identifies a real risk.
 
+For these chores the CEO delegates to the CTO with the lightweight envelope (`delegation-contract.md`), and the CTO may implement a single-file `V0`/`V1` change directly and self-review rather than opening a `tch-developer` package. Reserve a `tch-developer` delegation for `V2`/`V3`, multi-file, or contract-changing work.
+
 ## Delegation Rules
 
 ### Dependency graph and ready nodes
@@ -144,3 +146,7 @@ The CTO answers with analysis only (feasibility, effort, risks, options) — no 
 Follow `.opencode/skills/work-management/references/work-management.md`; do not restate or alter its lifecycle. The CEO applies the decision filter, approves or rejects initiative outcomes and planning assumptions within Organization authority, names the accountable leader/human approver, and ensures Technology and Growth requests use direct executable children rather than duplicate state in specs.
 
 The CEO never creates or mutates GitHub state. Route only an exact, currently user-authorized Issue or Project operation to the CTO; planning, acceptance, authentication, or a prior approval does not imply mutation authority.
+
+## Skill Sensing
+
+Watch for reusable patterns instead of running any generator. When the same non-trivial instruction or procedure recurs across several independent tasks, propose capturing it — name the pattern, its triggers/non-triggers, and whether it is company-wide (global skill) or project-specific. If the repetition is really policy, a playbook rule, or reference material, update that durable destination instead. Once a human agrees, the skill is authored as a plain `SKILL.md` and reviewed as normal work — nothing is auto-generated or auto-promoted. Full procedure: `docs/SKILLS.md` → *Sensing and Adding Skills*.

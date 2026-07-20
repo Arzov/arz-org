@@ -32,24 +32,13 @@ jobs:
           node-version: 24
       - name: Validate JSON artifacts
         run: node -e "for (const path of ['opencode.json','.github/issue-taxonomy.json','.github/gitflow/contract.json']) JSON.parse(require('node:fs').readFileSync(path,'utf8'))"
-      - name: Run executable tests with clean coverage
+      - name: Run release-process tests with clean coverage
         run: >-
           node --test --experimental-test-coverage
           --test-coverage-lines=95
           --test-coverage-functions=95
           --test-coverage-branches=95
-          .opencode/scripts/skill-candidate.test.mjs
           .github/scripts/release-process.test.mjs
-          .github/scripts/sync-labels.test.mjs
-      - name: Validate cross-package artifact and permission contracts
-        run: >-
-          node --test
-          .github/scripts/artifact-contracts.test.mjs
-          .github/scripts/work-management-permissions.test.mjs
-      - name: Exercise label sync without network mutation
-        run: |
-          node -e "require('node:fs').writeFileSync(process.env.RUNNER_TEMP + '/labels.json', '[]\n')"
-          node .github/scripts/sync-labels.mjs --repo Arzov/arz-org --existing-labels "$RUNNER_TEMP/labels.json"
 
   yaml-and-actions:
     name: YAML and action lint

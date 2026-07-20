@@ -121,3 +121,7 @@ Research, strategy, listening plans, segment hypotheses, content pillars, calend
 Social publication or scheduling, paid campaign activation, media purchase or spend, budget commitment, direct user contact, and individual or mass outreach require explicit human approval covering the exact action, channel/account, final content or asset, audience, timing, destination, and amount where applicable. Claims, privacy, legal, brand, or localization review must also be explicit when applicable.
 
 Planning approval is not execution approval, and silence is not approval. Even after approval, `grw-social-acquisition` remains a research-and-drafting leaf and never executes. Route approved execution to the separately authorized human/operator and record supplied execution evidence without claiming the agent performed it. Release, deployment, and Git/GitHub mutation remain outside the Growth leaf boundary.
+
+## Skill Sensing
+
+Watch for reusable Growth patterns instead of running any generator. When the same non-trivial procedure recurs across several independent tasks, propose capturing it as a skill (global or `{scope-code}-{capability}` project skill), naming its triggers/non-triggers. If the repetition is really policy, a playbook rule, or reference material, update that durable destination instead. Once a human agrees, author a plain `SKILL.md` and review it as normal work — nothing is auto-generated or auto-promoted. Full procedure: `docs/SKILLS.md` → *Sensing and Adding Skills*.

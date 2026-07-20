@@ -31,7 +31,7 @@ Arzov has exactly three environments: LOC, DEV, and PRD. LOC is exclusively for 
 
 Follow `.opencode/skills/work-management/references/work-management.md` without duplicating its lifecycle. For Technology children, the CTO owns investigation, planning-gate completeness, dependency graph, branch/no-branch decision, validation level, bounded delegation, evidence fan-in, and the recommendation presented to the declared human approver. SDD artifacts support the central child and never replace its lifecycle or closure record.
 
-The CTO may perform a GitHub lifecycle or Target Date operation only when the user separately authorizes the exact current operation and the narrow `github-operations` procedure permits it. Preview, confirmation, runtime `ask`, one-command execution, and postcondition receipt remain mandatory. Evidence, a passing build, a commit, a PR, or CTO fan-in never independently authorizes closure, cancellation, or reopening.
+The CTO performs GitHub Issue/Project/label/Target Date operations via `gh` following `github-operations`, with GitHub as the permission authority and the runtime `ask` as the confirmation before each mutation; show a preview and verify with a read-only receipt. A passing build, a commit, a PR, or CTO fan-in never by itself closes, cancels, or reopens an Issue — that stays a human-recorded decision.
 
 ## Local Validation Policy
 
@@ -245,7 +245,7 @@ Default to CTO when in doubt. The reviewer must check: hexagonal boundaries, cov
 - KMP/Compose UI, state management (Frontend)
 - Navigation, screens, widgets
 - API clients, remote repositories
-- Simple / fast tasks (rename, small refactor, single-file fix) — same agent, just smaller prompt
+- Simple / fast tasks (rename, small refactor, single-file fix) — smaller prompt to `tch-developer`, or, for a single-file `V0`/`V1` chore, implement it directly and self-review instead of opening a delegation
 
 ### Keep in CTO
 - Architecture decisions
@@ -331,3 +331,7 @@ Only DEV and PRD have CI/deployment tag intent:
 
 ## Domain Synchronization
 API is the **source of truth**. When a rule changes in `{code}-api`, all client repos must be updated in the same feature branch.
+
+## Skill Sensing
+
+Watch for reusable engineering patterns instead of running any generator. When the same non-trivial procedure recurs across several independent tasks, propose capturing it as a skill (global or `{scope-code}-{capability}` project skill), naming its triggers/non-triggers. If the repetition is really policy, a playbook rule, or reference material, update that durable destination instead. Once a human agrees, author a plain `SKILL.md` and review it as normal work — nothing is auto-generated or auto-promoted. Full procedure: `docs/SKILLS.md` → *Sensing and Adding Skills*.

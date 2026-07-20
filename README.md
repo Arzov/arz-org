@@ -13,9 +13,9 @@ Quit and restart OpenCode after changing runtime, agent, or skill files; configu
 - OpenCode 1.18.3 or newer.
 - GitHub CLI (`gh`) 2.x for user-authorized repository, central-Issue, and narrow Project operations. Authentication is operator-managed; agents may check status but never request or print a token.
 
-GitHub mutations are not implied by installation or authentication. Only the CTO may execute the narrow `github-operations` command surface after exact user authorization, reviewed preview, confirmation, and runtime `ask` approval.
+GitHub mutations are not implied by installation or authentication. Only the CTO executes GitHub operations, following `github-operations`, with GitHub as the permission authority and a runtime `ask` before each mutation.
 
-The local [controlled label-bootstrap policy](docs/operations/github-cli.md#controlled-label-bootstrap) adds no general label-management authority: only `tch-cto` may later create one of the exactly 25 tuples from `.github/issue-taxonomy.json`, one command at a time and through the full per-command gates. GitHub user/admin privileges are necessary but never sufficient. A complete OpenCode restart, resolved-runtime validation, and accepted external repository-identity migration evidence are prerequisites. This local policy and documentation create no labels, Issues, Project changes, repository migration, or other external state.
+For GitHub, the tool is the permission authority: `gh` authenticates as the current user and GitHub enforces what that user may do, so the agent layer keeps no per-command allowlist. The CTO runs read-only `gh` freely and confirms each mutation through the `ask`; labels come from the `.github/issue-taxonomy.json` tuples. See the [GitHub CLI notes](docs/operations/github-cli.md).
 
 ## Initial Agent Graph
 
@@ -33,7 +33,7 @@ Leaders use dependency graphs, dispatch independent ready nodes concurrently, an
 
 ## Durable Work
 
-- All future operational Issues live in `Arzov/arz-org` and remain canonical. Exactly one private organization Project, `Arzov Work`, may index only those Issues through exactly one table view named `Portfolio`; the target visible columns are exactly Title, Assignees, Status, Scope, Department, Priority, and Target Date, and Scope options are exactly ORG, ARZ, and STG. The repository rename and manual field/option migration remain pending external evidence; local policy does not prove or create external state.
+- All future operational Issues live in `Arzov/arz-org` and remain canonical. Exactly one private organization Project, `Arzov Work`, may index only those Issues through exactly one table view named `Portfolio`; the visible columns are exactly Title, Assignees, Status, Scope, Department, Priority, and Target Date, and Scope options are exactly ORG, ARZ, and STG.
 - An initiative has direct executable children only. Executing repositories reference the central child; only a `work:final` PR may close it.
 - Issues own bodies, lifecycle, ownership, hierarchy, dependencies, acceptance, approvals, blockers, and evidence. The Project must not duplicate those records, and conflicts resolve to the Issue.
 - The Project has one DATE `Target Date` for intended acceptance verification/Issue closure. Every initial date and retarget is human-approved and recorded in the Issue timeline; it never changes state automatically.
@@ -67,13 +67,12 @@ Leaders use dependency graphs, dispatch independent ready nodes concurrently, an
 ## Documentation
 
 - [`docs/AGENTS.md`](docs/AGENTS.md) — exact graph, permissions, envelopes, and fan-in.
-- [`docs/SKILLS.md`](docs/SKILLS.md) — global/project/candidate discovery and promotion.
+- [`docs/SKILLS.md`](docs/SKILLS.md) — global and project skill discovery, and sensing/adding skills.
 - [Arzov way of working](docs/operations/way-of-working.md) — operator request-to-closure flow, planning checklist, human gates, and code/Growth examples.
 - [Canonical work management](.opencode/skills/work-management/references/work-management.md) — complete planning, lifecycle, Target Date, evidence, branch, closure, cancellation, and reopen contract.
-- [GitHub CLI operations](docs/operations/github-cli.md) — required dependency, role permissions, and narrow authorization boundary.
-- [Repository identity migration](docs/operations/repository-identity-migration.md) — human-only rename/remote commands, pause, verification, and rollback guidance.
-- [Central work tracking](.opencode/skills/core/references/work-tracking.md) — intended taxonomy, hierarchy, ownership, and PR linkage.
-- [`Arzov Work` Project operator guide](docs/operations/github-project-preview.md) — pending human-only `Project`-to-`Scope` field migration and evidence checklist, with the 2026-07-18 non-executed creation preview preserved as historical evidence.
+- [GitHub CLI operations](docs/operations/github-cli.md) — dependency, authority model, and common operations.
+- [Central work tracking](.opencode/skills/core/references/work-tracking.md) — taxonomy, hierarchy, ownership, and PR linkage.
+- [`Arzov Work` Project setup](docs/operations/github-project-preview.md) — target configuration and GitHub UI setup for the portfolio Project.
 - [Future GitFlow](.opencode/skills/tch-cto-playbook/references/gitflow-guide.md) — canonical agent policy for later Actions/ruleset work.
 - [Hexagonal architecture](.opencode/skills/tch-cto-playbook/references/hexagon-architecture.md) — Technology code structure.
 - [Legacy configuration removal](docs/operations/legacy-config-removal.md) — evidence, impact, and rollback.
