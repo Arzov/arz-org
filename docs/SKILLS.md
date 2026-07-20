@@ -6,7 +6,7 @@ Skills are instruction entrypoints discovered by OpenCode. A skill is just a `SK
 
 | Class | Location | Discovery |
 |---|---|---|
-| Global company skills | `.opencode/skills/{name}/SKILL.md` | OpenCode default project discovery |
+| Global company skills | `.ai/skills/{name}/SKILL.md` | OpenCode default project discovery |
 | Approved project skills | `projects/{project}/.opencode/skills/{scope-code}-{capability}/SKILL.md` | Registered explicitly in root `opencode.json` after review |
 
 Root runtime discovery does not privilege ARZ, STG, or any other project-skill path. When an approved project skill exists, register its exact `projects/{project}/.opencode/skills/{scope-code}-{capability}/` folder in root `opencode.json`. Runtime discovery must never recursively scan a parent project skill root, project root, submodule, company-spec history, or ordinary `projects/{project}/.opencode/specs/` directory. Specification placement and skill discovery are independent. Project skill folders and frontmatter names use exactly one scope-code prefix, such as `arz-{capability}` or `stg-{capability}`, never a company or department prefix.
@@ -30,7 +30,7 @@ An active entrypoint is named exactly `SKILL.md` and has valid YAML frontmatter 
 | `commit` | The single commit skill; use only for commit-message questions or an explicit commit request. |
 | `github-operations` | GitHub CLI conventions for Arzov repositories, Issues, labels, and the organization Project, executed by the CTO with GitHub as the permission authority. |
 
-`work-management` triggers when a request plans, creates, schedules/retargets, reviews, blocks/resumes, closes, cancels, or reopens operational work. Its canonical reference is [`.opencode/skills/work-management/references/work-management.md`](../.opencode/skills/work-management/references/work-management.md); role and project skills link to it rather than copying the full workflow.
+`work-management` triggers when a request plans, creates, schedules/retargets, reviews, blocks/resumes, closes, cancels, or reopens operational work. Its canonical reference is [`.ai/skills/work-management/references/work-management.md`](../.ai/skills/work-management/references/work-management.md); role and project skills link to it rather than copying the full workflow.
 
 The commit skill is non-authorizing. `github-operations` supplies GitHub CLI conventions, not authorization: reads run freely, mutations surface the CTO runtime `ask`, and GitHub enforces the actual permissions of the authenticated user. The CEO and CGO route an authorized operation to the CTO; both leaves never touch Git or GitHub.
 

@@ -7,7 +7,7 @@
   "instructions": [
     "README.md",
     "docs/AGENTS.md",
-    ".opencode/skills/core/references/standards.md"
+    ".ai/skills/core/references/standards.md"
   ],
   "watcher": {
     "ignore": [

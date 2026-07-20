@@ -1,6 +1,6 @@
 # `Arzov Work` Project — Setup
 
-The lifecycle and scheduling semantics are canonical in the [work-management reference](../../.opencode/skills/work-management/references/work-management.md); the field/identity definitions are in [central work tracking](../../.opencode/skills/core/references/work-tracking.md). Reading or editing this guide authorizes no external mutation.
+The lifecycle and scheduling semantics are canonical in the [work-management reference](../../.ai/skills/work-management/references/work-management.md); the field/identity definitions are in [central work tracking](../../.ai/skills/core/references/work-tracking.md). Reading or editing this guide authorizes no external mutation.
 
 ## Target configuration
 

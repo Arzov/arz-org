@@ -1,6 +1,6 @@
 # Central Work Tracking — Operations Policy
 
-The complete request-to-closure contract is the canonical [work-management reference](../../.opencode/skills/work-management/references/work-management.md). The supporting agent record model is [central work tracking](../../.opencode/skills/core/references/work-tracking.md), the operator flow is the [Arzov way of working](way-of-working.md), the GitHub CLI conventions are in the [GitHub CLI notes](github-cli.md), and the Project setup is in the [`Arzov Work` setup guide](github-project-preview.md).
+The complete request-to-closure contract is the canonical [work-management reference](../../.ai/skills/work-management/references/work-management.md). The supporting agent record model is [central work tracking](../../.ai/skills/core/references/work-tracking.md), the operator flow is the [Arzov way of working](way-of-working.md), the GitHub CLI conventions are in the [GitHub CLI notes](github-cli.md), and the Project setup is in the [`Arzov Work` setup guide](github-project-preview.md).
 
 ## Intended Model
 
@@ -33,7 +33,7 @@ Future forms cover initiative, feature, task, bug, chore, campaign, decision, an
 
 `.github/issue-taxonomy.json` is the source of truth for label names, colors, and descriptions (including `work:final`). Only the CTO creates labels, via `gh` behind the runtime `ask`; an existing exact tuple is a no-op and a name that exists with a different color/description is a conflict to surface, not to overwrite. GitHub is the permission authority.
 
-Forms collect the applicable owner, dependencies, allowed/forbidden writes, frozen contracts, acceptance criteria, validation/evidence, approvals, and spec/artifact links. Feature spec links use `.opencode/specs/org-{feature}/` for company work or `projects/{project}/.opencode/specs/{scope-code}-{feature}/` for ordinary project work; legacy project `specs/` roots are invalid. Local form or taxonomy definitions do not prove that matching GitHub state exists; synchronization and every GitHub call require a separately authorized operation.
+Forms collect the applicable owner, dependencies, allowed/forbidden writes, frozen contracts, acceptance criteria, validation/evidence, approvals, and spec/artifact links. Feature spec links use `.ai/specs/org-{feature}/` for company work or `projects/{project}/.opencode/specs/{scope-code}-{feature}/` for ordinary project work; legacy project `specs/` roots are invalid. Local form or taxonomy definitions do not prove that matching GitHub state exists; synchronization and every GitHub call require a separately authorized operation.
 
 ## Planning and Terminal Gates
 

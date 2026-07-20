@@ -2,7 +2,7 @@
 
 Status: policy-only · External operations: not executed
 
-This guide explains how an operator takes work from request to closure. The complete contract lives in the canonical [work-management reference](../../.opencode/skills/work-management/references/work-management.md); [central work tracking](work-tracking.md) defines the supporting Issue model. This guide does not create or prove the existence of any Issue, label, Project, branch, PR, Issue attachment, repository artifact, publication, or other external state.
+This guide explains how an operator takes work from request to closure. The complete contract lives in the canonical [work-management reference](../../.ai/skills/work-management/references/work-management.md); [central work tracking](work-tracking.md) defines the supporting Issue model. This guide does not create or prove the existence of any Issue, label, Project, branch, PR, Issue attachment, repository artifact, publication, or other external state.
 
 > **No external mutation:** Planning or reading this guide authorizes nothing. Agents must not infer permission to run Git, GitHub, publication, spend, outreach, release, deployment, or infrastructure operations. Only the CTO may execute a separately authorized command from the narrow GitHub procedure. Leaves provide evidence only and never mutate Git, GitHub, or other external state.
 
@@ -67,7 +67,7 @@ The initiative and every direct child have their own accountable owner, acceptan
 
 - [ ] One accountable owner, registered scope code, and department.
 - [ ] Clear outcome and acceptance criteria; the initiative remains non-executable.
-- [ ] For a feature, an approved spec link under `.opencode/specs/org-{feature}/` for company scope or `projects/{project}/.opencode/specs/{scope-code}-{feature}/` for ordinary project scope; legacy project `specs/` roots are invalid.
+- [ ] For a feature, an approved spec link under `.ai/specs/org-{feature}/` for company scope or `projects/{project}/.opencode/specs/{scope-code}-{feature}/` for ordinary project scope; legacy project `specs/` roots are invalid.
 - [ ] Direct parent initiative and no nested executable children.
 - [ ] Dependencies, blockers, frozen contracts, allowed writes, and forbidden writes.
 - [ ] Validation level and expected evidence, including the human review gate.

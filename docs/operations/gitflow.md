@@ -1,6 +1,6 @@
 # GitFlow — Future GitHub Actions Contract
 
-The canonical active agent policy is [`.opencode/skills/tch-cto-playbook/references/gitflow-guide.md`](../../.opencode/skills/tch-cto-playbook/references/gitflow-guide.md). No workflow, Action, ruleset, release process, branch, tag, PR, or product repository is created or changed by this document.
+The canonical active agent policy is [`.ai/skills/tch-cto-playbook/references/gitflow-guide.md`](../../.ai/skills/tch-cto-playbook/references/gitflow-guide.md). No workflow, Action, ruleset, release process, branch, tag, PR, or product repository is created or changed by this document.
 
 ## Required Future Behavior
 

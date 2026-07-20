@@ -67,7 +67,7 @@ body:
     id: spec
     attributes:
       label: Approved spec link
-      description: Use `.opencode/specs/org-{feature}/spec.md` for ORG company scope or `projects/{project}/.opencode/specs/{scope-code}-{feature}/spec.md` for ARZ/STG project scope. Legacy `projects/{project}/specs/` paths are invalid.
+      description: Use `.ai/specs/org-{feature}/spec.md` for ORG company scope or `projects/{project}/.opencode/specs/{scope-code}-{feature}/spec.md` for ARZ/STG project scope. Legacy `projects/{project}/specs/` paths are invalid.
     validations:
       required: true
   - type: textarea

@@ -1,6 +1,6 @@
 # GitHub CLI — Operator Notes
 
-The canonical conventions are in [`.opencode/skills/github-operations/SKILL.md`](../../.opencode/skills/github-operations/SKILL.md). This overview grants no authorization.
+The canonical conventions are in [`.ai/skills/github-operations/SKILL.md`](../../.ai/skills/github-operations/SKILL.md). This overview grants no authorization.
 
 ## Requirement
 

@@ -38,7 +38,7 @@ Leaders use dependency graphs, dispatch independent ready nodes concurrently, an
 - Issues own bodies, lifecycle, ownership, hierarchy, dependencies, acceptance, approvals, blockers, and evidence. The Project must not duplicate those records, and conflicts resolve to the Issue.
 - The Project has one DATE `Target Date` for intended acceptance verification/Issue closure. Every initial date and retarget is human-approved and recorded in the Issue timeline; it never changes state automatically.
 - Done/cancelled, closure, cancellation, and reopen remain exact human gates. Leaves submit evidence only; routine Growth planning defaults to one central Issue artifact, table, or attachment with no branch. Durable artifacts use one versioned Markdown or CSV file in an approved project repository, with a branch only when that file changes. Neither path authorizes publication, spend, outreach, or scaling.
-- Features use `spec.md` (CEO) → `plan.md`/`tasks.md` (CTO) → leaf execution → leader fan-in. Every specification uses an applicable `.opencode/specs/` root: company specifications route to `.opencode/specs/org-{feature}/`, ordinary project specifications route to `projects/{project}/.opencode/specs/{scope-code}-{feature}/`, completed company records live under `.opencode/specs/history/`, and optional project history remains under the same project `.opencode/specs/history/`. Legacy `projects/{project}/specs/` directories must not exist.
+- Features use `spec.md` (CEO) → `plan.md`/`tasks.md` (CTO) → leaf execution → leader fan-in. Every specification uses an applicable `.ai/specs/` root: company specifications route to `.ai/specs/org-{feature}/`, ordinary project specifications route to `projects/{project}/.opencode/specs/{scope-code}-{feature}/`, completed company records live under `.ai/specs/history/`, and optional project history remains under the same project `.ai/specs/history/`. Legacy `projects/{project}/specs/` directories must not exist.
 - A project skill may live at `projects/{project}/.opencode/skills/{scope-code}-{capability}/` only for genuine project context. Each approved stable skill folder is registered explicitly in runtime discovery; parent project skill roots are never scanned, and no project path is registered while no stable project skill exists. Generated candidates remain quarantined and non-discoverable.
 
 ## Company and Project Boundary
@@ -52,8 +52,8 @@ Leaders use dependency graphs, dispatch independent ready nodes concurrently, an
 
 ## Derived Knowledge
 
-- [Company knowledge](.opencode/knowledge/index.md), [ARZ knowledge](projects/arzov/.opencode/knowledge/index.md), and [STG knowledge](projects/streeling/.opencode/knowledge/index.md) provide small, scoped, non-authoritative synthesis layers.
-- [`knowledge-management`](.opencode/skills/knowledge-management/SKILL.md) defines manual ingest, query, and lint; canonical Issues, skills, approved specs/ADRs, code, and tests remain authoritative by concern.
+- [Company knowledge](.ai/knowledge/index.md), [ARZ knowledge](projects/arzov/.opencode/knowledge/index.md), and [STG knowledge](projects/streeling/.opencode/knowledge/index.md) provide small, scoped, non-authoritative synthesis layers.
+- [`knowledge-management`](.ai/skills/knowledge-management/SKILL.md) defines manual ingest, query, and lint; canonical Issues, skills, approved specs/ADRs, code, and tests remain authoritative by concern.
 
 ## Canonical Terminology
 
@@ -69,10 +69,10 @@ Leaders use dependency graphs, dispatch independent ready nodes concurrently, an
 - [`docs/AGENTS.md`](docs/AGENTS.md) — exact graph, permissions, envelopes, and fan-in.
 - [`docs/SKILLS.md`](docs/SKILLS.md) — global and project skill discovery, and sensing/adding skills.
 - [Arzov way of working](docs/operations/way-of-working.md) — operator request-to-closure flow, planning checklist, human gates, and code/Growth examples.
-- [Canonical work management](.opencode/skills/work-management/references/work-management.md) — complete planning, lifecycle, Target Date, evidence, branch, closure, cancellation, and reopen contract.
+- [Canonical work management](.ai/skills/work-management/references/work-management.md) — complete planning, lifecycle, Target Date, evidence, branch, closure, cancellation, and reopen contract.
 - [GitHub CLI operations](docs/operations/github-cli.md) — dependency, authority model, and common operations.
-- [Central work tracking](.opencode/skills/core/references/work-tracking.md) — taxonomy, hierarchy, ownership, and PR linkage.
+- [Central work tracking](.ai/skills/core/references/work-tracking.md) — taxonomy, hierarchy, ownership, and PR linkage.
 - [`Arzov Work` Project setup](docs/operations/github-project-preview.md) — target configuration and GitHub UI setup for the portfolio Project.
-- [Future GitFlow](.opencode/skills/tch-cto-playbook/references/gitflow-guide.md) — canonical agent policy for later Actions/ruleset work.
-- [Hexagonal architecture](.opencode/skills/tch-cto-playbook/references/hexagon-architecture.md) — Technology code structure.
+- [Future GitFlow](.ai/skills/tch-cto-playbook/references/gitflow-guide.md) — canonical agent policy for later Actions/ruleset work.
+- [Hexagonal architecture](.ai/skills/tch-cto-playbook/references/hexagon-architecture.md) — Technology code structure.
 - [Legacy configuration removal](docs/operations/legacy-config-removal.md) — evidence, impact, and rollback.
