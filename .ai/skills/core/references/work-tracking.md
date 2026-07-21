@@ -24,7 +24,7 @@ The Project never replaces the central Issue system. Do not copy Issue bodies, a
 - Executable children cannot have children. Initiatives cannot be nested.
 - Each child belongs to one initiative and exactly one registered scope: company `ORG`, ordinary Arzov `ARZ`, or ordinary Streeling `STG`.
 - Visible work ID: uppercase `{SCOPE_CODE}-{central-issue-number}`, for example `ORG-42` or `STG-142`.
-- Branch token: lowercase `{scope-code}-{central-issue-number}`, for example `org-42` or `stg-142`.
+- Central branch token: lowercase `{scope-code}/{central-issue-number}-{shortname}`, for example `org/42-policy-docs` or `stg/142-team-invite`. A child/project branch uses the applicable GitFlow grammar derived from the same central Issue number; see `.ai/skills/tch-cto-playbook/references/gitflow-guide.md`.
 - The central Issue number is assigned by GitHub and is never invented or renumbered by an agent.
 
 ## Intended Canonical Taxonomy
@@ -54,6 +54,8 @@ Issue Forms remain a future operational artifact; labels are created via `gh` un
 Follow `.ai/skills/work-management/references/work-management.md` for intake, the Ready planning gate, Target Date audit, state transitions, evidence review, human completion/cancellation gates, and reopen-to-Todo reassessment. Leaders delegate through `delegation-contract.md`; leaves submit evidence and never mutate the Issue. No state, date, closure, or reopen transition is automatic.
 
 ## Cross-Repository PR Linkage
+
+When a child/project executable artifact changes, its branch decision records the paired central `{scope-code}/{central-issue-number}-{shortname}` branch and the applicable child GitFlow branch for the same child. Central-only versioned work records only the central branch; Issue-only work records `no branch`. Neither route authorizes a submodule-pointer change.
 
 Every executing-repository PR cites the exact child non-closing reference, for example:
 

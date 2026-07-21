@@ -57,6 +57,10 @@ All leaders use dependency graphs and complete work-package envelopes. The canon
 
 All future operational work follows the request-to-closure workflow in `.ai/skills/work-management/references/work-management.md`. Central `Arzov/arz-org` Issues are canonical; exactly one private organization Project, `Arzov Work`, may hold non-canonical planning/portfolio metadata only through exactly one table view named `Portfolio`. `Arzov/arz-org` is the sole repository-naming exception and is company/ORG governance despite its `arz-` prefix; it never means `Scope=ARZ`. Identity, taxonomy, index fields, and view columns are defined in `.ai/skills/core/references/work-tracking.md`. Creating or changing GitHub state always requires separate exact authorization and the applicable approval gates.
 
+## Repository-Role GitFlow
+
+`Arzov/arz-org` has permanent `main` only. Its temporary branches are exactly `{scope-code}/{central-issue-number}-{shortname}`, start from `main`, and target `main`; planning artifacts and operator context for Arzov Work Issues/tasks use `main`. GitHub Issue/Project operations are not technically branch-bound and remain separately authorized. Child/project repositories retain permanent `main`/`dev` and their existing `feat|fix|chore|rel|hfx|backport` GitFlow grammar. A child/project executable change requires the paired central branch for the same GitHub-assigned central child; central-only versioned work has only its central branch, and Issue-only work retains `no branch`. Paired branches do not authorize a submodule-pointer change. The canonical grammar is `.ai/skills/tch-cto-playbook/references/gitflow-guide.md`.
+
 ## Derived Knowledge
 
 Company and project knowledge roots are a non-authoritative synthesis layer. Load `.ai/skills/knowledge-management/SKILL.md` for manual ingest, query, or lint and route action to the canonical source for the concern.

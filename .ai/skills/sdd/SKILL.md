@@ -42,6 +42,12 @@ Status values (top of each file): `draft` → `approved` → `in-progress` → `
 3. **Developer** — implements only delegated task IDs and reports evidence using the CTO Validation Ladder (`V0`-`V3`). The Developer does not update a shared checklist unless that exact path is allowed and never mutates the central Issue. Features normally require `V3` before merge approval.
 4. **CTO** — verifies fan-in and requests the declared human decision. Only the canonical code/non-code closure gate may close the Issue; the CEO marks the spec done after that verified outcome.
 
+## Repository and Branch Records
+
+`Arzov/arz-org` is company/ORG governance and has permanent `main` only. Planning artifacts and operator context for Arzov Work Issues/tasks use `main`; GitHub Issue/Project operations are not technically branch-bound and still require separate authorization. Its temporary branch is `{scope-code}/{central-issue-number}-{shortname}` from and to `main`.
+
+When a feature changes an artifact in a child/project repository, the approved plan records paired branches for the same central child: the central branch above and the applicable child GitFlow branch (`feat`, `fix`, `chore`, `rel`, `hfx`, or `backport`) under `.ai/skills/tch-cto-playbook/references/gitflow-guide.md`. Central-only versioned work has only the central branch; Issue-only work records `no branch`. A local `tasks.md` task ID never supplies a branch name, and paired branches do not authorize submodule-pointer changes.
+
 ## Templates
 
 ### spec.md
@@ -84,10 +90,11 @@ Central child: `{Arzov/arz-org#number or proposed—not created}`
 {Technical design summary — key decisions and why.}
 
 ## Affected Repos
-| Repo | Branch | Changes |
-|---|---|---|
-| {code}-api | feat/{scope-code}-{central-issue-number}-{shortname} | ... |
-| {code}-app | feat/{scope-code}-{central-issue-number}-{shortname} | ... |
+| Repo | Central branch | Child branch | Changes |
+|---|---|---|---|
+| Arzov/arz-org | {scope-code}/{central-issue-number}-{shortname} | — | Central planning/context changes, when versioned work is needed |
+| {code}-api | {scope-code}/{central-issue-number}-{shortname} | feat/{scope-code}-{central-issue-number}-{shortname} | ... |
+| {code}-app | {scope-code}/{central-issue-number}-{shortname} | feat/{scope-code}-{central-issue-number}-{shortname} | ... |
 
 ## Domain Impact
 {New/modified entities, endpoints (per API Routing Standards), schema changes.}

@@ -23,7 +23,7 @@ Canonical list: `references/engineering-standards.md` → *Engineering Non-Negot
 
 ## Canonical GitFlow
 
-Permanent product branches are `main` and `dev`. Temporary prefixes are the short forms `feat`, `fix`, `chore`, `rel`, `hfx`, and `backport`; every temporary branch includes the lowercase central Issue ID and a shortname. `references/gitflow-guide.md` is the active agent-policy source. A future tested machine-readable contract and GitHub Actions must derive from it; their presence must not be inferred. Never substitute a legacy branch name or long prefix.
+GitFlow is repository-role specific. `Arzov/arz-org` is company/ORG governance despite its name and has only permanent `main`; its temporary branches are exactly `{scope-code}/{central-issue-number}-{shortname}`, from and to `main`. Child/project repositories retain permanent `main`/`dev` and the `feat`, `fix`, `chore`, `rel`, `hfx`, and `backport` grammar. A child/project executable change requires the paired central branch for the same central child; central-only versioned work has only its central branch, and Issue-only work uses `no branch`. `references/gitflow-guide.md` is the active agent-policy source. A future tested machine-readable contract and GitHub Actions must derive from it; their presence must not be inferred. Never substitute a legacy branch name, local `tasks.md` ID, or long prefix.
 
 Arzov has exactly three environments: LOC, DEV, and PRD. LOC is exclusively for local execution and is never provisioned, deployed, or managed by CI/infrastructure. CI/infrastructure manages only DEV and PRD.
 
@@ -295,7 +295,7 @@ The abbreviated examples above illustrate routing only. An actual delegation is 
 
 ## Repository Creation
 1. Create on GitHub under Arzov org: `{scope-code}-{layer}`. Do not reuse the one-off `arz-org` exception for another repository.
-2. Initialize permanent `main` and `dev` branches under the canonical GitFlow contract
+2. Initialize permanent `main` and `dev` branches under the canonical GitFlow contract for the new child/project repository
 3. Notify CEO to register as git submodule in `arz-workspace`
 
 ## Repository Documentation

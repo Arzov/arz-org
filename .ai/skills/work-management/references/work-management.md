@@ -47,14 +47,15 @@ Setting or changing a Target Date is a human-approved scheduling decision; recor
 
 ## 4. Repository and Branch Decision
 
-Create a branch only when the executable child changes an artifact in a versioned repository. Code, versioned configuration, versioned documentation, and justified durable Growth artifacts use the canonical GitFlow contract; all other work uses `no branch`.
+Create a branch only when the executable child changes an artifact in a versioned repository. Code, versioned configuration, versioned documentation, and justified durable Growth artifacts use the canonical repository-role GitFlow contract; all other work uses `no branch`.
 
-- Permanent branches: `main` and `dev`.
-- Temporary prefixes: `feat`, `fix`, `chore`, `rel`, `hfx`, and `backport`.
+- Central repository (`Arzov/arz-org`): permanent `main` only. Planning artifacts and operator context for Arzov Work Issues/tasks use `main`; its temporary route is `{scope-code}/{central-issue-number}-{shortname}` from and to `main`. GitHub Issue/Project operations are not technically branch-bound and still require separately authorized mutations.
+- Child/project repositories: retain permanent `main` and `dev`, with `feat`, `fix`, `chore`, `rel`, `hfx`, and `backport` routes.
+- A child/project executable artifact requires paired branches for the same central child: the central route and the applicable child GitFlow route. Central-only versioned work has only the central branch. Paired branches never authorize a submodule-pointer change; that needs distinct approved scope.
 - Environments are exactly LOC, DEV, and PRD. LOC is local execution only and is never provisioned, deployed, or managed by CI/infrastructure; CI/infrastructure manages only DEV and PRD.
 - Exact grammar, bases, targets, and PR linkage: `.ai/skills/tch-cto-playbook/references/gitflow-guide.md`.
 - Routine Growth plans default to one artifact or table in the central Issue body, comments, or attachments, with all calendar post rows kept together, and use `no branch`. When the per-piece exception in §8 applies, each piece Issue instead holds its own specification and still records `no branch`. When durability beyond the Issue is required, use one versioned Markdown or CSV file in an approved project repository. A Growth repository is justified only for durable, reusable, reviewable, or machine-validated artifacts.
-- A versioned Growth plan normally uses `chore/{scope-code}-{issue-number}-{shortname}` from `dev` to `dev`. Its PR is evidence and does not close a non-code Issue.
+- A versioned Growth plan in a child/project repository normally uses paired central `{scope-code}/{central-issue-number}-{shortname}` from `main` to `main` and child `chore/{scope-code}-{central-issue-number}-{shortname}` from `dev` to `dev`. Its PR is evidence and does not close a non-code Issue.
 
 No-branch work still requires durable, reviewable evidence. Planning approval never creates a branch, and reopening never creates or reuses one automatically; branch need and current base must be reassessed.
 
@@ -153,7 +154,7 @@ Acceptance / approver: <criteria> / <human>
 Dependencies: <IDs and evidence, or none>
 Validation and evidence: <V0–V3 or review; artifact paths>
 Human gates: <required approvals>
-Repository / branch: <artifact + exact GitFlow route, or no branch + rationale>
+Repository / branch: <artifact + central route and, for a child/project executable artifact, paired child GitFlow route; or no branch + rationale>
 Target Date: <YYYY-MM-DD; approver>
 External mutation: <none or separately authorized exact operation>
 ```
@@ -186,6 +187,6 @@ Authorized external operation: <exact operation, or none>
 
 ## 11. Examples
 
-**Code:** A feature child changes API code, so planning selects `feat/stg-142-team-invite` from `dev` to `dev`, SDD artifacts, `V3`, and a final human-reviewed PR. Intermediate PRs cite `Arzov/arz-org#142` without closing. Only the verified `work:final` PR carries the approved closing reference; its human-approved merge is the closure gate.
+**Code:** A feature child changes API code, so planning selects central `stg/142-team-invite` from `main` to `main` plus paired child `feat/stg-142-team-invite` from `dev` to `dev`, SDD artifacts, `V3`, and a final human-reviewed PR. Intermediate PRs cite `Arzov/arz-org#142` without closing. Only the verified `work:final` PR carries the approved closing reference; its human-approved merge is the closure gate.
 
 **Growth:** A planning initiative has direct children for brief/metrics, audience evidence, and calendar/drafts/UTMs. One table in the central Issue contains all calendar post rows, so each child records `no branch`; by default individual posts are rows, not Issues. A production sprint where the owner must know what has to be finished on each date may instead use the §8 per-piece exception, making each dated piece a direct child of the initiative with its own `Target Date`. If the calendar instead requires a durable, reusable, reviewable, or machine-validated Markdown or CSV file in an approved project repository, planning records the versioned artifact and canonical branch route. After explicit human acceptance, the planning children may close as non-code. No publication child means nothing was authorized or published.

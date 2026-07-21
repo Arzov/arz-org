@@ -3,7 +3,7 @@
 Technical standards enforced by the CTO. All engineering work must comply with these non-negotiable rules.
 
 ## Engineering Non-Negotiables
-- **GitFlow only:** permanent `main` and `dev`; temporary `feat/`, `fix/`, `chore/`, `rel/`, `hfx/`, and generated `backport/` branches following the central Issue grammar below.
+- **Repository-role GitFlow only:** `Arzov/arz-org` has permanent `main` only and central `{scope-code}/{central-issue-number}-{shortname}` branches; child/project repositories retain permanent `main`/`dev` and `feat/`, `fix/`, `chore/`, `rel/`, `hfx/`, and generated `backport/` branches. The applicable route follows the central Issue grammar below.
 - **Clean coverage:** delete prior coverage output, run the full relevant suite, and require ≥95% lines, branches, and functions with no repository coverage regression before merge or deploy.
 - **Secrets:** `.env` file (never committed) + `.env.example` committed with placeholders
 - **Infrastructure:** CI/infrastructure manages DEV and PRD only, using Terraform on GCP; manual cloud changes are forbidden. LOC is exclusively local execution and must never be provisioned, deployed, or managed by CI/infrastructure.
@@ -14,13 +14,15 @@ Technical standards enforced by the CTO. All engineering work must comply with t
 
 The active agent-policy source is `.ai/skills/tch-cto-playbook/references/gitflow-guide.md`. Future machine-readable contracts and GitHub Actions must derive from that reviewed reference and pass their own tests; they are not present merely because this policy exists.
 
-- Visible work ID: uppercase `{SCOPE_CODE}-{central-issue-number}`; branch ID: lowercase `{scope-code}-{central-issue-number}`. Registered scopes are company `ORG` and ordinary projects `ARZ` and `STG`. `ORG` also remains a department code, so the surrounding Scope or Department field/context is mandatory.
-- Work: `feat|fix|chore/{id}-{shortname}` → `dev`.
-- Release: `rel/{id}-v{major}.{minor}.{patch}-{shortname}` starts from `dev` → `main`.
-- Hotfix: `hfx/{id}-v{major}.{minor}.{patch}-{shortname}` starts from `main` → `main`.
-- Reconciliation: `backport/{id}-v{major}.{minor}.{patch}-{shortname}-{source-sha7}` → `dev`.
+- Visible work ID: uppercase `{SCOPE_CODE}-{central-issue-number}`. Registered scopes are company `ORG` and ordinary projects `ARZ` and `STG`. `ORG` also remains a department code, so the surrounding Scope or Department field/context is mandatory.
+- Central repository (`Arzov/arz-org`): permanent `main` only; `{scope-code}/{central-issue-number}-{shortname}` starts from and targets `main`. `dev` and child GitFlow prefixes are invalid there.
+- Child/project repository work: `feat|fix|chore/{scope-code}-{central-issue-number}-{shortname}` → `dev`.
+- Child/project release: `rel/{scope-code}-{central-issue-number}-v{major}.{minor}.{patch}-{shortname}` starts from `dev` → `main`.
+- Child/project hotfix: `hfx/{scope-code}-{central-issue-number}-v{major}.{minor}.{patch}-{shortname}` starts from `main` → `main`.
+- Child/project reconciliation: `backport/{scope-code}-{central-issue-number}-v{major}.{minor}.{patch}-{shortname}-{source-sha7}` → `dev`.
+- A child/project executable change requires its paired central branch for the same child; central-only versioned work uses only its central branch, and Issue-only work uses `no branch`. Paired branches never authorize a submodule-pointer change.
 - PRs reference the central `Arzov/arz-org` child Issue. A closing keyword is valid only on a PR labeled `work:final`.
-- Start operations create a branch only. Reconciliation opens at most one PR and never merges it. Cleanup protects `main` and `dev` and accepts only contract-approved ephemeral branches.
+- Start operations create a child/project branch only. Reconciliation opens at most one child/project PR and never merges it. Cleanup protects `main` and `dev` in child/project repositories and accepts only contract-approved ephemeral branches.
 - Arzov has exactly three environments: LOC, DEV, and PRD. LOC has no CI/deployment tag intent. Exact managed-environment intent is `v{major}.{minor}.{patch}-dev.{N}` → DEV and `v{major}.{minor}.{patch}-rc.{N}`/`v{major}.{minor}.{patch}` → PRD.
 
 ## Local Validation Ladder

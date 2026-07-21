@@ -2,37 +2,58 @@
 
 This is the active agent-policy source for GitFlow. A future repository slice may derive tested machine-readable contracts and GitHub Actions from it, but this document neither creates those artifacts nor authorizes Git/GitHub mutations.
 
-GitFlow applies only when an executable child changes an artifact in an approved versioned project repository. Routine artifacts held in Issue bodies, comments, or attachments use no branch. The canonical planning, human closure, cancellation, and reopen gates are defined in `.ai/skills/work-management/references/work-management.md`.
+`Arzov/arz-org` is the company/ORG-governance and central-Issue repository despite its name; it is not the ordinary Arzov (`ARZ`) project repository. Central Issues are canonical and `Arzov Work` only indexes them. GitFlow therefore has two repository roles: the central repository route below and the retained GitFlow route for child/project repositories. Routine artifacts held in Issue bodies, comments, or attachments use `no branch`. The canonical planning, human closure, cancellation, and reopen gates are defined in `.ai/skills/work-management/references/work-management.md`.
 
-## Complete Branch Grammar
+## Branch Tokens
 
-`{scope-code}` is one registered lowercase scope code: `org`, `arz`, or `stg`. `{issue-number}` is a positive decimal integer without leading zeroes. `{shortname}` is lowercase kebab-case with no empty segment. Semantic-version numbers have no leading zeroes. `{source-sha7}` is exactly seven lowercase hexadecimal characters. `org` is also the Organization department code, but in a branch identity token it unambiguously means company scope; `tch` and `grw` are not scope codes.
+`{scope-code}` is one registered lowercase scope code: `org`, `arz`, or `stg`. `{central-issue-number}` is the GitHub-assigned number of the exact central child Issue: a positive decimal integer without leading zeroes. `{shortname}` is lowercase kebab-case with no empty segment. Semantic-version numbers have no leading zeroes. `{source-sha7}` is exactly seven lowercase hexadecimal characters. `org` is also the Organization department code, but in a branch identity token it unambiguously means company scope; `tch` and `grw` are not scope codes. The uppercase visible ID remains `{SCOPE_CODE}-{central-issue-number}`; only branch tokens are lowercase.
+
+## Central Repository Route — `Arzov/arz-org`
+
+`Arzov/arz-org` has exactly one permanent branch: `main`. Planning artifacts and operator context for Arzov Work Issues/tasks use `main`. GitHub Issue and Project operations are not technically branch-bound; they still require separately authorized mutations under the canonical GitHub boundary.
+
+| Kind | Exact branch | Required base | PR target |
+|---|---|---|---|
+| Permanent | `main` | — | — |
+| Temporary central work | `{scope-code}/{central-issue-number}-{shortname}` | `main` | `main` |
+
+Central temporary branches use the GitHub-assigned central Issue number only. `dev`, `feat/*`, `fix/*`, `chore/*`, `rel/*`, `hfx/*`, and `backport/*` are invalid in `Arzov/arz-org`.
+
+## Child/Project Repository Route
+
+Child/project repositories retain their current GitFlow. They have permanent `main` and `dev` branches and use the following temporary-branch grammar.
 
 | Kind | Exact branch | Required base | PR target |
 |---|---|---|---|
 | Permanent production | `main` | — | — |
 | Permanent integration | `dev` | `main` at repository initialization | — |
-| Feature | `feat/{scope-code}-{issue-number}-{shortname}` | `dev` | `dev` |
-| Fix | `fix/{scope-code}-{issue-number}-{shortname}` | `dev` | `dev` |
-| Chore | `chore/{scope-code}-{issue-number}-{shortname}` | `dev` | `dev` |
-| Release | `rel/{scope-code}-{issue-number}-v{major}.{minor}.{patch}-{shortname}` | `dev` | `main` |
-| Hotfix | `hfx/{scope-code}-{issue-number}-v{major}.{minor}.{patch}-{shortname}` | `main` | `main` |
-| Reconciliation | `backport/{scope-code}-{issue-number}-v{major}.{minor}.{patch}-{shortname}-{source-sha7}` | resulting merged `main` SHA | `dev` |
+| Feature | `feat/{scope-code}-{central-issue-number}-{shortname}` | `dev` | `dev` |
+| Fix | `fix/{scope-code}-{central-issue-number}-{shortname}` | `dev` | `dev` |
+| Chore | `chore/{scope-code}-{central-issue-number}-{shortname}` | `dev` | `dev` |
+| Release | `rel/{scope-code}-{central-issue-number}-v{major}.{minor}.{patch}-{shortname}` | `dev` | `main` |
+| Hotfix | `hfx/{scope-code}-{central-issue-number}-v{major}.{minor}.{patch}-{shortname}` | `main` | `main` |
+| Reconciliation | `backport/{scope-code}-{central-issue-number}-v{major}.{minor}.{patch}-{shortname}-{source-sha7}` | resulting merged `main` SHA | `dev` |
 
-Validation must anchor the complete branch string and reject unregistered scopes, aliases, uppercase tokens, underscores, extra path segments, malformed versions, unknown prefixes, and every source/target pair outside this matrix. The uppercase visible ID remains `{SCOPE_CODE}-{issue-number}`; only branch tokens are lowercase.
+Validation must select the repository-role matrix, anchor the complete branch string, and reject unregistered scopes, aliases, uppercase tokens, underscores, extra path segments, malformed versions, unknown prefixes, and every source/target pair outside the selected matrix.
+
+## Paired-Branch Contract
+
+When an executable child changes an artifact in a child/project repository, it requires two branches for the same central child: the central `{scope-code}/{central-issue-number}-{shortname}` branch in `Arzov/arz-org` and the applicable child GitFlow branch in the executing repository. Central-only versioned work has only its central branch. Issue-only work retains `no branch`.
+
+Paired branches link the same child and do not authorize a submodule-pointer change. A submodule pointer requires a distinct approved scope.
 
 ## Central Issue and PR Contract
 
-Every temporary branch derives its ID from an executable child Issue in `Arzov/arz-org` under `.ai/skills/core/references/work-tracking.md`. A future validator must confirm the matching `scope:org|arz|stg` label, one-level hierarchy, exact child reference, and approved versioned-artifact branch decision.
+Every temporary branch derives its ID from an executable child Issue in `Arzov/arz-org` under `.ai/skills/core/references/work-tracking.md`. A future validator must confirm the matching `scope:org|arz|stg` label, one-level hierarchy, exact child reference, approved versioned-artifact branch decision, and the selected central-only or paired route.
 
 Every executing-repository PR contains a non-closing `Arzov/arz-org#{number}` reference. Intermediate PRs never close the child. Only the final completing PR may carry the approved closing reference, only with `work:final`, only for the same child, and only after verified fan-in. Human approval and merge of that final PR are the code closure gate; GitFlow automation validates policy but never approves, merges, accepts, or closes independently.
 
-Versioned Growth plans, when a repository is justified, normally use `chore/{scope-code}-{issue-number}-{shortname}` from `dev` to `dev`. Their PRs are evidence and do not close non-code Issues. Reopened work returns to planning and reassesses whether a branch is still needed and which current base applies; reopening never creates or reuses a branch automatically.
+Versioned Growth plans, when a child/project repository is justified, normally use paired central `{scope-code}/{central-issue-number}-{shortname}` from `main` to `main` and child `chore/{scope-code}-{central-issue-number}-{shortname}` from `dev` to `dev`. Their PRs are evidence and do not close non-code Issues. Reopened work returns to planning and reassesses whether a branch is still needed and which current base applies; reopening never creates or reuses a branch automatically.
 
 ## Controlled Starts
 
-- `start-release` is an explicit operation that creates the validated `rel/*` ref from the current `dev` SHA.
-- `start-hotfix` is an explicit operation that creates the validated `hfx/*` ref from the current `main` SHA.
+- `start-release` is a child/project-repository operation that creates the validated `rel/*` ref from the current `dev` SHA.
+- `start-hotfix` is a child/project-repository operation that creates the validated `hfx/*` ref from the current `main` SHA.
 - A start checks the central child and intended base before writing. An already-correct ref is an idempotent no-op; an existing conflicting ref fails closed.
 - A start creates one branch only. It does not open, approve, merge, tag, release, backport, or deploy.
 
@@ -40,7 +61,7 @@ Future GitHub Actions must expose starts as controlled dispatches with least pri
 
 ## Idempotent Main-to-Dev Reconciliation
 
-After a release or hotfix PR merges into `main`, future automation may:
+After a child/project-repository release or hotfix PR merges into `main`, future automation may:
 
 1. identify exactly one associated merged `rel/*` or `hfx/*` PR;
 2. revalidate its complete branch, target, and central child;
@@ -54,7 +75,7 @@ Concurrent runs use a repository-plus-source-SHA concurrency key. Create-ref or 
 
 ## Cleanup
 
-Cleanup is permitted only for a closed, merged PR from the same repository when all checks succeed:
+Child/project-repository cleanup is permitted only for a closed, merged PR from the same repository when all checks succeed:
 
 - the source is neither `main` nor `dev`;
 - the prefix and complete branch match this contract;
@@ -79,7 +100,7 @@ Arzov has exactly three environments: LOC, DEV, and PRD. LOC is exclusively for 
 
 Future workflow implementation must include least event-specific permissions, untrusted-input handling, exact validation, fail-closed API behavior, source-SHA idempotency, repository/source concurrency, and tests for positive, negative, race, and retry paths. Release-process automation and deployment stay separate.
 
-Actions are not the only protection layer. Organization/repository rulesets must continue to protect `main` and `dev` against deletion and non-fast-forward changes, require reviewed PRs and applicable status checks, and grant no bypass merely to make automation succeed.
+Actions are not the only protection layer. Rulesets for `Arzov/arz-org` must protect `main`; child/project repository rulesets must protect `main` and `dev`. All must protect against deletion and non-fast-forward changes, require reviewed PRs and applicable status checks, and grant no bypass merely to make automation succeed.
 
 ## Read-Only `stg-app` Reference Gaps
 
