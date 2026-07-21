@@ -19,6 +19,12 @@ This is the active agent-policy source for GitFlow. A future repository slice ma
 
 Central temporary branches use the GitHub-assigned central Issue number only. `dev`, `feat/*`, `fix/*`, `chore/*`, `rel/*`, `hfx/*`, and `backport/*` are invalid in `Arzov/arz-org`.
 
+### Agent-Artifact Branch Exception
+
+A change whose objective is an agent, skill, command, plugin, agent runtime/discovery/permission configuration, agent instruction, or agent-system documentation requires neither a central Issue nor a new branch. Make it on the currently checked-out branch, including central `main` or an active central or child/project branch. The branch keeps its existing base and target; do not create, rename, or switch branches solely for the agent-artifact change.
+
+This exception does not classify product code, product configuration, specifications, GitHub automation, or ordinary project documentation as agent artifacts. It also grants no commit, push, PR, merge, cleanup, GitHub, deployment, or other mutation authority. Validate the change according to its risk and disclose it in the branch diff when combined with other work.
+
 ## Child/Project Repository Route
 
 Child/project repositories retain their current GitFlow. They have permanent `main` and `dev` branches and use the following temporary-branch grammar.
@@ -38,7 +44,7 @@ Validation must select the repository-role matrix, anchor the complete branch st
 
 ## Paired-Branch Contract
 
-When an executable child changes an artifact in a child/project repository, it requires two branches for the same central child: the central `{scope-code}/{central-issue-number}-{shortname}` branch in `Arzov/arz-org` and the applicable child GitFlow branch in the executing repository. Central-only versioned work has only its central branch. Issue-only work retains `no branch`.
+When an executable child changes an artifact in a child/project repository, it requires two branches for the same central child: the central `{scope-code}/{central-issue-number}-{shortname}` branch in `Arzov/arz-org` and the applicable child GitFlow branch in the executing repository. For cross-repository code work, the central branch is an Issue-scoped coordinator: it contains exactly one empty coordination commit only when it otherwise has no central versioned artifact; otherwise it contains only approved central versioned artifacts. Central-only versioned work has only its central branch. Issue-only work retains `no branch`.
 
 Paired branches link the same child and do not authorize a submodule-pointer change. A submodule pointer requires a distinct approved scope.
 
@@ -46,7 +52,7 @@ Paired branches link the same child and do not authorize a submodule-pointer cha
 
 Every temporary branch derives its ID from an executable child Issue in `Arzov/arz-org` under `.ai/skills/core/references/work-tracking.md`. A future validator must confirm the matching `scope:org|arz|stg` label, one-level hierarchy, exact child reference, approved versioned-artifact branch decision, and the selected central-only or paired route.
 
-Every executing-repository PR contains a non-closing `Arzov/arz-org#{number}` reference. Intermediate PRs never close the child. Only the final completing PR may carry the approved closing reference, only with `work:final`, only for the same child, and only after verified fan-in. Human approval and merge of that final PR are the code closure gate; GitFlow automation validates policy but never approves, merges, accepts, or closes independently.
+Every executing-repository child PR contains a non-closing `Arzov/arz-org#{number}` reference and never carries `work:final`. For cross-repository code work, open the central coordinator PR only after every recorded participating child PR has merged to its planned target. The central PR body links child PR/SHA receipts but does not duplicate canonical Issue lifecycle or evidence; the central PR alone carries `work:final` and the approved closing reference. Human approval and merge of that central PR to `Arzov/arz-org` `main` are the code closure gate. Normal child feature/fix/chore PRs target `dev`; release/hotfix PRs target `main`; required post-release/hotfix reconciliation to `dev` is a participating PR unless a human-recorded exception applies. Retain the central branch through the verified closure receipt; never delete it automatically. A central PR is not required for central-only non-code or planning work unless it has a versioned central artifact, and empty commits are not normal outside the narrow coordination exception. These rules do not deploy, release, or promote code. GitFlow automation validates policy but never approves, merges, accepts, or closes independently.
 
 Versioned Growth plans, when a child/project repository is justified, normally use paired central `{scope-code}/{central-issue-number}-{shortname}` from `main` to `main` and child `chore/{scope-code}-{central-issue-number}-{shortname}` from `dev` to `dev`. Their PRs are evidence and do not close non-code Issues. Reopened work returns to planning and reassesses whether a branch is still needed and which current base applies; reopening never creates or reuses a branch automatically.
 

@@ -6,7 +6,9 @@ This reference defines central Issue identity, taxonomy, and portfolio-index met
 
 All new operational work is tracked in `Arzov/arz-org` Issues. Those Issues are canonical and own the body, lifecycle state, assignment and ownership, hierarchy, dependencies, acceptance criteria, approvals, blockers, and evidence. `Arzov/arz-org` is the sole repository-naming exception: it is company/ORG governance despite its `arz-` prefix and never means `Scope=ARZ`. Artifact content belongs in Issue bodies, comments, or attachments, or in approved versioned project repositories. Specs preserve approved decisions; commits, PRs, tests, ADRs, and project folders remain supporting durable memory.
 
-Exactly one private organization Project is approved only as a non-canonical portfolio index:
+The agent-artifact exception in `.ai/skills/work-management/references/work-management.md` is not central operational work and therefore requires no Issue or Project item. It covers changes whose objective is an agent, skill, command, plugin, agent runtime/discovery/permission configuration, agent instruction, or agent-system documentation. Such changes may use the currently checked-out branch, including `main` or an active scope/project branch. If an Issue already exists, it remains canonical for its own lifecycle, but the exception does not require creating or linking one solely for the agent-artifact change.
+
+Every central operational Issue must be indexed in exactly one private organization Project, which is approved only as a non-canonical portfolio index. Create the canonical Issue first, then add it to the Project; indexing is mandatory but never changes lifecycle:
 
 - Owner: `Arzov`.
 - Title: `Arzov Work`.
@@ -55,7 +57,7 @@ Follow `.ai/skills/work-management/references/work-management.md` for intake, th
 
 ## Cross-Repository PR Linkage
 
-When a child/project executable artifact changes, its branch decision records the paired central `{scope-code}/{central-issue-number}-{shortname}` branch and the applicable child GitFlow branch for the same child. Central-only versioned work records only the central branch; Issue-only work records `no branch`. Neither route authorizes a submodule-pointer change.
+When a child/project executable artifact changes, its branch decision records the paired central `{scope-code}/{central-issue-number}-{shortname}` branch and the applicable child GitFlow branch for the same child. For cross-repository code work, the central branch is the Issue-scoped coordinator and has exactly one empty coordination commit only when it otherwise has no central versioned artifact. Central-only versioned work records only the central branch; Issue-only work records `no branch`. Neither route authorizes a submodule-pointer change.
 
 Every executing-repository PR cites the exact child non-closing reference, for example:
 
@@ -63,7 +65,7 @@ Every executing-repository PR cites the exact child non-closing reference, for e
 Arzov/arz-org#142
 ```
 
-Intermediate PRs must not use a closing keyword. Only the final completing PR may carry the approved closing reference, and only when it carries `work:final`, targets the same child, has verified fan-in, and is human-approved for merge under the canonical work-management closure gate. Automation may validate this contract in a future slice but must never auto-approve or auto-merge.
+For cross-repository code work, child PRs use the non-closing reference and never carry `work:final`. After all recorded participating child PRs merge to their planned targets, the central coordinator PR alone may open; it links child PR/SHA receipts without duplicating canonical Issue lifecycle or evidence, carries `work:final` and the approved closing reference, and closes through its human-approved merge to central `main`. Normal child feature/fix/chore PRs target `dev`; release/hotfix PRs target `main`; required post-release/hotfix reconciliation to `dev` participates unless a human-recorded exception applies. Retain the central branch through the verified closure receipt; do not delete it automatically. A central PR is not required for central-only non-code or planning work unless it has a versioned central artifact; empty commits are not normal outside the narrow coordination exception. None of this deploys, releases, or promotes code. Automation may validate this contract in a future slice but must never auto-approve or auto-merge.
 
 ## Mutation Boundary
 
