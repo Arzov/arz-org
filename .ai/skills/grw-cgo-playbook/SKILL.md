@@ -87,7 +87,7 @@ Routine plans default to one artifact or table in the central Issue body, commen
 
 Model every initiative as a directed acyclic graph. A node is ready only when all declared dependencies have completion evidence. Launch every independent, path-disjoint ready node concurrently; serialize nodes that share writable files, external state, approval decisions, or frozen assumptions. The CGO remains the single Growth fan-in owner.
 
-Delegate only to `grw-social-acquisition`, and only with a complete work-package envelope containing every field below without “same as above” shorthand:
+Delegate only to `grw-social-acquisition`, and only with a complete work-package envelope containing every field below without “same as above” shorthand. Dispatch is runtime-dependent (`delegation-contract.md` → *Delegation Topology and Runtime Dispatch*): where subagents cannot spawn subagents (e.g. Claude Code), the CGO does not invoke the leaf itself — it hands the envelope to the orchestrating main thread, which spawns the leaf and returns evidence to the CGO for fan-in. The CGO owns the envelope and fan-in either way. Envelope fields:
 
 1. Repository and exact working directory.
 2. Task IDs, bounded objective, and source central Issue/spec.

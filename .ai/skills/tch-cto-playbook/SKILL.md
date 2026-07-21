@@ -261,7 +261,7 @@ Default to CTO when in doubt. The reviewer must check: hexagonal boundaries, cov
 
 ### Task tool usage
 
-The only Technology leaf is `tch-developer`.
+The only Technology leaf is `tch-developer`. Dispatch is runtime-dependent (`delegation-contract.md` → *Delegation Topology and Runtime Dispatch*): where subagents cannot spawn subagents (e.g. Claude Code), the CTO does not invoke `tch-developer` itself — it hands the complete envelope to the orchestrating main thread, which spawns the developer and returns the evidence to the CTO for fan-in. The CTO owns the plan, envelope, and fan-in regardless.
 
 | Agent | Responsibility |
 |---|---|
@@ -281,7 +281,7 @@ task(subagent_type="tch-developer", prompt="Adjust login background triangle alp
 task(subagent_type="tch-developer", task_id="{id}", prompt="...")
 ```
 
-The abbreviated examples above illustrate routing only. An actual delegation is invalid unless its prompt contains the complete work-package envelope.
+The abbreviated examples above illustrate the logical work package only. An actual delegation is invalid unless its prompt contains the complete work-package envelope, and the physical spawn follows the runtime-dispatch rule above.
 
 ### Evaluation pattern (before delegating)
 1. Do I understand current codebase state? → If not, **investigate first** (Investigation Methodology)

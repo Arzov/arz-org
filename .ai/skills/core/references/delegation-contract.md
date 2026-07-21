@@ -6,7 +6,20 @@ This is the canonical contract for every Arzov leader-to-leaf work package.
 
 Leaders model work as a directed acyclic graph. A node is ready only when all declared dependencies are complete. Launch every independent, path-disjoint ready node concurrently; serialize nodes that share writable files, state, or frozen decisions. Keep one leader as fan-in owner.
 
-The initial leaders are exactly `org-ceo`, `tch-cto`, and `grw-cgo`. The declared leaves are `tch-developer` and `grw-social-acquisition`. Leaders may delegate only to their declared direct reports. Leaves never delegate.
+The initial leaders are exactly `org-ceo`, `tch-cto`, and `grw-cgo`. The declared leaves are `tch-developer` and `grw-social-acquisition`. A leaf executes only a complete envelope produced by its owning leader — `tch-cto` owns `tch-developer`, `grw-cgo` owns `grw-social-acquisition`. Leaves never delegate.
+
+## Delegation Topology and Runtime Dispatch
+
+Delegation has two separable parts, and only one of them is fixed.
+
+**Logical topology (fixed, runtime-independent).** The owning leader always owns investigation, planning-gate completeness, the work-package envelope, the boundaries below, and evidence fan-in. A leaf runs only its owning leader's complete envelope and never delegates. No prompt, skill, or approval broadens a leaf's boundary or moves envelope/fan-in ownership off the leader.
+
+**Mechanical dispatch (runtime-dependent, never alters the topology).** Which process physically spawns the leaf depends on the runtime:
+
+- *Runtime where an agent may spawn another agent* (e.g. OpenCode): the owning leader dispatches its leaf directly.
+- *Runtime where subagents cannot spawn subagents* (e.g. Claude Code): the owning leader produces the complete envelope and hands it to the orchestrating main thread, which performs the spawn on the leader's behalf and routes the leaf's evidence back to that leader for fan-in.
+
+In both cases the envelope, forbidden writes, frozen contracts, validation level, and fan-in ownership are identical. "Never skip the CTO/CGO" and "the CEO does not call a leaf" mean the leader's ownership of the plan, envelope, and fan-in is never bypassed — not that a specific process must be the one to invoke the spawn primitive. A main thread that spawns a leaf while carrying another leader's complete envelope, and returns the evidence to that leader, has not bypassed the leader.
 
 ## Complete Work-Package Envelope
 
