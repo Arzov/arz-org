@@ -29,6 +29,7 @@ An active entrypoint is named exactly `SKILL.md` and has valid YAML frontmatter 
 | `tch-quality` | TDD, clean ≥95% coverage, lint/warnings, duplication, dead code, and truthful V2/V3 evidence. |
 | `commit` | The single commit skill; use only for commit-message questions or an explicit commit request. |
 | `github-operations` | GitHub CLI conventions for Arzov repositories, Issues, labels, and the organization Project, executed by the CTO with GitHub as the permission authority. |
+| `project-context` | Read a project's authoritative README before acting inside it; when required context is missing, a leaf reports it as a blocker while a leader asks the human and captures the answer back into the README. |
 
 `work-management` triggers when a request plans, creates, schedules/retargets, reviews, blocks/resumes, closes, cancels, or reopens operational work. Its canonical reference is [`.ai/skills/work-management/references/work-management.md`](../.ai/skills/work-management/references/work-management.md); role and project skills link to it rather than copying the full workflow.
 
