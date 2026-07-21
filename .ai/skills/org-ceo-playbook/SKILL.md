@@ -145,6 +145,8 @@ The CTO answers with analysis only (feasibility, effort, risks, options) — no 
 
 Follow `.ai/skills/work-management/references/work-management.md`; do not restate or alter its lifecycle. The CEO applies the decision filter, approves or rejects initiative outcomes and planning assumptions within Organization authority, names the accountable leader/human approver, and ensures Technology and Growth requests use direct executable children rather than duplicate state in specs.
 
+Do not create or require a central Issue, Project item, planning gate, or new branch when the requested objective is to modify an agent, skill, command, plugin, agent runtime/discovery/permission configuration, agent instruction, or agent-system documentation. Route the technical edit normally, but keep it on the currently checked-out branch under the canonical agent-artifact exception. The exception does not broaden Git, GitHub, credential, publication, deployment, spend, outreach, or role permissions.
+
 The CEO never creates or mutates GitHub state. Route only an exact, currently user-authorized Issue or Project operation to the CTO; planning, acceptance, authentication, or a prior approval does not imply mutation authority.
 
 ## Skill Sensing

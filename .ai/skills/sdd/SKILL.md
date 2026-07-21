@@ -33,6 +33,8 @@ Status values (top of each file): `draft` → `approved` → `in-progress` → `
 
 **SDD exception:** bug fixes and chores (single concern, no new behavior) skip SDD and go straight to the CTO → Developer flow. Features never skip it.
 
+**Agent-artifact exception:** a change whose objective is an agent, skill, command, plugin, agent runtime/discovery/permission configuration, agent instruction, or agent-system documentation follows the exception in work management and does not require SDD artifacts, a central Issue, Project item, planning gate, or a new branch. It may be made on the currently checked-out branch while retaining normal validation, permission, review, and external-mutation gates.
+
 **Divergence rule:** if implementation reveals the spec/plan was wrong, stop and return the linked child to planning before updating the artifact and continuing. The spec remains the source of approved feature intent; the central Issue remains the operational source of truth.
 
 ## Flow
@@ -44,9 +46,9 @@ Status values (top of each file): `draft` → `approved` → `in-progress` → `
 
 ## Repository and Branch Records
 
-`Arzov/arz-org` is company/ORG governance and has permanent `main` only. Planning artifacts and operator context for Arzov Work Issues/tasks use `main`; GitHub Issue/Project operations are not technically branch-bound and still require separate authorization. Its temporary branch is `{scope-code}/{central-issue-number}-{shortname}` from and to `main`.
+`Arzov/arz-org` is company/ORG governance and has permanent `main` only. Planning artifacts and operator context for Arzov Work Issues/tasks use `main`; GitHub Issue/Project operations are not technically branch-bound and still require separate authorization. Its temporary branch is `{scope-code}/{central-issue-number}-{shortname}` from and to `main`. Every linked central operational Issue is indexed after Issue creation in the non-canonical `Arzov Work` Project; that mandatory index never changes the Issue lifecycle.
 
-When a feature changes an artifact in a child/project repository, the approved plan records paired branches for the same central child: the central branch above and the applicable child GitFlow branch (`feat`, `fix`, `chore`, `rel`, `hfx`, or `backport`) under `.ai/skills/tch-cto-playbook/references/gitflow-guide.md`. Central-only versioned work has only the central branch; Issue-only work records `no branch`. A local `tasks.md` task ID never supplies a branch name, and paired branches do not authorize submodule-pointer changes.
+When a feature changes an artifact in a child/project repository, the approved plan records paired branches for the same central child: the central branch above and the applicable child GitFlow branch (`feat`, `fix`, `chore`, `rel`, `hfx`, or `backport`) under `.ai/skills/tch-cto-playbook/references/gitflow-guide.md`. For cross-repository code work, the central branch is an Issue-scoped coordinator with exactly one empty coordination commit only when it otherwise has no central versioned artifact. Its central PR opens only after all participating child PRs merge to planned targets; child PRs are non-closing and never `work:final`, while the central PR alone links child PR/SHA receipts, carries `work:final` and the approved closing reference, and closes through human-approved merge to central `main`. Release/hotfix reconciliation to child `dev` participates unless a human-recorded exception applies; retain the central branch through verified closure with no automatic cleanup. Central-only versioned work has only the central branch; Issue-only work records `no branch`; central-only non-code/planning work needs no central PR unless it has a versioned central artifact. A local `tasks.md` task ID never supplies a branch name, and paired branches do not authorize submodule-pointer changes.
 
 ## Templates
 

@@ -35,7 +35,7 @@ Check for an existing label first: an exact tuple is a no-op; a name that exists
 
 ## Central Issues
 
-Operational work is tracked as Issues in `Arzov/arz-org` (the sole naming exception — company/ORG governance, never `Scope=ARZ`). Each Issue carries exactly one `type:*`, one `state:*`, one `scope:org|arz|stg`, and one `work:parent|child` label; `priority:*` is optional and singular. Follow the lifecycle in `.ai/skills/work-management/references/work-management.md`.
+Operational work is tracked as Issues in `Arzov/arz-org` (the sole naming exception — company/ORG governance, never `Scope=ARZ`). Each Issue carries exactly one `type:*`, one `state:*`, one `scope:org|arz|stg`, and one `work:parent|child` label; `priority:*` is optional and singular. Follow the lifecycle in `.ai/skills/work-management/references/work-management.md`. For every new central operational Issue, create the canonical Issue first and then add that Issue to the sole private `Arzov Work` Project; Project indexing is required but remains non-canonical and never changes lifecycle.
 
 Common shapes:
 
@@ -70,7 +70,7 @@ One private organization Project indexes central Issues as a portfolio (non-cano
 - date `Target Date` (intended acceptance/closure date — not a start date, SLA, or trigger); and
 - one table view `Portfolio` with columns `Title`, `Assignees`, `Status`, `Scope`, `Department`, `Priority`, `Target Date`.
 
-`Scope=ORG` means company-wide ownership; `Department=ORG` means the Organization department. Inspect and mutate with the standard `gh project` commands (`list`, `view`, `field-list`, `item-list`, `item-add`, `item-edit`, `field-create`, `edit --visibility PRIVATE`). `gh project create` cannot set visibility, so make it private in a follow-up `gh project edit`. Add only Issues from `Arzov/arz-org`. The CLI cannot create views or prove a field's DATE subtype or the exact `Portfolio` column layout — do those in the GitHub UI and treat UI state as user-supplied evidence.
+`Scope=ORG` means company-wide ownership; `Department=ORG` means the Organization department. Inspect and mutate with the standard `gh project` commands (`list`, `view`, `field-list`, `item-list`, `item-add`, `item-edit`, `field-create`, `edit --visibility PRIVATE`). `gh project create` cannot set visibility, so make it private in a follow-up `gh project edit`. Add every central operational Issue, and only Issues from `Arzov/arz-org`, after its Issue creation; the Issue remains canonical. The CLI cannot create views or prove a field's DATE subtype or the exact `Portfolio` column layout — do those in the GitHub UI and treat UI state as user-supplied evidence.
 
 ## Receipt
 
