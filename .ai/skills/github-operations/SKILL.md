@@ -42,12 +42,15 @@ Common shapes:
 
 ```sh
 gh issue create --repo Arzov/arz-org --title <title> --body-file <path> --label <type> --label <state> --label <scope> --label <hierarchy>
+gh project item-add <project-number> --owner Arzov --url <issue-url>   # mandatory for every new central Issue — do not skip this step
 gh issue comment '<n>' --repo Arzov/arz-org --body-file <path>
 gh issue edit '<n>' --repo Arzov/arz-org --remove-label 'state:<old>' --add-label 'state:<new>'
 gh issue close '<n>' --repo Arzov/arz-org --reason completed --comment '<receipt>'
 gh issue close '<n>' --repo Arzov/arz-org --reason 'not planned' --comment '<rationale>'
 gh issue reopen '<n>' --repo Arzov/arz-org --comment '<reassessment>'
 ```
+
+`gh project list --owner Arzov` gives `<project-number>` (currently `6`, title `Arzov Work`) if not already cached. After `item-add`, set `Status`, `Scope`, `Department`, and (if applicable) `Priority` with `gh project item-edit` using the field/option IDs from `gh project field-list <project-number> --owner Arzov`, matching the Issue's labels — see the "Organization Project" section below for field details.
 
 State transitions, completion, cancellation, and reopen are human decisions recorded in the Issue timeline — they never happen automatically from a merge, Target Date, or Project value. Verify open/closed status and the resulting `state:*` label with `gh issue view` afterward.
 
