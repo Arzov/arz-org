@@ -22,7 +22,7 @@ This exception removes only the work-tracking and branch-creation requirements. 
 A request to create work starts planning; it does not itself authorize Issue or Project mutation. The accountable leader first classifies the request:
 
 1. **Outcome:** the user-visible or operational result and mission/decision-filter fit.
-2. **Shape:** one executable child, or one initiative with the smallest useful set of direct executable children.
+2. **Shape:** Default to grouping — check whether an existing initiative already fits the new work; if not, create one to act as the milestone/parent, with the new items as its direct executable children. Only when the work is genuinely particular and does not foreseeably accompany other children, plan it as a minimal initiative with exactly one direct executable child — never a bare executable Issue without an initiative link, since every child belongs to one initiative.
 3. **Work kind:** code/versioned artifact or non-code deliverable.
 4. **Owning context:** registered scope, ordinary project when applicable, department, accountable human owner, and participating leader.
 
