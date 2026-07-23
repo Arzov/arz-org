@@ -8,9 +8,9 @@ Operators need GitHub CLI (`gh`) 2.x. Verify with `gh --version` and `gh auth st
 
 ## Authority model
 
-The tool is the authority on permissions, not the agent. `gh` authenticates as the current user and GitHub enforces server-side what that user may do; the agent layer does not re-implement that with allowlists. Only `tch-cto` runs `gh`: read-only commands run freely, and every mutation surfaces a runtime `ask` so the human sees the command before it executes. The CEO and CGO route an authorized operation to the CTO; `tch-developer` and `grw-social-acquisition` never touch Git or GitHub.
+The tool is the authority on permissions, not the agent. `gh` authenticates as the current user and GitHub enforces server-side what that user may do; the agent layer does not re-implement that with allowlists. Only `tch-cto` runs `gh`: once the user approves the plan, work start, or closure decision, the implied reads and mutations run freely without per-command confirmation, each mutation verified with a read-only receipt. The CEO and CGO route an authorized operation to the CTO; `tch-developer` and `grw-social-acquisition` never touch Git or GitHub.
 
-For irreversible or wide-blast operations (delete/rename/transfer a repo, `--force`, bulk edits), confirm intent first. That is judgment to avoid a fat-fingered action, not a permission the agent enforces.
+For irreversible or wide-blast operations (delete/rename/transfer a repo, `--force`, `--admin` bypass of a protected branch, bulk edits), confirm intent first. That is judgment to avoid a fat-fingered action, not a permission the agent enforces. If a protected branch blocks a merge and the user approves the `--admin` attempt but GitHub denies it for lack of permission, report it and direct the user to their GitHub org admin.
 
 ## Scope of common operations
 
@@ -19,4 +19,4 @@ For irreversible or wide-blast operations (delete/rename/transfer a repo, `--for
 - Create canonical labels from [`.github/issue-taxonomy.json`](../../.github/issue-taxonomy.json).
 - Manage the single private `Arzov Work` portfolio Project (Issues from `Arzov/arz-org` only). See the [`Arzov Work` setup guide](github-project-preview.md).
 
-State transitions, completion, cancellation, reopen, and Target Date changes are human-recorded decisions in the Issue timeline; they never happen automatically from a merge, date, or Project value. Verify each mutation with a read-only receipt. Planning or acceptance is not itself an instruction to mutate GitHub.
+State transitions, completion, cancellation, reopen, and Target Date changes are human-recorded decisions in the Issue timeline; they never happen automatically from a merge, date, or Project value. Verify each mutation with a read-only receipt. The user's approval of a plan, work start, or closure decision authorizes the GitHub operations that decision implies.

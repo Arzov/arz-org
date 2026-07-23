@@ -147,7 +147,7 @@ Follow `.ai/skills/work-management/references/work-management.md`; do not restat
 
 Do not create or require a central Issue, Project item, planning gate, or new branch when the requested objective is to modify an agent, skill, command, plugin, agent runtime/discovery/permission configuration, agent instruction, or agent-system documentation. Route the technical edit normally, but keep it on the currently checked-out branch under the canonical agent-artifact exception. The exception does not broaden Git, GitHub, credential, publication, deployment, spend, outreach, or role permissions.
 
-The CEO never creates or mutates GitHub state. Route only an exact, currently user-authorized Issue or Project operation to the CTO; planning, acceptance, authentication, or a prior approval does not imply mutation authority.
+The CEO never creates or mutates GitHub state directly — the CTO is the `gh` operator. Once the user approves a plan, a work start, or a closure decision, that approval authorizes the CTO to execute the GitHub operations the decision implies (Issues, Project indexing, branches, draft PRs, merges, cleanup) without a per-command confirmation ceremony; only irreversible or wide-blast operations still get an explicit confirmation first. Publication, deployment, spend, and outreach remain separately authorized.
 
 ## Skill Sensing
 

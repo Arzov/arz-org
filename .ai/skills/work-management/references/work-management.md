@@ -38,10 +38,13 @@ Before a child may enter `state:ready`, its canonical Issue must state:
 | Validation and evidence | Required `V0`–`V3` level or non-technical review, artifact locations, and evidence format. |
 | Human gates | Planning, claim/brand/legal/privacy, merge, publication, spend, outreach, measurement, or other approvals that apply. |
 | Repository/branch decision | Exact versioned artifact and GitFlow route, or `no branch` with artifact location and rationale. |
-| Target Date | Exact completion-planning date and approving human. |
+| Target Date | Exact completion-planning date and approving human. The planner always proposes one; the Issue never reaches `state:ready` without it. |
+| Priority | One proposed `priority:*` label (`P0`–`P3`) plus the matching Project `Priority` field. The planner always proposes a priority; the human confirms or adjusts it. |
 | Mutation boundary | Allowed local writes and explicit external actions that remain prohibited or separately authorized. |
 
-Planning approval is a deliberate human decision recorded in the Issue. Missing ownership, acceptance, dependencies, evidence requirements, branch decision, human gates, or scheduling keeps the captured item in `state:todo`. Only the complete approved planning gate permits `state:ready`; planning creates no permission to execute an external action.
+Planning approval is a deliberate human decision recorded in the Issue. Missing ownership, acceptance, dependencies, evidence requirements, branch decision, human gates, or scheduling keeps the captured item in `state:todo`. Only the complete approved planning gate permits `state:ready`.
+
+Planning materializes exclusively as GitHub Issues indexed in `Arzov Work` (with their proposed Priority and Target Date). Planning never creates branches, commits, or PRs — those exist only once work on a specific Issue actually starts (§4a). Once the human approves the plan, the accountable operator creates the planned Issues and Project items without a further per-command confirmation.
 
 ## 3. Target Date
 
@@ -59,7 +62,7 @@ The agent-artifact exception in §1 overrides Issue and branch creation for qual
 
 - Central repository (`Arzov/arz-org`): permanent `main` only. Planning artifacts and operator context for Arzov Work Issues/tasks use `main`; its temporary route is `{scope-code}/{central-issue-number}-{shortname}` from and to `main`. GitHub Issue/Project operations are not technically branch-bound and still require separately authorized mutations.
 - Child/project repositories: retain permanent `main` and `dev`, with `feat`, `fix`, `chore`, `rel`, `hfx`, and `backport` routes.
-- A child/project executable artifact requires paired branches for the same central child: the central route and the applicable child GitFlow route. For cross-repository code work, the central branch is an Issue-scoped coordinator: if it otherwise has no central versioned artifact, it contains exactly one empty coordination commit; otherwise it contains only its approved central versioned artifacts. Its central PR opens only after every recorded participating child PR has merged to its planned target. Central-only versioned work has only the central branch. Paired branches never authorize a submodule-pointer change; that needs distinct approved scope.
+- A child/project executable artifact requires paired branches for the same central child: the central route and the applicable child GitFlow route. For cross-repository code work, the central branch is an Issue-scoped coordinator: if it otherwise has no central versioned artifact, it contains exactly one empty coordination commit; otherwise it contains only its approved central versioned artifacts. All branch PRs (central and children) open as drafts at work start (§4a); the central PR is marked ready and merged only after every recorded participating child PR has merged to its planned target. Central-only versioned work has only the central branch. Paired branches never authorize a submodule-pointer change; that needs distinct approved scope.
 - Environments are exactly LOC, DEV, and PRD. LOC is local execution only and is never provisioned, deployed, or managed by CI/infrastructure; CI/infrastructure manages only DEV and PRD.
 - Exact grammar, bases, targets, and PR linkage: `.ai/skills/tch-cto-playbook/references/gitflow-guide.md`.
 - Routine Growth plans default to one artifact or table in the central Issue body, comments, or attachments, with all calendar post rows kept together, and use `no branch`. When the per-piece exception in §8 applies, each piece Issue instead holds its own specification and still records `no branch`. When durability beyond the Issue is required, use one versioned Markdown or CSV file in an approved project repository. A Growth repository is justified only for durable, reusable, reviewable, or machine-validated artifacts.
@@ -67,7 +70,16 @@ The agent-artifact exception in §1 overrides Issue and branch creation for qual
 
 No-branch work still requires durable, reviewable evidence. Planning approval never creates a branch, and reopening never creates or reuses one automatically; branch need and current base must be reassessed.
 
-## 5. Lifecycle
+### 4a. Work Start
+
+When the human decides to work on an Issue (the transition to `state:in-progress`), the first step is to materialize its approved branch decision before any implementation:
+
+1. create the central branch `{scope-code}/{central-issue-number}-{shortname}` in `Arzov/arz-org` from `main`;
+2. create every planned child/project branch in its executing repository, each following that repository's GitFlow route (base and target per the gitflow guide);
+3. open a **draft PR** for each created branch toward its planned target (child PRs with the non-closing central reference; the central coordinator PR with `work:final` and the approved closing reference); and
+4. record the branch/PR links in the Issue timeline.
+
+Draft PRs give immediate visibility of work in progress without risking an accidental merge; they are marked ready for review only when their evidence is complete. Merge order is unchanged: child PRs merge first, the central coordinator PR merges last. `no branch` work skips this step entirely.
 
 Each Issue has exactly one lifecycle state. State changes are deliberate, human-approved where required, and recorded in the Issue timeline; there are no automatic state or date transitions.
 
@@ -113,7 +125,9 @@ Code work closes only through one of these paths:
 1. **Final merge:** fan-in verifies all participating work; exactly one final PR references the same child with `work:final` and the approved closing reference; required checks and human review pass; and a human approves and merges that PR. The closure receipt reconciles the Issue to `state:done`.
 2. **Repair after merge:** when the qualifying human-approved final merge occurred but closure did not, a human explicitly authorizes one repair only after the merge, child reference, `work:final`, checks, and acceptance are verified. The repair records why it was needed and confirms `state:done` plus closed status.
 
-For cross-repository code work, every child PR references the child without closing and never carries `work:final`; the central coordinator PR alone carries `work:final` and the approved closing reference. It links the participating child PR/SHA receipts without duplicating the canonical Issue lifecycle or evidence, and its human-approved merge to central `main` is the final merge above. Normal child feature/fix/chore PRs target child `dev`; release/hotfix PRs target child `main`; required post-release/hotfix reconciliation to child `dev` is a participating PR unless a human-recorded exception applies. Retain the central branch through the verified closure receipt; do not clean it up automatically. A central PR is not required for central-only non-code or planning work unless it has a versioned central artifact, and empty commits are not normal outside the narrow cross-repository coordination exception. None of these branch or PR rules deploys, releases, or promotes code.
+For cross-repository code work, every child PR references the child without closing and never carries `work:final`; the central coordinator PR alone carries `work:final` and the approved closing reference. It links the participating child PR/SHA receipts without duplicating the canonical Issue lifecycle or evidence, and its human-approved merge to central `main` is the final merge above. Normal child feature/fix/chore PRs target child `dev`; release/hotfix PRs target child `main`; required post-release/hotfix reconciliation to child `dev` is a participating PR unless a human-recorded exception applies. A central PR is not required for central-only non-code or planning work unless it has a versioned central artifact, and empty commits are not normal outside the narrow cross-repository coordination exception. None of these branch or PR rules deploys, releases, or promotes code.
+
+**Post-closure cleanup.** After the final merge and the verified closure receipt, delete the merged branches: each merged child branch and, once the closure receipt is recorded in the Issue, the central branch (history survives in the merged PRs). If a merged branch is protected, do not delete it silently — ask the user first whether to attempt the admin bypass (`--admin`); if GitHub denies the operation because the user lacks the permission, report it and tell the user to ask their GitHub admin to approve/merge or lift the protection. Never delete unmerged branches or permanent branches (`main`, `dev`).
 
 Intermediate PRs use non-closing references. Automation may validate but never approve, merge, accept, or independently close work.
 
@@ -150,7 +164,7 @@ Publication, scheduling, paid activation, spend, contact/outreach, and scaling e
 - **CEO:** applies the decision filter, approves or routes organizational outcomes, and routes Technology/Growth work to the appropriate leader.
 - **CTO/CGO:** plan children in their department, own fan-in, verify evidence, and request human decisions. They do not convert planning approval into execution approval.
 - **Technology and Growth leaves:** execute only bounded envelopes, submit evidence, and report blockers. They never mutate Git, GitHub, lifecycle, publication, deployment, spend, outreach, or external state.
-- **CTO GitHub operator:** may execute only a separately authorized shape exposed by `github-operations`, after an exact preview, user confirmation, runtime `ask`, one command at a time, and a postcondition receipt. The workflow itself grants no such authorization.
+- **CTO GitHub operator:** once the human approves the plan or the decision to work/close an Issue, executes the corresponding `gh` operations freely — reads and mutations alike — without a per-command confirmation ceremony, following `github-operations` conventions and verifying mutations with read-only receipts. Explicit user confirmation remains required only for irreversible or wide-blast operations (repo delete/rename/transfer, `--force`, `--admin` bypass of a protected branch, bulk closures).
 
 ## 10. Concise Templates
 
@@ -166,6 +180,7 @@ Validation and evidence: <V0–V3 or review; artifact paths>
 Human gates: <required approvals>
 Repository / branch: <artifact + central route and, for a child/project executable artifact, paired child GitFlow route; or no branch + rationale>
 Target Date: <YYYY-MM-DD; approver>
+Priority: <P0–P3 proposed; approver>
 External mutation: <none or separately authorized exact operation>
 ```
 
@@ -197,6 +212,6 @@ Authorized external operation: <exact operation, or none>
 
 ## 11. Examples
 
-**Code:** A feature child changes API code, so planning selects central `stg/142-team-invite` from `main` to `main` plus paired child `feat/stg-142-team-invite` from `dev` to `dev`, SDD artifacts, and `V3`. If no central versioned artifact is needed, the central branch has exactly one empty coordination commit. The child PR cites `Arzov/arz-org#142` without closing and never carries `work:final`; after all participating child PRs merge to their planned targets, the central coordinator PR links their PR/SHA receipts and alone carries `work:final` plus the approved closing reference. Its human-approved merge to central `main` is the closure gate.
+**Code:** A feature child changes API code, so planning selects central `stg/142-team-invite` from `main` to `main` plus paired child `feat/stg-142-team-invite` from `dev` to `dev`, SDD artifacts, and `V3`. If no central versioned artifact is needed, the central branch has exactly one empty coordination commit. At work start both branches are created and both PRs open as drafts: the child PR cites `Arzov/arz-org#142` without closing and never carries `work:final`; the central coordinator PR alone carries `work:final` plus the approved closing reference. After all participating child PRs merge to their planned targets, the central PR is marked ready, links their PR/SHA receipts, and its human-approved merge to central `main` is the closure gate. After the verified closure receipt, the merged child and central branches are deleted.
 
 **Growth:** A planning initiative has direct children for brief/metrics, audience evidence, and calendar/drafts/UTMs. One table in the central Issue contains all calendar post rows, so each child records `no branch`; by default individual posts are rows, not Issues. A production sprint where the owner must know what has to be finished on each date may instead use the §8 per-piece exception, making each dated piece a direct child of the initiative with its own `Target Date`. If the calendar instead requires a durable, reusable, reviewable, or machine-validated Markdown or CSV file in an approved project repository, planning records the versioned artifact and canonical branch route. After explicit human acceptance, the planning children may close as non-code. No publication child means nothing was authorized or published.

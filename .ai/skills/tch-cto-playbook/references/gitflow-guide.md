@@ -52,7 +52,7 @@ Paired branches link the same child and do not authorize a submodule-pointer cha
 
 Every temporary branch derives its ID from an executable child Issue in `Arzov/arz-org` under `.ai/skills/core/references/work-tracking.md`. A future validator must confirm the matching `scope:org|arz|stg` label, one-level hierarchy, exact child reference, approved versioned-artifact branch decision, and the selected central-only or paired route.
 
-Every executing-repository child PR contains a non-closing `Arzov/arz-org#{number}` reference and never carries `work:final`. For cross-repository code work, open the central coordinator PR only after every recorded participating child PR has merged to its planned target. The central PR body links child PR/SHA receipts but does not duplicate canonical Issue lifecycle or evidence; the central PR alone carries `work:final` and the approved closing reference. Human approval and merge of that central PR to `Arzov/arz-org` `main` are the code closure gate. Normal child feature/fix/chore PRs target `dev`; release/hotfix PRs target `main`; required post-release/hotfix reconciliation to `dev` is a participating PR unless a human-recorded exception applies. Retain the central branch through the verified closure receipt; never delete it automatically. A central PR is not required for central-only non-code or planning work unless it has a versioned central artifact, and empty commits are not normal outside the narrow coordination exception. These rules do not deploy, release, or promote code. GitFlow automation validates policy but never approves, merges, accepts, or closes independently.
+Every executing-repository child PR contains a non-closing `Arzov/arz-org#{number}` reference and never carries `work:final`. When work on an Issue starts, create every planned branch (central and child) and open a **draft PR** for each toward its planned target — child PRs with the non-closing reference, the central coordinator PR with `work:final` and the approved closing reference (its empty coordination commit makes the draft PR possible when there is no central versioned artifact). The central PR body links child PR/SHA receipts but does not duplicate canonical Issue lifecycle or evidence. Merge order is unchanged: child PRs are marked ready and merge first; the central PR is marked ready only after every recorded participating child PR has merged to its planned target, and human approval plus merge of that central PR to `Arzov/arz-org` `main` are the code closure gate. Normal child feature/fix/chore PRs target `dev`; release/hotfix PRs target `main`; required post-release/hotfix reconciliation to `dev` is a participating PR unless a human-recorded exception applies. Retain the central branch through the verified closure receipt; after that receipt is recorded, delete it under Cleanup below. A central PR is not required for central-only non-code or planning work unless it has a versioned central artifact, and empty commits are not normal outside the narrow coordination exception. These rules do not deploy, release, or promote code. GitFlow automation validates policy but never approves, merges, accepts, or closes independently.
 
 Versioned Growth plans, when a child/project repository is justified, normally use paired central `{scope-code}/{central-issue-number}-{shortname}` from `main` to `main` and child `chore/{scope-code}-{central-issue-number}-{shortname}` from `dev` to `dev`. Their PRs are evidence and do not close non-code Issues. Reopened work returns to planning and reassesses whether a branch is still needed and which current base applies; reopening never creates or reuses a branch automatically.
 
@@ -81,16 +81,13 @@ Concurrent runs use a repository-plus-source-SHA concurrency key. Create-ref or 
 
 ## Cleanup
 
-Child/project-repository cleanup is permitted only for a closed, merged PR from the same repository when all checks succeed:
+When an Issue's work finishes, merged branches are deleted — this is part of closing the work, not an optional extra:
 
-- the source is neither `main` nor `dev`;
-- the prefix and complete branch match this contract;
-- the source/target pair is approved;
-- GitHub reports the branch as unprotected;
-- the current ref still equals the merged PR head SHA; and
-- the central child still satisfies its contract.
+- **Child/project branches:** delete each temporary branch whose PR merged to its planned target (`gh pr merge --delete-branch`, or `gh api -X DELETE .../git/refs/heads/{branch}` after the fact).
+- **Central branch:** delete it only after the verified closure receipt is recorded in the Issue; history survives in the merged PRs.
+- Never delete permanent branches (`main`, `dev`), unmerged branches, or branches from another repository/fork. Missing refs are idempotent no-ops.
 
-Missing refs are idempotent no-ops. Forks, permanent branches, unknown prefixes, malformed names, invalid pairs, unmerged PRs, protected refs, changed refs, and API uncertainty are refusals. Cleanup never broad-matches arbitrary merged branches.
+**Protected branches.** If GitHub refuses a merge or deletion because the ref is protected, do not bypass silently: ask the user first whether to attempt `gh pr merge --admin` (or the equivalent admin bypass). If the user agrees but GitHub denies the operation because their account lacks the permission, report the denial and tell the user to ask their GitHub org admin to approve the PR or lift the protection — do not retry or work around it.
 
 ## Canonical Environments and Tag Mapping
 

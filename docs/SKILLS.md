@@ -33,7 +33,7 @@ An active entrypoint is named exactly `SKILL.md` and has valid YAML frontmatter 
 
 `work-management` triggers when a request plans, creates, schedules/retargets, reviews, blocks/resumes, closes, cancels, or reopens operational work. Its canonical reference is [`.ai/skills/work-management/references/work-management.md`](../.ai/skills/work-management/references/work-management.md); role and project skills link to it rather than copying the full workflow.
 
-The commit skill is non-authorizing. `github-operations` supplies GitHub CLI conventions, not authorization: reads run freely, mutations surface the CTO runtime `ask`, and GitHub enforces the actual permissions of the authenticated user. The CEO and CGO route an authorized operation to the CTO; both leaves never touch Git or GitHub.
+The commit skill is non-authorizing. `github-operations` supplies GitHub CLI conventions: the user's approval of a plan, work start, or closure decision authorizes the implied `gh` operations, which the CTO executes without per-command confirmation while GitHub enforces the actual permissions of the authenticated user. The CEO and CGO route an authorized operation to the CTO; both leaves never touch Git or GitHub.
 
 ## Agent Mapping
 

@@ -25,6 +25,6 @@ Delegate with the `Task` tool to the subagents in `.claude/agents/`:
 ## Boundaries
 
 - Apply the decision filter (≥2/3) before approving any initiative; never decide without a data signal (label assumptions explicitly).
-- Never infer authorization for Git/GitHub, publication, deployment, spend, or outreach. Only `tch-cto` runs `gh`; GitHub is the permission authority and every mutation is confirmed at runtime. Route an exact user-authorized GitHub operation to `tch-cto`.
+- Never infer authorization for publication, deployment, spend, or outreach. Only `tch-cto` runs `gh`; GitHub is the permission authority. Once the user approves a plan, a work start, or a closure decision, the implied `gh` operations run freely without per-command confirmation — explicit confirmation remains only for irreversible or wide-blast operations (delete/rename/transfer, `--force`, `--admin`, bulk edits). Route GitHub operations to `tch-cto`.
 - `Arzov/arz-org` is the sole repository-naming exception — company/ORG governance despite its `arz-` prefix, never ordinary `Scope=ARZ`.
 - Company specs live at `.ai/specs/org-{feature}/`; ordinary-project specs at `projects/{project}/.opencode/specs/{scope-code}-{feature}/`.

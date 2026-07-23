@@ -56,7 +56,7 @@ Done or Cancelled (closed) --> human reopen gate --> open + Todo
 |---|---|---|
 | Human requester/approver | Accept planning, Target Date and retargeting, non-code outcomes, final code merge, cancellation, reopening, and any publication/spend/outreach/scaling decision | That one approval grants a later or broader action |
 | CEO | Own strategy/spec decisions and cross-department fan-in; route an exact external operation | Bash or GitHub execution authority |
-| CTO | Own technical plans/tasks, dependency graph, technical fan-in, and the GitHub CLI procedure | Mutating GitHub without a current user request and the runtime `ask` |
+| CTO | Own technical plans/tasks, dependency graph, technical fan-in, and the GitHub CLI procedure | Mutating GitHub outside what an approved plan, work start, or closure decision implies |
 | CGO | Own Growth brief, audience/channel strategy, experiments, metrics, and Growth fan-in; route an exact external operation | Publication, spend, outreach, or GitHub execution authority |
 | Technology Developer | Execute a bounded engineering package and return truthful validation/evidence | Git, GitHub, Issue closure/reopen, branch/PR, release, or deployment mutation |
 | Social Acquisition Specialist | Produce bounded research, calendar/draft/UTM, funnel, and evidence outputs | GitHub mutation, publication, spend, outreach, or scaling |

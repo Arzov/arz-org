@@ -1,19 +1,6 @@
 {
   "permissions": {
     "allow": [
-      "Bash(gh --version)",
-      "Bash(gh auth status:*)",
-      "Bash(gh repo list:*)",
-      "Bash(gh repo view:*)",
-      "Bash(gh label list:*)",
-      "Bash(gh issue list:*)",
-      "Bash(gh issue view:*)",
-      "Bash(gh project list:*)",
-      "Bash(gh project view:*)",
-      "Bash(gh project field-list:*)",
-      "Bash(gh project item-list:*)"
-    ],
-    "ask": [
       "Bash(gh:*)"
     ],
     "deny": [

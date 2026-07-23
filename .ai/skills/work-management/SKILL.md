@@ -8,7 +8,7 @@ Use `.ai/skills/work-management/references/work-management.md` as the single can
 
 This skill applies to work intake, planning, scheduling and `Target Date`, lifecycle review, evidence, closure, cancellation, and reopening. It also applies when deciding whether work needs an initiative, executable child Issue, repository, branch, SDD artifacts, or Growth execution gate.
 
-Do not use this skill as authorization to create or mutate Issues, Projects, branches, PRs, publications, deployments, spend, outreach, or any other external state. Follow the current role boundary and route any separately authorized GitHub operation through the narrow `github-operations` procedure.
+This skill is policy and routing, not authorization by itself: the user's approval of a plan, work start, or closure decision is what authorizes the implied GitHub operations, which the CTO executes following `github-operations`. Publication, deployment, spend, and outreach remain separately authorized.
 
 Adjacent procedures remain authoritative for their own concerns:
 

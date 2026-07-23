@@ -12,8 +12,8 @@ The external tool is the authority on permissions, not the agent. `gh` authentic
 The agent layer only adds what GitHub does not:
 
 1. **Secret hygiene** — never print, request, retrieve, store, or pass a token. Report only whether authentication succeeded. `gh auth status --hostname github.com` is the check; never run auth login/logout/refresh (if a missing scope like `project` blocks you, tell the human to run `gh auth refresh -s project` themselves).
-2. **Visibility before mutating** — read-only `gh` runs freely; before a mutation, show a concrete preview (target + command) so the human sees it, and the runtime `ask` confirms it. After it runs, verify with a read-only receipt instead of trusting the exit code.
-3. **Batch the ask for repetitive mutations** — when the same mutation repeats across multiple targets (e.g., moving several Issues to the same `state:*`, adding a label to a list of Issues), preview the full target list and the single command/loop once, and run it as one shell invocation (a `for`/`xargs` loop, or a `gh` command that accepts multiple targets) so the runtime asks for permission once for the whole batch. Never issue N separate single-target `gh` calls for what is one logical batch operation — that forces the human to approve the same action N times. This is about consolidating the ask, not skipping it: a batch that mixes different operations, or that includes a target the human hasn't clearly authorized, still needs its own explicit confirmation.
+2. **Approval lives in the plan, not in the command** — the human approves the plan, the decision to work on an Issue, or the closure decision *once*, up front. From then on, execute every `gh` operation that plan implies — reads and mutations alike — freely and without a per-command confirmation ceremony. Do not re-ask before each command; that makes the workflow slow and tedious. After a mutation, verify with a read-only receipt instead of trusting the exit code, and report what was done. Only an operation the approved plan does *not* imply needs its own confirmation.
+3. **Batch repetitive mutations** — when the same mutation repeats across multiple targets (e.g., moving several Issues to the same `state:*`, adding a label to a list of Issues), run it as one shell invocation (a `for`/`xargs` loop, or a `gh` command that accepts multiple targets) and report the batch result once. Never issue N separate single-target `gh` calls for what is one logical batch operation.
 
 Roles: only `tch-cto` executes `gh`. `org-ceo` and `grw-cgo` route an authorized operation to the CTO. `tch-developer` and `grw-social-acquisition` never touch Git or GitHub — that leaf boundary stands regardless of `gh`'s own permissions.
 
@@ -21,7 +21,20 @@ If `gh` is missing (`gh --version`), authentication fails, or the target genuine
 
 ## Destructive operations
 
-GitHub will allow a destructive command if the user has the right — so for irreversible or wide-blast operations (deleting/renaming/transferring a repo, `--force`, bulk edits, closing many Issues, editing rulesets/secrets), confirm intent explicitly first. This is judgment, not a hard denial: the point is to avoid a fat-fingered irreversible action, not to relitigate GitHub's permission model.
+GitHub will allow a destructive command if the user has the right — so for irreversible or wide-blast operations (deleting/renaming/transferring a repo, `--force`, `--admin` bypass of a protected branch, bulk edits, closing many Issues, editing rulesets/secrets), confirm intent explicitly first. This is judgment, not a hard denial: the point is to avoid a fat-fingered irreversible action, not to relitigate GitHub's permission model. Deleting an already-merged temporary branch is routine cleanup, not a destructive operation.
+
+## Branches and PRs — work start and closure
+
+When the human decides to work on an Issue, create the planned branches (central + child repositories, per the gitflow guide) and open a **draft PR** per branch immediately; when the work finishes and is accepted, merge and clean up:
+
+```sh
+gh pr create --repo Arzov/<repo> --base <target> --head <branch> --draft --title <title> --body-file <path>
+gh pr ready '<n>' --repo Arzov/<repo>                       # evidence complete → ready for review
+gh pr merge '<n>' --repo Arzov/<repo> --squash --delete-branch
+gh api -X DELETE repos/Arzov/<repo>/git/refs/heads/<branch>  # cleanup of an already-merged branch
+```
+
+If the target branch is protected and blocks the merge, ask the user first whether to attempt `gh pr merge --admin '<n>'`. If GitHub then denies it because the user's account lacks the permission, report the denial and tell the user to ask their GitHub org admin to approve the PR or lift the protection — do not retry or work around it. Never delete `main`/`dev` or unmerged branches.
 
 ## Labels
 
@@ -36,7 +49,7 @@ Check for an existing label first: an exact tuple is a no-op; a name that exists
 
 ## Central Issues
 
-Operational work is tracked as Issues in `Arzov/arz-org` (the sole naming exception — company/ORG governance, never `Scope=ARZ`). Each Issue carries exactly one `type:*`, one `state:*`, one `scope:org|arz|stg`, and one `work:parent|child` label; `priority:*` is optional and singular. Follow the lifecycle in `.ai/skills/work-management/references/work-management.md`. For every new central operational Issue, create the canonical Issue first and then add that Issue to the sole private `Arzov Work` Project; Project indexing is required but remains non-canonical and never changes lifecycle.
+Operational work is tracked as Issues in `Arzov/arz-org` (the sole naming exception — company/ORG governance, never `Scope=ARZ`). Each Issue carries exactly one `type:*`, one `state:*`, one `scope:org|arz|stg`, one `work:parent|child`, and one `priority:p0|p1|p2|p3` label — planners always propose the priority and a Target Date; the human confirms or adjusts them. Follow the lifecycle in `.ai/skills/work-management/references/work-management.md`. For every new central operational Issue, create the canonical Issue first and then add that Issue to the sole private `Arzov Work` Project; Project indexing is required but remains non-canonical and never changes lifecycle.
 
 Common shapes:
 
