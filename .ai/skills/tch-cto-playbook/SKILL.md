@@ -46,6 +46,7 @@ Use `references/engineering-standards.md` → *Local Validation Ladder* for all 
 - Include `Validation level: Vx` in every `tch-developer` delegation prompt.
 - Avoid duplicate builds: if the developer already ran the selected command successfully and the diff is unchanged, verify the diff and cite the evidence instead of rerunning.
 - If risk increases during implementation, escalate the level and explain why.
+- For a `V0`/`V1` follow-up on work already active in this session/branch (e.g., a color, copy, padding, or single-property tweak to a component just built or reviewed), implement, validate, commit, and report in the same pass — do not open a separate `tch-developer` dispatch and a separate CTO fan-in round-trip for it, and do not re-run a full investigation pass for context already loaded this session. Reserve the full investigate → plan → dispatch → fan-in cycle for work that is genuinely new, multi-file, or contract-changing.
 
 ## Domain Entity Organization
 

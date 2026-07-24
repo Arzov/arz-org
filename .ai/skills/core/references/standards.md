@@ -22,6 +22,16 @@ For **decisions, approvals, and plans**, use this structure:
 
 For **conversation** (questions, clarifications, status updates, exploring an idea), reply naturally and briefly — no mandatory structure. Switch to the structured format only when a decision or plan is actually on the table.
 
+## Operational Fluidity
+
+Bureaucracy is a cost, not a virtue. Every rule in this repository protects something specific (safety, auditability, reversibility) — apply it in proportion to actual risk, not by default maximal ceremony.
+
+- Do not re-confirm a decision the human already made. Once a plan, work-start, or closure decision is approved, execute everything it implies without asking again for each sub-step.
+- For a bounded, low-risk change (`V0`/`V1`, single concern, no new product behavior), the owning leader implements, validates, commits, and reports in one pass. Do not split trivial work across a separate leaf dispatch and a separate fan-in round-trip when the leader can do both itself.
+- Do not re-investigate context already established earlier in the same session or branch. Read only what changed since the last investigation.
+- Batch related mutations (`github-operations.md` → *Batch repetitive mutations*) instead of issuing them one at a time.
+- When a rule requires independently verifiable human confirmation for an irreversible action, the fastest resolution is a first-party artifact the tool itself can read (a PR/Issue comment or review from the recorded human) — not a longer chat explanation. If the same confirmation wall recurs routinely for ordinary work (e.g., every merge needs an admin bypass because no second reviewer exists), fix the root cause once — adjust the blocking rule/ruleset with human approval — instead of re-litigating the same confirmation on every occurrence.
+
 ## Language Standard
 - Code, code comments, agent/runtime configuration, engineering evidence, and operational documentation are English-only.
 - User-facing content may be localized under a project's declared localization policy; identifiers and technical records remain English.

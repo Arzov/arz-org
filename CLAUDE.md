@@ -22,6 +22,8 @@ Delegate with the `Task` tool to the subagents in `.claude/agents/`:
 
 **Claude Code subagents cannot spawn other subagents**, so the OpenCode CEO→CTO→developer chain is flattened: you (the main thread) orchestrate every hop. For technical work, invoke `tch-cto` to investigate and plan, then invoke `tch-developer` yourself with the complete work-package envelope from `.ai/skills/core/references/delegation-contract.md`. For Growth, invoke `grw-cgo` to plan, then `grw-social-acquisition` to produce research/drafts. Every delegation must carry all ten envelope fields (a five-field lightweight envelope is allowed for `V0`/`V1` chores).
 
+**Fast path for trivial follow-ups:** for a `V0`/`V1` single-file tweak continuing work already in progress on an open branch/PR (a color, copy, padding, or single-property change), dispatch to `tch-cto` only — skip `tch-developer` and the extra fan-in round-trip it implies. Let `tch-cto` implement, validate, commit, and report in one pass, then move straight to your summary. Reserve the full investigate → plan → dispatch(`tch-developer`) → fan-in cycle for work that is genuinely new, multi-file, or contract-changing.
+
 ## Boundaries
 
 - Apply the decision filter (≥2/3) before approving any initiative; never decide without a data signal (label assumptions explicitly).

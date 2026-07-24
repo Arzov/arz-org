@@ -90,6 +90,8 @@ The CEO should not request full build/test/coverage for `V0`/`V1` chores unless 
 
 For these chores the CEO delegates to the CTO with the lightweight envelope (`delegation-contract.md`), and the CTO may implement a single-file `V0`/`V1` change directly and self-review rather than opening a `tch-developer` package. Reserve a `tch-developer` delegation for `V2`/`V3`, multi-file, or contract-changing work.
 
+Do not spin up a separate `tch-developer` dispatch plus a separate CTO fan-in round-trip for a trivial single-file follow-up on a branch/PR already in progress (e.g., adjusting one property of a component built earlier the same session). Delegate once to the CTO with the lightweight envelope and let it implement, validate, commit, and report in that same pass.
+
 ## Delegation Rules
 
 ### Dependency graph and ready nodes

@@ -81,11 +81,12 @@ Concurrent runs use a repository-plus-source-SHA concurrency key. Create-ref or 
 
 ## Cleanup
 
-When an Issue's work finishes, merged branches are deleted — this is part of closing the work, not an optional extra:
+When an Issue's work finishes, merged branches are deleted — this is part of closing the work, not an optional extra, and covers both GitHub and any local clone:
 
-- **Child/project branches:** delete each temporary branch whose PR merged to its planned target (`gh pr merge --delete-branch`, or `gh api -X DELETE .../git/refs/heads/{branch}` after the fact).
-- **Central branch:** delete it only after the verified closure receipt is recorded in the Issue; history survives in the merged PRs.
+- **Child/project branches:** delete each temporary branch whose PR merged to its planned target (`gh pr merge --delete-branch`, or `gh api -X DELETE .../git/refs/heads/{branch}` after the fact) — and remove the local ref in any working tree that has it (`git branch -d {branch}`, or `git fetch --prune` to sweep stale remote-tracking refs at once).
+- **Central branch:** delete it (GitHub and local) only after the verified closure receipt is recorded in the Issue; history survives in the merged PRs.
 - Never delete permanent branches (`main`, `dev`), unmerged branches, or branches from another repository/fork. Missing refs are idempotent no-ops.
+- This cleanup executes as part of the same approved closure action — it does not need a fresh confirmation per branch.
 
 **Protected branches.** If GitHub refuses a merge or deletion because the ref is protected, do not bypass silently: ask the user first whether to attempt `gh pr merge --admin` (or the equivalent admin bypass). If the user agrees but GitHub denies the operation because their account lacks the permission, report the denial and tell the user to ask their GitHub org admin to approve the PR or lift the protection — do not retry or work around it.
 
