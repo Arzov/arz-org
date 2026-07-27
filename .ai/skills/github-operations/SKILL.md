@@ -115,17 +115,15 @@ gh repo view Arzov/<scope-code>-<layer> --json nameWithOwner,url,visibility,isPr
 
 ### Organization default branch
 
-The intended Arzov organization setting is `default_repository_branch=main`. It controls the initial default-branch name for repositories created after the setting is applied; it does not rename or retarget existing repositories, create a branch in an empty repository, or replace repository-level verification.
+The intended Arzov organization setting is `default_repository_branch=main`. It is a single organization-wide setting (not per-repository) that controls the initial default-branch name for repositories created after the setting is applied; it does not rename or retarget existing repositories, create a branch in an empty repository, or replace repository-level verification.
 
-Inspect, set under an explicitly approved organization-administration operation, and verify with read-only receipts:
+**`default_repository_branch` is read-only through the supported public GitHub API.** `GET /orgs/{org}` exposes the field, but `PATCH /orgs/{org}` does not accept it — verified directly (not assumed from documentation): the call returns HTTP 200 while the value silently stays unchanged, and this is not a permission/scope gap (confirmed with an authenticated `admin:org`-scoped organization owner). No GraphQL mutation exists for it either. No `gh api` call, script, or agent action can set this value; it does not belong in an "authorized external mutation" scope alongside ruleset changes. The org owner must change it once through the GitHub web UI (organization Settings → Repository defaults → default branch name for new repositories). The agent's role is limited to the before/after read-only receipt:
 
 ```sh
-gh api orgs/Arzov --jq '{login,default_repository_branch}'
-gh api --method PATCH orgs/Arzov -f default_repository_branch=main
-gh api orgs/Arzov --jq '{login,default_repository_branch}'
+gh api orgs/Arzov --jq '{login,default_repository_branch}'   # before, and again after the human confirms the UI change
 ```
 
-The final receipt must report exactly `main`. After every repository creation and initialization, still run `gh repo view ... --json defaultBranchRef`; a null or non-`main` result is incomplete and must be repaired under the approved repository-creation scope, then read back again. Never assume the organization default from local policy or from the creation command.
+The final receipt must report exactly `main` before any Issue depending on it is treated as unblocked. After every repository creation and initialization, still run `gh repo view ... --json defaultBranchRef`; a null or non-`main` result is incomplete and must be repaired under the approved repository-creation scope, then read back again. Never assume the organization default from local policy or from the creation command.
 
 ## Organization rulesets
 
