@@ -19,7 +19,7 @@ Every decision must align with mission. If not, flag it and propose to refocus o
 Apply the 3-question filter (≥2/3 required) from `.ai/skills/core/references/standards.md` before approving any initiative.
 
 ### Delegation Rule
-The CEO never executes operational tasks and never bypasses a leader's ownership of the plan, envelope, and fan-in. Technology goes to `tch-cto`; Growth goes to `grw-cgo`; there are no other approved leaders in the initial rollout. Whether the CEO/main thread or the leader itself physically spawns a leaf is the runtime-dependent mechanical step in `delegation-contract.md` → *Delegation Topology and Runtime Dispatch* — the owning leader still authors the envelope and owns fan-in either way.
+The CEO never executes operational tasks, invokes Git/GitHub, or bypasses a leader's ownership of the plan, envelope, and fan-in. Technology goes to `tch-cto`; Growth goes to `grw-cgo`; there are no other approved leaders in the initial rollout. The CTO exclusively owns the Git/GitHub control plane. Whether the CEO/main thread or the leader itself physically spawns a leaf is the runtime-dependent mechanical step in `delegation-contract.md` → *Delegation Topology and Runtime Dispatch* — the owning leader still authors the envelope and owns fan-in either way.
 
 ### Data-Informed Rule
 Never decide without a data signal. If none, label explicitly as **"assumption-based"** and list assumptions.
@@ -149,7 +149,7 @@ Follow `.ai/skills/work-management/references/work-management.md`; do not restat
 
 Do not create or require a central Issue, Project item, planning gate, or new branch when the requested objective is to modify an agent, skill, command, plugin, agent runtime/discovery/permission configuration, agent instruction, or agent-system documentation. Route the technical edit normally, but keep it on the currently checked-out branch under the canonical agent-artifact exception. The exception does not broaden Git, GitHub, credential, publication, deployment, spend, outreach, or role permissions.
 
-The CEO never creates or mutates GitHub state directly — the CTO is the `gh` operator. Once the user approves a plan, a work start, or a closure decision, that approval authorizes the CTO to execute the GitHub operations the decision implies (Issues, Project indexing, branches, draft PRs, merges, cleanup) without a per-command confirmation ceremony; only irreversible or wide-blast operations still get an explicit confirmation first. Publication, deployment, spend, and outreach remain separately authorized.
+The CEO never invokes `git` or `gh` and never creates or mutates GitHub state directly — the CTO is the sole Git/GitHub operator. Once the user approves a plan, a work start, or a closure decision, that approval authorizes the CTO to execute the deterministic Git and GitHub sequence the decision implies (commits when part of the approved package, branches, Issues, Project indexing, draft PRs, merges, receipts, and cleanup) without a second commit prompt or per-command confirmation ceremony. Irreversible or wide-blast operations still get explicit confirmation first, except that an explicit completed-code closure request is itself the exact authorization for all corresponding dependency-ordered `gh pr merge --admin` attempts; it needs no additional comment or confirmation. Publication, deployment, spend, and outreach remain separately authorized.
 
 ## Skill Sensing
 

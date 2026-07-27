@@ -56,7 +56,7 @@ Done or Cancelled (closed) --> human reopen gate --> open + Todo
 |---|---|---|
 | Human requester/approver | Accept planning, Target Date and retargeting, non-code outcomes, final code merge, cancellation, reopening, and any publication/spend/outreach/scaling decision | That one approval grants a later or broader action |
 | CEO | Own strategy/spec decisions and cross-department fan-in; route an exact external operation | Bash or GitHub execution authority |
-| CTO | Own technical plans/tasks, dependency graph, technical fan-in, and the GitHub CLI procedure | Mutating GitHub outside what an approved plan, work start, or closure decision implies |
+| CTO | Own technical plans/tasks, dependency graph, fan-in, and every Git/GitHub control-plane operation | Mutating outside what an approved plan, work start, closure, or cancellation decision implies |
 | CGO | Own Growth brief, audience/channel strategy, experiments, metrics, and Growth fan-in; route an exact external operation | Publication, spend, outreach, or GitHub execution authority |
 | Technology Developer | Execute a bounded engineering package and return truthful validation/evidence | Git, GitHub, Issue closure/reopen, branch/PR, release, or deployment mutation |
 | Social Acquisition Specialist | Produce bounded research, calendar/draft/UTM, funnel, and evidence outputs | GitHub mutation, publication, spend, outreach, or scaling |
@@ -90,14 +90,20 @@ The initiative and every direct child have their own accountable owner, acceptan
 
 If no versioned repository artifact changes, do not create a branch. Planning approval never authorizes branch creation or any Git mutation.
 
+### Approved work start
+
+When the human starts versioned work, the CTO follows the canonical GitFlow runbook before implementation: verify auth/remote and exact local/remote/GitHub source/target SHAs; inspect existing refs and all PR states; create each planned central/child route from its verified SHA; add the exact empty kickoff only when head would otherwise equal PR base; push; open immediate draft PRs; link them; and read back receipts. The work-start decision authorizes the kickoff without a second commit prompt, but the commit contains no product change and must use `chore(gitflow): initialize <SCOPE-NUMBER> <route> coordination`.
+
+The CTO marks child PRs ready only after evidence/dependencies pass. A release/hotfix merge to `main` is followed by a CTO-created deterministic draft reconciliation PR from the resulting merged-`main` SHA to `dev`; it is readied/merged before central final unless a human exception is recorded. Dormant `.github` release-process automation owns no step and must not be activated until separately tracked correction.
+
 ## Target Date Audit Order
 
 Initial scheduling (unset to a date) and every retarget use the same strict order:
 
 1. A human explicitly approves the exact `YYYY-MM-DD` value and rationale.
 2. Prepare the Target Date decision comment from the template below. It states the previous value, approved value, rationale, dependency/scope impact, and approver.
-3. Under a separately authorized CTO operation, post that comment to the central Issue **before** editing the Project item. Verify the exact comment with the fixed Issue receipt and record its URL; if the comment or receipt fails, stop and do not change the date.
-4. Under a new exact authorization/preview/confirmation/runtime-`ask` cycle, edit only the `Target Date` DATE field for that Issue's confirmed Project item.
+3. Under the approved scheduling decision, the CTO posts that comment to the central Issue **before** editing the Project item. Verify the exact comment with the fixed Issue receipt and record its URL; if the comment or receipt fails, stop and do not change the date.
+4. Under that same approved decision, edit only the `Target Date` DATE field for that Issue's confirmed Project item; do not request a second authorization or per-command confirmation.
 5. Read the item back and verify the exact Issue URL, item ID, field ID, and `YYYY-MM-DD` value. Verify separately that the Issue retained its prior lifecycle/open state. Record a secret-free receipt.
 6. If the date edit or verification fails, leave the audit comment intact, record the failed/partial result, and obtain a new human decision before any repair. Never silently retry, clear, or substitute a date.
 
@@ -168,8 +174,8 @@ Comments are technical records and remain English-only. Posting any template is 
 | Outcome | Required evidence and human gate | Ordered terminal result |
 |---|---|---|
 | Non-code done | Human explicitly accepts the reviewed outcome | Record acceptance; set `state:done`; close as completed; verify closed + done. |
-| Code done | Human approves the final PR merge; the final PR carries `work:final` and the approved close reference to the same central child | Merge is the closure path; verify merged + Issue closed + done. If the approved close reference failed, use only an explicitly authorized repair close after merge verification. |
-| Cancelled | Human approves cancellation and records why work will not proceed | Record rationale; set `state:cancelled`; close as not planned; verify closed + cancelled. |
+| Code done | Human requests completed-code closure; the central final PR carries `work:final` and the approved close reference to the same child | Attempt ordinary child/reconciliation merges before corresponding authorized `--admin`, central last; verify Issue/Project terminal receipts; only then clean merged branches. If the close reference failed, use only an explicitly authorized repair after merge verification. |
+| Cancelled | Human records why work will not proceed plus every abandoned PR and each branch's preserve/delete disposition | Close PRs without merge; apply exact branch dispositions; set `state:cancelled`; close as not planned; sync/verify Project `Cancelled`. |
 | Reopened | Human explicitly approves reopen and the reviewed reassessment comment | Reopen with that comment; set `state:todo`; verify open + Todo; complete the full planning reassessment before Ready. |
 
 Evidence, validation, a passing check, planning acceptance, or an agent recommendation never closes or reopens an Issue. Intermediate PRs use a non-closing `Arzov/arz-org#<number>` reference. Only the human-approved final code PR may carry the approved closing reference.
@@ -181,8 +187,8 @@ Evidence, validation, a passing check, planning acceptance, or an agent recommen
 1. A human requests a Streeling authentication repair. The initiative captures the outcome; direct child `STG-143` owns the executable change.
 2. Planning records owner `TCH`, acceptance, dependency and validation evidence, an approved Target Date, and branch decision `fix/stg-143-refresh-token-race` because a versioned artifact changes.
 3. The Developer works only inside the delegated paths and returns tests, clean coverage when required, and no external mutation.
-4. The final PR references `Arzov/arz-org#143`, carries `work:final`, and contains the approved close reference. A human reviews and approves its merge.
-5. The human-approved merge is verified as merged and closing the child. The receipt must also verify `state:done`; a repair close is allowed only after merge verification and a separate exact human authorization.
+4. The child PR references `Arzov/arz-org#143` without closing. Its paired central PR alone carries `work:final` and the approved close reference. A human requests completed-code closure after review.
+5. The CTO attempts the ordinary child merge before any corresponding authorized `--admin`, verifies it, then readies/merges the central PR last. The receipt verifies the central merge, `state:done`, closed-as-completed, and Project `Done`; only then are merged temporary branches cleaned. A repair close is allowed only after merge verification and separate exact human authorization.
 
 ### Routine Growth plan — planning only
 
@@ -197,7 +203,7 @@ If the approved outcome includes execution beyond planning, add only the necessa
 
 ## Cancellation and Reopening
 
-Cancellation means the work will not proceed; it is not a substitute for “done.” Record the human-approved rationale, transition to `state:cancelled`, close as **not planned**, and verify label plus closed reason. Do not automatically clear or retarget the Target Date.
+Cancellation means the work will not proceed; it is not a substitute for “done.” The human record enumerates every abandoned open PR and gives each unmerged temporary branch a `preserve` or `delete` disposition. The CTO closes each PR without merge, verifies closed/unmerged state and branch SHAs, and applies only the exact recorded branch deletions; preserved branches remain. Then transition to `state:cancelled`, close as **not planned**, sync Project `Cancelled`, and verify receipts. Do not automatically clear or retarget the Target Date.
 
 Reopening is never automatic. After a human approves the reviewed reassessment comment, use that comment in the separately authorized reopen operation, then replace the terminal state with `state:todo` under another separately authorized operation. Verify that the Issue is open with exactly the Todo state. Before returning to Ready, complete the reassessment of outcome and acceptance criteria, owner, direct-child structure, dependencies/blockers, frozen contracts, validation/evidence, branch/no-branch decision, human gates, and Target Date. Any retarget then follows the Target Date audit order above.
 

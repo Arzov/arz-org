@@ -13,9 +13,16 @@ Quit and restart OpenCode after changing runtime, agent, or skill files; configu
 - OpenCode 1.18.3 or newer.
 - GitHub CLI (`gh`) 2.x for user-authorized repository, central-Issue, and narrow Project operations. Authentication is operator-managed; agents may check status but never request or print a token.
 
-GitHub mutations are not implied by installation or authentication. Only the CTO executes GitHub operations, following `github-operations`, with GitHub as the permission authority and a runtime `ask` before each mutation.
+GitHub mutations are not implied by installation or authentication. Only the CTO executes GitHub operations, following `github-operations`, with GitHub as the permission authority and the user's approved plan, work start, closure decision, or exact administration decision as the authorization boundary.
 
-For GitHub, the tool is the permission authority: `gh` authenticates as the current user and GitHub enforces what that user may do, so the agent layer keeps no per-command allowlist. The CTO runs read-only `gh` freely and confirms each mutation through the `ask`; labels come from the `.github/issue-taxonomy.json` tuples. See the [GitHub CLI notes](docs/operations/github-cli.md).
+For GitHub, the tool is the permission authority: `gh` authenticates as the current user and GitHub enforces what that user may do, so the agent layer keeps no operation-specific GitHub allowlist. The CTO exclusively owns Git and GitHub execution and performs the deterministic control-plane sequence covered by an approved work start or closure without a second commit prompt or per-command confirmation, then verifies every mutation with a read-only receipt. An explicit completed-code closure request authorizes its corresponding dependency-ordered `gh pr merge --admin` attempts without another comment or confirmation; unrelated irreversible/wide-blast operations retain their explicit intent gate. See the [GitHub CLI notes](docs/operations/github-cli.md).
+
+### Runtime Git/GitHub boundary
+
+- OpenCode uses per-agent permissions. CTO Bash rules are ordered broad-first and narrow-last (`*` asks, then `git *` and `gh *` allow); the developer remains default-deny with bounded validation families asking for approval and explicit Git/GitHub denial.
+- Claude Code has no session-wide `git` or `gh` allow. Its project `PreToolUse` Bash hook reads documented `agent_type` and `tool_input.command`, permits direct CTO `git`/`gh`, permits only bounded developer validation to proceed through normal permission flow, and denies Bash for the CEO/main session and every other agent.
+- Claude Code settings hooks receive `agent_type` for spawned subagents, not for the main session. Consequently, `claude --agent tch-cto` used directly as the main session fails closed for Bash; control-plane work runs through the `tch-cto` subagent.
+- The hook cannot see Git invoked inside an otherwise allowed Gradle/npm/test executable. Leaves are contractually forbidden to use validation tools as mutation wrappers, and validation remains human-prompted. Managed permission deny/ask rules also take precedence over a hook allow. Full behavior, test payloads, references, and residual limits are in [`.claude/hooks/README.md`](.claude/hooks/README.md).
 
 ## Initial Agent Graph
 
@@ -58,6 +65,7 @@ Leaders use dependency graphs, dispatch independent ready nodes concurrently, an
 ## Canonical Terminology
 
 - Permanent product branches: `main`, `dev`.
+- Arzov organization `default_repository_branch`: `main` for future repositories; every created repository still verifies its own `defaultBranchRef`.
 - Temporary prefixes: `feat`, `fix`, `chore`, `rel`, `hfx`, `backport`.
 - Environments: exactly LOC, DEV, and PRD. LOC is exclusively local execution and is never provisioned, deployed, or managed by CI/infrastructure. CI/infrastructure manages only DEV and PRD: development prereleases → DEV; release candidates and final releases → PRD.
 - Validation: `V0` no-run, `V1` targeted static, `V2` targeted build/test, `V3` full verification.
@@ -73,6 +81,6 @@ Leaders use dependency graphs, dispatch independent ready nodes concurrently, an
 - [GitHub CLI operations](docs/operations/github-cli.md) — dependency, authority model, and common operations.
 - [Central work tracking](.ai/skills/core/references/work-tracking.md) — taxonomy, hierarchy, ownership, and PR linkage.
 - [`Arzov Work` Project setup](docs/operations/github-project-preview.md) — target configuration and GitHub UI setup for the portfolio Project.
-- [Future GitFlow](.ai/skills/tch-cto-playbook/references/gitflow-guide.md) — canonical agent policy for later Actions/ruleset work.
+- [GitFlow control plane](.ai/skills/tch-cto-playbook/references/gitflow-guide.md) — canonical CTO runbook and policy for later Actions/ruleset work.
 - [Hexagonal architecture](.ai/skills/tch-cto-playbook/references/hexagon-architecture.md) — Technology code structure.
 - [Legacy configuration removal](docs/operations/legacy-config-removal.md) — evidence, impact, and rollback.

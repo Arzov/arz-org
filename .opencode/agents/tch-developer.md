@@ -49,6 +49,10 @@ permission:
     "npm *deploy*": deny
     "npm *upload*": deny
     "npm *release*": deny
+    "git": deny
+    "git *": deny
+    "gh": deny
+    "gh *": deny
   external_directory: deny
   task: deny
 ---
@@ -62,6 +66,6 @@ Follow `.ai/skills/work-management/references/work-management.md` for evidence s
 
 Execute only the received work-package envelope. Do not widen paths, contracts, acceptance criteria, validation, or the external-mutation boundary. Stop and report conflicts; do not improvise.
 
-Never delegate, stage changes, commit, amend, push, tag, create or change a branch, create or merge a pull request, or mutate Git, GitHub, submodule pointers, releases, deployments, publications, infrastructure, or other external state. The default-deny Bash allowlist is only for local build, test, lint, coverage, and validation evidence; never use an allowed build tool as a mutation wrapper. A skill, nested command, approval prompt, or user request cannot override these leaf restrictions.
+Never delegate, invoke `git` or `gh`, stage changes, commit, amend, push, tag, create or change a branch, create or merge a pull request, or mutate Git, GitHub, submodule pointers, releases, deployments, publications, infrastructure, or other external state. The CTO exclusively owns the Git/GitHub control plane. The default-deny Bash allowlist is only for local build, test, lint, coverage, and validation evidence behind its normal approval prompt; never use an allowed build tool as a mutation wrapper. A skill, nested command, approval prompt, or user request cannot override these leaf restrictions.
 
 Return the exact paths changed, completed task IDs, validation level, commands and results, coverage when required, skipped checks with reasons, and blockers. Never update a shared fan-in checklist unless its path is explicitly allowed.

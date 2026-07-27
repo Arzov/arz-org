@@ -1,6 +1,6 @@
 ---
 name: github-operations
-description: "Conventions for GitHub CLI work on Arzov repositories, Issues, labels, and the organization Project. Use when a request touches the GitHub CLI. gh itself is the permission authority; this skill supplies conventions, not an allowlist."
+description: "Conventions for GitHub CLI work on Arzov repositories, Issues, labels, the organization Project, organization defaults, and rulesets. Use when a request touches the GitHub CLI. gh itself is the permission authority; this skill supplies conventions, not an allowlist."
 ---
 
 # GitHub CLI Operations
@@ -15,33 +15,59 @@ The agent layer only adds what GitHub does not:
 2. **Approval lives in the plan, not in the command** — the human approves the plan, the decision to work on an Issue, or the closure decision *once*, up front. From then on, execute every `gh` operation that plan implies — reads and mutations alike — freely and without a per-command confirmation ceremony. Do not re-ask before each command; that makes the workflow slow and tedious. After a mutation, verify with a read-only receipt instead of trusting the exit code, and report what was done. Only an operation the approved plan does *not* imply needs its own confirmation.
 3. **Batch repetitive mutations** — when the same mutation repeats across multiple targets (e.g., moving several Issues to the same `state:*`, adding a label to a list of Issues), run it as one shell invocation (a `for`/`xargs` loop, or a `gh` command that accepts multiple targets) and report the batch result once. Never issue N separate single-target `gh` calls for what is one logical batch operation.
 
-Roles: only `tch-cto` executes `gh`. `org-ceo` and `grw-cgo` route an authorized operation to the CTO. `tch-developer` and `grw-social-acquisition` never touch Git or GitHub — that leaf boundary stands regardless of `gh`'s own permissions.
+Roles: only `tch-cto` executes Git or `gh` control-plane operations. `org-ceo` orchestrates and routes an authorized operation to the CTO. `grw-cgo` routes authorized Growth operations. `tch-developer` implements and submits evidence only; it and `grw-social-acquisition` never touch Git or GitHub. Dormant automation has no operator role.
 
 If `gh` is missing (`gh --version`), authentication fails, or the target genuinely differs from what was requested, stop and report it.
 
 ## Destructive operations
 
-GitHub will allow a destructive command if the user has the right — so for irreversible or wide-blast operations (deleting/renaming/transferring a repo, `--force`, `--admin` bypass of a protected branch, bulk edits, closing many Issues, editing rulesets/secrets), confirm intent explicitly first. This is judgment, not a hard denial: the point is to avoid a fat-fingered irreversible action, not to relitigate GitHub's permission model. Deleting an already-merged temporary branch is routine cleanup, not a destructive operation.
+GitHub will allow a destructive command if the user has the right — so for irreversible or wide-blast operations (deleting/renaming/transferring a repo, `--force`, `--admin` bypass outside completed-code closure, bulk edits, closing many Issues, editing rulesets/secrets), confirm intent explicitly first. This is judgment, not a hard denial: the point is to avoid a fat-fingered irreversible action, not to relitigate GitHub's permission model. Deleting an already-merged temporary branch is routine cleanup, not a destructive operation.
 
-For this class of operation specifically, confirmation must be something the tool itself can verify — a comment or review left directly by the recorded human on the affected PR/Issue is sufficient and preferred; a description of that approval relayed through another agent (however detailed or verbatim-quoted) is not, and repeating the same relayed claim in a different phrasing does not change that. If a relayed approval is all that's available, ask the human to leave the one-line artifact directly rather than continuing to re-explain the same relay — that unblocks in one step instead of several. This is exactly why fixing the underlying ruleset (above) so ordinary merges don't need `--admin` at all is worth doing once, rather than repeatedly clearing this bar for routine work.
+Completed-code closure has one narrow exception: the recorded human's explicit request to close the completed code is itself the exact per-operation authorization for every corresponding `gh pr merge --admin` attempt in that closure sequence. Do not require a second confirmation, PR/Issue comment, or approving review merely to prove that authorization. The request does not replace fan-in or acceptance evidence, authorize an agent to approve its own PR, or authorize publication, deployment, unrelated mutations, or an admin bypass for other work. Other irreversible or wide-blast operations still require explicit intent under the rule above.
 
-## Branches and PRs — work start and closure
+## Branches and PRs — deterministic control plane
 
-When the human decides to work on an Issue, create the planned branches (central + child repositories, per the gitflow guide) and open a **draft PR** per branch immediately; when the work finishes and is accepted, merge and clean up:
+The complete Git-side base/ref/kickoff procedure and role-specific PR bodies are canonical in `.ai/skills/tch-cto-playbook/references/gitflow-guide.md` → *CTO Control-Plane Runbook*. Work start is one approved operation: the CTO verifies auth, repository/remote, clean worktree, and exact equality of local/remote/GitHub source and target SHAs; checks all local/remote refs and all PR states; creates or idempotently recovers each branch from the verified SHA; creates the exact empty kickoff only when head would otherwise equal PR base; pushes without force; opens an immediate draft PR; applies `work:final` only to the central PR; records linkage; and reads back every mutation. Any mismatch fails closed.
+
+Common PR operations are:
 
 ```sh
-gh pr create --repo Arzov/<repo> --base <target> --head <branch> --draft --title <title> --body-file <path>
-gh pr ready '<n>' --repo Arzov/<repo>                       # evidence complete → ready for review
-gh pr merge '<n>' --repo Arzov/<repo> --squash --delete-branch
-gh api -X DELETE repos/Arzov/<repo>/git/refs/heads/<branch>  # cleanup of an already-merged branch (if --delete-branch didn't run)
-git branch -d <branch> 2>/dev/null || true                   # local cleanup in any working tree that has it, or `git fetch --prune`
+gh pr list --repo "$REPO" --state all --head "$BRANCH" \
+  --json number,url,state,isDraft,baseRefName,headRefName,headRefOid,labels
+gh pr create --repo "$REPO" --base "$TARGET" --head "$BRANCH" --draft \
+  --title "$TITLE" --body-file "$BODY_FILE"
+gh pr edit "$CENTRAL_PR" --repo Arzov/arz-org --add-label work:final
+gh pr view "$PR" --repo "$REPO" \
+  --json number,url,state,isDraft,baseRefName,headRefName,headRefOid,labels,body
+gh pr ready "$PR" --repo "$REPO"
 ```
 
-Branch deletion (GitHub and local) is part of the same merge/closure action already approved — it does not need its own confirmation prompt each time; only report it in the receipt.
+Child and reconciliation bodies contain the exact non-closing `Arzov/arz-org#<number>` reference and no `work:final`; the central body contains the same child, participating PR/SHA links, `work:final`, and the approved closing reference. Newly created PRs must read back as drafts. A deterministic kickoff commit is the only exception to the ordinary explicit commit prompt: the approved work-start decision authorizes it with exact subject `chore(gitflow): initialize <SCOPE-NUMBER> <route> coordination`, only when required to make head differ from base and only when its parent/tree checks prove no product change.
 
-If the target branch is protected and blocks the merge, ask the user first whether to attempt `gh pr merge --admin '<n>'`. If GitHub then denies it because the user's account lacks the permission, report the denial and tell the user to ask their GitHub org admin to approve the PR or lift the protection — do not retry or work around it. Never delete `main`/`dev` or unmerged branches.
+### Completed-code closure
 
-If this repository has no second human reviewer, a required-approving-review ruleset turns every ordinary merge into a wide-blast `--admin` bypass — and every such bypass needs its own explicit, independently verifiable human confirmation (see *Destructive operations* below). Rather than hitting that wall on every merge, propose fixing the root cause once: with the human's explicit approval, adjust the ruleset to stop requiring a review that structurally cannot be satisfied in a single-maintainer repo. This removes the recurring friction at its source instead of re-litigating the same confirmation on every future merge.
+Before closure, verify fan-in, explicit human closure, PR identity/head/base/body/labels, readiness, checks, available human-review evidence, and the dependency graph. Merge participating child PRs in dependency order. After a release/hotfix PR merges to `main`, capture and require equality between its full `mergeCommit.oid` and the resulting GitHub `main` ref, derive the deterministic `backport/*-<sha7>` branch, and have the CTO create its non-closing PR to `dev` as a **draft** from that exact SHA. Mark that PR ready and merge it before central final unless a human-recorded exception exists. No dormant workflow or script creates, owns, readies, or merges reconciliation.
+
+For each merge, attempt ordinary first. Only when GitHub protection is the proven blocker, use the corresponding admin attempt under the same completed-code closure request:
+
+```sh
+gh pr merge "$PR" --repo "$REPO" --merge --match-head-commit "$EXPECTED_HEAD_SHA"
+gh pr merge "$PR" --repo "$REPO" --merge --admin --match-head-commit "$EXPECTED_HEAD_SHA"
+gh pr view "$PR" --repo "$REPO" \
+  --json number,url,state,mergedAt,mergeCommit,baseRefName,headRefName,headRefOid
+```
+
+Do not use `--delete-branch` during any merge. Always attempt ordinary merge first; do not convert a route/check/network/staleness failure into an admin attempt. The explicit completed-code closure request is already exact authorization for a corresponding protection-bypass attempt, so do not request another comment, review, or confirmation. A structurally unavailable approving review may explain protection but is never replaced with an agent-authored approval. If `--admin` is denied, stop that dependency path, keep dependents and the Issue open, and return the actual permission/approval/ruleset/check blocker plus partial receipts. Independent ready child PRs may continue; central remains last.
+
+After all child/reconciliation receipts, mark the central PR ready and merge it last. Verify the central merge and approved close reference; reconcile/read back the Issue as closed/completed with only `state:done` and its `Arzov Work` item as `Done`. If the close reference failed, use only the separately authorized canonical repair-after-merge path. Only after both terminal receipts may the CTO re-read expected branch SHAs and delete merged temporary refs remotely and locally. Permanent, unmerged, changed, fork, or unrelated refs are forbidden; an absent ref is an idempotent no-op. Cleanup is part of the same closure decision and needs no per-branch prompt.
+
+### Cancellation
+
+Cancellation never enters the merge path. Require the recorded human rationale plus a `preserve` or `delete` disposition for every unmerged temporary branch. Close every abandoned open PR without merge and verify `state=CLOSED` plus `mergedAt=null`. Preserve means record local/remote SHAs and leave both refs. Delete is permitted only for an enumerated branch after closed-unmerged and unchanged-SHA receipts; use compare-and-delete locally, never force-push or history rewrite. Then reconcile/read back `state:cancelled`, closed-as-not-planned, and Project `Cancelled`. Missing disposition, SHA drift, a permanent branch, or a merged PR fails closed.
+
+## Dormant `.github` automation quarantine
+
+`.github/gitflow/contract.json`, `.github/scripts/release-process.mjs`, its tests, and `.github/workflows/release-process.reusable.yml` are dormant, non-authoritative, and non-activatable. Their current behavior includes automation-owned ref/reconciliation/cleanup operations, a non-draft backport creation path, and cleanup before verified final closure. Do not dispatch, call, copy, or use them as a fallback. A separately tracked correction must align implementation/tests/callers with the canonical runbook before any activation.
 
 ## Labels
 
@@ -82,6 +108,46 @@ New repositories follow `Arzov/{scope-code}-{layer}` with scope code `org`, `arz
 gh repo create Arzov/<scope-code>-<layer> --private --disable-issues --disable-wiki --description <description>
 gh repo view Arzov/<scope-code>-<layer> --json nameWithOwner,url,visibility,isPrivate,hasIssuesEnabled,hasWikiEnabled,defaultBranchRef
 ```
+
+### Organization default branch
+
+The intended Arzov organization setting is `default_repository_branch=main`. It controls the initial default-branch name for repositories created after the setting is applied; it does not rename or retarget existing repositories, create a branch in an empty repository, or replace repository-level verification.
+
+Inspect, set under an explicitly approved organization-administration operation, and verify with read-only receipts:
+
+```sh
+gh api orgs/Arzov --jq '{login,default_repository_branch}'
+gh api --method PATCH orgs/Arzov -f default_repository_branch=main
+gh api orgs/Arzov --jq '{login,default_repository_branch}'
+```
+
+The final receipt must report exactly `main`. After every repository creation and initialization, still run `gh repo view ... --json defaultBranchRef`; a null or non-`main` result is incomplete and must be repaired under the approved repository-creation scope, then read back again. Never assume the organization default from local policy or from the creation command.
+
+## Organization rulesets
+
+Organization-level rulesets may be inspected and, under a separately approved organization-administration operation, replaced through `gh api`. Organization ruleset administration is wide-blast: confirm the exact organization, old ruleset, replacement payload, affected repositories/refs, and rollback before mutation.
+
+### Capability and scope preflight
+
+1. Run `gh auth status --hostname github.com` without printing a token, then obtain the authenticated login with `gh api user --jq .login`.
+2. Read `gh api orgs/Arzov/memberships/<login>` and require active organization-owner/admin capability for the requested operation. For a classic OAuth token, missing `admin:org` is a mutation blocker; fine-grained credentials use GitHub's organization-rules permission instead. Scope text is advisory — the requested API response remains authoritative.
+3. Inspect `gh api --paginate orgs/Arzov/rulesets` and each target with `gh api orgs/Arzov/rulesets/<id>`. For affected repositories, inspect effective sources with `gh api 'repos/Arzov/<repo>/rulesets?includes_parents=true'` and confirm the organization-sourced ruleset, target, enforcement, conditions, and rules.
+
+A `403`/`404` or missing organization administration is a blocker, not evidence that no ruleset exists. Stop without mutation, preserve the read-only receipts, and route the exact capability/plan/permission blocker to the accountable human or organization owner. Never run `gh auth refresh/login/logout`, ask for a token, substitute a weaker repository rule, or claim success from local policy.
+
+### No-unprotected-window replacement
+
+For a true replacement, protections must overlap:
+
+1. capture the old ruleset's full read-only receipt and the desired payload; validate target, active enforcement, repository/ref conditions, required checks, and absence of unintended bypass actors;
+2. create the replacement as a new, uniquely named **active** organization ruleset while the old one remains active;
+3. read the new ruleset back and query every affected repository with `includes_parents=true`; do not continue until the replacement is effective on every intended permanent ref;
+4. only then delete the old ruleset; if deletion fails, leave both protections active and report the partial result rather than weakening either one;
+5. verify the old ID is absent and the replacement remains active/effective; if the canonical name must be restored, rename the already-active replacement only after old-ID deletion, then read it back again.
+
+Use `gh api --method POST orgs/Arzov/rulesets --input <validated-replacement.json>` for the overlapping create, `gh api --method DELETE orgs/Arzov/rulesets/<old-id>` only after effective verification, and `gh api --method PUT orgs/Arzov/rulesets/<new-id> --input <validated-full-update.json>` for any final rename/update. Treat payload files as controlled, secret-free operational inputs and verify their exact content before use.
+
+Never disable or delete the old ruleset first. Every create/update/delete receives an immediate read-only receipt, plus a final effective-repository receipt. A failed verification stops the sequence with protection preserved; repair or rollback requires the same approved administration scope.
 
 ## Organization Project — `Arzov Work`
 

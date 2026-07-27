@@ -12,8 +12,9 @@ A commit and its validation text are evidence under `.ai/skills/work-management/
 
 - A request for a **commit message**, message review, or message suggestion authorizes drafting only. Do not stage or commit.
 - Only the user's explicit request to **commit the current bounded changes** authorizes one new commit attempt after the checks below.
+- **Deterministic work-start exception:** an approved decision to start a planned versioned route authorizes the CTO, and only the CTO, to create the one empty kickoff commit required by the canonical GitFlow runbook when the branch head would otherwise equal its PR base. It needs no second commit prompt. Its exact subject is `chore(gitflow): initialize <SCOPE-NUMBER> <route> coordination`; it has the verified start SHA as sole parent, the same tree as that parent, and an empty body. It contains no product change. Any other commit still requires the ordinary explicit commit request.
 - Explicit commit authorization does not authorize amend, push, tag, branch creation/switch/deletion, PR creation/merge, release, deploy, publication, hook bypass, unrelated staging, destructive cleanup, or submodule-pointer changes.
-- Leaf agents remain unable to stage or commit, including after an explicit user commit request. If current permissions deny execution, return the proposed message and state the boundary.
+- Leaf agents remain unable to stage or commit, including after an explicit user commit request or approved work start. If current permissions deny execution, return the proposed message and state the boundary.
 - Never infer authorization from completion, a branch name, an Issue, a previous commit request, or “finish the task.”
 - Never infer work acceptance or closure from commit authorization or a successful commit.
 

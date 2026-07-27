@@ -1,6 +1,6 @@
 # Rulesets — Future Defense-in-Depth Contract
 
-This is policy for a later authorized GitHub administration slice. It does not inspect, create, modify, export, bypass, or claim the current state of any ruleset, workflow access setting, secret, label, Issue, branch, or repository permission.
+This is policy for a later authorized GitHub administration slice. It does not inspect, create, modify, export, bypass, or claim the current state of any ruleset, workflow access setting, secret, label, Issue, branch, or repository permission. The canonical executable conventions are in [`.ai/skills/github-operations/SKILL.md`](../../.ai/skills/github-operations/SKILL.md).
 
 ## Required Protection
 
@@ -22,4 +22,10 @@ If a future central reusable workflow is approved, private access is restricted 
 
 ## Administrator Runbook Boundary
 
-A separately authorized administrator must record the pre-change protection, validate workflow/check identities, apply only reviewed strengthening changes, verify no bypass actor was introduced, and record failures without weakening protection. Agent implementation and validation sessions do not perform these mutations.
+A separately authorized organization administrator must record the pre-change protection, validate workflow/check identities, apply only reviewed changes, verify no unintended bypass actor was introduced, and record failures without weakening protection. Agent implementation and validation sessions do not perform these mutations.
+
+Before mutation, use read-only `gh api` calls to identify the authenticated login, verify active organization-owner/admin capability, inspect every organization ruleset and target ruleset detail, and query effective repository rulesets with `includes_parents=true`. A missing classic-token `admin:org` scope, missing fine-grained organization-rules permission, inactive/non-owner membership, or `403`/`404` response blocks the operation. Agents do not refresh authentication, request tokens, downgrade to repository-only protection, or interpret an inaccessible endpoint as “no ruleset.”
+
+Replacement must preserve continuous protection: create a uniquely named active replacement while the old organization ruleset remains active; read it back; prove it is effective for every intended repository and permanent ref; only then delete the old ID. If deletion fails, leave both active and report the partial result. Verify old-ID absence and replacement effectiveness after deletion, and rename the already-active replacement afterward only if the canonical name is required. Never disable/delete first. Every mutation has an immediate read-only receipt and the sequence ends with effective-source receipts.
+
+The same administration boundary owns Arzov organization `default_repository_branch=main`. Read it before and after any approved patch. This setting selects the initial branch name for future repositories only; it does not change existing repositories or create a branch in an empty repository, so repository creation must still initialize and verify `defaultBranchRef=main`.

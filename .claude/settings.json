@@ -1,8 +1,6 @@
 {
   "permissions": {
-    "allow": [
-      "Bash(gh:*)"
-    ],
+    "allow": [],
     "deny": [
       "Read(.git/**)",
       "Read(projects/arzov/arz-credentials/**)",
@@ -43,6 +41,23 @@
       "Edit(**/*.mobileprovision)",
       "Edit(**/*.tfstate)",
       "Edit(**/*.tfstate.*)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/cto-gitflow-guard.py"
+            ],
+            "timeout": 5
+          }
+        ]
+      }
     ]
   }
 }
