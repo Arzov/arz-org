@@ -13,7 +13,8 @@ Legend: `[BE]` = repo `stg-api`, branch `feat/stg-16-private-match-results` (bas
 Depends on: none.
 
 ### T2 — CREATE `src/main/kotlin/com/arzov/streeling/core/match/matchResultEligibility.kt`
-`fun Match.isClosedForResultReporting(now: Instant = Instant.now()): Boolean = status == RequestStatus.ACCEPTED && schedule != null && now >= schedule!!.invoke().plus(1, ChronoUnit.HOURS)` (R4 closure rule — "Uber-style", `schedule + 1h`). Pure extension function, no side effects, reused by T8 (submission guard) and T10 (pending-prompts query).
+`fun Match.isClosedForResultReporting(now: Instant = Instant.now()): Boolean = status == RequestStatus.ACCEPTED && schedule != null && now >= schedule!!.invoke().plus(1, ChronoUnit.HOURS)` (R4 closure rule — "Uber-style", `schedule + 1h`). Pure extension function, no side effects, reused by T8 (submission guard) and T10 (pending-prompt query).
+**Refined 2026-07-28 (direct CEO decision on the modal-trigger scope):** also add `fun Match.isWithinResultPromptWindow(now: Instant = Instant.now()): Boolean = isClosedForResultReporting(now) && now < schedule!!.invoke().plus(25, ChronoUnit.HOURS)` — closed (`+1h`) **and** still less than 24h past that closure (`schedule + 1h + 24h = schedule + 25h`). This second predicate gates only the modal's freshness window (T10); it never gates `ReportMatchResultService` (T8), which keeps using `isClosedForResultReporting` alone per R4's "no separate reporting deadline."
 Depends on: none.
 
 ### T3 — CREATE `src/main/kotlin/com/arzov/streeling/core/match/exception/MatchResultExceptions.kt`
@@ -25,7 +26,7 @@ The aggregate (see `plan.md` "Domain shape" for the exact fields): `MatchResult(
 Depends on: T1, T3.
 
 ### T5 — CREATE `src/main/kotlin/com/arzov/streeling/core/match/port/MatchResultRepository.kt`
-Interface: `suspend fun findByMatchId(matchId: Id): MatchResult?`, `suspend fun upsert(matchResult: MatchResult)` (atomic full-document replace keyed by `matchId`, single-document Mongo write — plan.md's concurrency guard), `suspend fun findEligibleForResultPrompt(teamIds: List<Id>, now: Instant): List<Match>` (R4 detection query), `suspend fun markPrompted(matchId: Id, teamId: Id, promptedAt: Instant)` (targeted single-field update on whichever side's `promptedAt`).
+Interface: `suspend fun findByMatchId(matchId: Id): MatchResult?`, `suspend fun upsert(matchResult: MatchResult)` (atomic full-document replace keyed by `matchId`, single-document Mongo write — plan.md's concurrency guard), `suspend fun findLastResultPromptCandidate(teamIds: List<Id>, now: Instant): Match?` (R4 detection query, **refined 2026-07-28**: returns the single most-recently-closed, still-within-24h, unreported/unprompted match for the caller's teams — `null` when none qualifies, including when the last match exists but aged past the 24h window; no list, no fallback to an older match), `suspend fun markPrompted(matchId: Id, teamId: Id, promptedAt: Instant)` (targeted single-field update on whichever side's `promptedAt`).
 Depends on: T4.
 
 ### T6 — CREATE `src/main/kotlin/com/arzov/streeling/infra/match/mongo/MatchResultDocument.kt`
@@ -33,7 +34,7 @@ Depends on: T4.
 Depends on: T4, T1.
 
 ### T7 — CREATE `src/main/kotlin/com/arzov/streeling/infra/match/mongo/MatchResultRepositoryMongo.kt`
-Implements T5's port. `findByMatchId`: `findOneById(matchId)` → `toDomain()` or `null`. `upsert`: `replaceOne(Filters.eq("_id", matchId), doc, ReplaceOptions().upsert(true))` — single atomic document write (plan.md's concurrency guard, no app-level lock). `findEligibleForResultPrompt(teamIds, now)`: aggregation pipeline on the `matches` collection — `$match` (`localId`/`visitId` `$in teamIds`, `status = "ACCEPTED"`, `schedule <= now.minus(1h)`) → `$lookup` into `match_results` on `localId: "matchId"` → project the minimal fields, then in application code (not a further pipeline stage, to keep the aggregation simple) filter out any match where the caller's side (local or visit, whichever of the match's two teams is in `teamIds`) already has a non-null `promptedAt` or a non-null report in the looked-up `MatchResultDocument` (Performance Patterns: `$match` → `$lookup` → project shape). `markPrompted(matchId, teamId, promptedAt)`: targeted `updateOne` on `_id = matchId`, `$set` on `localPromptedAt` or `visitPromptedAt` depending on which side `teamId` is (resolve via a lookup at the caller — `MarkResultPromptedService`, T11 — passes the resolved side, not raw `teamId`, to avoid this repository needing `Match` access; **decide the exact signature at implementation time to avoid a repository-to-repository dependency**, mirroring how `TeamRepositoryMongo`'s targeted updates never reach into another entity's collection).
+Implements T5's port. `findByMatchId`: `findOneById(matchId)` → `toDomain()` or `null`. `upsert`: `replaceOne(Filters.eq("_id", matchId), doc, ReplaceOptions().upsert(true))` — single atomic document write (plan.md's concurrency guard, no app-level lock). `findLastResultPromptCandidate(teamIds, now)` (**refined 2026-07-28** — was `findEligibleForResultPrompt(...): List<Match>`, now returns `Match?`): aggregation pipeline on the `matches` collection — `$match` (`localId`/`visitId` `$in teamIds`, `status = "ACCEPTED"`, `schedule + 1h <= now` **and** `schedule + 25h > now` — closed and still inside the 24h prompt window, T2's `isWithinResultPromptWindow`) → `$lookup` into `match_results` on `localId: "matchId"` → project the minimal fields, then in application code (not a further pipeline stage, to keep the aggregation simple) filter out the candidate when the caller's side (local or visit, whichever of the match's two teams is in `teamIds`) already has a non-null `promptedAt` or a non-null report in the looked-up `MatchResultDocument` → **`$sort` `schedule` descending, `$limit 1`**, return the single result or `null` (Performance Patterns: `$match` → `$lookup` → project shape, here capped to one document — no fallback to an older match once the most recent one is filtered out). `markPrompted(matchId, teamId, promptedAt)`: targeted `updateOne` on `_id = matchId`, `$set` on `localPromptedAt` or `visitPromptedAt` depending on which side `teamId` is (resolve via a lookup at the caller — `MarkResultPromptedService`, T11 — passes the resolved side, not raw `teamId`, to avoid this repository needing `Match` access; **decide the exact signature at implementation time to avoid a repository-to-repository dependency**, mirroring how `TeamRepositoryMongo`'s targeted updates never reach into another entity's collection).
 Depends on: T5, T6.
 
 ### T8 — CREATE `src/main/kotlin/com/arzov/streeling/app/match/ReportMatchResultService.kt`
@@ -45,7 +46,7 @@ Depends on: T4, T5, T2, T3.
 Depends on: T4, T5.
 
 ### T10 — CREATE `src/main/kotlin/com/arzov/streeling/app/match/GetPendingResultPromptsService.kt`
-`suspend fun execute(callerId: Id, teamIds: List<Id>): List<Match>`: `matchResultRepository.findEligibleForResultPrompt(teamIds, Instant.now())` (T5/T7 — R4 detection query, AC6/AC7). Thin pass-through — the filtering logic lives in the repository (T7) per the Performance Patterns `$lookup`-over-N+1 rule; this service exists only to keep the route handler's authorization/DI shape consistent with every other `app/match/*Service` in this codebase.
+`suspend fun execute(callerId: Id, teamIds: List<Id>): Match?` (**refined 2026-07-28** — was `List<Match>`): `matchResultRepository.findLastResultPromptCandidate(teamIds, Instant.now())` (T5/T7 — R4 detection query, refined to the single-last-match/24h-window rule, AC6/AC7). Thin pass-through — the filtering, ordering, and single-result capping logic lives in the repository (T7) per the Performance Patterns `$lookup`-over-N+1 rule; this service exists only to keep the route handler's authorization/DI shape consistent with every other `app/match/*Service` in this codebase.
 Depends on: T5.
 
 ### T11 — CREATE `src/main/kotlin/com/arzov/streeling/app/match/MarkResultPromptedService.kt`
@@ -57,14 +58,14 @@ Add to a new `// ─── Match Result ───` block: `MATCH_RESULT_ALREADY_
 Depends on: none.
 
 ### T13 — MODIFY `src/main/kotlin/com/arzov/streeling/ui/match/web/MatchDtos.kt`
-Add `ReportMatchResultRequest(val matchId: String, val localScore: Int, val visitScore: Int)`, `MatchResultResponse(val matchId: String, val state: String, val ownReport: TeamReportResponse?, val counterpartReport: TeamReportResponse?)` (R5 — `counterpartReport` is `null` whenever the caller isn't entitled to see it, per T9's masking rule; **never** omit the field vs. null it, so the FE has one shape to parse either way), `TeamReportResponse(val localScore: Int, val visitScore: Int, val reportedBy: String, val reportedAt: Long)`, `PendingResultPromptResponse(val matchId: String, val opponentTeamName: String, val schedule: Long?)`, `MarkResultPromptedRequest(val matchId: String)`.
+Add `ReportMatchResultRequest(val matchId: String, val localScore: Int, val visitScore: Int)`, `MatchResultResponse(val matchId: String, val state: String, val ownReport: TeamReportResponse?, val counterpartReport: TeamReportResponse?)` (R5 — `counterpartReport` is `null` whenever the caller isn't entitled to see it, per T9's masking rule; **never** omit the field vs. null it, so the FE has one shape to parse either way), `TeamReportResponse(val localScore: Int, val visitScore: Int, val reportedBy: String, val reportedAt: Long)`, `PendingResultPromptResponse(val matchId: String, val opponentTeamName: String, val schedule: Long?)` (**refined 2026-07-28**: the `GET /match/pending-result-prompts` route now returns this type as a single **nullable** body — `PendingResultPromptResponse?` — not a `List<...>`, per the R4 modal-trigger scope refinement; the DTO's own field shape is unchanged), `MarkResultPromptedRequest(val matchId: String)`.
 Depends on: none.
 
 ### T14 — MODIFY `src/main/kotlin/com/arzov/streeling/ui/match/web/MatchRoutes.kt`
 Add four routes inside the existing `authenticate { route("/match") { ... } }` block (mirror the existing `put`/`post`/`get` handler shape, JWT principal resolution exactly like `/accept`/`/vote` already do):
 1. `post("/report-result")` → `ReportMatchResultService.execute(...)` (T8) → `200 OK` with `MatchResultResponse`; catch `MatchNotFoundException` → `404`, `NotAuthorizedException` → `403`, `MatchNotClosedForResultException` → `409`/`422` (T12's code), `MatchResultAlreadyFinalizedException` → `409` (T12's code).
 2. `get("/result/{matchId}")` → `GetMatchResultService.execute(...)` (T9) → `200 OK` with `MatchResultResponse`.
-3. `get("/pending-result-prompts")` → resolve caller's `teamIds` the same way `GetMyMatchRequestsService`'s existing call site already does (confirm exact pattern at implementation time — likely from the caller's `User`/team-membership lookup) → `GetPendingResultPromptsService.execute(...)` (T10) → `200 OK` with `List<PendingResultPromptResponse>`.
+3. `get("/pending-result-prompts")` → resolve caller's `teamIds` the same way `GetMyMatchRequestsService`'s existing call site already does (confirm exact pattern at implementation time — likely from the caller's `User`/team-membership lookup) → `GetPendingResultPromptsService.execute(...)` (T10) → `200 OK` with `PendingResultPromptResponse?` (**refined 2026-07-28**: nullable single object, not `List<...>` — `null`/empty body when no candidate qualifies).
 4. `post("/mark-result-prompted")` → `MarkResultPromptedService.execute(...)` (T11) → `200 OK`; catch `NotAuthorizedException` → `403`.
 Depends on: T8, T9, T10, T11, T13.
 
@@ -78,6 +79,7 @@ Depends on: T4.
 
 ### T17 — CREATE `src/test/kotlin/com/arzov/streeling/core/match/MatchResultEligibilityTest.kt`
 `isClosedForResultReporting()` (T2): `true` when `ACCEPTED` + `schedule + 1h <= now`; `false` when `status = PENDING` regardless of schedule; `false` when `schedule == null`; `false` when `now` is before `schedule + 1h` (boundary case just under the hour); `true` exactly at the `+1h` boundary (AC6).
+**Refined 2026-07-28 — add `isWithinResultPromptWindow()` coverage (T2):** `true` just after closure (e.g. `schedule + 1h + 1m`); `true` exactly at the `schedule + 25h` boundary is **false** (strictly `<`, not `<=` — matches T2's `now < schedule + 25h`); `false` once `now >= schedule + 25h` (more than 24h since closure); `false` when the match isn't even closed yet (`isClosedForResultReporting` is `false`), regardless of how the 24h math alone would evaluate — the window predicate always requires closure first (AC7).
 Depends on: T2.
 
 ### T18 — CREATE `src/test/kotlin/com/arzov/streeling/app/match/ReportMatchResultServiceTest.kt`
@@ -89,7 +91,7 @@ AC3: while `NOT_REPORTED`/`PARTIALLY_REPORTED`, a captain sees their own report 
 Depends on: T9.
 
 ### T20 — CREATE `src/test/kotlin/com/arzov/streeling/app/match/GetPendingResultPromptsServiceTest.kt`
-AC6/AC7 via a fake `MatchResultRepository`: returns only matches closed per `isClosedForResultReporting`, for the caller's `teamIds`; excludes a match where the caller's side already has a non-null `promptedAt`; excludes a match where the caller's side already has a non-null report (already reported via `MatchDetailScreen`'s standing action, not the modal); excludes a not-yet-closed match; includes a match closed but with the *other* side's report/prompted state populated (own side still eligible).
+AC6/AC7 via a fake `MatchResultRepository` (**refined 2026-07-28** — service now returns `Match?`, not `List<Match>`): returns the caller's single last-played match when it's closed per `isClosedForResultReporting`, still within the 24h prompt window (`isWithinResultPromptWindow`), and unprompted/unreported on the caller's side, for the caller's `teamIds`; returns `null` when the caller's side already has a non-null `promptedAt`; returns `null` when the caller's side already has a non-null report (already reported via `MatchDetailScreen`'s standing action, not the modal); returns `null` for a not-yet-closed match; returns the match when closed but only the *other* side's report/prompted state is populated (own side still eligible); **returns `null`, with no fallback to an older match, when the caller's actual last-played match closed 24h or more ago** — even if that same match would otherwise have qualified (this is the refined rule's key new behavior, distinct from the old "return everything eligible" list shape); includes a boundary case at exactly `schedule + 25h` (must be `null`, matching T17's strict `<`).
 Depends on: T10.
 
 ### T21 — CREATE `src/test/kotlin/com/arzov/streeling/app/match/MarkResultPromptedServiceTest.kt`
@@ -111,7 +113,7 @@ FE mirror shape: `data class MatchResult(val matchId: String, val state: MatchRe
 Depends on: T23.
 
 ### T25 — MODIFY `composeApp/src/commonMain/kotlin/com/arzov/streeling/app/match/port/MatchRepository.kt`
-Add `suspend fun reportMatchResult(token: String, matchId: String, localScore: Int, visitScore: Int): Result<MatchResult>`, `suspend fun getMatchResult(token: String, matchId: String): Result<MatchResult>`, `suspend fun getPendingResultPrompts(token: String): Result<List<PendingResultPrompt>>` (new small `PendingResultPrompt(matchId, opponentTeamName, schedule)` type alongside), `suspend fun markResultPrompted(token: String, matchId: String): Result<Unit>`.
+Add `suspend fun reportMatchResult(token: String, matchId: String, localScore: Int, visitScore: Int): Result<MatchResult>`, `suspend fun getMatchResult(token: String, matchId: String): Result<MatchResult>`, `suspend fun getPendingResultPrompts(token: String): Result<PendingResultPrompt?>` (**refined 2026-07-28** — was `Result<List<PendingResultPrompt>>`; new small `PendingResultPrompt(matchId, opponentTeamName, schedule)` type alongside, now returned singly/nullable per the R4 modal-trigger scope), `suspend fun markResultPrompted(token: String, matchId: String): Result<Unit>`.
 Depends on: T24.
 
 ### T26 — CREATE `composeApp/src/commonMain/kotlin/com/arzov/streeling/app/match/ReportMatchResultService.kt`
@@ -123,7 +125,7 @@ Same thin shape: `execute(token, matchId): MatchResult = matchRepo.getMatchResul
 Depends on: T25.
 
 ### T28 — CREATE `composeApp/src/commonMain/kotlin/com/arzov/streeling/app/match/GetPendingResultPromptsService.kt`
-Same thin shape: `execute(token): List<PendingResultPrompt> = matchRepo.getPendingResultPrompts(token).getOrThrow()`.
+Same thin shape (**refined 2026-07-28**): `execute(token): PendingResultPrompt? = matchRepo.getPendingResultPrompts(token).getOrThrow()`.
 Depends on: T25.
 
 ### T29 — CREATE `composeApp/src/commonMain/kotlin/com/arzov/streeling/app/match/MarkResultPromptedService.kt`
@@ -131,7 +133,7 @@ Same thin shape: `execute(token, matchId): Unit = matchRepo.markResultPrompted(t
 Depends on: T25.
 
 ### T30 — MODIFY `composeApp/src/commonMain/kotlin/com/arzov/streeling/infra/match/web/MatchWebRepository.kt`
-Implement T25's four methods: `reportMatchResult` → `POST /match/report-result`, `bearerAuth(token)`, JSON body `{matchId, localScore, visitScore}`, map response to `MatchResult`; `getMatchResult` → `GET /match/result/{matchId}`; `getPendingResultPrompts` → `GET /match/pending-result-prompts`, map list response to `List<PendingResultPrompt>`; `markResultPrompted` → `POST /match/mark-result-prompted`, JSON body `{matchId}`. Private DTOs mirroring T13's BE response shapes, `403`/`409` → the FE's existing `NotAuthorizedException`/generic error mapping (mirror `setRole`/`transferCaptain`'s existing catch shape).
+Implement T25's four methods: `reportMatchResult` → `POST /match/report-result`, `bearerAuth(token)`, JSON body `{matchId, localScore, visitScore}`, map response to `MatchResult`; `getMatchResult` → `GET /match/result/{matchId}`; `getPendingResultPrompts` → `GET /match/pending-result-prompts`, map the (possibly `null`) response body to `PendingResultPrompt?` (**refined 2026-07-28** — was a list mapping); `markResultPrompted` → `POST /match/mark-result-prompted`, JSON body `{matchId}`. Private DTOs mirroring T13's BE response shapes, `403`/`409` → the FE's existing `NotAuthorizedException`/generic error mapping (mirror `setRole`/`transferCaptain`'s existing catch shape).
 Depends on: T25.
 
 ### T31 — CREATE `composeApp/src/commonMain/kotlin/com/arzov/streeling/ui/match/components/MatchResultPromptBottomSheet.kt`
@@ -139,7 +141,7 @@ New composable using the existing `StgBottomSheet` (`ui/shared/components/StgBot
 Depends on: T24, T26.
 
 ### T32 — MODIFY `composeApp/src/commonMain/kotlin/com/arzov/streeling/ui/shared/screen/MainScreen.kt`
-In the existing `LifecycleResumeEffect(Unit)` block (currently only calls `store.loadUser()` on a location-permission check): after `store.loadUser()`, call `GetPendingResultPromptsService.execute(token)` (T28); if the result is non-empty, take the **oldest** pending match (plan.md — "show exactly one modal per app-open session"), call `MarkResultPromptedService.execute(token, matchId)` (T29) immediately (so a killed/backgrounded app still counts as "shown," per R4), then show `MatchResultPromptBottomSheet` (T31) for that match via a new `pendingResultPromptMatchId: String?` state variable. Wire the DI instantiation of the three new FE services (T26/T28/T29) next to the existing `transferCaptainService`-style `remember(...)` block.
+In the existing `LifecycleResumeEffect(Unit)` block (currently only calls `store.loadUser()` on a location-permission check): after `store.loadUser()`, call `GetPendingResultPromptsService.execute(token)` (T28); **refined 2026-07-28** — the result is now `PendingResultPrompt?` (single nullable candidate, not a list), so there is no "pick the oldest" step: if the result is non-null, call `MarkResultPromptedService.execute(token, matchId)` (T29) immediately (so a killed/backgrounded app still counts as "shown," per R4), then show `MatchResultPromptBottomSheet` (T31) for that match via a new `pendingResultPromptMatchId: String?` state variable; if `null`, do nothing. Wire the DI instantiation of the three new FE services (T26/T28/T29) next to the existing `transferCaptainService`-style `remember(...)` block.
 Depends on: T28, T29, T31.
 
 ### T33 — MODIFY `composeApp/src/commonMain/kotlin/com/arzov/streeling/ui/match/screen/MatchDetailScreen.kt`
@@ -151,7 +153,7 @@ AC1/AC2 thin pass-through coverage (fake `MatchRepository`, structured like the 
 Depends on: T26.
 
 ### T35 — CREATE `composeApp/src/commonTest/kotlin/com/arzov/streeling/app/match/GetPendingResultPromptsServiceTest.kt`
-Same thin pass-through shape for `GetPendingResultPromptsService` (T28): calls `matchRepo.getPendingResultPrompts(token)`, propagates the result/failure unchanged.
+Same thin pass-through shape for `GetPendingResultPromptsService` (T28, **refined 2026-07-28**): calls `matchRepo.getPendingResultPrompts(token)`, propagates the nullable `PendingResultPrompt?` result/failure unchanged (a `null` value is a valid pass-through result, not an error — asserted explicitly).
 Depends on: T28.
 
 ## Summary
