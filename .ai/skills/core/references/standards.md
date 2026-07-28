@@ -59,7 +59,7 @@ Technology Developer and Growth Social Acquisition Specialist are leaf specialis
 ## Feature Development
 All features follow Spec-Driven Development (spec → plan → tasks): `.ai/skills/sdd/SKILL.md`
 
-Company specification artifacts live under `.ai/specs/`; ordinary project specification artifacts live under `projects/{project}/.opencode/specs/`. Legacy `projects/{project}/specs/` is not a specification root.
+Company specification artifacts live under `.ai/specs/`; ordinary project specification artifacts live under `projects/{project}/.ai/specs/`. Legacy `projects/{project}/specs/` is not a specification root.
 
 ## Delegation
 All leaders use dependency graphs and complete work-package envelopes. The canonical contract is `.ai/skills/core/references/delegation-contract.md`.

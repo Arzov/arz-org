@@ -20,7 +20,7 @@ Recovery execution: `BOUNDARY-MIGRATION-2-RECOVERY` completed directly by the CT
 ## Source-of-Truth Boundary
 
 - Company runtime, agents, global skills, references, company specifications, history, central contracts, and governance documentation: root `opencode.json`, `.opencode/**`, `.github/**`, `README.md`, and `docs/**`.
-- Ordinary project context and specifications: `projects/{project}/README.md`, `projects/{project}/.opencode/specs/{scope-code}-{feature}/`, and approved project-local `.opencode` artifacts only when they contain genuine project knowledge.
+- Ordinary project context and specifications: `projects/{project}/README.md`, `projects/{project}/.ai/specs/{scope-code}-{feature}/`, and approved project-local `.opencode` artifacts only when they contain genuine project knowledge.
 - Company specifications: `.opencode/specs/org-{feature}/`; completed company history: `.opencode/specs/history/{historical-slug}/`.
 - Central Issues remain canonical. `Arzov Work` remains a non-canonical index with exactly one `Portfolio` view. The target identity field is `Scope`, not a lifecycle source.
 
@@ -94,7 +94,7 @@ Original validation level: V3. Recovery validation level: FAST V1, explicitly au
 
 ## `SPEC-ROOTS-4` Structural Amendment
 
-Approved objective: every company and project specification artifact uses an applicable `.opencode/specs/` directory. Company paths remain `.opencode/specs/org-{feature}/` and `.opencode/specs/history/`; ordinary paths become `projects/arzov/.opencode/specs/arz-{feature}/` and `projects/streeling/.opencode/specs/stg-{feature}/`, with optional history below the corresponding project root.
+Approved objective: every company and project specification artifact uses an applicable `.opencode/specs/` directory. Company paths remain `.opencode/specs/org-{feature}/` and `.opencode/specs/history/`; ordinary paths become `projects/arzov/.ai/specs/arz-{feature}/` and `projects/streeling/.ai/specs/stg-{feature}/`, with optional history below the corresponding project root.
 
 Findings: the only artifacts under the legacy ARZ spec root were ten one-line redirect stubs for already-preserved company records; no genuine ARZ or STG project spec required migration. Active CEO permissions, SDD/playbook guidance, READMEs, and the feature Issue Form still named the legacy ordinary-project root. Project skills and root discovery are independent and require no discovery change.
 

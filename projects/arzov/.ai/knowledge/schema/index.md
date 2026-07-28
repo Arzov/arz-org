@@ -5,7 +5,7 @@ scope: ARZ
 status: draft
 sensitivity: internal
 sources:
-  - ".opencode/specs/org-llm-wiki/spec.md"
+  - ".ai/specs/org-llm-wiki/spec.md"
   - "projects/arzov/README.md"
 ---
 

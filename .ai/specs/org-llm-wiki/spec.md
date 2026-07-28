@@ -14,7 +14,7 @@ Entertain: indirect · Connect: ✅ · Transcend: ✅
 
 ## Approved Decisions
 
-- Company knowledge lives at `.opencode/knowledge/`; ordinary project knowledge lives at `projects/{project}/.opencode/knowledge/`.
+- Company knowledge lives at `.opencode/knowledge/`; ordinary project knowledge lives at `projects/{project}/.ai/knowledge/`.
 - Each knowledge root has three layers: `raw/` for immutable source manifests, `wiki/` for reviewed synthesis, and `schema/` for local structure and validation contracts.
 - Every knowledge root has a navigable `index.md`; each `wiki/` has an `index.md` and append-only `log.md`.
 - One global `knowledge-management` skill owns manual ingest, query, and lint workflows.
@@ -26,7 +26,7 @@ Entertain: indirect · Connect: ✅ · Transcend: ✅
 
 ### R1 — Isolated Knowledge Roots
 
-- Create one company root at `.opencode/knowledge/` and separate ARZ and STG roots at `projects/arzov/.opencode/knowledge/` and `projects/streeling/.opencode/knowledge/`.
+- Create one company root at `.opencode/knowledge/` and separate ARZ and STG roots at `projects/arzov/.ai/knowledge/` and `projects/streeling/.ai/knowledge/`.
 - Company synthesis may map project boundaries but must not absorb project-only knowledge.
 - Project wiki content cannot override company policy or content from another project.
 

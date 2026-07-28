@@ -35,6 +35,12 @@ For an agent-artifact change covered by the canonical exception, do not require 
 
 The CTO performs GitHub Issue/Project/label/Target Date, repository, and organization-administration operations via `gh` following `github-operations`, with GitHub as the permission authority. Once the human approves the plan, the work start, or the closure decision, the CTO executes the implied `gh` operations freely — no per-command confirmation — verifying mutations with read-only receipts; irreversible or wide-blast operations (delete/rename/transfer, `--force`, ruleset replacement, bulk edits) get explicit confirmation first. An explicit completed-code closure request is itself the exact authorization for its corresponding `gh pr merge --admin` attempts, with no additional comment or repeated confirmation. A passing build, a commit, a PR, or CTO fan-in never by itself closes, cancels, or reopens an Issue — that stays a human-recorded decision.
 
+## Cross-Runtime Session Continuity
+
+Claude Code and OpenCode share the `.ai/` skill content but nothing else — session/conversation state, in-session task tracking, and the developer-leaf `Task`-tool equivalent are all runtime-local and non-shared (OpenCode's own task tool is session-local/in-memory only, and Claude Code's transcript is equally proprietary). Do not rely on conversation memory to carry mid-work state across a runtime switch; only the central Issue, its comments, open PR branches, and the committed `spec.md`/`plan.md`/`tasks.md` are durable and both-runtime-readable.
+
+**Rule:** at every natural pause point in multi-round CTO work (not only work-start and closure), before a session risks ending, post or update one status comment on the central Issue: what's done, what's mid-flight (exact branch/commit/PR references, not descriptions), and the next step. A cold start in either runtime — including a fresh `tch-cto` invocation with no prior context — must be able to resume purely by reading that Issue, the spec/plan/tasks files, and `git log`/`gh pr view` output. This is already this session's normal fan-in/closure practice; the rule extends it to ordinary mid-work checkpoints, not just those two.
+
 ## Local Validation Policy
 
 Use `references/engineering-standards.md` → *Local Validation Ladder* for all local iteration. The goal is fast feedback without weakening merge/deploy gates.
@@ -270,7 +276,7 @@ The only Technology leaf is `tch-developer`. Dispatch is runtime-dependent (`del
 
 ```python
 # Delegate a feature (SDD) — always reference the spec folder
-task(subagent_type="tch-developer", prompt="Execute tasks.md at projects/{project}/.opencode/specs/{slug}/ — repo {code}-api. Validation level: V3")
+task(subagent_type="tch-developer", prompt="Execute tasks.md at projects/{project}/.ai/specs/{slug}/ — repo {code}-api. Validation level: V3")
 
 # Delegate a fix/chore (no SDD)
 task(subagent_type="tch-developer", prompt="Fix coverage gap in AuthUseCase. Validation level: V2")

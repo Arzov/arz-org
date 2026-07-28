@@ -8,7 +8,7 @@ Every feature moves through three persistent artifacts **before code is written*
 
 ```
 .ai/specs/org-{feature-slug}/                           # company scope
-projects/{project}/.opencode/specs/{scope-code}-{feature-slug}/  # ordinary ARZ/STG scope
+projects/{project}/.ai/specs/{scope-code}-{feature-slug}/  # ordinary ARZ/STG scope
 ├── spec.md      ← WHAT & WHY   (owner: CEO)
 ├── plan.md      ← HOW           (owner: CTO)
 └── tasks.md     ← STEPS         (written by CTO, executed by Developer)
@@ -16,7 +16,7 @@ projects/{project}/.opencode/specs/{scope-code}-{feature-slug}/  # ordinary ARZ/
 
 Scope codes are `org` for company work and `arz`/`stg` for ordinary projects. The canonical feature slug is `{scope-code}-{feature-slug}` (for example, `org-responsibility-boundaries` or `stg-team-management`). Company work never defaults to `arz`. `ORG` may also appear as the Organization department code, but `Scope=ORG` and `Department=ORG` are distinct dimensions.
 
-Every specification artifact lives below the applicable `.ai/specs/` root. Company history remains at `.ai/specs/history/`; optional project history lives at `projects/{project}/.opencode/specs/history/`. Legacy `projects/{project}/specs/` directories must not exist. Project skills remain independently located under `projects/{project}/.opencode/skills/`; spec placement neither discovers nor promotes a skill.
+Every specification artifact lives below the applicable `.ai/specs/` root. Company history remains at `.ai/specs/history/`; optional project history lives at `projects/{project}/.ai/specs/history/`. Legacy `projects/{project}/specs/` directories must not exist. Project skills remain independently located under `projects/{project}/.opencode/skills/` — deliberately not renamed alongside `specs/`/`knowledge/`: OpenCode's own skill auto-discovery only recognizes the literal `.opencode/skills/`/`.claude/skills/`/`.agents/skills/` directory names, at any nesting level, so a future approved project skill's runtime-discoverable stub must keep living there even though its canonical content may live under the project's `.ai/` root, mirroring the repo root's own `.opencode/skills/`-stub-points-to-`.ai/skills/`-content pattern. Spec placement neither discovers nor promotes a skill.
 
 SDD records approved product intent and the implementation design. The linked central executable Issue owns operational state, owner, dependencies, evidence, approvals, Target Date, and closure under `.ai/skills/work-management/references/work-management.md`. Do not duplicate that execution record in these artifacts.
 
@@ -39,7 +39,7 @@ Status values (top of each file): `draft` → `approved` → `in-progress` → `
 
 ## Flow
 
-1. **CEO** — captures the request, applies the decision filter, writes `spec.md` at `.ai/specs/org-{feature}/` for company scope or `projects/{project}/.opencode/specs/{scope-code}-{feature}/` for an ordinary project, and plans or links the central initiative/direct child before delegating to the CTO.
+1. **CEO** — captures the request, applies the decision filter, writes `spec.md` at `.ai/specs/org-{feature}/` for company scope or `projects/{project}/.ai/specs/{scope-code}-{feature}/` for an ordinary project, and plans or links the central initiative/direct child before delegating to the CTO.
 2. **CTO** — completes the canonical planning gate, investigates the codebase (see `tch-cto-playbook` → *Investigation Methodology*), writes `plan.md` and `tasks.md`, and delegates bounded task IDs.
 3. **Developer** — implements only delegated task IDs and reports evidence using the CTO Validation Ladder (`V0`-`V3`). The Developer does not update a shared checklist unless that exact path is allowed and never mutates the central Issue. Features normally require `V3` before merge approval.
 4. **CTO** — verifies fan-in and requests the declared human decision. Only the canonical code/non-code closure gate may close the Issue; the CEO marks the spec done after that verified outcome.

@@ -18,21 +18,21 @@ The CTO owns this checklist and final fan-in. The implementation package reports
 
 ## N2 — ARZ Knowledge Root
 
-- [x] T08 CREATE `projects/arzov/.opencode/knowledge/index.md` — navigate isolated ARZ raw/schema/wiki layers.
-- [x] T09 CREATE `projects/arzov/.opencode/knowledge/raw/index.md` — register the ARZ README source by section and SHA-256 fingerprint.
-- [x] T10 CREATE `projects/arzov/.opencode/knowledge/schema/index.md` — define the isolated ARZ page contract and company-policy precedence.
-- [x] T11 CREATE `projects/arzov/.opencode/knowledge/wiki/index.md` — index every initial ARZ wiki page.
-- [x] T12 CREATE `projects/arzov/.opencode/knowledge/wiki/log.md` — initialize the append-only ARZ ingest log.
-- [x] T13 CREATE `projects/arzov/.opencode/knowledge/wiki/project-overview.md` — summarize the ordinary ARZ project boundary and current documented repository posture.
+- [x] T08 CREATE `projects/arzov/.ai/knowledge/index.md` — navigate isolated ARZ raw/schema/wiki layers.
+- [x] T09 CREATE `projects/arzov/.ai/knowledge/raw/index.md` — register the ARZ README source by section and SHA-256 fingerprint.
+- [x] T10 CREATE `projects/arzov/.ai/knowledge/schema/index.md` — define the isolated ARZ page contract and company-policy precedence.
+- [x] T11 CREATE `projects/arzov/.ai/knowledge/wiki/index.md` — index every initial ARZ wiki page.
+- [x] T12 CREATE `projects/arzov/.ai/knowledge/wiki/log.md` — initialize the append-only ARZ ingest log.
+- [x] T13 CREATE `projects/arzov/.ai/knowledge/wiki/project-overview.md` — summarize the ordinary ARZ project boundary and current documented repository posture.
 
 ## N3 — STG Knowledge Root
 
-- [x] T14 CREATE `projects/streeling/.opencode/knowledge/index.md` — navigate isolated STG raw/schema/wiki layers.
-- [x] T15 CREATE `projects/streeling/.opencode/knowledge/raw/index.md` — register the STG README source by section and SHA-256 fingerprint.
-- [x] T16 CREATE `projects/streeling/.opencode/knowledge/schema/index.md` — define the isolated STG page contract and company-policy precedence.
-- [x] T17 CREATE `projects/streeling/.opencode/knowledge/wiki/index.md` — index every initial STG wiki page.
-- [x] T18 CREATE `projects/streeling/.opencode/knowledge/wiki/log.md` — initialize the append-only STG ingest log.
-- [x] T19 CREATE `projects/streeling/.opencode/knowledge/wiki/project-overview.md` — summarize Streeling's purpose, repositories, and source-of-truth boundary without reading product submodules.
+- [x] T14 CREATE `projects/streeling/.ai/knowledge/index.md` — navigate isolated STG raw/schema/wiki layers.
+- [x] T15 CREATE `projects/streeling/.ai/knowledge/raw/index.md` — register the STG README source by section and SHA-256 fingerprint.
+- [x] T16 CREATE `projects/streeling/.ai/knowledge/schema/index.md` — define the isolated STG page contract and company-policy precedence.
+- [x] T17 CREATE `projects/streeling/.ai/knowledge/wiki/index.md` — index every initial STG wiki page.
+- [x] T18 CREATE `projects/streeling/.ai/knowledge/wiki/log.md` — initialize the append-only STG ingest log.
+- [x] T19 CREATE `projects/streeling/.ai/knowledge/wiki/project-overview.md` — summarize Streeling's purpose, repositories, and source-of-truth boundary without reading product submodules.
 
 ## N4 — Global Knowledge Management Skill
 

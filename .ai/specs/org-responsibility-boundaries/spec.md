@@ -28,7 +28,7 @@ Entertain: indirect · Connect: ✅ · Transcend: ✅
 
 - Keep runtime, agents, global skills, work management, GitHub operations, quality, delegation, and company policy exclusively under root `opencode.json`, `.opencode/**`, `.github/**`, and root `docs/**` as applicable.
 - Add a canonical root location for company-wide specs under `.opencode/specs/`.
-- Allow the CEO to own company specs there while preserving project-spec ownership under `projects/{project}/.opencode/specs/`.
+- Allow the CEO to own company specs there while preserving project-spec ownership under `projects/{project}/.ai/specs/`.
 
 ### R2 — Peer Project Boundary
 
@@ -42,12 +42,12 @@ Entertain: indirect · Connect: ✅ · Transcend: ✅
 - Relocate completed company-wide specs from `projects/arzov/specs/` to `.opencode/specs/history/` without rewriting their historical identifiers or bodies beyond relocation/supersession notices.
 - Keep this approved bootstrap spec at `.opencode/specs/org-responsibility-boundaries/`.
 - Preserve legacy navigation with at most one non-spec `README.md` pointer per old project spec root; remove redirect `spec.md`, `plan.md`, and `tasks.md` files.
-- Route future company specs to `.opencode/specs/org-{feature}/`; route ordinary project specs to `projects/{project}/.opencode/specs/{code}-{feature}/`.
+- Route future company specs to `.opencode/specs/org-{feature}/`; route ordinary project specs to `projects/{project}/.ai/specs/{code}-{feature}/`.
 
 ### R6 — Applicable `.opencode/specs/` Roots (`SPEC-ROOTS-4` Amendment)
 
 - Every active company and project `spec.md`, `plan.md`, and `tasks.md` must live below its applicable `.opencode/specs/` directory.
-- Preserve completed company records at root `.opencode/specs/history/`; optional project history belongs under `projects/{project}/.opencode/specs/history/`.
+- Preserve completed company records at root `.opencode/specs/history/`; optional project history belongs under `projects/{project}/.ai/specs/history/`.
 - Migrate genuine ARZ/STG specification artifacts to their project `.opencode/specs/{scope-code}-{feature}/` roots when present. Do not reclassify company history as project history.
 - Keep project skills independently under `projects/{project}/.opencode/skills/`. Specification placement must not broaden project-skill discovery or promotion.
 - Legacy `projects/{project}/specs/` directories may contain only a non-spec `README.md` pointer and must contain no `spec.md`, `plan.md`, or `tasks.md`.

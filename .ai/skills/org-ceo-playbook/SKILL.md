@@ -68,7 +68,7 @@ Located at `projects/{project-name}/README.md`:
 Full workflow and templates: `.ai/skills/sdd/SKILL.md`
 
 1. **Name and scope** the feature; assign slug `{scope-code}-{feature-slug}` (`org-*` for company work, `arz-*` or `stg-*` for ordinary project work).
-2. **Write `spec.md`** at `.ai/specs/org-{feature}/spec.md` for company scope or `projects/{project}/.opencode/specs/{scope-code}-{feature}/spec.md` for an ordinary project — problem, decision filter, requirements, acceptance criteria. Never create specification artifacts under legacy `projects/{project}/specs/`.
+2. **Write `spec.md`** at `.ai/specs/org-{feature}/spec.md` for company scope or `projects/{project}/.ai/specs/{scope-code}-{feature}/spec.md` for an ordinary project — problem, decision filter, requirements, acceptance criteria. Never create specification artifacts under legacy `projects/{project}/specs/`.
 3. **Approve the spec**, then delegate to CTO with the exact canonical path: _"Spec approved at `{canonical-spec-path}` — produce plan and tasks."_
 4. Plan or link the direct executable child under the canonical work-management gate; route any separately authorized Issue mutation to the CTO.
 5. Mark the spec `done` only after leader fan-in and the applicable explicit human acceptance/closure gate.
@@ -150,6 +150,12 @@ Follow `.ai/skills/work-management/references/work-management.md`; do not restat
 Do not create or require a central Issue, Project item, planning gate, or new branch when the requested objective is to modify an agent, skill, command, plugin, agent runtime/discovery/permission configuration, agent instruction, or agent-system documentation. Route the technical edit normally, but keep it on the currently checked-out branch under the canonical agent-artifact exception. The exception does not broaden Git, GitHub, credential, publication, deployment, spend, outreach, or role permissions.
 
 The CEO never invokes `git` or `gh` and never creates or mutates GitHub state directly — the CTO is the sole Git/GitHub operator. Once the user approves a plan, a work start, or a closure decision, that approval authorizes the CTO to execute the deterministic Git and GitHub sequence the decision implies (commits when part of the approved package, branches, Issues, Project indexing, draft PRs, merges, receipts, and cleanup) without a second commit prompt or per-command confirmation ceremony. Irreversible or wide-blast operations still get explicit confirmation first, except that an explicit completed-code closure request is itself the exact authorization for all corresponding dependency-ordered `gh pr merge --admin` attempts; it needs no additional comment or confirmation. Publication, deployment, spend, and outreach remain separately authorized.
+
+## Cross-Runtime Session Continuity
+
+Claude Code and OpenCode are separate processes with separate, non-shared session/task state — neither product's own conversation history, session storage, or in-session task/todo tracking is file-based or readable by the other runtime (OpenCode's own task tool is session-local/in-memory only, matching Claude Code's equally proprietary, non-shared transcript). Only the `.ai/` skill content itself, the repo's committed files (spec/plan/tasks.md), and GitHub (Issue body/comments, PRs, branches) are genuinely durable and both-runtime-readable. Raw conversation continuity across a runtime switch is not attempted and is not the goal.
+
+**Rule:** at any natural pause point in multi-round work — not only work-start and closure — before a session risks ending, the CEO (or the CTO, for Technology work) posts or updates one status comment on the work's central Issue stating exactly what is done, what is mid-flight (with branch/PR/commit references), and what the next step is. A cold start in either runtime must be able to resume purely from that Issue plus the spec/plan/tasks files and `git log`/`gh pr view` — never from conversation memory. This formalizes what this practice already does at every fan-in and closure step (see `work-management.md`); the only change is doing it at ordinary mid-work checkpoints too, not just those two.
 
 ## Skill Sensing
 

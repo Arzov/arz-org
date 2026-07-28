@@ -130,8 +130,8 @@ T28–T37 record the completed recovery-era redirect step. `SPEC-ROOTS-4` supers
 - [x] T93 MODIFY `docs/operations/github-cli.md` — align reviewed spec-link guidance without authorizing GitHub mutation.
 - [x] T94 MODIFY `projects/arzov/README.md` — route ARZ specs/history to project `.opencode/specs/`.
 - [x] T95 MODIFY `projects/streeling/README.md` — route STG specs/history to project `.opencode/specs/`.
-- [x] T96 CREATE `projects/arzov/.opencode/specs/README.md` — document the canonical ARZ spec root and skill independence.
-- [x] T97 CREATE `projects/streeling/.opencode/specs/README.md` — document the canonical STG spec root and skill independence.
+- [x] T96 CREATE `projects/arzov/.ai/specs/README.md` — document the canonical ARZ spec root and skill independence.
+- [x] T97 CREATE `projects/streeling/.ai/specs/README.md` — document the canonical STG spec root and skill independence.
 - [x] T98 CREATE `projects/arzov/specs/README.md` — retain only a non-spec legacy pointer.
 - [x] T99 DELETE `projects/arzov/specs/arz-agentic-ops/spec.md` — remove the legacy company-history redirect artifact.
 - [x] T100 DELETE `projects/arzov/specs/arz-agentic-ops/plan.md` — remove the legacy company-history redirect artifact.

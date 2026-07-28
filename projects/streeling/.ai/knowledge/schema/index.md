@@ -5,7 +5,7 @@ scope: STG
 status: draft
 sensitivity: internal
 sources:
-  - ".opencode/specs/org-llm-wiki/spec.md"
+  - ".ai/specs/org-llm-wiki/spec.md"
   - "projects/streeling/README.md"
 ---
 

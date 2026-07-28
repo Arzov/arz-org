@@ -24,4 +24,4 @@ This small ORG knowledge layer helps readers discover company and project contex
 - [`wiki/source-of-truth-map.md`](wiki/source-of-truth-map.md) — canonical destination by concern.
 - [`wiki/organization-project-map.md`](wiki/organization-project-map.md) — ORG, ARZ, and STG boundaries.
 
-Project synthesis remains isolated in the [ARZ knowledge root](../../projects/arzov/.opencode/knowledge/index.md) and [STG knowledge root](../../projects/streeling/.opencode/knowledge/index.md).
+Project synthesis remains isolated in the [ARZ knowledge root](../../projects/arzov/.ai/knowledge/index.md) and [STG knowledge root](../../projects/streeling/.ai/knowledge/index.md).

@@ -49,3 +49,5 @@ Leaves cannot delegate or mutate Git, GitHub, releases, deployments, publication
 Leaves report completed task IDs but do not edit a shared checklist unless its exact path is allowed. Reports include a summary, exact created/modified/deleted paths, selected validation level, commands and outcomes, clean coverage evidence when required, skipped checks with reasons, and unresolved risks.
 
 The leader reviews each report against the envelope, checks path overlap and frozen contracts, reconciles shared files once, runs non-duplicative fan-in validation, and records only verified completion. Failed or missing evidence keeps the node open.
+
+Fan-in evidence lives on the central Issue, not in conversation memory — this is also what makes a mid-session runtime switch (Claude Code ↔ OpenCode) recoverable. See `org-ceo-playbook`/`tch-cto-playbook` → *Cross-Runtime Session Continuity* for the mid-work status-comment rule this depends on.

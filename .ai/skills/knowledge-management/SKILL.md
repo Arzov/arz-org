@@ -8,8 +8,8 @@ description: "Manual knowledge ingest, concern-routed wiki query, and Markdown k
 Use this skill only for the small, derived knowledge layer at:
 
 - `.ai/knowledge/` for `ORG`
-- `projects/arzov/.opencode/knowledge/` for `ARZ`
-- `projects/streeling/.opencode/knowledge/` for `STG`
+- `projects/arzov/.ai/knowledge/` for `ARZ`
+- `projects/streeling/.ai/knowledge/` for `STG`
 
 The wiki is never authoritative. It helps discover and synthesize sources; it cannot replace policy, operational records, approved decisions, or executable behavior.
 

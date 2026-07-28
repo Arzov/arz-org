@@ -67,7 +67,7 @@ The initiative and every direct child have their own accountable owner, acceptan
 
 - [ ] One accountable owner, registered scope code, and department.
 - [ ] Clear outcome and acceptance criteria; the initiative remains non-executable.
-- [ ] For a feature, an approved spec link under `.ai/specs/org-{feature}/` for company scope or `projects/{project}/.opencode/specs/{scope-code}-{feature}/` for ordinary project scope; legacy project `specs/` roots are invalid.
+- [ ] For a feature, an approved spec link under `.ai/specs/org-{feature}/` for company scope or `projects/{project}/.ai/specs/{scope-code}-{feature}/` for ordinary project scope; legacy project `specs/` roots are invalid.
 - [ ] Direct parent initiative and no nested executable children.
 - [ ] Dependencies, blockers, frozen contracts, allowed writes, and forbidden writes.
 - [ ] Validation level and expected evidence, including the human review gate.
