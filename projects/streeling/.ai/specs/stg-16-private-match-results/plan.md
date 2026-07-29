@@ -1,164 +1,131 @@
 # Plan — Private match result reporting and validation
 
-Slug: `stg-16-private-match-results` · Central: `Arzov/arz-org#16` (child of `#46`) · Status: approved, ready for dispatch
+Slug: `stg-16-private-match-results` · Central: `Arzov/arz-org#16` (child of `#46`) · Status: in-progress
 
-> spec.md's R1/R3/R4/R5/R7/R8 are now human-resolved (CEO `fjbarrientosg`, 2026-07-28). This plan reflects the resolved rules only — no alternative/pending designs are carried here. Investigation was performed by reading `origin/dev` in both `stg-api` and `stg-app` submodules directly (this workspace's checked-out submodule pointers predate `#14`'s merge — confirmed via `git log origin/dev` vs. local `HEAD` in both repos).
+> This execution delta incorporates the human-approved shared-captain rule recorded in `issuecomment-5111341622` and the recovery findings verified before product replay. The canonical child branches contain only their kickoff commits. Preserved local implementation is evidence, not approved code: only work mapped by this plan and `tasks.md` may be replayed or reimplemented.
 
 ## Approach
 
-A new aggregate, `MatchResult`, one document per match, is the sole home for reporting/validation/audit state — it is **not** a field bolted onto `Match`. `Match` itself is untouched by this feature except being read (never written) for its `status`/`schedule`/`localId`/`visitId`.
+`MatchResult` remains a separate aggregate and Mongo document, one-to-one with `Match` through `matchId`. It owns the two team reports, lifecycle state, one-shot prompt markers, audit trail, and an optimistic concurrency `version`. `Match` remains read-only input for participant IDs, schedule, and acceptance status.
 
-### Structural investigation: new `MatchResult` aggregate vs. extending `Match`
+The Streeling Mongo modeling skill classifies this as a normalized control case: `TeamReport.reportedBy` is an `Id` foreign key and embeds no user fields, so no additional backup collection is required.
 
-**Chosen: `core/match/MatchResult.kt` — new aggregate, `1:1` with `Match` via `matchId`, its own Mongo collection `match_results`.**
+### Server-derived reporting mode
 
-1. `Match` (`core/match/Match.kt`) models pre-match request/acceptance (`RequestStatus`) and in-match extras (votes, substitutes, colors). Bolting `NOT_REPORTED`/`PARTIALLY_REPORTED`/`CONCORDANT_VALIDATED`/`DISCREPANT_UNRESOLVED` onto it would conflate two different lifecycles (request lifecycle vs. result lifecycle) in one document, and would force every `Match` read (`GetNextMatchesService`, `GetNearMatchesService`, the whole `MatchRoutes.toFullResponse`) to reason about result-privacy masking even when nobody asked for a result. A separate aggregate keeps `Match` reads unaffected and lets result reads apply R5's privacy masking in exactly one place.
-2. R8's audit trail (indefinite retention, own array of `{actor, action, at, before, after}` entries) is naturally an **append-only sub-array inside `MatchResult`**, following this codebase's existing "append-only sub-entities as separate write-only collections" performance pattern loosely — except deliberately **without** the shared-TTL half of that pattern (R8 is a stated, human-approved exception: no TTL, ever, on this one entity). Embedding the audit trail inside the same document as the two team reports (rather than a fourth collection) keeps the "one aggregate, one atomic write per report" property R6 (idempotency) needs — see below.
-3. **Zero interference with `#14`'s captain work.** `Team.isCaptain(userId)` (confirmed present on `origin/dev`, `core/team/Team.kt`) is consumed read-only; nothing in this feature writes to `Team`.
+`ReportMatchResultService` loads the match and both participating teams, then derives authorization from the authenticated caller:
 
-A per-`Match`-field design was rejected specifically because it would spread result/privacy/audit concerns into every existing `Match` read path for no benefit — the separate-aggregate shape isolates the new surface completely.
+1. captain of neither team → `NotAuthorizedException`;
+2. captain of exactly one team → ordinary distinct-captain path for that server-derived side;
+3. captain of both teams (`localTeam.captainId == visitTeam.captainId == callerId`) → shared-captain path.
 
-### Domain shape
+`ReportMatchResultRequest` remains `{matchId, localScore, visitScore}`. No team ID, side, shared-captain flag, or other client-selected authority is accepted.
 
-```kotlin
-// core/match/MatchResult.kt
-data class MatchResult(
-    val matchId: Id,
-    var state: MatchResultState = MatchResultState.NOT_REPORTED,
-    var localReport: TeamReport? = null,
-    var visitReport: TeamReport? = null,
-    var localPromptedAt: Instant? = null,   // R4 one-shot marker, local captain
-    var visitPromptedAt: Instant? = null,   // R4 one-shot marker, visit captain
-    val auditTrail: MutableList<AuditEntry> = mutableListOf(), // R8, indefinite, append-only
-) {
-    data class TeamReport(
-        val localScore: Int,
-        val visitScore: Int,
-        val reportedBy: Id,     // the captain who submitted this side
-        val reportedAt: Instant,
-    )
+### Domain transitions and audit
 
-    data class AuditEntry(
-        val actorId: Id,
-        val action: String,     // "SUBMIT_LOCAL" | "SUBMIT_VISIT" | "RESUBMIT_LOCAL" | "RESUBMIT_VISIT"
-        val at: Instant,
-        val beforeState: MatchResultState,
-        val afterState: MatchResultState,
-    )
-}
+`MatchResult` exposes two explicit transition methods rather than an ambiguous local-first branch:
 
-// core/match/vo/MatchResultState.kt
-enum class MatchResultState { NOT_REPORTED, PARTIALLY_REPORTED, CONCORDANT_VALIDATED, DISCREPANT_UNRESOLVED }
-```
+- `applyDistinctCaptainReport(side, report, actorId, at)` updates only the authorized side while state is non-terminal. One side produces `PARTIALLY_REPORTED`; both sides produce `CONCORDANT_VALIDATED` on exact tuple equality or `DISCREPANT_UNRESOLVED` otherwise. Pending resubmission overwrites only that side.
+- `applySharedCaptainReport(report, actorId, at)` requires `NOT_REPORTED`, writes identical local and visit reports using the same immutable score tuple, actor, and timestamp, and transitions directly to `CONCORDANT_VALIDATED`.
 
-`localScore`/`visitScore` are **both** scores from the reporting captain's perspective (not just "their own team's tally") — this is what makes R2's "if the two submitted scores match exactly" a direct tuple-equality check (`local.localScore == visit.localScore && local.visitScore == visit.visitScore`) rather than an ambiguous asymmetric comparison.
+The shared transition appends exactly one audit entry with action `SUBMIT_SHARED_CAPTAIN`, one timestamp, `beforeState=NOT_REPORTED`, and `afterState=CONCORDANT_VALIDATED`. It never emits `PARTIALLY_REPORTED`. Every terminal retry throws `MatchResultAlreadyFinalizedException`; no correction or idempotent terminal rewrite is introduced.
 
-### State transitions (R3) — pure domain method, single source of truth
+### Optimistic compare-and-set persistence
 
-```kotlin
-fun applyReport(teamId: Id, match: Match, report: TeamReport, actorId: Id) {
-    require(state == MatchResultState.NOT_REPORTED || state == MatchResultState.PARTIALLY_REPORTED) {
-        // R3/R7: both terminal states reject any further write — no corrections, ever.
-        throw MatchResultAlreadyFinalizedException()
-    }
-    val before = state
-    if (teamId == match.localId) localReport = report else visitReport = report
-    state = when {
-        localReport == null || visitReport == null -> MatchResultState.PARTIALLY_REPORTED
-        localReport!!.localScore == visitReport!!.localScore &&
-            localReport!!.visitScore == visitReport!!.visitScore -> MatchResultState.CONCORDANT_VALIDATED
-        else -> MatchResultState.DISCREPANT_UNRESOLVED
-    }
-    auditTrail.add(AuditEntry(actorId, actionFor(teamId, before), Instant.now(), before, state))
-}
-```
+Blind read→mutate→unconditional full-document replacement is forbidden because concurrent distinct captains can lose one report. `MatchResult`/`MatchResultDocument` therefore carry `version: Long`, starting at zero.
 
-This single method is called by `ReportMatchResultService` (BE) and covered directly by a pure domain test (`MatchResultTest.kt`) — no duplicated transition logic in the Mongo layer, mirroring `#14`'s `resolveCaptainId` single-shared-helper precedent.
+`MatchResultRepository` provides a compare-and-set operation with these semantics:
 
-### R6 idempotency — upsert keyed by `matchId`, single-writer-per-team via optimistic guard
+- existing document: `findOneAndReplace` or equivalent uses filter `{_id: matchId, version: expectedVersion}` and writes `version=expectedVersion+1`;
+- missing document: insert the version-one document; duplicate-key contention is a compare-and-set miss, not a terminal failure;
+- result: return the stored document on success or `null`/miss on contention.
 
-Not a `(matchId, teamId)`-keyed separate-record upsert (the spec's R6 "illustrative, not binding" sketch) — instead **one document per `matchId`**, and idempotency is enforced by re-running `applyReport` with the same inputs: resubmission by the same captain before the other side reports simply **overwrites that captain's own `TeamReport` in place** (same `teamId` branch, `localReport = report` or `visitReport = report`), never appending a second one — the shape already prevents a second competing record structurally (`TeamReport?` is a single nullable field, not a list). Concurrent double-submission from the same captain is handled by the Mongo repository doing a targeted `findOneAndUpdate` on `_id = matchId` (atomic at the document level — Mongo's own single-document atomicity is the concurrency guard, no application-level lock needed, matching this codebase's existing style of relying on Mongo single-document atomicity rather than distributed locks anywhere else in the codebase).
+Application services use a bounded retry loop: load the newest aggregate (or a version-zero empty aggregate), apply the pure transition to a copy, attempt compare-and-set, and on a miss reload and reapply. This preserves both sides under concurrent distinct-captain requests and lets the second successful writer evaluate concordance exactly once. A terminal state observed on retry invokes the no-correction guard.
 
-### R4 — closure rule, on-demand detection, one-shot prompt marker
+The shared-captain method prepares both reports, terminal state, and one audit entry before one successful compare-and-set; Mongo stores that complete transition atomically in one document write.
 
-> **Modal-trigger scope refined 2026-07-28 (direct CEO decision, after this plan's initial approval).** The original design below queried for a *list* of closed-and-unprompted matches and let the FE pick "the oldest" to show one at a time (see the now-superseded "FE trigger design" note further down). The refined rule is narrower and simpler: the modal considers **exactly one candidate — the captain's single most-recently-played (closed) match** — and shows it **only if that match closed less than 24 hours ago**. Past that window, the modal never fires for that match (no fallback to an older match); the match still remains reportable indefinitely from match history. This section reflects the refined design; nothing below carries the superseded list/queue shape forward except where explicitly marked "superseded" for audit purposes.
+### Durable one-shot prompt marker
 
-- **Closure predicate** (pure function, `core/match/matchResultEligibility.kt` or a `Match` extension): `fun Match.isClosedForResultReporting(now: Instant = Instant.now()): Boolean = status == RequestStatus.ACCEPTED && schedule != null && now >= schedule!!.invoke().plus(1, ChronoUnit.HOURS)`. Reused by both the submission-time guard (AC6) and the pending-prompt query (AC7). **Unchanged by the refinement** — this predicate governs reporting eligibility (indefinite), not the modal's 24h display window.
-- **New: prompt-window predicate**, same file: `fun Match.isWithinResultPromptWindow(now: Instant = Instant.now()): Boolean = isClosedForResultReporting(now) && now < schedule!!.invoke().plus(25, ChronoUnit.HOURS)` — closed (`+1h`) **and** still within 24h of that closure (`schedule + 1h + 24h = schedule + 25h`). This is the modal's freshness gate; it is never used to gate the submission endpoint itself (R4's "no separate reporting deadline" still holds for `ReportMatchResultService`).
-- **Detection is on-demand**, confirmed no scheduler/job precedent exists in `stg-api` (`grep -ri scheduler|quartz|cron` across `origin/dev` returns nothing) — this feature does not introduce one. `GetPendingResultPromptsService` (BE) is called by the FE at app resume.
-- **One-shot marker**: `MatchResult.localPromptedAt` / `visitPromptedAt`, set by a dedicated `MarkResultPromptedService` call the FE fires the instant it shows the modal (not after the user finishes reporting) — so a killed app or an ignored/dismissed modal still counts as "shown," never re-firing. `GetPendingResultPromptsService`'s query filters out the candidate match when the caller's side already has a non-null `promptedAt` **or** a non-null report (already reported some other way, e.g. from `MatchDetailScreen`'s standing action — see FE section — should also suppress the modal).
-- **Mongo query shape, refined** (Performance Patterns — `$lookup` over N+1): `MatchResultRepositoryMongo` exposes `findLastResultPromptCandidate(teamIds: List<Id>, now: Instant): Match?` — an aggregation pipeline on the `matches` collection: `$match` (`localId`/`visitId` in `teamIds`, `status = ACCEPTED`, `schedule + 1h <= now` **and** `schedule + 25h > now` — i.e. closed and still within the 24h prompt window) → `$lookup` into `match_results` on `_id = matchId` → `$match` (the caller's side's `promptedAt` and report both null) → `$sort` (`schedule` descending, so the *most recent* qualifying match wins if more than one somehow qualifies) → `$limit 1` → project the minimal `MatchRef` the FE needs (matchId, opponent name, schedule). Returns `null`, not an empty list, when no candidate qualifies — including when the captain's actual last match exists but fell outside the 24h window (no fallback to an earlier match). **Superseded shape (kept here for audit only):** the original design had this method return `List<Match>` with no 24h upper bound, relying on the FE to pick one from a potentially multi-match result; that shape is replaced by the single-candidate query above.
+Prompt bookkeeping uses the same versioned compare-and-set discipline and must create a missing `match_results` document. `MarkResultPromptedService` derives the caller's side(s) from both teams:
 
-### R5 — privacy masking, single read path
+- distinct captain → set only that side's marker;
+- shared captain → set local and visit markers to the same timestamp, representing one `(match, captain)` prompt.
 
-`GetMatchResultService.execute(callerId, matchId): MatchResultView` is the **only** BE-side read of a `MatchResult` that reaches any HTTP response. It:
-1. Resolves whether `callerId` is `isCaptain` on the local or visit team (or neither/a plain member — plain members and non-participants get the same masked/coarse view as an unreported opposing captain; nobody outside the two captains gets more than "not-yet-reported"/"awaiting-other-side" while the match isn't terminal).
-2. If `state` is `NOT_REPORTED` or `PARTIALLY_REPORTED`: returns the caller's own `TeamReport` (if any) plus a coarse status string; **never** the counterpart's raw scores, for **any** caller including a non-captain.
-3. If `state` is `CONCORDANT_VALIDATED` or `DISCREPANT_UNRESOLVED`: returns **both** raw reports to **any** caller — R5's public-in-terminal-state rule, with no additional admin/support carve-out (none is built, per spec.md).
+The repository inserts an empty result aggregate with the marker(s) when no document exists, or compare-and-set updates the current aggregate and increments `version`. It never uses a non-upserting targeted update that can silently match zero documents. Prompt-query filtering treats a shared captain as already prompted or reported when either shared marker/report has been durably recorded, so no second prompt is produced.
 
-### R7 — no corrections, enforced structurally
+### Prompt candidate and app contract
 
-`applyReport` (above) throws `MatchResultAlreadyFinalizedException` for any call once `state` is `CONCORDANT_VALIDATED` or `DISCREPANT_UNRESOLVED` — this is the **entire** correction-prevention mechanism. No admin override path, no time-boxed grace window, no flag to disable the guard. `ReportMatchResultService` surfaces this as `409 Conflict` with a dedicated `ErrorCode`.
+The existing server query remains single-candidate and within the approved closure window: accepted match, `schedule + 1h <= now < schedule + 25h`, most recent schedule, no fallback to an older match. The route filters memberships to captain-held teams and derives whether the caller is captain of one or both participating teams.
 
-### R8 — audit, indefinite retention, explicit TTL exception
+The response remains one nullable match-level prompt. The app stores one `PendingResultPrompt?`, displays one score-tuple form, marks once, and submits once. There is no team/side selector and no queue. Team/color DTO expansion and the prior T36/T38–T40 refinements are outside this plan.
 
-`MatchResult.auditTrail` lives inside the same document as the reports (no separate collection, no TTL index — explicitly the opposite of the `core/shared/` "shared TTL constants" pattern used for other append-only sub-entities). `MatchResultDocument` carries **no TTL index** at the Mongo level (confirmed: no `ensureIndexes()`-style TTL call added for this collection) — flagged here so a future reviewer applying the general TTL pattern by reflex does not "fix" this by mistake.
+### Privacy response matrix
 
-### Every read/write path touching `MatchResult`
+`GetMatchResultService` is the only HTTP-facing result read and applies the canonical R5 matrix:
 
-- **`ReportMatchResultService`** (new) — R1 auth (`team.isCaptain(callerId)` on whichever of local/visit team the caller belongs to; the caller's team is derived server-side from `matchId` + `callerId`, never trusted from the request body), R4 closure guard (`match.isClosedForResultReporting()`), R6 idempotent upsert, R7 terminal guard (via `applyReport`), R8 audit append — one service, one atomic Mongo write.
-- **`GetMatchResultService`** (new) — R5 masking, described above. Any authenticated user may call it (coarse/masked view unless terminal); unauthenticated calls are rejected the same way every other authenticated route in `MatchRoutes` is.
-- **`GetPendingResultPromptsService`** (new; refined 2026-07-28) — R4 detection query, called at app resume with the caller's `teamIds` (same pattern `GetMyMatchRequestsService` already uses — FE supplies `teamIds` it already holds from the loaded user/teams state). Returns `Match?` (a single nullable candidate — the caller's last-played match if it closed less than 24h ago and is unreported/unprompted on the caller's side), not a list, per the refined modal-trigger scope above.
-- **`MarkResultPromptedService`** (new) — R4 one-shot marker write, called the instant the FE shows the modal.
+| State | Raw reports returned |
+|---|---|
+| `NOT_REPORTED` | none |
+| `PARTIALLY_REPORTED` | only the authenticated participating captain's own report; counterpart always `null` |
+| `CONCORDANT_VALIDATED` | raw counterpart remains private; a participating captain may receive only their own report and everyone else receives no raw report |
+| `DISCREPANT_UNRESOLVED` | both raw reports are public to any authenticated caller by explicit carve-out |
 
-### Domain Impact
+Downstream services consume the validated score from the internal aggregate, not by widening the public HTTP response. Shared-captain identical reports do not create a special privacy exception.
 
-- **`stg-api` — new:** `core/match/MatchResult.kt`, `core/match/vo/MatchResultState.kt`, `core/match/matchResultEligibility.kt` (the `isClosedForResultReporting()` extension), `core/match/exception/MatchResultExceptions.kt` (`MatchResultAlreadyFinalizedException`, `MatchNotClosedForResultException`, `MatchResultNotFoundException`), `core/match/port/MatchResultRepository.kt`, `infra/match/mongo/MatchResultDocument.kt`, `infra/match/mongo/MatchResultRepositoryMongo.kt`, `app/match/ReportMatchResultService.kt`, `app/match/GetMatchResultService.kt`, `app/match/GetPendingResultPromptsService.kt`, `app/match/MarkResultPromptedService.kt`.
-- **`stg-api` — extended:** `core/shared/dto/ErrorCode.kt` (new `MATCH_RESULT_*` codes), `ui/match/web/MatchDtos.kt` (new request/response DTOs), `ui/match/web/MatchRoutes.kt` (four new routes, see below), `ui/shared/web/RoutingPlugin.kt` (DI wiring for the four new services + `MatchResultRepositoryMongo`).
-- **`stg-app` — new:** `core/match/MatchResult.kt` (thin mirror: state, own report, counterpart report when visible), `core/match/vo/MatchResultState.kt`, `app/match/ReportMatchResultService.kt`, `app/match/GetMatchResultService.kt`, `app/match/GetPendingResultPromptsService.kt`, `app/match/MarkResultPromptedService.kt`, `ui/match/components/MatchResultPromptBottomSheet.kt` (the reportable UI — score input for both teams, submit button — used both from the one-shot app-open trigger and from `MatchDetailScreen`'s standing entry point).
-- **`stg-app` — extended:** `app/match/port/MatchRepository.kt` (four new methods), `infra/match/web/MatchWebRepository.kt` (four new HTTP calls), `ui/shared/screen/MainScreen.kt` (the existing `LifecycleResumeEffect` block gains a call to `GetPendingResultPromptsService`; on a non-null result — the single last-played, closed-<24h, unprompted match, per the refined R4 rule — show `MatchResultPromptBottomSheet` for it and call `MarkResultPromptedService` the instant it's shown; on `null`, do nothing — see FE trigger design below), `ui/match/screen/MatchDetailScreen.kt` (new standing "Report result" action, visible only when `isClosedForResultReporting` and the caller is a captain of a participating team and the match isn't already terminal — this is the "report later from history" fallback the spec requires; `#17`'s dedicated history screen doesn't exist yet, so this reuses the existing match-detail screen rather than inventing scope belonging to `#17`).
+### No correction and retention
 
-**FE trigger design, one match at a time (superseded 2026-07-28 by the R4 modal-trigger refinement above — kept here for audit).** The original design anticipated `GetPendingResultPromptsService` returning more than one eligible match (e.g. the user missed several weekends) and had the FE pick "the oldest pending match" to show one at a time, marking it prompted and relying on the next app resume to surface the next one. **This is now moot**: `GetPendingResultPromptsService` returns at most one candidate — the captain's single last-played match, gated by the 24h freshness window (R4 refinement) — so there is no list to pick from and no client-side "oldest of N" logic to write. The FE simply shows the modal when the response is non-null and does nothing when it is null (including when an older, never-prompted match exists but has aged past 24h — it is never surfaced by this endpoint, only reachable from match history per R4).
+Both terminal states reject all subsequent writes. Audit data remains inside `match_results`, has no TTL or purge path, and is never included in public responses. No migration/backfill is needed because the collection is new and unshipped.
 
-### Affected Repos
+## API surface
 
-| Repo | Branch (central: `stg/16-private-match-results`, `Arzov/arz-org`, `main`→`main`) | Base → Target | Changes |
+All routes stay under the authenticated `match` entity:
+
+| Route | Method | Contract |
+|---|---|---|
+| `/match/report-result` | `POST` | Server derives distinct/shared captain mode; request has no side selector |
+| `/match/result/{matchId}` | `GET` | Applies discrepancy-only public raw-report visibility |
+| `/match/pending-result-prompts` | `GET` | One nullable candidate, latest-match/24h rule |
+| `/match/mark-result-prompted` | `POST` | Server derives one or both marker sides and persists missing aggregate |
+
+## Affected repos
+
+| Repo | Branch | Base → target | Planned changes |
 |---|---|---|---|
-| `Arzov/arz-org` (central) | `stg/16-private-match-results` | `main` → `main` | Carries `spec.md`, `plan.md`, `tasks.md` |
-| `stg-api` | `feat/stg-16-private-match-results` | `dev` → `dev` | `MatchResult` aggregate, 4 services, 4 routes, migration-free (new collection, nothing to backfill), tests |
-| `stg-app` | `feat/stg-16-private-match-results` | `dev` → `dev` | `MatchResult` mirror, 4 services, `MatchResultPromptBottomSheet`, `MainScreen`/`MatchDetailScreen` wiring, tests |
+| `Arzov/arz-org` | `stg/16-private-match-results` | `main` → `main` | Approved SDD delta only |
+| `Arzov/stg-api` | `feat/stg-16-private-match-results` | `dev` → `dev` | Aggregate, versioned CAS repository, services/routes, privacy, tests |
+| `Arzov/stg-app` | `feat/stg-16-private-match-results` | `dev` → `dev` | Match-result client contract and one match-level reporting surface |
 
-Cross-repository code work: two non-closing child PRs (both referencing `Arzov/arz-org#16`) plus the central coordinator PR (`work:final`, closing reference) — same shape as `#14`.
+The local recovery refs remain preservation evidence only. No recovery commit is replayed unless its exact file is listed in `tasks.md`, its diff matches this delta, and the implementing package verifies it before applying it to the canonical branch.
 
-### New Routes (BE)
+## Dependency graph
 
-Following this codebase's `/{entity}/{action-verb}` convention, all under the existing `match` entity:
+1. **N1 — API domain and persistence foundation:** T1–T7, T12, T16–T17, T20, T22. Establish states, transitions, versioned CAS, durable marker creation, errors, and persistence tests.
+2. **N2 — API behavior and HTTP fan-in:** T8–T11, T13–T15, T18–T19, T21. Depends on N1. Implements server-derived shared captain, privacy matrix, routes, and service tests.
+3. **N3 — App contract:** T23–T30B and T34–T35. Depends on the verified N2 HTTP contract. Implements one nullable prompt and no side selector.
+4. **N4 — App UI:** T31–T33 plus T31A–T31C. Depends on N3. Implements the shared score form and detail fallback without unapproved visual expansion.
+5. **N5 — CTO fan-in:** depends on N1–N4. Verify current heads, AC1–AC10 mapping, V3 commands, privacy searches, no-correction absence, PR linkage, and preservation-scope boundaries.
 
-| Route | Method | Auth | Purpose |
-|---|---|---|---|
-| `/match/report-result` | `POST` | JWT, caller must be `isCaptain` of a participating team | R1/R2/R6/R7 — submit/overwrite the caller's team's report |
-| `/match/result/{matchId}` | `GET` | JWT, any authenticated user | R5 — masked/coarse or full view depending on state and caller |
-| `/match/pending-result-prompts` | `GET` | JWT, any authenticated user (query by caller's `teamIds`) | R4 (refined 2026-07-28) — the caller's single last-played, closed match, only if closed <24h ago and unreported/unprompted on the caller's side; `null` body otherwise (no list, no fallback to an older match) |
-| `/match/mark-result-prompted` | `POST` | JWT, caller must be `isCaptain` of the target match's team | R4 — one-shot marker write |
+N1 and N2 are serialized because they overlap the `MatchResult` contract. App work starts only after the API DTO/route shape is verified. Shared fan-in files and `tasks.md` remain CTO-owned.
 
-### Validation Level
+## Validation
 
-**`V3`** — per spec AC9 (authorization / state-machine / privacy / idempotency / closure / one-time-prompt / audit / terminal-guard all need behavioral proof). `stg-api`: `./gradlew test`. `stg-app`: `./gradlew :composeApp:testDebugUnitTest`. Neither repo has coverage tooling configured (carried-over, unchanged fact from `#13`/`#14`'s plans) — the acceptance bar is a manual criterion → test mapping, not an automated coverage report.
+**V3 before review:** `stg-api` runs `./gradlew test`; `stg-app` runs `./gradlew :composeApp:testDebugUnitTest` and the approved platform compilation check. Required behavioral evidence includes shared-captain direct transition/one audit entry, terminal retry rejection, distinct-side concurrency without lost reports, missing-document prompt durability, no second shared prompt, and the discrepancy-only public privacy matrix.
 
-## Risks
+Neither repository currently has automated line/branch/function coverage tooling. Until separately added, AC9 uses an explicit AC→test mapping and truthful test counts rather than an invented percentage.
 
-1. **`MatchResultAlreadyFinalizedException` as the sole correction-prevention mechanism (R7, accepted, by design).** There is deliberately no override — if a captain fat-fingers a score and both sides happen to (mis)report the same wrong scoreline, `CONCORDANT_VALIDATED` is permanent. This is the explicit, human-approved tradeoff (R7), not an oversight.
-2. **One-modal-per-app-open-session scope decision (superseded 2026-07-28).** The original minimal-scope FE call (show one of potentially several pending matches, pick "the oldest") is replaced by the R4 modal-trigger refinement: the query itself now returns at most one candidate (the captain's last-played match), gated by the 24h window, so there is no multi-match scope decision left to make. A queue/badge UX for surfacing several missed matches at once remains a possible future follow-up, but it is now a distinct feature decision, not a leftover open question from this plan.
-3. **`#17` doesn't exist yet**, so the "report later" fallback lives in `MatchDetailScreen` instead of a dedicated history surface. When `#17` ships, it will likely want to surface the same action — no conflict, `ReportMatchResultService`/`GetMatchResultService` are the shared contract either screen calls.
-4. **No coverage tooling in either repo** (same carried-over fact as `#13`/`#14`).
-5. **Matches with `schedule == null` never close under this rule** (R4) — accepted, out of scope; noted so it isn't mistaken for a bug during review.
-6. **Concurrency guard relies on Mongo single-document atomicity** (`findOneAndUpdate` on `_id = matchId`), not an explicit application-level lock — consistent with the rest of this codebase's style, called out for review since R6/AC4 explicitly requires proof under concurrent requests.
+## Risks and mitigations
 
-## Decisions (human-confirmed, 2026-07-28)
+1. **CAS retry correctness:** mutation of a stale in-memory aggregate could duplicate audit entries. → Apply transitions to a fresh copy on every retry and persist only one successful copy.
+2. **Missing-document races:** concurrent first reports or prompt/report races can contend on `_id`. → Treat duplicate-key as CAS miss, reload, and preserve marker/report state before retry.
+3. **Shared-captain partial legacy state:** the approved direct path is `NOT_REPORTED` only. → No migration exists because the feature is unshipped; reject an unexpected partial shared-captain state rather than inventing a correction.
+4. **Privacy regression:** treating every terminal state alike leaks concordant raw submissions. → State-specific response tests require `counterpartReport=null` for concordant results and public reports only for discrepant results.
+5. **Recovery-scope contamination:** preserved local commits include unapproved DTO/UI refinements. → Replay by exact task/file review only; no whole-branch merge or cherry-pick package.
+6. **Prompt marker loss:** a zero-match update can re-show the modal. → Versioned create-or-CAS marker path plus missing-document persistence test.
 
-- **R1: captain-only, no admin backup** — confirmed, `Team.isCaptainOrAdmin` is never called by this feature.
-- **R4: Uber-style `schedule + 1h` closure, on-demand detection at app open (no scheduler), one-shot `promptedAt` marker, no separate reporting deadline** — confirmed, richer than the original spec draft's placeholder; replaces it entirely rather than merely resolving an open question.
-- **R5: privacy holds pre-terminal only; `DISCREPANT_UNRESOLVED` is public to everyone, no XP to anyone** — confirmed; this also closes the original draft's separate open question about admin/support visibility (moot — it's public to everyone once discrepant).
-- **R7: no corrections, ever, after `CONCORDANT_VALIDATED`** — confirmed; implemented as a structural guard in `MatchResult.applyReport`, not a policy documented-but-unenforced.
-- **R8: indefinite retention, no purge job, explicit exception to the codebase's general shared-TTL pattern** — confirmed.
-- **R4 modal-trigger scope, refined 2026-07-28 (direct CEO decision, after this plan's initial approval on the same date)** — the report/feedback bottom-sheet modal is scoped down from "a list of pending-result-prompts, FE picks the oldest" to "the captain's single last-played, closed match, shown only if that closure happened less than 24 hours ago; otherwise no modal, and the match simply waits in match history for the captain to act on at their own initiative." This is a genuinely material design/acceptance change to an already-`state:ready` Issue (`#16`), applied directly per the CEO's explicit, same-message decision rather than a separate reopen-and-reapprove cycle — see `#16`'s refinement comment for the auditable rationale. Implemented as: (1) a new `isWithinResultPromptWindow` pure predicate alongside the existing `isClosedForResultReporting`; (2) `findLastResultPromptCandidate`/`GetPendingResultPromptsService` return a single nullable `Match?` instead of a list, sorted-desc-limit-1 in the aggregation pipeline; (3) the now-moot "FE trigger design, one match at a time" client-side "pick the oldest" logic is removed — the endpoint itself never returns more than one candidate.
+## Decisions incorporated
+
+- Shared captain: one server-derived submission, identical reports/actor/time, one audit transition, direct concordant terminal state.
+- Distinct captains: existing private independent submissions remain unchanged.
+- Privacy: raw counterpart remains private through concordant validation; only discrepant results expose both reports publicly.
+- Persistence: versioned compare-and-set with retry replaces blind read→replace.
+- Prompt: marker creation is durable on a missing document; shared captain receives one prompt only.
+- Scope: no client side selector, no correction path, no T36/T38–T40 team/color or visual refinements.
