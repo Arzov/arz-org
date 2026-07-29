@@ -6,7 +6,9 @@ Slug: `stg-16-private-match-results` · Central: `Arzov/arz-org#16` (child of `#
 
 ## Approach
 
-`MatchResult` remains a separate aggregate and Mongo document, one-to-one with `Match` through `matchId`. It owns the two team reports, lifecycle state, one-shot prompt markers, audit trail, and an optimistic concurrency `version`. `Match` remains read-only input for participant IDs, schedule, and acceptance status.
+> **Correction (2026-07-29):** the persistence design below was rewritten to match the architecture actually shipped and merged to `stg-api`/`dev` (PR #18, commits `f66ceca` embedding + `4cd3278` simplification, both CEO-decided). It replaces an earlier description — separate `match_results` aggregate, versioned optimistic-concurrency compare-and-set, and a full audit trail — that had been superseded by the shipped code but was left standing in this file after the central-repo reconciliation (`Arzov/arz-org#78`). R1–R9, the acceptance criteria, and the shared-captain domain design below remain unchanged and still describe the shipped behavior.
+
+`MatchResult` is embedded as the `result` field of the `matches` collection's own document (`MatchDocument.result: MatchResultDocument?`) — there is no separate `match_results` collection, no own `_id`, and the parent match's `_id` is its only identity. It owns the two team reports, lifecycle state, and one-shot prompt markers. There is no audit trail and no persistence `version`/optimistic-concurrency field. `Match` remains read-only input for participant IDs, schedule, and acceptance status.
 
 The Streeling Mongo modeling skill classifies this as a normalized control case: `TeamReport.reportedBy` is an `Id` foreign key and embeds no user fields, so no additional backup collection is required.
 
@@ -20,37 +22,31 @@ The Streeling Mongo modeling skill classifies this as a normalized control case:
 
 `ReportMatchResultRequest` remains `{matchId, localScore, visitScore}`. No team ID, side, shared-captain flag, or other client-selected authority is accepted.
 
-### Domain transitions and audit
+### Domain transitions (no audit trail)
 
 `MatchResult` exposes two explicit transition methods rather than an ambiguous local-first branch:
 
-- `applyDistinctCaptainReport(side, report, actorId, at)` updates only the authorized side while state is non-terminal. One side produces `PARTIALLY_REPORTED`; both sides produce `CONCORDANT_VALIDATED` on exact tuple equality or `DISCREPANT_UNRESOLVED` otherwise. Pending resubmission overwrites only that side.
-- `applySharedCaptainReport(report, actorId, at)` requires `NOT_REPORTED`, writes identical local and visit reports using the same immutable score tuple, actor, and timestamp, and transitions directly to `CONCORDANT_VALIDATED`.
+- `applyDistinctCaptainReport(teamId, match, report)` resolves `teamId` against `match.localId`/`match.visitId` and updates only that side while state is non-terminal (`TeamNotInMatchException` otherwise). One side produces `PARTIALLY_REPORTED`; both sides produce a resolved terminal outcome — `LOCAL_WIN`, `VISIT_WIN`, or `DRAW` on an exact score-tuple match, `DISCREPANT_UNRESOLVED` otherwise. Pending resubmission overwrites only that side.
+- `applySharedCaptainReport(report)` requires `NOT_REPORTED`, writes the identical `report` (same score tuple, `reportedBy`, `reportedAt`) to both `localReport` and `visitReport`, and resolves directly to the same terminal outcome (`LOCAL_WIN`/`VISIT_WIN`/`DRAW`; equal scores can never produce `DISCREPANT_UNRESOLVED` here since both reports are the same object). It never emits `PARTIALLY_REPORTED`.
 
-The shared transition appends exactly one audit entry with action `SUBMIT_SHARED_CAPTAIN`, one timestamp, `beforeState=NOT_REPORTED`, and `afterState=CONCORDANT_VALIDATED`. It never emits `PARTIALLY_REPORTED`. Every terminal retry throws `MatchResultAlreadyFinalizedException`; no correction or idempotent terminal rewrite is introduced.
+There is no audit trail (R8 discontinued 2026-07-29) — no `AuditEntry`, no `beforeState`/`afterState` record, no action log. Every terminal retry throws `MatchResultAlreadyFinalizedException`; no correction or idempotent terminal rewrite is introduced.
 
-### Optimistic compare-and-set persistence
+### Persistence: embedded document, unconditional upsert (no CAS)
 
-Blind read→mutate→unconditional full-document replacement is forbidden because concurrent distinct captains can lose one report. `MatchResult`/`MatchResultDocument` therefore carry `version: Long`, starting at zero.
+There is no persistence `version` field and no compare-and-set. `MatchResultRepository.upsert(matchResult)` writes the whole embedded result unconditionally: `MatchResultRepositoryMongo` runs a plain `updateOne(Filters.eq("_id", matchId), Updates.set("result", encodedDocument))` against the `matches` collection. `findByMatchId` reads the parent match document and decodes its `result` sub-document (`null` if absent). No `findOneAndReplace`, no filter on an expected version, no duplicate-key/insert path — the parent `matches` document always exists already (a match is created before any result can exist), so every write is a targeted update, never an insert.
 
-`MatchResultRepository` provides a compare-and-set operation with these semantics:
+Application services (`ReportMatchResultService`) load the current aggregate with `findByMatchId` (or start a fresh `MatchResult(matchId = ...)` if none exists yet), apply the pure transition to it in memory once, and call `upsert` a single time — there is no retry loop. `upsert` returning `false` (zero matched documents) means the parent match itself no longer exists, and the service surfaces `MatchNotFoundException`; it is never treated as write contention. This is a deliberate simplification (2026-07-29, CEO-decided): the design accepts the residual race where two concurrent distinct-captain submissions can read-modify-write past each other and one report can be overwritten, rather than the earlier described versioned retry loop.
 
-- existing document: `findOneAndReplace` or equivalent uses filter `{_id: matchId, version: expectedVersion}` and writes `version=expectedVersion+1`;
-- missing document: insert the version-one document; duplicate-key contention is a compare-and-set miss, not a terminal failure;
-- result: return the stored document on success or `null`/miss on contention.
+The shared-captain method prepares both reports and the resolved terminal state on one in-memory copy before the single `upsert` call; Mongo stores that complete transition atomically in one document write because it is one `updateOne`.
 
-Application services use a bounded retry loop: load the newest aggregate (or a version-zero empty aggregate), apply the pure transition to a copy, attempt compare-and-set, and on a miss reload and reapply. This preserves both sides under concurrent distinct-captain requests and lets the second successful writer evaluate concordance exactly once. A terminal state observed on retry invokes the no-correction guard.
+### One-shot prompt marker
 
-The shared-captain method prepares both reports, terminal state, and one audit entry before one successful compare-and-set; Mongo stores that complete transition atomically in one document write.
+`localPromptedAt`/`visitPromptedAt` are unchanged by the simplification (R4 stays intact). `MarkResultPromptedService` derives the caller's side(s) from both teams:
 
-### Durable one-shot prompt marker
+- distinct captain → mark only that side (`PromptTarget.LOCAL`/`VISIT`);
+- shared captain → mark both sides (`PromptTarget.BOTH`) to the same timestamp, representing one `(match, captain)` prompt.
 
-Prompt bookkeeping uses the same versioned compare-and-set discipline and must create a missing `match_results` document. `MarkResultPromptedService` derives the caller's side(s) from both teams:
-
-- distinct captain → set only that side's marker;
-- shared captain → set local and visit markers to the same timestamp, representing one `(match, captain)` prompt.
-
-The repository inserts an empty result aggregate with the marker(s) when no document exists, or compare-and-set updates the current aggregate and increments `version`. It never uses a non-upserting targeted update that can silently match zero documents. Prompt-query filtering treats a shared captain as already prompted or reported when either shared marker/report has been durably recorded, so no second prompt is produced.
+`MatchResultRepository.markPrompted(matchId, target, promptedAt)` issues a direct `updateOne` with `$set` on the dotted path (`result.localPromptedAt`/`result.visitPromptedAt`) against the `matches` collection. Mongo's dotted-path `$set` creates the `result` sub-document itself if it does not yet exist — no separate insert step, no version field to increment, no CAS. As with `upsert`, a `matchedCount` of zero means the parent match itself vanished and is surfaced as `MatchNotFoundException`. Prompt-query filtering (`isLatestResultPromptCandidate`) treats a shared captain as already prompted or reported when either shared marker/report has been recorded, so no second prompt is produced.
 
 ### Prompt candidate and app contract
 
@@ -66,14 +62,14 @@ The response remains one nullable match-level prompt. The app stores one `Pendin
 |---|---|
 | `NOT_REPORTED` | none |
 | `PARTIALLY_REPORTED` | only the authenticated participating captain's own report; counterpart always `null` |
-| `CONCORDANT_VALIDATED` | raw counterpart remains private; a participating captain may receive only their own report and everyone else receives no raw report |
+| `LOCAL_WIN` / `VISIT_WIN` / `DRAW` | raw counterpart remains private; a participating captain may receive only their own report and everyone else receives no raw report |
 | `DISCREPANT_UNRESOLVED` | both raw reports are public to any authenticated caller by explicit carve-out |
 
 Downstream services consume the validated score from the internal aggregate, not by widening the public HTTP response. Shared-captain identical reports do not create a special privacy exception.
 
 ### No correction and retention
 
-Both terminal states reject all subsequent writes. Audit data remains inside `match_results`, has no TTL or purge path, and is never included in public responses. No migration/backfill is needed because the collection is new and unshipped.
+All four terminal states (`LOCAL_WIN`, `VISIT_WIN`, `DRAW`, `DISCREPANT_UNRESOLVED`) reject all subsequent writes via `rejectTerminalWrite()`/`MatchResultAlreadyFinalizedException`. There is no audit data to retain (no audit trail is kept). The embedded `result` field has no TTL or purge path and is never included in public responses beyond the R5 privacy matrix above. No migration/backfill is needed: the field is new and unshipped, and there is no separate collection to migrate away from.
 
 ## API surface
 
@@ -84,21 +80,21 @@ All routes stay under the authenticated `match` entity:
 | `/match/report-result` | `POST` | Server derives distinct/shared captain mode; request has no side selector |
 | `/match/result/{matchId}` | `GET` | Applies discrepancy-only public raw-report visibility |
 | `/match/pending-result-prompts` | `GET` | One nullable candidate, latest-match/24h rule |
-| `/match/mark-result-prompted` | `POST` | Server derives one or both marker sides and persists missing aggregate |
+| `/match/mark-result-prompted` | `POST` | Server derives one or both marker sides; dotted-path `$set` creates the embedded `result` sub-document if absent |
 
 ## Affected repos
 
 | Repo | Branch | Base → target | Planned changes |
 |---|---|---|---|
 | `Arzov/arz-org` | `stg/16-private-match-results` | `main` → `main` | Approved SDD delta only |
-| `Arzov/stg-api` | `feat/stg-16-private-match-results` | `dev` → `dev` | Aggregate, versioned CAS repository, services/routes, privacy, tests |
+| `Arzov/stg-api` | `feat/stg-16-private-match-results` | `dev` → `dev` | Embedded-result domain model, unconditional-upsert repository, services/routes, privacy, tests |
 | `Arzov/stg-app` | `feat/stg-16-private-match-results` | `dev` → `dev` | Match-result client contract and one match-level reporting surface |
 
 The local recovery refs remain preservation evidence only. No recovery commit is replayed unless its exact file is listed in `tasks.md`, its diff matches this delta, and the implementing package verifies it before applying it to the canonical branch.
 
 ## Dependency graph
 
-1. **N1 — API domain and persistence foundation:** T1–T7, T12, T16–T17, T20, T22. Establish states, transitions, versioned CAS, durable marker creation, errors, and persistence tests.
+1. **N1 — API domain and persistence foundation:** T1–T7, T12, T16–T17, T20, T22. Establish states, transitions, the embedded unconditional-upsert repository, one-shot marker creation, errors, and persistence tests.
 2. **N2 — API behavior and HTTP fan-in:** T8–T11, T13–T15, T18–T19, T21. Depends on N1. Implements server-derived shared captain, privacy matrix, routes, and service tests.
 3. **N3 — App contract:** T23–T30B and T34–T35. Depends on the verified N2 HTTP contract. Implements one nullable prompt and no side selector.
 4. **N4 — App UI:** T31–T33 plus T31A–T31C. Depends on N3. Implements the shared score form and detail fallback without unapproved visual expansion.
@@ -108,24 +104,24 @@ N1 and N2 are serialized because they overlap the `MatchResult` contract. App wo
 
 ## Validation
 
-**V3 before review:** `stg-api` runs `./gradlew test`; `stg-app` runs `./gradlew :composeApp:testDebugUnitTest` and the approved platform compilation check. Required behavioral evidence includes shared-captain direct transition/one audit entry, terminal retry rejection, distinct-side concurrency without lost reports, missing-document prompt durability, no second shared prompt, and the discrepancy-only public privacy matrix.
+**V3 before review:** `stg-api` runs `./gradlew test`; `stg-app` runs `./gradlew :composeApp:testDebugUnitTest` and the approved platform compilation check. Required behavioral evidence includes the shared-captain direct transition to `LOCAL_WIN`/`VISIT_WIN`/`DRAW`, terminal retry rejection, distinct-side single-upsert behavior, prompt-marker persistence, no second shared prompt, and the discrepancy-only public privacy matrix.
 
 Neither repository currently has automated line/branch/function coverage tooling. Until separately added, AC9 uses an explicit AC→test mapping and truthful test counts rather than an invented percentage.
 
 ## Risks and mitigations
 
-1. **CAS retry correctness:** mutation of a stale in-memory aggregate could duplicate audit entries. → Apply transitions to a fresh copy on every retry and persist only one successful copy.
-2. **Missing-document races:** concurrent first reports or prompt/report races can contend on `_id`. → Treat duplicate-key as CAS miss, reload, and preserve marker/report state before retry.
+1. **Concurrent distinct-captain writes:** persistence is a plain unconditional `upsert` (no version/CAS check), so two overlapping distinct-captain submissions can read-modify-write past each other and the loser's report can be silently overwritten. → Accepted as a deliberate trade-off of the 2026-07-29 simplification (CEO-decided); not mitigated by a retry loop.
+2. **Parent match disappearance:** `upsert`/`markPrompted` are targeted `updateOne`s keyed on `_id` against the already-existing `matches` document, not inserts. → A zero-`matchedCount` result means the parent match itself vanished and is surfaced as `MatchNotFoundException`, not treated as write contention.
 3. **Shared-captain partial legacy state:** the approved direct path is `NOT_REPORTED` only. → No migration exists because the feature is unshipped; reject an unexpected partial shared-captain state rather than inventing a correction.
-4. **Privacy regression:** treating every terminal state alike leaks concordant raw submissions. → State-specific response tests require `counterpartReport=null` for concordant results and public reports only for discrepant results.
+4. **Privacy regression:** treating every terminal state alike leaks agreed raw submissions. → State-specific response tests require `counterpartReport=null` for `LOCAL_WIN`/`VISIT_WIN`/`DRAW` and public reports only for `DISCREPANT_UNRESOLVED`.
 5. **Recovery-scope contamination:** preserved local commits include unapproved DTO/UI refinements. → Replay by exact task/file review only; no whole-branch merge or cherry-pick package.
-6. **Prompt marker loss:** a zero-match update can re-show the modal. → Versioned create-or-CAS marker path plus missing-document persistence test.
+6. **Prompt marker loss:** a zero-match update can re-show the modal. → Dotted-path `$set` on `result.localPromptedAt`/`visitPromptedAt` creates the `result` sub-document if absent, plus a persistence test covering the missing-sub-document case.
 
 ## Decisions incorporated
 
-- Shared captain: one server-derived submission, identical reports/actor/time, one audit transition, direct concordant terminal state.
+- Shared captain: one server-derived submission, identical report/actor/time written to both sides, direct terminal outcome (`LOCAL_WIN`/`VISIT_WIN`/`DRAW`), no audit entry.
 - Distinct captains: existing private independent submissions remain unchanged.
-- Privacy: raw counterpart remains private through concordant validation; only discrepant results expose both reports publicly.
-- Persistence: versioned compare-and-set with retry replaces blind read→replace.
-- Prompt: marker creation is durable on a missing document; shared captain receives one prompt only.
+- Privacy: raw counterpart remains private through `LOCAL_WIN`/`VISIT_WIN`/`DRAW`; only `DISCREPANT_UNRESOLVED` exposes both reports publicly.
+- Persistence (2026-07-29 simplification, CEO-decided): `MatchResult` is embedded as `matches.result`, no separate collection; the repository does a plain unconditional `upsert`/`markPrompted`, no version/CAS field, no audit trail.
+- Prompt: `localPromptedAt`/`visitPromptedAt` markers are set directly via dotted-path `$set`, which creates the `result` sub-document if absent; shared captain receives one prompt only.
 - Scope: no client side selector, no correction path, no T36/T38–T40 team/color or visual refinements.
