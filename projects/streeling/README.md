@@ -53,6 +53,7 @@ Ordinary Streeling specifications live at `projects/streeling/.ai/specs/stg-{fea
 |---|---|---|
 | [stg-api](https://github.com/Arzov/stg-api) | Backend API | Ktor REST API — auth, users, teams, matches |
 | [stg-app](https://github.com/Arzov/stg-app) | Mobile app | Kotlin Multiplatform app (Android + iOS) |
+| [stg-growth](https://github.com/Arzov/stg-growth) | Growth | Durable content plans, campaign assets, and acquisition evidence |
 | stg-infra | Infrastructure | Terraform infrastructure scaffold for DEV and PRD; excludes local-only LOC |
 
 ## GitHub Artifacts
