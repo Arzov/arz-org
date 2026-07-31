@@ -1,6 +1,6 @@
 # Plan — Post-Match Player Feedback
 
-Status: approved · Owner: CTO · Date: 2026-07-30
+Status: in-progress · Owner: CTO · Date: 2026-07-31 · Reopened correction
 
 Central child: `Arzov/arz-org#18` (child of `Arzov/arz-org#46`)
 
@@ -14,9 +14,9 @@ The existing result flow stays independent. A new post-match prompt contract com
 
 | Repo | Source / target | Branch | Changes |
 |---|---|---|---|
-| `Arzov/arz-org` | `main` → `main` | `stg/18-post-match-feedback` | Final coordinator and committed SDD context only; no gitlink changes. |
-| `Arzov/stg-api` | `dev` → `dev` | `feat/stg-18-post-match-feedback` | Feedback domain, immutable persistence, migration/indexes, authorization, prompt/history metadata, privacy, account cleanup, and V3 tests. |
-| `Arzov/stg-app` | `dev` → `dev` | `feat/stg-18-post-match-feedback` | Feedback contract/client, shared modal state machine/UI, History actions/ineligibility, localization/accessibility, and V3 tests. |
+| `Arzov/arz-org` | `main` → `main` | `stg/18-remove-participant-snapshot` | Preserve the approved CEO spec and commit the CTO correction replan/evidence only; no gitlink changes. |
+| `Arzov/stg-api` | `dev` → `dev` | `fix/stg-18-remove-participant-snapshot` | Remove copied participant evidence, use current rosters plus match substitutes, add exact-field startup migration, and author focused tests. |
+| `Arzov/stg-app` | read-only | no branch | Wire DTOs and UI remain unchanged because participation derivation is server-internal. |
 
 ## Frozen API Contract
 
@@ -57,7 +57,7 @@ Severe: `ABUSIVE_LANGUAGE`, `DISCRIMINATION_OR_HARASSMENT`, `CHEATING_OR_SCORE_M
 
 Feedback eligibility requires `status=ACCEPTED` and (`schedule + 1h <= now` OR `expireAt <= now`), reusing the exact STG-16/STG-17 closure arithmetic but never checking result existence, state, or consensus.
 
-New accepted matches persist `participantSnapshot` with local and visit roster IDs, capture time, and evidence version. Substitute IDs are appended to that evidence when a cover is accepted. Historical matches without a snapshot resolve current roster membership only as `LEGACY_CURRENT_ROSTER`; that evidence is permitted for STG-18 submission but explicitly cannot support future automatic sanctions or rewards.
+Matches persist no copied participant roster or evidence object. Every feedback-state, submission, prompt, and History evaluation loads the current local and visit team memberships. Substitute participation is read only from `matches.substitutes`. Membership changes therefore intentionally alter later eligibility; STG-18 retains no historical roster proof.
 
 Participation resolves fail-closed in this order:
 
@@ -68,7 +68,7 @@ Participation resolves fail-closed in this order:
 5. Substitute only → both teams are required atomically.
 6. Otherwise → outsider rejection.
 
-`AcceptCoverService` must load both participating teams and reject any roster member before changing substitute state. Result-reporting authorization remains untouched.
+`AcceptCoverService` must load both participating teams and reject any current roster member or existing match substitute before changing `matches.substitutes`; it stores no copied evidence. Result-reporting authorization remains untouched.
 
 ## MongoDB Schema and Migration
 
@@ -84,7 +84,7 @@ createdAt, updatedAt
 
 The complete two-target substitute payload is one MongoDB document and one insert, so it is atomic. `createdAt` and `updatedAt` are equal on insert and never change because there is no edit path. Duplicate-key handling validates the stored document and compares its normalized `targets` directly with the normalized retry to distinguish exact idempotency from conflict. `schemaVersion`, `payloadHash`, and the participation evidence object are not persisted in new submissions.
 
-Startup migration is idempotent and ordered: inspect every existing `match_votes` document before mutation; discard only recognized pre-STG-18 per-target records that have no `targets` and carry the old `teamId`/`qualification` shape; transform interim STG-18 records with a trusted bounded `targets` array by mapping their participation object or kind to `LOCAL`, `VISIT`, or `SUBSTITUTE`, copying `submittedAt` to equal `createdAt`/`updatedAt`, and removing `schemaVersion`/`payloadHash`/`submittedAt`; accept already-current records only after validating the complete new shape; and fail closed on unknown or ambiguous documents rather than trusting or deleting them. Then drop only identified incompatible legacy vote indexes and create named indexes for unique `(matchId,userId)`, `userId`, `targets.teamId + createdAt`, and prompt-receipt uniqueness. Repeated migration is a no-op for already-current documents. No TTL index is created. Unknown conflicting index definitions fail startup rather than being overwritten silently.
+Startup migration is idempotent and ordered. For `matches`, one bounded `updateMany` selects documents where the exact top-level `participantSnapshot` field exists and applies only `$unset: { participantSnapshot: "" }`; repeated runs match nothing and no other match field is mutated. The existing `match_votes` migration remains unchanged in outcome: inspect every document before mutation; discard only recognized pre-STG-18 per-target records; transform validated interim STG-18 records to the simplified scalar-participation shape; accept valid current records as no-ops; and fail closed on unknown or ambiguous shapes. Existing index behavior, including the ordinary non-TTL `expireAt` index and feedback indexes, remains unchanged.
 
 Feedback prompt receipts are private and contain only deterministic identity, `matchId`, `userId`, and `promptedAt`; account deletion removes both authored `match_votes` documents and these receipts. Match history itself is retained.
 
@@ -124,14 +124,17 @@ A2 + A3 + A4 + B2
 
 A4 + approved 2026-07-30 schema replan
 └── A5 API `match_votes` simplification + focused V1 static evidence
+
+Approved 2026-07-31 reopen/replan + clean branch topology
+└── A6 API participant-snapshot removal + exact-field migration + focused V1 static evidence
 ```
 
-`A1` and `B1` are independently ready after branch topology exists because the wire contract above is frozen and their repositories/paths do not overlap. `A2` and `A3` may then run in parallel after `A1` when their exact files remain path-disjoint. `B2` follows `B1`. `A4` serializes API shared wiring/routes. The approved material persistence replan adds serialized node `A5` on the existing API branch after the replan is committed and recorded on Issue #18. The CTO alone owns `tasks.md`, cross-repository fan-in, Git/GitHub, and Issue evidence.
+`A1`–`A5` and `B1`–`B2` are historical completed nodes. The reopened correction is serialized as `A6` because its domain, Mongo, services, and focused tests overlap. `A6` starts only after the new central/API draft topology and committed replan exist. The app remains read-only unless static inspection proves a public wire change. The CTO alone owns `tasks.md`, cross-repository fan-in, Git/GitHub, and Issue evidence.
 
 ## Risks and Mitigations
 
 - **HIGH — destructive legacy cleanup:** selector or index misidentification could delete trusted data → classify all documents before mutation, delete only recognized target-less per-target legacy records, transform only validated interim target documents, and fail startup on unknown shapes or index conflicts.
-- **HIGH — authorization drift:** current membership can differ from played membership → prefer accepted-match snapshots; label legacy fallback; test dual-roster and overlap fail-closed paths.
+- **HIGH — accepted eligibility drift:** current membership can differ from played membership → accept this product tradeoff explicitly; test join/leave effects, dual roster, substitute overlap, and outsider fail-closed paths.
 - **HIGH — concurrent duplicate submission:** check-then-insert can race → deterministic ID plus unique compound index; after duplicate key, validate and compare normalized stored targets directly.
 - **MEDIUM — prompt/result coupling:** a shared UI could accidentally make writes dependent → separate endpoints, services, reducer states, drafts, and retry actions.
 - **MEDIUM — privacy regression:** old routes or DTOs could expose raw feedback → delete raw readers, assert response shapes, and targeted-search for legacy route/DTO symbols.
@@ -140,7 +143,7 @@ A4 + approved 2026-07-30 schema replan
 
 ## V3 Verification Plan
 
-API: domain validation, taxonomy/severe-comment rules, eligibility timing independent of result, participant/dual/overlap matrix, snapshot and legacy fallback, cover-overlap prevention, atomic substitute targets, exact retry/different retry race behavior, migration/index idempotency, prompt receipts, History privacy, legacy route removal, account deletion, route status/error codes, full build/test/lint, and clean ≥95% line/branch/function coverage for changed executable code.
+API: domain validation, taxonomy/severe-comment rules, eligibility timing independent of result, current-roster/substitute/dual/overlap matrix, cover-overlap prevention, atomic substitute targets, exact retry/different retry race behavior, exact-field match migration, existing feedback migration/index idempotency, prompt receipts, History privacy, legacy route removal, account deletion, route status/error codes, full build/test/lint, and clean ≥95% line/branch/function coverage for changed executable code.
 
 App: DTO/client contracts, no raw reader, reducer transition matrix, independent partial-failure retries, one/two-target forms, History states and dual-roster message, app-entry one-shot behavior, localized resources/accessibility, full KMP build/test/lint, and clean ≥95% line/branch/function coverage for changed executable code.
 
@@ -149,3 +152,10 @@ Fan-in: targeted searches across spec/plan/tasks and both repository diffs for e
 ## Approved Schema Replan — 2026-07-30
 
 The human approved replacing the interim schema-v1/hash design with the simplified `match_votes` shape above. The app and public API wire contracts do not change, so `Arzov/stg-app` is not modified. This delta uses V1 static validation only by explicit instruction: update focused tests as executable specifications, run targeted searches and `git diff --check`, and do not run Gradle, tests, builds, compilation, lint, coverage, API, Docker, or MongoDB. Residual compile/runtime/migration risk remains open until separately authorized executable validation.
+
+
+## Approved Participant-Snapshot Removal Replan — 2026-07-31
+
+The human reopened STG-18 at P1 with Target Date 2026-07-31 and authorized immediate work. The correction removes the Match snapshot field/type/codec/capture/read paths and obsolete snapshot-vs-legacy evidence labeling; current team membership always supplies regular participation while `matches.substitutes` supplies substitute participation. `AcceptCoverService` checks current rosters before appending a substitute. `MatchRepositoryMongo.ensureIndexes()` performs the exact idempotent startup `$unset` before normal index initialization. The `match_votes` stored shape, result behavior, wire DTOs, and app remain unchanged.
+
+This correction is V1 static only by explicit instruction. Focused tests are authored or updated as executable specifications but are not run. Required checks are production/test negative searches and `git diff --check`; Gradle, tests, build, compile, lint, coverage, API/app execution, Docker, MongoDB, and direct database mutation are prohibited. Residual compile/runtime/serialization/migration risk remains for human review.
