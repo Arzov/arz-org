@@ -121,15 +121,25 @@ Dependencies: A4 and B2 with all package evidence.
 
 Dependencies: approved CEO `spec.md` delta, committed CTO `plan.md`/`tasks.md` replan, and Issue #18 replan receipt. Serialized on the existing API branch after A4; no app dependency or app write.
 
-- [ ] A5.1 MODIFY `src/main/kotlin/com/arzov/streeling/core/match/MatchFeedback.kt` — remove schema/hash/submission-time fields and hashing code from the submission domain, introduce persisted `LOCAL`/`VISIT`/`SUBSTITUTE` participation, retain normalized targets, and carry equal immutable `createdAt`/`updatedAt`.
-- [ ] A5.2 MODIFY `src/main/kotlin/com/arzov/streeling/infra/match/mongo/MatchFeedbackDocument.kt` — persist exactly `_id`, `matchId`, `userId`, scalar participation, `targets`, `createdAt`, and `updatedAt`; retain the separate prompt-receipt document unchanged.
-- [ ] A5.3 MODIFY `src/main/kotlin/com/arzov/streeling/infra/match/mongo/MatchFeedbackRepositoryMongo.kt` — compare validated normalized stored targets on duplicate, classify all migration documents before mutation, discard only recognized target-less legacy votes, transform validated interim target documents idempotently/fail-closed, and replace the team-time index with `createdAt`.
-- [ ] A5.4 MODIFY `src/main/kotlin/com/arzov/streeling/app/match/SubmitMatchFeedbackService.kt` — construct the simplified immutable submission with one timestamp copied to `createdAt` and `updatedAt`; do not change the wire response.
-- [ ] A5.5 MODIFY `src/test/kotlin/com/arzov/streeling/core/match/MatchFeedbackTest.kt` — replace hash/schema assertions with scalar participation, normalized target equality, and immutable timestamp assertions.
-- [ ] A5.6 MODIFY `src/test/kotlin/com/arzov/streeling/infra/match/mongo/MatchFeedbackDocumentTest.kt` — assert the exact seven-field stored shape, scalar enum values, equal timestamps, round trips, and rejection of invalid persisted timestamps/targets.
-- [ ] A5.7 MODIFY `src/test/kotlin/com/arzov/streeling/infra/match/mongo/MatchFeedbackRepositoryMongoTest.kt` — specify direct-target duplicate classification, legacy/interim/current/unknown migration decisions, migration idempotency/fail-closed behavior, and `createdAt` indexes.
-- [ ] A5.8 MODIFY `src/test/kotlin/com/arzov/streeling/app/match/SubmitMatchFeedbackServiceTest.kt` — specify direct normalized-target retry behavior and equal unchanged submission timestamps without hash use.
-- [ ] A5.9 CTO V1 FAN-IN — inspect the complete API diff, run targeted schema/index/wire searches and `git diff --check`, record all skipped executable checks and residual risks, then update API PR #20 and Issue #18 evidence.
+- [x] A5.1 MODIFY `src/main/kotlin/com/arzov/streeling/core/match/MatchFeedback.kt` — remove schema/hash/submission-time fields and hashing code from the submission domain, introduce persisted `LOCAL`/`VISIT`/`SUBSTITUTE` participation, retain normalized targets, and carry equal immutable `createdAt`/`updatedAt`.
+- [x] A5.2 MODIFY `src/main/kotlin/com/arzov/streeling/infra/match/mongo/MatchFeedbackDocument.kt` — persist exactly `_id`, `matchId`, `userId`, scalar participation, `targets`, `createdAt`, and `updatedAt`; retain the separate prompt-receipt document unchanged.
+- [x] A5.3 MODIFY `src/main/kotlin/com/arzov/streeling/infra/match/mongo/MatchFeedbackRepositoryMongo.kt` — compare validated normalized stored targets on duplicate, classify all migration documents before mutation, discard only recognized target-less legacy votes, transform validated interim target documents idempotently/fail-closed, and replace the team-time index with `createdAt`.
+- [x] A5.4 MODIFY `src/main/kotlin/com/arzov/streeling/app/match/SubmitMatchFeedbackService.kt` — construct the simplified immutable submission with one timestamp copied to `createdAt` and `updatedAt`; do not change the wire response.
+- [x] A5.5 MODIFY `src/test/kotlin/com/arzov/streeling/core/match/MatchFeedbackTest.kt` — replace hash/schema assertions with scalar participation, normalized target equality, and immutable timestamp assertions.
+- [x] A5.6 MODIFY `src/test/kotlin/com/arzov/streeling/infra/match/mongo/MatchFeedbackDocumentTest.kt` — assert the exact seven-field stored shape, scalar enum values, equal timestamps, round trips, and rejection of invalid persisted timestamps/targets.
+- [x] A5.7 MODIFY `src/test/kotlin/com/arzov/streeling/infra/match/mongo/MatchFeedbackRepositoryMongoTest.kt` — specify direct-target duplicate classification, legacy/interim/current/unknown migration decisions, migration idempotency/fail-closed behavior, and `createdAt` indexes.
+- [x] A5.8 MODIFY `src/test/kotlin/com/arzov/streeling/app/match/SubmitMatchFeedbackServiceTest.kt` — specify direct normalized-target retry behavior and equal unchanged submission timestamps without hash use.
+- [x] A5.9 CTO V1 FAN-IN — inspected the complete API diff, ran targeted schema/index/wire searches and `git diff --check`, recorded all skipped executable checks and residual risks, and updated API PR #20 and Issue #18 evidence.
+
+### A5 V1 evidence — 2026-07-30
+
+- Central approved replan: `b955b9e3918240ab31804bf025a030f74f96a887`; Issue receipt: `https://github.com/Arzov/arz-org/issues/18#issuecomment-5138613789`.
+- API implementation: `ab7128be1e084184dcc032f115248066d72d676f`; PR receipt: `https://github.com/Arzov/stg-api/pull/20#issuecomment-5138720655`.
+- Exact API paths: the four A5 production files and four focused test files listed above; no route, DTO, app, Match snapshot, result-semantic, account-cleanup, prompt-receipt, or unrelated path changed.
+- Static review verified the exact seven-field submission document; scalar participation; equal immutable timestamps; direct validated stored-target duplicate comparison; all-documents-first legacy/interim/current/unknown migration classification; retry-safe transformation; the `targets.teamId + createdAt` index; and unchanged `{ state, idempotent }` wire response.
+- Targeted source searches found no `schemaVersion`, `payloadHash`, `submittedAt`, canonical hash input, or old submitted-time index symbol in the new domain/document/write path. Historical field names remain only in the bounded interim migration/index recognizer; unrelated notification schema versions and authentication hashing remain outside STG-18.
+- `git diff --check` passed before the API commit. Focused tests were updated but **NOT RUN**. Gradle, tests, build, compilation, lint, coverage, API, Docker, and MongoDB were skipped by explicit human V1-only instruction.
+- Residual risk: compilation, runtime serialization/codec behavior, real MongoDB migration behavior, and executable regressions remain unproven until separately authorized validation. This evidence does not authorize readiness, merge, closure, deployment, force, deletion, or database mutation.
 
 ### F1 static checkpoint — 2026-07-30
 
