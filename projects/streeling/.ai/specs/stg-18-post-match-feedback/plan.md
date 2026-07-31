@@ -27,10 +27,10 @@ All routes are authenticated and entity-owned under `/match/*`.
 - `POST /match/submit-feedback`
 - Request: `{ matchId, targets: [{ teamId, stars, tags, comment }] }`.
 - `stars` is an integer `1..5`; `tags` contains zero to five unique enum values; `comment` is trimmed and at most 500 Unicode code points; a severe tag requires a nonblank comment.
-- Targets are normalized in deterministic `teamId` order; tags are normalized in enum-name order; the canonical normalized payload is SHA-256 hashed.
+- Targets are normalized in deterministic `teamId` order and tags are normalized in enum-name order. Exact-retry idempotency compares the normalized stored targets directly; no payload hash is stored or compared.
 - First valid write creates one immutable document and returns `201` with `{ state: "SUBMITTED", idempotent: false }`.
 - An exact normalized retry returns `200` with `{ state: "SUBMITTED", idempotent: true }`; a different retry returns `409` with `MATCH_FEEDBACK_ALREADY_SUBMITTED`.
-- The response never echoes stars, tags, comments, author identity, or the payload hash.
+- The response never echoes stars, tags, comments, or author identity.
 
 ### Prompt
 
@@ -72,19 +72,19 @@ Participation resolves fail-closed in this order:
 
 ## MongoDB Schema and Migration
 
-`match_votes` stores one schema-versioned document per `(matchId,userId)`:
+`match_votes` stores one immutable document per `(matchId,userId)`:
 
 ```text
 _id: "<matchId>_<userId>"
-schemaVersion: 1
-matchId, userId, payloadHash, submittedAt
-participation: { kind, evidenceSource, localRosterMember, visitRosterMember, substitute }
+matchId, userId
+participation: LOCAL | VISIT | SUBSTITUTE
 targets: [{ teamId, stars, tags[], comment }]
+createdAt, updatedAt
 ```
 
-The complete two-target substitute payload is one MongoDB document and one insert, so it is atomic. There is no update path after insertion. Duplicate-key handling reads the existing hash to distinguish exact idempotent retry from conflicting payload.
+The complete two-target substitute payload is one MongoDB document and one insert, so it is atomic. `createdAt` and `updatedAt` are equal on insert and never change because there is no edit path. Duplicate-key handling validates the stored document and compares its normalized `targets` directly with the normalized retry to distinguish exact idempotency from conflict. `schemaVersion`, `payloadHash`, and the participation evidence object are not persisted in new submissions.
 
-Startup migration is idempotent and ordered: inspect indexes; delete legacy records whose `schemaVersion` is absent or not `1` (approved discard, never import); drop only identified incompatible legacy vote indexes; create named indexes for unique `(matchId,userId)`, `userId`, `targets.teamId + submittedAt`, and prompt-receipt uniqueness. No TTL index is created. Unknown conflicting index definitions fail startup rather than being overwritten silently.
+Startup migration is idempotent and ordered: inspect every existing `match_votes` document before mutation; discard only recognized pre-STG-18 per-target records that have no `targets` and carry the old `teamId`/`qualification` shape; transform interim STG-18 records with a trusted bounded `targets` array by mapping their participation object or kind to `LOCAL`, `VISIT`, or `SUBSTITUTE`, copying `submittedAt` to equal `createdAt`/`updatedAt`, and removing `schemaVersion`/`payloadHash`/`submittedAt`; accept already-current records only after validating the complete new shape; and fail closed on unknown or ambiguous documents rather than trusting or deleting them. Then drop only identified incompatible legacy vote indexes and create named indexes for unique `(matchId,userId)`, `userId`, `targets.teamId + createdAt`, and prompt-receipt uniqueness. Repeated migration is a no-op for already-current documents. No TTL index is created. Unknown conflicting index definitions fail startup rather than being overwritten silently.
 
 Feedback prompt receipts are private and contain only deterministic identity, `matchId`, `userId`, and `promptedAt`; account deletion removes both authored `match_votes` documents and these receipts. Match history itself is retained.
 
@@ -121,15 +121,18 @@ A0 frozen wire/domain contract
 
 A2 + A3 + A4 + B2
 └── F1 cross-repository V3 fan-in and acceptance mapping
+
+A4 + approved 2026-07-30 schema replan
+└── A5 API `match_votes` simplification + focused V1 static evidence
 ```
 
-`A1` and `B1` are independently ready after branch topology exists because the wire contract above is frozen and their repositories/paths do not overlap. `A2` and `A3` may then run in parallel after `A1` when their exact files remain path-disjoint. `B2` follows `B1`. `A4` serializes API shared wiring/routes. The CTO alone owns `tasks.md`, cross-repository fan-in, Git/GitHub, and Issue evidence.
+`A1` and `B1` are independently ready after branch topology exists because the wire contract above is frozen and their repositories/paths do not overlap. `A2` and `A3` may then run in parallel after `A1` when their exact files remain path-disjoint. `B2` follows `B1`. `A4` serializes API shared wiring/routes. The approved material persistence replan adds serialized node `A5` on the existing API branch after the replan is committed and recorded on Issue #18. The CTO alone owns `tasks.md`, cross-repository fan-in, Git/GitHub, and Issue evidence.
 
 ## Risks and Mitigations
 
-- **HIGH — destructive legacy cleanup:** selector or index misidentification could delete trusted data → delete only non-v1 records under the explicitly approved legacy discard, use named/index-shape checks, idempotency tests, and startup failure on unknown conflicts.
+- **HIGH — destructive legacy cleanup:** selector or index misidentification could delete trusted data → classify all documents before mutation, delete only recognized target-less per-target legacy records, transform only validated interim target documents, and fail startup on unknown shapes or index conflicts.
 - **HIGH — authorization drift:** current membership can differ from played membership → prefer accepted-match snapshots; label legacy fallback; test dual-roster and overlap fail-closed paths.
-- **HIGH — concurrent duplicate submission:** check-then-insert can race → deterministic ID plus unique compound index; classify duplicate key by canonical hash.
+- **HIGH — concurrent duplicate submission:** check-then-insert can race → deterministic ID plus unique compound index; after duplicate key, validate and compare normalized stored targets directly.
 - **MEDIUM — prompt/result coupling:** a shared UI could accidentally make writes dependent → separate endpoints, services, reducer states, drafts, and retry actions.
 - **MEDIUM — privacy regression:** old routes or DTOs could expose raw feedback → delete raw readers, assert response shapes, and targeted-search for legacy route/DTO symbols.
 - **MEDIUM — Unicode validation mismatch:** UTF-16 length differs from code points → one shared code-point rule in API domain and mirrored app presentation tests; API remains authoritative.
@@ -142,3 +145,7 @@ API: domain validation, taxonomy/severe-comment rules, eligibility timing indepe
 App: DTO/client contracts, no raw reader, reducer transition matrix, independent partial-failure retries, one/two-target forms, History states and dual-roster message, app-entry one-shot behavior, localized resources/accessibility, full KMP build/test/lint, and clean ≥95% line/branch/function coverage for changed executable code.
 
 Fan-in: targeted searches across spec/plan/tasks and both repository diffs for every approved edge case; verify no public/raw feedback surface, automated consequence, TTL, result-semantic change, legacy import, gitlink change, deployment, or unrelated mutation.
+
+## Approved Schema Replan — 2026-07-30
+
+The human approved replacing the interim schema-v1/hash design with the simplified `match_votes` shape above. The app and public API wire contracts do not change, so `Arzov/stg-app` is not modified. This delta uses V1 static validation only by explicit instruction: update focused tests as executable specifications, run targeted searches and `git diff --check`, and do not run Gradle, tests, builds, compilation, lint, coverage, API, Docker, or MongoDB. Residual compile/runtime/migration risk remains open until separately authorized executable validation.

@@ -11,7 +11,7 @@ Each task changes exactly one file. A developer reports completed IDs and eviden
 Dependencies: branch/PR topology and frozen `plan.md` contract. Independently ready with B1.
 
 - [x] A1.1 MODIFY `src/main/kotlin/com/arzov/streeling/core/match/Match.kt` — add versioned participant snapshot/evidence fields and fail-closed participation classification without changing result permissions.
-- [x] A1.2 CREATE `src/main/kotlin/com/arzov/streeling/core/match/MatchFeedback.kt` — define immutable submission/target/tag/category/participation/evidence/state models, normalization, code-point validation, severe-comment rule, deterministic ID, and canonical payload hash input.
+- [x] A1.2 CREATE `src/main/kotlin/com/arzov/streeling/core/match/MatchFeedback.kt` — define immutable submission/target/tag/category/participation/evidence/state models, normalization, code-point validation, severe-comment rule, deterministic ID, and direct normalized-target equality.
 - [x] A1.3 DELETE `src/main/kotlin/com/arzov/streeling/core/match/MatchVote.kt` — remove the mutable per-target vote domain scaffold.
 - [x] A1.4 CREATE `src/main/kotlin/com/arzov/streeling/core/match/exception/MatchFeedbackExceptions.kt` — add coded eligibility, overlap, dual-roster, validation, and immutable-conflict exceptions.
 - [x] A1.5 MODIFY `src/main/kotlin/com/arzov/streeling/core/shared/dto/ErrorCode.kt` — register stable `MATCH_FEEDBACK_*` codes used by API and app localization.
@@ -20,20 +20,20 @@ Dependencies: branch/PR topology and frozen `plan.md` contract. Independently re
 - [x] A1.8 DELETE `src/main/kotlin/com/arzov/streeling/core/match/port/MatchVoteReadRepository.kt` — remove legacy raw search/list operations.
 - [x] A1.9 DELETE `src/main/kotlin/com/arzov/streeling/core/match/port/MatchVoteWriteRepository.kt` — remove legacy mutable save/delete surface.
 - [x] A1.10 MODIFY `src/main/kotlin/com/arzov/streeling/core/match/port/MatchRepository.kt` — add snapshot-aware History/prompt candidate contract while retaining STG-16 result contracts.
-- [x] A1.11 CREATE `src/test/kotlin/com/arzov/streeling/core/match/MatchFeedbackTest.kt` — cover normalization, taxonomy, bounds, Unicode code points, severe tags, deterministic identity/hash input, and participation target matrix.
+- [x] A1.11 CREATE `src/test/kotlin/com/arzov/streeling/core/match/MatchFeedbackTest.kt` — cover normalization, taxonomy, bounds, Unicode code points, severe tags, deterministic identity/direct target equality, and participation target matrix.
 
 ## Node A2 — API Persistence and Migration
 
 Dependencies: A1. Path-disjoint from A3 after A1 fan-in.
 
 - [x] A2.1 MODIFY `src/main/kotlin/com/arzov/streeling/infra/match/mongo/MatchDocument.kt` — serialize/deserialize participant snapshots and preserve absent-snapshot legacy compatibility.
-- [x] A2.2 CREATE `src/main/kotlin/com/arzov/streeling/infra/match/mongo/MatchFeedbackDocument.kt` — map schema-v1 immutable submissions and private prompt receipts without logging raw fields.
+- [x] A2.2 CREATE `src/main/kotlin/com/arzov/streeling/infra/match/mongo/MatchFeedbackDocument.kt` — map immutable submissions with scalar participation and standard immutable timestamps, plus private prompt receipts, without logging raw fields.
 - [x] A2.3 DELETE `src/main/kotlin/com/arzov/streeling/infra/match/mongo/MatchVoteDocument.kt` — remove the mutable legacy document codec.
-- [x] A2.4 CREATE `src/main/kotlin/com/arzov/streeling/infra/match/mongo/MatchFeedbackRepositoryMongo.kt` — retain `match_votes`, implement insert-only duplicate/hash classification, batched lookup, receipt storage/cleanup, approved legacy-record discard, incompatible-index replacement, named indexes, and no TTL.
+- [x] A2.4 CREATE `src/main/kotlin/com/arzov/streeling/infra/match/mongo/MatchFeedbackRepositoryMongo.kt` — retain `match_votes`, implement insert-only duplicate/direct-target classification, batched lookup, receipt storage/cleanup, shape-aware legacy discard/interim transformation, incompatible-index replacement, named indexes, and no TTL.
 - [x] A2.5 DELETE `src/main/kotlin/com/arzov/streeling/infra/match/mongo/MatchVoteRepositoryMongo.kt` — remove legacy upsert/search/index behavior.
 - [x] A2.6 MODIFY `src/main/kotlin/com/arzov/streeling/infra/match/mongo/MatchRepositoryMongo.kt` — make History/prompt selection snapshot-aware, include substitutes and legacy fallback, represent dual roster explicitly, and preserve Mongo pagination/sort.
-- [x] A2.7 CREATE `src/test/kotlin/com/arzov/streeling/infra/match/mongo/MatchFeedbackDocumentTest.kt` — verify schema-v1 round trip and that metadata mapping does not expose raw payload through response models.
-- [x] A2.8 CREATE `src/test/kotlin/com/arzov/streeling/infra/match/mongo/MatchFeedbackRepositoryMongoTest.kt` — cover atomic insert, exact/different retry including duplicate races, batched lookup, receipt/account cleanup, legacy discard, index idempotency/conflict failure, and no TTL.
+- [x] A2.7 CREATE `src/test/kotlin/com/arzov/streeling/infra/match/mongo/MatchFeedbackDocumentTest.kt` — verify simplified-document round trip, scalar participation, equal immutable timestamps, and bounded private metadata.
+- [x] A2.8 CREATE `src/test/kotlin/com/arzov/streeling/infra/match/mongo/MatchFeedbackRepositoryMongoTest.kt` — cover atomic insert, exact/different direct-target retry including duplicate races, batched lookup, receipt/account cleanup, shape-aware migration, index idempotency/conflict failure, and no TTL.
 - [x] A2.9 MODIFY `src/test/kotlin/com/arzov/streeling/infra/match/mongo/MatchRepositoryMongoTest.kt` — cover snapshot History discovery, dual roster, overlap, substitute, legacy-current-roster fallback, timing OR condition, and result-independence.
 
 ## Node A3 — API Application Services
@@ -43,7 +43,7 @@ Dependencies: A1. Path-disjoint from A2 after A1 fan-in.
 - [x] A3.1 MODIFY `src/main/kotlin/com/arzov/streeling/app/match/AcceptMatchService.kt` — atomically capture local/visit roster snapshots when a match becomes `ACCEPTED`.
 - [ ] A3.2 MODIFY `src/main/kotlin/com/arzov/streeling/app/match/AcceptCoverService.kt` — reject either-roster members before substitute acceptance and append valid substitutes to participation evidence.
 - [x] A3.3 CREATE `src/main/kotlin/com/arzov/streeling/app/match/GetMatchFeedbackStateService.kt` — derive `AVAILABLE`/`SUBMITTED`/`INELIGIBLE`, exact targets, evidence source, and stable reason independent of results.
-- [x] A3.4 CREATE `src/main/kotlin/com/arzov/streeling/app/match/SubmitMatchFeedbackService.kt` — authorize and normalize one/both targets, enforce atomic immutable submission, and classify exact versus conflicting retry.
+- [x] A3.4 CREATE `src/main/kotlin/com/arzov/streeling/app/match/SubmitMatchFeedbackService.kt` — authorize and normalize one/both targets, set equal immutable creation/update timestamps, enforce atomic immutable submission, and classify exact versus conflicting retry.
 - [ ] A3.5 CREATE `src/main/kotlin/com/arzov/streeling/app/match/GetPendingPostMatchPromptService.kt` — compose the most-recent eligible feedback candidate with the unchanged pending-result action for the same match.
 - [x] A3.6 CREATE `src/main/kotlin/com/arzov/streeling/app/match/MarkPostMatchPromptedService.kt` — revalidate and independently persist result marker and/or feedback receipt.
 - [ ] A3.7 MODIFY `src/main/kotlin/com/arzov/streeling/app/match/GetMatchHistoryService.kt` — batch-enrich History with feedback state/targets/reasons without raw feedback or N+1 reads.
@@ -53,7 +53,7 @@ Dependencies: A1. Path-disjoint from A2 after A1 fan-in.
 - [x] A3.11 CREATE `src/test/kotlin/com/arzov/streeling/app/match/AcceptMatchServiceTest.kt` — prove accepted-match snapshot capture for both rosters.
 - [x] A3.12 CREATE `src/test/kotlin/com/arzov/streeling/app/match/AcceptCoverServiceTest.kt` — prove roster/substitute overlap rejection and valid substitute evidence update.
 - [x] A3.13 CREATE `src/test/kotlin/com/arzov/streeling/app/match/GetMatchFeedbackStateServiceTest.kt` — cover timing OR logic, result-independence, regular/substitute/dual/overlap/outsider, submitted state, and legacy evidence.
-- [x] A3.14 CREATE `src/test/kotlin/com/arzov/streeling/app/match/SubmitMatchFeedbackServiceTest.kt` — cover one-target/two-target authorization, validation, atomicity, exact idempotency, different retry conflict, and no edits.
+- [x] A3.14 CREATE `src/test/kotlin/com/arzov/streeling/app/match/SubmitMatchFeedbackServiceTest.kt` — cover one-target/two-target authorization, validation, atomicity, direct normalized-target idempotency, different retry conflict, equal immutable timestamps, and no edits.
 - [x] A3.15 CREATE `src/test/kotlin/com/arzov/streeling/app/match/GetPendingPostMatchPromptServiceTest.kt` — cover result-only, feedback-only, combined, no-action, one-shot receipt, and result-consensus independence.
 - [x] A3.16 MODIFY `src/test/kotlin/com/arzov/streeling/app/match/GetMatchHistoryServiceTest.kt` — cover batched feedback enrichment and privacy-safe History state.
 
@@ -117,6 +117,20 @@ Dependencies: A4 and B2 with all package evidence.
 - [x] F1.4 Targeted negative search — production legacy route/reader symbols are absent; feedback TTL exists only as a fail-closed index guard; no feedback response/logging/public-rating/automated-consequence surface or committed product gitlink change was found. The legacy route strings remain only in the route-unavailability test.
 - [x] F1.5 Evidence fan-in — this static checkpoint records exact heads, verified tasks, skipped executable checks, and blockers; the Issue/PR checkpoint is updated without requesting merge or closure because evidence has not passed.
 
+## Node A5 — Approved `match_votes` Schema Simplification
+
+Dependencies: approved CEO `spec.md` delta, committed CTO `plan.md`/`tasks.md` replan, and Issue #18 replan receipt. Serialized on the existing API branch after A4; no app dependency or app write.
+
+- [ ] A5.1 MODIFY `src/main/kotlin/com/arzov/streeling/core/match/MatchFeedback.kt` — remove schema/hash/submission-time fields and hashing code from the submission domain, introduce persisted `LOCAL`/`VISIT`/`SUBSTITUTE` participation, retain normalized targets, and carry equal immutable `createdAt`/`updatedAt`.
+- [ ] A5.2 MODIFY `src/main/kotlin/com/arzov/streeling/infra/match/mongo/MatchFeedbackDocument.kt` — persist exactly `_id`, `matchId`, `userId`, scalar participation, `targets`, `createdAt`, and `updatedAt`; retain the separate prompt-receipt document unchanged.
+- [ ] A5.3 MODIFY `src/main/kotlin/com/arzov/streeling/infra/match/mongo/MatchFeedbackRepositoryMongo.kt` — compare validated normalized stored targets on duplicate, classify all migration documents before mutation, discard only recognized target-less legacy votes, transform validated interim target documents idempotently/fail-closed, and replace the team-time index with `createdAt`.
+- [ ] A5.4 MODIFY `src/main/kotlin/com/arzov/streeling/app/match/SubmitMatchFeedbackService.kt` — construct the simplified immutable submission with one timestamp copied to `createdAt` and `updatedAt`; do not change the wire response.
+- [ ] A5.5 MODIFY `src/test/kotlin/com/arzov/streeling/core/match/MatchFeedbackTest.kt` — replace hash/schema assertions with scalar participation, normalized target equality, and immutable timestamp assertions.
+- [ ] A5.6 MODIFY `src/test/kotlin/com/arzov/streeling/infra/match/mongo/MatchFeedbackDocumentTest.kt` — assert the exact seven-field stored shape, scalar enum values, equal timestamps, round trips, and rejection of invalid persisted timestamps/targets.
+- [ ] A5.7 MODIFY `src/test/kotlin/com/arzov/streeling/infra/match/mongo/MatchFeedbackRepositoryMongoTest.kt` — specify direct-target duplicate classification, legacy/interim/current/unknown migration decisions, migration idempotency/fail-closed behavior, and `createdAt` indexes.
+- [ ] A5.8 MODIFY `src/test/kotlin/com/arzov/streeling/app/match/SubmitMatchFeedbackServiceTest.kt` — specify direct normalized-target retry behavior and equal unchanged submission timestamps without hash use.
+- [ ] A5.9 CTO V1 FAN-IN — inspect the complete API diff, run targeted schema/index/wire searches and `git diff --check`, record all skipped executable checks and residual risks, then update API PR #20 and Issue #18 evidence.
+
 ### F1 static checkpoint — 2026-07-30
 
 - Exact open draft heads verified from local refs and GitHub: API PR #20 `6e6ff43de3a263a84c8d0a56ef5337582940f8ea`; app PR #20 `82f3c09da7e5b11e56dd058ed01de5c7dfa3342a`; central PR #80 was `e8d7568d1f548c1d30a42532402a49579f9c82e2` before this evidence-only update.
@@ -141,6 +155,19 @@ Dependencies: A4 and B2 with all package evidence.
 8. **Validation level:** `V3`; package-targeted tests first, then repository full build/test/lint/coverage when package fan-in requests it; clean ≥95% line/branch/function coverage for changed executable code.
 9. **Expected evidence:** completed IDs; exact created/modified/deleted paths; commands/results; clean coverage; migration/index receipts from tests; targeted privacy/legacy searches; skipped checks and blockers.
 10. **External-mutation boundary:** no Git/GitHub, branch, commit, push, PR, database, deployment, publication, spend, outreach, or other external mutation. Local test databases only when explicitly configured by the repository test harness.
+
+### Approved schema-simplification package (`A5.1`–`A5.8`)
+
+1. **Repository and working directory:** `Arzov/stg-api`; `/Users/franco.barrientos/Documents/Arzov/arz-org/projects/streeling/stg-api` on existing branch `feat/stg-18-post-match-feedback` at approved predecessor `41b959d6fa3e608310a6360c9e177298f256a4d9`.
+2. **Task IDs and objective:** execute A5.1–A5.8 for STG-18; simplify `match_votes` to the approved scalar-participation, target-backed, standard-timestamp schema while preserving immutable one-time feedback and direct normalized-target idempotency.
+3. **Allowed writes:** exactly the eight A5.1–A5.8 paths listed above; no route/DTO file unless static inspection proves a public wire field changed, in which case stop and report the blocker instead of broadening scope.
+4. **Forbidden writes:** every other path; `spec.md`, `plan.md`, `tasks.md`; app/central repos; Match snapshot/result semantics; raw feedback exposure; credentials/generated/build artifacts; `.git`; gitlinks/submodule pointers; database contents; deployment/config/publication.
+5. **Dependencies:** approved and committed central replan plus Issue #18 replan receipt; API head exactly `41b959d6fa3e608310a6360c9e177298f256a4d9`; no unresolved implementation predecessor.
+6. **Frozen contracts:** collection `match_votes`; one immutable document per `(matchId,userId)`; exact stored shape; participation only `LOCAL|VISIT|SUBSTITUTE`; normalized bounded targets; exact retry idempotent by direct normalized stored-target comparison; different retry conflicts; equal immutable timestamps; no TTL/raw exposure/result changes; legacy/interim/current/unknown migration behavior from `plan.md`.
+7. **Acceptance criteria:** A5 task descriptions plus AC8/R10/R11 from the approved spec; preserve unrelated changes and stop on any wire-contract or unknown-shape contradiction.
+8. **Validation level:** `V1` static only by explicit human instruction. Required checks are targeted source/test searches and `git diff --check`. Do not run Gradle, tests, build, compilation, lint, coverage, API, Docker, or MongoDB.
+9. **Expected evidence:** completed A5 IDs; exact changed paths; final JSON/BSON example; migration decision table/idempotency; tests authored but not run; targeted search and diff-check results; skipped checks/residual risks; blockers.
+10. **External-mutation boundary:** leaf performs no Git/GitHub/branch/commit/push/PR, database, deployment, force, merge, closure, deletion, publication, spend, outreach, or other external mutation. CTO alone performs the separately authorized commit/push and PR/Issue comments after fan-in.
 
 ### App package (`B1`, then `B2`)
 
