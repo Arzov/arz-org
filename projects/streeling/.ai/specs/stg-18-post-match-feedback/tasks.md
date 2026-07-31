@@ -1,6 +1,6 @@
 # Tasks — Post-Match Player Feedback
 
-Status: accepted for closure with disclosed V1-only limitations · Executor: Developer · Fan-in owner: CTO
+Status: in-progress (reopened correction) · Executor: Developer · Fan-in owner: CTO
 
 Central child: `Arzov/arz-org#18` · Spec: `projects/streeling/.ai/specs/stg-18-post-match-feedback/spec.md`
 
@@ -162,6 +162,52 @@ Dependencies: approved CEO `spec.md` delta, committed CTO `plan.md`/`tasks.md` r
 - **Wire/runtime blockers:** the app ineligibility enum accepts only `DUAL_ROSTER_MEMBERSHIP` while the API can emit three additional reasons; cover acceptance checks current rosters but not the accepted snapshot and can create historical roster/substitute overlap; the composed prompt query limits to one match before receipt/submission/result-action checks and can suppress an older still-pending action after replacing the existing app-entry result prompt flow; legacy History fallback performs per-entry team reads.
 - **Scope deviation:** three app result/history test fakes outside the enumerated B1/B2 task paths were changed mechanically for the new repository methods: `GetMatchHistoryServiceTest.kt`, `GetPendingResultPromptsServiceTest.kt`, and `ReportMatchResultServiceTest.kt`.
 - Ready for human manual compile/test: **no**. Product fixes and then the deferred executable validation are required; merge, closure, deployment, and database mutation remain unauthorized.
+
+## Node A6 — Remove Match Participant Snapshot
+
+Dependencies: approved CEO spec correction, reopened/replanned Issue #18, and verified central/API draft topology. Serialized API package; app remains read-only unless a wire change is proven.
+
+- [x] A6.1 MODIFY `src/main/kotlin/com/arzov/streeling/core/match/Match.kt` — remove `participantSnapshot` and its snapshot type/version; classify feedback only from supplied current local/visit rosters plus `substituteIds`.
+- [x] A6.2 MODIFY `src/main/kotlin/com/arzov/streeling/core/match/MatchFeedback.kt` — remove obsolete snapshot/legacy evidence-source modeling while preserving participation kinds, targets, scalar stored participation, and feedback validation.
+- [x] A6.3 MODIFY `src/main/kotlin/com/arzov/streeling/core/match/port/MatchRepository.kt` — make History/prompt/current-roster contracts explicitly current-membership based with no snapshot fallback semantics.
+- [x] A6.4 MODIFY `src/main/kotlin/com/arzov/streeling/infra/match/mongo/MatchDocument.kt` — remove snapshot document type, field, codec mapping, and reads.
+- [x] A6.5 MODIFY `src/main/kotlin/com/arzov/streeling/infra/match/mongo/MatchRepositoryMongo.kt` — filter History/prompt by current team IDs plus `matches.substitutes`; add idempotent startup `$unset` for only exact `participantSnapshot`; preserve result and index behavior.
+- [x] A6.6 MODIFY `src/main/kotlin/com/arzov/streeling/infra/match/mongo/MatchFeedbackRepositoryMongo.kt` — adapt interim feedback migration to the evidence-source-free participation model without changing the simplified stored schema or migration decisions.
+- [x] A6.7 MODIFY `src/main/kotlin/com/arzov/streeling/app/match/AcceptMatchService.kt` — stop capturing participant evidence while preserving acceptance and notification behavior.
+- [x] A6.8 MODIFY `src/main/kotlin/com/arzov/streeling/app/match/AcceptCoverService.kt` — reject current local/visit members and existing substitutes, append only to `matches.substitutes`, and store no copied evidence.
+- [x] A6.9 MODIFY `src/main/kotlin/com/arzov/streeling/app/match/GetMatchFeedbackStateService.kt` — always load both current rosters and derive state/targets without evidence-source metadata.
+- [x] A6.10 MODIFY `src/main/kotlin/com/arzov/streeling/app/match/SubmitMatchFeedbackService.kt` — authorize every submission from current rosters plus match substitutes while preserving immutable feedback writes.
+- [x] A6.11 VERIFY `src/main/kotlin/com/arzov/streeling/app/match/GetPendingPostMatchPromptService.kt` — no edit required: feedback already derives from the current `ParticipatingTeams` loaded for prompt composition; result behavior remains unchanged.
+- [x] A6.12 MODIFY `src/main/kotlin/com/arzov/streeling/app/match/GetMatchHistoryService.kt` — batch current rosters for every History entry and derive feedback metadata without snapshot branches or N+1 reads.
+- [x] A6.13 MODIFY `src/test/kotlin/com/arzov/streeling/core/match/MatchFeedbackTest.kt` — replace snapshot/evidence tests with current-roster/substitute classification and membership-change tradeoff specifications.
+- [x] A6.14 MODIFY `src/test/kotlin/com/arzov/streeling/infra/match/mongo/MatchFeedbackDocumentTest.kt` — remove obsolete evidence-source fixtures while preserving exact simplified-document tests.
+- [x] A6.15 MODIFY `src/test/kotlin/com/arzov/streeling/infra/match/mongo/MatchFeedbackRepositoryMongoTest.kt` — preserve interim/current migration coverage with evidence-source-free restored participation.
+- [x] A6.16 MODIFY `src/test/kotlin/com/arzov/streeling/infra/match/mongo/MatchRepositoryMongoTest.kt` — prove no snapshot serialization/update field, current-membership/substitute filters, exact `$unset`, idempotency, and no unrelated match mutation.
+- [x] A6.17 MODIFY `src/test/kotlin/com/arzov/streeling/app/match/AcceptMatchServiceTest.kt` — prove acceptance stores no copied roster evidence while preserving acceptance/notification.
+- [x] A6.18 MODIFY `src/test/kotlin/com/arzov/streeling/app/match/AcceptCoverServiceTest.kt` — prove current-roster overlap rejection, existing-substitute rejection, and substitute-only mutation.
+- [x] A6.19 MODIFY `src/test/kotlin/com/arzov/streeling/app/match/GetMatchFeedbackStateServiceTest.kt` — cover current local/visit/substitute/dual/overlap/outsider and membership-change effects.
+- [x] A6.20 MODIFY `src/test/kotlin/com/arzov/streeling/app/match/SubmitMatchFeedbackServiceTest.kt` — cover current-roster authorization and substitute targets with no snapshot fixtures.
+- [x] A6.21 MODIFY `src/test/kotlin/com/arzov/streeling/app/match/GetPendingPostMatchPromptServiceTest.kt` — use current team fixtures and preserve result/feedback independence regressions.
+- [x] A6.22 MODIFY `src/test/kotlin/com/arzov/streeling/app/match/GetMatchHistoryServiceTest.kt` — prove one batched current-roster read for all entries and privacy-safe feedback state.
+- [x] A6.23 MODIFY focused route/document tests only where obsolete evidence-source constructors prevent compilation; do not change wire assertions or app DTOs.
+- [x] A6.24 CTO V1 FAN-IN — verify allowed paths, unchanged result/wire/`match_votes` contracts, no app diff, targeted negative searches, `git diff --check`, authored-but-unrun tests, manual steps, and residual risk.
+
+### A6 V1 evidence — 2026-07-31
+
+- Central replan: `0a66fd18f0f7b34db61345d28468391becdd4a0b`; API implementation: `25e8f5a944cc88700257552864dc341c47c4fecd`; API draft: https://github.com/Arzov/stg-api/pull/22.
+- Production removals: Match has no snapshot field/type; MatchDocument has no snapshot codec/field/read; acceptance captures no copied roster; cover acceptance reads current rosters and mutates only `substituteIds`; feedback state/submission always load current rosters; prompt reuses current participating teams; History uses current team IDs plus match substitutes and one bounded roster batch.
+- Startup migration: `MatchRepositoryMongo.ensureIndexes()` selects documents where the exact top-level `participantSnapshot` field exists and applies only `$unset` for that field before unchanged index planning. Once removed, the same selector matches nothing, so repeated startup is a no-op. No direct database command ran.
+- Frozen contracts: result files and shared-captain/side-aware behavior were not changed; `match_votes` remains `_id`, `matchId`, `userId`, scalar `participation`, `targets`, `createdAt`, `updatedAt`; route/DTO/app contracts did not change; the app repository remains clean on `dev`.
+- Focused tests were updated for current membership changes, regular/substitute/dual/overlap/outsider classification, cover checks, one History roster batch, migration BSON, privacy, and unchanged wire values. They were **NOT RUN**.
+- Static checks: `git diff --check` passed before commit; changed-path allowlist passed. Production search finds `participantSnapshot` exactly once, as the migration field constant, and finds no `MatchParticipantSnapshot`; tests contain no snapshot symbol/literal. `MatchFeedbackEvidenceSource` is absent. `evidenceSource` remains only in the bounded interim-`match_votes` migration recognizer/fixture and a privacy-negative assertion. No result path or app path changed.
+- Skipped by explicit instruction: Gradle, tests, build, compile, lint, coverage, API/app execution, Docker, MongoDB, simulator, device, and direct DB mutation. Residual compile/runtime/serialization/real-migration/integration/regression risk remains; clean >=95% coverage is not claimed.
+
+Manual follow-up after separately authorized API/database execution:
+1. Capture a non-production database backup or equivalent rollback point and compare a sample match document before startup.
+2. Start the corrected API once; verify every `matches.participantSnapshot` field is absent and all other sampled match fields are byte/value-equivalent. Start it a second time and verify no further match mutation.
+3. Exercise feedback and History for current local-only, visit-only, substitute-only, dual-roster, current-roster/substitute overlap, and outsider users; then remove/add a team membership and verify eligibility/History follow current membership.
+4. Accept a cover as a current roster member (reject), existing substitute (reject), and outsider (append only to `matches.substitutes`).
+5. Recheck result reporting/prompt behavior, including local-first, visit-first, and shared-captain STG-17 cases, to confirm this correction changed no result semantics.
 
 ## Implementation Work-Package Envelopes
 
