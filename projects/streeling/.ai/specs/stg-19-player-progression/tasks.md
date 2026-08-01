@@ -8,18 +8,18 @@ Implement only after the paired draft PRs exist. Each checkbox is implementation
 
 ## Node A — API Domain, Migration, and LOC Foundation (ready)
 
-- [ ] A1 CREATE `projects/streeling/stg-api/src/main/kotlin/com/arzov/streeling/core/user/PlayerProgression.kt` — model the seven skills, defaults, XP curve/carry/cap, SP grants, and positive bounded allocation rules.
-- [ ] A2 MODIFY `projects/streeling/stg-api/src/main/kotlin/com/arzov/streeling/core/user/User.kt` — add direct player progression initialized from the single domain default.
-- [ ] A3 CREATE `projects/streeling/stg-api/src/main/kotlin/com/arzov/streeling/core/match/MatchXpAward.kt` — define immutable user/team award shapes, participation/outcome enums, recipient precedence, dual-roster exclusion, substitute neutrality, and award formulas.
-- [ ] A4 MODIFY `projects/streeling/stg-api/src/main/kotlin/com/arzov/streeling/infra/user/mongo/UserDocument.kt` — persist/map progression and safely decode legacy documents with approved defaults.
-- [ ] A5 MODIFY `projects/streeling/stg-api/src/main/kotlin/com/arzov/streeling/infra/user/mongo/UserRepositoryMongo.kt` — preserve progression on profile writes and expose session-safe progression reads/writes without whole-document races.
-- [ ] A6 CREATE `projects/streeling/stg-api/src/main/kotlin/com/arzov/streeling/infra/user/mongo/UserProgressionMigrationMongo.kt` — idempotently backfill only missing player fields and return non-sensitive migration counts.
-- [ ] A7 MODIFY `projects/streeling/stg-api/src/main/kotlin/com/arzov/streeling/infra/shared/mongo/DatabasePlugin.kt` — retain the Mongo client/session capability alongside the database and close it once at shutdown.
-- [ ] A8 MODIFY `projects/streeling/stg-api/src/main/kotlin/com/arzov/streeling/ui/shared/web/RoutingPlugin.kt` — run the player migration before route service wiring; shared final service/route wiring remains owned by fan-in.
-- [ ] A9 MODIFY `projects/streeling/stg-api/docker-compose.yml` — run LOC Mongo as one-node `rs0` and idempotently initialize/health-check the replica set.
-- [ ] A10 MODIFY `projects/streeling/stg-api/.env.example` — use the LOC replica-set/direct-connection URI and document disabled `PLAYER_PROGRESSION_CUTOVER_AT` without setting a shared cutover.
-- [ ] A11 MODIFY `projects/streeling/stg-api/README.md` — document LOC replica-set startup/readiness and the fact that startup does not activate progression.
-- [ ] A12 MODIFY `projects/streeling/stg-api/docs/environment.md` — document the cutover gate, disabled default, ISO-8601 format, and LOC-only replica-set requirement.
+- [x] A1 CREATE `projects/streeling/stg-api/src/main/kotlin/com/arzov/streeling/core/user/PlayerProgression.kt` — model the seven skills, defaults, XP curve/carry/cap, SP grants, and positive bounded allocation rules.
+- [x] A2 MODIFY `projects/streeling/stg-api/src/main/kotlin/com/arzov/streeling/core/user/User.kt` — add direct player progression initialized from the single domain default.
+- [x] A3 CREATE `projects/streeling/stg-api/src/main/kotlin/com/arzov/streeling/core/match/MatchXpAward.kt` — define immutable user/team award shapes, participation/outcome enums, recipient precedence, dual-roster exclusion, substitute neutrality, and award formulas.
+- [x] A4 MODIFY `projects/streeling/stg-api/src/main/kotlin/com/arzov/streeling/infra/user/mongo/UserDocument.kt` — persist/map progression and safely decode legacy documents with approved defaults.
+- [x] A5 MODIFY `projects/streeling/stg-api/src/main/kotlin/com/arzov/streeling/infra/user/mongo/UserRepositoryMongo.kt` — preserve progression on profile writes and expose session-safe progression reads/writes without whole-document races.
+- [x] A6 CREATE `projects/streeling/stg-api/src/main/kotlin/com/arzov/streeling/infra/user/mongo/UserProgressionMigrationMongo.kt` — idempotently backfill only missing player fields and return non-sensitive migration counts.
+- [x] A7 MODIFY `projects/streeling/stg-api/src/main/kotlin/com/arzov/streeling/infra/shared/mongo/DatabasePlugin.kt` — retain the Mongo client/session capability alongside the database and close it once at shutdown.
+- [x] A8 MODIFY `projects/streeling/stg-api/src/main/kotlin/com/arzov/streeling/ui/shared/web/RoutingPlugin.kt` — run the player migration before route service wiring; shared final service/route wiring remains owned by fan-in.
+- [x] A9 MODIFY `projects/streeling/stg-api/docker-compose.yml` — run LOC Mongo as one-node `rs0` and idempotently initialize/health-check the replica set.
+- [x] A10 MODIFY `projects/streeling/stg-api/.env.example` — use the LOC replica-set/direct-connection URI and document disabled `PLAYER_PROGRESSION_CUTOVER_AT` without setting a shared cutover.
+- [x] A11 MODIFY `projects/streeling/stg-api/README.md` — document LOC replica-set startup/readiness and the fact that startup does not activate progression.
+- [x] A12 MODIFY `projects/streeling/stg-api/docs/environment.md` — document the cutover gate, disabled default, ISO-8601 format, and LOC-only replica-set requirement.
 - [ ] A13 CREATE `projects/streeling/stg-api/src/test/kotlin/com/arzov/streeling/core/user/PlayerProgressionTest.kt` — cover defaults, curve boundaries, carry, multi-level gain, SP grants, skill bounds, overspend, and level-100 discard.
 - [ ] A14 CREATE `projects/streeling/stg-api/src/test/kotlin/com/arzov/streeling/core/match/MatchXpAwardTest.kt` — cover 100/60/30, neutral substitutes, deduplication, single-side precedence, and dual-roster exclusion.
 - [ ] A15 CREATE `projects/streeling/stg-api/src/test/kotlin/com/arzov/streeling/infra/user/mongo/UserProgressionMigrationMongoTest.kt` — cover missing/partial fields, idempotency, no overwrite, and no historical award reconstruction.
@@ -27,16 +27,16 @@ Implement only after the paired draft PRs exist. Each checkbox is implementation
 
 ## Node B — App Domain and Profile (ready, independent of A)
 
-- [ ] B1 CREATE `projects/streeling/stg-app/composeApp/src/commonMain/kotlin/com/arzov/streeling/core/user/PlayerProgression.kt` — model the frozen private response, seven skills, next-level state, and allocation draft validation.
-- [ ] B2 MODIFY `projects/streeling/stg-app/composeApp/src/commonMain/kotlin/com/arzov/streeling/core/user/UserProfile.kt` — add `progressionEnabled` and the authenticated user's progression.
-- [ ] B3 MODIFY `projects/streeling/stg-app/composeApp/src/commonMain/kotlin/com/arzov/streeling/app/user/port/UserRepository.kt` — add the frozen expected-value allocation operation with a compatibility-safe default for unrelated fakes.
-- [ ] B4 CREATE `projects/streeling/stg-app/composeApp/src/commonMain/kotlin/com/arzov/streeling/app/user/AllocateSkillPointsService.kt` — validate a positive draft, call the repository once, and return authoritative server progression without optimistic double spend.
-- [ ] B5 MODIFY `projects/streeling/stg-app/composeApp/src/commonMain/kotlin/com/arzov/streeling/infra/user/web/UserWebRepository.kt` — map additive private profile fields and implement `POST /user/allocate-skill-points` with coded stale/error handling.
+- [x] B1 CREATE `projects/streeling/stg-app/composeApp/src/commonMain/kotlin/com/arzov/streeling/core/user/PlayerProgression.kt` — model the frozen private response, seven skills, next-level state, and allocation draft validation.
+- [x] B2 MODIFY `projects/streeling/stg-app/composeApp/src/commonMain/kotlin/com/arzov/streeling/core/user/UserProfile.kt` — add `progressionEnabled` and the authenticated user's progression.
+- [x] B3 MODIFY `projects/streeling/stg-app/composeApp/src/commonMain/kotlin/com/arzov/streeling/app/user/port/UserRepository.kt` — add the frozen expected-value allocation operation with a compatibility-safe default for unrelated fakes.
+- [x] B4 CREATE `projects/streeling/stg-app/composeApp/src/commonMain/kotlin/com/arzov/streeling/app/user/AllocateSkillPointsService.kt` — validate a positive draft, call the repository once, and return authoritative server progression without optimistic double spend.
+- [x] B5 MODIFY `projects/streeling/stg-app/composeApp/src/commonMain/kotlin/com/arzov/streeling/infra/user/web/UserWebRepository.kt` — map additive private profile fields and implement `POST /user/allocate-skill-points` with coded stale/error handling.
 - [ ] B6 CREATE `projects/streeling/stg-app/composeApp/src/commonMain/kotlin/com/arzov/streeling/ui/user/components/PlayerProgressionCard.kt` — render level/XP/SP/seven skills and accessible allocation controls with disabled/loading/error states.
 - [ ] B7 MODIFY `projects/streeling/stg-app/composeApp/src/commonMain/kotlin/com/arzov/streeling/ui/user/screen/ProfileScreen.kt` — replace placeholder level/skills with the progression card, keep positions intact, hide live controls while disabled, and refresh profile after allocation conflict/success.
-- [ ] B8 MODIFY `projects/streeling/stg-app/composeApp/src/commonMain/composeResources/values/strings.xml` — add Spanish fallback progression/allocation/accessibility/error strings for all seven authoritative skills.
-- [ ] B9 MODIFY `projects/streeling/stg-app/composeApp/src/commonMain/composeResources/values-es/strings.xml` — mirror the exact Spanish progression key set.
-- [ ] B10 MODIFY `projects/streeling/stg-app/composeApp/src/commonMain/composeResources/values-en/strings.xml` — add the exact English progression key set.
+- [x] B8 MODIFY `projects/streeling/stg-app/composeApp/src/commonMain/composeResources/values/strings.xml` — add Spanish fallback progression/allocation/accessibility/error strings for all seven authoritative skills.
+- [x] B9 MODIFY `projects/streeling/stg-app/composeApp/src/commonMain/composeResources/values-es/strings.xml` — mirror the exact Spanish progression key set.
+- [x] B10 MODIFY `projects/streeling/stg-app/composeApp/src/commonMain/composeResources/values-en/strings.xml` — add the exact English progression key set.
 - [ ] B11 CREATE `projects/streeling/stg-app/composeApp/src/commonTest/kotlin/com/arzov/streeling/core/user/PlayerProgressionTest.kt` — cover mapping invariants, display order, level-100 state, and allocation draft validation.
 - [ ] B12 CREATE `projects/streeling/stg-app/composeApp/src/commonTest/kotlin/com/arzov/streeling/app/user/AllocateSkillPointsServiceTest.kt` — cover one-call success, invalid drafts, stale conflict propagation, refresh-required outcome, and no optimistic mutation.
 - [ ] B13 CREATE `projects/streeling/stg-app/composeApp/src/commonTest/kotlin/com/arzov/streeling/infra/user/web/UserProgressionDtosTest.kt` — verify request/response serialization exactly matches the frozen API contract.
@@ -44,25 +44,25 @@ Implement only after the paired draft PRs exist. Each checkbox is implementation
 
 ## Node C — API Transaction and Result Integration (depends on A)
 
-- [ ] C1 CREATE `projects/streeling/stg-api/src/main/kotlin/com/arzov/streeling/core/match/port/MatchResultUnitOfWork.kt` — define the session-scoped reads/writes required for result, current rosters/substitutes, users, ledger, and reserved team awards without Mongo types.
-- [ ] C2 CREATE `projects/streeling/stg-api/src/main/kotlin/com/arzov/streeling/infra/match/mongo/MatchXpAwardDocument.kt` — encode `_id=matchId`, immutable user awards, empty reserved `teamAwards`, and equal timestamps.
-- [ ] C3 CREATE `projects/streeling/stg-api/src/main/kotlin/com/arzov/streeling/infra/match/mongo/MatchResultUnitOfWorkMongo.kt` — implement fresh session reads, transaction retry, result/ledger/user writes, unique-ledger idempotency, and full abort on failure.
-- [ ] C4 MODIFY `projects/streeling/stg-api/src/main/kotlin/com/arzov/streeling/app/match/ReportMatchResultService.kt` — execute authorization/state transition inside the unit of work and award only the first eligible post-cutover terminal consensus.
-- [ ] C5 MODIFY `projects/streeling/stg-api/src/main/kotlin/com/arzov/streeling/infra/match/mongo/MatchResultRepositoryMongo.kt` — retain prompt/read behavior while routing result finalization through the transaction adapter; add no progression marker.
-- [ ] C6 MODIFY `projects/streeling/stg-api/src/main/kotlin/com/arzov/streeling/ui/shared/web/RoutingPlugin.kt` — wire one cutover policy and one transaction adapter into result reporting; this shared file remains fan-in-owned.
+- [x] C1 CREATE `projects/streeling/stg-api/src/main/kotlin/com/arzov/streeling/core/match/port/MatchResultUnitOfWork.kt` — define the session-scoped reads/writes required for result, current rosters/substitutes, users, ledger, and reserved team awards without Mongo types.
+- [x] C2 CREATE `projects/streeling/stg-api/src/main/kotlin/com/arzov/streeling/infra/match/mongo/MatchXpAwardDocument.kt` — encode `_id=matchId`, immutable user awards, empty reserved `teamAwards`, and equal timestamps.
+- [x] C3 CREATE `projects/streeling/stg-api/src/main/kotlin/com/arzov/streeling/infra/match/mongo/MatchResultUnitOfWorkMongo.kt` — implement fresh session reads, transaction retry, result/ledger/user writes, unique-ledger idempotency, and full abort on failure.
+- [x] C4 MODIFY `projects/streeling/stg-api/src/main/kotlin/com/arzov/streeling/app/match/ReportMatchResultService.kt` — execute authorization/state transition inside the unit of work and award only the first eligible post-cutover terminal consensus.
+- [x] C5 MODIFY `projects/streeling/stg-api/src/main/kotlin/com/arzov/streeling/infra/match/mongo/MatchResultRepositoryMongo.kt` — retain prompt/read behavior while routing result finalization through the transaction adapter; add no progression marker.
+- [x] C6 MODIFY `projects/streeling/stg-api/src/main/kotlin/com/arzov/streeling/ui/shared/web/RoutingPlugin.kt` — wire one cutover policy and one transaction adapter into result reporting; this shared file remains fan-in-owned.
 - [ ] C7 MODIFY `projects/streeling/stg-api/src/test/kotlin/com/arzov/streeling/app/match/ReportMatchResultServiceTest.kt` — add disabled/pre-cutover/terminal award decisions while preserving existing eligibility behavior.
 - [ ] C8 CREATE `projects/streeling/stg-api/src/test/kotlin/com/arzov/streeling/infra/match/mongo/MatchXpAwardDocumentTest.kt` — verify exact immutable BSON shape, `_id`, empty `teamAwards`, and equal timestamps.
 - [ ] C9 CREATE `projects/streeling/stg-api/src/test/kotlin/com/arzov/streeling/infra/match/mongo/MatchResultUnitOfWorkMongoIntegrationTest.kt` — prove replica-set transactions, concurrent/repeated submissions, unique ledger, recipient resolution, and injected rollback.
 
 ## Node D — API Allocation and Private Contract (depends on A; may parallel C)
 
-- [ ] D1 CREATE `projects/streeling/stg-api/src/main/kotlin/com/arzov/streeling/app/user/UserProgressionExceptions.kt` — define coded disabled, invalid-allocation, and stale-progression errors.
-- [ ] D2 CREATE `projects/streeling/stg-api/src/main/kotlin/com/arzov/streeling/app/user/AllocateSkillPointsService.kt` — validate expected-value allocation and return the authoritative progression after one conditional repository update.
-- [ ] D3 MODIFY `projects/streeling/stg-api/src/main/kotlin/com/arzov/streeling/core/user/port/UserRepository.kt` — add the dedicated conditional allocation contract required by D2.
-- [ ] D4 MODIFY `projects/streeling/stg-api/src/main/kotlin/com/arzov/streeling/infra/user/mongo/UserRepositoryMongo.kt` — implement one expected-value conditional allocation update that cannot decrease skills or spend twice.
-- [ ] D5 MODIFY `projects/streeling/stg-api/src/main/kotlin/com/arzov/streeling/ui/user/web/UserDtos.kt` — add private progression response and exact allocation request/response DTOs.
-- [ ] D6 MODIFY `projects/streeling/stg-api/src/main/kotlin/com/arzov/streeling/ui/user/web/UserRoutes.kt` — extend authenticated `GET /user` and add `POST /user/allocate-skill-points`; expose no other user's progression.
-- [ ] D7 MODIFY `projects/streeling/stg-api/src/main/kotlin/com/arzov/streeling/ui/shared/web/RoutingPlugin.kt` — wire D2 and the shared cutover policy; this shared file remains fan-in-owned.
+- [x] D1 CREATE `projects/streeling/stg-api/src/main/kotlin/com/arzov/streeling/app/user/UserProgressionExceptions.kt` — define coded disabled, invalid-allocation, and stale-progression errors.
+- [x] D2 CREATE `projects/streeling/stg-api/src/main/kotlin/com/arzov/streeling/app/user/AllocateSkillPointsService.kt` — validate expected-value allocation and return the authoritative progression after one conditional repository update.
+- [x] D3 MODIFY `projects/streeling/stg-api/src/main/kotlin/com/arzov/streeling/core/user/port/UserRepository.kt` — add the dedicated conditional allocation contract required by D2.
+- [x] D4 MODIFY `projects/streeling/stg-api/src/main/kotlin/com/arzov/streeling/infra/user/mongo/UserRepositoryMongo.kt` — implement one expected-value conditional allocation update that cannot decrease skills or spend twice.
+- [x] D5 MODIFY `projects/streeling/stg-api/src/main/kotlin/com/arzov/streeling/ui/user/web/UserDtos.kt` — add private progression response and exact allocation request/response DTOs.
+- [x] D6 MODIFY `projects/streeling/stg-api/src/main/kotlin/com/arzov/streeling/ui/user/web/UserRoutes.kt` — extend authenticated `GET /user` and add `POST /user/allocate-skill-points`; expose no other user's progression.
+- [x] D7 MODIFY `projects/streeling/stg-api/src/main/kotlin/com/arzov/streeling/ui/shared/web/RoutingPlugin.kt` — wire D2 and the shared cutover policy; this shared file remains fan-in-owned.
 - [ ] D8 CREATE `projects/streeling/stg-api/src/test/kotlin/com/arzov/streeling/app/user/AllocateSkillPointsServiceTest.kt` — cover positivity, exact key sets, range, overspend, stale values, and authoritative success.
 - [ ] D9 CREATE `projects/streeling/stg-api/src/test/kotlin/com/arzov/streeling/ui/user/web/UserProgressionRoutesTest.kt` — cover authentication, privacy, disabled gate, profile response, allocation success, stale conflict, and validation errors.
 - [ ] D10 MODIFY `projects/streeling/stg-api/src/test/kotlin/com/arzov/streeling/ui/security/SensitiveFieldsNotExposedTest.kt` — allow only the approved self-progression fields and keep credentials/recovery/internal data excluded.
@@ -81,3 +81,12 @@ Implement only after the paired draft PRs exist. Each checkbox is implementation
 
 - `#43` extends C1/C3/C6 with direct team progression and non-empty `teamAwards` in the same transaction, then participates in a separate human-approved cutover decision.
 - `#20` remains blocked by accepted #43 evidence and has no plan/tasks or branch in this work start.
+
+## Fast Static Fan-In — 2026-07-31
+
+- Reviewed exact production heads `Arzov/stg-api@04ec93bb6bae307c8cf590e00271e70933390ea0` (PR #23) and `Arzov/stg-app@84b8c32e0518d9eda6c0a8380efb19a8649a0d8a` (PR #21) at V1 only.
+- Statically verified production tasks: A1–A12, B1–B5, B8–B10, C1–C6, and D1–D7. API/app profile, allocation request/response, route, and error-code shapes match; all seven skills and the three locale key sets match.
+- Production gaps remain open: B6 has no allocation controls or loading/error interaction states, and B7 does not invoke allocation or refresh the profile after stale conflict/success. The current profile card is intentionally read-only even when progression is enabled.
+- Frozen safeguards were observed in the reviewed diffs: progression is hard-disabled pending #43; the result and ledger add no progression marker or participant snapshot; `teamAwards` is empty; current roster/substitute precedence, dual-roster exclusion, neutral substitute 60 XP, and private self-profile exposure are retained; no feedback, matchmaking, or public-ranking coupling was added.
+- Explicitly deferred by human instruction: A13–A16, B11–B14, C7–C9, D8–D10, and all E tasks. No build, compile, test, lint, coverage, Docker, API, Mongo, deployment, or database command was run, and no test claim is made.
+- Manual compile readiness: ready to hand off for manual compile because this static pass found no obvious unresolved production import, constructor, signature, DTO, or generated-resource reference blocker. This is not compile evidence, and the feature is not ready for merge/closure while B6/B7 and deferred validation remain open.
