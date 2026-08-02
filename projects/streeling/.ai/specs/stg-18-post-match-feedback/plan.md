@@ -1,6 +1,6 @@
 # Plan — Post-Match Player Feedback
 
-Status: in-progress · Owner: CTO · Date: 2026-07-31 · Reopened correction
+Status: in-progress · Owner: CTO · Date: 2026-08-02 · Reopened correction
 
 Central child: `Arzov/arz-org#18` (child of `Arzov/arz-org#46`)
 
@@ -14,9 +14,9 @@ The existing result flow stays independent. A new post-match prompt contract com
 
 | Repo | Source / target | Branch | Changes |
 |---|---|---|---|
-| `Arzov/arz-org` | `main` → `main` | `stg/18-remove-participant-snapshot` | Preserve the approved CEO spec and commit the CTO correction replan/evidence only; no gitlink changes. |
-| `Arzov/stg-api` | `dev` → `dev` | `fix/stg-18-remove-participant-snapshot` | Remove copied participant evidence, use current rosters plus match substitutes, add exact-field startup migration, and author focused tests. |
-| `Arzov/stg-app` | read-only | no branch | Wire DTOs and UI remain unchanged because participation derivation is server-internal. |
+| `Arzov/arz-org` | `main` → `main` | `stg/18-remove-feedback-prompt-receipts` | Preserve the approved CEO spec and commit the CTO correction replan/evidence only; no gitlink changes. |
+| `Arzov/stg-api` | `dev` → `dev` | `fix/stg-18-remove-feedback-prompt-receipts` | Remove feedback prompt-receipt domain, ports, Mongo persistence/indexes, prompt suppression, and account cleanup; drop the exact legacy collection at startup. |
+| `Arzov/stg-app` | read-only | no branch | The combined mark endpoint and existing request/response shape remain wire-compatible. |
 
 ## Frozen API Contract
 
@@ -35,7 +35,8 @@ All routes are authenticated and entity-owned under `/match/*`.
 ### Prompt
 
 - `GET /match/pending-post-match-prompt` returns `null` or one most-recent eligible match with match/team display metadata, `canReportResult`, and feedback metadata `{ state, targets, ineligibilityReason }`.
-- `POST /match/mark-post-match-prompted` accepts `{ matchId }` and marks only the still-valid sections included by the server-derived prompt. Result prompt markers continue through the existing result repository; feedback one-shot receipts use private persistence keyed by `(matchId,userId)`.
+- `POST /match/mark-post-match-prompted` retains `{ matchId }` for wire compatibility and marks only an eligible result action through the existing result repository. It stores no feedback marker.
+- Feedback remains pending at app entry and in History until `match_votes` contains the user's submission; dismissing an unsubmitted feedback prompt does not suppress a later app-entry prompt.
 - Existing result routes (`report-result`, `result/{matchId}`, `pending-result-prompts`, and `mark-result-prompted`) and result semantics remain available and unchanged.
 
 ### History
@@ -86,7 +87,7 @@ The complete two-target substitute payload is one MongoDB document and one inser
 
 Startup migration is idempotent and ordered. For `matches`, one bounded `updateMany` selects documents where the exact top-level `participantSnapshot` field exists and applies only `$unset: { participantSnapshot: "" }`; repeated runs match nothing and no other match field is mutated. The existing `match_votes` migration remains unchanged in outcome: inspect every document before mutation; discard only recognized pre-STG-18 per-target records; transform validated interim STG-18 records to the simplified scalar-participation shape; accept valid current records as no-ops; and fail closed on unknown or ambiguous shapes. Existing index behavior, including the ordinary non-TTL `expireAt` index and feedback indexes, remains unchanged.
 
-Feedback prompt receipts are private and contain only deterministic identity, `matchId`, `userId`, and `promptedAt`; account deletion removes both authored `match_votes` documents and these receipts. Match history itself is retained.
+During feedback schema initialization, the API lists existing collection names and drops only the exact legacy `match_feedback_prompt_receipts` collection when present. An absent collection is a no-op, unrelated collections are untouched, and no production code obtains or indexes a typed receipt collection afterward, so startup never recreates it. Account deletion removes authored `match_votes` submissions only; match history remains retained.
 
 ## App Modal State Machine
 
@@ -96,7 +97,7 @@ One `PostMatchModalState` owns independent `result` and `feedback` section state
 - Feedback success locks only feedback controls; result input remains intact and actionable.
 - A failed section preserves its draft and can retry independently.
 - The modal dismisses only by user action or when every visible section succeeds; dismissing the app-entry prompt does not remove the History action.
-- The existing one-shot resume check fetches/marks the composed server prompt before showing it.
+- The existing resume check fetches the composed server prompt and calls the retained mark endpoint before showing it. That call may mark an eligible result action but never suppresses feedback.
 - History opens the same modal with only applicable sections. Dual-roster History renders the localized informational message and no feedback action.
 
 The feedback form starts with no selected stars/tags, renders one target for a regular participant and two required target cards for a substitute, exposes accessible labels/content descriptions, counts Unicode code points, and localizes all copy in fallback Spanish, explicit Spanish, and English resources.
@@ -127,9 +128,12 @@ A4 + approved 2026-07-30 schema replan
 
 Approved 2026-07-31 reopen/replan + clean branch topology
 └── A6 API participant-snapshot removal + exact-field migration + focused V1 static evidence
+
+Approved 2026-08-02 reopen/replan + clean branch topology
+└── A7 API feedback prompt-receipt removal + exact-collection drop + focused V1 static evidence
 ```
 
-`A1`–`A5` and `B1`–`B2` are historical completed nodes. The reopened correction is serialized as `A6` because its domain, Mongo, services, and focused tests overlap. `A6` starts only after the new central/API draft topology and committed replan exist. The app remains read-only unless static inspection proves a public wire change. The CTO alone owns `tasks.md`, cross-repository fan-in, Git/GitHub, and Issue evidence.
+`A1`–`A6` and `B1`–`B2` are historical completed nodes. The reopened correction is serialized as `A7` because its domain, Mongo, services, and wiring paths overlap. `A7` starts only after the new central/API draft topology and committed replan exist. The app remains read-only because the existing combined mark route stays wire-compatible. The CTO alone owns `tasks.md`, cross-repository fan-in, Git/GitHub, and Issue evidence.
 
 ## Risks and Mitigations
 
@@ -137,13 +141,15 @@ Approved 2026-07-31 reopen/replan + clean branch topology
 - **HIGH — accepted eligibility drift:** current membership can differ from played membership → accept this product tradeoff explicitly; test join/leave effects, dual roster, substitute overlap, and outsider fail-closed paths.
 - **HIGH — concurrent duplicate submission:** check-then-insert can race → deterministic ID plus unique compound index; after duplicate key, validate and compare normalized stored targets directly.
 - **MEDIUM — prompt/result coupling:** a shared UI could accidentally make writes dependent → separate endpoints, services, reducer states, drafts, and retry actions.
+- **MEDIUM — overbroad startup deletion:** a migration could affect unrelated data → compare against the exact legacy collection name and drop only that collection when present.
+- **MEDIUM — repeated feedback prompts:** without a dismissal receipt, pending feedback may reappear after every app entry → this is the approved behavior until `match_votes` submission; result prompt markers stay unchanged.
 - **MEDIUM — privacy regression:** old routes or DTOs could expose raw feedback → delete raw readers, assert response shapes, and targeted-search for legacy route/DTO symbols.
 - **MEDIUM — Unicode validation mismatch:** UTF-16 length differs from code points → one shared code-point rule in API domain and mirrored app presentation tests; API remains authoritative.
 - **LOW — future policy misuse:** legacy fallback evidence is weaker → persist evidence source and prohibit automated consequences in contract and tests.
 
 ## V3 Verification Plan
 
-API: domain validation, taxonomy/severe-comment rules, eligibility timing independent of result, current-roster/substitute/dual/overlap matrix, cover-overlap prevention, atomic substitute targets, exact retry/different retry race behavior, exact-field match migration, existing feedback migration/index idempotency, prompt receipts, History privacy, legacy route removal, account deletion, route status/error codes, full build/test/lint, and clean ≥95% line/branch/function coverage for changed executable code.
+API: domain validation, taxonomy/severe-comment rules, eligibility timing independent of result, current-roster/substitute/dual/overlap matrix, cover-overlap prevention, atomic substitute targets, exact retry/different retry race behavior, exact-field match migration, existing feedback migration/index idempotency, exact legacy receipt-collection drop, History privacy, legacy route removal, account deletion, route status/error codes, full build/test/lint, and clean ≥95% line/branch/function coverage for changed executable code.
 
 App: DTO/client contracts, no raw reader, reducer transition matrix, independent partial-failure retries, one/two-target forms, History states and dual-roster message, app-entry one-shot behavior, localized resources/accessibility, full KMP build/test/lint, and clean ≥95% line/branch/function coverage for changed executable code.
 
@@ -159,3 +165,9 @@ The human approved replacing the interim schema-v1/hash design with the simplifi
 The human reopened STG-18 at P1 with Target Date 2026-07-31 and authorized immediate work. The correction removes the Match snapshot field/type/codec/capture/read paths and obsolete snapshot-vs-legacy evidence labeling; current team membership always supplies regular participation while `matches.substitutes` supplies substitute participation. `AcceptCoverService` checks current rosters before appending a substitute. `MatchRepositoryMongo.ensureIndexes()` performs the exact idempotent startup `$unset` before normal index initialization. The `match_votes` stored shape, result behavior, wire DTOs, and app remain unchanged.
 
 This correction is V1 static only by explicit instruction. Focused tests are authored or updated as executable specifications but are not run. Required checks are production/test negative searches and `git diff --check`; Gradle, tests, build, compile, lint, coverage, API/app execution, Docker, MongoDB, and direct database mutation are prohibited. Residual compile/runtime/serialization/migration risk remains for human review.
+
+## Approved Feedback Prompt-Receipt Removal Replan — 2026-08-02
+
+The human reopened STG-18 at P1 with Target Date 2026-07-31 and authorized immediate work. This correction deletes the feedback prompt-receipt model, read/write port methods, Mongo document/repository/index/cleanup behavior, and receipt-based pending suppression. Feedback availability is suppressed only by an existing `match_votes` submission. The retained combined mark endpoint continues to mark eligible result prompts only, preserving the app wire contract and every existing result marker/semantic.
+
+`MatchFeedbackRepositoryMongo.initializeSchema()` lists collection names and drops only the exact legacy `match_feedback_prompt_receipts` collection when it exists. Repeated startup after the first drop is a no-op and no production path can recreate the collection. No test file changes are permitted in this correction. Validation is V1 static only: inspect changed production paths, targeted negative searches, route/wire compatibility review, and `git diff --check`. Gradle, tests, build, compile, lint, coverage, API/app execution, Docker, MongoDB, and direct database mutation are prohibited. Existing tests are intentionally left stale where removed interfaces/models were referenced; compile/runtime/migration/regression risk remains disclosed for later separately authorized validation.

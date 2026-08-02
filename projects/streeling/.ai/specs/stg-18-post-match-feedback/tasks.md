@@ -209,6 +209,39 @@ Manual follow-up after separately authorized API/database execution:
 4. Accept a cover as a current roster member (reject), existing substitute (reject), and outsider (append only to `matches.substitutes`).
 5. Recheck result reporting/prompt behavior, including local-first, visit-first, and shared-captain STG-17 cases, to confirm this correction changed no result semantics.
 
+## Node A7 — Remove Feedback Prompt Receipts
+
+Dependencies: approved CEO spec correction, reopened/replanned Issue #18, committed central replan, and verified central/API draft topology. Serialized API production package; app remains read-only because the existing wire contract is compatible.
+
+- [x] A7.1 MODIFY `src/main/kotlin/com/arzov/streeling/core/match/MatchFeedback.kt` — delete the feedback prompt-receipt domain model while preserving immutable submissions, submission keys, and feedback state.
+- [x] A7.2 MODIFY `src/main/kotlin/com/arzov/streeling/core/match/port/MatchFeedbackReadRepository.kt` — remove receipt-existence reads; retain only private submission existence/batch metadata.
+- [x] A7.3 MODIFY `src/main/kotlin/com/arzov/streeling/core/match/port/MatchFeedbackWriteRepository.kt` — remove receipt inserts and describe account cleanup as authored-submission cleanup only.
+- [x] A7.4 MODIFY `src/main/kotlin/com/arzov/streeling/infra/match/mongo/MatchFeedbackDocument.kt` — delete the receipt document and codec; preserve the exact `match_votes` submission document.
+- [x] A7.5 MODIFY `src/main/kotlin/com/arzov/streeling/infra/match/mongo/MatchFeedbackRepositoryMongo.kt` — remove receipt collection/index/helpers/read/write/cleanup and drop only the exact legacy collection idempotently during schema initialization without recreating it.
+- [x] A7.6 MODIFY `src/main/kotlin/com/arzov/streeling/app/match/GetPendingPostMatchPromptService.kt` — keep feedback actionable whenever state is `AVAILABLE`; submission existence remains the only suppression condition.
+- [x] A7.7 MODIFY `src/main/kotlin/com/arzov/streeling/app/match/MarkPostMatchPromptedService.kt` — retain the combined endpoint service but mark only eligible result prompts; store no feedback marker and preserve result behavior.
+- [x] A7.8 MODIFY `src/main/kotlin/com/arzov/streeling/app/user/DeleteAccountService.kt` — document and retain authored-feedback deletion with no receipt cleanup.
+- [x] A7.9 MODIFY `src/main/kotlin/com/arzov/streeling/ui/shared/web/RoutingPlugin.kt` — update mark-service construction for the removed feedback dependencies; keep routes and DTOs unchanged.
+- [x] A7.10 VERIFY `src/main/kotlin/com/arzov/streeling/ui/match/web/MatchRoutes.kt` and `src/main/kotlin/com/arzov/streeling/ui/match/web/MatchDtos.kt` — no edit required unless static inspection disproves wire compatibility; stop rather than broaden scope.
+- [x] A7.11 CTO V1 FAN-IN — verify only allowed production paths changed, exact collection-drop behavior, submission-only pending logic, unchanged result/wire/`match_votes` contracts, no app diff, no test diff, targeted negative searches, `git diff --check`, skipped checks, and residual risk.
+
+### A7 validation contract
+
+- Validation level is V1 static only. Run targeted production searches and `git diff --check`; inspect the complete production diff and app wire call sites.
+- Do not modify or run tests. Do not run Gradle, build, compile, lint, coverage, API, app, Docker, MongoDB, simulator, device, or direct database commands.
+- Test sources that reference deleted receipt contracts remain deliberately unmodified and may not compile until separately authorized follow-up work updates them. This is disclosed evidence, not a passing test claim.
+
+### A7 V1 evidence — 2026-08-02
+
+- Central replan: `da732422487daf038822c09a8f02f66f23230d06`; API implementation: `ac5d87c5f068e22a76236bf4f9c4c75fd76d5d9b`; API draft: https://github.com/Arzov/stg-api/pull/24; central draft: https://github.com/Arzov/arz-org/pull/84.
+- Exact API diff: nine production files A7.1-A7.9, with 179 receipt-related lines removed and eight lines added. No test, route/DTO, app, build/config, progression, result-repository, participant, or unrelated path changed.
+- Production negative search finds no `MatchFeedbackPromptReceipt`, `MatchFeedbackPromptReceiptDocument`, `promptReceiptExists`, `insertPromptReceipt`, receipt index/helper symbol, or receipt cleanup helper. The exact string `match_feedback_prompt_receipts` occurs once, in the private legacy collection constant used by the conditional startup drop.
+- Startup lists collection names, conditionally drops only the exact legacy collection, and retains no typed receipt collection/reference afterward; absence is a no-op and request handling cannot recreate it. No API, MongoDB, or direct database execution ran.
+- Pending selection now exposes every `AVAILABLE` feedback state and uses `findSubmission` as the submission-existence input. The retained combined mark service has only match/team/result dependencies and writes only the existing `PromptTarget` result marker. Existing route/DTO and app `{ matchId }` call sites remain unchanged.
+- Account deletion still calls the feedback repository but that repository now deletes only authored `match_votes` documents. The submission codec/schema, participant logic, result marker repository, and XP/progression paths are unchanged.
+- `git diff --check` passed before the API commit; post-commit branch/remote/PR head all equal `ac5d87c5f068e22a76236bf4f9c4c75fd76d5d9b`. Tests were deliberately unmodified and **NOT RUN**; existing receipt-contract test references are stale by explicit instruction.
+- Skipped by explicit instruction: Gradle, tests, build, compile, lint, coverage, API/app execution, Docker, MongoDB, simulator, device, and direct DB mutation. Residual Kotlin/test-compilation, Mongo driver collection-drop, real startup idempotency, integration, and regression risk remains; no passing executable or coverage claim is made.
+
 ## Implementation Work-Package Envelopes
 
 ### API contract/persistence package (`A1` + `A2`, then `A3`/`A4`)
