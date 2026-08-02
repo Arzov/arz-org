@@ -82,6 +82,41 @@ Implement only after the paired draft PRs exist. Each checkbox is implementation
 - `#43` extends C1/C3/C6 with direct team progression and non-empty `teamAwards` in the same transaction, then participates in a separate human-approved cutover decision.
 - `#20` remains blocked by accepted #43 evidence and has no plan/tasks or branch in this work start.
 
+## Approved Split Activation — 2026-08-02
+
+### Node F — API Profile/Allocation Availability (ready; depends on A and D)
+
+- [x] F1 MODIFY `projects/streeling/stg-api/src/main/kotlin/com/arzov/streeling/ui/shared/web/RoutingPlugin.kt` — separate migrated profile/allocation availability from the hard-disabled match-result XP switch; wire profile/allocation available and result XP disabled.
+- [x] F2 MODIFY `projects/streeling/stg-api/src/main/kotlin/com/arzov/streeling/app/user/AllocateSkillPointsService.kt` — make valid expected-value self-allocation independent of match-XP cutover while retaining atomic stale/overspend safeguards.
+- [x] F3 MODIFY `projects/streeling/stg-api/src/main/kotlin/com/arzov/streeling/ui/user/web/UserRoutes.kt` — return migrated self-progression and accept allocation without rejecting solely because result XP is disabled.
+- [x] F4 VERIFY `projects/streeling/stg-api/src/main/kotlin/com/arzov/streeling/ui/user/web/UserDtos.kt` — confirm the API remains the sole formula source and returns `nextLevelXp`, null at level 100, without changing the frozen self-only response shape.
+- [x] F5 VERIFY API result path — confirm `ReportMatchResultService` remains wired to the non-progression path, creates no ledger/XP while disabled, and no non-empty `teamAwards`, `participantSnapshot`, or `progressionAppliedAt` is introduced.
+
+### Node G — App Always-Visible Progression (ready; independent of F)
+
+- [x] G1 MODIFY `projects/streeling/stg-app/composeApp/src/commonMain/kotlin/com/arzov/streeling/core/user/PlayerProgression.kt` — consume API-provided `nextLevelXp` without calculating or validating against the API formula; retain generic level, XP, skill, and level-100 invariants.
+- [x] G2 MODIFY `projects/streeling/stg-app/composeApp/src/commonMain/kotlin/com/arzov/streeling/infra/user/web/UserWebRepository.kt` — map the required private progression response and API-provided threshold without a client formula fallback.
+- [x] G3 MODIFY `projects/streeling/stg-app/composeApp/src/commonMain/kotlin/com/arzov/streeling/ui/user/components/PlayerProgressionCard.kt` — always render migrated level, exact `xp / nextLevelXp`, level-100 cap, SP, seven skills, and allocation controls.
+- [x] G4 MODIFY `projects/streeling/stg-app/composeApp/src/commonMain/kotlin/com/arzov/streeling/ui/user/screen/ProfileScreen.kt` — remove match-activation gating from draft/allocation invocation while preserving authoritative refresh on success/stale conflict and no optimistic spend.
+- [x] G5 VERIFY app resources — confirm fallback, Spanish, and English sets contain exact XP-value, cap, accessibility, seven-skill, and allocation keys; modify no resource unless an exact key is missing.
+
+### Node H — CTO Static Fan-In (depends on F and G)
+
+- [x] H1 VERIFY API/app wire parity — profile/allocation availability, seven skills, expected-value request, response fields, and `nextLevelXp` nullability match.
+- [x] H2 VERIFY forbidden behavior — result XP/ledger remains disabled; `teamAwards` stays empty; no #18, feedback, ranking, team-progression, participant-snapshot, or progression-marker change exists.
+- [x] H3 VERIFY V1 source/resource checks and `git diff --check`; record that tests, Gradle, compile, lint, coverage, Docker, API/app execution, Mongo, database, deployment, merge, and closure were not run/performed.
+
+### Split-Activation Static Fan-In — 2026-08-02
+
+- API commit `a29d7c9042776e5aa657ce06d15aaea39b80a5d9` separates `MIGRATED_PLAYER_PROGRESSION_AVAILABLE=true` from `MATCH_RESULT_PROGRESSION_ENABLED=false`. The private profile and allocation route use the former; `ReportMatchResultService` uses the latter for both transaction selection and award eligibility.
+- Valid self-allocation retains exact expected unspent SP and expected skill values, positive increments, max 99, overspend rejection, one conditional repository update, and stale conflict. It no longer shares the match-award switch.
+- `PlayerProgressionResponse.fromDomain` remains the API formula boundary: level 1 / XP 0 returns `nextLevelXp=100`; level 100 returns null.
+- App commit `52cde63326cc03fdf938b38cabd12ac82ad6b746` requires the private progression wire payload, maps nullable `nextLevelXp`, and removes the client formula calculation/equality check. Existing card/profile code renders `xp / nextLevelXp`, the level-100 cap, all seven skills, and expected-value allocation with authoritative refresh after success or stale conflict.
+- Existing fallback, Spanish, and English resource sets contain the required XP value/cap/accessibility, seven-skill, allocation, and progression error keys; no resource file changed.
+- Static path and contract review found no result-XP activation, ledger write on the disabled result path, non-empty `teamAwards`, new `participantSnapshot`, `progressionAppliedAt`, #18, feedback, team-progression, ranking, build, test, generated-artifact, database, or deployment change.
+- `git diff --check` passed in the API, app, and central worktrees. Gradle, build, compile, tests, lint, coverage, API/app execution, Docker, Mongo, database mutation, deployment, merge, and closure were not run or performed by explicit human instruction.
+- Residual risk: this slice has no compile or runtime evidence. API/app syntax, serialization, and interaction remain statically reviewed only; deferred test files are untouched.
+
 ## Fast Static Fan-In — 2026-07-31
 
 - Reviewed exact production heads `Arzov/stg-api@04ec93bb6bae307c8cf590e00271e70933390ea0` (PR #23) and `Arzov/stg-app@607be844748bf9342af2bf788a03be24354ed32f` (PR #21) at V1 only.

@@ -6,9 +6,9 @@ Central child: `Arzov/arz-org#19` (initiative `Arzov/arz-org#47`)
 
 ## Planning Decision
 
-Implement player progression in `Arzov/stg-api` and `Arzov/stg-app` behind a fail-closed activation gate. The API owns progression rules, privacy, allocation concurrency, result finalization, the immutable per-match ledger, and the Mongo transaction. The app consumes only the authenticated user's progression contract and renders/allows allocation only when the API reports the feature enabled.
+Implement player progression in `Arzov/stg-api` and `Arzov/stg-app` with split activation. Migrated player defaults, private self-profile progression, and stale-safe skill allocation are available now. Match-result XP and ledger writes remain separately fail-closed. The API owns the level formula, `nextLevelXp`, privacy, allocation concurrency, result finalization, the immutable per-match ledger, and the future Mongo award transaction. The app consumes the authenticated user's progression contract, displays the API-provided threshold, and never computes the level formula.
 
-This plan does not activate, deploy, release, or reconstruct historical progression. `#43` must extend the same transaction with team awards before any shared-environment activation is approved.
+This plan activates only the already-migrated private profile/default and skill-allocation surfaces. It does not activate result XP, ledger creation, deployment, release, database mutation, or historical reconstruction. `#43` must extend the same transaction with team awards before a separate match-award cutover is approved.
 
 ## Current-State Findings
 
@@ -21,6 +21,9 @@ This plan does not activate, deploy, release, or reconstruct historical progress
 - `ProfileScreen` currently renders disabled placeholder level/skills. It has six placeholder skills and must be replaced by the seven authoritative skills.
 - LOC Mongo runs standalone. Transactions require a one-node replica set plus a replica-set-aware local URI.
 - API and app permanent `dev` bases were verified at intake as `8d9d003c4d437c889249a1e7ea6966788610ac4a` and `a03d89cf7ba1d41d9b9709e1e0886b6be35e1a66`; work start must re-fetch and re-verify them.
+- The current API head `4b96ec7a93ae8241653ff6f7e2ef230370490ee4` couples profile visibility and allocation to the same hard-disabled boolean used by result XP, so valid self-allocation returns `PROGRESSION_NOT_ENABLED` while match awards are disabled.
+- The current app head `607be844748bf9342af2bf788a03be24354ed32f` hides the whole progression card and blocks allocation when that coupled boolean is false. Its domain model also recalculates `100 + 5 × (level - 1)` instead of trusting `nextLevelXp` from the API.
+- Existing fallback, Spanish, and English resources already contain the exact XP-value and level-cap keys required by the approved split; no resource edit is planned unless static verification finds a missing key.
 
 ## Frozen Contracts
 
@@ -72,6 +75,8 @@ progression: {
 }
 ```
 
+For this split, `progressionEnabled` describes migrated profile/allocation availability only and is `true` after the startup defaults migration succeeds. It is not the match-award cutover state. `nextLevelXp` is derived exclusively by the API from `100 + 5 × (level - 1)` and is `null` at level 100.
+
 Authenticated `POST /user/allocate-skill-points` accepts:
 
 ```text
@@ -84,11 +89,12 @@ The key sets of `expectedSkills` and `increments` must be identical. The API val
 
 ## Activation and Cutover Strategy
 
-- One optional API setting, `PLAYER_PROGRESSION_CUTOVER_AT`, is an ISO-8601 UTC instant.
-- Missing/blank means fail-closed disabled: result reporting still follows the existing result contract, creates no ledger, and awards no XP; allocation returns `PROGRESSION_NOT_ENABLED`; `GET /user` returns `progressionEnabled=false`; the app keeps allocation and live progression UI unavailable.
-- A match qualifies only when its first transition to terminal consensus occurs at or after the configured cutover instant. Existing terminal results are never replayed or scanned.
-- The #19 implementation may merge while the setting remains absent in shared environments. #43 must add `teamAwards` and direct team updates to this same transaction. Only a later exact human-approved deployment/cutover may set the shared-environment value.
-- LOC may set a test cutover explicitly after its one-node replica set is healthy. LOC configuration has no DEV/PRD deployment effect.
+- Profile/default and allocation availability is established by successful startup migration and route wiring. It is independent of `PLAYER_PROGRESSION_CUTOVER_AT`, #43, and match-result award activation.
+- `GET /user` returns the authenticated user's migrated progression with `progressionEnabled=true` and API-derived `nextLevelXp`; `POST /user/allocate-skill-points` accepts valid expected-value allocation while match awards remain disabled.
+- Match-result XP has a separate hard-disabled runtime path in this slice. Result reporting continues through the non-progression path, creates no ledger, updates no XP/SP, and leaves `teamAwards` empty.
+- `PLAYER_PROGRESSION_CUTOVER_AT` is reserved exclusively for the later match-award cutover. Missing/blank remains fail-closed for result XP and must not disable profile/default or allocation surfaces.
+- A future match qualifies only when its first transition to terminal consensus occurs at or after the separately approved cutover instant. Existing terminal results are never replayed or scanned.
+- #43 must add direct team updates and non-empty `teamAwards` to the same transaction before any human-approved result-XP cutover. No LOC, DEV, or PRD cutover is performed here.
 
 ## Transaction Architecture
 
@@ -134,10 +140,20 @@ B  App progression domain + private DTO mapping + profile/allocation UI (frozen 
 ├─ C  API transaction unit of work + immutable ledger + result integration   depends on A
 ├─ D  API atomic allocation service/route                                    depends on A
 │
-└─ E  Cross-repo fan-in, contract/privacy checks, concurrency integration, V3 depends on A+B+C+D
+├─ F  API split profile/allocation availability from result-XP activation     depends on A+D
+├─ G  App always-visible profile/allocation and API-threshold consumption      depends on B
+│
+└─ H  V1 static split-activation fan-in                                        depends on F+G
 ```
 
-Nodes A and B are ready, independent, and path-disjoint. C and D may run in parallel after A if their exact writes remain disjoint; `RoutingPlugin.kt`, shared DTO assembly, and checklist reconciliation have one fan-in owner.
+Nodes A-D are implemented at the recorded heads. F and G are ready, independent, and repository-disjoint, so they execute in parallel. H and central checklist reconciliation remain CTO-owned fan-in. Deferred tests and V3 evidence are not part of this production-only slice.
+
+## Approved Split-Activation Slice — V1
+
+- API production changes are limited to allocation service/route/wiring and profile DTO mapping needed to make migrated self-progression available while retaining the hard-disabled result-XP path.
+- App production changes are limited to profile mapping, always-visible card/allocation flow, exact `xp / nextLevelXp` and cap rendering, and removal of client formula calculation.
+- Existing resource files may change only if an exact referenced key is missing. Test files, build configuration, Docker, Mongo, database state, and generated artifacts are forbidden.
+- Required static evidence is targeted source/resource inspection plus `git diff --check`. Gradle, compile, tests, lint, coverage, API/app execution, Docker, and Mongo are explicitly deferred by the approved V1 boundary.
 
 ## Validation Strategy — V3 Before Merge
 
@@ -162,14 +178,16 @@ Nodes A and B are ready, independent, and path-disjoint. C and D may run in para
 
 ## Adversarial Review
 
-Assessment: ⚠️ Risky but controlled. Proceed only with the transaction and disabled-cutover design above.
+Assessment: ⚠️ Risky but controlled. Proceed with the explicit surface split and keep result XP hard-disabled.
 
 - **HIGH — concurrent report finalization can lose or duplicate work.** Mitigation: session re-read, transaction retry, immutable unique ledger, and concurrency integration tests.
 - **HIGH — activating #19 alone would make #43 unable to atomically add team awards for already-finalized matches.** Mitigation: fail-closed absent cutover and a hard deployment gate until #43 extends the same transaction.
+- **HIGH — reusing one availability boolean can accidentally enable result XP or keep allocation disabled.** Mitigation: name and wire profile/allocation availability separately from result-XP activation; statically verify both call paths.
 - **HIGH — standalone LOC Mongo would produce false confidence or transaction failures.** Mitigation: one-node replica set and V3 transaction tests.
 - **MEDIUM — current roster changes near result submission affect recipients.** This is intentional: current membership is read once inside the transaction and the awarded IDs are retained only in the ledger.
 - **MEDIUM — broad `UserDocument` replacement could overwrite concurrent progression.** Mitigation: progression writes use dedicated conditional `$set`/`$inc` paths; unrelated profile updates must preserve progression fields through document mapping.
 - **MEDIUM — stale allocation retries can spend twice.** Mitigation: exact expected values and one conditional update; no optimistic local mutation before success.
+- **MEDIUM — a client-side threshold formula can drift from the API.** Mitigation: app accepts and renders `nextLevelXp` as wire data and validates only generic range/cap invariants.
 - **LOW — old clients ignore additive profile fields.** Additive JSON is compatible; activation remains disabled until the coordinated release/cutover gate.
 
 ## Out of Scope
