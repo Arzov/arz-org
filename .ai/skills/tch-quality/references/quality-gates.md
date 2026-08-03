@@ -2,7 +2,9 @@
 
 ## Applicability
 
-Apply these gates to executable behavior and its tests. Do not mechanically create tests for Markdown, operational policy, campaign plans or drafts, non-executable Markdown or CSV tables, localized copy, or static evidence. Review non-executable artifacts at the appropriate validation level; an explicitly required `V3` may still use full relevant parsers, discovery checks, or policy assertions without pretending that document TDD occurred.
+Apply these gates to executable behavior and its tests. Do not mechanically create tests for Markdown, operational policy, campaign plans or drafts, non-executable Markdown or CSV tables, localized copy, or static evidence. Review non-executable artifacts statically at the appropriate validation level without pretending that document TDD occurred.
+
+Agents author code and tests but never execute project tests, coverage, builds, compilers, linters/typechecks, application or server launch commands, Docker service startup, simulator/device commands, or Terraform `validate`, `plan`, or `apply`. Agent-static review uses only `Read`, `Grep`, `Glob`, and available non-executable diff review. Each executable repository README owns the exact human commands; agent prompts cite it instead of guessing or embedding commands.
 
 ## Behavior Test Selection
 
@@ -13,28 +15,30 @@ Apply these gates to executable behavior and its tests. Do not mechanically crea
 
 Tests assert observable behavior rather than implementation trivia. Every acceptance criterion has direct test evidence or, for non-executable criteria, explicit review evidence.
 
-## Red-Green-Refactor
+## Test-First Human-in-the-Loop Red-Green-Refactor
 
-1. **Red:** write the smallest selected test for one required behavior. Run it and observe failure for the expected reason, not a setup or environment error.
-2. **Green:** implement the smallest production change that satisfies the behavior. Run the narrow test and observe it pass.
-3. **Refactor:** improve names and boundaries, remove duplication, and delete code superseded by the change while the focused suite stays green.
-4. Repeat for each behavior, then run the work package's required validation level.
+1. **Red intent (agent):** write the smallest selected test first and state the expected behavioral failure and why it should fail before production changes.
+2. **Red evidence (human):** a human runs the exact README command and returns fresh output. The agent distinguishes the expected behavioral failure from setup or environment errors.
+3. **Green intent (agent):** implement the smallest production change expected to satisfy the behavior and state the expected passing result.
+4. **Green evidence (human):** the human reruns the README command and returns fresh output. The agent treats the behavior as Green only when that supplied output demonstrates it.
+5. **Refactor (agent):** improve names and boundaries, remove duplication, and delete superseded code based on supplied Green evidence; then request another human run to establish that the focused suite remains Green.
+6. Repeat for each behavior, then request the human-executed commands required by the work package's validation level.
 
-If Red cannot be observed, record that limitation exactly; do not claim TDD from a test written after the implementation or from an unrelated failure.
+If Red or Green output is not supplied, record that limitation exactly and keep the phase unverified. Do not claim observed TDD from expected intent, a test written after implementation, an unrelated failure, or an agent-authored command recipe.
 
 ## Clean Coverage
 
-- Remove prior coverage output before measuring so stale data cannot pass a gate.
-- Run the full relevant test suite under coverage at `V3`.
+- The human or CI removes prior coverage output before measuring so stale data cannot pass a gate.
+- The human or CI runs the full relevant test suite under coverage at `V3`.
 - Require at least 95% lines, branches, and functions and no regression from the repository baseline. A repository may add a statement threshold at the same or higher level.
 - Treat subprocesses and merged reports consistently; do not omit a failing package or platform.
-- Report each metric, the baseline comparison, and the exact clean command. Rounded summaries, cached reports, or tests without coverage are not coverage evidence.
+- Report each supplied metric, its human/CI provenance, the baseline comparison, and the exact clean command from the repository README. Rounded summaries, cached reports, or tests without coverage are not coverage evidence.
 
 Exclusions must live in reviewed repository configuration and be justified. Appropriate exclusions are generated code, vendored third-party code, build output, platform boilerplate with no decisions, and unreachable defensive branches only when the tool supports an explicit audited ignore. Never exclude hard-to-test business logic, adapters, errors, changed files, or an entire package merely to meet the threshold.
 
 ## Acceptance, Static, and Design Gates
 
-- Applicable lint, formatting, type, and compiler checks pass. Lint and compile output is warning-free; do not relabel an accepted or pre-existing warning as a clean pass.
+- Applicable lint, formatting, type, and compiler checks pass when fresh human or CI output demonstrates them. Do not relabel an accepted or pre-existing warning as a clean pass.
 - Code, identifiers, comments, tests, and engineering evidence are English; localized user-facing resources follow the declared locale policy.
 - The change introduces no duplicated production logic or fixtures. Extract only a coherent shared abstraction; do not hide duplication behind indirection without a stable concept.
 - The change introduces no dead code. Remove unreachable branches, unused symbols/imports, abandoned flags, obsolete tests, commented-out implementations, and speculative code made obsolete or introduced by the change.
@@ -44,9 +48,9 @@ Exclusions must live in reviewed repository configuration and be justified. Appr
 
 Evidence must match the selected validation level:
 
-- **V0:** report diff review, `Commands: None`, and why no command was necessary.
-- **V1:** report diff review plus targeted reads, searches, parsers, or other static findings; list every command actually run.
-- **V2:** report the smallest relevant compile/test/lint command and its exit result, plus targeted static findings.
-- **V3:** report clean full relevant test/build/lint/coverage or artifact-specific validation, exact exit results, and every enforced coverage metric when executable code is in scope.
+- **V0:** report agent diff review, `Agent-executed commands: None`, and why executable evidence was unnecessary.
+- **V1:** report agent diff review plus targeted `Read`/`Grep`/`Glob` findings; `Agent-executed commands: None`.
+- **V2:** cite the smallest relevant command from the repository README, request human execution, report targeted agent-static findings, and attribute any supplied output. Without that output, report `V2 unverified`.
+- **V3:** cite the README's clean full relevant test/build/lint/coverage recipe, request human or CI execution, and attribute exact supplied results and metrics. Without complete output, report `V3 unverified`.
 
-Every report identifies the validation level, exact commands, observed exit results, relevant file paths, coverage baseline and metrics when required, skipped checks with a risk-based reason, and blockers. Never claim a test, lint, compile, build, review, device check, discovery check, or coverage result that was not observed for the reported code. A stale result or a result from different code is not evidence. If a tool is unavailable or a command fails, report the blocker exactly; do not relabel partial evidence as passing.
+Every report identifies the validation level, agent-static checks, exact README commands requested, human/CI-supplied results and provenance, relevant file paths, coverage baseline and metrics when supplied, missing or skipped checks with a risk-based reason, and blockers. Never claim that an agent ran a test, lint, compile, build, app, service, Docker, simulator/device, Terraform, discovery, or coverage command. A stale result or a result from different code is not evidence. Missing or failed human output leaves `V2`/`V3` unverified. A human may explicitly waive missing executable evidence at closure with the omitted checks and residual risk recorded; the waiver is not a pass.

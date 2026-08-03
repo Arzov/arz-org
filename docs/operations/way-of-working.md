@@ -58,7 +58,7 @@ Done or Cancelled (closed) --> human reopen gate --> open + Todo
 | CEO | Own strategy/spec decisions and cross-department fan-in; route an exact external operation | Bash or GitHub execution authority |
 | CTO | Own technical plans/tasks, dependency graph, fan-in, and every Git/GitHub control-plane operation | Mutating outside what an approved plan, work start, closure, or cancellation decision implies |
 | CGO | Own Growth brief, audience/channel strategy, experiments, metrics, and Growth fan-in; route an exact external operation | Publication, spend, outreach, or GitHub execution authority |
-| Technology Developer | Execute a bounded engineering package and return truthful validation/evidence | Git, GitHub, Issue closure/reopen, branch/PR, release, or deployment mutation |
+| Technology Developer | Execute a bounded engineering package, author tests, perform static review, and return truthful evidence | Bash/project command execution; Git, GitHub, Issue closure/reopen, branch/PR, release, or deployment mutation |
 | Social Acquisition Specialist | Produce bounded research, calendar/draft/UTM, funnel, and evidence outputs | GitHub mutation, publication, spend, outreach, or scaling |
 
 ## Planning Gate
@@ -70,7 +70,7 @@ The initiative and every direct child have their own accountable owner, acceptan
 - [ ] For a feature, an approved spec link under `.ai/specs/org-{feature}/` for company scope or `projects/{project}/.ai/specs/{scope-code}-{feature}/` for ordinary project scope; legacy project `specs/` roots are invalid.
 - [ ] Direct parent initiative and no nested executable children.
 - [ ] Dependencies, blockers, frozen contracts, allowed writes, and forbidden writes.
-- [ ] Validation level and expected evidence, including the human review gate.
+- [ ] Validation level and expected evidence, including agent-static checks, README-owned human commands for `V2`/`V3`, required human/CI output, and the human review gate.
 - [ ] One `Target Date`: the intended date by which acceptance should be verified and the Issue closed.
 - [ ] A branch/no-branch decision using the table below.
 - [ ] Closure type: code, non-code, or cancellation, with the corresponding human gate.
@@ -113,6 +113,8 @@ No state transition follows from a Target Date edit. Do not automatically move o
 
 The owner moves work deliberately through the non-terminal states. A blocker replaces the active state with `state:blocked` and is recorded with impact and the condition for resuming. Leaves return evidence to their leader; they do not post it to GitHub or change state themselves. Fan-in verifies all packages and acceptance criteria before requesting a terminal gate. An initiative remains open until its direct children and initiative outcome are reconciled; as a non-code planning parent, it still needs exact human acceptance before closure.
 
+Agents author acceptance/unit/regression/characterization tests and expected Red/Green intent, but never execute project tests, coverage, builds, compilers, linters/typechecks, apps/servers, Docker service startup, simulators/devices, or Terraform `validate`, `plan`, or `apply`. `V0`/`V1` are agent-static `Read`/`Grep`/`Glob`/diff review. For `V2`/`V3`, the executable repository README owns the exact human command recipe and fresh human/CI output is required for a pass. Missing output remains unverified; the closing human may explicitly waive it only by recording omitted checks and residual risk, and that waiver is not a pass.
+
 ### Evidence comment template
 
 ```markdown
@@ -121,7 +123,7 @@ The owner moves work deliberately through the non-terminal states. A blocker rep
 - Work ID: <SCOPE-NUMBER>
 - Outcome reviewed: <acceptance criterion or deliverable>
 - Evidence: <PR/link/artifact/receipt supplied for review>
-- Validation: <V0/V1/V2/V3, commands/results, coverage when required>
+- Validation: <V0/V1 agent-static findings, or V2/V3 README commands plus attributed human/CI results; coverage when supplied>
 - Dependencies/blockers: <resolved, open, or none>
 - External mutations performed by this package: none
 - Reviewer decision requested: <accept / changes required>
@@ -186,7 +188,7 @@ Evidence, validation, a passing check, planning acceptance, or an agent recommen
 
 1. A human requests a Streeling authentication repair. The initiative captures the outcome; direct child `STG-143` owns the executable change.
 2. Planning records owner `TCH`, acceptance, dependency and validation evidence, an approved Target Date, and branch decision `fix/stg-143-refresh-token-race` because a versioned artifact changes.
-3. The Developer works only inside the delegated paths and returns tests, clean coverage when required, and no external mutation.
+3. The Developer works only inside the delegated paths, authors tests first where feasible, and returns static findings plus any human/CI-supplied validation and clean coverage evidence; the Developer runs no project commands and performs no external mutation.
 4. The child PR references `Arzov/arz-org#143` without closing. Its paired central PR alone carries `work:final` and the approved close reference. A human requests completed-code closure after review.
 5. The CTO attempts the ordinary child merge before any corresponding authorized `--admin`, verifies it, then readies/merges the central PR last. The receipt verifies the central merge, `state:done`, closed-as-completed, and Project `Done`; only then are merged temporary branches cleaned. A repair close is allowed only after merge verification and separate exact human authorization.
 

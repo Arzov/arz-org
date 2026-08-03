@@ -41,7 +41,7 @@ Status values (top of each file): `draft` → `approved` → `in-progress` → `
 
 1. **CEO** — captures the request, applies the decision filter, writes `spec.md` at `.ai/specs/org-{feature}/` for company scope or `projects/{project}/.ai/specs/{scope-code}-{feature}/` for an ordinary project, and plans or links the central initiative/direct child before delegating to the CTO.
 2. **CTO** — completes the canonical planning gate, investigates the codebase (see `tch-cto-playbook` → *Investigation Methodology*), writes `plan.md` and `tasks.md`, and delegates bounded task IDs.
-3. **Developer** — implements only delegated task IDs and reports evidence using the CTO Validation Ladder (`V0`-`V3`). The Developer does not update a shared checklist unless that exact path is allowed and never mutates the central Issue. Features normally require `V3` before merge approval.
+3. **Developer** — implements only delegated task IDs, writes executable tests first where feasible, states expected Red/Green intent, and reports agent-static evidence using the Human-in-the-Loop Validation Ladder (`V0`-`V3`). The Developer never runs project commands; for `V2`/`V3`, the repository README supplies the exact commands and a human or CI supplies output. The Developer does not update a shared checklist unless that exact path is allowed and never mutates the central Issue. Features normally require human/CI-supplied `V3` evidence before merge approval, or an explicit human waiver at closure with residual risk recorded.
 4. **CTO** — verifies fan-in and requests the declared human decision. Only the canonical code/non-code closure gate may close the Issue; the CEO marks the spec done after that verified outcome.
 
 ## Repository and Branch Records
@@ -125,3 +125,5 @@ Central child: `{Arzov/arz-org#number or proposed—not created}`
 ```
 
 Task rules: each task = one file (CREATE / MODIFY / DELETE) with exact path and a specific description — never vague ("refactor auth"). Checkboxes are implementation-plan evidence, not Issue lifecycle state; the designated fan-in owner updates shared status unless an envelope explicitly grants the exact file.
+
+Executable tasks use test-first human-in-the-loop TDD: the agent authors the acceptance/regression/characterization test and expected Red/Green intent; a human runs the exact commands from the executable repository README and returns output. `V2`/`V3` remain unverified without that output. Clean ≥95% line, branch, and function coverage is a gate only when fresh human/CI evidence exists.

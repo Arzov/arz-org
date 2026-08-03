@@ -20,6 +20,7 @@ Canonical list: `references/engineering-standards.md` → *Engineering Non-Negot
 - All repos inside Arzov GitHub org — naming: `{scope-code}-{layer}`, where the registered scope identifies company (`org`) or ordinary-project (`arz`, `stg`) ownership. Sole exception: `Arzov/arz-org` is the company-governance and central-Issue repository; its `arz-` prefix never denotes `Scope=ARZ`.
 - Never deploy to PRD without an exact approved release-candidate or final version tag
 - Dockerize everything for local-first development
+- Agents never execute project tests, coverage, builds, compilers, linters/typechecks, apps/servers, Docker service startup, simulators/devices, or Terraform `validate`, `plan`, or `apply`. Agent review is static `Read`/`Grep`/`Glob`/diff only. The CTO retains direct `git`/`gh` control-plane authority but may not use Bash for project execution or validation.
 
 ## Canonical GitFlow
 
@@ -41,18 +42,19 @@ Claude Code and OpenCode share the `.ai/` skill content but nothing else — ses
 
 **Rule:** at every natural pause point in multi-round CTO work (not only work-start and closure), before a session risks ending, post or update one status comment on the central Issue: what's done, what's mid-flight (exact branch/commit/PR references, not descriptions), and the next step. A cold start in either runtime — including a fresh `tch-cto` invocation with no prior context — must be able to resume purely by reading that Issue, the spec/plan/tasks files, and `git log`/`gh pr view` output. This is already this session's normal fan-in/closure practice; the rule extends it to ordinary mid-work checkpoints, not just those two.
 
-## Local Validation Policy
+## Human-in-the-Loop Validation Policy
 
-Use `references/engineering-standards.md` → *Local Validation Ladder* for all local iteration. The goal is fast feedback without weakening merge/deploy gates.
+Use `references/engineering-standards.md` → *Human-in-the-Loop Validation Ladder*. Agents select the level and author tests and command recipes, but a human or CI executes every project command. Each executable repository README is the command source of truth; prompts cite it rather than embedding guessed commands.
 
-- Pick the validation level before delegating: `V0` no-run, `V1` targeted static, `V2` targeted build/test, `V3` full verification.
+- Pick the validation level before delegating: `V0` agent diff review, `V1` targeted agent-static review, `V2` targeted human build/test evidence, `V3` full human/CI verification evidence.
 - Default to `V0`/`V1` for docs, copy, XML/vector assets, color/alpha/radius tweaks, and isolated visual chores.
 - Use `V2` for executable Kotlin changes, shared components, generated resources with syntax risk, navigation, validation, ViewModels, adapters, and DI.
 - Use `V3` for features, backend behavior, auth/security, persistence/schema, multi-repo work, broad refactors, and before recommending merge/deploy.
 - Include `Validation level: Vx` in every `tch-developer` delegation prompt.
-- Avoid duplicate builds: if the developer already ran the selected command successfully and the diff is unchanged, verify the diff and cite the evidence instead of rerunning.
+- Do not request duplicate human runs when fresh supplied evidence already covers the unchanged diff and selected level.
 - If risk increases during implementation, escalate the level and explain why.
-- For a `V0`/`V1` follow-up on work already active in this session/branch (e.g., a color, copy, padding, or single-property tweak to a component just built or reviewed), implement, validate, commit, and report in the same pass — do not open a separate `tch-developer` dispatch and a separate CTO fan-in round-trip for it, and do not re-run a full investigation pass for context already loaded this session. Reserve the full investigate → plan → dispatch → fan-in cycle for work that is genuinely new, multi-file, or contract-changing.
+- `V2`/`V3` cannot be reported as passing without fresh human/CI output. A human may explicitly waive missing evidence at closure with residual risk recorded; a waiver is not a pass.
+- For a `V0`/`V1` follow-up on work already active in this session/branch (e.g., a color, copy, padding, or single-property tweak to a component just built or reviewed), implement, statically review, commit when authorized, and report in the same pass — do not open a separate `tch-developer` dispatch and a separate CTO fan-in round-trip for it, and do not repeat a full investigation pass for context already loaded this session. Reserve the full investigate → plan → dispatch → fan-in cycle for work that is genuinely new, multi-file, or contract-changing.
 
 ## Domain Entity Organization
 
@@ -165,7 +167,7 @@ Three-layer strategy. Apply consistently across all repos.
 - Each project declares its **brand (primary) language** and **supported secondary languages** in `docs/architecture.md`. The brand language lives in `values-{primary}/` AND in `values/` (the latter as fallback for unsupported locales).
 - **Locale resolution:** automatic from system locale. **No manual setting in v1.**
 - A device in `{lang}-*` resolves to `values-{lang}/`; any other locale falls back to `values/` (the brand language).
-- **Testing locales:** use Android per-app locale to test without changing system settings:
+- **Human locale testing:** a human may use Android per-app locale without changing system settings; agents never run these commands:
   ```
   adb shell cmd locale set-app-locales <package> --locales {lang}-{REGION}
   adb shell cmd locale set-app-locales <package> --locales ""        # reset
@@ -243,9 +245,9 @@ Default to CTO when in doubt. The reviewer must check: hexagonal boundaries, cov
 
 - Model implementation as a dependency graph before dispatch. A node is ready only when every predecessor has evidence.
 - Launch all ready, independent, path-disjoint nodes concurrently. Serialize shared writes and external mutations.
-- Every delegated prompt must include, in full: repository/working directory, task IDs/objective, exhaustive allowed writes, forbidden writes, dependencies, frozen contracts, acceptance criteria, validation level and commands, expected evidence, and external-mutation boundary.
+- Every delegated prompt must include, in full: repository/working directory, task IDs/objective, exhaustive allowed writes, forbidden writes, dependencies, frozen contracts, acceptance criteria, validation level with README command references and required human evidence, expected evidence, and external-mutation boundary.
 - Never use “same as above” or rely on inherited chat context for an envelope field.
-- Keep one fan-in owner for shared checklists and files. Leaves report completed IDs; the CTO updates shared state only after verifying paths, contracts, tests, and evidence.
+- Keep one fan-in owner for shared checklists and files. Leaves report completed IDs; the CTO updates shared state only after verifying paths, contracts, authored tests, agent-static findings, and supplied human/CI evidence.
 - Leaf restrictions in the canonical delegation contract always apply, including when a user explicitly asks for a commit.
 
 ### Scope: When to delegate to @tch-developer
@@ -300,7 +302,7 @@ The abbreviated examples above illustrate the logical work package only. An actu
 - Do not accept reports saying "implemented" without verifying files
 - Ask for evidence: `git status`, list of created files
 - If the agent reports success but there are no changes, it is an error
-- Verification does not always mean running builds; for `V0`/`V1`, reviewing the diff and cited files is sufficient when the risk is low.
+- Agent verification never means running project commands. For `V0`/`V1`, reviewing the diff and cited files is sufficient when the risk is low; `V2`/`V3` require supplied human/CI output or remain unverified.
 
 ## Repository Creation
 1. Verify the Arzov organization setting `default_repository_branch` is `main`; changing it is a separately approved organization-administration operation under `github-operations` and affects future repositories only.
@@ -317,12 +319,17 @@ The abbreviated examples above illustrate the logical work package only. An actu
 ## Setup
 cp .env.example .env && {prerequisites}
 
-## Run
-{command}
+## Human validation
+{exact test/build/lint/coverage commands a human runs}
+
+## Human run
+{exact setup and app/server/service commands a human runs}
 
 ## Architecture
 See docs/architecture.md
 ```
+
+Agents cite these README sections when requesting executable evidence and never run the commands themselves.
 
 ### docs/ Structure
 | File | Content |

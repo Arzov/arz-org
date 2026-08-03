@@ -11,7 +11,7 @@ Quit and restart OpenCode after changing runtime, agent, or skill files; configu
 ### Operator Dependencies
 
 - OpenCode 1.18.3 or newer.
-- GitHub CLI (`gh`) 2.x for user-authorized repository, central-Issue, and narrow Project operations. Authentication is operator-managed; agents may check status but never request or print a token.
+- GitHub CLI (`gh`) 2.x for user-authorized repository, central-Issue, and narrow Project operations. Authentication is operator-managed; only the CTO may check status or operate it, and no agent may request or print a token.
 
 GitHub mutations are not implied by installation or authentication. Only the CTO executes GitHub operations, following `github-operations`, with GitHub as the permission authority and the user's approved plan, work start, closure decision, or exact administration decision as the authorization boundary.
 
@@ -19,10 +19,10 @@ For GitHub, the tool is the permission authority: `gh` authenticates as the curr
 
 ### Runtime Git/GitHub boundary
 
-- OpenCode uses per-agent permissions. CTO Bash rules are ordered broad-first and narrow-last (`*` asks, then `git *` and `gh *` allow); the developer remains default-deny with bounded validation families asking for approval and explicit Git/GitHub denial.
-- Claude Code has no session-wide `git` or `gh` allow. Its project `PreToolUse` Bash hook reads documented `agent_type` and `tool_input.command`, permits direct CTO `git`/`gh`, permits only bounded developer validation to proceed through normal permission flow, and denies Bash for the CEO/main session and every other agent.
+- OpenCode uses per-agent permissions. CTO Bash rules are ordered broad-first and narrow-last (`*` denies, then direct `git *` and `gh *` allow); Developer Bash is completely denied.
+- Claude Code has no session-wide `git` or `gh` allow. Its project `PreToolUse` Bash hook reads documented `agent_type` and `tool_input.command`, permits only direct CTO `git`/`gh`, and denies every other Bash attempt, including all Developer Bash. The Claude Developer definition also omits the Bash tool.
 - Claude Code settings hooks receive `agent_type` for spawned subagents, not for the main session. Consequently, `claude --agent tch-cto` used directly as the main session fails closed for Bash; control-plane work runs through the `tch-cto` subagent.
-- The hook cannot see Git invoked inside an otherwise allowed Gradle/npm/test executable. Leaves are contractually forbidden to use validation tools as mutation wrappers, and validation remains human-prompted. Managed permission deny/ask rules also take precedence over a hook allow. Full behavior, test payloads, references, and residual limits are in [`.claude/hooks/README.md`](.claude/hooks/README.md).
+- Agents never execute Gradle/npm/test/compiler/linter/app/server/Docker/simulator/device/Terraform validation or run commands. Engineering validation is static `Read`/`Grep`/`Glob`/diff review; executable evidence is human-in-the-loop. Managed permission deny/ask rules still take precedence over a hook allow. Full behavior, human-only test payloads, references, and residual limits are in [`.claude/hooks/README.md`](.claude/hooks/README.md).
 
 ## Initial Agent Graph
 
@@ -68,8 +68,8 @@ Leaders use dependency graphs, dispatch independent ready nodes concurrently, an
 - Arzov organization `default_repository_branch`: `main` for future repositories; every created repository still verifies its own `defaultBranchRef`.
 - Temporary prefixes: `feat`, `fix`, `chore`, `rel`, `hfx`, `backport`.
 - Environments: exactly LOC, DEV, and PRD. LOC is exclusively local execution and is never provisioned, deployed, or managed by CI/infrastructure. CI/infrastructure manages only DEV and PRD: development prereleases → DEV; release candidates and final releases → PRD.
-- Validation: `V0` no-run, `V1` targeted static, `V2` targeted build/test, `V3` full verification.
-- Executable changes use TDD and clean ≥95% line, branch, and function coverage.
+- Validation: `V0`/`V1` are agent-static; `V2` is a targeted README command recipe plus human output; `V3` is a full README recipe plus human/CI output.
+- Executable changes use test-first human-in-the-loop TDD. Clean ≥95% line, branch, and function coverage is a gate only with fresh human/CI evidence; missing `V2`/`V3` output remains unverified unless explicitly waived by the human at closure with residual risk recorded.
 - Code, comments, runtime configuration, and engineering evidence are English-only.
 
 ## Documentation

@@ -28,7 +28,7 @@ Bureaucracy is a cost, not a virtue. Every rule in this repository protects some
 
 - Do not re-confirm a decision the human already made. Once a plan, work-start, or closure decision is approved, execute everything it implies without asking again for each sub-step.
 - Approved work start includes the CTO's exact base/ref preflight, planned branch creation, narrow zero-diff kickoff commit, push, immediate draft PR, linkage, and receipts. The kickoff needs no separate commit prompt, contains no product change, and uses `chore(gitflow): initialize <SCOPE-NUMBER> <route> coordination` only when head would otherwise equal PR base.
-- For a bounded, low-risk change (`V0`/`V1`, single concern, no new product behavior), the owning leader implements, validates, commits, and reports in one pass. Do not split trivial work across a separate leaf dispatch and a separate fan-in round-trip when the leader can do both itself.
+- For a bounded, low-risk change (`V0`/`V1`, single concern, no new product behavior), the owning leader implements, statically reviews, commits when authorized, and reports in one pass. Do not split trivial work across a separate leaf dispatch and a separate fan-in round-trip when the leader can do both itself.
 - Do not re-investigate context already established earlier in the same session or branch. Read only what changed since the last investigation.
 - Batch related mutations (`github-operations.md` → *Batch repetitive mutations*) instead of issuing them one at a time.
 - For irreversible actions that are not already covered by an exact approved decision, use the shortest explicit confirmation appropriate to the blast radius. Completed-code closure is already exact: the human's explicit request to close authorizes every corresponding dependency-ordered `gh pr merge --admin` attempt without a second comment, review, or confirmation. This authorization does not let an agent approve its own PR. If an admin attempt is denied, identify the actual GitHub approval/admin blocker; if the same ruleset wall recurs routinely, propose a separately approved ruleset correction instead of fabricating reviews or weakening protection ad hoc.
@@ -36,6 +36,12 @@ Bureaucracy is a cost, not a virtue. Every rule in this repository protects some
 ## Language Standard
 - Code, code comments, agent/runtime configuration, engineering evidence, and operational documentation are English-only.
 - User-facing content may be localized under a project's declared localization policy; identifiers and technical records remain English.
+
+## Agent Executable-Validation Boundary
+
+Agents continue SDD, write acceptance/unit/regression/characterization tests, and use test-first human-in-the-loop TDD for executable behavior. Agents never execute project tests, coverage, builds, compilers, linters/typechecks, applications or servers, Docker service startup, simulators/devices, or Terraform `validate`, `plan`, or `apply`. Agent validation is static `Read`/`Grep`/`Glob` and available non-executable diff review only; the CTO's direct `git`/`gh` control-plane authority is unchanged.
+
+`V0`/`V1` are agent-static. For `V2`/`V3`, each executable repository README owns the exact human commands and fresh human/CI output is required for passing evidence. Missing output remains unverified. A human may explicitly waive it at closure only with the omitted checks and residual risk recorded; a waiver is not a pass. Agents never claim results or coverage they did not receive for the reported code.
 
 ## Scope Codes
 

@@ -13,18 +13,6 @@ CTO_AGENT = "tch-cto"
 DEVELOPER_AGENT = "tch-developer"
 SHELL_MARKERS = ("$(", "${", "`", "\n", "\r")
 SHELL_CONTROL_TOKENS = {";", "&", "&&", "|", "||", "|&", "<", ">", "(", ")"}
-GRADLE_ALLOWED_MARKERS = (
-    "test",
-    "check",
-    "lint",
-    "detekt",
-    "kover",
-    "jacoco",
-    "assemble",
-    "build",
-)
-MUTATING_TASK_MARKERS = ("publish", "deploy", "upload", "release")
-NPM_RUN_TASKS = ("test", "lint", "typecheck", "check", "build", "coverage")
 
 
 def emit_decision(decision: str, reason: str) -> None:
@@ -64,72 +52,6 @@ def parse_direct_command(command: Any) -> list[str] | None:
     return tokens
 
 
-def is_developer_validation(tokens: list[str] | None) -> bool:
-    if not tokens:
-        return False
-
-    executable = tokens[0]
-    arguments = tokens[1:]
-    lowered_arguments = [argument.lower() for argument in arguments]
-
-    if executable == "./gradlew":
-        if not arguments or any(
-            marker in argument
-            for argument in lowered_arguments
-            for marker in MUTATING_TASK_MARKERS
-        ):
-            return False
-        return any(
-            marker in argument
-            for argument in lowered_arguments
-            for marker in GRADLE_ALLOWED_MARKERS
-        )
-
-    if executable == "node":
-        return bool(arguments) and (
-            arguments[0].startswith("--test")
-            or (
-                arguments[0] == "--experimental-test-coverage"
-                and len(arguments) > 1
-                and arguments[1].startswith("--test")
-            )
-        )
-
-    if executable == "npm":
-        if not arguments or any(
-            marker in argument
-            for argument in lowered_arguments
-            for marker in MUTATING_TASK_MARKERS
-        ):
-            return False
-        if lowered_arguments[0].startswith("test"):
-            return True
-        return (
-            len(lowered_arguments) > 1
-            and lowered_arguments[0] == "run"
-            and lowered_arguments[1].startswith(NPM_RUN_TASKS)
-        )
-
-    if executable.startswith("pytest"):
-        return True
-
-    if executable == "python" and len(arguments) > 1:
-        return arguments[0] == "-m" and arguments[1].startswith("pytest")
-
-    if executable == "go" and arguments:
-        return arguments[0] in {"test", "vet", "build"}
-
-    if executable == "cargo" and arguments:
-        return arguments[0] in {"test", "check", "clippy", "build"}
-
-    if executable == "terraform" and arguments:
-        if arguments[0] in {"validate", "test"}:
-            return True
-        return arguments[0] == "fmt" and "-check" in arguments[1:]
-
-    return False
-
-
 def main() -> int:
     try:
         payload = json.load(sys.stdin)
@@ -155,13 +77,15 @@ def main() -> int:
                 "allow",
                 "Direct CTO Git/GitHub operation; approved work authority still applies.",
             )
-        return 0
-
-    if agent_type == DEVELOPER_AGENT and is_developer_validation(tokens):
+        else:
+            emit_decision(
+                "deny",
+                "CTO Bash is restricted to direct Git/GitHub control-plane commands.",
+            )
         return 0
 
     if agent_type == DEVELOPER_AGENT:
-        reason = "Developer Bash is limited to direct local validation command families."
+        reason = "Developer Bash is completely denied; executable validation is human-run."
     elif agent_type:
         reason = "Bash is denied for this agent type; route Git/GitHub to tch-cto."
     else:

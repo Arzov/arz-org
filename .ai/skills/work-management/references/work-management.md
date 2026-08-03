@@ -35,7 +35,7 @@ Before a child may enter `state:ready`, its canonical Issue must state:
 | Scope and hierarchy | Registered `ORG`, `ARZ`, or `STG` scope, initiative link, and direct-child status. |
 | Acceptance | Observable criteria and the human who can accept them. |
 | Dependencies | Predecessors, supplied completion evidence, and unresolved blockers. |
-| Validation and evidence | Required `V0`–`V3` level or non-technical review, artifact locations, and evidence format. |
+| Validation and evidence | Required `V0`–`V3` level or non-technical review, agent-static checks, executable repository README command references for `V2`/`V3`, required human/CI output, artifact locations, and evidence format. |
 | Human gates | Planning, claim/brand/legal/privacy, merge, publication, spend, outreach, measurement, or other approvals that apply. |
 | Repository/branch decision | Exact versioned artifact and GitFlow route, or `no branch` with artifact location and rationale. |
 | Target Date | Exact completion-planning date and approving human. The planner always proposes one; the Issue never reaches `state:ready` without it. |
@@ -103,6 +103,8 @@ Open Issues use only non-terminal states. Closed Issues use exactly `state:done`
 
 Leaves and contributors submit evidence; they never infer acceptance or mutate lifecycle state. Evidence must be truthful, linked to the exact child and task IDs, and distinguish observed results from proposals.
 
+Agents never execute project tests, coverage, builds, compilers, linters/typechecks, applications or servers, Docker service startup, simulators/devices, or Terraform `validate`, `plan`, or `apply`. They perform static `Read`/`Grep`/`Glob` and available non-executable diff review only. For executable behavior they still author tests first where feasible and state expected Red/Green intent; a human runs the exact commands owned by the executable repository README and supplies the outputs.
+
 At `state:review`, the accountable leader performs fan-in:
 
 1. confirm scope, dependencies, allowed paths, and frozen contracts;
@@ -111,6 +113,8 @@ At `state:review`, the accountable leader performs fan-in:
 4. identify unresolved blockers, external gates, and artifact/PR status;
 5. request an explicit human decision from the declared approver; and
 6. keep the Issue open when evidence is missing, conflicting, stale, or from different work.
+
+`V0`/`V1` are agent-static. `V2`/`V3` pass only with fresh human- or CI-supplied output for the reported code; absent output remains unverified. At closure, the declared human approver may explicitly waive missing executable evidence only by naming the omitted checks and accepting the recorded residual risk. The waiver is a closure decision, not a passing test, build, lint, coverage, device, Docker, or Terraform result.
 
 Validation success, coverage, a commit, a PR, a draft, a calendar, a publication plan, or a supplied approval record is evidence only. None independently means accepted, closed, published, deployed, or measured.
 
@@ -124,7 +128,7 @@ Non-code work closes only after the declared human approver explicitly accepts t
 
 Code work closes only through one of these paths:
 
-1. **Final merge:** fan-in verifies all participating work; exactly one final PR references the same child with `work:final` and the approved closing reference; required checks pass and available human-review evidence is assessed; and a human explicitly requests completed-code closure. That closure request is the exact authorization to attempt every participating merge with `gh`, including any corresponding `gh pr merge --admin` needed because protection blocks an otherwise accepted ordinary merge. The CTO always attempts ordinary merge first; an admin attempt follows only for a proven protection blocker. No additional confirmation, PR/Issue comment, or approving review is required merely to authorize the bypass, and agents must never fabricate or self-submit an approving review. The one approval covers the whole sequence: merge child PRs in dependency order; after each release/hotfix merge capture its resulting merged-`main` SHA and have the CTO create a deterministic **draft** reconciliation PR from that SHA to `dev`; ready/merge required reconciliation; merge the central `work:final` PR last; verify every merge and terminal Issue/Project receipt; then clean merged branches per *Post-closure cleanup*. These are not separate approvals.
+1. **Final merge:** fan-in verifies all participating work; exactly one final PR references the same child with `work:final` and the approved closing reference; required checks have fresh human/CI passing evidence, or the closing human explicitly waives named missing checks and records residual risk; available human-review evidence is assessed; and a human explicitly requests completed-code closure. A waiver is not a passing result. That closure request is the exact authorization to attempt every participating merge with `gh`, including any corresponding `gh pr merge --admin` needed because protection blocks an otherwise accepted ordinary merge. The CTO always attempts ordinary merge first; an admin attempt follows only for a proven protection blocker. No additional confirmation, PR/Issue comment, or approving review is required merely to authorize the bypass, and agents must never fabricate or self-submit an approving review. The one approval covers the whole sequence: merge child PRs in dependency order; after each release/hotfix merge capture its resulting merged-`main` SHA and have the CTO create a deterministic **draft** reconciliation PR from that SHA to `dev`; ready/merge required reconciliation; merge the central `work:final` PR last; verify every merge and terminal Issue/Project receipt; then clean merged branches per *Post-closure cleanup*. These are not separate approvals.
 2. **Repair after merge:** when the qualifying human-approved final merge occurred but closure did not, a human explicitly authorizes one repair only after the merge, child reference, `work:final`, checks, and acceptance are verified. The repair records why it was needed and confirms `state:done` plus closed status.
 
 For cross-repository code work, every child/reconciliation PR references the child without closing and never carries `work:final`; the central coordinator PR alone carries `work:final` and the approved closing reference. It links the participating child PR/SHA receipts without duplicating the canonical Issue lifecycle or evidence, and its human-approved merge to central `main` is the final merge above. Normal child feature/fix/chore PRs target child `dev`; release/hotfix PRs target child `main`; required post-release/hotfix reconciliation to child `dev` is a CTO-created draft participating PR unless a human-recorded exception applies. A central PR is not required for central-only non-code or planning work unless it has a versioned central artifact. Empty commits are forbidden except the exact zero-diff kickoff at approved work start. None of these branch or PR rules deploys, releases, or promotes code.
@@ -169,7 +173,7 @@ Publication, scheduling, paid activation, spend, contact/outreach, and scaling e
 - **Human requester/approver:** approves planning, Target Date decisions, terminal decisions, and exact external actions within their authority.
 - **CEO:** applies the decision filter, approves or routes organizational outcomes, and routes Technology/Growth work to the appropriate leader.
 - **CTO/CGO:** plan children in their department, own fan-in, verify evidence, and request human decisions. They do not convert planning approval into execution approval. The CTO alone owns all Git/GitHub control-plane execution; the CGO routes any authorized GitHub need through the CEO/CTO path.
-- **Technology and Growth leaves:** execute only bounded envelopes, submit evidence, and report blockers. They never mutate Git, GitHub, lifecycle, publication, deployment, spend, outreach, or external state.
+- **Technology and Growth leaves:** execute only bounded envelopes, submit evidence, and report blockers. Technology leaves author executable tests and static findings but run no project commands; humans/CI supply `V2`/`V3` output. Leaves never mutate Git, GitHub, lifecycle, publication, deployment, spend, outreach, or external state.
 - **CTO Git/GitHub operator:** once the human approves the plan or the decision to work/close/cancel an Issue, executes the corresponding Git and `gh` control-plane operations without a per-command confirmation ceremony, following the GitFlow and `github-operations` runbooks and verifying every mutation with read-only receipts. Approved work start includes its narrow deterministic kickoff commit without a second commit prompt. Explicit user confirmation remains required for unrelated irreversible or wide-blast operations (repo delete/rename/transfer, force, ruleset replacement, bulk closures), except that completed-code closure authorizes its corresponding dependency-ordered `gh pr merge --admin` attempts and cancellation authorizes only the enumerated unmerged-branch dispositions. Dormant automation owns no step.
 
 ## 10. Concise Templates
@@ -182,7 +186,7 @@ Outcome / exclusions: <bounded result> / <out of scope>
 Scope / department / owner: <ORG|ARZ|STG> / <ORG|TCH|GRW> / <human>
 Acceptance / approver: <criteria> / <human>
 Dependencies: <IDs and evidence, or none>
-Validation and evidence: <V0–V3 or review; artifact paths>
+Validation and evidence: <V0/V1 agent-static checks, or V2/V3 README commands + required human/CI output; artifact paths>
 Human gates: <required approvals>
 Repository / branch: <artifact + central route and, for a child/project executable artifact, paired child GitFlow route; or no branch + rationale>
 Target Date: <YYYY-MM-DD; approver>
@@ -196,9 +200,9 @@ External mutation: <none or separately authorized exact operation>
 Work / task IDs: <IDs>
 Outcome and exact artifacts: <paths or links>
 Acceptance mapping: <criterion → evidence>
-Validation/review: <level; exact checks and observed results>
-Coverage: <metrics when required, otherwise not required>
-Skipped checks: <check → reason>
+Validation/review: <level; agent-static checks; README commands requested; attributed human/CI results or unverified>
+Coverage: <human/CI-supplied metrics when required, otherwise not required or missing>
+Skipped/missing checks: <check → reason; include residual risk if a closure waiver is requested>
 Approvals supplied: <scope, approver, date; never inferred>
 Blockers / residual risk: <facts>
 External execution: NOT PERFORMED unless independently supplied and cited

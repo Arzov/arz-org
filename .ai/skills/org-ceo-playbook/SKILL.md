@@ -63,6 +63,8 @@ Located at `projects/{project-name}/README.md`:
 | Durable versioned artifact | `{approved-repository}/{path}` — only when reusable, reviewable, or machine-validated |
 ```
 
+Every executable repository linked by the project README must own two clear sections in its own README: `Human validation` with exact current test/build/lint/coverage commands, and `Human run` with exact current app/server/service commands. Agents cite those sections and never execute the commands.
+
 ## Feature Development Flow (SDD)
 
 Full workflow and templates: `.ai/skills/sdd/SKILL.md`
@@ -86,11 +88,11 @@ When delegating these to CTO, include the expected validation level from the eng
 | Executable Kotlin logic or shared component behavior | `V2` |
 | Feature, auth/security, backend/data, broad refactor, pre-merge | `V3` |
 
-The CEO should not request full build/test/coverage for `V0`/`V1` chores unless the user explicitly asks or the CTO identifies a real risk.
+The CEO should not request full build/test/coverage for `V0`/`V1` chores unless the user explicitly asks or the CTO identifies a real risk. Agents never execute project commands: `V0`/`V1` are static, while `V2`/`V3` cite the executable repository README and require human/CI-supplied output to pass. Missing output stays unverified unless the human explicitly waives it at closure with residual risk recorded.
 
 For these chores the CEO delegates to the CTO with the lightweight envelope (`delegation-contract.md`), and the CTO may implement a single-file `V0`/`V1` change directly and self-review rather than opening a `tch-developer` package. Reserve a `tch-developer` delegation for `V2`/`V3`, multi-file, or contract-changing work.
 
-Do not spin up a separate `tch-developer` dispatch plus a separate CTO fan-in round-trip for a trivial single-file follow-up on a branch/PR already in progress (e.g., adjusting one property of a component built earlier the same session). Delegate once to the CTO with the lightweight envelope and let it implement, validate, commit, and report in that same pass.
+Do not spin up a separate `tch-developer` dispatch plus a separate CTO fan-in round-trip for a trivial single-file follow-up on a branch/PR already in progress (e.g., adjusting one property of a component built earlier the same session). Delegate once to the CTO with the lightweight envelope and let it implement, statically review, commit when authorized, and report in that same pass.
 
 ## Delegation Rules
 

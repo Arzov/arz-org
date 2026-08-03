@@ -4,11 +4,11 @@ Technical standards enforced by the CTO. All engineering work must comply with t
 
 ## Engineering Non-Negotiables
 - **Repository-role GitFlow only:** `Arzov/arz-org` has permanent `main` only and central `{scope-code}/{central-issue-number}-{shortname}` branches; child/project repositories retain permanent `main`/`dev` and `feat/`, `fix/`, `chore/`, `rel/`, `hfx/`, and generated `backport/` branches. The applicable route follows the central Issue grammar below.
-- **Clean coverage:** delete prior coverage output, run the full relevant suite, and require ≥95% lines, branches, and functions with no repository coverage regression before merge or deploy.
+- **Clean coverage:** require human- or CI-supplied evidence from a clean full relevant suite showing ≥95% lines, branches, and functions with no repository coverage regression before merge or deploy, unless the human explicitly waives that evidence at closure and records the residual risk.
 - **Secrets:** `.env` file (never committed) + `.env.example` committed with placeholders
 - **Infrastructure:** CI/infrastructure manages DEV and PRD only, using Terraform on GCP; manual cloud changes are forbidden. LOC is exclusively local execution and must never be provisioned, deployed, or managed by CI/infrastructure.
 - **Hardcoding:** Never hardcode tweakable values — env vars + co-located config (no `_config/` folders; see `hexagon-architecture.md` → *Configuration & Plugins*)
-- **Quality:** TDD for executable behavior, English-only code/comments, warning-free lint/compile, no accepted new duplication, and no dead code.
+- **Quality:** test-first human-in-the-loop TDD for executable behavior, English-only code/comments, human/CI evidence for warning-free lint/compile, no accepted new duplication, and no dead code.
 
 ## Canonical Branch and Issue Grammar
 
@@ -25,25 +25,26 @@ The active agent-policy source is `.ai/skills/tch-cto-playbook/references/gitflo
 - Start operations create a child/project branch only. Reconciliation opens at most one child/project PR and never merges it. Cleanup protects `main` and `dev` in child/project repositories and accepts only contract-approved ephemeral branches.
 - Arzov has exactly three environments: LOC, DEV, and PRD. LOC has no CI/deployment tag intent. Exact managed-environment intent is `v{major}.{minor}.{patch}-dev.{N}` → DEV and `v{major}.{minor}.{patch}-rc.{N}`/`v{major}.{minor}.{patch}` → PRD.
 
-## Local Validation Ladder
+## Human-in-the-Loop Validation Ladder
 
-Local iteration must use the fastest validation that gives enough confidence for the actual risk. CI/coverage gates remain mandatory before merge/deploy, but not every local edit requires a full build.
+Agents perform static `Read`/`Grep`/`Glob` and available non-executable diff review only. They never execute project tests, coverage, builds, compilers, linters/typechecks, applications or servers, Docker service startup, simulators/devices, or Terraform `validate`, `plan`, or `apply`. Each executable repository README owns the exact human commands. `V2` and `V3` select command recipes and required human/CI evidence; they do not grant agents execution authority.
 
 | Level | Use when | Required evidence |
 |---|---|---|
-| `V0 - No Run` | Docs, comments, copy-only changes, config text, tiny XML/asset value changes with no syntax risk | Diff review only; state that no command was run and why |
-| `V1 - Targeted Static` | Visual-only UI changes, asset geometry/color/alpha changes, small mechanical edits in 1-2 files | Diff review + targeted read/grep; no Gradle unless syntax risk is material |
-| `V2 - Targeted Build/Test` | Kotlin logic changes, shared components, navigation, validation, ViewModels, API adapters, DI wiring, generated resources with non-trivial syntax | Smallest relevant compile/test command, preferably module-specific or test-specific |
-| `V3 - Full Verification` | Features, backend behavior, auth/security, data/schema changes, multi-repo changes, broad refactors, pre-PR/pre-merge confidence | Clean full relevant test/build/lint/coverage commands available for the repo; ≥95% lines, branches, and functions |
+| `V0 - No Run` | Docs, comments, copy-only changes, config text, tiny XML/asset value changes with no syntax risk | Agent diff review only; `Agent-executed commands: None` and rationale |
+| `V1 - Targeted Static` | Visual-only UI changes, asset geometry/color/alpha changes, small mechanical edits in 1-2 files | Agent diff review + targeted `Read`/`Grep`/`Glob`; `Agent-executed commands: None` |
+| `V2 - Targeted Build/Test` | Kotlin logic changes, shared components, navigation, validation, ViewModels, API adapters, DI wiring, generated resources with non-trivial syntax | Agent-static findings + smallest exact README command recipe + fresh human-supplied output; otherwise `V2 unverified` |
+| `V3 - Full Verification` | Features, backend behavior, auth/security, data/schema changes, multi-repo changes, broad refactors, pre-PR/pre-merge confidence | Agent-static findings + README clean full test/build/lint/coverage recipe + complete human/CI output; ≥95% lines, branches, and functions when coverage tooling exists; otherwise `V3 unverified` |
 
 ### Selection Rules
 
 - Default to `V1` for small visual chores and `V2` for code that changes executable behavior.
 - Escalate one level when touching shared components, generated resources, build files, DI, auth, persistence, or more than 3 files.
-- Escalate directly to `V3` before recommending merge/deploy or when the user explicitly asks for full verification.
-- Do not run duplicate builds/tests if another agent already ran the same command successfully in the same task and the risk has not changed.
-- Every implementation report must include: selected level, evidence collected, commands run if any, and skipped commands with reason.
-- Coverage evidence must identify the clean command and each enforced metric. Never infer or invent a result.
+- Escalate directly to `V3` before recommending merge/deploy or when the user explicitly asks for full verification; request the README recipe and human/CI output.
+- Do not request duplicate human runs when fresh evidence already covers the unchanged diff and selected level.
+- Every implementation report must include: selected level, agent-static evidence, exact README commands requested, supplied human/CI results, and missing/skipped evidence with reason.
+- Coverage evidence must identify the clean README command, provenance, and each enforced metric. Never infer or invent a result.
+- A human may explicitly waive absent `V2`/`V3` evidence at closure only with omitted checks and residual risk recorded. A waiver never converts missing evidence into a pass.
 
 ## Frontend State Management (KMP/Compose)
 
@@ -86,8 +87,11 @@ See `examples/compose-state.kt`.
 ### When in doubt
 Lean Tier 1. Promote to Tier 2 only when a concrete trigger appears — premature ViewModels are noise.
 
-## Required Local Tools
-| Tool | Purpose | Verify |
+## Operator and Control-Plane Tools
+
+Project validation and run tools are human-operated. The sole agent exception is the CTO's canonical direct `git`/`gh` control-plane authority, including read-only receipts. No agent executes `gcloud`, `terraform`, or `docker`; executable repository READMEs provide their exact human commands where applicable.
+
+| Tool | Purpose | Verification source |
 |---|---|---|
 | `gh` 2.x | Authorized repository and central-Issue inspection/creation | `gh --version`; redacted `gh auth status --hostname github.com` |
 | `gcloud` | GCP projects, Cloud Storage, IAM | `gcloud --version` |

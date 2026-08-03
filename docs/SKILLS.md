@@ -26,7 +26,7 @@ An active entrypoint is named exactly `SKILL.md` and has valid YAML frontmatter 
 | `tch-developer-playbook` | Technology leaf implementation for Ktor and KMP/Compose. |
 | `grw-cgo-playbook` | Growth strategy, audiences, channels, experiments, metrics, and approval gates. |
 | `grw-social-acquisition-playbook` | Listening, research, content pillars, daily calendars, drafts, funnels, UTM and evidence outputs. |
-| `tch-quality` | TDD, clean ≥95% coverage, lint/warnings, duplication, dead code, and truthful V2/V3 evidence. |
+| `tch-quality` | Test-first human-in-the-loop TDD, human/CI clean ≥95% coverage and lint/compiler evidence, duplication, dead code, and truthful V2/V3 reporting. |
 | `commit` | The single commit skill; use only for commit-message questions or an explicit commit request. |
 | `github-operations` | GitHub CLI conventions for Arzov repositories, Issues, labels, and the organization Project, executed by the CTO with GitHub as the permission authority. |
 | `project-context` | Read a project's authoritative README before acting inside it; when required context is missing, a leaf reports it as a blocker while a leader asks the human and captures the answer back into the README. |
@@ -43,7 +43,7 @@ The commit skill is non-authorizing. `github-operations` supplies GitHub CLI con
 - `grw-cgo` loads `grw-cgo-playbook` and applicable approved project skills.
 - `grw-social-acquisition` loads `grw-social-acquisition-playbook` and applicable approved project skills.
 
-Agents load skills on demand; an agent prompt stays thin. `work-management` and `knowledge-management` load only when their triggers apply. Project skills may specialize but cannot weaken global policy, permissions, security, TDD, or quality gates.
+Agents load skills on demand; an agent prompt stays thin. `work-management` and `knowledge-management` load only when their triggers apply. Project skills may specialize but cannot weaken global policy, permissions, security, test-first human-in-the-loop TDD, or quality gates. Skills never authorize agents to execute project validation/run commands.
 
 ## Sensing and Adding Skills
 
@@ -56,4 +56,4 @@ Agents watch for reusable patterns instead of running a generator:
 
 ## Discovery Validation
 
-After changing an active skill, its frontmatter, or registered paths, restart OpenCode and run `opencode debug skill` from the workspace root. Verify the expected global and project skill names and folder alignment. Discovery proves loading only; it does not approve a skill.
+After changing an active skill, its frontmatter, or registered paths, a human must restart OpenCode and run `opencode debug skill` from the workspace root. Agents do not run this discovery command. Verify the expected global and project skill names and folder alignment. Discovery proves loading only; it does not approve a skill.

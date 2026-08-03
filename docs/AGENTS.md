@@ -19,24 +19,24 @@ No Design, Finance, Legal, or Strategy leader is approved. `tch-developer` and `
 | Agent | Ownership | Edit | Bash | Delegation |
 |---|---|---|---|---|
 | `org-ceo` | Strategy, company and ordinary-project `spec.md`, cross-department fan-in | Root company specs plus ordinary project specs and project READMEs | denied | only `tch-cto`, `grw-cgo` |
-| `tch-cto` | Investigation, architecture, `plan.md`/`tasks.md`, technical fan-in, Git/GitHub control plane | allowed within envelope | direct `git`/`gh` allowed; other Bash asks | only `tch-developer` |
+| `tch-cto` | Investigation, architecture, `plan.md`/`tasks.md`, technical fan-in, Git/GitHub control plane | allowed within envelope | direct `git`/`gh` allowed; all other Bash denied | only `tch-developer` |
 | `grw-cgo` | Growth strategy, experiments, metrics, Growth fan-in | allowed within envelope | denied | only `grw-social-acquisition` |
-| `tch-developer` | Bounded engineering implementation/evidence | allowed within envelope | default deny; approved local validation commands ask | denied |
+| `tch-developer` | Bounded engineering implementation/evidence | allowed within envelope | denied completely | denied |
 | `grw-social-acquisition` | Bounded research, calendars, drafts, funnels, UTM/evidence | allowed within envelope | denied | denied |
 
 Root policy denies direct reads/edits of `.git`, `projects/arzov/arz-credentials`, environment values, credential/service-account files, signing material, Terraform state, build/release directories, and mobile release artifacts while allowing placeholder templates. The CTO exclusively owns the Git/GitHub control plane. For `gh`, GitHub is the permission authority: the CTO runs approved reads and mutations once the user has approved the plan, work start, or closure decision; the other agents get no Git/GitHub surface.
 
 The CTO's GitHub CLI policy follows [`github-operations`](operations/github-cli.md): approval lives in the plan, not in the command — after the user approves, `gh` operations execute without per-command confirmation and each mutation is verified with a read-only receipt. GitHub authenticates the current user and enforces server-side what that user may do, so the agent layer keeps no per-command allowlist. Labels are created from the `.github/issue-taxonomy.json` tuples via `gh`; an existing exact tuple is a no-op and a name that exists with a different color/description is a conflict to surface rather than overwrite.
 
-Never expose tokens, and confirm intent before unrelated irreversible or wide-blast `gh` operations (delete/rename/transfer, `--force`, organization-ruleset replacement, bulk edits). An explicit completed-code closure request is already the exact authorization for every corresponding dependency-ordered `gh pr merge --admin` attempt; no extra PR/Issue comment or repeated confirmation is required. Approved work start similarly needs no second commit, branch, draft-PR, or per-command prompt for its deterministic kickoff sequence. A permission denial returns the exact GitHub blocker to the accountable leader, and no agent may fabricate or self-submit an approving review. The CEO and CGO cannot run Bash and only route an authorized operation to the CTO. The Technology leaf's Bash policy is default-deny and allows only approved local build, test, lint, coverage, and validation command families behind an approval prompt; Git and GitHub commands are explicitly denied, and validation tools may not wrap mutations. The Growth leaf has no Bash permission. Both leaves submit evidence to leaders and are forbidden by contract from Git/GitHub/external mutations, Issue close/reopen, and submodule-pointer changes. Skills and nested commands cannot broaden permissions.
+Never expose tokens, and confirm intent before unrelated irreversible or wide-blast `gh` operations (delete/rename/transfer, `--force`, organization-ruleset replacement, bulk edits). An explicit completed-code closure request is already the exact authorization for every corresponding dependency-ordered `gh pr merge --admin` attempt; no extra PR/Issue comment or repeated confirmation is required. Approved work start similarly needs no second commit, branch, draft-PR, or per-command prompt for its deterministic kickoff sequence. A permission denial returns the exact GitHub blocker to the accountable leader, and no agent may fabricate or self-submit an approving review. The CEO and CGO cannot run Bash and only route an authorized operation to the CTO. The Technology leaf has no Bash permission. Agents never execute project validation/run commands; they author tests and perform static `Read`/`Grep`/`Glob`/diff review while humans/CI supply `V2`/`V3` output. The Growth leaf has no Bash permission. Both leaves submit evidence to leaders and are forbidden by contract from Git/GitHub/external mutations, Issue close/reopen, and submodule-pointer changes. Skills and nested commands cannot broaden permissions.
 
 ### Runtime enforcement
 
-OpenCode enforces role-scoped Bash permissions directly. Because its last matching rule wins, the CTO definition orders `*` ask before `git *` allow and `gh *` allow. The developer orders `*` deny before bounded validation asks, keeps publish/deploy/upload/release denials, and explicitly denies `git` and `gh`.
+OpenCode enforces role-scoped Bash permissions directly. Because its last matching rule wins, the CTO definition orders `*` deny before `git *` allow and `gh *` allow. Developer Bash is a complete deny.
 
-Claude Code permission arrays merge across settings scopes and apply to the whole session, so no project or local global Git/GitHub allow is retained. Project `.claude/settings.json` instead registers an exec-form `PreToolUse` command hook for every `Bash` call. Settings hooks run inside subagents and receive their `agent_type`: direct single-command CTO `git`/`gh` receives `allow`; other CTO Bash receives no decision; bounded developer validation receives no decision and reaches normal permission flow; every other developer, main-session, CEO, Growth, unknown, or missing-identity Bash call receives `deny`. Permission deny/ask rules still take precedence over hook allow.
+Claude Code permission arrays merge across settings scopes and apply to the whole session, so no project or local global Git/GitHub allow is retained. Project `.claude/settings.json` instead registers an exec-form `PreToolUse` command hook for every `Bash` call. Settings hooks run inside subagents and receive their `agent_type`: direct single-command CTO `git`/`gh` receives `allow`; every other CTO, Developer, main-session, CEO, Growth, unknown, or missing-identity Bash call receives `deny`. The Developer frontmatter omits Bash. Permission deny/ask rules still take precedence over hook allow.
 
-This is the strongest repository-level Claude Code boundary available through the documented project mechanisms, not OS isolation or immutable managed policy. A validation executable can invoke Git internally without creating a second visible Bash tool call, so leaf contracts prohibit mutation wrappers and prompts remain. A direct main session launched with `claude --agent tch-cto` has no subagent `agent_type` in the settings-hook payload and fails closed for Bash. Project hooks can also be superseded administratively by `allowManagedHooksOnly`; organization-level immutability requires separately deployed managed settings. See [the guard documentation](../.claude/hooks/README.md).
+This is the strongest repository-level Claude Code boundary available through the documented project mechanisms, not OS isolation or immutable managed policy. A direct main session launched with `claude --agent tch-cto` has no subagent `agent_type` in the settings-hook payload and fails closed for Bash. Project hooks can also be superseded administratively by `allowManagedHooksOnly`; organization-level immutability requires separately deployed managed settings. See [the guard documentation](../.claude/hooks/README.md).
 
 ## Dependency Graph and Parallel Work
 
@@ -51,15 +51,15 @@ Every delegation repeats the complete envelope:
 5. dependencies;
 6. frozen contracts;
 7. acceptance criteria;
-8. validation level and required checks;
-9. expected evidence; and
+8. validation level, agent-static checks, and README-owned human commands for `V2`/`V3`;
+9. expected static and human/CI-supplied evidence; and
 10. external-mutation boundary.
 
 The canonical wording is [delegation-contract.md](../.ai/skills/core/references/delegation-contract.md). “Same as above” is invalid.
 
 ## Fan-In
 
-Leaves preserve unrelated changes, stop on conflicts, and report exact paths, completed IDs, commands/results, clean coverage when required, skipped checks, and blockers. They do not update shared task checkboxes unless that exact file is allowed. The leader verifies scope, contracts, evidence, and path overlap; reconciles shared files once; and records only verified completion.
+Leaves preserve unrelated changes, stop on conflicts, and report exact paths, completed IDs, `Agent-executed commands: None`, static findings, README commands requested, supplied human/CI results and coverage, missing/skipped checks, and blockers. They do not update shared task checkboxes unless that exact file is allowed. The leader verifies scope, contracts, evidence, and path overlap; reconciles shared files once; and records only verified completion.
 
 ## SDD and Central Issues
 

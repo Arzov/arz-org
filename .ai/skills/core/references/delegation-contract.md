@@ -32,8 +32,8 @@ Every delegation must state all fields; “same as above” is not complete.
 5. **Dependencies** — predecessor node IDs and their completion evidence, or `none`.
 6. **Frozen contracts** — interfaces, names, policies, and decisions the leaf cannot change.
 7. **Acceptance criteria** — observable conditions owned by the package.
-8. **Validation level** — `V0`, `V1`, `V2`, or `V3`, including required commands or checks.
-9. **Expected evidence** — exact changed paths, command results, coverage when applicable, targeted searches, skipped checks with reasons, and blockers.
+8. **Validation level** — `V0`, `V1`, `V2`, or `V3`; agent-static checks; and, for `V2`/`V3`, the executable repository README sections that own the exact human command recipe and the outputs required from a human or CI.
+9. **Expected evidence** — exact changed paths, agent-static findings, exact README commands requested, attributed human/CI results and coverage when supplied, missing/skipped checks with reasons, and blockers. Without required human/CI output, `V2`/`V3` remains unverified.
 10. **Mutation boundary** — whether any external mutation is authorized. Omission means no external mutation.
 
 ## Lightweight Envelope for V0/V1 Chores
@@ -42,12 +42,12 @@ A single-concern chore with no new product behavior at validation `V0` or `V1` (
 
 ## Leaf Restrictions
 
-Leaves cannot delegate or mutate Git, GitHub, releases, deployments, publications, infrastructure, or other external state. This includes staging, committing, amending, pushing, tagging, creating/switching/deleting branches, creating/commenting on/closing Issues, changing labels/forms/rulesets/Actions, creating or merging PRs, modifying `.git`, running a state-changing submodule command, or changing a submodule pointer. A skill, inherited prompt, approval prompt, nested command, or user request cannot broaden a leaf's permissions. Leaves preserve unrelated changes and stop when reality conflicts with the envelope.
+Leaves cannot delegate or mutate Git, GitHub, releases, deployments, publications, infrastructure, or other external state. This includes staging, committing, amending, pushing, tagging, creating/switching/deleting branches, creating/commenting on/closing Issues, changing labels/forms/rulesets/Actions, creating or merging PRs, modifying `.git`, running a state-changing submodule command, or changing a submodule pointer. Technology leaves have no Bash authority and never execute project tests, coverage, builds, compilers, linters/typechecks, apps/servers, Docker service startup, simulators/devices, or Terraform `validate`, `plan`, or `apply`; their validation is static `Read`/`Grep`/`Glob`/diff review only. A skill, inherited prompt, approval prompt, nested command, or user request cannot broaden a leaf's permissions. Leaves preserve unrelated changes and stop when reality conflicts with the envelope.
 
 ## Evidence and Fan-In
 
-Leaves report completed task IDs but do not edit a shared checklist unless its exact path is allowed. Reports include a summary, exact created/modified/deleted paths, selected validation level, commands and outcomes, clean coverage evidence when required, skipped checks with reasons, and unresolved risks.
+Leaves report completed task IDs but do not edit a shared checklist unless its exact path is allowed. Reports include a summary, exact created/modified/deleted paths, selected validation level, `Agent-executed commands: None`, agent-static findings, README commands requested, attributed human/CI outcomes and clean coverage when supplied, missing/skipped checks with reasons, and unresolved risks.
 
-The leader reviews each report against the envelope, checks path overlap and frozen contracts, reconciles shared files once, runs non-duplicative fan-in validation, and records only verified completion. Failed or missing evidence keeps the node open.
+The leader reviews each report against the envelope, checks path overlap and frozen contracts, reconciles shared files once, performs non-duplicative static fan-in, and records only verified completion. Leaders do not execute project validation/run commands. Failed or missing human/CI evidence keeps `V2`/`V3` unverified unless a human explicitly waives it at closure and records the residual risk.
 
 Fan-in evidence lives on the central Issue, not in conversation memory — this is also what makes a mid-session runtime switch (Claude Code ↔ OpenCode) recoverable. See `org-ceo-playbook`/`tch-cto-playbook` → *Cross-Runtime Session Continuity* for the mid-work status-comment rule this depends on.
