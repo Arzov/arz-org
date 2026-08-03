@@ -27,7 +27,7 @@ The active agent-policy source is `.ai/skills/tch-cto-playbook/references/gitflo
 
 ## Human-in-the-Loop Validation Ladder
 
-Agents perform static `Read`/`Grep`/`Glob` and available non-executable diff review only. They never execute project tests, coverage, linters/typechecks, applications or servers, Docker service startup, simulators/devices, or Terraform `validate`, `plan`, or `apply`. The sole exception is the CTO running a build/compile command directly through the interactive Bash prompt, with the human approving that exact invocation in real time (`core/references/standards.md` → *Agent Executable-Validation Boundary*); this never extends to `tch-developer` or any other agent, and it satisfies build/compile evidence only. Each executable repository README owns the exact human commands for everything else. `V2` and `V3` select command recipes and required human/CI evidence; they do not grant agents execution authority beyond that single exception.
+Agents perform static `Read`/`Grep`/`Glob` and available non-executable diff review only. They never execute project coverage, linters/typechecks, applications or servers, Docker service startup, simulators/devices, or Terraform `validate`, `plan`, or `apply`. The sole exception is the CTO running a build, compile, or test command directly through the interactive Bash prompt, with the human approving that exact invocation in real time (`core/references/standards.md` → *Agent Executable-Validation Boundary*); this never extends to `tch-developer` or any other agent, and it satisfies only that specific build/compile or test evidence. Each executable repository README owns the exact human commands for everything else. `V2` and `V3` select command recipes and required human/CI evidence; they do not grant agents execution authority beyond that single exception.
 
 | Level | Use when | Required evidence |
 |---|---|---|
@@ -89,7 +89,7 @@ Lean Tier 1. Promote to Tier 2 only when a concrete trigger appears — prematur
 
 ## Operator and Control-Plane Tools
 
-Project validation and run tools are human-operated. The CTO has two narrow agent exceptions: canonical direct `git`/`gh` control-plane authority (including read-only receipts), and running a build/compile command (e.g., Gradle, Maven, `npm`/`yarn`/`pnpm` build scripts) directly, gated on the human's real-time approval of that exact invocation via the Bash permission prompt. No agent executes `gcloud`, `terraform`, `docker`, or test/coverage/lint commands; executable repository READMEs provide their exact human commands for everything else.
+Project validation and run tools are human-operated. The CTO has two narrow agent exceptions: canonical direct `git`/`gh` control-plane authority (including read-only receipts), and running a build, compile, or test command (e.g., Gradle, Maven, `npm`/`yarn`/`pnpm` build/test scripts) directly, gated on the human's real-time approval of that exact invocation via the Bash permission prompt. No agent executes `gcloud`, `terraform`, `docker`, or coverage/lint commands; executable repository READMEs provide their exact human commands for everything else.
 
 | Tool | Purpose | Verification source |
 |---|---|---|

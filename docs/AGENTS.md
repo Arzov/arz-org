@@ -19,7 +19,7 @@ No Design, Finance, Legal, or Strategy leader is approved. `tch-developer` and `
 | Agent | Ownership | Edit | Bash | Delegation |
 |---|---|---|---|---|
 | `org-ceo` | Strategy, company and ordinary-project `spec.md`, cross-department fan-in | Root company specs plus ordinary project specs and project READMEs | denied | only `tch-cto`, `grw-cgo` |
-| `tch-cto` | Investigation, architecture, `plan.md`/`tasks.md`, technical fan-in, Git/GitHub control plane | allowed within envelope | direct `git`/`gh` allowed; a human-approved build/compile command may run via `ask`; all other Bash denied | only `tch-developer` |
+| `tch-cto` | Investigation, architecture, `plan.md`/`tasks.md`, technical fan-in, Git/GitHub control plane | allowed within envelope | direct `git`/`gh` allowed; a human-approved build, compile, or test command may run via `ask`; all other Bash denied | only `tch-developer` |
 | `grw-cgo` | Growth strategy, experiments, metrics, Growth fan-in | allowed within envelope | denied | only `grw-social-acquisition` |
 | `tch-developer` | Bounded engineering implementation/evidence | allowed within envelope | denied completely | denied |
 | `grw-social-acquisition` | Bounded research, calendars, drafts, funnels, UTM/evidence | allowed within envelope | denied | denied |
@@ -32,9 +32,9 @@ Never expose tokens, and confirm intent before unrelated irreversible or wide-bl
 
 ### Runtime enforcement
 
-OpenCode enforces role-scoped Bash permissions directly. Because its last matching rule wins, the CTO definition orders `*` deny before `git *`/`gh *` allow, then a fixed set of recognized build/compile command patterns as `ask` — deferred to the human's real-time approval, never auto-allowed. Developer Bash is a complete deny.
+OpenCode enforces role-scoped Bash permissions directly. Because its last matching rule wins, the CTO definition orders `*` deny before `git *`/`gh *` allow, then a fixed set of recognized build/compile/test command patterns as `ask` — deferred to the human's real-time approval, never auto-allowed. Developer Bash is a complete deny.
 
-Claude Code permission arrays merge across settings scopes and apply to the whole session, so no project or local global Git/GitHub allow is retained. Project `.claude/settings.json` instead registers an exec-form `PreToolUse` command hook for every `Bash` call. Settings hooks run inside subagents and receive their `agent_type`: direct single-command CTO `git`/`gh` receives `allow`, a recognized CTO build/compile command receives `ask`, and every other CTO, Developer, main-session, CEO, Growth, unknown, or missing-identity Bash call receives `deny`. The Developer frontmatter omits Bash. Permission deny/ask rules still take precedence over hook allow.
+Claude Code permission arrays merge across settings scopes and apply to the whole session, so no project or local global Git/GitHub allow is retained. Project `.claude/settings.json` instead registers an exec-form `PreToolUse` command hook for every `Bash` call. Settings hooks run inside subagents and receive their `agent_type`: direct single-command CTO `git`/`gh` receives `allow`, a recognized CTO build/compile/test command receives `ask`, and every other CTO, Developer, main-session, CEO, Growth, unknown, or missing-identity Bash call receives `deny`. The Developer frontmatter omits Bash. Permission deny/ask rules still take precedence over hook allow.
 
 This is the strongest repository-level Claude Code boundary available through the documented project mechanisms, not OS isolation or immutable managed policy. A direct main session launched with `claude --agent tch-cto` has no subagent `agent_type` in the settings-hook payload and fails closed for Bash. Project hooks can also be superseded administratively by `allowManagedHooksOnly`; organization-level immutability requires separately deployed managed settings. See [the guard documentation](../.claude/hooks/README.md).
 
