@@ -20,7 +20,7 @@ Canonical list: `references/engineering-standards.md` → *Engineering Non-Negot
 - All repos inside Arzov GitHub org — naming: `{scope-code}-{layer}`, where the registered scope identifies company (`org`) or ordinary-project (`arz`, `stg`) ownership. Sole exception: `Arzov/arz-org` is the company-governance and central-Issue repository; its `arz-` prefix never denotes `Scope=ARZ`.
 - Never deploy to PRD without an exact approved release-candidate or final version tag
 - Dockerize everything for local-first development
-- Agents never execute project tests, coverage, builds, compilers, linters/typechecks, apps/servers, Docker service startup, simulators/devices, or Terraform `validate`, `plan`, or `apply`. Agent review is static `Read`/`Grep`/`Glob`/diff only. The CTO retains direct `git`/`gh` control-plane authority but may not use Bash for project execution or validation.
+- Agents never execute project tests, coverage, linters/typechecks, apps/servers, Docker service startup, simulators/devices, or Terraform `validate`, `plan`, or `apply`. Agent review is static `Read`/`Grep`/`Glob`/diff only. The CTO retains direct `git`/`gh` control-plane authority and may run a build/compile command directly, but only via the interactive Bash prompt with the human's real-time approval of that exact command — see `core/references/standards.md` → *Agent Executable-Validation Boundary*. This does not extend to `tch-developer` or any other agent.
 
 ## Canonical GitFlow
 

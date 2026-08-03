@@ -14,6 +14,29 @@ DEVELOPER_AGENT = "tch-developer"
 SHELL_MARKERS = ("$(", "${", "`", "\n", "\r")
 SHELL_CONTROL_TOKENS = {";", "&", "&&", "|", "||", "|&", "<", ">", "(", ")"}
 
+# Recognized build/compile entry points. Only these tools, and only with a
+# build/compile-shaped subcommand, qualify for the "ask" path below — every
+# other non-git/gh CTO command stays a hard deny.
+BUILD_TOOL_TOKENS = {"gradle", "mvn", "mvnw", "make", "cargo", "go", "npm", "yarn", "pnpm", "swift", "xcodebuild", "tsc"}
+BUILD_SUBCOMMANDS = {"build", "compile", "assemble", "package"}
+
+
+def is_build_command(tokens: list[str]) -> bool:
+    head = tokens[0]
+    if head.endswith("gradlew"):
+        return True
+    if head in {"gradle", "make", "xcodebuild", "tsc"}:
+        return True
+    if head in {"mvn", "mvnw", "cargo", "go", "swift"}:
+        return len(tokens) > 1 and tokens[1] in BUILD_SUBCOMMANDS
+    if head in {"npm", "yarn", "pnpm"}:
+        if len(tokens) < 2:
+            return False
+        if tokens[1] == "run":
+            return len(tokens) > 2 and tokens[2] in BUILD_SUBCOMMANDS
+        return tokens[1] in BUILD_SUBCOMMANDS
+    return False
+
 
 def emit_decision(decision: str, reason: str) -> None:
     json.dump(
@@ -77,10 +100,15 @@ def main() -> int:
                 "allow",
                 "Direct CTO Git/GitHub operation; approved work authority still applies.",
             )
+        elif tokens and is_build_command(tokens):
+            emit_decision(
+                "ask",
+                "Build/compile command: deferred to the human's real-time approval for this exact invocation.",
+            )
         else:
             emit_decision(
                 "deny",
-                "CTO Bash is restricted to direct Git/GitHub control-plane commands.",
+                "CTO Bash is restricted to direct Git/GitHub control-plane commands and human-approved build/compile commands.",
             )
         return 0
 
