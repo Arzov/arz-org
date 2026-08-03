@@ -88,6 +88,8 @@ Check for an existing label first: an exact tuple is a no-op; a name that exists
 
 Operational work is tracked as Issues in `Arzov/arz-org` (the sole naming exception — company/ORG governance, never `Scope=ARZ`). Each Issue carries exactly one `type:*`, one `state:*`, one `scope:org|arz|stg`, one `work:parent|child`, and one `priority:p0|p1|p2|p3` label — planners always propose the priority and a Target Date; the human confirms or adjusts them. Follow the lifecycle in `.ai/skills/work-management/references/work-management.md`. For every new central operational Issue, create the canonical Issue first and then add that Issue to the sole private `Arzov Work` Project; Project indexing is required but remains non-canonical and never changes lifecycle.
 
+Use a concise, human-readable descriptive title when creating a central Issue. The title MUST NOT begin with `[SCOPE][DEPARTMENT]` (for example, `[STG][TCH]`) or otherwise duplicate Scope or Department merely for classification; use the canonical `scope:*` label and the Project `Scope` and `Department` fields for that metadata. The visible `{SCOPE}-{issue-number}` work ID is derived after creation and is not a title prefix.
+
 Common shapes:
 
 ```sh
