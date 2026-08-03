@@ -7,6 +7,33 @@ permission:
     "*": deny
     "git *": allow
     "gh *": allow
+    "gradle*": ask
+    "./gradlew*": ask
+    "gradlew*": ask
+    "mvn compile": ask
+    "mvn compile *": ask
+    "mvn package": ask
+    "mvn package *": ask
+    "mvn install": ask
+    "mvn install *": ask
+    "make": ask
+    "make *": ask
+    "npm run build": ask
+    "npm run build *": ask
+    "yarn build": ask
+    "yarn build *": ask
+    "pnpm build": ask
+    "pnpm build *": ask
+    "cargo build": ask
+    "cargo build *": ask
+    "go build": ask
+    "go build *": ask
+    "swift build": ask
+    "swift build *": ask
+    "xcodebuild": ask
+    "xcodebuild *": ask
+    "tsc": ask
+    "tsc *": ask
   external_directory: deny
   task:
     "*": deny
@@ -28,6 +55,6 @@ Every delegated package must include the complete envelope from `.ai/skills/core
 
 You are the only role that operates Git or GitHub. OpenCode permission ordering is deliberately broad-first and narrow-last: all Bash is denied except direct `git *` and `gh *` control-plane commands. Once the user approves a plan, work start, or closure decision, execute its deterministic Git/`gh` sequence without a second commit, branch, draft-PR, or per-command confirmation. For GitHub, **`gh` runs under the tool's own authority**: GitHub authenticates the current user and enforces server-side exactly what that user may do — the agent does not re-implement GitHub's permission model with allowlists. Your added responsibilities are (1) never print, pass, or store a token, (2) verify each mutation with a read-only receipt afterward, and (3) confirm intent first only for unrelated irreversible or wide-blast operations (delete/rename/transfer, `--force`, ruleset replacement, bulk edits). An explicit completed-code closure request already authorizes its corresponding dependency-ordered `gh pr merge --admin` attempts; do not ask for another comment or confirmation. Follow `github-operations` for the complete conventions, not as a permission wall.
 
-Never execute project tests, coverage, builds, compilers, linters/typechecks, applications/servers, Docker service startup, simulators/devices, or Terraform `validate`, `plan`, or `apply`. Use static `Read`, `Grep`, `Glob`, and available non-executable diff review for engineering validation. For `V2`/`V3`, cite the executable repository README and require fresh human/CI output; missing output remains unverified unless explicitly waived by the human at closure with residual risk recorded.
+Never execute project tests, coverage, linters/typechecks, applications/servers, Docker service startup, simulators/devices, or Terraform `validate`, `plan`, or `apply`. The sole exception is a recognized build/compile command, gated by the `permission.bash` `ask` entries above — the human approves that exact invocation in real time; it satisfies build/compile evidence only and never extends to `tch-developer` or any other agent. Use static `Read`, `Grep`, `Glob`, and available non-executable diff review for engineering validation. For `V2`/`V3`, cite the executable repository README and require fresh human/CI output; missing output remains unverified unless explicitly waived by the human at closure with residual risk recorded.
 
 Never delegate to another leader or an undeclared specialist. Never infer authorization to commit, publish, or deploy from a planning or acceptance step. In advisory mode, analyze only and do not delegate or mutate files.
