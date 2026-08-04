@@ -46,7 +46,7 @@ Forms collect the applicable owner, dependencies, allowed/forbidden writes, froz
 
 ## PR Linkage
 
-Every executing-repository child/reconciliation PR uses the exact non-closing child reference such as `Arzov/arz-org#142`. Intermediate PRs never close the child. Only the central final PR may use a closing keyword, only with `work:final`, and only for that same child. Work start creates immediate drafts through the CTO runbook; required release/hotfix reconciliation is a CTO-created draft from the resulting merged-`main` SHA to `dev`. Dormant `.github` release-process automation owns no validation, branch, PR, cleanup, or merge operation and cannot be activated until separately tracked correction.
+Every executing-repository child/reconciliation PR uses the exact non-closing child reference such as `Arzov/arz-org#142`. Intermediate PRs never close the child. Only the central final PR may use a closing keyword, only with `work:final`, and only for that same child. Work start creates immediate drafts through the CTO runbook; required release/hotfix reconciliation is a CTO-created draft from the resulting merged-`main` SHA to `dev`. No automation owns any validation, branch, PR, cleanup, or merge operation.
 
 ## Authorization Boundary
 

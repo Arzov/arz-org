@@ -15,7 +15,7 @@ The agent layer only adds what GitHub does not:
 2. **Approval lives in the plan, not in the command** — the human approves the plan, the decision to work on an Issue, or the closure decision *once*, up front. From then on, execute every `gh` operation that plan implies — reads and mutations alike — freely and without a per-command confirmation ceremony. Do not re-ask before each command; that makes the workflow slow and tedious. After a mutation, verify with a read-only receipt instead of trusting the exit code, and report what was done. Only an operation the approved plan does *not* imply needs its own confirmation.
 3. **Batch repetitive mutations** — when the same mutation repeats across multiple targets (e.g., moving several Issues to the same `state:*`, adding a label to a list of Issues), run it as one shell invocation (a `for`/`xargs` loop, or a `gh` command that accepts multiple targets) and report the batch result once. Never issue N separate single-target `gh` calls for what is one logical batch operation.
 
-Roles: only `tch-cto` executes Git or `gh` control-plane operations. `org-ceo` orchestrates and routes an authorized operation to the CTO. `grw-cgo` routes authorized Growth operations. `tch-developer` implements and submits evidence only; it and `grw-social-acquisition` never touch Git or GitHub. Dormant automation has no operator role.
+Roles: only `tch-cto` executes Git or `gh` control-plane operations. `org-ceo` orchestrates and routes an authorized operation to the CTO. `grw-cgo` routes authorized Growth operations. `tch-developer` implements and submits evidence only; it and `grw-social-acquisition` never touch Git or GitHub. No automation holds an operator role.
 
 If `gh` is missing (`gh --version`), authentication fails, or the target genuinely differs from what was requested, stop and report it.
 
@@ -46,7 +46,7 @@ Child and reconciliation bodies contain the exact non-closing `Arzov/arz-org#<nu
 
 ### Completed-code closure
 
-Before closure, verify fan-in, explicit human closure, PR identity/head/base/body/labels, readiness, checks, available human-review evidence, and the dependency graph. Merge participating child PRs in dependency order. After a release/hotfix PR merges to `main`, capture and require equality between its full `mergeCommit.oid` and the resulting GitHub `main` ref, derive the deterministic `backport/*-<sha7>` branch, and have the CTO create its non-closing PR to `dev` as a **draft** from that exact SHA. Mark that PR ready and merge it before central final unless a human-recorded exception exists. No dormant workflow or script creates, owns, readies, or merges reconciliation.
+Before closure, verify fan-in, explicit human closure, PR identity/head/base/body/labels, readiness, checks, available human-review evidence, and the dependency graph. Merge participating child PRs in dependency order. After a release/hotfix PR merges to `main`, capture and require equality between its full `mergeCommit.oid` and the resulting GitHub `main` ref, derive the deterministic `backport/*-<sha7>` branch, and have the CTO create its non-closing PR to `dev` as a **draft** from that exact SHA. Mark that PR ready and merge it before central final unless a human-recorded exception exists. No workflow or script creates, owns, readies, or merges reconciliation.
 
 For each merge, attempt ordinary first. Only when GitHub protection is the proven blocker, use the corresponding admin attempt under the same completed-code closure request:
 
@@ -68,10 +68,6 @@ This is categorically distinct from `gh pr review --approve` (or any command tha
 ### Cancellation
 
 Cancellation never enters the merge path. Require the recorded human rationale plus a `preserve` or `delete` disposition for every unmerged temporary branch. Close every abandoned open PR without merge and verify `state=CLOSED` plus `mergedAt=null`. Preserve means record local/remote SHAs and leave both refs. Delete is permitted only for an enumerated branch after closed-unmerged and unchanged-SHA receipts; use compare-and-delete locally, never force-push or history rewrite. Then reconcile/read back `state:cancelled`, closed-as-not-planned, and Project `Cancelled`. Missing disposition, SHA drift, a permanent branch, or a merged PR fails closed.
-
-## Dormant `.github` automation quarantine
-
-`.github/gitflow/contract.json`, `.github/scripts/release-process.mjs`, its tests, and `.github/workflows/release-process.reusable.yml` are dormant, non-authoritative, and non-activatable. Their current behavior includes automation-owned ref/reconciliation/cleanup operations, a non-draft backport creation path, and cleanup before verified final closure. Do not dispatch, call, copy, or use them as a fallback. A separately tracked correction must align implementation/tests/callers with the canonical runbook before any activation.
 
 ## Labels
 

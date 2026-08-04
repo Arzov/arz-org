@@ -9,10 +9,11 @@ Technical standards enforced by the CTO. All engineering work must comply with t
 - **Infrastructure:** CI/infrastructure manages DEV and PRD only, using Terraform on GCP; manual cloud changes are forbidden. LOC is exclusively local execution and must never be provisioned, deployed, or managed by CI/infrastructure.
 - **Hardcoding:** Never hardcode tweakable values — env vars + co-located config (no `_config/` folders; see `hexagon-architecture.md` → *Configuration & Plugins*)
 - **Quality:** test-first human-in-the-loop TDD for executable behavior, English-only code/comments, human/CI evidence for warning-free lint/compile, no accepted new duplication, and no dead code.
+- **JSON configuration well-formedness:** before committing any change that touches `opencode.json`, `.github/issue-taxonomy.json`, `.claude/settings.json`, or another JSON configuration file, the CTO reads the complete changed file and confirms in the pre-commit review that it is well-formed JSON — balanced braces and brackets, every key and string double-quoted, no trailing comma, no comment, and no duplicate key in the same object. A malformed config breaks every agent session silently, and no workflow checks it. State this confirmation in the review; if the file is too large or the change too intricate to confirm by reading, ask the human to run `python3 -m json.tool <path>` and supply the output instead of assuming.
 
 ## Canonical Branch and Issue Grammar
 
-The active agent-policy source is `.ai/skills/tch-cto-playbook/references/gitflow-guide.md`. Future machine-readable contracts and GitHub Actions must derive from that reviewed reference and pass their own tests; they are not present merely because this policy exists.
+The active and only policy source is `.ai/skills/tch-cto-playbook/references/gitflow-guide.md`. Any machine-readable contract or GitHub Action proposed in the future must derive from that reviewed reference and pass its own tests before it may own a step.
 
 - Visible work ID: uppercase `{SCOPE_CODE}-{central-issue-number}`. Registered scopes are company `ORG` and ordinary projects `ARZ` and `STG`. `ORG` also remains a department code, so the surrounding Scope or Department field/context is mandatory.
 - Central repository (`Arzov/arz-org`): permanent `main` only; `{scope-code}/{central-issue-number}-{shortname}` starts from and targets `main`. `dev` and child GitFlow prefixes are invalid there.

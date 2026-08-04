@@ -94,7 +94,7 @@ If no versioned repository artifact changes, do not create a branch. Planning ap
 
 When the human starts versioned work, the CTO follows the canonical GitFlow runbook before implementation: verify auth/remote and exact local/remote/GitHub source/target SHAs; inspect existing refs and all PR states; create each planned central/child route from its verified SHA; add the exact empty kickoff only when head would otherwise equal PR base; push; open immediate draft PRs; link them; and read back receipts. The work-start decision authorizes the kickoff without a second commit prompt, but the commit contains no product change and must use `chore(gitflow): initialize <SCOPE-NUMBER> <route> coordination`.
 
-The CTO marks child PRs ready only after evidence/dependencies pass. A release/hotfix merge to `main` is followed by a CTO-created deterministic draft reconciliation PR from the resulting merged-`main` SHA to `dev`; it is readied/merged before central final unless a human exception is recorded. Dormant `.github` release-process automation owns no step and must not be activated until separately tracked correction.
+The CTO marks child PRs ready only after evidence/dependencies pass. A release/hotfix merge to `main` is followed by a CTO-created deterministic draft reconciliation PR from the resulting merged-`main` SHA to `dev`; it is readied/merged before central final unless a human exception is recorded. No automation owns any step of this sequence.
 
 ## Target Date Audit Order
 

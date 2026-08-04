@@ -20,7 +20,7 @@ Visible ID: <!-- UPPERCASE scope code plus Issue number, for example ORG-42 or S
 
 - [ ] This PR references the executable child, not only the initiative parent.
 - [ ] This PR does not auto-merge and does not bypass branch protection.
-- [ ] This release-process change is separate from deployment; this PR does **not** declare or trigger a deployment.
+- [ ] This PR does **not** declare or trigger a deployment.
 - [ ] Non-final PR: no closing keyword is present and the central child remains open.
 - [ ] Final PR only: the `work:final` label is applied and one closing reference targets the same central child.
 
