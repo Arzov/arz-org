@@ -18,9 +18,9 @@ No Design, Finance, Legal, or Strategy leader is approved. `tch-developer` and `
 
 | Agent | Ownership | Edit | Bash | Delegation |
 |---|---|---|---|---|
-| `org-ceo` | Strategy, company and ordinary-project `spec.md`, cross-department fan-in | Root company specs plus ordinary project specs and project READMEs | denied | only `tch-cto`, `grw-cgo` |
-| `tch-cto` | Investigation, architecture, `plan.md`/`tasks.md`, technical fan-in, Git/GitHub control plane | allowed within envelope | direct `git`/`gh` allowed; a human-approved build, compile, or test command may run via `ask`; all other Bash denied | only `tch-developer` |
-| `grw-cgo` | Growth strategy, experiments, metrics, Growth fan-in | allowed within envelope | denied | only `grw-social-acquisition` |
+| `org-ceo` | Strategy, company and ordinary-project `spec.md`, cross-department fan-in | Root company specs plus ordinary project specs and project READMEs | denied in OpenCode; instruction-only in Claude Code | only `tch-cto`, `grw-cgo` |
+| `tch-cto` | Investigation, architecture, `plan.md`/`tasks.md`, technical fan-in, Git/GitHub control plane | allowed within envelope | direct `git`/`gh`; destructive commands denied; force-push and a build, compile, or test command deferred to the human via `ask` | only `tch-developer` |
+| `grw-cgo` | Growth strategy, experiments, metrics, Growth fan-in | allowed within envelope | denied in OpenCode; instruction-only in Claude Code | only `grw-social-acquisition` |
 | `tch-developer` | Bounded engineering implementation/evidence | allowed within envelope | denied completely | denied |
 | `grw-social-acquisition` | Bounded research, calendars, drafts, funnels, UTM/evidence | allowed within envelope | denied | denied |
 
@@ -32,11 +32,17 @@ Never expose tokens, and confirm intent before unrelated irreversible or wide-bl
 
 ### Runtime enforcement
 
-OpenCode enforces role-scoped Bash permissions directly. Because its last matching rule wins, the CTO definition orders `*` deny before `git *`/`gh *` allow, then a fixed set of recognized build/compile/test command patterns as `ask` — deferred to the human's real-time approval, never auto-allowed. Developer Bash is a complete deny.
+This section is the canonical description of the agent Bash guard; `README.md` and `CLAUDE.md` point here.
 
-Claude Code permission arrays merge across settings scopes and apply to the whole session, so no project or local global Git/GitHub allow is retained. Project `.claude/settings.json` instead registers an exec-form `PreToolUse` command hook for every `Bash` call. Settings hooks run inside subagents and receive their `agent_type`: direct single-command CTO `git`/`gh` receives `allow`, a recognized CTO build/compile/test command receives `ask`, and every other CTO, Developer, main-session, CEO, Growth, unknown, or missing-identity Bash call receives `deny`. The Developer frontmatter omits Bash. Permission deny/ask rules still take precedence over hook allow.
+Both harnesses enforce permissions **declaratively — no guard code, no hooks, no scripts**. Agent behavior is expressed only through skills, agent definitions, and permission configuration; a guard program must not be reintroduced.
 
-This is the strongest repository-level Claude Code boundary available through the documented project mechanisms, not OS isolation or immutable managed policy. A direct main session launched with `claude --agent tch-cto` has no subagent `agent_type` in the settings-hook payload and fails closed for Bash. Project hooks can also be superseded administratively by `allowManagedHooksOnly`; organization-level immutability requires separately deployed managed settings. See [the guard documentation](../.claude/hooks/README.md).
+The restriction is by damage, not by shell form. Claude Code's [`.claude/settings.json`](../.claude/settings.json) `deny` list covers the commands that destroy local work or a repository — `git reset --hard`, `git clean`, `git checkout .`, `git restore .`, `git filter-branch`, `git push --mirror`, `rm -rf`, and `gh repo delete|transfer|rename|archive` — plus credential, signing-material, and state paths. Its `ask` list defers force-push, `git branch -D`, and every recognized build/compile/test command to the human's real-time approval. Everything else is allowed, so an ordinary compound or piped read-only command needs no exception. The remote side is already protected server-side: the organization ruleset blocks deletion and non-fast-forward on `main`/`dev`, and `gh` acts only with the authenticated user's own GitHub permissions.
+
+OpenCode adds per-agent scoping that Claude Code's session-wide arrays cannot express. Because its last matching rule wins, the CTO definition orders `*` deny, then `git *`/`gh *` allow, then recognized build/compile/test patterns as `ask`, and finally the same narrow destructive denies last. Developer Bash is a complete deny. Two asymmetries are accepted rather than engineered away: OpenCode keeps its `*` deny, so its CTO has no read-only shell surface while the Claude CTO does; and both harnesses match string patterns, so a destructive segment hidden after `&&`, inside a substitution, or behind an unusual flag (`git -C …`) is not caught by matching.
+
+The role boundary lives in the agent definitions, not in a guard: [`.claude/agents/tch-developer.md`](../.claude/agents/tch-developer.md) does not list `Bash` among its tools, so the Technology leaf cannot run any command at all.
+
+These are repository-level conventions plus that one hard tool boundary — not OS isolation or immutable managed policy. Claude Code permission arrays apply to the whole session rather than per agent identity, so the main session is not mechanically prevented from running `git`/`gh`; that the CEO never operates the control plane is a `CLAUDE.md` instruction, knowingly accepted as instruction instead of barrier. Managed or enterprise settings, where deployed, still take precedence over this repository's file.
 
 ## Dependency Graph and Parallel Work
 

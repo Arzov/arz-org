@@ -19,10 +19,11 @@ For GitHub, the tool is the permission authority: `gh` authenticates as the curr
 
 ### Runtime Git/GitHub boundary
 
-- OpenCode uses per-agent permissions. CTO Bash rules are ordered broad-first and narrow-last (`*` denies, then direct `git *` and `gh *` allow); Developer Bash is completely denied.
-- Claude Code has no session-wide `git` or `gh` allow. Its project `PreToolUse` Bash hook reads documented `agent_type` and `tool_input.command`, permits only direct CTO `git`/`gh`, and denies every other Bash attempt, including all Developer Bash. The Claude Developer definition also omits the Bash tool.
-- Claude Code settings hooks receive `agent_type` for spawned subagents, not for the main session. Consequently, `claude --agent tch-cto` used directly as the main session fails closed for Bash; control-plane work runs through the `tch-cto` subagent.
-- Agents never execute Gradle/npm/test/compiler/linter/app/server/Docker/simulator/device/Terraform validation or run commands. Engineering validation is static `Read`/`Grep`/`Glob`/diff review; executable evidence is human-in-the-loop. Managed permission deny/ask rules still take precedence over a hook allow. Full behavior, human-only test payloads, references, and residual limits are in [`.claude/hooks/README.md`](.claude/hooks/README.md).
+- Permissions are declarative configuration only — no guard code, no hooks, no scripts. Restriction is by damage, not by shell syntax: destructive commands are denied by pattern, force-push and build/test go to `ask` for the human to decide, and everything else is allowed.
+- OpenCode adds per-agent scoping (`*` deny, then `git *`/`gh *` allow, then build/test `ask`, then destructive denies); Developer Bash is completely denied. Claude Code applies [`.claude/settings.json`](.claude/settings.json) session-wide, and the role boundary comes from the agent definition — the Claude Developer omits the Bash tool entirely.
+- Only the `tch-cto` subagent operates Git/GitHub. With no hook, that is an instruction in [`CLAUDE.md`](CLAUDE.md) rather than a mechanical barrier.
+- Agents never execute Gradle/npm/test/compiler/linter/app/server/Docker/simulator/device/Terraform validation or run commands. Engineering validation is static `Read`/`Grep`/`Glob`/diff review; executable evidence is human-in-the-loop.
+- The canonical description, including residual limits, is [`docs/AGENTS.md` → *Runtime enforcement*](docs/AGENTS.md#runtime-enforcement).
 
 ## Initial Agent Graph
 

@@ -1,7 +1,42 @@
 {
   "permissions": {
     "allow": [],
+    "ask": [
+      "Bash(git push --force:*)",
+      "Bash(git push --force-with-lease:*)",
+      "Bash(git branch -D:*)",
+      "Bash(./gradlew:*)",
+      "Bash(gradle:*)",
+      "Bash(./mvnw:*)",
+      "Bash(mvn:*)",
+      "Bash(make:*)",
+      "Bash(xcodebuild:*)",
+      "Bash(tsc:*)",
+      "Bash(pytest:*)",
+      "Bash(npm test:*)",
+      "Bash(npm run build:*)",
+      "Bash(yarn test:*)",
+      "Bash(pnpm test:*)",
+      "Bash(cargo test:*)",
+      "Bash(cargo build:*)",
+      "Bash(go test:*)",
+      "Bash(go build:*)",
+      "Bash(swift test:*)",
+      "Bash(swift build:*)"
+    ],
     "deny": [
+      "Bash(git reset --hard:*)",
+      "Bash(git clean:*)",
+      "Bash(git checkout .:*)",
+      "Bash(git restore .:*)",
+      "Bash(git filter-branch:*)",
+      "Bash(git push --mirror:*)",
+      "Bash(rm -rf:*)",
+      "Bash(rm -fr:*)",
+      "Bash(gh repo delete:*)",
+      "Bash(gh repo transfer:*)",
+      "Bash(gh repo rename:*)",
+      "Bash(gh repo archive:*)",
       "Read(.git/**)",
       "Read(projects/arzov/arz-credentials/**)",
       "Read(**/.env)",
@@ -41,23 +76,6 @@
       "Edit(**/*.mobileprovision)",
       "Edit(**/*.tfstate)",
       "Edit(**/*.tfstate.*)"
-    ]
-  },
-  "hooks": {
-    "PreToolUse": [
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3",
-            "args": [
-              "${CLAUDE_PROJECT_DIR}/.claude/hooks/cto-gitflow-guard.py"
-            ],
-            "timeout": 5
-          }
-        ]
-      }
     ]
   }
 }

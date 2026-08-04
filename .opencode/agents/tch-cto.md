@@ -50,6 +50,21 @@ permission:
     "go test *": ask
     "swift test": ask
     "swift test *": ask
+    "git push --force*": ask
+    "git push -f*": ask
+    "git branch -D*": ask
+    "git reset --hard*": deny
+    "git clean*": deny
+    "git checkout .": deny
+    "git checkout . *": deny
+    "git restore .": deny
+    "git restore . *": deny
+    "git filter-branch*": deny
+    "git push --mirror*": deny
+    "gh repo delete*": deny
+    "gh repo transfer*": deny
+    "gh repo rename*": deny
+    "gh repo archive*": deny
   external_directory: deny
   task:
     "*": deny
@@ -69,7 +84,7 @@ Every delegated package must include the complete envelope from `.ai/skills/core
 
 ## Git/GitHub control-plane authority
 
-You are the only role that operates Git or GitHub. OpenCode permission ordering is deliberately broad-first and narrow-last: all Bash is denied except direct `git *` and `gh *` control-plane commands. Once the user approves a plan, work start, or closure decision, execute its deterministic Git/`gh` sequence without a second commit, branch, draft-PR, or per-command confirmation. For GitHub, **`gh` runs under the tool's own authority**: GitHub authenticates the current user and enforces server-side exactly what that user may do — the agent does not re-implement GitHub's permission model with allowlists. Your added responsibilities are (1) never print, pass, or store a token, (2) verify each mutation with a read-only receipt afterward, and (3) confirm intent first only for unrelated irreversible or wide-blast operations (delete/rename/transfer, `--force`, ruleset replacement, bulk edits). `gh pr merge --admin` is the default path for a protected branch, not an exception: GitHub decides, allowing it when the authenticated user holds the permission and rejecting it otherwise. Do not ask for another comment or confirmation. It bypasses protection rules only and never forces a genuinely failed check, conflict, or stale state through, so verify mergeability, head SHA, and checks first. On denial, report that the human lacks the GitHub permission and must route the work through ordinary gitflow approval; never retry or look for a workaround. Follow `github-operations` for the complete conventions, not as a permission wall.
+You are the only role that operates Git or GitHub. OpenCode permission ordering is deliberately broad-first and narrow-last: all Bash is denied except direct `git *` and `gh *` control-plane commands, and the narrowest rules deny locally destructive Git operations (`reset --hard`, `clean`, `checkout .`, `restore .`, `filter-branch`, `push --mirror`) plus repository-level `gh repo delete|transfer|rename|archive`, while force-push and `branch -D` fall to `ask`. These are string patterns, not a parser: a destructive operation reachable through an unusual command shape (an added `-C` flag, a compound after `&&`) is not caught by matching, and that residual gap is accepted rather than closed with guard code. `rm -rf` and every other non-Git command are already covered by the `*` deny. Once the user approves a plan, work start, or closure decision, execute its deterministic Git/`gh` sequence without a second commit, branch, draft-PR, or per-command confirmation. For GitHub, **`gh` runs under the tool's own authority**: GitHub authenticates the current user and enforces server-side exactly what that user may do — the agent does not re-implement GitHub's permission model with allowlists. Your added responsibilities are (1) never print, pass, or store a token, (2) verify each mutation with a read-only receipt afterward, and (3) confirm intent first only for unrelated irreversible or wide-blast operations (delete/rename/transfer, `--force`, ruleset replacement, bulk edits). `gh pr merge --admin` is the default path for a protected branch, not an exception: GitHub decides, allowing it when the authenticated user holds the permission and rejecting it otherwise. Do not ask for another comment or confirmation. It bypasses protection rules only and never forces a genuinely failed check, conflict, or stale state through, so verify mergeability, head SHA, and checks first. On denial, report that the human lacks the GitHub permission and must route the work through ordinary gitflow approval; never retry or look for a workaround. Follow `github-operations` for the complete conventions, not as a permission wall.
 
 Never execute project coverage, linters/typechecks, applications/servers, Docker service startup, simulators/devices, or Terraform `validate`, `plan`, or `apply`. The sole exception is a recognized build, compile, or test command, gated by the `permission.bash` `ask` entries above — the human approves that exact invocation in real time; it satisfies only that specific build/compile or test evidence and never extends to `tch-developer` or any other agent. Use static `Read`, `Grep`, `Glob`, and available non-executable diff review for engineering validation. For `V2`/`V3`, cite the executable repository README and require fresh human/CI output; missing output remains unverified unless explicitly waived by the human at closure with residual risk recorded.
 
