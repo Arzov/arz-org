@@ -13,16 +13,16 @@ The canonical active policy and complete CTO command runbook is [`.ai/skills/tch
 - The central child has exactly one matching `scope:org|arz|stg` label, and validation compares that label with the branch scope code before accepting the branch/PR linkage.
 - Child feature/fix/chore and backport PRs target `dev`; release/hotfix and central PRs target `main`.
 - At approved work start the CTO verifies auth/remote, exact local/remote/GitHub source and target SHAs, existing refs, and all PR states; creates each route from its verified SHA; adds the exact zero-diff kickoff only when needed; pushes; opens immediate draft PRs; links them; and reads receipts. The kickoff subject is `chore(gitflow): initialize <SCOPE-NUMBER> <route> coordination` and contains no product change.
-- Release starts branch from `dev`; hotfix starts branch from `main`. Each planned start includes its immediate draft PR rather than a ref-only automation step.
+- Release starts branch from `dev`; hotfix starts branch from `main`. Each planned start includes its immediate draft PR.
 - After a release/hotfix merges to `main`, the CTO captures the resulting full merged-`main` SHA, creates the deterministic `backport/*-<sha7>` route from it, and opens a draft non-closing PR to `dev`. It is readied and merged before central final unless a human-recorded exception applies.
 - Completed-code closure attempts ordinary child/reconciliation merges in dependency order before any corresponding authorized `--admin` attempt, then central `work:final` last. All merged branches remain until verified final Issue/Project closure; only then does cleanup delete them.
 - Cancellation merges nothing: every abandoned PR closes unmerged, and every temporary branch is preserved or deleted exactly according to the human record.
 - All operations fail closed on missing, duplicate, unknown, stale, mismatched, or permission-denied state and return read-only receipts.
-- Deployment remains separate from release-process automation.
+- Deployment remains separate from this control plane.
 
-## Dormant Automation Quarantine
+## No Automation
 
-`.github/gitflow/contract.json`, `.github/scripts/release-process.mjs`, its tests, and `.github/workflows/release-process.reusable.yml` are dormant reference artifacts, not the active control plane. Their current ref-only starts, automation-owned reconciliation/cleanup, non-draft backport creation, and per-PR cleanup timing contradict the canonical runbook. They must not be activated, dispatched, called, copied, or used as fallback until a separately tracked correction updates implementation, tests, workflow, and callers and receives authorization.
+`Arzov/arz-org` has no workflows and no release-process automation. The CTO executing the canonical runbook is the entire control plane, and the `.ai/` skills are its only source of truth. Any future automation must be separately planned, tested, and authorized before it may own a step.
 
 ## Canonical Environments and Tag Mapping
 

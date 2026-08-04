@@ -1,6 +1,6 @@
 # GitFlow Guide — Arzov
 
-This is the active agent-policy source for GitFlow and the deterministic CTO control-plane runbook. It does not authorize Git/GitHub mutations: only an approved work-start, completed-code closure, or cancellation decision does that, and only the CTO executes it. Files under `.github/gitflow/`, `.github/scripts/release-process*`, and `.github/workflows/release-process*` are dormant, non-authoritative, and non-activatable reference artifacts. They must not be dispatched, called, copied, adopted, or treated as an execution fallback until a separately tracked correction aligns and activates them.
+This is the active and only policy source for GitFlow and the deterministic CTO control-plane runbook. It does not authorize Git/GitHub mutations: only an approved work-start, completed-code closure, or cancellation decision does that, and only the CTO executes it. `Arzov/arz-org` runs no release-process automation — the CTO executing this runbook is the entire control plane.
 
 `Arzov/arz-org` is the company/ORG-governance and central-Issue repository despite its name; it is not the ordinary Arzov (`ARZ`) project repository. Central Issues are canonical and `Arzov Work` only indexes them. GitFlow therefore has two repository roles: the central repository route below and the retained GitFlow route for child/project repositories. Routine artifacts held in Issue bodies, comments, or attachments use `no branch`. The canonical planning, human closure, cancellation, and reopen gates are defined in `.ai/skills/work-management/references/work-management.md`.
 
@@ -46,7 +46,7 @@ Validation must select the repository-role matrix, anchor the complete branch st
 
 ## CTO Control-Plane Runbook
 
-The CEO orchestrates and records the human decision; the CTO owns every Git and GitHub control-plane operation below. Developers implement and return evidence only. Dormant automation owns none of these steps.
+The CEO orchestrates and records the human decision; the CTO owns every Git and GitHub control-plane operation below. Developers implement and return evidence only. No automation owns any of these steps.
 
 ### 1. Inputs and authorization
 
@@ -308,15 +308,9 @@ Paired branches link the same child and do not authorize a submodule-pointer cha
 
 Every temporary branch derives its ID from an executable child Issue in `Arzov/arz-org` under `.ai/skills/core/references/work-tracking.md`. A future validator must confirm the matching `scope:org|arz|stg` label, one-level hierarchy, exact child reference, approved versioned-artifact branch decision, and the selected central-only or paired route.
 
-Every executing-repository child PR contains a non-closing `Arzov/arz-org#{number}` reference and never carries `work:final`. The CTO follows the runbook to create every planned branch from a three-way verified base, add the kickoff only when head would equal PR base, push, and open an immediate draft. The central PR body links child PR/SHA receipts but does not duplicate canonical Issue lifecycle or evidence. Child and CTO-created reconciliation PRs merge first in dependency order; the central PR is marked ready and attempted last. A central PR is not required for central-only non-code or planning work unless it has a versioned central artifact. These rules do not deploy, release, or promote code. Dormant `.github` release-process automation has no validation, creation, reconciliation, cleanup, readiness, merge, acceptance, or closure authority.
+Every executing-repository child PR contains a non-closing `Arzov/arz-org#{number}` reference and never carries `work:final`. The CTO follows the runbook to create every planned branch from a three-way verified base, add the kickoff only when head would equal PR base, push, and open an immediate draft. The central PR body links child PR/SHA receipts but does not duplicate canonical Issue lifecycle or evidence. Child and CTO-created reconciliation PRs merge first in dependency order; the central PR is marked ready and attempted last. A central PR is not required for central-only non-code or planning work unless it has a versioned central artifact. These rules do not deploy, release, or promote code. No automation holds validation, creation, reconciliation, cleanup, readiness, merge, acceptance, or closure authority.
 
 Versioned Growth plans, when a child/project repository is justified, normally use paired central `{scope-code}/{central-issue-number}-{shortname}` from `main` to `main` and child `chore/{scope-code}-{central-issue-number}-{shortname}` from `dev` to `dev`. Their PRs are evidence and do not close non-code Issues. Reopened work returns to planning and reassesses whether a branch is still needed and which current base applies; reopening never creates or reuses a branch automatically.
-
-## Dormant Automation Quarantine
-
-The checked-in release-process contract, script/tests, and reusable workflow under `.github` do not implement this control plane. In particular, the script can create a non-draft backport PR, the workflow assigns start/reconciliation/cleanup ownership to automation, and cleanup can run on an individual merged PR before the verified central closure receipt. They also do not provide the complete local/remote/GitHub base-equality, kickoff, immediate-draft/linkage, readiness, dependency-ordered terminal, cancellation-disposition, and receipt sequence above.
-
-Accordingly, these artifacts are dormant reference material only. No caller may activate or dispatch them, and no operator may run their mutation commands, until a separate tracked correction updates code/tests/workflow/callers and receives its own authorization. Their presence is not evidence that any control exists. The CTO runbook remains the sole active control plane.
 
 ## Cleanup
 
@@ -341,9 +335,9 @@ Arzov has exactly three environments: LOC, DEV, and PRD. LOC is exclusively for 
 
 ## Future Actions and Rulesets
 
-Future workflow implementation must include least event-specific permissions, untrusted-input handling, exact validation, fail-closed API behavior, source-SHA idempotency, repository/source concurrency, and tests for positive, negative, race, and retry paths. Release-process automation and deployment stay separate.
+`Arzov/arz-org` intentionally has no workflow. Any future workflow implementation must include least event-specific permissions, untrusted-input handling, exact validation, fail-closed API behavior, source-SHA idempotency, repository/source concurrency, and tests for positive, negative, race, and retry paths. Release-process automation and deployment stay separate. A workflow that checks out this repository must set `submodules: false`: the default `GITHUB_TOKEN` cannot clone the private sibling repositories, and `submodules: recursive` fails the run at checkout before any step executes — the exact defect that made the retired operations-quality workflow report failure on every run while validating nothing.
 
-Actions are not the only protection layer. Organization-sourced or repository rulesets for `Arzov/arz-org` must protect `main`; child/project repository rulesets must protect `main` and `dev`. All must protect against deletion and non-fast-forward changes, require applicable PR/check controls, and grant no automation bypass merely to make automation succeed. Inspect and replace organization-level rulesets only through the capability-checked, no-unprotected-window `gh api` procedure in `github-operations`, with read-only receipts proving the effective source on every affected repository/ref. Future automation remains quarantined until separately tracked activation proves exact equivalence to this runbook.
+Actions are not the only protection layer. Organization-sourced or repository rulesets for `Arzov/arz-org` must protect `main`; child/project repository rulesets must protect `main` and `dev`. All must protect against deletion and non-fast-forward changes, require applicable PR/check controls, and grant no automation bypass merely to make automation succeed. Inspect and replace organization-level rulesets only through the capability-checked, no-unprotected-window `gh api` procedure in `github-operations`, with read-only receipts proving the effective source on every affected repository/ref. No automation may own a runbook step until a separately tracked, authorized activation proves its exact equivalence to this runbook.
 
 ## Read-Only `stg-app` Reference Gaps
 
