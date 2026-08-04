@@ -45,7 +45,13 @@ Central child: `Arzov/arz-org#129` (STG-129)
   - Delete whole `@Test` method `prompt receipt unique index is named idempotent and non-ttl` (exercises deleted `promptReceiptIndexes`/`MATCH_FEEDBACK_PROMPT_UNIQUE_INDEX`).
   - Remove the now-unused `com.arzov.streeling.core.match.MatchFeedbackPromptReceipt` import.
 
-- [ ] T7 VALIDATE — human-run `./gradlew test` from `stg-api` root per `README.md` → *Human validation*. Required evidence: `:compileTestKotlin` succeeds; full test module runs; the 6 repaired files' remaining tests pass; no regression in previously-passing tests outside these 6 files.
+- [x] T9 MODIFY `src/test/kotlin/com/arzov/streeling/app/match/GetMatchHistoryServiceTest.kt`
+  - Remove the orphaned `override suspend fun promptReceiptExists(key: MatchFeedbackSubmissionKey) = false` line from `FakeFeedbackReadRepository` (interface no longer declares it). No other change in this file.
+
+- [x] T10 MODIFY `src/test/kotlin/com/arzov/streeling/app/match/GetMatchFeedbackStateServiceTest.kt`
+  - Remove the orphaned `override suspend fun promptReceiptExists(key: MatchFeedbackSubmissionKey) = false` line from `FakeFeedbackReadRepository` (interface no longer declares it). No other change in this file.
+
+- [ ] T7 VALIDATE — human-run `./gradlew test` from `stg-api` root per `README.md` → *Human validation*. Required evidence: `:compileTestKotlin` succeeds; full test module runs; the 8 repaired files' remaining tests pass; no regression in previously-passing tests outside these 8 files.
 
 ## Arzov/arz-org (branch `stg/129-repair-match-test-compilation`, coordination only)
 
@@ -55,3 +61,4 @@ Central child: `Arzov/arz-org#129` (STG-129)
 
 - No `src/main` file is touched by any task above — confirmed against the full `stg-api#24` production diff during planning.
 - Task order T1–T6 is independent (6 disjoint files); T7 depends on T1–T6 all being applied; T8 is independent coordination.
+- **Scope amendment (fan-in, 2026-08-04):** `tch-developer`'s static review during T1 found two more files outside the original allowlist that also implemented the removed `MatchFeedbackReadRepository.promptReceiptExists` in a local `FakeFeedbackReadRepository`, and would still break `:compileTestKotlin` after T1–T6: `GetMatchHistoryServiceTest.kt` and `GetMatchFeedbackStateServiceTest.kt`. Added as T9/T10, same single-line-removal pattern as T1's `promptReceiptExists` deletion, no other change. Original scope was 6 files; actual scope is 8.
