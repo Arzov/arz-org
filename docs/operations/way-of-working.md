@@ -176,7 +176,7 @@ Comments are technical records and remain English-only. Posting any template is 
 | Outcome | Required evidence and human gate | Ordered terminal result |
 |---|---|---|
 | Non-code done | Human explicitly accepts the reviewed outcome | Record acceptance; set `state:done`; close as completed; verify closed + done. |
-| Code done | Human requests completed-code closure; the central final PR carries `work:final` and the approved close reference to the same child | Attempt ordinary child/reconciliation merges before corresponding authorized `--admin`, central last; verify Issue/Project terminal receipts; only then clean merged branches. If the close reference failed, use only an explicitly authorized repair after merge verification. |
+| Code done | Human requests completed-code closure; the central final PR carries `work:final` and the approved close reference to the same child | Merge child/reconciliation PRs with `--admin` as the default protected-branch path, central last; verify Issue/Project terminal receipts; only then clean merged branches. If the close reference failed, use only an explicitly authorized repair after merge verification. |
 | Cancelled | Human records why work will not proceed plus every abandoned PR and each branch's preserve/delete disposition | Close PRs without merge; apply exact branch dispositions; set `state:cancelled`; close as not planned; sync/verify Project `Cancelled`. |
 | Reopened | Human explicitly approves reopen and the reviewed reassessment comment | Reopen with that comment; set `state:todo`; verify open + Todo; complete the full planning reassessment before Ready. |
 
@@ -190,7 +190,7 @@ Evidence, validation, a passing check, planning acceptance, or an agent recommen
 2. Planning records owner `TCH`, acceptance, dependency and validation evidence, an approved Target Date, and branch decision `fix/stg-143-refresh-token-race` because a versioned artifact changes.
 3. The Developer works only inside the delegated paths, authors tests first where feasible, and returns static findings plus any human/CI-supplied validation and clean coverage evidence; the Developer runs no project commands and performs no external mutation.
 4. The child PR references `Arzov/arz-org#143` without closing. Its paired central PR alone carries `work:final` and the approved close reference. A human requests completed-code closure after review.
-5. The CTO attempts the ordinary child merge before any corresponding authorized `--admin`, verifies it, then readies/merges the central PR last. The receipt verifies the central merge, `state:done`, closed-as-completed, and Project `Done`; only then are merged temporary branches cleaned. A repair close is allowed only after merge verification and separate exact human authorization.
+5. The CTO merges the child PR with `--admin` as the default protected-branch path, verifies it, then readies/merges the central PR last. The receipt verifies the central merge, `state:done`, closed-as-completed, and Project `Done`; only then are merged temporary branches cleaned. A repair close is allowed only after merge verification and separate exact human authorization.
 
 ### Routine Growth plan — planning only
 

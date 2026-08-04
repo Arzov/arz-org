@@ -48,16 +48,19 @@ Child and reconciliation bodies contain the exact non-closing `Arzov/arz-org#<nu
 
 Before closure, verify fan-in, explicit human closure, PR identity/head/base/body/labels, readiness, checks, available human-review evidence, and the dependency graph. Merge participating child PRs in dependency order. After a release/hotfix PR merges to `main`, capture and require equality between its full `mergeCommit.oid` and the resulting GitHub `main` ref, derive the deterministic `backport/*-<sha7>` branch, and have the CTO create its non-closing PR to `dev` as a **draft** from that exact SHA. Mark that PR ready and merge it before central final unless a human-recorded exception exists. No workflow or script creates, owns, readies, or merges reconciliation.
 
-For each merge, attempt ordinary first. Only when GitHub protection is the proven blocker, use the corresponding admin attempt under the same completed-code closure request:
+`--admin` is the **default** path for merging into a protected branch, not an escalation. GitHub is the permission authority: if the authenticated user holds the permission the merge proceeds, and if not GitHub rejects it and nothing is bypassed. Do not stage a deliberate ordinary-merge failure to "earn" it, and do not ask for extra confirmation:
 
 ```sh
-gh pr merge "$PR" --repo "$REPO" --merge --match-head-commit "$EXPECTED_HEAD_SHA"
 gh pr merge "$PR" --repo "$REPO" --merge --admin --match-head-commit "$EXPECTED_HEAD_SHA"
 gh pr view "$PR" --repo "$REPO" \
   --json number,url,state,mergedAt,mergeCommit,baseRefName,headRefName,headRefOid
 ```
 
-Do not use `--delete-branch` during any merge. Always attempt ordinary merge first; do not convert a route/check/network/staleness failure into an admin attempt. The explicit completed-code closure request is already exact authorization for a corresponding protection-bypass attempt, so do not request another comment, review, or confirmation. A structurally unavailable approving review may explain protection but is never replaced with an agent-authored approval. If `--admin` is denied, stop that dependency path, keep dependents and the Issue open, and return the actual permission/approval/ruleset/check blocker plus partial receipts. Independent ready child PRs may continue; central remains last.
+**What `--admin` may and may not do.** It bypasses a *protection rule* — a required review that no one can supply, an email pattern GitHub's own merge commit cannot satisfy, a required check that the closure decision accepted. It never converts a *real failure* into a forced merge: a genuinely failing check that closure did not accept, a merge conflict, an invalid route or base, stale/ambiguous state, a wrong head SHA, or a network error all stop the merge. Verify mergeability, head SHA, and check status **before** merging, because `--admin` will not distinguish them for you. `--match-head-commit` is mandatory.
+
+Do not use `--delete-branch` during any merge. A structurally unavailable approving review may explain protection but is never replaced with an agent-authored approval.
+
+**If GitHub denies the attempt,** accept it immediately — never retry, escalate, or look for a workaround. Report to the human, in plain terms: they lack the GitHub permission for this operation, and the work must route through the ordinary gitflow instead — get the PR approved, or ask their organization admin or a colleague to review and merge it. Name the exact ruleset, approval, or admin blocker plus partial receipts. Stop that dependency path and keep dependents and the Issue open; independent ready child PRs may continue, and central remains last.
 
 After all child/reconciliation receipts, mark the central PR ready and merge it last. Verify the central merge and approved close reference; reconcile/read back the Issue as closed/completed with only `state:done` and its `Arzov Work` item as `Done`. If the close reference failed, use only the separately authorized canonical repair-after-merge path. Only after both terminal receipts may the CTO re-read expected branch SHAs and delete merged temporary refs remotely and locally. Permanent, unmerged, changed, fork, or unrelated refs are forbidden; an absent ref is an idempotent no-op. Cleanup is part of the same closure decision and needs no per-branch prompt.
 
