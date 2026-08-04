@@ -22,6 +22,8 @@ A commit and its validation text are evidence under `.ai/skills/work-management/
 
 Before an authorized commit, inspect status, the intended diff, any already-staged changes, and recent message style. Verify that every intended path is inside the work envelope and that the diff forms one coherent change.
 
+**Corporate-email check.** Read the effective `git config user.email` and confirm it ends with `@arzov.com`. The Arzov organization ruleset enforces `commit_author_email_pattern` and `committer_email_pattern` as `ends_with @arzov.com` on `main`/`dev` in every repository, so a personal address produces a commit that is rejected later or permanently needs a bypass. If the effective address is not corporate, do not commit and do not reconfigure Git yourself: report the exact configured address, the rule it violates, and that the human must set a corporate address (for example `git config user.email <name>@arzov.com`), then wait. Silently committing with a personal address, or changing the human's Git identity without being asked, are both forbidden.
+
 Stop without staging or committing if the candidate set is unrelated, logically separable, secret-bearing, generated release output, outside scope, or includes an unreviewed submodule-pointer change. Propose an atomic split and wait for the user to select the intended unit. Stage only the exact reviewed paths for the authorized unit; never use broad staging, `--amend`, `--no-verify`, hook modification, or destructive cleanup.
 
 ## Message Format

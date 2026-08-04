@@ -216,18 +216,17 @@ Readiness is not acceptance or merge authorization. A failed/missing check, stal
 
 ### 6. Dependency-ordered completed-code closure
 
-An explicit human completed-code closure request authorizes one sequence: ordinary merge attempts, corresponding `--admin` attempts when GitHub protection is the proven blocker, terminal reconciliation, receipts, and post-closure cleanup. It does not authorize self/fabricated approval, force, protection weakening, deployment, publication, or unrelated work.
+An explicit human completed-code closure request authorizes one sequence: the merges, terminal reconciliation, receipts, and post-closure cleanup. It does not authorize self/fabricated approval, force, protection weakening, deployment, publication, or unrelated work.
 
 For each ready participating PR, merge children in dependency order and central last. Do not use `--delete-branch`; all temporary refs remain until the verified final closure receipt.
 
 ```sh
-gh pr merge "$PR" --repo "$REPO" --merge --match-head-commit "$EXPECTED_HEAD_SHA"
-gh pr merge "$PR" --repo "$REPO" --merge --admin --match-head-commit "$EXPECTED_HEAD_SHA" # only after proven protection denial
+gh pr merge "$PR" --repo "$REPO" --merge --admin --match-head-commit "$EXPECTED_HEAD_SHA"
 gh pr view "$PR" --repo "$REPO" \
   --json number,url,state,mergedAt,mergeCommit,baseRefName,headRefName,headRefOid
 ```
 
-Always attempt the ordinary merge first. Use `--admin` immediately without another comment or confirmation only when preflight or the ordinary response identifies branch protection as the blocker. Never use `--admin` for an invalid route, failed checks that were not accepted by the closure decision, stale/ambiguous state, network failure, missing permission, or absent human closure. A denied attempt blocks its dependents; independent ready children may continue, but central never advances while a predecessor lacks a verified merge receipt.
+`--admin` is the default for a protected target and needs no extra comment or confirmation, because GitHub decides: the merge proceeds if the authenticated user holds the permission and is rejected if not. It bypasses a protection rule only. It never forces through a real failure — an invalid route, a merge conflict, checks that failed and were not accepted by the closure decision, stale/ambiguous state, a mismatched head SHA, a network error, or absent human closure all still stop the merge, so verify mergeability, head SHA, and checks before merging. A denied attempt blocks its dependents; independent ready children may continue, but central never advances while a predecessor lacks a verified merge receipt.
 
 ### 7. Release/hotfix reconciliation owned by the CTO
 
@@ -321,7 +320,7 @@ When an Issue's work finishes, merged branches are deleted only after the centra
 - Never use `gh pr merge --delete-branch`, because it deletes a predecessor before final closure. Never delete permanent branches (`main`, `dev`), unmerged branches outside an exact cancellation disposition, changed refs, or branches from another repository/fork. Missing refs are idempotent no-ops.
 - This cleanup executes as part of the same approved closure action — it does not need a fresh confirmation per branch.
 
-**Protected branches.** An explicit completed-code closure request is the exact authorization to attempt any corresponding `gh pr merge --admin` in the dependency-ordered closure sequence; do not request an additional comment, review, or confirmation. If GitHub denies the attempt because the authenticated human lacks permission, do not retry, weaken protection, or fabricate/self-submit an approving review. Keep dependent PRs and the Issue open, and return the exact approval, ruleset/check, or organization-admin blocker plus partial receipts to the accountable leader. Cancellation/no-longer-needed work does not use this merge path and never merges abandoned code as completion.
+**Protected branches.** `gh pr merge --admin` is the default path in the dependency-ordered closure sequence; do not request an additional comment, review, or confirmation. If GitHub denies the attempt because the authenticated human lacks permission, accept the denial: do not retry, weaken protection, or fabricate/self-submit an approving review. Tell the human they lack the GitHub permission for that operation and must route it through the ordinary gitflow instead — get the PR approved, or ask their organization admin or a colleague to review and merge. Keep dependent PRs and the Issue open, and return the exact approval, ruleset/check, or organization-admin blocker plus partial receipts to the accountable leader. Cancellation/no-longer-needed work does not use this merge path and never merges abandoned code as completion.
 
 ## Canonical Environments and Tag Mapping
 
