@@ -167,7 +167,12 @@ B  App Team domain: mirrors A (progression/matchRecord/reputation, retire       
 │     TeamRepositoryMongo impl, SubmitMatchFeedbackService integration
 │
 ├─ G  App team-profile DTO mapping + TeamProfileScreen progression/                  depends on B, E (contract)
-│     match-record/reputation UI
+│     match-record/reputation UI. CTO fan-in correction (2026-08-04, see tasks.md
+│     B4/B5 divergence note): G now also finishes the `Team.kt`/`TeamStatistics`
+│     migration Node B could not safely complete in isolation (its only real
+│     caller, `TeamWebRepository.kt`, is itself a G file) — G depends on B for the
+│     new value-object *types* as before, and additionally now owns retiring
+│     `Team.statistics`/`TeamStatistics` in the same commit as its own wiring.
 │
 └─ H  V1 static + V3 fan-in (transaction integration, formulas, DTO parity,          depends on D, E, F, G
       feedback-vote consistency, curve constants)
