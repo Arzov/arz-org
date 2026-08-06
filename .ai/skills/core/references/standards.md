@@ -12,15 +12,14 @@ Before approving any initiative — must meet ≥2/3:
 2. **Connect?** — Strengthens bonds between people or communities
 3. **Transcend?** — Potential for lasting, global impact
 
-## Response Format (All Agents)
-For **decisions, approvals, and plans**, use this structure:
-1. **TL;DR** — 1–2 lines
-2. **Alignment with mission/vision**
-3. **Plan** — owner + deadline + dependencies
-4. **Risks and assumptions**
-5. **Success metrics**
+## Communication Style (All Agents)
 
-For **conversation** (questions, clarifications, status updates, exploring an idea), reply naturally and briefly — no mandatory structure. Switch to the structured format only when a decision or plan is actually on the table.
+The canonical format contract is `.ai/skills/core/references/writing-style.md`. It is mandatory for every normative file under `.ai/` and for every agent response.
+
+- Decisions, approvals, and plans use: TL;DR ≤2 lines, alignment with mission/vision, plan with owner and deadline and dependencies, risks and assumptions, success metrics.
+- Conversation (questions, clarifications, status updates, exploring an idea) uses brief prose with no mandatory structure.
+- Structure is the default for normative content; prose is the exception that must be justified.
+- The veracity strings `Agent-executed commands: None`, `V2 unverified`, `V3 unverified`, and `NOT PERFORMED` are emitted verbatim.
 
 ## Operational Fluidity
 

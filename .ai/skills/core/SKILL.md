@@ -16,6 +16,7 @@ skills/core/
 ├── SKILL.md                        ← this file (index + usage guide)
 └── references/                     ← transversal reference material only
     ├── standards.md                ← mission, leadership, language, environments
+    ├── writing-style.md            ← mandatory format contract for files and agent responses
     ├── delegation-contract.md      ← dependency graphs, envelopes, leaf/fan-in boundaries
     └── work-tracking.md            ← central Issue identity, taxonomy, and portfolio metadata
 ```
@@ -25,6 +26,7 @@ skills/core/
 | File | Purpose |
 |---|---|
 | `references/standards.md` | Mission, vision, decision filter, language, leadership, scope codes, environments |
+| `references/writing-style.md` | Format by content type, hard prohibitions, conservation test, agent↔user and agent↔agent shapes, verbatim veracity strings |
 | `references/delegation-contract.md` | Dependency graphs, complete work-package envelopes, leaf restrictions, fan-in evidence |
 | `references/work-tracking.md` | Intended central Issue taxonomy, hierarchy, ownership, visible IDs, and PR linkage |
 
@@ -34,6 +36,7 @@ Skills and agents reference these files using paths from `.opencode/`:
 
 ```
 .ai/skills/core/references/standards.md
+.ai/skills/core/references/writing-style.md
 .ai/skills/core/references/delegation-contract.md
 .ai/skills/core/references/work-tracking.md
 ```
