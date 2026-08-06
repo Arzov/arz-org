@@ -154,7 +154,7 @@ After all child/reconciliation receipts:
 - Cleanup is part of the same closure decision and needs no per-branch prompt.
 
 - Authorization is per closure decision, not per artifact: the human's one explicit closure decision is complete, standing authorization for every dependency-ordered `--admin` attempt in that closure.
-- It reaches the CTO however it arrives, including relayed through the CEO/orchestrating main thread (`delegation-contract.md` → *Mechanical Dispatch*): a carrier relaying another leader's or the human's authorization has not bypassed anyone.
+- It reaches the CTO however it arrives, including relayed through the CEO/orchestrating main thread (`delegation-contract.md` → *Delegation Topology and Runtime Dispatch*): a carrier relaying another leader's or the human's authorization has not bypassed anyone.
 - Do not require, wait for, or ask the human to post a fresh first-party GitHub comment, review, or approval as additional proof before using `--admin`; that re-litigates a decision the human already made.
 - A prior closure's own extra caution is not a standing precedent that every future closure must repeat.
 - Each closure's authorization is the human's decision for that closure, not a procedural artifact to reprove.
