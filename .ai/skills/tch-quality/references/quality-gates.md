@@ -2,9 +2,8 @@
 
 ## Applicability
 
-Apply these gates to executable behavior and its tests. Do not mechanically create tests for Markdown, operational policy, campaign plans or drafts, non-executable Markdown or CSV tables, localized copy, or static evidence. Review non-executable artifacts statically at the appropriate validation level without pretending that document TDD occurred.
-
-Agents author code and tests but never execute project tests, coverage, builds, compilers, linters/typechecks, application or server launch commands, Docker service startup, simulator/device commands, or Terraform `validate`, `plan`, or `apply`. Agent-static review uses only `Read`, `Grep`, `Glob`, and available non-executable diff review. Each executable repository README owns the exact human commands; agent prompts cite it instead of guessing or embedding commands.
+- Apply these gates to executable behavior and its tests. Do not mechanically create tests for Markdown, operational policy, campaign plans or drafts, non-executable Markdown or CSV tables, localized copy, or static evidence; review non-executable artifacts statically at the appropriate validation level without pretending that document TDD occurred.
+- Agents author code and tests but never execute project tests, coverage, builds, compilers, linters/typechecks, application or server launch commands, Docker service startup, simulator/device commands, or Terraform `validate`, `plan`, or `apply`. Agent-static review uses only `Read`, `Grep`, `Glob`, and available non-executable diff review; each executable repository README owns the exact human commands, and agent prompts cite it instead of guessing or embedding commands.
 
 ## Behavior Test Selection
 
@@ -53,4 +52,30 @@ Evidence must match the selected validation level:
 - **V2:** cite the smallest relevant command from the repository README, request human execution, report targeted agent-static findings, and attribute any supplied output. Without that output, report `V2 unverified`.
 - **V3:** cite the README's clean full relevant test/build/lint/coverage recipe, request human or CI execution, and attribute exact supplied results and metrics. Without complete output, report `V3 unverified`.
 
-Every report identifies the validation level, agent-static checks, exact README commands requested, human/CI-supplied results and provenance, relevant file paths, coverage baseline and metrics when supplied, missing or skipped checks with a risk-based reason, and blockers. Never claim that an agent ran a test, lint, compile, build, app, service, Docker, simulator/device, Terraform, discovery, or coverage command. A stale result or a result from different code is not evidence. Missing or failed human output leaves `V2`/`V3` unverified. A human may explicitly waive missing executable evidence at closure with the omitted checks and residual risk recorded; the waiver is not a pass.
+- Every report identifies the validation level, agent-static checks, exact README commands requested, human/CI-supplied results and provenance, relevant file paths, coverage baseline and metrics when supplied, missing or skipped checks with a risk-based reason, and blockers. Never claim that an agent ran a test, lint, compile, build, app, service, Docker, simulator/device, Terraform, discovery, or coverage command; a stale result or a result from different code is not evidence.
+- Missing or failed human output leaves `V2`/`V3` unverified. A human may explicitly waive missing executable evidence at closure with the omitted checks and residual risk recorded; the waiver is not a pass.
+
+## Per-Work TDD Record
+
+A per-execution Red-Green-Refactor record lives alongside each spec and persists the loop across work sessions. It is the per-execution record; SDD `spec.md` §3 remains the per-feature intent.
+
+- **Artifact path:**
+  - Company/ORG: `.ai/tests/org-{central-issue-number}-{shortname}.md`
+  - Ordinary project: `projects/{project}/.ai/tests/{scope-code}-{central-issue-number}-{shortname}.md`
+  - One file per executable central child that uses TDD; sibling to the spec folder.
+- **Relationship to SDD §3 (NON-DUPLICATION):** §3 is the per-feature intent (which tests cover which AC, IDs, levels), authored once at planning. The `.ai/tests/` file is the per-execution record of the Red-Green-Refactor loop; it references §3 test IDs and never redefines the acceptance mapping or the validation ladder, never adds a test ID, and never changes the level.
+- **Owners:** the CTO authors the file (seeds test IDs, expected Red/Green intent, and README command recipes); the Developer fills only the evidence cells (README command invoked, human/CI output reference, result). Created at work start; updated through fan-in; archived alongside the spec under `.ai/specs/history/` mirrors after closure.
+- **Truthfulness:** missing human/CI output keeps the phase at `red-intent`/`green-intent` and is unverified, using the same veracity strings (`V2 unverified`, `V3 unverified`, `NOT PERFORMED`, `Agent-executed commands: None`).
+
+### Template
+
+````markdown
+# TDD Record — {work shortname}
+
+Work ID: `{scope-code}/{central-issue-number}` · Repo: `{repo}` · Spec: `{spec path}` · Validation level: V{0-3}
+Test-contract source: spec.md §3 (per-feature intent — do not redefine here)
+
+| TT id (from §3) | Phase | Expected | README command | Human/CI output ref | Result |
+|---|---|---|---|---|---|
+| TT1 | red-intent | {failing assertion} | {exact README cmd} | {Issue comment / run id} | unverified |
+````

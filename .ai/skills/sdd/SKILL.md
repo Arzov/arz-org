@@ -27,9 +27,8 @@ This file is written in the format contract of `.ai/skills/core/references/writi
 
 ## Boundary Against the Central Issue
 
-- `spec.md` records approved product intent, the implementation design, and the test contract.
+- `spec.md` records approved product intent, the implementation design, and the test contract; no agent duplicates the execution record inside it.
 - The linked central executable Issue owns operational state, owner, dependencies, evidence, approvals, Target Date, and closure under `.ai/skills/work-management/references/work-management.md`.
-- No agent duplicates that execution record inside `spec.md`.
 
 ## Section Ownership and Write Rule
 
@@ -63,10 +62,10 @@ This file is written in the format contract of `.ai/skills/core/references/writi
 
 ## Flow
 
-1. **CEO** — captures the request, applies the decision filter, writes §1 at `.ai/specs/org-{feature}/spec.md` for company scope or `projects/{project}/.ai/specs/{scope-code}-{feature}/spec.md` for an ordinary project, and plans or links the central initiative/direct child before delegating to the CTO.
+1. **CEO** — captures the request, applies the decision filter, writes §1 at the company or project `.ai/specs/` path, and plans or links the central initiative/direct child before delegating to the CTO.
 2. **CTO** — completes the canonical planning gate, investigates the codebase (`tch-cto-playbook` → *Investigation Methodology*), writes §2, §3, and §4, and delegates bounded task IDs.
-3. **Developer** — implements only delegated task IDs, writes the executable tests of §3 first where feasible, states expected Red/Green intent, and reports agent-static evidence using the Human-in-the-Loop Validation Ladder (`V0`-`V3`). The Developer never runs project commands. For `V2`/`V3` the repository README supplies the exact commands and a human or CI supplies output. The Developer never mutates the central Issue. Features normally require human/CI-supplied `V3` evidence before merge approval, or an explicit human waiver at closure with residual risk recorded.
-4. **CTO** — verifies fan-in, marks the §4 checkboxes, and requests the declared human decision. Only the canonical code/non-code closure gate may close the Issue; the CEO marks the spec done after that verified outcome.
+3. **Developer** — implements only delegated task IDs, writes the §3 executable tests first where feasible, states expected Red/Green intent, and reports agent-static evidence on the `V0`–`V3` ladder; never runs project commands, never mutates the central Issue. Features normally require human/CI-supplied `V3` evidence before merge approval, or an explicit human waiver at closure with residual risk recorded.
+4. **CTO** — verifies fan-in, marks the §4 checkboxes, and requests the declared human decision; only the canonical code/non-code closure gate may close the Issue, after which the CEO marks the spec `done`.
 
 ## Repository and Branch Records
 
@@ -172,6 +171,7 @@ Feature validation level: `V0`/`V1`/`V2`/`V3` — this value populates field 8 o
 
 - Every Acceptance Criterion in §1 is covered by at least one §3 row.
 - `Type` is one of `acceptance`, `unit`, `regression`, `characterization`.
+- Per-work TDD record: `.ai/tests/{…}.md` (canonical owner `tch-quality/references/quality-gates.md`).
 - If executable applicability is `no` → the Test Matrix is empty and every criterion appears under *Non-Executable Criteria* with its agent-static check.
 - Commands are cited verbatim from the executable repository README; no agent invents a command.
 - The agent authors the test and the expected Red/Green intent; a human runs the exact README commands and returns output.
