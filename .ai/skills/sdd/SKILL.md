@@ -20,7 +20,7 @@ This file is written in the format contract of `.ai/skills/core/references/writi
 - Company work never defaults to `arz`.
 - `Scope=ORG` and `Department=ORG` are distinct dimensions; the field or record context is mandatory.
 - Every specification artifact lives below the applicable `.ai/specs/` root.
-- Completed company records live flat under `.ai/specs/org-{feature}/`; no separate `history/` subfolder. The spec `Status` field distinguishes `done`.
+- Completed company records live flat under `.ai/specs/org-{feature}/`; the spec `Status` field distinguishes `done`.
 - Legacy `projects/{project}/specs/` directories must not exist.
 - Project skill runtime stubs remain at `projects/{project}/.opencode/skills/`, because OpenCode skill auto-discovery only recognizes the literal `.opencode/skills/`, `.claude/skills/`, and `.agents/skills/` directory names; canonical content may still live under the project's `.ai/` root.
 - Spec placement neither discovers nor promotes a skill.

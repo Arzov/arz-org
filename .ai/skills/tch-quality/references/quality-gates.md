@@ -64,7 +64,7 @@ A per-execution Red-Green-Refactor record lives alongside each spec and persists
   - Ordinary project: `projects/{project}/.ai/tests/{scope-code}-{central-issue-number}-{shortname}.md`
   - One file per executable central child that uses TDD; sibling to the spec folder.
 - **Relationship to SDD §3 (NON-DUPLICATION):** §3 is the per-feature intent (which tests cover which AC, IDs, levels), authored once at planning. The `.ai/tests/` file is the per-execution record of the Red-Green-Refactor loop; it references §3 test IDs and never redefines the acceptance mapping or the validation ladder, never adds a test ID, and never changes the level.
-- **Owners:** the CTO authors the file (seeds test IDs, expected Red/Green intent, and README command recipes); the Developer fills only the evidence cells (README command invoked, human/CI output reference, result). Created at work start; updated through fan-in; archived in place under the spec folder (no `history/` subfolder) after closure.
+- **Owners:** the CTO authors the file (seeds test IDs, expected Red/Green intent, and README command recipes); the Developer fills only the evidence cells (README command invoked, human/CI output reference, result). Created at work start; updated through fan-in; archived in place under the spec folder after closure.
 - **Truthfulness:** missing human/CI output keeps the phase at `red-intent`/`green-intent` and is unverified, using the same veracity strings (`V2 unverified`, `V3 unverified`, `NOT PERFORMED`, `Agent-executed commands: None`).
 
 ### Template
