@@ -101,7 +101,7 @@ In scope: a change whose objective is an agent, skill, command, plugin, agent ru
 - Every temporary branch derives its ID from an executable child Issue in `Arzov/arz-org` under `.ai/skills/core/references/work-tracking.md`.
 - A future validator must confirm the matching `scope:org|arz|stg` label, one-level hierarchy, exact child reference, approved versioned-artifact branch decision, and the selected central-only or paired route.
 - Every executing-repository child PR contains a non-closing `Arzov/arz-org#{number}` reference and never carries `work:final`.
-- Branch creation, kickoff, push, and draft opening follow runbook steps 2–4; merge order follows step 6. This section adds no separate procedure.
+- Branch creation, kickoff, push, and draft opening follow runbook steps 2–4; merge order follows step 6.
 - The central PR body links child PR/SHA receipts but does not duplicate canonical Issue lifecycle or evidence.
 - A central PR is not required for central-only non-code or planning work unless it has a versioned central artifact.
 - Versioned Growth plans, when a child/project repository is justified, normally use paired central `{scope-code}/{central-issue-number}-{shortname}` from `main` to `main` and child `chore/{scope-code}-{central-issue-number}-{shortname}` from `dev` to `dev`.
@@ -223,7 +223,7 @@ fi
 
 ### 4. Deterministic kickoff, push, and immediate draft PR
 
-GitHub needs head/base divergence to open the immediate draft. Only when `HEAD` would otherwise equal `TARGET_SHA`, create one empty, non-product kickoff commit with this exact subject, where `<route>` is the complete `BRANCH` value:
+- Only when `HEAD` would otherwise equal `TARGET_SHA`, create one empty, non-product kickoff commit with this exact subject (`<route>` is the complete `BRANCH` value):
 
 ```sh
 KICKOFF="chore(gitflow): initialize ${WORK_ID} ${ROUTE} coordination"
@@ -247,7 +247,7 @@ REMOTE_HEAD="$(git ls-remote --heads origin "refs/heads/${BRANCH}" | cut -f1)"
 test "$LOCAL_HEAD" = "$REMOTE_HEAD"
 ```
 
-Open child and reconciliation PRs first; open the central PR last so its body can link every participating PR URL and current head SHA. Use a temporary body file and the exact role shape:
+- Open child and reconciliation PRs first, central last; use a temporary body file and the exact role shape:
 
 ```text
 # Child or reconciliation PR
@@ -331,7 +331,7 @@ gh pr view "$PR" --repo "$REPO" \
 
 ### 7. Release/hotfix reconciliation owned by the CTO
 
-Immediately after a `rel/*` or `hfx/*` PR merges to child `main`, read its merge receipt and `main` ref. Define `SOURCE_SHA` as the PR's full `mergeCommit.oid` and require the current GitHub `main` SHA to equal it; ambiguity or concurrent advancement fails closed.
+- After a `rel/*` or `hfx/*` PR merges to child `main`, define `SOURCE_SHA` as its `mergeCommit.oid` and require the current GitHub `main` SHA to equal it; ambiguity or concurrent advancement fails closed.
 
 ```sh
 SOURCE_SHA="$(gh pr view "$PR" --repo "$REPO" --json mergeCommit --jq '.mergeCommit.oid')"
@@ -443,7 +443,7 @@ gh project item-list "$PROJECT_NUMBER" --owner Arzov --format json --limit 100
 - `Arzov/arz-org` intentionally has no workflow.
 - Any future workflow implementation must include least event-specific permissions, untrusted-input handling, exact validation, fail-closed API behavior, source-SHA idempotency, repository/source concurrency, and tests for positive, negative, race, and retry paths.
 - Release-process automation and deployment stay separate.
-- A workflow that checks out this repository must set `submodules: false`: the default `GITHUB_TOKEN` cannot clone the private sibling repositories, and `submodules: recursive` fails the run at checkout before any step executes — the exact defect that made the retired operations-quality workflow report failure on every run while validating nothing.
+- A workflow that checks out this repository must set `submodules: false`: the default `GITHUB_TOKEN` cannot clone the private sibling repositories, and `submodules: recursive` fails the run at checkout before any step executes.
 - Actions are not the only protection layer.
 - Organization-sourced or repository rulesets for `Arzov/arz-org` must protect `main`; child/project repository rulesets must protect `main` and `dev`.
 - All rulesets must protect against deletion and non-fast-forward changes, require applicable PR/check controls, and grant no automation bypass merely to make automation succeed.
@@ -452,7 +452,7 @@ gh project item-list "$PROJECT_NUMBER" --owner Arzov --format json --limit 100
 
 ## Read-Only `stg-app` Reference Gaps
 
-`projects/streeling/stg-app/.github` was inspected as a read-only structural reference and remains unmodified in this slice. Future repository-level work must address these observed gaps rather than copy them:
+`projects/streeling/stg-app/.github` was inspected as a read-only structural reference and remains unmodified. Future repository-level work must address these observed gaps, not copy them:
 
 - validation checks only a prefix plus slash/hyphen and does not validate the full Issue ID, shortname, version, or exact branch grammar;
 - cleanup can delete any unprotected same-repository merged source branch without an approved-prefix/full-grammar allowlist or a head-SHA recheck;
