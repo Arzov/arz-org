@@ -7,6 +7,13 @@ amendment) — this file replaces it entirely, it is not a delta. Amended same d
 R5/R6 second amendment): adds `totalPages` (Node A/B/C) and `level` (Node A/B/C/D) tasks, and
 re-labels the pagination UI tasks (Node D) from cumulative "load more" to "página X de Y" +
 next-page (replace) — see `plan.md`'s "Total-page count design" and updated App contract sections.
+R1 amendment 2026-08-05 (this same day, applied as a small amendment on top of the R5/R6 amendment —
+see `spec.md` line 3 amendment line, `plan.md` Frozen Contracts, and the implementation commits on
+`stg-api#30`/`stg-app#28`/`arz-org#140`): Node A4 / A5 / A5b / A7 and Node B3 describe the previous
+`matchesPlayed >= 3` eligibility floor — the amendment removes it (every team is now eligible) and
+the related `partialFilterExpression` on `idx_team_ranking`; the implemented code reflects the new
+state and the historic references in this file are kept only for context of the time-ordered
+changes, not as authoritative task descriptions.
 
 Central child: `Arzov/arz-org#20` (initiative `Arzov/arz-org#47`)
 
@@ -15,6 +22,11 @@ implementation evidence, not Issue lifecycle state. The CTO alone reconciles thi
 after verifying leaf evidence.
 
 ## Node A — API Ranking Query (repository port, Mongo implementation, one index, eligible-count)
+
+> R1 amendment 2026-08-05 supersedes the `matchesPlayed >= 3` eligibility floor and the matching
+> `partialFilterExpression` on `idx_team_ranking` — see `spec.md`/`plan.md` and the implementation
+> commits on `stg-api#30`/`stg-app#28`/`arz-org#140`. Implemented code reflects the post-amendment
+> state; the inline task descriptions below remain as historic context.
 
 - [ ] A1 CREATE `projects/streeling/stg-api/src/main/kotlin/com/arzov/streeling/core/team/TeamRankingEntry.kt` — domain record: `rank: Int`, `teamId: Id`, `name`, `nickname`, `acronym`, `logoUrl: String?`, `level: Int`, `matchesPlayed: Int`, `matchesWon: Int`, `matchesDrawn: Int`, `matchesLost: Int`, `rankingPoints: Int`, `createdAt: Instant` — **flat fields, no nested `TeamMatchRecord`/`TeamProgression`** (CTO fan-in correction, 2026-08-05, STG-20: this line originally read `matchRecord: TeamMatchRecord` nested, which contradicted this same file's own B1/C1 flat DTO/model spec and `plan.md`'s Frozen Contracts §"Endpoint" — `matchesPlayed`/`matchesWon`/`matchesDrawn`/`matchesLost`/`rankingPoints` mirror `team.matchRecord`'s fields flat, matching the frozen API response's flat field list 1:1 and keeping the app-side model flat with no unwrapping step). `level` is a bare `Int` sourced from `team.progression.level` — no `progression`/`TeamProgression` field on this record (R6 second amendment adds `level` back informationally; `xp`/`nextLevelXp` stay out of the ranking surface, and keeping `level` bare rather than nesting `TeamProgression` structurally forecloses them ever reaching the response — see `plan.md`'s Frozen Contracts).
 - [ ] A2 CREATE `projects/streeling/stg-api/src/main/kotlin/com/arzov/streeling/core/team/TeamRankingCursor.kt` — opaque cursor codec: encode/decode `{ rank, rankingPoints, matchesPlayed, createdAtEpochMs, id }` as base64 JSON. No `type` field, no `level`/`totalPages` in the cursor payload (level is informational-only, doesn't affect seek ordering; totalPages is a separate per-request count, not carried token-to-token). Decode failure (bad base64, bad JSON, missing field) surfaces as a typed rejection (`MalformedTeamRankingCursorException` or equivalent), never a silent default. No cross-type rejection case exists (only one ranking).
@@ -26,6 +38,11 @@ after verifying leaf evidence.
 - [ ] A7 CREATE `projects/streeling/stg-api/src/test/kotlin/com/arzov/streeling/infra/team/mongo/TeamRepositoryMongoRankingsTest.kt` — eligibility boundary (2 vs 3 `matchesPlayed`), the single sort tuple's full tie-break chain including a degenerate multi-team tie fixture (identical `rankingPoints`/`matchesPlayed`/`createdAt`, differing only by `_id`), multi-page walk asserting contiguous 1-based `rank` with no gap/duplicate, `level` value correctness against a fixture team's `progression.level`, index-presence verification after `ensureIndexes()`, and `countEligibleRankingTeams()` correctness against a mixed eligible/ineligible fixture (must match the count of teams the eligibility filter admits, independently computed in the test).
 
 ## Node B — API Route and DTOs (depends on A)
+
+> R1 amendment 2026-08-05 supersedes the "zero-eligible teams" boundary case in B3 — the
+> equivalent semantic in the post-amendment world is "empty teams collection," exercised by the
+> updated `TeamRankingsRoutesTest` fixture. Implemented code reflects the post-amendment state;
+> the inline task description below remains as historic context.
 
 - [ ] B1 MODIFY `projects/streeling/stg-api/src/main/kotlin/com/arzov/streeling/ui/team/web/TeamDtos.kt` — add `TeamRankingEntryResponse` (`rank`, `id`, `name`, `nickname`, `acronym`, `logoUrl`, `matchesPlayed`, `matchesWon`, `matchesDrawn`, `matchesLost`, `rankingPoints`, `level` — flat, no `matchRecord`/`progression` nesting, no `xp`/`nextLevelXp`) and `TeamRankingsResponse` (`entries`, `nextCursor: String?`, `totalPages: Int`).
 - [ ] B2 MODIFY `projects/streeling/stg-api/src/main/kotlin/com/arzov/streeling/ui/team/web/TeamRoutes.kt` — add `get("/rankings")` inside the existing `authenticate("jwt") { route("/team") { ... } }` block, extracted as its own testable function (`teamRankingsRoute`, mirroring `MatchRoutes.kt`'s `matchFeedbackRoutes` split, same idiom the first pass used): parse/validate `size` (400 if non-numeric, `<= 0`, or `> 50`; default 20), `cursor` (400 if present and undecodable/malformed); call `teamRepository.findRankings(...)` AND `teamRepository.countEligibleRankingTeams()`; compute `totalPages = if (eligibleCount == 0L) 0 else ceil(eligibleCount / size.toDouble()).toInt()` per `plan.md`'s "Total-page count design"; map to `TeamRankingsResponse` including `totalPages` on every response (not only when `cursor == null`). **No `type` parameter.**

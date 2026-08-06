@@ -39,7 +39,9 @@ GET /team/rankings?size={1..50, default 20}&cursor={opaque, optional}
 Auth: required (existing "jwt" authenticate block)
 
 Sort (R2): rankingPoints DESC, matchesPlayed DESC, createdAt ASC, _id ASC
-Eligibility (R1): matchesPlayed >= 3
+Eligibility (R1, amended 2026-08-05): none — every team is eligible; `rankingPoints = 0`
+  and `matchesPlayed = 0` for teams that have not played yet, deterministically
+  tie-broken per R2
 
 200 → TeamRankingsResponse { entries: [TeamRankingEntryResponse], nextCursor: String?, totalPages: Int }
   TeamRankingEntryResponse {
@@ -88,7 +90,9 @@ Opaque, server-defined, base64-encoded JSON, never a raw page number:
 - The seek filter re-derives the standard 4-field inequality chain from the cursor's stored tuple:
   `rankingPoints < RP OR (rankingPoints = RP AND matchesPlayed < MP) OR (rankingPoints = RP AND
   matchesPlayed = MP AND createdAt > C) OR (rankingPoints = RP AND matchesPlayed = MP AND createdAt = C
-  AND _id > I)`, combined via `$and` with the `matchesPlayed >= 3` eligibility filter.
+  AND _id > I)`, combined via `$and` with `teamRankingEligibilityFilter()` (after the R1 amendment of
+  2026-08-05 this is a no-op match-all BsonDocument — preserved structurally so `findRankings`'s query
+  shape and `countEligibleRankingTeams`'s count continue to flow through exactly one filter definition).
 - The seek/list query itself still never runs `countDocuments()`/a full scan — that statement is
   unchanged. The *separate* lightweight count added by R5's second amendment (next subsection) is a
   different, independent query, not folded into the seek filter or the cursor payload.
@@ -112,14 +116,17 @@ endpoint.** Two options were weighed:
 
 **Why the recompute-per-request cost is acceptable:** the count query is
 `collection.countDocuments(teamRankingEligibilityFilter())` — the *exact same* filter shape
-(`matchesPlayed >= 3`) as the list query, which is exactly what `idx_team_ranking`'s
-`partialFilterExpression: { matchesPlayed: { $gte: 3 } }` already covers. Because the filter matches
-the partial index's expression verbatim, Mongo can satisfy the count from the index alone
-(no full collection scan, no document fetch) — the same reasoning the index already carries for the
-list query, just applied to a `count` instead of a `find`. `teamRankingEligibilityFilter()` is a single
-`internal` function (already planned in Current-State Findings' first-pass-artifact list); the count
-call and the list-query call both invoke it, so there is exactly one definition of "eligible" to keep
-in sync, not two.
+as the list query. Originally this matched `idx_team_ranking`'s
+`partialFilterExpression: { matchesPlayed: { $gte: 3 } }` verbatim so Mongo could satisfy
+the count from the partial index alone. After the R1 amendment of 2026-08-05 the
+eligibility filter is a no-op match-all (every team is in scope) and the index loses its
+`partialFilterExpression` (becomes a full compound index over the entire collection);
+the count still flows through `idx_team_ranking` because MongoDB satisfies
+`countDocuments({})` against the leading compound-key shape without a collection scan —
+exactly the same "single index serves both queries" reasoning, applied to a full index
+instead of a partial one. `teamRankingEligibilityFilter()` remains a single `internal`
+function (the count call and the list-query call both invoke it) so there is exactly one
+definition-point to keep in sync, not two.
 
 **Math:** `totalPages = if (eligibleCount == 0L) 0 else ceil(eligibleCount / size.toDouble()).toInt()`
 — integer ceiling division, computed in the route/service layer (`B`, where `size` is already parsed
@@ -138,18 +145,24 @@ below for where that counter lives.
 
 ```text
 idx_team_ranking: { rankingPoints: -1, matchesPlayed: -1, createdAt: 1, _id: 1 }
-  partialFilterExpression: { matchesPlayed: { $gte: 3 } }
 ```
 
-One partial index, not two — the amended spec has one sort tuple. Same partial-index rationale as
-the first pass (ineligible teams, the majority at any point in time, are never indexed). Added via
-`TeamRepositoryMongo.ensureIndexes()` — one more `collection.createIndex(...)` call, same idiom as the
-existing `geo2dsphere` line. No index-diffing machinery (brand-new index, nothing to migrate away
-from — the first pass's two indexes never reached a deployed environment, so there is no live index
-to drop/rename). This one index now serves **two** query shapes (unchanged since the first version of
-this plan for the list query; new for the count): the paginated `find` (full sort/seek chain) and the
-`totalPages` `countDocuments()` (filter-only, no sort) — both filter on exactly `matchesPlayed >= 3`,
-matching `partialFilterExpression` verbatim, so no second index is needed for the count.
+One full compound index, not two — the amended spec has one sort tuple. Originally this was a
+partial index with `partialFilterExpression: { matchesPlayed: { $gte: 3 } }`, mirroring the
+eligibility filter for index-coverage parity (the first pass's rationale: ineligible teams, the
+majority at any point in time, are never indexed). The R1 amendment of 2026-08-05 removes the
+eligibility threshold and the partial expression together — with no minimum-matches floor, every
+team is in scope, so the partial filter would have to match the whole collection anyway, and the
+cleanest expression is a full compound index over the entire `teams` collection. Added via
+`TeamRepositoryMongo.ensureIndexes()` — one more `collection.createIndex(...)` call, same idiom as
+the existing `geo2dsphere` line. No index-diffing machinery in this commit (brand-new index, nothing
+to migrate away from — the previous version's partial-filter index never reached a deployed
+environment, so there is no live index to drop or rename as part of this work; runtime index drift
+on a long-lived dev DB is an accepted, separately-tracked consideration). This one index serves
+**two** query shapes (unchanged since the first version of this plan for the list query; for the
+count): the paginated `find` (full sort/seek chain) and the `totalPages` `countDocuments()`
+(filter-only, no sort) — both flow through `teamRankingEligibilityFilter()` (now a no-op match-all)
+and are answered by `idx_team_ranking` without a second index or a full collection scan.
 
 ### App contract (additive) — R7
 
@@ -268,25 +281,32 @@ once `A`'s port signature and `B`'s DTO shape are frozen. `E` is CTO-owned fan-i
 
 ### API
 
-- Domain/query tests: eligibility boundary (exactly 2 vs exactly 3 `matchesPlayed`), the single sort
+- Domain/query tests: no eligibility boundary — every team is admitted regardless of `matchesPlayed`
+  (an explicit 0-vs-1 `matchesPlayed` contrast, both admitted, demonstrates that zero-play teams
+  appear in the ranking with `rankingPoints = 0` and `matchesPlayed = 0`), the single sort
   tuple's full tie-break chain (identical rankingPoints+matchesPlayed → createdAt, then identical
   createdAt → `_id`), cursor round-trip (encode → decode → re-derive identical seek filter),
   malformed-cursor rejection (bad base64, bad JSON, missing field — no cross-type case anymore),
   `size` boundary (`0`, `1`, `50`, `51`, non-numeric); `level` value in `TeamRankingEntry` matches
   `team.progression.level` for a fixture team.
-- Eligible-count/`totalPages` tests: `countEligibleRankingTeams()` returns the same count as a
-  manual eligibility-filtered fixture count; ceiling-division math at exact-multiple boundaries (e.g.
-  20 eligible teams at size 20 → `totalPages = 1`, not 2; 21 eligible teams at size 20 → `totalPages =
-  2`) and the zero-eligible-teams case (`totalPages = 0`).
-- Index test: confirm `idx_team_ranking` exists after `ensureIndexes()`; eligible/ineligible mixed
-  fixture returns only eligible teams from both the list query and the count query.
+- Eligible-count/`totalPages` tests: `countEligibleRankingTeams()` returns the total team count
+  in the collection (post-R1-amendment — no eligibility partition, the method name is preserved for
+  interface stability only); ceiling-division math at exact-multiple boundaries (e.g. 20 teams in
+  the collection at size 20 → `totalPages = 1`, not 2; 21 teams at size 20 → `totalPages = 2`) and
+  the empty-collection case (`totalPages = 0`).
+- Index test: confirm `idx_team_ranking` exists after `ensureIndexes()` (named only — no
+  `partialFilterExpression` on `IndexOptions` per the R1 amendment of 2026-08-05); every team
+  in a mixed fixture (zero-play + partial + active) is returned by both the list query and the
+  count query.
 - Route tests: `GET /team/rankings` requires authentication (401), returns only R6-approved fields
   (extend `SensitiveFieldsNotExposedTest` the same way `#43`'s E4 did — **explicitly assert `level` IS
   present and `xp`/`nextLevelXp` are ABSENT**, not just that roster/captain/location/feedback are
   absent, since `xp`/`nextLevelXp` were present in the first pass's response and must not silently
   survive), `rank` is contiguous and 1-based across a multi-page walk, `totalPages` present and
-  correct on every page's response (not only page 1), empty-result shape when zero teams are eligible
-  (`entries: []`, `nextCursor: null`, `totalPages: 0`).
+  correct on every page's response (not only page 1); the empty-result shape (`entries: []`,
+  `nextCursor: null`, `totalPages: 0`) is now exercised against an empty `teams` collection —
+  formerly the post-fixture "no team has matchesPlayed >= 3" case, now equivalent semantics with
+  different fixture meaning (the R1 amendment of 2026-08-05 dropped the eligibility floor).
 - `./gradlew test` (per `stg-api/README.md`); manual changed-code coverage bar ≥95% (no automated
   coverage tool configured, same convention `#43`'s H2 used).
 
@@ -349,13 +369,14 @@ embedding introduces one genuinely new hazard the first pass never had to face.
   object carrying `xp`/`nextLevelXp` anywhere in the ranking pipeline to accidentally re-expose;
   `SensitiveFieldsNotExposedTest`'s extension additionally asserts `level` present and `xp`/
   `nextLevelXp` absent explicitly, called out by name in the Validation Strategy above.
-- **LOW — partial-index query filter must match `partialFilterExpression` exactly
-  (`matchesPlayed: {$gte: 3}`) or Mongo silently falls back to a collection scan** — now for *two*
-  query shapes (the list `find` and the `totalPages` `countDocuments()`), not one. Mitigation: same as
-  the first pass, both the query filter and the index spec are defined identically in Frozen
-  Contracts, and the count query reuses the identical `teamRankingEligibilityFilter()` function the
-  list query already uses rather than a second, independently-written filter; V3 asserts correctness
-  on a mixed eligible/ineligible fixture for both queries.
+- **LOW — partial-index / query-filter match requirement — REMOVED by the R1 amendment of
+  2026-08-05.** With no eligibility threshold, the index is a full compound index over the entire
+  `teams` collection and the query filter is a no-op match-all — there is no `partialFilterExpression`
+  on either side of this invariant to keep in sync. The single-function `teamRankingEligibilityFilter()`
+  definition-point is retained so `findRankings`'s query shape and `countEligibleRankingTeams`'s
+  count continue to flow through exactly one source of truth; `idx_team_ranking` still serves both
+  query shapes (the list `find` and the totalPages `count`). Documented here so the prior risk
+  doesn't reappear if a future rescope re-introduces a partial filter.
 - **LOW — reusing `TeamMatchRecordResponse`'s field values (via the same domain read
   `TeamMatchRecordResponse.fromDomain()` already performs) without reusing its nested DTO type**
   keeps `TeamRankingEntryResponse` a flat, distinct response shape — R6's allowlist can never
