@@ -22,8 +22,7 @@ Deterministic work-start exception, in full:
 
 - The CTO, and only the CTO, may create the kickoff commit, and only when the branch head would otherwise equal its PR base.
 - Its exact subject is `chore(gitflow): initialize <SCOPE-NUMBER> <route> coordination`.
-- It has the verified start SHA as sole parent, the same tree as that parent, and an empty body.
-- It contains no product change.
+- It has the verified start SHA as sole parent, the same tree as that parent, and an empty body; it contains no product change.
 - Every other commit still requires the ordinary explicit commit request.
 
 Boundaries that explicit commit authorization never crosses:
@@ -43,14 +42,10 @@ Boundaries that explicit commit authorization never crosses:
 
 ### Corporate-email check
 
-The Arzov organization ruleset enforces `commit_author_email_pattern` and `committer_email_pattern` as `ends_with @arzov.com` on `main` and `dev` in every repository, so a personal address produces a commit that is rejected later or permanently needs a bypass.
-
+- The Arzov organization ruleset enforces `commit_author_email_pattern` and `committer_email_pattern` as `ends_with @arzov.com` on `main` and `dev` in every repository, so a personal address produces a commit that is rejected later or permanently needs a bypass.
 - Read the effective `git config user.email` and confirm it ends with `@arzov.com`.
-- if the effective address is not corporate → do not commit.
-- if the effective address is not corporate → do not reconfigure Git yourself.
-- if the effective address is not corporate → report the exact configured address, the rule it violates, and that the human must set a corporate address (for example `git config user.email <name>@arzov.com`), then wait.
-- Committing silently with a personal address is forbidden.
-- Changing the human's Git identity unasked is forbidden.
+- if the effective address is not corporate → do not commit, do not reconfigure Git yourself, and report the exact configured address, the rule it violates, and that the human must set a corporate address (for example `git config user.email <name>@arzov.com`), then wait.
+- Committing silently with a personal address is forbidden; changing the human's Git identity unasked is forbidden.
 
 ### Stop conditions
 
@@ -85,5 +80,4 @@ Validation:
 | Validation line | `Not run — <truthful reason>` when validation did not run; never imply success |
 
 - Never invent validation, coverage, references, decisions, impact, co-authors, issue numbers, spec paths, or outcomes.
-- After an authorized successful commit, report the observed commit hash and the exact included paths.
-- After an authorized successful commit, perform no follow-on publication action.
+- After an authorized successful commit, report the observed commit hash and the exact included paths, and perform no follow-on publication action.
