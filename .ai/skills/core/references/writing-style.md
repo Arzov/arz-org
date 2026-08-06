@@ -2,6 +2,8 @@
 
 Format contract for every normative file under `.ai/` and every agent response. Structure default, prose the justified exception. Maximum rule per character.
 
+Every user-facing agent reply is one short paragraph (≤2–3 lines) followed by a table or bullet list. Long prose blocks are forbidden in user-facing replies; rationale prose is ≤3 lines and only when the why changes the decision.
+
 ## Rules
 
 | ID | Rule | Detail |
@@ -40,6 +42,7 @@ Format contract for every normative file under `.ai/` and every agent response. 
 | Blocker | ≤3 lines · table of what is missing and who unblocks it |
 | Work-package envelope | 10-row table, field · value (`.ai/skills/core/references/delegation-contract.md`); `V0`/`V1` → 5-row variant; never `;`-concatenated |
 | Fan-in evidence | Table: exact path · change type · validation level |
+| User-facing agent reply | ≤2–3 line intro paragraph · then a table or bullets · no long prose blocks |
 
 ## Verbatim Veracity Strings
 
