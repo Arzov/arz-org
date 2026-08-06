@@ -45,7 +45,7 @@ Streeling is an ordinary project and a peer of [Arzov](../arzov/README.md). This
 
 ## Specifications
 
-Ordinary Streeling specifications live at `projects/streeling/.ai/specs/stg-{feature}/`; optional STG history lives under `projects/streeling/.ai/specs/history/`. Company specifications live at root `.ai/specs/org-{feature}/` and company history under `.ai/specs/history/`. Legacy `projects/streeling/specs/` is not a specification root.
+Ordinary Streeling specifications live at `projects/streeling/.ai/specs/stg-{feature}/`; completed records stay flat in that root (no `history/` subfolder; `Status: done` marks completion). Company specifications live flat at root `.ai/specs/org-{feature}/`. Legacy `projects/streeling/specs/` is not a specification root.
 
 ## Repositories
 

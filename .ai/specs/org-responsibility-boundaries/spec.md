@@ -1,5 +1,7 @@
 # Spec — Company and Project Responsibility Boundaries
 
+> **Partial supersession 2026-08-06.** The history-preservation and `arz-`-slug decisions in this spec (R, AC5, AC13, AC18 and tasks T19–T27) are superseded by user-approved option A: the `history/` subfolder is removed and the three completed company specs (`arz-agentic-ops`, `arz-global-work-project`, `arz-work-management`) were renamed to `org-*` and moved flat under `.ai/specs/`. The rest of this spec remains in force.
+
 > **Canonical company specification.** Relocated from the temporary bootstrap project spec root on 2026-07-19. Under the approved `SPEC-ROOTS-4` amendment, the old artifact stub is removed and only `projects/arzov/specs/README.md` may point here.
 
 Slug: `org-responsibility-boundaries` · Status: in-progress · Date: 2026-07-19 · Canonical location: root company scope

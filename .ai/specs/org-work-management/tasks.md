@@ -1,4 +1,4 @@
-> **Canonical historical record — relocated 2026-07-19.** Canonical history location: `.opencode/specs/history/arz-work-management/tasks.md`. Prior path: `projects/arzov/specs/arz-work-management/tasks.md`. Historical identifiers and body below are preserved unchanged.
+> **Completed record — relocated and renamed 2026-08-06.** Canonical location: `.ai/specs/org-work-management/tasks.md`. Prior locations: `.ai/specs/history/arz-work-management/tasks.md` (2026-07-19) and `projects/arzov/specs/arz-work-management/tasks.md` (original). The `history/` subfolder and the `arz-` slug were superseded 2026-08-06 by user-approved option A: completed records live flat under `.ai/specs/org-{feature}/`; the `arz-`→`org-` rename corrects the scope (company work never defaults to ARZ). Body below preserved unchanged except for this banner.
 
 # Tasks — Work Management and Human Closure
 

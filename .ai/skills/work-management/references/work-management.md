@@ -32,8 +32,7 @@ Arzov's single request-to-closure workflow, code and non-code.
 ```text
 .ai/specs/org-{feature}/                              # company work
 projects/{project}/.ai/specs/{scope-code}-{feature}/  # ordinary project work
-.ai/specs/history/                                    # company history
-projects/{project}/.ai/specs/history/                 # optional project history
+.ai/specs/{scope-code}-{feature}/spec.md              # company + completed records, flat (no history/)
 ```
 
 - Use only the applicable root above; legacy `projects/{project}/specs/` must not exist.
