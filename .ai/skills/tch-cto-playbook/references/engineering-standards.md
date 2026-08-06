@@ -1,6 +1,6 @@
 # Arzov Engineering Standards
 
-Technical standards enforced by the CTO. All engineering work must comply with these non-negotiable rules.
+Technical standards enforced by the CTO; all engineering work must comply with these non-negotiable rules.
 
 ## Engineering Non-Negotiables
 - **Repository-role GitFlow only:** `Arzov/arz-org` has permanent `main` only and central `{scope-code}/{central-issue-number}-{shortname}` branches; child/project repositories retain permanent `main`/`dev` and `feat/`, `fix/`, `chore/`, `rel/`, `hfx/`, and generated `backport/` branches. The applicable route follows the central Issue grammar below.
@@ -9,27 +9,16 @@ Technical standards enforced by the CTO. All engineering work must comply with t
 - **Infrastructure:** CI/infrastructure manages DEV and PRD only, using Terraform on GCP; manual cloud changes are forbidden. LOC is exclusively local execution and must never be provisioned, deployed, or managed by CI/infrastructure.
 - **Hardcoding:** Never hardcode tweakable values — env vars + co-located config (no `_config/` folders; see `hexagon-architecture.md` → *Configuration & Plugins*)
 - **Quality:** test-first human-in-the-loop TDD for executable behavior, English-only code/comments, human/CI evidence for warning-free lint/compile, no accepted new duplication, and no dead code.
-- **Corporate commit identity:** before committing, confirm the effective `git config user.email` ends with `@arzov.com`, per `.ai/skills/commit/SKILL.md` → *Atomicity and Preflight*. On mismatch, report the configured address and the rule to the human instead of committing or reconfiguring Git.
+- **Corporate commit identity:** before committing, confirm the effective `git config user.email` ends with `@arzov.com`, per `.ai/skills/commit/SKILL.md` → *Preflight*. On mismatch, report the configured address and the rule to the human instead of committing or reconfiguring Git.
 - **JSON configuration well-formedness:** before committing any change that touches `opencode.json`, `.github/issue-taxonomy.json`, `.claude/settings.json`, or another JSON configuration file, the CTO reads the complete changed file and confirms in the pre-commit review that it is well-formed JSON — balanced braces and brackets, every key and string double-quoted, no trailing comma, no comment, and no duplicate key in the same object. A malformed config breaks every agent session silently, and no workflow checks it. State this confirmation in the review; if the file is too large or the change too intricate to confirm by reading, ask the human to run `python3 -m json.tool <path>` and supply the output instead of assuming.
 
 ## Canonical Branch and Issue Grammar
 
-The active and only policy source is `.ai/skills/tch-cto-playbook/references/gitflow-guide.md`. Any machine-readable contract or GitHub Action proposed in the future must derive from that reviewed reference and pass its own tests before it may own a step.
-
-- Visible work ID: uppercase `{SCOPE_CODE}-{central-issue-number}`. Registered scopes are company `ORG` and ordinary projects `ARZ` and `STG`. `ORG` also remains a department code, so the surrounding Scope or Department field/context is mandatory.
-- Central repository (`Arzov/arz-org`): permanent `main` only; `{scope-code}/{central-issue-number}-{shortname}` starts from and targets `main`. `dev` and child GitFlow prefixes are invalid there.
-- Child/project repository work: `feat|fix|chore/{scope-code}-{central-issue-number}-{shortname}` → `dev`.
-- Child/project release: `rel/{scope-code}-{central-issue-number}-v{major}.{minor}.{patch}-{shortname}` starts from `dev` → `main`.
-- Child/project hotfix: `hfx/{scope-code}-{central-issue-number}-v{major}.{minor}.{patch}-{shortname}` starts from `main` → `main`.
-- Child/project reconciliation: `backport/{scope-code}-{central-issue-number}-v{major}.{minor}.{patch}-{shortname}-{source-sha7}` → `dev`.
-- A child/project executable change requires its paired central branch for the same child; central-only versioned work uses only its central branch, and Issue-only work uses `no branch`. Paired branches never authorize a submodule-pointer change.
-- PRs reference the central `Arzov/arz-org` child Issue. A closing keyword is valid only on a PR labeled `work:final`.
-- Start operations create a child/project branch only. Reconciliation opens at most one child/project PR and never merges it. Cleanup protects `main` and `dev` in child/project repositories and accepts only contract-approved ephemeral branches.
-- Arzov has exactly three environments: LOC, DEV, and PRD. LOC has no CI/deployment tag intent. Exact managed-environment intent is `v{major}.{minor}.{patch}-dev.{N}` → DEV and `v{major}.{minor}.{patch}-rc.{N}`/`v{major}.{minor}.{patch}` → PRD.
+The active and only policy source is `.ai/skills/tch-cto-playbook/references/gitflow-guide.md` (branch and Issue grammar, repository roles, environments, and tag mapping). Any machine-readable contract or GitHub Action proposed in the future must derive from that reviewed reference and pass its own tests before it may own a step.
 
 ## Human-in-the-Loop Validation Ladder
 
-Agents perform static `Read`/`Grep`/`Glob` and available non-executable diff review only. They never execute project coverage, linters/typechecks, applications or servers, Docker service startup, simulators/devices, or Terraform `validate`, `plan`, or `apply`. The sole exception is the CTO running a build, compile, or test command directly through the interactive Bash prompt, with the human approving that exact invocation in real time (`core/references/standards.md` → *Agent Executable-Validation Boundary*); this never extends to `tch-developer` or any other agent, and it satisfies only that specific build/compile or test evidence. Each executable repository README owns the exact human commands for everything else. `V2` and `V3` select command recipes and required human/CI evidence; they do not grant agents execution authority beyond that single exception.
+Agent execution authority, the Red-Green-Refactor procedure, and the executable-validation boundary are canonical in `.ai/skills/tch-quality/references/quality-gates.md` and `core/references/standards.md` → *Agent Executable-Validation Boundary*.
 
 | Level | Use when | Required evidence |
 |---|---|---|
@@ -90,8 +79,6 @@ See `examples/compose-state.kt`.
 Lean Tier 1. Promote to Tier 2 only when a concrete trigger appears — premature ViewModels are noise.
 
 ## Operator and Control-Plane Tools
-
-Project validation and run tools are human-operated. The CTO has two narrow agent exceptions: canonical direct `git`/`gh` control-plane authority (including read-only receipts), and running a build, compile, or test command (e.g., Gradle, Maven, `npm`/`yarn`/`pnpm` build/test scripts) directly, gated on the human's real-time approval of that exact invocation via the Bash permission prompt. No agent executes `gcloud`, `terraform`, `docker`, or coverage/lint commands; executable repository READMEs provide their exact human commands for everything else.
 
 | Tool | Purpose | Verification source |
 |---|---|---|

@@ -13,34 +13,30 @@ description: "Conventions for GitHub CLI work on Arzov repositories, Issues, lab
 
 - The complete Git-side base/ref/kickoff procedure and the role-specific PR bodies are canonical in `.ai/skills/tch-cto-playbook/references/gitflow-guide.md` → *CTO Control-Plane Runbook*.
 - The lifecycle, planning gate, and human terminal gates are canonical in `.ai/skills/work-management/references/work-management.md`.
+- Format contract (conciseness): `.ai/skills/core/references/writing-style.md` — not restated here.
 
 ## Authority model
 
-The external tool is the authority on permissions, not the agent. `gh` authenticates as the current user, and GitHub enforces server-side exactly what that user may do — repository access, branch protections, organization role, and every other right. This skill does **not** re-derive those permissions with command allowlists.
+- Approval lives in the plan, not in the command: a human approves plan, work start, or closure *once* up front; then execute every `gh` operation it implies — reads and mutations alike — without a per-command confirmation ceremony.
+- `gh` authenticates the current user; GitHub enforces server-side exactly what that user may do (repository access, branch protections, organization role, every other right).
+- The agent layer keeps no per-command allowlist; it only adds what GitHub does not — secret hygiene, batching, and receipts.
 
-The agent layer only adds what GitHub does not:
-
-**1. Secret hygiene.**
+**Secret hygiene.**
 
 - Never print, request, retrieve, store, or pass a token.
-- Report only whether authentication succeeded.
-- `gh auth status --hostname github.com` is the check.
+- Report only whether authentication succeeded; `gh auth status --hostname github.com` is the check.
 - Never run `gh auth login`, `gh auth logout`, or `gh auth refresh`.
 - if a missing scope such as `project` blocks the operation → tell the human to run `gh auth refresh -s project` themselves.
 
-**2. Approval lives in the plan, not in the command.**
+**Batch repetitive mutations.**
 
-- The human approves the plan, the decision to work on an Issue, or the closure decision *once*, up front.
-- From then on, execute every `gh` operation that plan implies — reads and mutations alike — freely and without a per-command confirmation ceremony.
-- Do not re-ask before each command; that makes the workflow slow and tedious.
-- After a mutation, verify with a read-only receipt instead of trusting the exit code.
-- Report what was done.
+- if the same mutation repeats across multiple targets (move several Issues to one `state:*`, label a list of Issues) → one shell invocation (`for`/`xargs` or a multi-target `gh` command), report the batch result once.
+- Never issue N single-target `gh` calls for one logical batch operation.
+
+**Mutation receipts.**
+
+- After a mutation, verify with a read-only receipt instead of trusting the exit code, and report what was done.
 - Only an operation the approved plan does *not* imply needs its own confirmation.
-
-**3. Batch repetitive mutations.**
-
-- if the same mutation repeats across multiple targets — moving several Issues to the same `state:*`, adding a label to a list of Issues — → run it as one shell invocation (a `for`/`xargs` loop, or a `gh` command that accepts multiple targets) and report the batch result once.
-- Never issue N separate single-target `gh` calls for what is one logical batch operation.
 
 | Role | GitHub authority |
 |---|---|
@@ -55,19 +51,11 @@ The agent layer only adds what GitHub does not:
 
 ## Destructive operations
 
-GitHub will allow a destructive command if the user has the right — so for irreversible or wide-blast operations, confirm intent explicitly first:
-
-- deleting, renaming, or transferring a repository;
-- `--force`;
-- an `--admin` bypass outside completed-code closure;
-- bulk edits;
-- closing many Issues; and
-- editing rulesets or secrets.
-
-- This is judgment, not a hard denial: the point is to avoid a fat-fingered irreversible action, not to relitigate GitHub's permission model.
+- Confirm intent explicitly first for irreversible or wide-blast operations — GitHub will allow them if the user has the right: delete/rename/transfer a repository · `--force` · `--admin` bypass outside completed-code closure · bulk edits · closing many Issues · editing rulesets or secrets.
+- This is judgment, not a hard denial — avoid a fat-fingered irreversible action, not relitigate GitHub's permission model.
 - Deleting an already-merged temporary branch is routine cleanup, not a destructive operation.
 
-Completed-code closure has one narrow exception:
+**Completed-code closure exception.**
 
 - The recorded human's explicit request to close the completed code is itself the exact per-operation authorization for every corresponding `gh pr merge --admin` attempt in that closure sequence.
 - Do not require a second confirmation, PR/Issue comment, or approving review merely to prove that authorization.
@@ -78,7 +66,7 @@ Completed-code closure has one narrow exception:
 
 ## Branches and PRs — deterministic control plane
 
-Work start is one approved operation. The CTO:
+- Work start is one approved operation. The CTO:
 
 1. verifies auth, repository/remote, clean worktree, and exact equality of local/remote/GitHub source and target SHAs;
 2. checks all local/remote refs and all PR states;
@@ -90,7 +78,7 @@ Work start is one approved operation. The CTO:
 8. records linkage; and
 9. reads back every mutation.
 
-Any mismatch fails closed.
+- Any mismatch fails closed.
 
 ```sh
 gh pr list --repo "$REPO" --state all --head "$BRANCH" \
@@ -110,7 +98,7 @@ gh pr ready "$PR" --repo "$REPO"
 
 ### Completed-code closure
 
-Before closure, verify fan-in, explicit human closure, PR identity/head/base/body/labels, readiness, checks, available human-review evidence, and the dependency graph. Then merge participating child PRs in dependency order.
+- Before closure, verify fan-in, explicit human closure, PR identity/head/base/body/labels, readiness, checks, available human-review evidence, and the dependency graph; then merge participating child PRs in dependency order.
 
 Release/hotfix reconciliation:
 
@@ -121,8 +109,7 @@ Release/hotfix reconciliation:
 
 - No workflow or script creates, owns, readies, or merges reconciliation.
 
-`--admin` is the **default** path for merging into a protected branch, not an escalation. GitHub is the permission authority: if the authenticated user holds the permission the merge proceeds, and if not GitHub rejects it and nothing is bypassed.
-
+- `--admin` is the **default** path for merging into a protected branch, not an escalation; GitHub is the permission authority — if the authenticated user holds the permission the merge proceeds, if not GitHub rejects it and nothing is bypassed.
 - Do not stage a deliberate ordinary-merge failure to "earn" it.
 - Do not ask for extra confirmation.
 
@@ -166,21 +153,17 @@ After all child/reconciliation receipts:
 - An absent ref is an idempotent no-op.
 - Cleanup is part of the same closure decision and needs no per-branch prompt.
 
-**Authorization is per closure decision, not per artifact.** The human's one explicit closure decision — however it reaches the CTO, including relayed through the CEO/orchestrating main thread exactly as `delegation-contract.md`'s Mechanical Dispatch section describes for leader/leaf topology (a carrier relaying another leader's or the human's authorization has not bypassed anyone) — is itself complete, standing authorization for every dependency-ordered `--admin` attempt in that closure.
-
-- Do not require, wait for, or ask the human to post a fresh first-party GitHub comment, review, or approval as additional proof before using `--admin`; that is a heavier bar than this skill sets, and re-litigates a decision the human already made.
-- A prior closure's own extra caution — for example, asking for and verifying a GitHub artifact because of that closure's specific circumstances — is not a standing precedent that every future closure must repeat.
+- Authorization is per closure decision, not per artifact: the human's one explicit closure decision is complete, standing authorization for every dependency-ordered `--admin` attempt in that closure.
+- It reaches the CTO however it arrives, including relayed through the CEO/orchestrating main thread (`delegation-contract.md` → *Delegation Topology and Runtime Dispatch*): a carrier relaying another leader's or the human's authorization has not bypassed anyone.
+- Do not require, wait for, or ask the human to post a fresh first-party GitHub comment, review, or approval as additional proof before using `--admin`; that re-litigates a decision the human already made.
+- A prior closure's own extra caution is not a standing precedent that every future closure must repeat.
 - Each closure's authorization is the human's decision for that closure, not a procedural artifact to reprove.
-
-`--admin` is categorically distinct from `gh pr review --approve`, or any command that posts content under the human's own GitHub identity.
+- `--admin` is categorically distinct from `gh pr review --approve` or any command posting content under the human's own GitHub identity — posting as the human is different in kind, not degree; no closure decision, however explicit, ever authorizes it.
 
 | Operation | Verdict | Why |
 |---|---|---|
 | `gh pr merge --admin` | Permitted under an approved closure decision | It bypasses a protection rule under authority the agent already holds via `gh`'s own authentication as the current user |
 | `gh pr review --approve` | Refused unconditionally | It fabricates or misattributes a personal action to the human — an impersonation/misattribution concern, not an authorization-strength one |
-
-- Posting as the human is different in kind, not degree.
-- No closure decision, however explicit, ever authorizes posting as the human.
 
 ### Cancellation
 
@@ -258,7 +241,7 @@ gh repo view Arzov/<scope-code>-<layer> --json nameWithOwner,url,visibility,isPr
 
 ### Organization default branch
 
-The intended Arzov organization setting is `default_repository_branch=main`.
+- Intended Arzov organization setting: `default_repository_branch=main`.
 
 | `default_repository_branch` | Behavior |
 |---|---|
@@ -268,14 +251,9 @@ The intended Arzov organization setting is `default_repository_branch=main`.
 | Is not | A branch creator in an empty repository |
 | Is not | A replacement for repository-level verification |
 
-**`default_repository_branch` is read-only through the supported public GitHub API.** `GET /orgs/{org}` exposes the field, but `PATCH /orgs/{org}` does not accept it — verified directly, not assumed from documentation: the call returns HTTP 200 while the value silently stays unchanged.
-
-- This is not a permission/scope gap; it was confirmed with an authenticated `admin:org`-scoped organization owner.
-- No GraphQL mutation exists for it either.
-- No `gh api` call, script, or agent action can set this value.
-- It does not belong in an "authorized external mutation" scope alongside ruleset changes.
-- The organization owner must change it once through the GitHub web UI: organization Settings → Repository defaults → default branch name for new repositories.
-- The agent's role is limited to the before/after read-only receipt:
+- Read-only via the supported public GitHub API: `GET /orgs/{org}` exposes the field, but `PATCH /orgs/{org}` does not accept it — verified directly, not assumed (the call returns HTTP 200 while the value silently stays unchanged); not a permission/scope gap (confirmed with an authenticated `admin:org`-scoped organization owner).
+- No GraphQL mutation, `gh api` call, script, or agent action can set it; it does not belong in an "authorized external mutation" scope alongside ruleset changes.
+- The organization owner must change it once through the GitHub web UI (Settings → Repository defaults → default branch name for new repositories); the agent's role is limited to the before/after read-only receipt:
 
 ```sh
 gh api orgs/Arzov --jq '{login,default_repository_branch}'   # before, and again after the human confirms the UI change

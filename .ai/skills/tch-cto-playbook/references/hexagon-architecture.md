@@ -1,6 +1,6 @@
 # Hexagonal Architecture — Arzov
 
-Every project, backend and frontend, follows hexagonal/DDD architecture. The core domain stays isolated from external dependencies.
+Every project (backend and frontend) follows hexagonal/DDD architecture; the core domain stays isolated from external dependencies.
 
 ## Layers
 
@@ -11,9 +11,8 @@ Every project, backend and frontend, follows hexagonal/DDD architecture. The cor
 | `infra/` | Mongo / Web / WS adapters | Web / WS clients | ENTITY | ENTITY |
 | `ui/` | Routes / Controllers | Screens / Components | ENTITY | VIEW |
 
-- **Backend rule:** all 4 layers are organized by ENTITY, including `ui/` routes.
-- **Frontend rule:** `core/`, `app/`, and `infra/` mirror the backend's entity grouping.
-- **Frontend rule:** only `ui/` is organized by VIEW, because screens compose multiple entities.
+- Backend: all 4 layers are organized by ENTITY, including `ui/` routes.
+- Frontend: `core/`, `app/`, and `infra/` are organized by ENTITY; `ui/` is organized by VIEW, because screens compose multiple entities.
 
 ## Domain Entities
 
@@ -75,7 +74,7 @@ src/.../com/arzov/{project}/
 
 ## Frontend Structure (generic template)
 
-`core/`, `app/`, and `infra/` mirror the backend entities. `ui/` is organized by VIEW, and view names are project-defined.
+`core/`, `app/`, and `infra/` mirror BE entities; `ui/` is organized by VIEW (view names project-defined).
 
 ```
 src/.../com/arzov/{project}/
@@ -120,9 +119,7 @@ FE: infra/{entity}/ws/{Entity}{Channel}WsClient.kt → connects WS /{entity}/{ch
 
 ## Configuration & Plugins
 
-- Co-locate framework configuration with the infrastructure it tweaks.
-- Never create a `_config/` or `_serializers/` top-level folder.
-- Keep tweakable values in env vars and `.env`, never hardcoded.
+- Never create a `_config/` or `_serializers/` top-level folder; co-locate framework configuration with the infrastructure it tweaks and keep tweakable values in env vars and `.env`, never hardcoded.
 
 | Concern | Location |
 |---|---|

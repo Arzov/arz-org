@@ -16,7 +16,7 @@ Arzov is an ordinary project and a peer of [Streeling](../streeling/README.md). 
 
 ## Specifications
 
-Ordinary Arzov specifications live at `projects/arzov/.ai/specs/arz-{feature}/`; optional ARZ history lives under `projects/arzov/.ai/specs/history/`. Company specifications live at root `.ai/specs/org-{feature}/` and company history under `.ai/specs/history/`. The legacy `projects/arzov/specs/` directory must not exist.
+Ordinary Arzov specifications live at `projects/arzov/.ai/specs/arz-{feature}/`; completed records stay flat in that root (`Status: done` marks completion). Company specifications live flat at root `.ai/specs/org-{feature}/`. The legacy `projects/arzov/specs/` directory must not exist.
 
 ## Repositories
 

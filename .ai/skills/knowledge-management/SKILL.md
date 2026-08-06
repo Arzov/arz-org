@@ -13,9 +13,7 @@ projects/arzov/.ai/knowledge/         # ARZ
 projects/streeling/.ai/knowledge/     # STG
 ```
 
-- The wiki is never authoritative.
-- The wiki helps discover and synthesize sources.
-- The wiki cannot replace policy, operational records, approved decisions, or executable behavior.
+- The wiki is never authoritative; it helps discover and synthesize sources and cannot replace policy, operational records, approved decisions, or executable behavior.
 
 ## Concern Routing
 
@@ -30,9 +28,7 @@ Every agent routes the question before reading or writing synthesis.
 | Cross-source synthesis | Correctly scoped wiki page, with citations |
 
 - Answer from the canonical destination when the question asks for action or authoritative state.
-- A wiki answer identifies itself as derived.
-- A wiki answer cites its sources.
-- A wiki answer directs action back to the canonical destination.
+- A wiki answer identifies itself as derived, cites its sources, and directs action back to the canonical destination.
 
 ## Manual Ingest
 
@@ -47,17 +43,11 @@ Every agent routes the question before reading or writing synthesis.
 
 Constraints attached to those steps:
 
-- Do not ingest one project's synthesis into another project root.
-- An ORG boundary map may link both projects only to explain company/project boundaries.
-- Reject credentials, secrets, PII, environment values, signing material, protected artifacts, live operational snapshots, and content whose sensitivity is uncertain.
-- A `restricted` label does not grant access.
-- Store references, not copied source bodies.
-- Prominently route decisions and action to canonical sources.
-- Do not silently reconcile competing claims.
-- Use `stale` when prior synthesis is no longer dependable.
-- Never rewrite an earlier log entry.
-- Never claim Issue lifecycle state in a log entry.
-- Only a human review supports changing `draft` to `reviewed`.
+- Do not ingest one project's synthesis into another project root; an ORG boundary map may link both projects only to explain company/project boundaries.
+- Reject credentials, secrets, PII, environment values, signing material, protected artifacts, live operational snapshots, and content whose sensitivity is uncertain; a `restricted` label does not grant access.
+- Store references, not copied source bodies; prominently route decisions and action to canonical sources.
+- Do not silently reconcile competing claims; use `stale` when prior synthesis is no longer dependable.
+- Never rewrite an earlier log entry or claim Issue lifecycle state in a log entry; only a human review supports changing `draft` to `reviewed`.
 - if provenance, scope, access, sensitivity, or canonical routing cannot be established → fail closed and make no ingest change.
 
 ## Query
@@ -68,16 +58,9 @@ Constraints attached to those steps:
 4. Return a concise answer labeled derived and non-authoritative, with source paths and the canonical destination for action.
 5. Surface contradictions, stale status, missing evidence, and review state.
 
-- Use wiki pages only for cross-source context.
-- Respect the caller's existing access boundary.
-- Do not reveal `internal` or `restricted` content to an unauthorized audience.
-- Never infer permission from discoverability.
-- Route rather than guess.
-- if the scope is ambiguous → fail closed.
-- if a source is inaccessible → fail closed.
-- if a fingerprint changed without review → fail closed.
-- if sensitivity cannot be honored → fail closed.
-- if sources conflict on the requested concern → fail closed.
+- Use wiki pages only for cross-source context; respect the caller's existing access boundary.
+- Do not reveal `internal` or `restricted` content to an unauthorized audience; never infer permission from discoverability; route rather than guess.
+- Fail closed if: the scope is ambiguous; a source is inaccessible; a fingerprint changed without review; sensitivity cannot be honored; or sources conflict on the requested concern.
 
 ## Lint
 
@@ -94,20 +77,14 @@ Perform targeted static review without adding tools or dependencies.
 | Content rejects | Secrets, credentials, PII, environment/signing values, current Issue state, copied canonical bodies, authority claims, sensitivity downgrades |
 | Mechanism rejects | Embeddings, RAG, qmd, semantic search, MCP, plugins, external indexes, services, generated skill promotion, new dependencies |
 
-- Any failed invariant blocks review promotion.
-- Report exact pages and reasons.
-- Do not repair outside the current work envelope.
+- Any failed invariant blocks review promotion; report exact pages and reasons; do not repair outside the current work envelope.
 
 ## Provenance, Contradictions, and Staleness
 
-- Source paths and stable sections make claims traceable.
-- SHA-256 fingerprints identify the source version used.
-- A hash is evidence of byte identity, not of authority or truth.
+- Source paths and stable sections make claims traceable; SHA-256 fingerprints identify the source version used (a hash is evidence of byte identity, not of authority or truth).
 - if a source changes → re-read the registered section and every dependent page before accepting a new fingerprint.
-- Never make the wiki the tie-breaker.
-- if sources conflict → preserve both citations, state the conflict neutrally, and route it by concern.
-- Mark synthesis `stale` when its supporting source changed, disappeared, became inaccessible, or no longer supports the claim.
-- Human review is required to return stale content to `reviewed`.
+- Never make the wiki the tie-breaker; if sources conflict → preserve both citations, state the conflict neutrally, and route it by concern.
+- Mark synthesis `stale` when its supporting source changed, disappeared, became inaccessible, or no longer supports the claim; human review is required to return stale content to `reviewed`.
 
 ## Security and Scope Isolation
 
@@ -117,28 +94,14 @@ Perform targeted static review without adding tools or dependencies.
 | `internal` | Company-limited |
 | `restricted` | Requires an existing explicit access basis |
 
-- Classification never grants access.
-- Classification never authorizes publication.
-- Minimize data: prefer reference manifests and paraphrased synthesis.
+- Classification never grants access or authorizes publication; minimize data and prefer reference manifests and paraphrased synthesis.
 - Never copy credentials, personal data, protected source bodies, environment values, signing material, or live operational records.
-- Project roots contain only their own scope.
-- A project root cannot override company policy.
-- A project root cannot include another project's synthesis.
-- ORG pages may describe project boundaries but route project detail to the project root.
-- Field context distinguishes this company scope from the Organization department code.
+- Project roots contain only their own scope; a project root cannot override company policy or include another project's synthesis.
+- ORG pages may describe project boundaries but route project detail to the project root; field context distinguishes this company scope from the Organization department code.
 
 ## Hard Boundaries
 
-This skill authorizes none of the following:
+This skill authorizes none of: automatic chat persistence, source watching, or unattended generation; skill generation or promotion; Issue or Project mutation or any authority claim; commits, branches, pull requests, publication, deployment, release, or outreach; or any other Git, GitHub, product, submodule, infrastructure, or external mutation.
 
-- Automatic chat persistence, source watching, or unattended generation.
-- Skill generation or skill promotion.
-- Issue or Project mutation, or any authority claim.
-- Commits, branches, pull requests, publication, deployment, release, or outreach.
-- Any other Git, GitHub, product, submodule, infrastructure, or external mutation.
-
-Additional prohibitions:
-
-- Do not add or use embeddings, RAG, qmd, semantic-search services, MCP, plugins, external indexes, crawlers, or new dependencies.
-- Do not turn an allowed command, nested tool, or approval into a mutation wrapper.
+- Do not add or use embeddings, RAG, qmd, semantic-search services, MCP, plugins, external indexes, crawlers, or new dependencies; do not turn an allowed command, nested tool, or approval into a mutation wrapper.
 - if the requested work needs a forbidden capability or exceeds the supplied write envelope → stop and report the blocker.

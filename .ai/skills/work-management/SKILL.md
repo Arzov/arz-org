@@ -4,16 +4,16 @@ description: "Work planning and human-gated lifecycle policy. Use when a request
 ---
 # Work Management
 
-Use `.ai/skills/work-management/references/work-management.md` as the single canonical request-to-closure workflow for code and non-code work.
+Canonical request-to-closure workflow: `.ai/skills/work-management/references/work-management.md`.
 
-This skill applies to work intake, planning, scheduling and `Target Date`, lifecycle review, evidence, closure, cancellation, and reopening. It also applies when deciding whether work needs an initiative, executable child Issue, repository, branch, SDD artifacts, or Growth execution gate.
+- Applies to intake, planning, scheduling, `Target Date`, lifecycle review, evidence, closure, cancellation, reopen, and the initiative/child/repository/branch/SDD/Growth-gate decision.
+- Policy and routing only — never authorization: user approval of plan, work start, or closure authorizes the implied `gh` operations the CTO executes via `github-operations`; publication, deployment, spend, and outreach stay separately authorized.
 
-This skill is policy and routing, not authorization by itself: the user's approval of a plan, work start, or closure decision is what authorizes the implied GitHub operations, which the CTO executes following `github-operations`. Publication, deployment, spend, and outreach remain separately authorized.
+Adjacent owners (authoritative for their own concerns):
 
-Adjacent procedures remain authoritative for their own concerns:
-
-- Central identity, taxonomy, and portfolio fields: `.ai/skills/core/references/work-tracking.md`
-- Complete delegation envelopes: `.ai/skills/core/references/delegation-contract.md`
+- Format contract: `.ai/skills/core/references/writing-style.md`
+- Central identity, taxonomy, portfolio fields: `.ai/skills/core/references/work-tracking.md`
+- Delegation envelopes: `.ai/skills/core/references/delegation-contract.md`
 - Feature artifacts: `.ai/skills/sdd/SKILL.md`
-- Technology branches and PRs: `.ai/skills/tch-cto-playbook/references/gitflow-guide.md`
+- Branches and PRs: `.ai/skills/tch-cto-playbook/references/gitflow-guide.md`
 - Executable quality evidence: `.ai/skills/tch-quality/SKILL.md`

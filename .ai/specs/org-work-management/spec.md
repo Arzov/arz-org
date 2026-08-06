@@ -1,4 +1,4 @@
-> **Canonical historical record — relocated 2026-07-19.** Canonical history location: `.opencode/specs/history/arz-work-management/spec.md`. Prior path: `projects/arzov/specs/arz-work-management/spec.md`. Historical identifiers and body below are preserved unchanged.
+> **Completed record — relocated and renamed 2026-08-06.** Canonical location: `.ai/specs/org-work-management/spec.md`. Prior locations: `.ai/specs/history/arz-work-management/spec.md` (2026-07-19) and `projects/arzov/specs/arz-work-management/spec.md` (original). The `history/` subfolder and the `arz-` slug were superseded 2026-08-06 by user-approved option A: completed records live flat under `.ai/specs/org-{feature}/`; the `arz-`→`org-` rename corrects the scope (company work never defaults to ARZ). Body below preserved unchanged except for this banner.
 
 # Spec — Work Management and Human Closure
 
