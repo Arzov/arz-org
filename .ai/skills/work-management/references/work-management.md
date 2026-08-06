@@ -50,7 +50,7 @@ projects/{project}/.ai/specs/history/                 # optional project history
 
 ## 2. Request Intake and Planning Gate
 
-A request to create work starts planning; it never itself authorizes Issue or Project mutation. The accountable leader classifies first:
+- A request to create work starts planning; it never itself authorizes Issue or Project mutation. The accountable leader classifies first:
 
 | Classification | Decide |
 |---|---|
@@ -66,7 +66,7 @@ A request to create work starts planning; it never itself authorizes Issue or Pr
 | Genuinely particular work that will not foreseeably accompany other children | A minimal initiative with exactly one direct executable child |
 | Every case | Never a bare executable Issue without an initiative link |
 
-Before a child may enter `state:ready`, its Issue must state:
+- Before a child may enter `state:ready`, its Issue must state:
 
 | Planning field | Required decision |
 |---|---|
@@ -92,7 +92,7 @@ Before a child may enter `state:ready`, its Issue must state:
 
 ## 3. Target Date
 
-One Project field of type `DATE`: the intended date by which that Issue's acceptance is verified and the Issue closed.
+- One Project `DATE` field: the intended date by which that Issue's acceptance is verified and the Issue closed.
 
 | `Target Date` is not | Consequence |
 |---|---|
@@ -143,7 +143,7 @@ One Project field of type `DATE`: the intended date by which that Issue's accept
 
 ### 4a. Work Start
 
-At the human decision to work on an Issue (transition to `state:in-progress`), materialize the approved branch decision before any implementation.
+- At the human decision to work on an Issue (transition to `state:in-progress`), materialize the approved branch decision before any implementation.
 
 | Subject | Rule |
 |---|---|
@@ -186,16 +186,12 @@ At the human decision to work on an Issue (transition to `state:in-progress`), m
 
 ### Executable-Validation Boundary
 
-| Subject | Rule |
-|---|---|
-| Agents | Never execute project coverage, linters/typechecks, applications or servers, Docker service startup, simulators/devices, or Terraform `validate`, `plan`, or `apply` · static `Read`/`Grep`/`Glob` and non-executable diff review only |
-| Sole exception | The CTO running a build, compile, or test command directly, gated on the human's real-time approval of that exact invocation via the interactive Bash prompt — `.ai/skills/core/references/standards.md` → *Agent Executable-Validation Boundary* · never extends to any other agent |
-| Executable behavior | Agents still author tests first where feasible and state expected Red/Green intent |
-| Project commands | A human runs the exact commands owned by the executable repository README and supplies the outputs |
+- Canonical: `.ai/skills/core/references/standards.md` → *Agent Executable-Validation Boundary* (agents never execute; sole CTO build/compile/test exception; test-first; human runs README commands).
+- Work-management Δ: evidence submitted to fan-in is linked to the exact child and task IDs, distinguishes observed results from proposals, and maps validation level to acceptance criteria — see *Fan-In* below.
 
 ### Fan-In
 
-At `state:review`, the accountable leader performs fan-in:
+- At `state:review`, the accountable leader performs fan-in:
 
 1. confirm scope, dependencies, allowed paths, and frozen contracts;
 2. map each acceptance criterion to current evidence;
@@ -224,9 +220,9 @@ At `state:review`, the accountable leader performs fan-in:
 
 ### Code Completion
 
-Two paths only.
+- **Two paths only.**
 
-**Path 1 — Final merge.** Every precondition holds before any merge:
+- **Path 1 — Final merge** — every precondition below must hold before any merge:
 
 | Precondition | Requirement |
 |---|---|
@@ -244,7 +240,7 @@ Two paths only.
 | `gh pr merge --admin` | Default path for a protected target · needs no extra confirmation, PR/Issue comment, or approving review — `.ai/skills/github-operations/SKILL.md` → *Completed-code closure* |
 | Agents | Never fabricate or self-submit an approving review |
 
-**Path 2 — Repair after merge.** Only when the qualifying human-approved final merge occurred but closure did not.
+- **Path 2 — Repair after merge** — only when the qualifying human-approved final merge occurred but closure did not.
 
 - A human explicitly authorizes one repair, only after the merge, child reference, `work:final`, checks, and acceptance are verified.
 - The repair records why it was needed and confirms `state:done` plus closed status.
@@ -285,7 +281,7 @@ Two paths only.
 
 ### Cancellation
 
-Cancellation, including "no longer needed," requires a human decision and a rationale covering: why the work is no longer planned; partial artifacts; dependencies and follow-up; every abandoned open PR; and an explicit `preserve` or `delete` disposition for each unmerged temporary branch.
+- Cancellation (including "no longer needed") requires a human decision and a rationale covering: why no longer planned · partial artifacts · dependencies and follow-up · every abandoned open PR · an explicit `preserve` or `delete` disposition per unmerged temporary branch.
 
 | Subject | Rule |
 |---|---|
@@ -312,7 +308,7 @@ Cancellation, including "no longer needed," requires a human decision and a rati
 | A versioned Growth plan in a child/project repository | Normally paired central `{scope-code}/{central-issue-number}-{shortname}` from `main` to `main` and child `chore/{scope-code}-{central-issue-number}-{shortname}` from `dev` to `dev` |
 | A Growth-plan PR | Evidence · never closes a non-code Issue |
 
-**Per-piece exception.** One Issue per content piece only when every condition holds:
+- **Per-piece exception** — one Issue per content piece only when every condition below holds:
 
 - each piece is an individually dated deliverable with its own production work;
 - the human owner needs date-driven execution tracking rather than a review artifact; and
