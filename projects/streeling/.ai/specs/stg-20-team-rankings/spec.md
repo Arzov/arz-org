@@ -1,6 +1,6 @@
 # Spec — Team Rankings
 
-Slug: `stg-20-team-rankings` · Status: approved · Date: 2026-07-31 · Amended: 2026-08-05 (R2/R3/R6/R7 rescoped after reviewing the first implementation; R5/R6 amended again same day — total page count + level display added)
+Slug: `stg-20-team-rankings` · Status: approved · Date: 2026-07-31 · Amended: 2026-08-05 (R2/R3/R6/R7 rescoped after reviewing the first implementation; R5/R6 amended again same day — total page count + level display added); R1 threshold removed 2026-08-05 (the minimum-matches eligibility floor is dropped — every team appears in the ranking, with zero-play teams exposing `rankingPoints = 0` and `matchesPlayed = 0` and tie-breaking deterministically per R2).
 
 Central work: `Arzov/arz-org#20` (child of `Arzov/arz-org#47`)
 
@@ -14,7 +14,7 @@ Entertain: ✅ · Connect: ✅ · Transcend: ✅
 
 ## Requirements
 
-- **R1 — Dependency and eligibility.** Rankings require #43 and include teams with at least three post-cutover validated matches.
+- **R1 — Dependency and eligibility (amended 2026-08-05, R1 threshold removed).** Rankings require #43 and include **all teams with no minimum matches threshold**; teams that have not played yet appear in the ranking with `rankingPoints = 0` and `matchesPlayed = 0` and tie-break deterministically per R2 (`matchesPlayed DESC`, then `createdAt ASC`, then `_id ASC`). The original minimum-matches floor of the first amendment is removed by this decision.
 - **R2 — Single ranking (amended 2026-08-05).** There is exactly **one** ranking table, not two. Sort by `rankingPoints` (football scoring — win 3/draw 1/loss 0, `#43`'s R6) descending, then `matchesPlayed` descending as the tie-break; then creation time ascending, then team ID ascending as further deterministic tie-breakers (engineering completion of the tie-break chain — the CEO specified the two product-relevant sort keys, these two are added only so stable pagination has a fully deterministic order). No "Progression" vs. "Activity" split, no tabs.
 - ~~**R3 — Activity ranking.**~~ Removed 2026-08-05 — folded into R2 (single table).
 - **R4 — Scope.** Rankings are all-time since progression cutover, authenticated-only, live rather than snapshot-consistent, and have no seasonal reset in v1.
@@ -24,7 +24,7 @@ Entertain: ✅ · Connect: ✅ · Transcend: ✅
 
 ## Acceptance Criteria
 
-- [ ] AC1: Teams below three validated matches are absent; eligible teams appear in deterministic order (rankingPoints desc, matchesPlayed desc, then creation time / id).
+- [ ] AC1 (amended 2026-08-05, R1 threshold removed): All teams are present in the ranking regardless of matches played; zero-play teams have `rankingPoints = 0` and `matchesPlayed = 0`; the deterministic order is `rankingPoints DESC`, `matchesPlayed DESC`, `createdAt ASC`, `_id ASC`.
 - [ ] AC2: Ties remain stable across pages through the complete sort tuple and opaque cursor.
 - [ ] AC3 (amended 2026-08-05, second pass): Responses require authentication, enforce size bounds, reject malformed cursors, and expose only the R6-approved fields (rank, identity, matchesPlayed/Won/Drawn/Lost, rankingPoints, level — no xp/nextLevelXp).
 - [ ] AC4 (amended 2026-08-05): the ranking table renders inline on `PlayScreen` with loading, empty, error, and pagination (default page size 20, total page count shown, next-page control) states, and localized/accessibility states — no separate screen, no tab-switching state (removed with the tabs).
