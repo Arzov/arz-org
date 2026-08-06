@@ -44,6 +44,16 @@ Every user-facing agent reply is one short paragraph (≤2–3 lines) followed b
 | Fan-in evidence | Table: exact path · change type · validation level |
 | User-facing agent reply | ≤2–3 line intro paragraph · then a table or bullets · no long prose blocks |
 
+## Skill and Agent Instruction Style
+
+- `SKILL.md` and agent instruction bodies (prose after frontmatter in `.opencode/agents/**`, `.claude/agents/**`) follow the same density rules as normative files: bullets/tables default; prose the justified exception (D5: a why that changes a decision, ≤3 lines).
+- One core idea per bullet; keywords not sentences; telegraphic voice (D2): `CTO · fan-in · verify paths`, never `The CTO must verify the exact paths during fan-in`.
+- Lowercase `if` is the Arzov telegraphic marker — preserve it, do not "fix" to `If`.
+- No prose walls: >3 consecutive prose sentences is invalid; collapse to bullets.
+- Frozen content stays verbatim (D7): frontmatter `name`/`description`, OpenCode `permission` YAML, Claude `tools:` lines, fenced code/templates, identifiers, veracity strings.
+- Cross-reference owners instead of restating (D6): one pointer line to the canonical file/anchor.
+- A skill or agent instruction that does not shrink under rewrite fails the Conservation Test unless it reports a hard floor.
+
 ## Verbatim Veracity Strings
 
 | String — emit exactly, never paraphrase, soften, or omit | When |
