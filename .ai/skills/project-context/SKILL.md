@@ -4,56 +4,70 @@ description: "Project-context bootstrap policy for any agent starting work insid
 ---
 # Project Context Bootstrap
 
-Every project's `README.md` is its authoritative context entrypoint. Before acting inside a project, obtain context from that README; when the README lacks context you need, close the gap by capturing the answer back into the README so no one has to ask again. This makes project READMEs self-reinforcing and stops agents from repeatedly asking the human what a project is or how it works.
+Every project's `README.md` is its authoritative context entrypoint. An agent obtains context from that README before acting, and closes any gap by capturing the answer back into the README so no one has to ask again.
 
-This skill is a **policy**, not an authorization. It never broadens an agent's permissions, never bypasses human approval or mutation gates, and never moves envelope or fan-in ownership off a leader.
+This file is a policy, not an authorization:
 
-## When this applies
+- It never broadens an agent's permissions.
+- It never bypasses a human approval or mutation gate.
+- It never moves envelope or fan-in ownership off a leader.
+- It grants no Git/GitHub, deploy, spend, or outreach authority.
 
-- You start, or resume, work scoped to a project.
-- You lack the functional, structural, or boundary context to act correctly.
+## When It Applies
 
-Which README is authoritative:
+- The agent starts work scoped to a project.
+- The agent resumes work scoped to a project.
+- The agent lacks the functional, structural, or boundary context to act correctly.
 
 | Scope of the work | Authoritative README |
 |---|---|
-| Ordinary project (e.g. `STG` Streeling, `ARZ` Arzov) | `projects/{project}/README.md` |
+| Ordinary project (`STG` Streeling, `ARZ` Arzov) | `projects/{project}/README.md` |
 | Company / `ORG` workspace-level context | Workspace root `README.md` |
 
-The README is the authoritative source. The derived knowledge layer (`knowledge-management`) is non-authoritative synthesis and never replaces the README, code/tests, or the central Issue.
+The README stays authoritative. The derived knowledge layer (`knowledge-management`) is non-authoritative synthesis and never replaces the README, the code and tests, or the central Issue; it is updated separately under its own skill.
 
-## Step 1 — Read the project README first
+## Step 1 — Read the Project README First
 
-Before investigating code, planning, or delegating, read the applicable README end to end. Treat its context (what the project is, how it works, boundaries, scope/code, repositories, specification roots, artifacts) as the baseline. Only escalate to code, tests, or the central Issue for authoritative state the README explicitly defers to them.
+1. Before investigating code, planning, or delegating, read the applicable README end to end.
+2. Treat its context — what the project is, how it works, boundaries, scope/code, repositories, specification roots, artifacts — as the baseline.
+3. Escalate to code, tests, or the central Issue only for authoritative state the README explicitly defers to them.
 
-## Step 2 — Handle missing context by role
+No agent guesses and proceeds on an invented assumption.
 
-If the README does not carry context you genuinely need, the response depends on your role. Never guess and proceed on an invented assumption.
+## Step 2 — Handle Missing Context by Role
 
-### Orchestrator / leader (`org-ceo`, `tch-cto`, `grw-cgo`)
+| Role | Required response to missing context |
+|---|---|
+| Leader (`org-ceo`, `tch-cto`, `grw-cgo`) | Ask the human the specific unblocking question, capture the answer into the README, then continue or re-dispatch |
+| Leaf (`tch-developer`, `grw-social-acquisition`) | Stop and report the exact missing context to the owning leader as a blocker |
+
+Leader obligations:
 
 1. Ask the human the specific question needed to unblock.
-2. Once answered, capture the durable, factual part of that answer back into the applicable README — respecting that README's ownership and permissions (an ordinary-project README is project-owned; the workspace root README is company governance), and every normal mutation gate. Do this directly or delegate it as a bounded documentation package to your leaf.
-3. Then continue or (re)dispatch the work with the now-sufficient context.
+2. Capture the durable, factual part of the answer back into the applicable README, respecting that README's ownership and every normal mutation gate.
+3. Perform that capture directly, or delegate it as a bounded documentation package to the leaf.
+4. Continue or re-dispatch the work with the now-sufficient context.
 
-### Leaf (`tch-developer`, `grw-social-acquisition`)
+Ownership of the two README kinds:
 
-A leaf **never asks the human** and **never edits outside its allowed writes**. When reality (missing context) conflicts with the envelope, per the delegation contract the leaf stops and reports the exact missing context as a **blocker** to its owning leader. The leader — not the leaf — asks the human and updates (or delegates the update of) the README. A leaf may edit a README only when that exact README path is in its allowed writes, and even then only content, never Git/GitHub state.
+- An ordinary-project README is project-owned.
+- The workspace root README is company governance.
+- Only an authorized agent updates a README, within that ownership and the normal mutation gates.
 
-## Step 3 — Capture the answer into the README
+Leaf restrictions:
 
-When an authorized agent records the answer:
+- A leaf never asks the human.
+- A leaf never edits outside its allowed writes.
+- A leaf may edit a README only when that exact README path is in its allowed writes, and then only its content.
+- A leaf never touches Git or GitHub state.
+- The leader, not the leaf, asks the human and updates or delegates the update of the README.
 
-- Keep it durable and factual: what the project is or how it works, not transient task state (transient state stays in the central Issue).
-- Add or extend the relevant section; do not rewrite unrelated sections.
+## Step 3 — Capture the Answer into the README
+
+- Keep the captured content durable and factual: what the project is or how it works.
+- Keep transient task state out of the README; it stays in the central Issue.
+- Add or extend the relevant section only; do not rewrite unrelated sections.
 - Preserve native product names and existing structure.
 - Match the README's existing style and language.
-
-The capture is a working-tree documentation edit. It is **not** a commit, push, PR, or any external mutation, and it never infers authorization to perform one — normal permission and human-approval gates for Git/GitHub/publication still apply and stay separate.
-
-## Boundaries
-
-- The skill authorizes nothing. It does not grant Git/GitHub, deploy, spend, or outreach authority, and it cannot broaden a leaf's permissions.
-- A leaf never asks the human and never writes outside its allowed writes; it reports missing context as a blocker.
-- Only an authorized agent updates a README, within that README's ownership and the normal mutation gates.
-- The README stays authoritative; the derived knowledge wiki is not a substitute and is updated separately under `knowledge-management` when it applies.
+- Treat the capture as a working-tree documentation edit — never a commit, push, PR, or other external mutation.
+- Never infer authorization for such a mutation from the capture; the normal Git/GitHub, publication, and human-approval gates stay separate.

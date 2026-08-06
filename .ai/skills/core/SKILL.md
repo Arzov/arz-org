@@ -4,35 +4,21 @@ description: "Shared reference repository for Arzov transversal standards. NOT a
 ---
 # Core — Arzov Reference Repository
 
-This skill is a **read-only reference repository**. It is not a functional skill loaded by agents at runtime.
-It centralizes shared transversal standards used across all Arzov playbooks.
+`core` is a read-only reference repository. No agent loads it as a functional skill at runtime; it centralizes the transversal standards shared by every Arzov playbook.
 
-> **Note:** Technical references (architecture, GitFlow, code examples) have been moved to respective department playbooks.
+- `references/` holds transversal reference material only.
+- Technical reference material (architecture, GitFlow, code examples) lives in the owning department playbook, never here.
 
-## Structure
+## Transversal References
 
-```
-skills/core/
-├── SKILL.md                        ← this file (index + usage guide)
-└── references/                     ← transversal reference material only
-    ├── standards.md                ← mission, leadership, language, environments
-    ├── writing-style.md            ← mandatory format contract for files and agent responses
-    ├── delegation-contract.md      ← dependency graphs, envelopes, leaf/fan-in boundaries
-    └── work-tracking.md            ← central Issue identity, taxonomy, and portfolio metadata
-```
-
-## Contents Index
-
-| File | Purpose |
+| File | Owns |
 |---|---|
 | `references/standards.md` | Mission, vision, decision filter, language, leadership, scope codes, environments |
 | `references/writing-style.md` | Format by content type, hard prohibitions, conservation test, agent↔user and agent↔agent shapes, verbatim veracity strings |
 | `references/delegation-contract.md` | Dependency graphs, complete work-package envelopes, leaf restrictions, fan-in evidence |
-| `references/work-tracking.md` | Intended central Issue taxonomy, hierarchy, ownership, visible IDs, and PR linkage |
+| `references/work-tracking.md` | Intended central Issue taxonomy, hierarchy, ownership, visible IDs, PR linkage |
 
-## How to Reference
-
-Skills and agents reference these files using paths from `.opencode/`:
+Every skill and agent cites these files by their canonical path:
 
 ```
 .ai/skills/core/references/standards.md
@@ -41,13 +27,19 @@ Skills and agents reference these files using paths from `.opencode/`:
 .ai/skills/core/references/work-tracking.md
 ```
 
-Cross-role workflows:
-- Work management (request → human-gated closure): `.ai/skills/work-management/SKILL.md`
-- Canonical work-management reference: `.ai/skills/work-management/references/work-management.md`
-- SDD (spec → plan → tasks): `.ai/skills/sdd/SKILL.md`
+## Cross-Role Workflows
 
-Technical references are now located in department playbooks:
-- Engineering standards: `.ai/skills/tch-cto-playbook/references/engineering-standards.md`
-- Architecture: `.ai/skills/tch-cto-playbook/references/hexagon-architecture.md`
-- GitFlow: `.ai/skills/tch-cto-playbook/references/gitflow-guide.md`
-- Code examples: `.ai/skills/tch-cto-playbook/examples/`
+| Workflow | Canonical file |
+|---|---|
+| Request → human-gated closure (skill entrypoint) | `.ai/skills/work-management/SKILL.md` |
+| Request → human-gated closure (canonical reference) | `.ai/skills/work-management/references/work-management.md` |
+| SDD — one `spec.md` carrying §1 Spec, §2 Plan, §3 Tests, §4 Tasks | `.ai/skills/sdd/SKILL.md` |
+
+## Department-Owned Technical References
+
+| Reference | Canonical file |
+|---|---|
+| Engineering standards | `.ai/skills/tch-cto-playbook/references/engineering-standards.md` |
+| Architecture | `.ai/skills/tch-cto-playbook/references/hexagon-architecture.md` |
+| GitFlow | `.ai/skills/tch-cto-playbook/references/gitflow-guide.md` |
+| Code examples | `.ai/skills/tch-cto-playbook/examples/` |

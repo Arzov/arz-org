@@ -1,6 +1,6 @@
 # Hexagonal Architecture — Arzov
 
-All projects (BE + FE) follow hexagonal / DDD architecture. Core domain is isolated from external dependencies.
+Every project, backend and frontend, follows hexagonal/DDD architecture. The core domain stays isolated from external dependencies.
 
 ## Layers
 
@@ -11,18 +11,22 @@ All projects (BE + FE) follow hexagonal / DDD architecture. Core domain is isola
 | `infra/` | Mongo / Web / WS adapters | Web / WS clients | ENTITY | ENTITY |
 | `ui/` | Routes / Controllers | Screens / Components | ENTITY | VIEW |
 
-> **Backend rule:** all 4 layers organized by ENTITY (including `ui/` routes).
-> **Frontend rule:** `core/`, `app/`, `infra/` mirror the backend's entity grouping; only `ui/` is organized by VIEW (since screens compose multiple entities).
+- **Backend rule:** all 4 layers are organized by ENTITY, including `ui/` routes.
+- **Frontend rule:** `core/`, `app/`, and `infra/` mirror the backend's entity grouping.
+- **Frontend rule:** only `ui/` is organized by VIEW, because screens compose multiple entities.
 
 ## Domain Entities
 
-Each project defines its own domain entities (e.g., `user`, `order`, `product`, `invoice`, ...) plus a `shared` entity for cross-cutting code.
-
-The set of entities is **fixed per project**: once defined, they are the only allowed top-level folders inside `core/`, `app/`, `infra/` (and `ui/` in the backend). Adding a new entity is an architectural decision, not a per-PR choice. Each project declares its concrete entity and view sets in its repo's `docs/architecture.md`.
+- Each project defines its own domain entities (`user`, `order`, `product`, `invoice`, and any other the project declares) plus a `shared` entity for cross-cutting code.
+- The set of entities is fixed per project.
+- Once defined, those entities are the only allowed top-level folders inside `core/`, `app/`, `infra/`, and `ui/` in the backend.
+- Adding a new entity is an architectural decision, never a per-PR choice.
+- Each project declares its concrete entity and view sets in its repo's `docs/architecture.md`.
 
 ### FLAT structure inside each entity
 
-No nested subfolders like `temp/`, `member/`, `message/`, `vo/`, `validation/`. Sub-entities (members, messages, votes, reactions, replies, items, lines, ...) live FLAT in their parent entity folder.
+- No nested subfolders such as `temp/`, `member/`, `message/`, `vo/`, or `validation/`.
+- Sub-entities (members, messages, votes, reactions, replies, items, lines, and any other the project defines) live FLAT in their parent entity folder.
 
 ```
 ✅ core/{entity}/{Entity}{SubEntity}.kt          (e.g., core/team/TeamMember.kt)
@@ -31,15 +35,18 @@ No nested subfolders like `temp/`, `member/`, `message/`, `vo/`, `validation/`. 
 ❌ core/{entity}/vo/{Entity}{Name}.kt
 ```
 
-The only allowed subdirectories within an entity are by adapter responsibility:
-- `port/` — port interfaces (repos, gateways)
-- `web/` — HTTP routes (BE) or HTTP web repositories (FE)
-- `ws/` — WebSocket routes (BE) or WebSocket clients (FE)
-- `mongo/` — Mongo repositories (BE infra)
+The only subdirectories allowed within an entity are by adapter responsibility:
+
+| Subdirectory | Responsibility |
+|---|---|
+| `port/` | Port interfaces (repos, gateways) |
+| `web/` | HTTP routes (BE) or HTTP web repositories (FE) |
+| `ws/` | WebSocket routes (BE) or WebSocket clients (FE) |
+| `mongo/` | Mongo repositories (BE infra) |
 
 ## Backend Structure (generic template)
 
-Replace `{entity-1}, {entity-2}, ...` with the entities defined for the project.
+Replace `{entity-1}`, `{entity-2}`, and every following placeholder with the entities defined for the project.
 
 ```
 src/.../com/arzov/{project}/
@@ -68,7 +75,7 @@ src/.../com/arzov/{project}/
 
 ## Frontend Structure (generic template)
 
-`core/`, `app/`, `infra/` mirror the BE entities. `ui/` is organized by VIEW — view names are project-defined.
+`core/`, `app/`, and `infra/` mirror the backend entities. `ui/` is organized by VIEW, and view names are project-defined.
 
 ```
 src/.../com/arzov/{project}/
@@ -97,20 +104,25 @@ src/.../com/arzov/{project}/
 
 ## 1:1 Alignment Rule
 
-`FE infra/{entity}/web/` ↔ `BE ui/{entity}/web/` — every frontend HTTP call maps to a backend route file in the same entity.
-`FE infra/{entity}/ws/` ↔ `BE ui/{entity}/ws/` — same rule for WebSockets.
+- `FE infra/{entity}/web/` ↔ `BE ui/{entity}/web/` — every frontend HTTP call maps to a backend route file in the same entity.
+- `FE infra/{entity}/ws/` ↔ `BE ui/{entity}/ws/` — the same rule applies to WebSockets.
 
-Generic pattern:
-- BE: `ui/{entity}/web/{Entity}Routes.kt` → `POST /{entity}/{action-verb}`
-- FE: `infra/{entity}/web/{Entity}WebRepository.kt` → calls `POST /{entity}/{action-verb}`
-- BE: `ui/{entity}/ws/{Entity}{Channel}WsRoutes.kt` → `WS /{entity}/{channel}/{id}`
-- FE: `infra/{entity}/ws/{Entity}{Channel}WsClient.kt` → connects `WS /{entity}/{channel}/{id}`
+```
+BE: ui/{entity}/web/{Entity}Routes.kt              → POST /{entity}/{action-verb}
+FE: infra/{entity}/web/{Entity}WebRepository.kt    → calls POST /{entity}/{action-verb}
+BE: ui/{entity}/ws/{Entity}{Channel}WsRoutes.kt    → WS /{entity}/{channel}/{id}
+FE: infra/{entity}/ws/{Entity}{Channel}WsClient.kt → connects WS /{entity}/{channel}/{id}
+```
 
-> The route path's first segment matches the owning entity. The conventional exception is the `user` entity (when present), which typically exposes both `/auth/*` (public, no JWT) and `/user/*` (authenticated) — both live in `ui/user/web/`. Other entities should not split their route prefix.
+- The route path's first segment matches the owning entity.
+- The `user` entity, when present, is the conventional exception: it exposes both `/auth/*` (public, no JWT) and `/user/*` (authenticated), and both live in `ui/user/web/`.
+- No other entity splits its route prefix.
 
 ## Configuration & Plugins
 
-Co-locate framework configuration with the infrastructure it tweaks. **No `_config/` or `_serializers/` top-level folders.**
+- Co-locate framework configuration with the infrastructure it tweaks.
+- Never create a `_config/` or `_serializers/` top-level folder.
+- Keep tweakable values in env vars and `.env`, never hardcoded.
 
 | Concern | Location |
 |---|---|
@@ -118,14 +130,14 @@ Co-locate framework configuration with the infrastructure it tweaks. **No `_conf
 | Ktor plugins (Auth, Routing, ContentNegotiation, CORS, StatusPages) | `ui/shared/web/` |
 | Compose theme / design tokens (FE) | `ui/shared/` (theme files) |
 
-Tweakable values still live in env vars + `.env` — not hardcoded.
-
 ## Key Rules
-- `shared/` available in any layer for cross-module reuse (entities, exceptions, validators, plugins)
-- `core/` has no framework dependencies
-- `app/` depends only on `core/`
-- `infra/` implements ports declared in `core/`
-- `ui/` (BE: routes; FE: screens) depends on `app/` only — never on `infra/`
-- Cross-domain imports allowed only through `core/shared/` or explicit cross-context calls (documented)
-- API is always the **source of truth** for business rules; client mirrors for UX only
-- Package structure: `com.arzov.{project}.{layer}.{entity_or_view}`
+
+- `shared/` is available in any layer for cross-module reuse (entities, exceptions, validators, plugins).
+- `core/` has no framework dependencies.
+- `app/` depends only on `core/`.
+- `infra/` implements ports declared in `core/`.
+- `ui/` (BE routes, FE screens) depends on `app/` only, never on `infra/`.
+- Cross-domain imports are allowed only through `core/shared/` or through an explicit documented cross-context call.
+- The API is always the source of truth for business rules.
+- The client mirrors business rules for UX only.
+- Package structure is `com.arzov.{project}.{layer}.{entity_or_view}`.

@@ -70,23 +70,12 @@ This file is written in the format contract of `.ai/skills/core/references/writi
 
 ## Repository and Branch Records
 
-- `Arzov/arz-org` is company/ORG governance and has permanent `main` only.
-- Planning artifacts and operator context for Arzov Work Issues/tasks use `main`.
-- GitHub Issue/Project operations are not technically branch-bound and still require separate authorization.
-- The central temporary branch is `{scope-code}/{central-issue-number}-{shortname}`, from and to `main`.
-- Every linked central operational Issue is indexed after Issue creation in the non-canonical `Arzov Work` Project; that mandatory index never changes the Issue lifecycle.
-- If a feature changes an artifact in a child/project repository → §2 records the paired central branch and the applicable child GitFlow branch (`feat`, `fix`, `chore`, `rel`, `hfx`, `backport`) under `.ai/skills/tch-cto-playbook/references/gitflow-guide.md`.
-- For cross-repository code work the central branch is an Issue-scoped coordinator, and it carries exactly one empty coordination commit only when it otherwise has no central versioned artifact.
-- At work start every planned branch is created and every PR opens as a draft.
-- Child PRs are non-closing and never `work:final`.
-- The central PR alone links child PR/SHA receipts and carries `work:final` plus the approved closing reference.
-- The central PR is marked ready only after all participating child PRs merge to planned targets.
-- The central PR closes through human-approved merge to central `main`.
-- Release/hotfix reconciliation to child `dev` participates unless a human-recorded exception applies.
-- After the verified closure receipt, merged branches are deleted per the gitflow guide's Cleanup rules.
-- Central-only versioned work has only the central branch; Issue-only work records `no branch`; central-only non-code/planning work needs no central PR unless it has a versioned central artifact.
+Branch grammar, base/target pairs, paired-branch rules, draft/readiness/merge order, `work:final` placement, reconciliation, and cleanup are owned by `.ai/skills/tch-cto-playbook/references/gitflow-guide.md`. `Arzov Work` Project indexing is owned by `.ai/skills/core/references/work-tracking.md`. This file never restates them.
+
+Only these two records are SDD-specific:
+
+- if a feature changes an artifact in a child/project repository → §2 records the paired central branch and the applicable child GitFlow branch (`feat`, `fix`, `chore`, `rel`, `hfx`, `backport`) under the gitflow guide.
 - A §4 task ID never supplies a branch name.
-- Paired branches do not authorize submodule-pointer changes.
 
 ## Template — `spec.md`
 

@@ -4,31 +4,63 @@ description: "Commit-message drafting and explicitly authorized Conventional Com
 ---
 # Detailed Commit Contract
 
-This is the single global commit procedure. It drafts or, only where the current agent is permitted, creates one atomic Conventional Commit. Loading this skill never grants authorization or broadens an agent's permissions.
+Single global commit procedure. It drafts one atomic Conventional Commit, or creates it where the current agent is permitted. Loading this skill grants no authorization and broadens no permission.
 
-A commit and its validation text are evidence under `.ai/skills/work-management/references/work-management.md`; commit drafting or execution never authorizes an Issue comment, state transition, close, cancellation, reopen, Target Date update, PR action, or other lifecycle mutation.
+- A commit and its validation text are evidence under `.ai/skills/work-management/references/work-management.md`.
+- Commit drafting or execution never authorizes an Issue comment, a state transition, a close, a cancellation, a reopen, a Target Date update, a PR action, or any other lifecycle mutation.
 
 ## Trigger and Authorization
 
-- A request for a **commit message**, message review, or message suggestion authorizes drafting only. Do not stage or commit.
-- Only the user's explicit request to **commit the current bounded changes** authorizes one new commit attempt after the checks below.
-- **Deterministic work-start exception:** an approved decision to start a planned versioned route authorizes the CTO, and only the CTO, to create the one empty kickoff commit required by the canonical GitFlow runbook when the branch head would otherwise equal its PR base. It needs no second commit prompt. Its exact subject is `chore(gitflow): initialize <SCOPE-NUMBER> <route> coordination`; it has the verified start SHA as sole parent, the same tree as that parent, and an empty body. It contains no product change. Any other commit still requires the ordinary explicit commit request.
-- Explicit commit authorization does not authorize amend, push, tag, branch creation/switch/deletion, PR creation/merge, release, deploy, publication, hook bypass, unrelated staging, destructive cleanup, or submodule-pointer changes.
-- Leaf agents remain unable to stage or commit, including after an explicit user commit request or approved work start. If current permissions deny execution, return the proposed message and state the boundary.
-- Never infer authorization from completion, a branch name, an Issue, a previous commit request, or “finish the task.”
-- Never infer work acceptance or closure from commit authorization or a successful commit.
+| Trigger | What it authorizes |
+|---|---|
+| Request for a commit message, message review, or message suggestion | Drafting only — never stage, never commit |
+| User's explicit request to commit the current bounded changes | One new commit attempt, after the preflight below |
+| Approved decision to start a planned versioned route | The CTO alone creates the one empty GitFlow kickoff commit, with no second commit prompt |
+| Anything else (completion, branch name, Issue, prior commit request, "finish the task") | Nothing — never infer authorization |
 
-## Atomicity and Preflight
+Deterministic work-start exception, in full:
 
-Before an authorized commit, inspect status, the intended diff, any already-staged changes, and recent message style. Verify that every intended path is inside the work envelope and that the diff forms one coherent change.
+- The CTO, and only the CTO, may create the kickoff commit, and only when the branch head would otherwise equal its PR base.
+- Its exact subject is `chore(gitflow): initialize <SCOPE-NUMBER> <route> coordination`.
+- It has the verified start SHA as sole parent, the same tree as that parent, and an empty body.
+- It contains no product change.
+- Every other commit still requires the ordinary explicit commit request.
 
-**Corporate-email check.** Read the effective `git config user.email` and confirm it ends with `@arzov.com`. The Arzov organization ruleset enforces `commit_author_email_pattern` and `committer_email_pattern` as `ends_with @arzov.com` on `main`/`dev` in every repository, so a personal address produces a commit that is rejected later or permanently needs a bypass. If the effective address is not corporate, do not commit and do not reconfigure Git yourself: report the exact configured address, the rule it violates, and that the human must set a corporate address (for example `git config user.email <name>@arzov.com`), then wait. Silently committing with a personal address, or changing the human's Git identity without being asked, are both forbidden.
+Boundaries that explicit commit authorization never crosses:
 
-Stop without staging or committing if the candidate set is unrelated, logically separable, secret-bearing, generated release output, outside scope, or includes an unreviewed submodule-pointer change. Propose an atomic split and wait for the user to select the intended unit. Stage only the exact reviewed paths for the authorized unit; never use broad staging, `--amend`, `--no-verify`, hook modification, or destructive cleanup.
+- It does not authorize amend, push, tag, branch creation/switch/deletion, PR creation/merge, release, deploy, publication, hook bypass, unrelated staging, destructive cleanup, or submodule-pointer changes.
+- Leaf agents still cannot stage or commit, including after an explicit user commit request or an approved work start.
+- If current permissions deny execution, the agent returns the proposed message and states the boundary.
+- Commit authorization or a successful commit never implies work acceptance or closure.
+
+## Preflight
+
+1. Inspect status, the intended diff, any already-staged changes, and the recent message style.
+2. Verify every intended path sits inside the work envelope.
+3. Verify the diff forms one coherent change.
+4. Run the corporate-email check below.
+5. Stage only the exact reviewed paths for the authorized unit.
+
+### Corporate-email check
+
+The Arzov organization ruleset enforces `commit_author_email_pattern` and `committer_email_pattern` as `ends_with @arzov.com` on `main` and `dev` in every repository, so a personal address produces a commit that is rejected later or permanently needs a bypass.
+
+- Read the effective `git config user.email` and confirm it ends with `@arzov.com`.
+- if the effective address is not corporate → do not commit.
+- if the effective address is not corporate → do not reconfigure Git yourself.
+- if the effective address is not corporate → report the exact configured address, the rule it violates, and that the human must set a corporate address (for example `git config user.email <name>@arzov.com`), then wait.
+- Committing silently with a personal address is forbidden.
+- Changing the human's Git identity unasked is forbidden.
+
+### Stop conditions
+
+- Stop without staging or committing when the candidate set is unrelated, logically separable, secret-bearing, generated release output, outside scope, or includes an unreviewed submodule-pointer change.
+- On any stop condition, propose an atomic split and wait for the user to select the intended unit.
+- Never use broad staging, `--amend`, `--no-verify`, hook modification, or destructive cleanup.
 
 ## Message Format
 
-Use an English imperative header of at most 72 characters:
+English imperative header of at most 72 characters:
 
 ```text
 type(scope): imperative summary
@@ -43,6 +75,15 @@ Validation:
 - Exact command and result, or "Not run — <truthful reason>".
 ```
 
-Allowed types are `feat`, `fix`, `chore`, `refactor`, `test`, `docs`, `build`, `ci`, `perf`, `style`, and `revert`. Add `Decisions`, `Impact`, `Issue`, or `Spec` sections only when applicable and known. Use the exact central reference (for example `Arzov/arz-org#123`) without inventing a closing keyword.
+| Element | Rule |
+|---|---|
+| Type | One of `feat`, `fix`, `chore`, `refactor`, `test`, `docs`, `build`, `ci`, `perf`, `style`, `revert` |
+| Optional sections | Add `Decisions`, `Impact`, `Issue`, or `Spec` only when applicable and known |
+| Central reference | Exact form such as `Arzov/arz-org#123`, with no invented closing keyword |
+| Spec path | `.ai/specs/org-{feature}/spec.md` for company work, `projects/{project}/.ai/specs/{scope-code}-{feature}/spec.md` for ordinary project work |
+| Legacy path | `projects/{project}/specs/` is never a specification source |
+| Validation line | `Not run — <truthful reason>` when validation did not run; never imply success |
 
-Never invent validation, coverage, references, decisions, impact, co-authors, issue numbers, spec paths, or outcomes. A cited spec path must use `.ai/specs/org-{feature}/` for company work or `projects/{project}/.ai/specs/{scope-code}-{feature}/` for ordinary project work; legacy `projects/{project}/specs/` is never a specification source. If validation did not run, say `Not run — <truthful reason>` rather than implying success. After an authorized successful commit, report the observed commit hash and exact included paths; do not perform a follow-on publication action.
+- Never invent validation, coverage, references, decisions, impact, co-authors, issue numbers, spec paths, or outcomes.
+- After an authorized successful commit, report the observed commit hash and the exact included paths.
+- After an authorized successful commit, perform no follow-on publication action.
