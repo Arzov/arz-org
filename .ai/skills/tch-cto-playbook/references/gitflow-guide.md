@@ -66,24 +66,26 @@ Active and only policy source for GitFlow and for the deterministic CTO control-
 
 ## Agent-Artifact Branch Exception
 
-Canonical definition of the exception. `org-ceo-playbook`, `tch-cto-playbook`, and `sdd` link here.
+Canonical definition of the exception. `org-ceo-playbook`, `tch-cto-playbook`, `sdd`, and `work-management` link here.
 
 In scope: a change whose objective is an agent, skill, command, plugin, agent runtime/discovery/permission configuration, agent instruction, or agent-system documentation.
 
 | Not required | Still required |
 |---|---|
 | Central Issue | Validation selected from the change's actual risk |
-| Project item | Every normal permission gate |
-| Planning gate | Every normal review gate |
-| SDD artifact | Every external-mutation gate |
-| New branch | Preserving and reporting unrelated changes |
+| Project item | Every normal role permission and delegation boundary |
+| Planning gate | Every normal review gate, including human review |
+| SDD artifact | Every protected-path rule and external-mutation gate |
+| Issue-derived branch | Preserving and reporting unrelated changes |
 
+- The exception removes only the work-tracking and branch-creation requirements.
 - Make the change on the currently checked-out branch, including central `main` or an active central or child/project branch.
 - The branch keeps its existing base and target.
 - Do not create, rename, or switch branches solely for the agent-artifact change.
 - Disclose the change in the branch diff when it is combined with other work.
-- The exception does not classify product code, product configuration, specifications, GitHub automation, or ordinary project documentation as agent artifacts.
-- The exception grants no commit, push, PR, merge, cleanup, GitHub, credential, publication, deployment, spend, outreach, role, or other mutation authority.
+- if the current branch already represents an Issue → report the agent-artifact diff transparently as additional branch scope rather than silently attributing it to that Issue.
+- The exception does not classify product code, product configuration, specifications, GitHub automation, or ordinary project/operational documentation as agent artifacts merely because an agent edits them.
+- The exception grants no commit, push, PR, merge, cleanup, GitHub, credential access, publication, deployment, spend, outreach, role, or other mutation authority.
 
 ## Paired-Branch Contract
 

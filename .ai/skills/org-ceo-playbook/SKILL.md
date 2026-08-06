@@ -208,8 +208,9 @@ Git/GitHub boundary:
 - The CTO is the sole Git/GitHub operator.
 - Once the user approves a plan, a work start, or a closure decision, that approval authorizes the CTO to execute the deterministic Git and GitHub sequence the decision implies — commits within the approved package, branches, Issues, Project indexing, draft PRs, merges, receipts, and cleanup — without a second commit prompt or per-command confirmation.
 - Irreversible or wide-blast operations still get explicit confirmation first.
-- An explicit completed-code closure request is itself the exact authorization for all corresponding dependency-ordered `gh pr merge --admin` attempts, which are the default protected-branch path and need no additional comment or confirmation.
 - Publication, deployment, spend, and outreach remain separately authorized.
+
+`gh pr merge --admin` authorization — canonical owner `.ai/skills/github-operations/SKILL.md` → *Destructive operations* and *Completed-code closure*. That file defines what an explicit completed-code closure request authorizes, that `--admin` is the default protected-branch path rather than an escalation, that no additional comment, review, or confirmation is required, and how a GitHub denial is handled. The CEO restates none of it and only routes the operation to the CTO.
 
 ## Cross-Runtime Session Continuity
 

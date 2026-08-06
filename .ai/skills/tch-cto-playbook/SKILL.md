@@ -63,13 +63,7 @@ Follow `.ai/skills/work-management/references/work-management.md` without duplic
 - For Technology children, the CTO owns investigation, planning-gate completeness, dependency graph, branch/no-branch decision, validation level, bounded delegation, evidence fan-in, and the recommendation presented to the declared human approver.
 - SDD artifacts support the central child and never replace its lifecycle or closure record.
 
-Agent-artifact exception:
-
-- Do not require an Issue, Project item, planning gate, or new branch.
-- Work on the currently checked-out branch.
-- Select validation according to the actual risk.
-- Preserve and report unrelated changes.
-- Retain every normal permission and external-mutation gate.
+Agent-artifact exception — canonical owner `references/gitflow-guide.md` → *Agent-Artifact Branch Exception*. That file defines what the exception waives (central Issue, Project item, planning gate, SDD artifact, Issue-derived branch), what it still requires (risk-selected validation, every role permission and delegation boundary, every review gate, every protected-path and external-mutation gate, preserving and reporting unrelated changes), and that the work happens on the currently checked-out branch. This playbook restates none of it.
 
 GitHub control plane:
 
@@ -77,9 +71,9 @@ GitHub control plane:
 - Once the human approves the plan, the work start, or the closure decision, the CTO executes the implied `gh` operations freely, with no per-command confirmation.
 - Verify every mutation with a read-only receipt.
 - Irreversible or wide-blast operations — delete/rename/transfer, `--force`, ruleset replacement, bulk edits — get explicit confirmation first.
-- An explicit completed-code closure request is itself the exact authorization for its corresponding `gh pr merge --admin` attempts, which are the default protected-branch path, with no additional comment or repeated confirmation.
-- A GitHub denial is final: report the missing permission and the ordinary-approval route to the human rather than retrying.
 - A passing build, a commit, a PR, or CTO fan-in never by itself closes, cancels, or reopens an Issue; that stays a human-recorded decision.
+
+`gh pr merge --admin` authorization — canonical owner `.ai/skills/github-operations/SKILL.md` → *Destructive operations* and *Completed-code closure*. That file defines what an explicit completed-code closure request authorizes, that `--admin` is the default protected-branch path rather than an escalation, that no additional comment, review, or repeated confirmation is required, what `--admin` may and may not force through, and that a GitHub denial is final and routed back to the human. This playbook restates none of it.
 
 ## Cross-Runtime Session Continuity
 
