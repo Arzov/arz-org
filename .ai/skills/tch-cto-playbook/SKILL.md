@@ -41,54 +41,20 @@ Canonical list: `references/engineering-standards.md` → *Engineering Non-Negot
 - The CTO may run a build, compile, or test command directly, but only via the interactive Bash prompt with the human's real-time approval of that exact command — see `core/references/standards.md` → *Agent Executable-Validation Boundary*.
 - That build/compile/test allowance does not extend to `tch-developer` or any other agent.
 
-## Canonical GitFlow
+## GitFlow
 
-`references/gitflow-guide.md` is the active policy and command source; the summary below never overrides it.
+`references/gitflow-guide.md` is the canonical and only GitFlow policy and command source. This playbook never restates it.
 
-Repository roles:
+| Rule family owned by `references/gitflow-guide.md` | Contents |
+|---|---|
+| Branch grammar | Both repository-role matrices (`Arzov/arz-org` vs child/project), branch tokens, base/target pairs, paired-branch and central-only routes, `no branch` work, rejected legacy/local-ID names |
+| Agent-artifact exception | What it waives, what it still requires, what it never authorizes |
+| Work start, steps 1–4 | Authorization record, three-way base-SHA preflight, ref/PR idempotency gate, exact empty kickoff commit, push, immediate draft PRs, `work:final` placement, linkage receipts |
+| Closure, steps 5–8 | Readiness, dependency-ordered `gh pr merge --admin` with the central PR last, denial handling, terminal Issue/Project receipts, post-receipt branch deletion |
+| Cancellation, step 9 | Closing abandoned PRs unmerged, then the `preserve`/`delete` disposition per unmerged route |
+| Environments and tags | The LOC/DEV/PRD boundary and the exact deployment tag mapping |
 
-| Repository role | Permanent branches | Temporary branch grammar |
-|---|---|---|
-| `Arzov/arz-org` (company/ORG governance, despite its name) | `main` only | Exactly `{scope-code}/{central-issue-number}-{shortname}`, from and to `main` |
-| Child/project repository | `main` and `dev` | Exactly `feat`, `fix`, `chore`, `rel`, `hfx`, `backport` |
-
-- GitFlow is repository-role specific.
-- A child/project executable change requires the paired central branch for the same child.
-- At approved work start, the CTO alone executes the complete runbook.
-
-Runbook order at work start:
-
-1. Verify auth, remote, and the exact local/remote/GitHub base SHAs.
-2. Detect idempotent or conflicting refs and PRs.
-3. Create each route from its verified SHA.
-4. Add the exact empty kickoff commit only when head would equal the PR base.
-5. Push.
-6. Open immediate draft PRs.
-7. Link them.
-8. Read back the receipts.
-
-PR and closure contract:
-
-- Child PRs are non-closing.
-- The central PR alone carries `work:final` and the approved closing reference.
-- Release/hotfix reconciliation is a CTO-created deterministic draft from the resulting merged-`main` SHA to `dev`.
-- That reconciliation is ready and merged before central final, unless a human exception is recorded.
-- Closure merges with `--admin` by default.
-- Closure keeps the central PR last.
-- Closure delays all merged-branch deletion until verified final Issue/Project closure.
-- Cancellation closes abandoned PRs without merge.
-- Cancellation preserves or deletes each unmerged route exactly per the human disposition.
-- `Arzov/arz-org` has no release-process automation to dispatch or substitute.
-- Central-only versioned work has only its central branch.
-- Issue-only work uses `no branch`.
-- Paired branches never authorize submodule pointers.
-- Legacy names and local task IDs remain invalid.
-
-Environments:
-
-- Arzov has exactly three environments: LOC, DEV, and PRD.
-- LOC is exclusively for local execution and is never provisioned, deployed, or managed by CI/infrastructure.
-- CI/infrastructure manages only DEV and PRD.
+- At approved work start, closure, or cancellation, the CTO alone executes that runbook end to end.
 
 ## Technology Work Management
 

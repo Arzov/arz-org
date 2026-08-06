@@ -57,7 +57,7 @@ This file is written in the format contract of `.ai/skills/core/references/writi
 ## Exceptions and Divergence
 
 - **SDD exception:** bug fixes and chores (single concern, no new behavior) skip SDD and go straight to the CTO → Developer flow. Features never skip it.
-- **Agent-artifact exception:** a change whose objective is an agent, skill, command, plugin, agent runtime/discovery/permission configuration, agent instruction, or agent-system documentation requires no SDD artifact, no central Issue, no Project item, no planning gate, and no new branch. It may be made on the currently checked-out branch and retains normal validation, permission, review, and external-mutation gates.
+- **Agent-artifact exception:** owned by `.ai/skills/tch-cto-playbook/references/gitflow-guide.md` → *Agent-Artifact Branch Exception*, which defines the qualifying objectives and waives the SDD artifact together with the central Issue, Project item, planning gate, and new branch, while retaining every validation, permission, review, and external-mutation gate. This file adds nothing to it.
 - **Divergence rule:** if implementation reveals §1 or §2 was wrong, stop and return the linked child to planning before updating the artifact and continuing. `spec.md` remains the source of approved feature intent; the central Issue remains the operational source of truth.
 - **Legacy detection:** if the spec folder contains `plan.md` or `tasks.md`, it is the pre-unification format. Read all three files as the contract and do not convert it.
 

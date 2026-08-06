@@ -200,11 +200,7 @@ The CEO:
 - Names the accountable leader and human approver.
 - Ensures Technology and Growth requests use direct executable children rather than duplicating state in specs.
 
-Agent-artifact exception:
-
-- Do not create or require a central Issue, Project item, planning gate, or new branch when the requested objective is to modify an agent, skill, command, plugin, agent runtime/discovery/permission configuration, agent instruction, or agent-system documentation.
-- Route the technical edit normally, on the currently checked-out branch.
-- The exception does not broaden Git, GitHub, credential, publication, deployment, spend, outreach, or role permissions.
+Agent-artifact exception — canonical owner `.ai/skills/tch-cto-playbook/references/gitflow-guide.md` → *Agent-Artifact Branch Exception*. That file defines which objectives qualify, that no central Issue, Project item, planning gate, SDD artifact, or new branch is required, and that the exception broadens no Git, GitHub, credential, publication, deployment, spend, outreach, or role permission. The CEO restates none of it and only routes the technical edit to the CTO normally, on the currently checked-out branch.
 
 Git/GitHub boundary:
 
