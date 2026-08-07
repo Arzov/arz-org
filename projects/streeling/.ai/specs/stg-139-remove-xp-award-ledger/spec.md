@@ -5,10 +5,10 @@ Central work: `Arzov/arz-org#139`
 
 | Section | Owner | Status | Gate to leave `draft` |
 |---|---|---|---|
-| §1 Spec | CEO | approved | Decision filter ≥2/3 recorded |
-| §2 Plan | CTO | approved | §1 `approved` and §3 complete |
-| §3 Tests | CTO | approved | Every AC in §1 covered by ≥1 row |
-| §4 Tasks | CTO / Developer | approved | §2 `approved` |
+| §1 Spec | CEO | done | Decision filter ≥2/3 recorded |
+| §2 Plan | CTO | done | §1 `approved` and §3 complete |
+| §3 Tests | CTO | done | Every AC in §1 covered by ≥1 row |
+| §4 Tasks | CTO / Developer | done | §2 `approved` |
 
 ## 1. Spec — WHAT & WHY (owner: CEO)
 
@@ -41,13 +41,13 @@ This is a **scoped exception**, not a precedent for deleting normalized backups 
 
 ### Acceptance Criteria
 
-- [ ] **AC1** — `grep -rn "MatchXpAwardDocument\|getCollection.*match_xp_awards" src/main/kotlin` returns zero hits.
-- [ ] **AC2** — `MatchXpAwardDocument.kt` and `MatchXpAwardDocumentTest.kt` deleted; `insertAward` removed from the port and the Mongo implementation; the `awards` handle and the `ReportMatchResultService` call site removed.
-- [ ] **AC3** — `core/match/MatchXpAward.kt` retained, behavior identical.
-- [ ] **AC4** — the dead `wasTerminal` branch removed.
-- [ ] **AC5** — a comment on `ReportMatchResultService` and on the `Scope` port names both surviving idempotency mechanisms.
-- [ ] **AC6** — live-Mongo / Testcontainers integration harness deleted. Composition + domain-guard coverage lives in `ReportMatchResultServiceTest` (award effects, terminal reject before award, post-award resubmit without a second `applyAward`). No test in this change set requires docker, Mongo, or Testcontainers. Concurrent write-conflict and transaction rollback are **not** claimed as suite-proven.
-- [ ] **AC7** — error-code audit for the changed concurrent-loser failure mode, reported not fixed if it pulls in `stg-app`.
+- [x] **AC1** — `grep -rn "MatchXpAwardDocument\|getCollection.*match_xp_awards" src/main/kotlin` returns zero hits.
+- [x] **AC2** — `MatchXpAwardDocument.kt` and `MatchXpAwardDocumentTest.kt` deleted; `insertAward` removed from the port and the Mongo implementation; the `awards` handle and the `ReportMatchResultService` call site removed.
+- [x] **AC3** — `core/match/MatchXpAward.kt` retained, behavior identical.
+- [x] **AC4** — the dead `wasTerminal` branch removed.
+- [x] **AC5** — a comment on `ReportMatchResultService` and on the `Scope` port names both surviving idempotency mechanisms.
+- [x] **AC6** — live-Mongo / Testcontainers integration harness deleted. Composition + domain-guard coverage lives in `ReportMatchResultServiceTest` (award effects, terminal reject before award, post-award resubmit without a second `applyAward`). No test in this change set requires docker, Mongo, or Testcontainers. Concurrent write-conflict and transaction rollback are **not** claimed as suite-proven.
+- [x] **AC7** — error-code audit for the changed concurrent-loser failure mode, reported not fixed if it pulls in `stg-app`.
 
 ### Out of Scope
 
