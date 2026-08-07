@@ -14,6 +14,37 @@
 
 Tests assert observable behavior rather than implementation trivia. Every acceptance criterion has direct test evidence or, for non-executable criteria, explicit review evidence.
 
+## Test Infrastructure Boundary
+
+A test may not require standing up infrastructure to run. This is a design-time constraint on what tests may depend on, distinct from the execution boundary above, which governs who may run them.
+
+| Prohibited dependency | Default reach instead |
+|---|---|
+| A real database or any container/service that must be started (`docker compose`, Testcontainers, embedded/in-process database servers) | In-memory fake or mock of the port/repository interface |
+| Device or platform simulators/emulators | Unit tests over the logic behind the platform boundary |
+| UI tests requiring interaction or a running app | State/ViewModel unit tests |
+| Any network, cloud, or external API endpoint | Mocked client at the adapter seam |
+
+- Testcontainers and embedded/in-process database servers do not escape this rule; they are still standing up a database.
+- The suite must run from the repository's plain test command with no preceding setup step. If a README's *Human validation* section needs a service started first, that is the defect to fix.
+- Rationale is throughput, and it is deliberate: exactly one human can run `V2`/`V3` commands, so every infra-dependent test converts into manual work and stalls closure.
+
+### What mocked tests may and may not claim
+
+Mocking narrows what a passing suite proves. That narrowing is recorded, never assumed away.
+
+| Provable against a mock | Not provable against a mock |
+|---|---|
+| Domain rules, invariants, and guard clauses that live in the domain object | Real transaction atomicity, commit, or rollback |
+| Orchestration and call composition — which port methods are invoked, in what order, with what arguments | Write-conflict, locking, isolation, or any concurrency semantics |
+| Error mapping, propagation, and short-circuit ordering | Driver, serialization, or query behavior |
+| Adapter input/output shaping | Unique-constraint, TTL, or index enforcement |
+
+- A mock never demonstrates the behavior of the thing it replaces. A test that simulates a conflict proves the fake simulates a conflict.
+- Never write a mocked test that appears to cover a right-hand-column property. Deleting the coverage and recording the gap is strictly better than a green test that overstates itself.
+- When a guarantee moves into the right-hand column, record it in the spec as reasoned-but-unproven residual risk, naming the guarantee, the reasoning that supports it, and what would prove it.
+- `V2`/`V3` certify the suite that exists. Neither level may be reported as evidence for a right-hand-column property; passing means the mocked suite passed, not that the infrastructure behaves as designed.
+
 ## Test-First Human-in-the-Loop Red-Green-Refactor
 
 1. **Red intent (agent):** write the smallest selected test first and state the expected behavioral failure and why it should fail before production changes.
