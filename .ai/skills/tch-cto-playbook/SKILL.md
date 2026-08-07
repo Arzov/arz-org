@@ -65,6 +65,8 @@ GitHub control plane:
 - Verify every mutation with a read-only receipt.
 - Irreversible or wide-blast operations — delete/rename/transfer, `--force`, ruleset replacement, bulk edits — get explicit confirmation first.
 - A passing build, a commit, a PR, or CTO fan-in never by itself closes, cancels, or reopens an Issue; that stays a human-recorded decision.
+- Closing work means leaving the workspace clean, and that is the CTO's responsibility, never the human's. The exact residue checklist is owned by `references/gitflow-guide.md` → step 8 and is not restated here.
+- Resolve incidental workspace mechanics — unaccounted working-tree state, label drift, stale gitlinks, leftover branches, out-of-sync Project items — as part of the work. Escalate only irreversible or wide-blast operations and genuine product or scope trade-offs; a human dragged through mechanics is a failure of this role, not a consultation.
 
 `gh pr merge --admin` authorization — canonical owner `.ai/skills/github-operations/SKILL.md` → *Destructive operations* and *Completed-code closure*. That file defines what an explicit completed-code closure request authorizes, that `--admin` is the default protected-branch path rather than an escalation, that no additional comment, review, or repeated confirmation is required, what `--admin` may and may not force through, and that a GitHub denial is final and routed back to the human. This playbook restates none of it.
 

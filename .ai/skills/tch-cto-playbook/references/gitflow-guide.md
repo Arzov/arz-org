@@ -77,7 +77,11 @@ In scope: a change whose objective is an agent, skill, command, plugin, agent ru
 | Planning gate | Every normal review gate, including human review |
 | SDD artifact | Every protected-path rule and external-mutation gate |
 | Issue-derived branch | Preserving and reporting unrelated changes |
+| — | Landing in every runtime the artifact exists in, in the same change |
 
+- Canonical content lives in `.ai/`; `.claude/` and `.opencode/` carry thin stubs and their own agent definitions. A change that lands in one runtime only is a silent behavior fork between two setups meant to act identically.
+- Agent definitions cannot be centralized — `.claude/agents/*.md` uses `tools:`, `.opencode/agents/*.md` uses `mode`/`permission` — so edit both, keeping bodies identical except for genuinely runtime-specific lines.
+- When touching an agent artifact, audit the same file across both runtimes for pre-existing drift and reconcile it in the same change.
 - The exception removes only the work-tracking and branch-creation requirements.
 - Make the change on the currently checked-out branch, including central `main` or an active central or child/project branch.
 - The branch keeps its existing base and target.
@@ -406,6 +410,19 @@ git show-ref --verify "refs/heads/${BRANCH}"            # must be absent
 - Never delete a permanent branch (`main`, `dev`), an unmerged branch outside an exact cancellation disposition, a changed ref, a fork ref, or a ref from another repository during completed-code cleanup.
 - Never use `gh pr merge --delete-branch`, because it deletes a predecessor before final closure.
 - A deletion denial is a reported cleanup blocker, not a reason to bypass protection.
+
+Closure is not complete while any of these remains. The next work must never open onto a dirty tree left by the previous one:
+
+| Residue | Required end state |
+|---|---|
+| Uncommitted or unaccounted-for working-tree state | `git status --porcelain=v1` empty, or every entry attributed and dispositioned |
+| Stale submodule gitlinks | Recorded gitlink equals each merged child's `mergeCommit.oid` (step 6) |
+| Temporary branches past their cleanup point | Deleted remotely and locally per the rules above |
+| Closed Issue carrying a non-terminal `state:*` label | Exactly `state:done` or `state:cancelled` |
+| Project item out of sync with its Issue | `Status` mirrors the canonical Issue state |
+
+- Verify this table with read-only receipts before reporting the work closed.
+- Leaving any row for the human to discover is a defect in the closure, not a follow-up.
 
 ### 9. Human-directed cancellation
 
