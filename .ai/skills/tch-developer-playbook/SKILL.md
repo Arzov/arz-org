@@ -148,7 +148,9 @@ Canonical structure and layer tables: `.ai/skills/tch-cto-playbook/references/he
 ### Backend Testing
 
 - Clean ≥95% line, branch, and function coverage with no repository regression.
-- Use Mockk for mocks; write integration tests with embedded MongoDB or Testcontainers.
+- Mockk or in-memory fakes at the port/repository boundary only.
+- Never Testcontainers, embedded/in-process Mongo, live DB, `docker compose`, or any service start as a test dependency.
+- Canonical boundary and mock claim limits: `.ai/skills/tch-quality/references/quality-gates.md` → *Test Infrastructure Boundary*.
 - Example: `.ai/skills/tch-cto-playbook/examples/koin-test.kt`.
 
 ### Backend Environment
@@ -228,7 +230,9 @@ Canonical structure and layer tables: `.ai/skills/tch-cto-playbook/references/he
 
 - Clean ≥95% coverage for executable UI logic (ViewModels, use cases); use Mockk for mocks.
 - Provide a composable `@Preview` for all screens and major components.
-- Write integration tests for navigation flows.
+- Navigation and screen flows → ViewModel/state unit tests; never interactive UI drivers or a running app as the default path.
+- Simulator/device evidence only when an acceptance criterion requires a human device check (Accessibility / Responsive Design).
+- Canonical boundary: `.ai/skills/tch-quality/references/quality-gates.md` → *Test Infrastructure Boundary*.
 
 ### Frontend Report Template
 
