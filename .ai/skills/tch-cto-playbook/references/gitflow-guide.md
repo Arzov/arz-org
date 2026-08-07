@@ -309,6 +309,22 @@ gh pr view "$PR" --repo "$REPO" \
 - Merge each ready participating PR in dependency order: children first, central last.
 - Do not use `--delete-branch`; all temporary refs remain until the verified final closure receipt of step 8.
 
+Gitlink sync — after every child merge, before the central merge:
+
+- For each submoduled child repository whose PR merged in this sequence, record its merge commit as the central gitlink on the central branch. A closure that merges children but leaves a stale gitlink is incomplete, and the drift surfaces later as a step-2 dirty-worktree failure that blocks unrelated approved work.
+- This is the one gitlink change the closure decision itself authorizes, scoped to the repositories merged in this sequence; any other submodule-pointer change still needs its own approved scope.
+- Stage only gitlink paths, in one commit, with no product change.
+
+```sh
+git -C "$WORKTREE" submodule update --remote --no-fetch -- "$SUBMODULE_PATH"
+test "$(git -C "$WORKTREE/$SUBMODULE_PATH" rev-parse HEAD)" = "$CHILD_MERGE_SHA"
+git -C "$WORKTREE" add -- "$SUBMODULE_PATH"
+git -C "$WORKTREE" commit -m "chore(gitlinks): sync <repos> to ${WORK_ID} merge commits"
+test -z "$(git -C "$WORKTREE" status --porcelain=v1)"
+```
+
+- Verify each recorded gitlink equals the child PR's `mergeCommit.oid` before marking the central PR ready; a mismatch fails closed.
+
 ```sh
 gh pr merge "$PR" --repo "$REPO" --merge --admin --match-head-commit "$EXPECTED_HEAD_SHA"
 gh pr view "$PR" --repo "$REPO" \
