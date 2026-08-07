@@ -84,7 +84,8 @@ One collection and one persistence document removed. No route change, no schema 
 
 ### Risks
 
-- Concurrent-loser failure mode changes from `MongoWriteException` (duplicate key) to `MatchResultAlreadyFinalizedException` → AC7 audits the route mapping and the `stg-app` `ErrorCodeTranslator`; report, do not silently expand.
+- ~~Concurrent-loser failure mode changes from `MongoWriteException` (duplicate key) to `MatchResultAlreadyFinalizedException`~~ → **resolved, see D3.** Audited clean and is a strict improvement: the old path surfaced an untranslated 500, the new one a translated 409. No `stg-app` change needed.
+- **The integration harness bypassed both production guards** → discovered at fan-in, resolved by T8. See D2. This was the plan's largest error: `V3` would have gone green on two tests that no longer proved anything.
 - Drift exposure: with the ledger gone, nothing is *named* "idempotency". A future refactor moving `result` out of `matches` would silently break guard 2 → AC5's comment is the mitigation.
 - Out-of-scope files carry `match_xp_awards` strings: `TeamStateMigrationMongo.kt` comments (historical R7 record) and `TeamStateMigrationMongoTest.kt:52`, whose forbidden-substring check runs over `backfill.path` **values**, not source text. Both stay untouched; AC1's grep is scoped accordingly.
 
@@ -107,8 +108,12 @@ Feature validation level: `V3`
 
 | ID | Expected Red | Evidence source |
 |---|---|---|
-| TT1–TT4 | Compilation failure while `rawAwards`/`MatchXpAwardDocument` references remain after T1 | human/CI |
+| TT1 | Without T8, `2 successes` and `matchesPlayed == 2` — the harness had no guard once the ledger insert was removed. With T8, `1 success / 1 failure` and `matchesPlayed == 1`. | human/CI |
+| TT2 | Without T8, no exception raised and `matchesPlayed == 2`. With T8, `MatchResultAlreadyFinalizedException` and `matchesPlayed == 1`. | human/CI |
+| TT3–TT4 | Compilation failure while `rawAwards`/`MatchXpAwardDocument` references remain after T1 | human/CI |
 | TT5 | No Red expected — it already passes and must keep passing; it is the guard-1 regression test | human/CI |
+
+TT1 and TT2 are the two tests D2 revealed were proving nothing after the ledger removal. Their Red above is the observed inversion, not a hypothetical.
 
 ### Non-Executable Criteria
 
@@ -134,13 +139,35 @@ The README states this repository configures no coverage report, so no coverage 
 
 ### stg-api
 
-- [ ] T1 DELETE `src/main/kotlin/com/arzov/streeling/infra/match/mongo/MatchXpAwardDocument.kt`
-- [ ] T2 MODIFY `src/main/kotlin/com/arzov/streeling/core/match/port/MatchResultUnitOfWork.kt` — remove `insertAward` from `Scope` (L22) and the now-unused `MatchXpAward` import (L5); add the idempotency-contract comment
-- [ ] T3 MODIFY `src/main/kotlin/com/arzov/streeling/infra/match/mongo/MatchResultUnitOfWorkMongo.kt` — remove the `awards` handle (L49), the `insertAward` override (L125–127), and the `MatchXpAward`/`MatchXpAwardDocument` imports
-- [ ] T4 MODIFY `src/main/kotlin/com/arzov/streeling/app/match/ReportMatchResultService.kt` — remove `insertAward(award)` (L100); remove `wasTerminal` (L62) and reduce `shouldAward` to the state check (L69); add the idempotency-contract comment; keep the `MatchXpAward` import
-- [ ] T5 DELETE `src/test/kotlin/com/arzov/streeling/infra/match/mongo/MatchXpAwardDocumentTest.kt`
-- [ ] T6 MODIFY `src/test/kotlin/com/arzov/streeling/infra/match/mongo/MatchResultUnitOfWorkMongoTeamIntegrationTest.kt` — remove `rawAwards` (L82), the `MatchXpAwardDocument` import, and the ledger assertions (L107, L115–116, L141, L161); keep all four tests and the `matchesPlayed == 1` assertions
-- [ ] T7 MODIFY `src/test/kotlin/com/arzov/streeling/app/match/ReportMatchResultServiceTest.kt` — remove `insertedAwards` (L548) and the `insertAward` override (L572–573); rewrite L329–336 and L358–359 to assert on observed effects (user progression XP, team progression, team match record) instead of the captured award
+- [x] T1 DELETE `src/main/kotlin/com/arzov/streeling/infra/match/mongo/MatchXpAwardDocument.kt` — **executed by the CTO**, see *Execution divergences* below
+- [x] T2 MODIFY `src/main/kotlin/com/arzov/streeling/core/match/port/MatchResultUnitOfWork.kt` — remove `insertAward` from `Scope` (L22) and the now-unused `MatchXpAward` import (L5); add the idempotency-contract comment
+- [x] T3 MODIFY `src/main/kotlin/com/arzov/streeling/infra/match/mongo/MatchResultUnitOfWorkMongo.kt` — remove the `awards` handle (L49) and the `insertAward` override (L125–127); remove the `MatchXpAward` import only — **there was never a `MatchXpAwardDocument` import to remove; it is in the same package**
+- [x] T4 MODIFY `src/main/kotlin/com/arzov/streeling/app/match/ReportMatchResultService.kt` — remove `insertAward(award)` (L100); remove `wasTerminal` (L62) and reduce `shouldAward` to the state check (L69); add the idempotency-contract comment; keep the `MatchXpAward` import
+- [x] T5 DELETE `src/test/kotlin/com/arzov/streeling/infra/match/mongo/MatchXpAwardDocumentTest.kt` — **executed by the CTO**, see *Execution divergences* below
+- [x] T6 MODIFY `src/test/kotlin/com/arzov/streeling/infra/match/mongo/MatchResultUnitOfWorkMongoTeamIntegrationTest.kt` — remove `rawAwards` (L82) and the ledger assertions; keep all four tests and the `matchesPlayed == 1` assertions. **Corrections to the cited lines:** assertions extended past L107/L115–116/L141/L161 to **L201, L209, L255, L285**; `import kotlin.test.assertNull` became unused and was removed; there was never a `MatchXpAwardDocument` import (same package)
+- [x] T7 MODIFY `src/test/kotlin/com/arzov/streeling/app/match/ReportMatchResultServiceTest.kt` — remove `insertedAwards` (L548) and the `insertAward` override (L572–573); rewrite L329–336 and L358–359 to assert on observed effects. **Correction:** `insertedAwards` had three further reads at **L378, L392, L407** that also had to go or the file would not compile
+- [x] T8 MODIFY the same integration test — retarget `awardOnce` onto `findResult`/`applySharedCaptainReport`/`saveResult`; add the `reportFor` helper; narrow TT2 to `assertFailsWith<MatchResultAlreadyFinalizedException>`. **Added by the CTO at fan-in**, see *Execution divergences*
+
+### Execution divergences (recorded 2026-08-07)
+
+**D1 — T1/T5 could not be done by the leaf.** `tch-developer` has `Read`/`Grep`/`Glob`/`Edit`/`Write` and no way to remove a path. It correctly refused to simulate a deletion by writing an empty file and reported a blocker. The CTO executed both `git rm`s at fan-in. **Envelope lesson: never assign a DELETE task to this leaf — it structurally cannot perform one.**
+
+**D2 — §2/§3 were wrong about the test harness, and AC6 needed real work.** The plan claimed the two STG-43 concurrency tests survive "nearly unchanged" once `rawAwards` assertions are dropped. False. `awardOnce` drives `unitOfWork.execute { … }` directly and called **neither `findResult` nor `saveResult`**, so the ledger insert was that harness's *only* double-award prevention — the production guards were never in the harness's path at all. With `insertAward` removed, both tests would have inverted:
+
+| Test | Would have become | Cause |
+|---|---|---|
+| TT1 concurrent | `2 successes`, `matchesPlayed == 2` | Loser's WriteConflict carries `TRANSIENT_TRANSACTION_ERROR`; `execute()`'s retry loop (`MAX_TRANSACTION_ATTEMPTS = 3`) re-runs it to a clean commit |
+| TT2 repeated | `assertFailsWith` never throws, `matchesPlayed == 2` | Nothing checked terminal state |
+
+Resolution (T8): `awardOnce` now brackets the award in `findResult` → `applySharedCaptainReport` → `saveResult`, reproducing the production composition. **No new mechanism was introduced** — both guards already existed and are the ones §2 names.
+
+Guard coverage is genuine, not assertion-fitting: guard 2 forces serialization, guard 1 converts the retry into a non-transient failure the retry loop cannot swallow. Neither alone suffices — without guard 2 both transactions commit; without guard 1 the retry succeeds and double-awards. TT2 is asserted on the exact `MatchResultAlreadyFinalizedException` rather than `Exception`, so it cannot pass on an unrelated fault.
+
+The harness reaches guard 1 through `applySharedCaptainReport` while production uses `applyDistinctCaptainReport`. Both are thin public wrappers over the same private `rejectTerminalWrite()`; the shared-report entry point resolves to a terminal state in one call instead of requiring two agreeing captain reports. The guard under test is identical.
+
+**D3 — AC7 came back clean; no `stg-app` branch needed.** `MatchResultAlreadyFinalizedException` → `ErrorCode.MATCH_RESULT_ALREADY_FINALIZED` (`ErrorCode.kt:62`) → `409 Conflict` (`MatchRoutes.kt:486–487` via `respondMatchResultError` at 687–709) → `ErrorCodeTranslator.kt:91` in `stg-app`. Strict improvement: the old duplicate-key `MongoWriteException` fell through `else -> throw exception` at `MatchRoutes.kt:488` and surfaced as an untranslated 500.
+
+This divergence changes **how** AC6 is proven, not what it requires. Scope, exclusions, and all acceptance criteria are unchanged, so it is recorded here rather than returned to planning.
 
 ### Post-merge manual step (human-owned, `fjbarrientosg`)
 
