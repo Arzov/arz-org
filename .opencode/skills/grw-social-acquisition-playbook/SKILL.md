@@ -1,6 +1,6 @@
 ---
 name: grw-social-acquisition-playbook
-description: "Bounded social listening and potential-user acquisition research for Arzov. Use for delegated segment research, content pillars, day-by-day calendars, drafts, channel/frequency plans, funnels, UTM proposals, and evidence packs."
+description: "Bounded social acquisition research, drafting, authorized execution, and evidence. Use for segments, content, calendars, funnels, UTMs, publication, campaigns, outreach, and measurement packages."
 ---
 
 Canonical content lives at `.ai/skills/grw-social-acquisition-playbook/SKILL.md`. Read that file and follow it.

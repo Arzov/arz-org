@@ -2,6 +2,6 @@
 
 Canonical ARZ feature artifacts live at `projects/arzov/.ai/specs/arz-{feature}/`.
 
-Each feature folder may contain `spec.md`, `plan.md`, and `tasks.md` under the SDD contract. Completed ARZ records stay flat in this root (`Status: done` marks completion). Company specifications live flat under the workspace root `.ai/specs/org-{feature}/`.
+New durable work uses one `spec.md` with Intent, Delivery Plan, Evidence, and Work Packages. Existing separate `plan.md`/`tasks.md` files remain legacy contracts and are not mechanically converted. Completed ARZ records stay in this root; company specifications live under `.ai/specs/org-{feature}/`.
 
 Project skills remain separate at `projects/arzov/.opencode/skills/`; this specification root is never a skill-discovery path.

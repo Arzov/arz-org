@@ -11,7 +11,7 @@ description: "Conventions for GitHub CLI work on Arzov repositories, Issues, lab
 | `gh pr merge --admin` authorization | What authorizes it, what it may do, what it may never do, denial handling |
 | GitHub-side procedures | Labels, central Issues, repositories, organization defaults, rulesets, the `Arzov Work` Project |
 
-- The complete Git-side base/ref/kickoff procedure and the role-specific PR bodies are canonical in `.ai/skills/tch-cto-playbook/references/gitflow-guide.md` → *CTO Control-Plane Runbook*.
+- The complete Git-side route, preflight, PR, merge, and cleanup procedure is canonical in `.ai/skills/tch-cto-playbook/references/gitflow-guide.md`.
 - The lifecycle, planning gate, and human terminal gates are canonical in `.ai/skills/work-management/references/work-management.md`.
 - Format contract (conciseness): `.ai/skills/core/references/writing-style.md` — not restated here.
 
@@ -38,20 +38,17 @@ description: "Conventions for GitHub CLI work on Arzov repositories, Issues, lab
 - After a mutation, verify with a read-only receipt instead of trusting the exit code, and report what was done.
 - Only an operation the approved plan does *not* imply needs its own confirmation.
 
-| Role | GitHub authority |
+| Subject | GitHub authority |
 |---|---|
-| `tch-cto` | The only role that executes Git or `gh` control-plane operations |
-| `org-ceo` | Orchestrates and routes an authorized operation to the CTO |
-| `grw-cgo` | Routes authorized Growth operations to the CEO/CTO path |
-| `tch-developer` | Implements and submits evidence only; never touches Git or GitHub |
-| `grw-social-acquisition` | Researches and drafts only; never touches Git or GitHub |
-
-- No automation holds an operator role.
+| Any agent | Exact Git/`gh` operations authorized by its envelope when the runtime and GitHub permit them |
+| Accountable leader | Operation design · dependency order · fan-in · receipts |
+| Specialist | Exact delegated mutation only · never widens lifecycle or external scope |
+| Automation | Separately approved deterministic contract only · never infers acceptance |
 - if `gh` is missing (`gh --version`), authentication fails, or the target genuinely differs from what was requested → stop and report it.
 
 ## Destructive operations
 
-- Confirm intent explicitly first for irreversible or wide-blast operations — GitHub will allow them if the user has the right: delete/rename/transfer a repository · `--force` · `--admin` bypass outside completed-code closure · bulk edits · closing many Issues · editing rulesets or secrets.
+- Warn and confirm intent explicitly first for irreversible, credential-exposing, or wide-blast operations: delete/rename/transfer a repository · `--force` · `--admin` bypass outside completed-code closure · bulk edits · closing many Issues · editing rulesets or secrets.
 - This is judgment, not a hard denial — avoid a fat-fingered irreversible action, not relitigate GitHub's permission model.
 - Deleting an already-merged temporary branch is routine cleanup, not a destructive operation.
 
@@ -64,121 +61,24 @@ description: "Conventions for GitHub CLI work on Arzov repositories, Issues, lab
 - The request never authorizes publication, deployment, unrelated mutations, or an admin bypass for other work.
 - Other irreversible or wide-blast operations still require explicit intent under the rule above.
 
-## Branches and PRs — deterministic control plane
+## GitFlow Operations
 
-- Work start is one approved operation. The CTO:
+Branch grammar, bases/targets, idempotent work start, draft PRs, `work:final`, reconciliation, merge order, cancellation, and cleanup are canonical only in `.ai/skills/tch-cto-playbook/references/gitflow-guide.md`.
 
-1. verifies auth, repository/remote, clean worktree, and exact equality of local/remote/GitHub source and target SHAs;
-2. checks all local/remote refs and all PR states;
-3. creates or idempotently recovers each branch from the verified SHA;
-4. creates the exact empty kickoff only when head would otherwise equal PR base;
-5. pushes without force;
-6. opens an immediate draft PR;
-7. applies `work:final` only to the central PR;
-8. records linkage; and
-9. reads back every mutation.
+GitHub-specific additions:
 
-- Any mismatch fails closed.
-
-```sh
-gh pr list --repo "$REPO" --state all --head "$BRANCH" \
-  --json number,url,state,isDraft,baseRefName,headRefName,headRefOid,labels
-gh pr create --repo "$REPO" --base "$TARGET" --head "$BRANCH" --draft \
-  --title "$TITLE" --body-file "$BODY_FILE"
-gh pr edit "$CENTRAL_PR" --repo Arzov/arz-org --add-label work:final
-gh pr view "$PR" --repo "$REPO" \
-  --json number,url,state,isDraft,baseRefName,headRefName,headRefOid,labels,body
-gh pr ready "$PR" --repo "$REPO"
-```
-
-- Child and reconciliation bodies contain the exact non-closing `Arzov/arz-org#<number>` reference and no `work:final`.
-- The central body contains the same child, the participating PR/SHA links, `work:final`, and the approved closing reference.
-- Newly created PRs must read back as drafts.
-- A deterministic kickoff commit is the only exception to the ordinary explicit commit prompt: the approved work-start decision authorizes it with exact subject `chore(gitflow): initialize <SCOPE-NUMBER> <route> coordination`, only when required to make head differ from base, and only when its parent/tree checks prove no product change.
-
-### Completed-code closure
-
-- Before closure, verify fan-in, explicit human closure, PR identity/head/base/body/labels, readiness, checks, available human-review evidence, and the dependency graph; then merge participating child PRs in dependency order.
-
-Release/hotfix reconciliation:
-
-1. after a release/hotfix PR merges to `main`, capture its full `mergeCommit.oid` and require equality with the resulting GitHub `main` ref;
-2. derive the deterministic `backport/*-<sha7>` branch;
-3. the CTO creates its non-closing PR to `dev` as a **draft** from that exact SHA; and
-4. mark that PR ready and merge it before central final, unless a human-recorded exception exists.
-
-- No workflow or script creates, owns, readies, or merges reconciliation.
-
-- `--admin` is the **default** path for merging into a protected branch, not an escalation; GitHub is the permission authority — if the authenticated user holds the permission the merge proceeds, if not GitHub rejects it and nothing is bypassed.
-- Do not stage a deliberate ordinary-merge failure to "earn" it.
-- Do not ask for extra confirmation.
-
-```sh
-gh pr merge "$PR" --repo "$REPO" --merge --admin --match-head-commit "$EXPECTED_HEAD_SHA"
-gh pr view "$PR" --repo "$REPO" \
-  --json number,url,state,mergedAt,mergeCommit,baseRefName,headRefName,headRefOid
-```
-
-**What `--admin` may and may not do.**
-
-| `--admin` bypasses a protection rule | `--admin` never forces a real failure through |
-|---|---|
-| A required review that no one can supply | A genuinely failing check that closure did not accept |
-| An email pattern GitHub's own merge commit cannot satisfy | A merge conflict |
-| A required check that the closure decision accepted | An invalid route or base |
-| — | Stale or ambiguous state |
-| — | A wrong head SHA, or a network error |
-
-- Verify mergeability, head SHA, and check status **before** merging, because `--admin` will not distinguish them for you.
-- `--match-head-commit` is mandatory.
-- Do not use `--delete-branch` during any merge.
-- A structurally unavailable approving review may explain protection but is never replaced with an agent-authored approval.
-
-**If GitHub denies the attempt,** accept it immediately — never retry, escalate, or look for a workaround.
-
-- Report to the human, in plain terms: they lack the GitHub permission for this operation, and the work must route through the ordinary gitflow instead — get the PR approved, or ask their organization admin or a colleague to review and merge it.
-- Name the exact ruleset, approval, or admin blocker plus partial receipts.
-- Stop that dependency path and keep dependents and the Issue open.
-- Independent ready child PRs may continue, and central remains last.
-
-After all child/reconciliation receipts:
-
-1. mark the central PR ready and merge it last;
-2. verify the central merge and the approved close reference;
-3. reconcile and read back the Issue as closed/completed with only `state:done` and its `Arzov Work` item as `Done`;
-4. if the close reference failed → use only the separately authorized canonical repair-after-merge path; and
-5. only after both terminal receipts, re-read the expected branch SHAs and delete merged temporary refs remotely and locally.
-
-- Permanent, unmerged, changed, fork, or unrelated refs are forbidden.
-- An absent ref is an idempotent no-op.
-- Cleanup is part of the same closure decision and needs no per-branch prompt.
-
-- Authorization is per closure decision, not per artifact: the human's one explicit closure decision is complete, standing authorization for every dependency-ordered `--admin` attempt in that closure.
-- It reaches the CTO however it arrives, including relayed through the CEO/orchestrating main thread (`delegation-contract.md` → *Delegation Topology and Runtime Dispatch*): a carrier relaying another leader's or the human's authorization has not bypassed anyone.
-- Do not require, wait for, or ask the human to post a fresh first-party GitHub comment, review, or approval as additional proof before using `--admin`; that re-litigates a decision the human already made.
-- A prior closure's own extra caution is not a standing precedent that every future closure must repeat.
-- Each closure's authorization is the human's decision for that closure, not a procedural artifact to reprove.
-- `--admin` is categorically distinct from `gh pr review --approve` or any command posting content under the human's own GitHub identity — posting as the human is different in kind, not degree; no closure decision, however explicit, ever authorizes it.
-
-| Operation | Verdict | Why |
-|---|---|---|
-| `gh pr merge --admin` | Permitted under an approved closure decision | It bypasses a protection rule under authority the agent already holds via `gh`'s own authentication as the current user |
-| `gh pr review --approve` | Refused unconditionally | It fabricates or misattributes a personal action to the human — an impersonation/misattribution concern, not an authorization-strength one |
-
-### Cancellation
-
-- Cancellation never enters the merge path.
-- Require the recorded human rationale plus a `preserve` or `delete` disposition for every unmerged temporary branch.
-- Close every abandoned open PR without merge and verify `state=CLOSED` plus `mergedAt=null`.
-- `preserve` means record local/remote SHAs and leave both refs.
-- `delete` is permitted only for an enumerated branch after closed-unmerged and unchanged-SHA receipts.
-- Use compare-and-delete locally, never a force-push or a history rewrite.
-- Then reconcile and read back `state:cancelled`, closed-as-not-planned, and Project `Cancelled`.
-- A missing disposition, SHA drift, a permanent branch, or a merged PR fails closed.
+- Read each mutation back; never infer success from exit code.
+- `gh pr merge --admin` is permitted only under the explicit completed-code closure decision; GitHub remains the permission authority.
+- Before merge, verify repository, head/base, current head SHA, mergeability, checks, labels/body, dependencies, and human closure.
+- `--admin` bypasses protection only; it never fixes a conflict, stale head, wrong route, failed/unaccepted check, wrong SHA, or network error.
+- `--match-head-commit` is mandatory; never use merge-time branch deletion.
+- Provider denial stops that dependency path. Never retry by weakening protection or fabricating/self-submitting human approval.
+- Cancellation never merges abandoned work; use only the human-recorded `preserve`/`delete` dispositions.
+- Fastlane Match `{project}-{dev|prd}` credential branches are permanent provider state and never ordinary cleanup targets.
 
 ## Labels
 
-`.github/issue-taxonomy.json` is the source of truth for label names, colors, and descriptions. To create a label, copy the tuple from that file:
+`.github/issue-taxonomy.json` is the source of truth for label names, colors, and descriptions. Any authorized agent may create a label by copying the tuple from that file:
 
 ```sh
 gh label list --repo Arzov/arz-org --limit 100 --json name,color,description   # inspect first
@@ -200,10 +100,10 @@ Operational work is tracked as Issues in `Arzov/arz-org` — the sole naming exc
 | `type:*` | Exactly one |
 | `state:*` | Exactly one |
 | `scope:org\|arz\|stg` | Exactly one |
-| `work:parent\|child` | Exactly one |
+| `work:parent\|child\|standalone` | Exactly one |
 | `priority:p0\|p1\|p2\|p3` | Exactly one |
 
-- Planners always propose the priority and a Target Date; the human confirms or adjusts them.
+- Priority defaults to proposed `P2` when no stronger signal exists. Target Date is optional unless work is time-bound and is human-approved when set/changed.
 - Follow the lifecycle in `.ai/skills/work-management/references/work-management.md`.
 - For every new central operational Issue, create the canonical Issue first and then add that Issue to the sole private `Arzov Work` Project.
 - Project indexing is required but remains non-canonical and never changes lifecycle.
@@ -215,7 +115,7 @@ Operational work is tracked as Issues in `Arzov/arz-org` — the sole naming exc
 Common shapes:
 
 ```sh
-gh issue create --repo Arzov/arz-org --title <title> --body-file <path> --label <type> --label <state> --label <scope> --label <hierarchy>
+gh issue create --repo Arzov/arz-org --title <title> --body-file <path> --label <type> --label <state> --label <scope> --label <hierarchy> --label <priority>
 gh project item-add <project-number> --owner Arzov --url <issue-url>   # mandatory for every new central Issue — do not skip this step
 gh issue comment '<n>' --repo Arzov/arz-org --body-file <path>
 gh issue edit '<n>' --repo Arzov/arz-org --remove-label 'state:<old>' --add-label 'state:<new>'

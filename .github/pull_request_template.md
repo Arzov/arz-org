@@ -1,6 +1,6 @@
-## Central executable child
+## Central work item
 
-<!-- Use the exact non-closing reference to the direct child, not its initiative parent. Example: Arzov/arz-org#123. -->
+<!-- Use the exact non-closing reference to the standalone or direct-child work item. Example: Arzov/arz-org#123. -->
 Central Issue: Arzov/arz-org#
 Visible ID: <!-- UPPERCASE scope code plus Issue number, for example ORG-42 or STG-123 -->
 
@@ -18,10 +18,10 @@ Visible ID: <!-- UPPERCASE scope code plus Issue number, for example ORG-42 or S
 
 ## Completion and safety
 
-- [ ] This PR references the executable child, not only the initiative parent.
+- [ ] This PR references the executable work item, not only an initiative parent.
 - [ ] This PR does not auto-merge and does not bypass branch protection.
 - [ ] This PR does **not** declare or trigger a deployment.
-- [ ] Non-final PR: no closing keyword is present and the central child remains open.
-- [ ] Final PR only: the `work:final` label is applied and one closing reference targets the same central child.
+- [ ] Non-final PR: no closing keyword is present and the central work item remains open.
+- [ ] Final PR only: the `work:final` label is applied and one closing reference targets the same central work item.
 
-<!-- A closing keyword is forbidden unless work:final is applied. For the final PR only, add a line such as: Closes Arzov/arz-org#123 -->
+<!-- A closing keyword is forbidden unless work:final is applied. The final PR may live in any participating repository; use a central final PR only when a central artifact changes. -->

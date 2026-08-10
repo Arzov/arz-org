@@ -1,6 +1,6 @@
 ---
 name: commit
-description: "Commit-message drafting and explicitly authorized Conventional Commit execution. Use ONLY when the user asks for a commit message or explicitly asks to commit the current bounded changes; never trigger for general Git, coding, branch, PR, release, or deployment requests."
+description: "Conventional Commit drafting and authorized execution. Use when the user requests a commit message/commit or an approved implementation envelope explicitly includes commits."
 ---
 
 Canonical content lives at `.ai/skills/commit/SKILL.md`. Read that file and follow it.

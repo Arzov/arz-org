@@ -6,7 +6,6 @@ This reference defines central Issue identity, taxonomy, and portfolio-index met
 
 - All new operational work is tracked in `Arzov/arz-org` Issues. Those Issues are canonical and own the body, lifecycle state, assignment and ownership, hierarchy, dependencies, acceptance criteria, approvals, blockers, and evidence.
 - `Arzov/arz-org` is the sole repository-naming exception: it is company/ORG governance despite its `arz-` prefix and never means `Scope=ARZ`. Artifact content belongs in Issue bodies, comments, or attachments, or in approved versioned project repositories. Specs preserve approved decisions; commits, PRs, tests, ADRs, and project folders remain supporting durable memory.
-- The agent-artifact exception in `.ai/skills/work-management/references/work-management.md` is not central operational work and therefore requires no Issue or Project item. It covers changes whose objective is an agent, skill, command, plugin, agent runtime/discovery/permission configuration, agent instruction, or agent-system documentation. Such changes may use the currently checked-out branch, including `main` or an active scope/project branch. If an Issue already exists, it remains canonical for its own lifecycle, but the exception does not require creating or linking one solely for the agent-artifact change.
 - Every central operational Issue must be indexed in exactly one private organization Project, approved only as a non-canonical portfolio index. Create the canonical Issue first, then add it to the Project; indexing is mandatory but never changes lifecycle:
   - Owner: `Arzov`.
   - Title: `Arzov Work`.
@@ -19,9 +18,9 @@ This reference defines central Issue identity, taxonomy, and portfolio-index met
 
 ## Hierarchy and Identity
 
-- An initiative is a parent planning outcome and may have one level of direct executable child Issues.
-- Executable children cannot have children. Initiatives cannot be nested.
-- Each child belongs to one initiative and exactly one registered scope: company `ORG`, ordinary Arzov `ARZ`, or ordinary Streeling `STG`.
+- An initiative is an optional parent for a real aggregate outcome and may have one level of direct executable work-item Issues.
+- A work item is standalone when no aggregate initiative exists, or belongs directly to one initiative. Work items cannot have children; initiatives cannot be nested.
+- Every Issue has exactly one registered scope: company `ORG`, ordinary Arzov `ARZ`, or ordinary Streeling `STG`.
 - Central Issue titles are concise, human-readable descriptions of the intended outcome. They MUST NOT be prefixed with `[SCOPE][DEPARTMENT]` (for example, `[STG][TCH]`) or otherwise duplicate Scope or Department merely for classification; classification remains in the canonical `scope:*` label and the Project `Scope` and `Department` fields.
 - Visible work ID: uppercase `{SCOPE_CODE}-{central-issue-number}`, for example `ORG-42` or `STG-142`. It is derived from canonical Scope plus the GitHub-assigned Issue number and is not a title prefix.
 - Central branch token: lowercase `{scope-code}/{central-issue-number}-{shortname}`, for example `org/42-policy-docs` or `stg/142-team-invite`. A child/project branch uses the applicable GitFlow grammar derived from the same central Issue number; see `.ai/skills/tch-cto-playbook/references/gitflow-guide.md`.
@@ -32,37 +31,37 @@ This reference defines central Issue identity, taxonomy, and portfolio-index met
 Future external Issue/PR metadata uses these mutually consistent groups:
 
 - **Type:** `type:initiative`, `type:feature`, `type:task`, `type:bug`, `type:chore`, `type:campaign`, `type:decision`, `type:skill-candidate`.
-- **Hierarchy:** `work:parent` or `work:child` on Issues; `work:final` only on the one completing PR.
+- **Hierarchy:** `work:parent`, `work:child`, or `work:standalone` on Issues; `work:final` only on the one completing PR.
 - **State:** `state:todo`, `state:ready`, `state:in-progress`, `state:review`, `state:blocked`, `state:done`, `state:cancelled`.
 - **Scope:** one registered `scope:org`, `scope:arz`, or `scope:stg` label.
-- **Priority:** exactly one `priority:*` label (`P0`–`P3`). Planners always propose a priority (and a Target Date) for every new Issue; the human approver confirms or adjusts them.
+- **Priority:** exactly one `priority:*` label (`P0`–`P3`); default proposed `P2` when no stronger signal exists. Target Date is proposed only for time-bound work and is human-approved when set or changed.
 
-Every Issue has exactly one type, one state, one scope, one hierarchy, and one priority label. `state:todo` means captured work whose planning gate is incomplete; `state:ready` means that gate has passed. A blocked item records its blocker and replaces its active state with `state:blocked` until the owner deliberately resumes it. `state:done` means closed as completed; `state:cancelled` means closed as not planned with a recorded rationale. Open Issues use non-terminal states only. Project `Status` uses the corresponding display values but never replaces the Issue state.
+Every Issue has exactly one type, one state, one scope, one hierarchy, and one priority label. Priority defaults to proposed `P2` when no stronger signal exists; `Target Date` is optional unless work is time-bound. `state:todo` means captured work whose planning gate is incomplete; `state:ready` means that gate has passed. A blocked item records its blocker and replaces its active state with `state:blocked` until the owner deliberately resumes it. `state:done` means closed as completed; `state:cancelled` means closed as not planned with a recorded rationale. Open Issues use non-terminal states only. Project `Status` uses the corresponding display values but never replaces the Issue state.
 
-`.github/issue-taxonomy.json` is the source of truth for label names, colors, and descriptions (including `work:final`); this reference does not duplicate those tuples. Only the CTO creates labels, via `gh`; existing exact tuples are no-ops and a name that exists with a different color/description is a conflict to surface, not to overwrite with `--force`. GitHub is the permission authority — the agent does not maintain a per-command allowlist. Local policy and taxonomy files describe intent; they do not by themselves prove that a given label, Issue, or Project field exists externally. Confirm with a read-only `gh` receipt when it matters.
+`.github/issue-taxonomy.json` is the source of truth for label names, colors, and descriptions (including `work:final`). Any authorized agent may create labels via `gh`; exact tuples are no-ops and conflicting tuples are surfaced rather than silently overwritten. GitHub is the permission authority. Local policy does not prove external state; confirm it with a read-only receipt.
 
 ## Intended Issue Forms
 
-Future forms correspond to initiative, feature, task, bug, chore, campaign, decision, and skill candidate. Forms must collect the applicable outcome, registered scope code, department, owner, dependencies, allowed/forbidden writes, frozen contracts, acceptance criteria, validation/evidence, human gates, branch/no-branch decision, Target Date synchronization, terminal approval, and spec/artifact links. Specification links use `.ai/specs/org-{feature}/` for company scope or `projects/{project}/.ai/specs/{scope-code}-{feature}/` for ordinary project scope; legacy project `specs/` roots are invalid. Blank Issues are not part of the intended model, and execution must not depend on the portfolio index.
+Forms collect simple-English planning inputs: goal, requirements, `Done when`, scope, owner, dependencies, artifact/branch decision, evidence, human gates, optional initiative/spec links, priority, and optional Target Date. Technical paths, commands, and frozen contracts belong in leader-owned envelopes, not requester-facing forms.
 
-Issue Forms remain a future operational artifact; labels are created via `gh` under `github-operations`. Confirm what actually exists externally with a read-only `gh` receipt rather than assuming from local files. Leaves never create `.github/**` files or mutate GitHub.
+Local Issue Forms define intended intake; confirm deployed GitHub state with a read-only receipt. Any authorized agent may maintain forms or GitHub state inside its envelope.
 
 ## Ownership and Lifecycle
 
-Follow `.ai/skills/work-management/references/work-management.md` for intake, the Ready planning gate, Target Date audit, state transitions, evidence review, human completion/cancellation gates, and reopen-to-Todo reassessment. Leaders delegate through `delegation-contract.md`; leaves submit evidence and never mutate the Issue. No state, date, closure, or reopen transition is automatic.
+Follow `.ai/skills/work-management/references/work-management.md` for Planning, Implementation, evidence, human terminal gates, and reopen-to-Todo reassessment. Agents mutate lifecycle only when the envelope authorizes the exact action. No state, date, closure, or reopen transition is automatic.
 
 ## Cross-Repository PR Linkage
 
-Canonical owner: `.ai/skills/tch-cto-playbook/references/gitflow-guide.md` → Central Issue and PR Contract.
+Canonical owner: `.ai/skills/tch-cto-playbook/references/gitflow-guide.md`.
 
-- When a child/project executable artifact changes, its branch decision records the paired central `{scope-code}/{central-issue-number}-{shortname}` branch and the applicable child GitFlow branch for the same child. The central branch is the Issue-scoped coordinator and, when it otherwise has no central versioned artifact, retains only the exact zero-diff kickoff created by the CTO runbook. Central-only versioned work records only the central branch; Issue-only work records `no branch`. Neither route authorizes a submodule-pointer change.
-- Every executing-repository PR cites the exact child non-closing reference, for example `Arzov/arz-org#142`. For cross-repository code work, child PRs use the non-closing reference and never carry `work:final`. Normal child feature/fix/chore PRs target `dev`; release/hotfix PRs target `main`. None of this deploys, releases, or promotes code.
+- Create a route only in each repository whose approved versioned artifact changes. Never create an empty central coordinator route for a child-only change.
+- Intermediate PRs cite the non-closing central work item. Exactly one completing PR, in any participating repository, carries `work:final` and the approved closing reference; use a central final PR only when a central artifact changes. Issue-only work records `no branch`; submodule pointers change only when explicitly planned.
 
 ## Mutation Boundary
 
 - Issue creation, comments, labels, forms, milestones, hierarchy links, assignments, state changes, close/reopen, Project creation/configuration/items, Target Date updates, branches, commits, pushes, PRs, and PR labels are mutations.
-- Only the CTO executes Git/GitHub control-plane mutations; GitHub enforces external permissions. The CEO orchestrates and routes authorized operations; the CGO routes through that path; both leaves implement or supply evidence only and remain denied from Git/GitHub. Once the user approves the plan, work start, completed-code closure, or cancellation, the CTO executes its exact deterministic sequence without per-command confirmation and verifies every mutation with a read-only receipt.
-- Unrelated irreversible/wide-blast operations still require exact confirmation. An explicit completed-code closure request itself authorizes corresponding dependency-ordered `gh pr merge --admin` attempts — the default protected-branch path; it needs no additional comment or confirmation. Cancellation authorizes deletion only for each enumerated unmerged temporary branch and never authorizes merge.
+- Any agent may execute Git/GitHub mutations when the approved envelope states the exact operation and the runtime/provider permits it. The accountable leader retains fan-in; every mutation receives a read-only receipt.
+- Irreversible, credential-exposing, ambiguous, or wide-blast operations require warning and exact confirmation. Completed-code closure authorizes its corresponding dependency-ordered merge sequence; cancellation authorizes only its enumerated dispositions.
 
 Canonical owner for all `gh` mutation authority: `.ai/skills/github-operations/SKILL.md`.
 

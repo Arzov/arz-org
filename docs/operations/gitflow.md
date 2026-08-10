@@ -1,6 +1,6 @@
 # GitFlow — Operator Overview
 
-The canonical active policy and complete CTO command runbook is [`.ai/skills/tch-cto-playbook/references/gitflow-guide.md`](../../.ai/skills/tch-cto-playbook/references/gitflow-guide.md); GitHub receipts and administration conventions are in [`github-operations`](../../.ai/skills/github-operations/SKILL.md). This wrapper grants no authority and creates or changes no external state.
+The canonical branch/operator runbook is [`.ai/skills/tch-cto-playbook/references/gitflow-guide.md`](../../.ai/skills/tch-cto-playbook/references/gitflow-guide.md); GitHub conventions are in [`github-operations`](../../.ai/skills/github-operations/SKILL.md). Any agent may execute an exact approved route when its envelope and provider permit it.
 
 ## Active Contract Summary
 
@@ -10,19 +10,20 @@ The canonical active policy and complete CTO command runbook is [`.ai/skills/tch
 - Feature, fix, and chore branches use `feat/{scope-code}-{central-issue-number}-{shortname}`, `fix/{scope-code}-{central-issue-number}-{shortname}`, and `chore/{scope-code}-{central-issue-number}-{shortname}`.
 - Release branches use `rel/{scope-code}-{central-issue-number}-v{major}.{minor}.{patch}-{shortname}`; hotfix branches use `hfx/{scope-code}-{central-issue-number}-v{major}.{minor}.{patch}-{shortname}`. Generated reconciliation uses `backport/{scope-code}-{central-issue-number}-v{major}.{minor}.{patch}-{shortname}-{source-sha7}`.
 - Every temporary branch therefore carries the complete lowercase central Issue token and preserves the exact version/source grammar in the canonical guide.
-- The central child has exactly one matching `scope:org|arz|stg` label, and validation compares that label with the branch scope code before accepting the branch/PR linkage.
+- The central work item has exactly one matching `scope:org|arz|stg` label, and validation compares that label with the branch scope code before accepting the branch/PR linkage.
 - Child feature/fix/chore and backport PRs target `dev`; release/hotfix and central PRs target `main`.
-- At approved work start the CTO verifies auth/remote, exact local/remote/GitHub source and target SHAs, existing refs, and all PR states; creates each route from its verified SHA; adds the exact zero-diff kickoff only when needed; pushes; opens immediate draft PRs; links them; and reads receipts. The kickoff subject is `chore(gitflow): initialize <SCOPE-NUMBER> <route> coordination` and contains no product change.
+- `Arzov/arz-credentials` is the Fastlane Match exception: permanent administrative `main` plus persistent `{project}-{dev|prd}` signing branches, currently `streeling-dev`/`streeling-prd`. Match branches are not task routes and never enter ordinary cleanup; LOC has no credentials branch.
+- At approved work start the accountable leader or delegated operator verifies repository/ref state, creates only routes whose repositories change, pushes, opens immediate draft PRs, links them, and reads receipts. A provider-required kickoff contains no product change.
 - Release starts branch from `dev`; hotfix starts branch from `main`. Each planned start includes its immediate draft PR.
-- After a release/hotfix merges to `main`, the CTO captures the resulting full merged-`main` SHA, creates the deterministic `backport/*-<sha7>` route from it, and opens a draft non-closing PR to `dev`. It is readied and merged before central final unless a human-recorded exception applies.
-- Completed-code closure merges child/reconciliation PRs in dependency order with `--admin` as the default protected-branch path, then central `work:final` last. All merged branches remain until verified final Issue/Project closure; only then does cleanup delete them.
+- After a release/hotfix merges to `main`, an authorized operator creates deterministic reconciliation from that exact SHA to `dev`; it merges before the completing PR unless a human exception applies.
+- Completed-code closure merges intermediate/reconciliation PRs in dependency order, then the one `work:final` PR last. A central final PR exists only when a central artifact changes. Cleanup follows terminal Issue/Project receipts.
 - Cancellation merges nothing: every abandoned PR closes unmerged, and every temporary branch is preserved or deleted exactly according to the human record.
 - All operations fail closed on missing, duplicate, unknown, stale, mismatched, or permission-denied state and return read-only receipts.
 - Deployment remains separate from this control plane.
 
 ## No Automation
 
-`Arzov/arz-org` has no workflows and no release-process automation. The CTO executing the canonical runbook is the entire control plane, and the `.ai/` skills are its only source of truth. Any future automation must be separately planned, tested, and authorized before it may own a step.
+`Arzov/arz-org` has no release-process automation. Any agent may execute an approved runbook; future automation must be separately planned, tested, and authorized before it owns a step.
 
 ## Canonical Environments and Tag Mapping
 
@@ -44,6 +45,6 @@ Malformed tags and aliases have no approved environment intent.
 - cleanup lacks the full approved-prefix/matrix allowlist and head-SHA recheck;
 - reconciliation adds timestamp branches, allowing duplicates instead of source-SHA idempotency;
 - deployment uses non-anchored substring tag tests rather than exact full-tag validation for DEV/PRD selection; and
-- controlled starts, central child/final-close validation, and cross-run concurrency are absent.
+- controlled starts, central work-item/final-close validation, and cross-run concurrency are absent.
 
 Correcting those gaps belongs to a separately approved product-repository slice.

@@ -101,7 +101,7 @@ Perform targeted static review without adding tools or dependencies.
 
 ## Hard Boundaries
 
-This skill authorizes none of: automatic chat persistence, source watching, or unattended generation; skill generation or promotion; Issue or Project mutation or any authority claim; commits, branches, pull requests, publication, deployment, release, or outreach; or any other Git, GitHub, product, submodule, infrastructure, or external mutation.
+Knowledge work never implies automatic chat persistence, source watching, unattended generation, skill promotion, Issue/Project mutation, Git/GitHub, publication, deployment, release, outreach, or external mutation. Those actions require exact field-10 authorization in the approved envelope.
 
-- Do not add or use embeddings, RAG, qmd, semantic-search services, MCP, plugins, external indexes, crawlers, or new dependencies; do not turn an allowed command, nested tool, or approval into a mutation wrapper.
+- Do not add embeddings, RAG, qmd, semantic-search services, MCP, plugins, external indexes, crawlers, or dependencies unless separately planned and explicitly authorized.
 - if the requested work needs a forbidden capability or exceeds the supplied write envelope → stop and report the blocker.

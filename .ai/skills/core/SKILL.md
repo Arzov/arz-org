@@ -14,7 +14,7 @@ description: "Shared reference repository for Arzov transversal standards. NOT a
 |---|---|
 | `references/standards.md` | Mission, vision, decision filter, language, leadership, scope codes, environments |
 | `references/writing-style.md` | Format by content type, hard prohibitions, conservation test, agent↔user and agent↔agent shapes, verbatim veracity strings |
-| `references/delegation-contract.md` | Dependency graphs, complete work-package envelopes, leaf restrictions, fan-in evidence |
+| `references/delegation-contract.md` | Dependency graphs, complete envelopes, tool/mutation boundaries, fan-in evidence |
 | `references/work-tracking.md` | Intended central Issue taxonomy, hierarchy, ownership, visible IDs, PR linkage |
 
 Every skill and agent cites these files by canonical path:

@@ -59,6 +59,6 @@ Every user-facing agent reply is one short paragraph (≤2–3 lines) followed b
 | String — emit exactly, never paraphrase, soften, or omit | When |
 |---|---|
 | `Agent-executed commands: None` | Agent ran no command; under the approved build/compile/test exception the CTO names it |
-| `V2 unverified` | `V2` without fresh human/CI output |
-| `V3 unverified` | `V3` without complete human/CI output |
+| `V2 unverified` | `V2` without fresh required agent/human/CI output |
+| `V3 unverified` | `V3` without complete required agent/human/CI output |
 | `NOT PERFORMED` | Any publication, deployment, spend, or outreach not independently evidenced |

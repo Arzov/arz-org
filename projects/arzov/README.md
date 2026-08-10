@@ -22,7 +22,9 @@ Ordinary Arzov specifications live at `projects/arzov/.ai/specs/arz-{feature}/`;
 
 | Repo | Layer | Description |
 |---|---|---|
-| — | — | No repos yet |
+| [arz-credentials](https://github.com/Arzov/arz-credentials) | iOS signing | Private Fastlane Match repository; administrative `main` plus persistent `{project}-{dev|prd}` signing branches |
+
+`arz-credentials` is a tooling exception, not a product-code GitFlow repository. Fastlane Match owns branch selection from its declared `git_branch`; current branches are `streeling-dev` and `streeling-prd`. LOC has no credentials branch, and task cleanup never deletes Match branches.
 
 ## GitHub Artifacts
 

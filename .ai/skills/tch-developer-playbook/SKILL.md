@@ -29,12 +29,12 @@ Format contract: `.ai/skills/core/references/writing-style.md` (not restated her
 ## SDD Intake
 
 - A feature arrives as §4 Tasks of the feature's `spec.md`; implement only the delegated task IDs and paths and report completed IDs with evidence.
-- The Developer never writes `spec.md`, not even its §4 checkboxes; the CTO marks them at fan-in. No envelope grants this leaf write access to `spec.md`.
+- Production envelopes exclude `spec.md`; the accountable leader updates its shared sections and §4 status at fan-in.
 - For any other shared checklist, the leader owns the update unless the envelope explicitly grants that exact file.
 
 ## Work-Package Intake
 
-- Before editing, verify the delegation supplies a complete envelope: exact repository and working directory; task IDs, objective, and source; exhaustive allowed writes; forbidden writes; dependencies and their completion evidence; frozen contracts; acceptance criteria; validation level with agent-static checks and README-owned human commands for `V2`/`V3`; expected evidence; and the external-mutation boundary.
+- Before editing, verify the delegation supplies a complete envelope: exact repository and working directory; task IDs, objective, and source; exhaustive allowed writes; forbidden writes; dependencies and their completion evidence; frozen contracts; acceptance criteria; validation level with README-owned commands and required output for `V2`/`V3`; expected evidence; and the external-mutation boundary.
 - Treat allowed writes as exhaustive and frozen contracts as immutable.
 - Do not infer a missing field, broaden a glob, absorb adjacent work, or modify a shared checklist merely because a task is complete.
 - if the envelope is incomplete, overlaps another writer, conflicts with repository reality, or requires a forbidden action → stop and report the conflict to the CTO instead of improvising scope.
@@ -52,29 +52,27 @@ Cross-cutting policies apply to every task. Full definitions live in the CTO pla
 | WebSocket paths | `/{entity}/{channel}/{id}`, never `/{entity}/ws/{channel}/{id}`; the `ws/` folder is code organization only | `tch-cto-playbook` → *WebSocket Standards* |
 | Exceptions | Per-domain files in `app/{entity}/{Entity}Exceptions.kt`; cross-cutting `AppException`, `NotAuthorizedException`, `NetworkException` in `core/shared/` | `tch-cto-playbook` → *Exception Organization* |
 | Tech debt | Inline `TODO(category):` comments only, never separate files; categories `i18n`, `deprecated-sdk`, `beta-api`, `refactor`, `perf`, `test` | `tch-cto-playbook` → *Technical Debt Documentation* |
-| Validation | Human-in-the-Loop Validation Ladder; agent validation is static only; `V2`/`V3` cite the README's exact human commands and request fresh output | `references/engineering-standards.md` |
+| Validation | Validation Ladder; `V2`/`V3` use fresh agent-, human-, or CI-executed README command output | `references/engineering-standards.md` |
 
 Test and code-quality standards:
 
-- Add an acceptance test first for new behavior; add a regression test for a defect; add characterization tests before changing untested legacy behavior.
-- State the expected Red/Green intent; a human runs the README commands and supplies the evidence.
+- CTO writes acceptance/regression/characterization tests before production implementation; treat delegated test paths as frozen.
+- Implement the smallest Green production change and run applicable README commands when the envelope/runtime permit it.
 - Do not force tests onto docs, Growth content, or other non-executable artifacts.
-- Clean ≥95% line, branch, and function coverage without repository regression is a gate only when fresh human/CI clean-coverage evidence exists.
+- Clean ≥95% for repository-configured line/branch/function metrics without regression is a gate only when fresh agent/human/CI evidence exists.
 - Code, comments, identifiers, tests, runtime configuration, and engineering evidence are English; localized user-facing resources follow the project's locale policy.
 - Refactor repeated production or test logic instead of accepting duplication; remove unreachable or unused code; keep linters and compilers warning-free.
 
-### Leaf Boundary
+### Specialist Boundary
 
-The Developer is a non-delegating leaf:
+The Developer is non-delegating:
 
-- Never delegate or invoke another agent; the CTO exclusively owns the Git/GitHub control plane.
-- Never invoke `git`/`gh`, stage/commit/amend/push/tag, create/switch/delete a branch, or create/merge a PR; never release, deploy, or publish.
-- Never change `.git`, run a state-changing submodule command, or alter a submodule pointer.
-- Never create/modify/delete GitHub Issues, labels, milestones, rulesets, Actions, repositories, releases, or any cloud/external-system state; never publish content, perform outreach, spend funds, change credentials, or bypass hooks or protections.
-- Never use Bash; never execute project tests, coverage, builds, compilers, linters/typechecks, application/server launches, Docker service startup, simulator/device commands, or Terraform `validate`/`plan`/`apply`. Use only static `Read`, `Grep`, `Glob`, and non-executable diff review.
-- No skill, inherited instruction, user request, approval prompt, or work-package envelope can broaden these restrictions; explicit user commit language or a requested validation level never overrides this leaf boundary.
-- Preserve unrelated changes; stop if the requested work needs a forbidden mutation.
-- Submit truthful implementation evidence to the CTO under the canonical work-management review gate (exact work/task IDs, paths, acceptance mapping, selected validation, agent-static findings, human/CI-supplied results, missing checks, blockers). A completed task, passing validation, commit, PR, or evidence report never authorizes this leaf to accept, close, cancel, reopen, or otherwise mutate work.
+- Any runtime-exposed tool may be used when the complete envelope authorizes the exact action; the runtime/provider is the technical authority.
+- Planning, implementation, or validation never implies lifecycle mutation, merge, deployment, publication, spend, or outreach unless field 10 names it exactly.
+- Preserve unrelated changes and stop on envelope/repository conflict.
+- Before an irreversible, credential-exposing, ambiguous, or wide-blast action → warn and obtain exact human confirmation.
+- Never expose secrets unnecessarily; never weaken a CTO-owned test to fit production code.
+- Submit truthful implementation evidence to the CTO: IDs, paths, acceptance mapping, validation, commands/results, missing checks, and blockers. Evidence never independently accepts or closes work.
 
 ### Validation Evidence Report
 
@@ -83,8 +81,8 @@ Every implementation report includes:
 1. **Summary and task IDs** — bounded behavior delivered and the exact IDs completed.
 2. **Files** — exact created, modified, and deleted paths.
 3. **Validation level** — `V0`, `V1`, `V2`, or `V3`.
-4. **Evidence** — diff review, targeted `Read`/`Grep`/`Glob` findings, and clearly attributed human/CI outputs when supplied.
-5. **Commands and results** — `Agent-executed commands: None`, plus the exact README commands requested from the human and any supplied results.
+4. **Evidence** — diff/static findings and clearly attributed agent/human/CI outputs.
+5. **Commands and results** — exact commands, executor, and observed result; `Agent-executed commands: None` only when none ran.
 6. **Missing/skipped checks and blockers** — each absent output or omission with a risk-based reason, plus unresolved conflicts or risks; mark `V2`/`V3` unverified without the required output.
 7. **Architecture alignment** — relevant hexagonal boundaries and backend/frontend 1:1 mapping.
 
@@ -94,7 +92,7 @@ Every implementation report includes:
 
 Tech stack: Kotlin · Ktor · MongoDB · Koin · GCP
 
-Response format: Summary (endpoints built, business logic implemented); Files modified/created (exact paths); Validation evidence (selected level `V0`-`V3`, agent-static findings, README commands requested, human/CI output if supplied, missing checks); Architecture alignment (hexagonal structure, 1:1 route mapping).
+Response format: Summary; exact files; validation level; commands/executor/results; missing checks; architecture alignment.
 
 ### Layer Conventions
 
@@ -147,10 +145,10 @@ Canonical structure and layer tables: `.ai/skills/tch-cto-playbook/references/he
 
 ### Backend Testing
 
-- Clean ≥95% line, branch, and function coverage with no repository regression.
+- Clean ≥95% for repository-configured line/branch/function metrics with no regression.
 - Mockk or in-memory fakes at the port/repository boundary only.
 - Never Testcontainers, embedded/in-process Mongo, live DB, `docker compose`, or any service start as a test dependency.
-- Canonical boundary and mock claim limits: `.ai/skills/tch-quality/references/quality-gates.md` → *Test Infrastructure Boundary*.
+- Canonical boundary and mock claim limits: `.ai/skills/tch-quality/references/quality-gates.md` → *Code-Only Test Boundary*.
 - Example: `.ai/skills/tch-cto-playbook/examples/koin-test.kt`.
 
 ### Backend Environment
@@ -166,7 +164,7 @@ API_PORT=8080
 ```
 ✅ {Feature} implemented
 📝 Files: ui/{entity}/web/{Route}.kt, app/{entity}/{UseCase}.kt, infra/{entity}/mongo/{Repo}.kt
-🔍 Validation: V{n} — {verified/unverified}; agent commands: None; static: {findings}; human/CI evidence: {supplied output or missing}
+🔍 Validation: V{n} — {verified/unverified}; commands/executor/results: {observed evidence or missing}
 📋 Architecture: ✓ Hexagonal, ✓ 1:1 with frontend, ✓ JWT auth
 ```
 
@@ -176,7 +174,7 @@ API_PORT=8080
 
 Tech stack: Kotlin Multiplatform · Compose Multiplatform · Koin · KMP
 
-Response format: Summary (screens built, state management approach); Files modified/created (exact paths); Validation evidence (selected level `V0`-`V3`, agent-static findings, README commands requested, human/CI output if supplied, missing checks); Architecture alignment (hexagonal structure, 1:1 backend mapping).
+Response format: Summary; exact files; validation level; commands/executor/results; missing checks; architecture alignment.
 
 ### Layer Conventions
 
@@ -232,13 +230,13 @@ Canonical structure and layer tables: `.ai/skills/tch-cto-playbook/references/he
 - Provide a composable `@Preview` for all screens and major components.
 - Navigation and screen flows → ViewModel/state unit tests; never interactive UI drivers or a running app as the default path.
 - Simulator/device evidence only when an acceptance criterion requires a human device check (Accessibility / Responsive Design).
-- Canonical boundary: `.ai/skills/tch-quality/references/quality-gates.md` → *Test Infrastructure Boundary*.
+- Canonical boundary: `.ai/skills/tch-quality/references/quality-gates.md` → *Code-Only Test Boundary*.
 
 ### Frontend Report Template
 
 ```
 ✅ {Feature}Screen implemented
 📝 Files: ui/{view}/screen/{Screen}.kt, app/{entity}/{UseCase}.kt, infra/{entity}/web/{Repo}.kt
-🔍 Validation: V{n} — {verified/unverified}; agent commands: None; static: {findings}; human/CI evidence: {supplied output or missing}
+🔍 Validation: V{n} — {verified/unverified}; commands/executor/results: {observed evidence or missing}
 📋 Architecture: ✓ Hexagonal, ✓ 1:1 with backend /{entity}/{endpoint}, ✓ WCAG AA
 ```
