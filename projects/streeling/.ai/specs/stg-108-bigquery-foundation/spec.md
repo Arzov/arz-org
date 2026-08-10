@@ -29,7 +29,7 @@ Entertain: no · Connect: yes · Transcend: yes
 - R5: Configure no automatic retention expiry initially.
 - R6: Keep region as a Terraform variable and use Google-managed encryption.
 - R7: Implement only under `infra/stg-api/bigquery/` with separate Terraform state, IAM, variables, and outputs.
-- R8: Use the existing CD-only convention; do not add a CI workflow.
+- R8: Manual CD has only `environment` (`dev|prd`) and immutable `stg_api_image_digest` inputs; every dispatch runs every component flow, including the BigQuery saved-plan apply. Do not add a CI workflow or automatic trigger.
 
 ### Done When
 
@@ -39,7 +39,7 @@ Entertain: no · Connect: yes · Transcend: yes
 
 ### Not Included
 
-- Terraform apply, BigQuery creation, data access, backfill, Dataflow, Scheduler, Workflows, MongoDB change, dashboard publication, campaign/UTM, cost alerts, reconciliation thresholds, or automatic retention expiry.
+- Automatic Terraform apply, BigQuery creation outside the selected manual CD dispatch, data access, backfill, Dataflow, Scheduler, Workflows, MongoDB application change, dashboard publication, campaign/UTM, cost alerts, reconciliation thresholds, or automatic retention expiry.
 - A new CI workflow.
 - Named data-access member bindings; #107 owns the Dataflow identity/bindings and #111 owns dashboard/human mart-reader access.
 
@@ -54,7 +54,27 @@ Entertain: no · Connect: yes · Transcend: yes
 | Provider inputs | `project_id`, `region`, and dataset location remain explicit variables; the approved concrete region is not inferred. |
 | Encryption | Google-managed encryption; do not configure a customer-managed key. |
 | API enablement | Enable only `bigquery.googleapis.com`; Dataflow, Scheduler, Workflows, storage, and Secret Manager APIs remain #107 scope. |
-| CD | Extend the existing CD-only mechanism with a component action only when implementation is separately approved; do not create a new workflow. |
+| CD | Modify the existing `.github/workflows/cd.main.yml`, `.github/actions/cd/shared/deploy-mongo/action.yml`, and `README.md`; retain `.github/actions/cd/stg-api/deploy-bigquery/action.yml`. Use `workflow_dispatch` and the selected `dev|prd` environment. No new workflow or automatic trigger. |
+
+### CD Deployment Contract
+
+| Concern | Contract |
+|---|---|
+| Workflow | Existing `.github/workflows/cd.main.yml`; no new workflow. |
+| Dispatch inputs | Manual `workflow_dispatch` has only required `environment` (`dev|prd`) and required immutable `stg_api_image_digest`. |
+| Job conditions | Remove all component `if` conditions; every component job runs on every dispatch. |
+| Environment | The selected `dev` or `prd` GitHub environment supplies all component configuration and approval protections. |
+| Actions | BigQuery authenticates, runs format/init/validate, produces a plan, then applies that exact saved plan. Mongo adds format/validate before its existing saved-plan apply. |
+| Configuration | Existing component variables/secrets, including `TERRAFORM_GCS_BUCKET_NAME`, `TERRAFORM_GCP_SERVICE_ACCOUNT`, and BigQuery `STG_API_BIGQUERY_GCP_PROJECT_ID`, `STG_API_BIGQUERY_GCP_REGION`, `STG_API_BIGQUERY_GCP_LOCATION`. |
+| Apply gate | A human separately authorizes each exact dispatch branch, environment, and API image digest. A commit, PR, or validation result never dispatches or applies. |
+
+### Global CD Execution DAG
+
+```text
+workflow_dispatch(environment, stg_api_image_digest)
+  → MongoDB Atlas · stg-api storage · stg-api BigQuery · stg-app Maps · Play Store service account
+  → stg-api server after MongoDB Atlas and stg-api storage
+```
 
 ### Dataset and Table Design
 
@@ -118,7 +138,7 @@ raw_team_state
 | Raw JSON compatibility | #107 must prove the selected Dataflow connector can populate the envelope without field loss or secret exposure. |
 | Collection inventory | Resolved: `USER_PROGRESSION_COLLECTION = "users"`; no extra raw table is required. |
 | No automatic expiry | Human acceptance records the initial retained-history posture; later expiry policy is a separate decision. |
-| Existing CD action applies | Preserve a separate exact human apply/deploy authorization; a validation result is not an apply authorization. |
+| Global dispatch blast radius | Every manual dispatch applies every component; exact human authorization names branch, environment, and immutable API image digest. |
 | Table-scoped IAM | #107 V3 must confirm provider resource behavior before any separately authorized binding apply. |
 
 ## 3. Evidence — PROOF
@@ -127,8 +147,8 @@ raw_team_state
 |---|---|---|---|---|
 | E1 | AC1 | CTO static contract review and human planning acceptance | This spec and `Arzov/arz-org#108` | V0 |
 | E2 | AC2 | Secret-free Terraform and confirmation that #108 contains no named data-access member binding | `infra/stg-api/bigquery/**` | V3 |
-| E3 | AC3 | Fresh human `terraform fmt -check -recursive`, `terraform init`, and `terraform validate` output | `infra/stg-api/bigquery` | V3 |
-| E4 | Separate external action | Separate authorized provider apply/deploy receipt; not #108 acceptance evidence | GCP and CD provider receipt | V3 |
+| E3 | AC3 | Fresh human validation output for every executed Terraform stack | `infra/shared/mongo`, `infra/stg-api/{storage,bigquery,server}`, `infra/stg-app/{maps,play-store}` | V3 |
+| E4 | AC3 | Separately authorized global manual CD dispatch and all component provider receipts | GitHub Actions and GCP/MongoDB Atlas provider receipts | V3 |
 
 ### Technology Tests
 
@@ -138,17 +158,33 @@ Executable applicability: no for this planning artifact. The future Terraform st
 
 | ID | Executor | Depends on | Deliverable or exact paths | Envelope |
 |---|---|---|---|---|
-| W108-1 | CTO | none | Human planning acceptance of §§2–4 | #108 planning gate |
+| W108-1 | CTO | none | Human planning acceptance of revised §§2–4 | approved global-CD planning gate |
 | W108-2 | CTO | W108-1 | Central `stg/108-bigquery-foundation` route and draft final PR; `projects/streeling/.ai/specs/stg-108-bigquery-foundation/spec.md` | Approved work-start envelope |
 | W108-3 | CTO | W108-1 | `stg-infra` route `feat/stg-108-bigquery-foundation`; `infra/stg-api/bigquery/{main,variables,outputs}.tf` | Approved implementation envelope; V3 |
-| W108-4 | CTO | W108-3 | Existing-CD component action path only, if required by the accepted implementation design | Approved implementation envelope; V3 |
-| W108-5 | CTO | W108-3, W108-4 | Static review and fresh human Terraform validation evidence | Fan-in before human review |
+| W108-4A | CTO | W108-3 | `.github/actions/cd/stg-api/deploy-bigquery/action.yml` and `.github/actions/cd/shared/deploy-mongo/action.yml` | Approved implementation envelope; V3 |
+| W108-4B | CTO | W108-4A | `.github/workflows/cd.main.yml` and `README.md` | Approved implementation envelope; V3 |
+| W108-5 | CTO | W108-3, W108-4B | Static review, fresh human Terraform validation, and separately authorized manual CD receipt | Fan-in before human review |
 | W107 | CTO | #108 accepted | Dataflow service account plus table-scoped raw/control read-write and mart-write bindings | Separate #107 planning and implementation envelope; V3 |
 | W111 | CTO | W107 accepted | Dashboard/human `mart_*` reader access only | Separate #111 planning and implementation envelope; V3 |
 
+### W108-4 Production Envelope
+
+| Field | Value |
+|---|---|
+| Repository and working directory | `Arzov/stg-infra` · repository root |
+| Task IDs and objective | #108 W108-4 · global manual CD refactor for all component flows |
+| Allowed writes | `.github/actions/cd/stg-api/deploy-bigquery/action.yml` · `.github/actions/cd/shared/deploy-mongo/action.yml` · `.github/workflows/cd.main.yml` · `README.md` |
+| Forbidden writes | Terraform resources, credentials, state, all non-CD actions, GitHub dispatch, cloud/provider state, branches, PRs, and lifecycle records |
+| Dependencies | W108-3 fan-in and approved global-CD plan |
+| Frozen contracts | Only `environment` (`dev|prd`) and immutable `stg_api_image_digest` inputs · all component flows execute · BigQuery saved-plan apply · no automatic trigger |
+| Acceptance criteria | Two required workflow inputs only · no component conditions · Mongo/server ordering preserved · all six components documented · no credential value in repository |
+| Validation level | V3 · static review plus fresh human output for every executed stack and an exact authorized global dispatch receipt |
+| Expected evidence | Exact diff · commands/output · all component check/plan/apply receipts · provider receipts · skipped checks and blockers |
+| Exact mutation boundary | Listed CD paths only; dispatch and provider apply require separate exact human authorization |
+
 ### Human Gates
 
-1. Planning acceptance of §§2–4.
+1. Exact work-start approval for the global-CD path set.
 2. Exact work-start approval for central and `stg-infra` routes.
 3. Separate Terraform apply/deploy authorization after V3 fan-in.
 4. Human review, acceptance, and closure decision for #108.
