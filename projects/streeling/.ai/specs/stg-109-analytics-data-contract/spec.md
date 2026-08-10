@@ -6,9 +6,9 @@ Central work: `Arzov/arz-org#109`
 | Section | Owner | Status |
 |---|---|---|
 | §1 Intent | CEO | approved |
-| §2 Delivery Plan | CTO | draft — planning acceptance pending |
-| §3 Evidence | CTO | draft — planning acceptance pending |
-| §4 Work Packages | CTO | draft — planning acceptance pending |
+| §2 Delivery Plan | CTO | approved |
+| §3 Evidence | CTO | approved |
+| §4 Work Packages | CTO | approved |
 
 ## 1. Intent — WHAT/WHY
 
@@ -30,6 +30,8 @@ Entertain: no · Connect: yes · Transcend: yes
 - R6: Define matches with substitutes as matches with any added `substitutes` record.
 - R7: Exclude campaign and UTM attribution work.
 - R8: Keep BigQuery, Dataflow, Scheduler, and Workflows as separate Terraform responsibilities directly under `infra/stg-api/{bigquery,dataflow,scheduler,workflows}`.
+- R9: Treat the GCP region as a Terraform variable and use Google-managed encryption.
+- R10: Exclude budget alerts and reconciliation thresholds.
 
 ### KPI and Time Semantics
 
@@ -44,7 +46,7 @@ Entertain: no · Connect: yes · Transcend: yes
 
 ### Done When
 
-- [ ] AC1: Human accepts the complete contract and its residual privacy, retention, and access decisions.
+- [x] AC1: Human approved the analytics data contract and SDD.
 - [ ] AC2: #108 uses the approved raw/control/mart boundary and direct Terraform responsibilities.
 - [ ] AC3: #107 proves backfill, watermark, overlap, idempotent merge, tombstone, and reconciliation behavior.
 
@@ -54,6 +56,7 @@ Entertain: no · Connect: yes · Transcend: yes
 - MongoDB datastore migration, dual-write, or deletion.
 - Data access, BigQuery/Dataflow execution, Terraform validation, plan, apply, or deployment.
 - Dashboard publication.
+- Budget alerts and reconciliation thresholds.
 
 ## 2. Delivery Plan — HOW
 
@@ -73,7 +76,7 @@ MongoDB collections
 | Control | Per-collection `(updatedAt, _id)` watermark, 24-hour overlap, run status, source/target counts, reconciliation result, and tombstone record. |
 | Marts | UTC-derived aggregates and dimensional projections. No raw credentials, authentication material, recovery data, private free text, precise location, or direct identifiers. |
 | Incremental | Read records in the overlap window; `MERGE` by collection plus source `_id`; advance a watermark only after the complete collection run and reconciliation succeed. |
-| Deletions | Detect via daily reconciliation; write a tombstone and retain historical analytical facts according to the human-approved retention duration. |
+| Deletions | Detect via daily reconciliation; write a tombstone and retain raw/control/mart analytical history. No expiry duration or reconciliation threshold is defined by #109. |
 
 ### Source Collection Classes
 
@@ -104,7 +107,7 @@ MongoDB collections
 | No `acceptedAt` field | Report active matches as a daily `ACCEPTED` snapshot; do not infer acceptance history. |
 | No campaign / UTM fields | Excluded; do not create a proxy attribution metric. |
 | Raw contains sensitive fields | Restricted raw access, no raw dashboard access, explicit access and retention approval before #108. |
-| Source deletions | Tombstone/reconciliation design and reconciliation thresholds are required before #107 work start. |
+| Source deletions | Tombstones and daily reconciliation are frozen policy; threshold design is explicitly out of #109 scope. |
 | Dataflow-to-Mongo connectivity | Separate approved Atlas/GCP network and least-privilege access decision; no access is authorized by this spec. |
 
 ## 3. Evidence — PROOF
@@ -137,7 +140,7 @@ Executable applicability: no for #109. This decision artifact has no production 
 
 ### Human Gates
 
-1. Planning acceptance of §§2–4 and the raw-data restriction model.
-2. Raw access, retention duration, region, encryption, IAM, cost, and reconciliation-threshold decisions for #108.
+1. Human review, acceptance, and closure decision for #109.
+2. Environment-specific region, raw access, IAM, cost, and retention-control decisions for #108.
 3. Atlas/GCP connectivity, source credential custody, source access, and data-execution authorization for #107.
 4. Separate work-start, apply/deploy, acceptance, and closure decisions for #108 and #107.
