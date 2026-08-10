@@ -10,6 +10,3 @@
 [submodule "arzov/arz-credentials"]
 	path = projects/arzov/arz-credentials
 	url = https://github.com/Arzov/arz-credentials.git
-[submodule "projects/streeling/stg-growth"]
-	path = projects/streeling/stg-growth
-	url = https://github.com/Arzov/stg-growth.git
