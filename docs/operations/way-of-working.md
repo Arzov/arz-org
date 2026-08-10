@@ -19,6 +19,7 @@ Canonical contract: [work management](../../.ai/skills/work-management/reference
 - Planning creates no branch and performs no implementation.
 - Every task has an Issue; initiatives are optional aggregate parents and standalone work is allowed.
 - Issues and operational comments use simple English.
+- Every approved executable project task creates its central branch from `main` as `{scope-code}/{issue}-{shortname}` — for example, `stg/134-visit-profiles` — and opens its draft PR to `main` alongside any required child/project routes. `arz-org` uses the project scope-code branch grammar; child repositories use their normal GitFlow grammar. Gitlinks/specifications belong only on the central route; never leave or commit a gitlink change on local `main`.
 
 ## II. Implementation
 
@@ -70,7 +71,7 @@ Mocked tests prove code behavior only; they never prove real provider, transacti
 | Cancelled | Human supplies rationale and exact open PR/branch dispositions |
 | Reopened | Human supplies reason; full Planning reassessment follows |
 
-- Exactly one completing PR carries `work:final` and the closing reference; use a central final PR only when a central artifact changes.
+- Exactly one completing PR carries `work:final` and the closing reference. For project work, it is always the central `{scope-code}/{issue}-{shortname}` PR; all child/project PRs remain non-closing references to the same Issue.
 - Delete merged temporary branches only after verified Issue `Done`/closed and Project `Done` receipts.
 - Never delete permanent `main` or `dev`.
 - Publication, deployment, spend, outreach, and scaling require exact envelope authorization; Planning/review never implies them.

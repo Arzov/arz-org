@@ -95,7 +95,7 @@ Technology Developer and Growth Social Acquisition Specialist are leaf specialis
 
 Canonical owner: `.ai/skills/tch-cto-playbook/references/gitflow-guide.md`.
 
-- `Arzov/arz-org` has permanent `main` only; temporary branches are exactly `{scope-code}/{central-issue-number}-{shortname}`, start from `main`, target `main`; planning artifacts/operator context use `main`. Child/project repositories retain permanent `main`/`dev` and exact `feat|fix|chore|rel|hfx|backport` grammar.
+- `Arzov/arz-org` has permanent `main` only; every approved executable project task creates its temporary `{scope-code}/{central-issue-number}-{shortname}` route from `main` to `main`, even without a central artifact change. Planning-only artifacts/operator context use `main`. Child/project repositories retain permanent `main`/`dev` and exact `feat|fix|chore|rel|hfx|backport` grammar.
 - Fastlane Match credentials are the repository-role exception: `Arzov/arz-credentials` keeps administrative `main` plus persistent `{project}-{dev|prd}` branches selected by Match. These branches are environment state, not temporary work, and are excluded from ordinary PR cleanup. LOC has no credentials branch.
 
 ## Derived Knowledge

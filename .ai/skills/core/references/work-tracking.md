@@ -54,8 +54,8 @@ Follow `.ai/skills/work-management/references/work-management.md` for Planning, 
 
 Canonical owner: `.ai/skills/tch-cto-playbook/references/gitflow-guide.md`.
 
-- Create a route only in each repository whose approved versioned artifact changes. Never create an empty central coordinator route for a child-only change.
-- Intermediate PRs cite the non-closing central work item. Exactly one completing PR, in any participating repository, carries `work:final` and the approved closing reference; use a central final PR only when a central artifact changes. Issue-only work records `no branch`; submodule pointers change only when explicitly planned.
+- Every approved executable project task creates its central `{scope-code}/{issue}-{shortname}` route in `Arzov/arz-org`, including child-only changes. Create child/project routes only where their approved versioned artifacts change.
+- Intermediate PRs cite the non-closing central work item. For project work, the central PR always carries `work:final` and the approved closing reference; child/project PRs are non-closing. Issue-only work records `no branch`; submodule pointers change only when explicitly planned on the central route.
 
 ## Mutation Boundary
 

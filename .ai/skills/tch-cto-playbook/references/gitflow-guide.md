@@ -11,7 +11,7 @@ Canonical branch grammar and operator procedure. Roles own route correctness and
 | Central governance/artifact changes | Central repository route |
 | Child/project code or artifact changes | Child/project route |
 
-- Never create an empty central coordinator branch merely because a child repository changes.
+- Every approved executable project task creates a central coordinator branch in `Arzov/arz-org` before implementation, even when no central artifact changes.
 - Planning creates no branch. Approved work start materializes every planned versioned route before implementation.
 - Every route references the same central work item.
 
@@ -34,8 +34,10 @@ Visible work ID = `{SCOPE_CODE}-{issue}`.
 | Permanent | `main` | — | — |
 | Temporary | `{scope-code}/{issue}-{shortname}` | `main` | `main` |
 
-- Central branches contain an actual approved central artifact change.
+- Every project task uses this central route with its project scope code, even when its only central artifact is the deterministic zero-diff kickoff.
 - `dev`, `feat/*`, `fix/*`, `chore/*`, `rel/*`, `hfx/*`, and `backport/*` are invalid here.
+- A tracked project gitlink, project specification, or other versioned `arz-org` artifact belongs only on this central route. It starts from `main`, uses the affected project's scope code (for example, `stg/{issue}-{shortname}`), targets `main`, and has an immediate draft PR. Never stage, commit, or leave such a gitlink change on local `main`.
+- The central PR is always the sole completing `work:final` PR for project work; child/project PRs reference the same Issue but are intermediate and non-closing.
 
 ## Child/Project Repositories
 
@@ -51,7 +53,7 @@ Visible work ID = `{SCOPE_CODE}-{issue}`.
 | Reconciliation | `backport/{scope-code}-{issue}-{version}-{shortname}-{sha7}` | merged `main` SHA | `dev` |
 
 - Reject uppercase tokens, underscores, aliases, unknown prefixes, malformed versions, local IDs, and wrong base/target pairs.
-- A submodule pointer changes only when the approved plan names that versioned artifact.
+- A submodule pointer changes only when the approved plan names that versioned artifact; it is committed only on the mandatory central `{scope-code}/{issue}-{shortname}` route.
 
 ## Fastlane Match Credentials Repository
 
@@ -78,7 +80,7 @@ Visible work ID = `{SCOPE_CODE}-{issue}`.
 | Intermediate/dependency | Non-closing `Arzov/arz-org#<issue>` | No | No |
 | Final completing PR | Same central Issue | Yes | Approved closing reference |
 
-- Exactly one participating PR is final. Prefer the last dependency-bearing PR; use a central final PR only when a central artifact changes.
+- Exactly one participating PR is final. For project work, the mandatory central PR is final; child/project PRs are merged first.
 - Non-code/no-branch work closes through Issue evidence, not a PR.
 - PRs never deploy, publish, spend, or release unless the envelope separately authorizes that action.
 

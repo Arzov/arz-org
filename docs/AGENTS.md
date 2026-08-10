@@ -83,7 +83,7 @@ Canonical flow: `.ai/skills/work-management/references/work-management.md`.
 
 - Any authorized agent may operate Git/GitHub inside the envelope; the accountable leader owns route correctness, dependency order, fan-in, and receipts.
 - `Arzov/arz-org` has permanent `main`; child repositories retain `main`/`dev` and canonical temporary routes.
-- Create branches only in repositories with approved versioned artifact changes; no empty central coordinator branch.
+- Every approved executable project task creates its central coordinator branch in `Arzov/arz-org`: `{scope-code}/{issue}-{shortname}` from `main` to `main` (for example, `stg/134-visit-profiles`), with an immediate draft PR. Child/project routes are created only where their approved artifacts change and retain their normal GitFlow grammar. Gitlinks, specifications, and other `arz-org` artifacts are committed only on the central route, never local `main`.
 - Exactly one completing PR carries `work:final` and the approved closing reference.
 - Cleanup deletes eligible temporary branches only after verified Issue/Project terminal receipts; never delete `main` or `dev`.
 - `Arzov/arz-credentials` is the Fastlane Match exception: persistent `{project}-{dev|prd}` branches are provider-managed signing state and never task-cleanup targets.
