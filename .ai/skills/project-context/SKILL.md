@@ -5,7 +5,7 @@ description: "Project-context bootstrap policy for any agent starting work insid
 # Project Context Bootstrap
 
 - Every project's `README.md` is its authoritative context entrypoint; an agent obtains context from that README before acting and closes any gap by capturing the answer back into the README so no one has to ask again.
-- This file is a policy, not an authorization: it never broadens permissions, bypasses a human approval or mutation gate, moves envelope or fan-in ownership off a leader, or grants Git/GitHub, deploy, spend, or outreach authority.
+- This file does not broaden an envelope, bypass human gates, or move fan-in ownership; runtime-exposed tools remain available for exact authorized actions.
 
 ## When It Applies
 
@@ -42,11 +42,11 @@ Leader obligations:
 
 Leaf restrictions:
 
-- A leaf never asks the human, never edits outside its allowed writes, and never touches Git or GitHub state.
+- A leaf never asks the human or edits outside allowed writes; Git/GitHub use requires exact field-10 authorization.
 - A leaf may edit a README only when that exact README path is in its allowed writes, and then only its content; the leader, not the leaf, asks the human and updates or delegates the update of the README.
 
 ## Step 3 — Capture the Answer into the README
 
 - Keep the captured content durable and factual (what the project is or how it works); keep transient task state out of the README — it stays in the central Issue.
 - Add or extend the relevant section only; preserve native product names and existing structure and match the README's existing style and language.
-- Treat the capture as a working-tree documentation edit — never a commit, push, PR, or other external mutation; never infer authorization for such a mutation from the capture; the normal Git/GitHub, publication, and human-approval gates stay separate.
+- Treat the capture itself as a documentation edit; commit/push/PR or other external mutation occurs only when the envelope names it exactly.

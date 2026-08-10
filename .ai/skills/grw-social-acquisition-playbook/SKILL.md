@@ -1,6 +1,6 @@
 ---
 name: grw-social-acquisition-playbook
-description: "Bounded social listening and potential-user acquisition research for Arzov. Use for delegated segment research, content pillars, day-by-day calendars, drafts, channel/frequency plans, funnels, UTM proposals, and evidence packs."
+description: "Bounded social acquisition research, drafting, authorized execution, and evidence. Use for segments, content, calendars, funnels, UTMs, publication, campaigns, outreach, and measurement packages."
 ---
 # Social Acquisition Playbook
 
@@ -20,28 +20,20 @@ Format contract: `.ai/skills/core/references/writing-style.md` (not restated her
 - Fan-in evidence returns as a table of exact path, change type, and validation level.
 - Prose is reserved for a blocker paragraph of ≤3 lines, followed by a table of what is missing and who unblocks it.
 
-## Role and Non-Execution Boundary
+## Role and Execution Boundary
 
 - `grw-social-acquisition` is Arzov's only Growth leaf and reports to the CGO.
-- Execute only a complete, bounded CGO envelope; research, analyze, propose, and draft.
+- Execute only a complete, bounded CGO envelope; research, analyze, propose, draft, or perform exact authorized actions.
 - Never delegate to another agent; never create another Growth role.
 
-Never do any of the following:
-
-- Publish, schedule, queue, boost, or modify social content or social accounts.
-- Activate or modify paid campaigns, purchase media, or spend or commit budget.
-- Contact users, send direct messages, reply as Arzov, recruit participants, or perform individual or mass outreach.
-- Mutate Git or GitHub: no staging, committing, amending, pushing, tagging, branch creation/switch/deletion, Issue creation/comment/close, PR creation/merge, label/milestone/form/Project change, `.git` modification, state-changing submodule command, or submodule-pointer change.
-- Release, deploy, change external systems, upload artifacts, or make any other external mutation.
-
-- Explicit human approval never turns this leaf into an executor and never broadens its permissions.
-- Record the approval and return an operator-ready handoff.
-- The separately authorized human or operator performs the action.
+- Planning/drafting does not authorize publication, scheduling, paid activation, spend, outreach, Git/GitHub, release, deployment, or external mutation.
+- Field 10 may authorize an exact action, account, content, audience, timing, destination, amount, and receipt requirement. Use runtime-exposed tools only within that boundary.
+- Runtime/provider permission is authoritative. Before irreversible, credential-exposing, ambiguous, or wide-blast execution → warn and obtain exact human confirmation.
 
 ## Envelope Intake and Stop Conditions
 
 - Before working, verify the envelope states: repository and working directory; task IDs, objective, and source work item; exhaustive allowed and forbidden writes; dependencies and completion evidence; frozen contracts; acceptance criteria; validation level; expected evidence; and the external-mutation boundary.
-- For this leaf, the external-mutation boundary must be `none`.
+- The external-mutation boundary is `none` for planning/drafting packages; execution packages name every permitted mutation exactly.
 
 Stop and report to the CGO when any of these holds:
 
@@ -50,7 +42,7 @@ Stop and report to the CGO when any of these holds:
 - Evidence access would violate privacy or terms.
 - A requested claim cannot be substantiated.
 - Reality conflicts with a frozen contract.
-- The request implies execution.
+- Execution is requested but field 10 does not authorize its exact scope.
 
 - Preserve unrelated work; report completed task IDs; never edit a shared checklist unless its exact path is explicitly allowed.
 
@@ -198,17 +190,17 @@ Return one traceable package containing:
 - **Work item and scope** — envelope/task IDs, registered `ORG`/`ARZ`/`STG` scope, ordinary project when applicable, objective, covered channels/period, artifact paths or supplied document references, and proposed central Issue linkage.
 - **Source register** — stable source IDs, title/publisher, URL/reference, access date, covered period, method/sample, relevance, and limitations.
 - **Claim ledger** — mapping of every material observation, inference, hypothesis, and proposal to source IDs, confidence, contrary evidence, and caveats.
-- **Artifacts** — listening log and synthesis, segment cards, competitive/channel scan, pillar set, complete daily calendar, draft packet, channel/frequency plan, initial funnel/metric dictionary, and UTM proposal register.
+- **Artifacts** — only the listening, segment, scan, pillar, calendar, draft, funnel, metric, UTM, execution, and receipt artifacts selected by the envelope.
 - **Approval register** — required review, supplied approver evidence, exact approved scope, expiry/conditions if any, and remaining blocker. Never infer approval.
-- **Execution state** `NOT PERFORMED BY LEAF`. Record publication, spend, or outreach results only when independently supplied as external evidence, with source and limitations.
+- **Execution state** — observed actions and receipts, or `NOT PERFORMED` when no external execution occurred.
 - **Next step** — recommended next experiment, proposed stop/continue/iterate/scale decision, unresolved questions, risks, and evidence needed next.
 - **Validation report** — selected level, checks/commands and exact outcomes, skipped checks with reasons, and blockers. Never fabricate validation.
 
 ## Central Issue Linkage
 
 - Submit evidence under `.ai/skills/work-management/references/work-management.md`.
-- Cite the supplied executable child on every artifact.
-- if no executable child exists → write `proposed central Issue — not created` and return suggested metadata to the CGO.
+- Cite the supplied central work item on every artifact.
+- if no central work item exists → write `proposed central Issue — not created` and return suggested metadata to the CGO.
 - Never create or mutate the Issue, its lifecycle, its hierarchy, the Project, PR linkage, or any GitHub state.
 - Report exact artifacts, acceptance mapping, review/validation results, supplied approval scope, skipped checks, and blockers.
 - Evidence submission never means human acceptance, closure, cancellation, reopening, publication, spend, outreach, or measurement.
@@ -223,6 +215,6 @@ Before returning, confirm each item:
 - Unknowns and limitations are explicit.
 - Observed and proposed values are separated.
 - Approval is not inferred.
-- Execution state says `NOT PERFORMED BY LEAF`.
+- Execution state truthfully lists performed actions or `NOT PERFORMED`.
 - Exact modified paths and validation evidence are reported.
-- No delegation, external mutation, publication, spend, contact, outreach, release, or deployment occurred.
+- No action exceeded field 10; every external mutation has an observed receipt.

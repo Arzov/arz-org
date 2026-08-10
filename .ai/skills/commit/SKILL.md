@@ -1,6 +1,6 @@
 ---
 name: commit
-description: "Commit-message drafting and explicitly authorized Conventional Commit execution. Use ONLY when the user asks for a commit message or explicitly asks to commit the current bounded changes; never trigger for general Git, coding, branch, PR, release, or deployment requests."
+description: "Conventional Commit drafting and authorized execution. Use when the user requests a commit message/commit or an approved implementation envelope explicitly includes commits."
 ---
 # Detailed Commit Contract
 
@@ -14,22 +14,22 @@ Single global commit procedure. It drafts one atomic Conventional Commit, or cre
 | Trigger | What it authorizes |
 |---|---|
 | Request for a commit message, message review, or message suggestion | Drafting only — never stage, never commit |
-| User's explicit request to commit the current bounded changes | One new commit attempt, after the preflight below |
-| Approved decision to start a planned versioned route | The CTO alone creates the one empty GitFlow kickoff commit, with no second commit prompt |
-| Anything else (completion, branch name, Issue, prior commit request, "finish the task") | Nothing — never infer authorization |
+| User's explicit request to commit the current bounded changes | One new commit attempt after preflight |
+| Approved implementation envelope explicitly including commits | Atomic commits for that bounded package after each preflight |
+| Approved work start | Its one deterministic empty GitFlow kickoff when required |
+| Anything else | Draft only; never infer authorization from validation or completion |
 
 Deterministic work-start exception, in full:
 
-- The CTO, and only the CTO, may create the kickoff commit, and only when the branch head would otherwise equal its PR base.
+- The accountable leader or delegated operator may create the kickoff, only when branch head would otherwise equal PR base.
 - Its exact subject is `chore(gitflow): initialize <SCOPE-NUMBER> <route> coordination`.
 - It has the verified start SHA as sole parent, the same tree as that parent, and an empty body; it contains no product change.
-- Every other commit still requires the ordinary explicit commit request.
+- Every other commit requires either explicit commit language or an implementation envelope that names commits.
 
 Boundaries that explicit commit authorization never crosses:
 
 - It does not authorize amend, push, tag, branch creation/switch/deletion, PR creation/merge, release, deploy, publication, hook bypass, unrelated staging, destructive cleanup, or submodule-pointer changes.
-- Leaf agents still cannot stage or commit, including after an explicit user commit request or an approved work start.
-- If current permissions deny execution, the agent returns the proposed message and states the boundary.
+- Any agent may stage/commit when its envelope authorizes it and runtime permissions allow it; provider denial is reported as external.
 - Commit authorization or a successful commit never implies work acceptance or closure.
 
 ## Preflight

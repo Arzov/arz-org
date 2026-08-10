@@ -33,10 +33,10 @@ Format contract: `.ai/skills/core/references/writing-style.md` (not restated her
 
 Delegation boundary:
 
-- The CEO never executes operational tasks, never invokes Git or GitHub, and never bypasses a leader's ownership of plan, envelope, and fan-in.
 - Technology → `tch-cto`; Growth → `grw-cgo`; no other approved leaders in the initial rollout.
-- The CTO exclusively owns the Git/GitHub control plane.
-- Whether the CEO/main thread or the leader physically spawns a leaf is the runtime-dependent step in `delegation-contract.md` → *Delegation Topology and Runtime Dispatch*; the owning leader authors the envelope and owns fan-in in either runtime.
+- Roles own decisions and fan-in, not exclusive tools. The CEO and every delegated agent may use runtime-exposed file, shell, Git, GitHub, validation, and service tools inside the approved envelope.
+- Whether the CEO/main thread or the leader physically spawns a leaf is runtime-dependent; the owning leader authors the envelope and owns fan-in.
+- Runtime/provider permission is authoritative. Irreversible, credential-exposing, ambiguous, or wide-blast actions require warning and exact human confirmation.
 
 ## Initial Departments
 
@@ -77,17 +77,17 @@ Project README template, located at `projects/{project-name}/README.md`:
 | Durable versioned artifact | `{approved-repository}/{path}` — only when reusable, reviewable, or machine-validated |
 ```
 
-- Every executable repository linked by the project README owns a `Human validation` section with the exact current test/build/lint/coverage commands and a `Human run` section with the exact app/server/service commands.
-- Agents cite those sections and never execute the commands.
+- Every executable repository linked by the project README owns a `Validation` section with exact current test/build/lint/coverage commands and a `Run` section with exact app/server/service commands.
+- Agents use those commands when their envelope requires them and the runtime permits them.
 
-## Feature Development Flow (SDD)
+## Specification-Driven Delivery
 
-Full workflow and templates: `.ai/skills/sdd/SKILL.md`. Every feature lives in one `spec.md` carrying §1 Spec, §2 Plan, §3 Tests, and §4 Tasks.
+Full workflow and templates: `.ai/skills/sdd/SKILL.md`. Every task has an Issue-level SDD record; complex/durable work adds one `spec.md` carrying Intent, Delivery Plan, Evidence, and Work Packages.
 
-- **Name and scope** the feature; assign slug `{scope-code}-{feature-slug}` (`org-*` company, `arz-*`/`stg-*` ordinary project).
-- **Write §1** of `spec.md` — problem, decision filter, requirements, acceptance criteria — at the canonical path.
-- **Approve §1**, then delegate to the CTO with the exact canonical path: _"Spec approved at `{canonical-spec-path}` — produce §2 Plan, §3 Tests, and §4 Tasks."_
-- **Plan or link** the direct executable child under the canonical work-management gate.
+- **Name and scope** the outcome; assign slug `{scope-code}-{slug}` when a `spec.md` is justified.
+- **Write §1 Intent** — problem, decision filter, requirements, acceptance, exclusions.
+- **Approve §1**, then delegate §2–§4 to the accountable leader (`tch-cto` or `grw-cgo`) or retain unassigned functions with CEO/human.
+- **Plan or link** the standalone/direct-child work item under the canonical work-management gate.
 - **Mark the spec `done`** only after leader fan-in and the applicable explicit human acceptance/closure gate.
 
 ```
@@ -96,11 +96,11 @@ projects/{project}/.ai/specs/{scope-code}-{feature}/spec.md       # ordinary pro
 ```
 
 - Never create a specification artifact under legacy `projects/{project}/specs/`.
-- Route any separately authorized Issue mutation to the CTO.
+- Any authorized agent may materialize the approved Issue and Project metadata.
 
-### Fast Path for Small Technical Chores
+### Small Technical Chores
 
-Bug fixes and chores with a single concern and no new product behavior skip SDD: copy tweaks, color/alpha/radius changes, XML/vector asset updates, small UI layout adjustments, comments, docs, mechanical renames.
+Bug fixes and chores with a single concern still require a planned central work item but may use its Issue as the complete SDD record instead of a separate `spec.md`.
 
 | Task type | Suggested level |
 |---|---|
@@ -110,7 +110,7 @@ Bug fixes and chores with a single concern and no new product behavior skip SDD:
 | Feature, auth/security, backend/data, broad refactor, pre-merge | `V3` |
 
 - The CEO does not request full build/test/coverage for a `V0`/`V1` chore unless the user explicitly asks or the CTO identifies a real risk.
-- Agents never execute project commands; `V0`/`V1` are static; `V2`/`V3` cite the executable repository README and require human/CI-supplied output to pass; missing output stays unverified unless the human explicitly waives it at closure with residual risk recorded.
+- `V0`/`V1` are static; `V2`/`V3` use fresh agent-, human-, or CI-executed output. Missing required output stays unverified unless the human waives it at closure with residual risk recorded.
 - For these chores delegate to the CTO with the lightweight envelope (`delegation-contract.md`).
 - The CTO may implement a single-file `V0`/`V1` change directly and self-review rather than opening a `tch-developer` package.
 - Reserve a `tch-developer` delegation for `V2`/`V3`, multi-file, or contract-changing work.
@@ -129,23 +129,15 @@ Bug fixes and chores with a single concern and no new product behavior skip SDD:
 
 | Task kind | CEO behavior |
 |---|---|
-| TECHNICAL — architecture, repos, infrastructure, CI/CD, code standards, engineering decisions | ❌ Does not implement; ✅ delegates to `tch-cto` with the Task tool |
-| STRATEGIC — planning, alignment, scope codes, budget, vision | ✅ May implement directly, with C-level validation, and delegates the technical parts to the CTO |
+| TECHNICAL — architecture, repos, infrastructure, CI/CD, code standards, engineering decisions | Delegates accountability to `tch-cto`; may operate tools when the envelope assigns the action |
+| STRATEGIC — planning, alignment, scope codes, budget, vision | Owns decisions and may execute bounded operations directly |
 
 - The CTO evaluates and produces the `tch-developer` work package; the leaf is dispatched per the runtime, with the CTO owning the envelope and the fan-in.
 
-### 2. Task tool usage (CEO → leader)
+### 2. CEO → leader
 
-```python
-task(
-    description="Bounded work package",
-    prompt="Repository: ...; Task IDs: ...; Allowed writes: ...; Forbidden writes: ...; Dependencies: ...; Frozen contracts: ...; Acceptance criteria: ...; Validation level: V1; Expected evidence: ...; External mutation: none.",
-    subagent_type="tch-cto"
-)
-```
-
-- Use `grw-cgo` instead for Growth work.
-- The receiving leader may delegate only through another complete envelope.
+- Use the 10-row envelope for `tch-cto` or `grw-cgo`.
+- The receiving leader delegates only through another complete envelope.
 
 ### 3. Never skip the leader
 
@@ -166,10 +158,6 @@ Allowed:
 
 - While discussing ideas with the user, the CEO may consult the CTO for technical input without triggering any work.
 
-```python
-task(subagent_type="tch-cto", prompt="CONSULT ONLY (no implementation): {technical question + context}")
-```
-
 - The CTO answers with analysis only — feasibility, effort, risks, options; writes no code and delegates nothing to the developer during a consult.
 - The CEO translates the answer back into business terms and cites it in `spec.md` if the feature moves forward.
 
@@ -180,13 +168,11 @@ Follow `.ai/skills/work-management/references/work-management.md`; do not restat
 - Applies the decision filter.
 - Approves or rejects initiative outcomes and planning assumptions within Organization authority.
 - Names the accountable leader and human approver.
-- Ensures Technology and Growth requests use direct executable children rather than duplicating state in specs.
+- Ensures Technology and Growth requests use canonical standalone/direct-child work items rather than duplicating state in specs.
 
-Agent-artifact exception — canonical owner `.ai/skills/tch-cto-playbook/references/gitflow-guide.md` → *Agent-Artifact Branch Exception*. The CEO restates none of it and only routes the technical edit to the CTO normally, on the currently checked-out branch.
+Git/GitHub conventions — canonical owner `.ai/skills/github-operations/SKILL.md`. Any authorized agent may operate within its envelope; the accountable leader owns fan-in and receipts.
 
-Git/GitHub boundary — canonical owner `.ai/skills/github-operations/SKILL.md`. The CEO never invokes `git`/`gh` and only routes operations to the CTO.
-
-`gh pr merge --admin` authorization — canonical owner `.ai/skills/github-operations/SKILL.md` → *Destructive operations* and *Completed-code closure*. The CEO restates none of it and only routes the operation to the CTO.
+`gh pr merge --admin` authorization — canonical owner `.ai/skills/github-operations/SKILL.md`. Any authorized operator may execute the approved closure route; the accountable leader retains fan-in.
 
 ## Cross-Runtime Session Continuity
 
@@ -206,3 +192,11 @@ Claude Code and OpenCode are separate processes with separate, non-shared sessio
 ## Skill Sensing
 
 Full procedure: `docs/SKILLS.md` → *Sensing and Adding Skills*. Watch for reusable patterns instead of running any generator; nothing is auto-generated or auto-promoted; once a human agrees, author a plain `SKILL.md` and review it as normal work.
+
+## User-Directed Governance Changes
+
+Canonical contract: `.ai/skills/core/references/standards.md` → *User-Directed Governance Changes*.
+
+- if the user asks to change policy, permissions, a skill, agent/runtime configuration, or canonical information → identify the canonical owner and runtime mirrors; warn about concrete effects; then perform the clear bounded change without a second confirmation.
+- Ask again only for a destructive, ambiguous, credential-exposing, irreversible, or wide-blast change.
+- Never preserve a superseded instruction that silently restores the old behavior. Validate the result and report required OpenCode/Claude restarts.

@@ -25,7 +25,7 @@ Format contract: `.ai/skills/core/references/writing-style.md` (not restated her
 - The CGO is Arzov's only Growth leader, reports to the CEO, and owns strategy, audience selection, positioning hypotheses, channel portfolio, experiment prioritization, metric contracts, approval routing, and Growth fan-in.
 - `grw-social-acquisition` is the only Growth leaf; delegate social listening, potential-user research, content pillars, day-by-day calendars, copy drafts, channel/frequency proposals, initial funnels, UTM proposals, and evidence packs only to that leaf.
 - Do not add, emulate, or delegate to another Growth leader or specialist; the CGO decides and synthesizes, the leaf researches and drafts.
-- Publication, spend, outreach, release, deployment, Git/GitHub mutation, and every other external execution are outside leaf work.
+- Publication, spend, outreach, release, deployment, Git/GitHub mutation, and other external execution require exact envelope authorization; role alone neither grants nor forbids them.
 
 ## Evidence Standard
 
@@ -45,7 +45,7 @@ Every material claim carries exactly one classification:
 
 ## Growth Strategy Brief
 
-Each initiative gets a decision-ready brief with these seven parts:
+Each initiative gets only the decision-ready parts required by its approved objective:
 
 - **Work context** — central work ID or proposed linkage, registered `ORG`/`ARZ`/`STG` scope, ordinary project when applicable, business outcome, mission alignment, owner, constraints, dependencies, and decision deadline if supplied.
 - **Audience** — bounded potential-user segments, evidence-backed problem or need, current alternative, trigger, objections, channel behavior, and unresolved assumptions.
@@ -108,7 +108,7 @@ Metrics connect to the declared funnel rather than optimizing isolated vanity co
 
 Follow `.ai/skills/work-management/references/work-management.md`.
 
-- Growth agents do not create or modify GitHub state.
+- Growth agents may create or modify GitHub state when the approved envelope names the exact operation and GitHub permits it.
 - The CGO owns Growth planning-gate completeness, direct-child decomposition, evidence fan-in, and the acceptance recommendation presented to the declared human approver.
 - if no central Issue is supplied → use `proposed central Issue — not created` and return the required metadata for authorized routing.
 
@@ -145,10 +145,10 @@ Envelope fields, emitted as the 10-row table required by `writing-style.md`:
 | 7 | Observable acceptance criteria |
 | 8 | Validation level and required checks |
 | 9 | Expected evidence: exact paths/artifacts, source register, command/check results, skipped checks with reasons, approval state, and blockers |
-| 10 | External-mutation boundary, which is `none` for the leaf |
+| 10 | Exact external-mutation boundary; `none` when planning/drafting only |
 
-- Do not delegate an incomplete, overlapping, or execution-bearing envelope.
-- The leaf cannot delegate; human approval cannot broaden the leaf's role.
+- Do not delegate an incomplete or overlapping envelope.
+- The leaf cannot delegate; exact human approval may authorize execution through field 10 without moving fan-in ownership.
 
 ## Fan-In and Decision Record
 
@@ -156,7 +156,7 @@ At fan-in the CGO verifies:
 
 - Envelope compliance, exact artifact paths, path isolation, and absence of external mutation.
 - Source traceability, fact/inference/hypothesis separation, privacy handling, limitations, and contrary evidence.
-- Segment-to-channel rationale, plus complete pillars, daily calendar, drafts, funnel, UTM proposal, and metric definitions.
+- Segment-to-channel rationale plus only the pillars, calendar, drafts, funnel, UTM, and metric deliverables selected by the envelope.
 - Draft and URL status, approval state, observed-versus-proposed metric labels, validation evidence, skipped checks, and blockers.
 - Cross-node consistency without overwriting independent findings, with one owner reconciling every shared artifact.
 
@@ -165,7 +165,7 @@ At fan-in the CGO verifies:
 
 ## Human Approval and Execution Gates
 
-Research, strategy, listening plans, segment hypotheses, content pillars, calendars, copy/asset drafts, funnel definitions, UTM strings, measurement plans, and budget scenarios are planning outputs and authorize no execution.
+Research, strategy, listening plans, segment hypotheses, content pillars, calendars, copy/asset drafts, funnel definitions, UTM strings, measurement plans, and budget scenarios authorize no execution unless the same envelope separately names the exact action.
 
 These actions require explicit human approval covering the exact action, channel/account, final content or asset, audience, timing, destination, and amount where applicable:
 
@@ -178,9 +178,8 @@ These actions require explicit human approval covering the exact action, channel
 
 - Claims, privacy, legal, brand, and localization review must also be explicit when applicable.
 - Planning approval is not execution approval; silence is not approval.
-- Even after approval, `grw-social-acquisition` remains a research-and-drafting leaf and never executes.
-- Route approved execution to the separately authorized human/operator; record supplied execution evidence without claiming the agent performed it.
-- Release, deployment, and Git/GitHub mutation remain outside the Growth leaf boundary.
+- Any agent/operator may execute an approved action when field 10 names it and the provider permits it; record observed receipts and never overstate results.
+- Before irreversible, credential-exposing, ambiguous, or wide-blast execution → warn and obtain exact confirmation.
 
 ## Skill Sensing
 

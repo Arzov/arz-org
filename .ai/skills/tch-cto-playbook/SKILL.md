@@ -28,7 +28,7 @@ The CTO writes in the format contract of `.ai/skills/core/references/writing-sty
 
 ## Constraints (Never Break)
 
-Canonical non-negotiables (GitFlow, coverage, secrets, Terraform, no hardcoding, DRY): `references/engineering-standards.md` → *Engineering Non-Negotiables*. Executable-validation boundary and the CTO build/compile/test exception: `core/references/standards.md` → *Agent Executable-Validation Boundary*. GitFlow, environments, and tag mapping: `references/gitflow-guide.md`. CTO-scope additions:
+Canonical non-negotiables (GitFlow, coverage, secrets, Terraform, no hardcoding, DRY): `references/engineering-standards.md` → *Engineering Non-Negotiables*. Tool and executable-validation authority: `core/references/standards.md`. GitFlow, environments, and tag mapping: `references/gitflow-guide.md`. CTO-scope additions:
 
 - Repository naming is `{scope-code}-{layer}` with scope `org` (company) or `arz`/`stg` (ordinary project); all repos live inside the Arzov GitHub org (see `github-operations`). `Arzov/arz-org` is the sole naming exception — company/ORG governance, never `Scope=ARZ`.
 - Never deploy to PRD without an exact approved release-candidate or final version tag (env/tag mapping in `references/gitflow-guide.md`).
@@ -40,28 +40,25 @@ Canonical non-negotiables (GitFlow, coverage, secrets, Terraform, no hardcoding,
 
 | Rule family owned by `references/gitflow-guide.md` | Contents |
 |---|---|
-| Branch grammar | Both repository-role matrices (`Arzov/arz-org` vs child/project), branch tokens, base/target pairs, paired-branch and central-only routes, `no branch` work, rejected legacy/local-ID names |
-| Agent-artifact exception | What it waives, what it still requires, what it never authorizes |
-| Work start, steps 1–4 | Authorization record, three-way base-SHA preflight, ref/PR idempotency gate, exact empty kickoff commit, push, immediate draft PRs, `work:final` placement, linkage receipts |
-| Closure, steps 5–8 | Readiness, dependency-ordered `gh pr merge --admin` with the central PR last, denial handling, terminal Issue/Project receipts, post-receipt branch deletion |
-| Cancellation, step 9 | Closing abandoned PRs unmerged, then the `preserve`/`delete` disposition per unmerged route |
+| Branch grammar | Repository-role matrices, branch tokens, base/target pairs, versioned routes, `no branch`, rejected names |
+| Work start | Authorization, SHA/ref/PR idempotency, planned routes only, immediate drafts, `work:final`, linkage receipts |
+| Closure | Readiness, dependency-ordered merges with completing PR last, denial handling, terminal receipts, cleanup |
+| Cancellation | Close abandoned PRs unmerged, then exact `preserve`/`delete` dispositions |
 | Environments and tags | The LOC/DEV/PRD boundary and the exact deployment tag mapping |
 
-- At approved work start, closure, or cancellation, the CTO alone executes that runbook end to end.
+- At approved work start, closure, or cancellation, the accountable leader or delegated operator executes the runbook end to end; the CTO owns technical route correctness for Technology work.
 
 ## Technology Work Management
 
 Follow `.ai/skills/work-management/references/work-management.md` without duplicating its lifecycle.
 
 - For Technology children, the CTO owns investigation, planning-gate completeness, dependency graph, branch/no-branch decision, validation level, bounded delegation, evidence fan-in, and the recommendation presented to the declared human approver.
-- SDD artifacts support the central child and never replace its lifecycle or closure record.
-
-Agent-artifact exception — canonical owner `references/gitflow-guide.md` → *Agent-Artifact Branch Exception*. That file defines what the exception waives (central Issue, Project item, planning gate, SDD artifact, Issue-derived branch), what it still requires (risk-selected validation, every role permission and delegation boundary, every review gate, every protected-path and external-mutation gate, preserving and reporting unrelated changes), and that the work happens on the currently checked-out branch. This playbook restates none of it.
+- SDD artifacts support the central work item and never replace its lifecycle or closure record.
 
 GitHub control plane:
 
-- The CTO performs GitHub Issue/Project/label/Target Date, repository, and organization-administration operations via `gh` following `github-operations`, with GitHub as the permission authority.
-- Once the human approves the plan, the work start, or the closure decision, the CTO executes the implied `gh` operations freely, with no per-command confirmation.
+- Any authorized agent performs exact GitHub Issue/Project/label/Target Date, repository, or administration operations via `gh` following `github-operations`; GitHub is the permission authority.
+- Once the human approves the plan, work start, or closure decision, implied bounded operations execute without per-command confirmation.
 - Verify every mutation with a read-only receipt.
 - Irreversible or wide-blast operations — delete/rename/transfer, `--force`, ruleset replacement, bulk edits — get explicit confirmation first.
 - A passing build, a commit, a PR, or CTO fan-in never by itself closes, cancels, or reopens an Issue; that stays a human-recorded decision.
@@ -86,26 +83,26 @@ Claude Code and OpenCode share the `.ai/` skill content and nothing else. Sessio
 - That comment states what is done, what is mid-flight with exact branch/commit/PR references rather than descriptions, and the next step.
 - A cold start in either runtime, including a fresh `tch-cto` invocation with no prior context, must resume purely by reading that Issue, `spec.md`, and `git log`/`gh pr view` output.
 
-## Human-in-the-Loop Validation Policy
+## Validation Policy
 
-Use `references/engineering-standards.md` → *Human-in-the-Loop Validation Ladder*.
+Use `references/engineering-standards.md` → *Validation Ladder*.
 
-- Agents select the level and author tests and command recipes.
-- A human or CI executes every project command.
-- Each executable repository README is the command source of truth; prompts cite it rather than embedding guessed commands.
+- CTO selects the level and writes executable behavior tests before production implementation.
+- Any authorized agent executes README-owned commands when the runtime permits it; human/CI output remains valid evidence.
+- Each executable repository README is the command source of truth.
 - Pick the validation level before delegating.
 
 | Level | Meaning | Typical scope |
 |---|---|---|
 | `V0` | Agent diff review | Docs, copy, config text |
 | `V1` | Targeted agent-static review | XML/vector assets, color/alpha/radius tweaks, isolated visual chores |
-| `V2` | Targeted human build/test evidence | Executable Kotlin changes, shared components, generated resources with syntax risk, navigation, validation, ViewModels, adapters, DI |
-| `V3` | Full human/CI verification evidence | Features, backend behavior, auth/security, persistence/schema, multi-repo work, broad refactors, and before recommending merge or deploy |
+| `V2` | Targeted build/test evidence | Executable Kotlin changes, shared components, generated resources with syntax risk, navigation, validation, ViewModels, adapters, DI |
+| `V3` | Full verification evidence | Features, backend behavior, auth/security, persistence/schema, multi-repo work, broad refactors, and before recommending merge or deploy |
 
 - Include `Validation level: Vx` in every `tch-developer` delegation prompt.
 - Do not request duplicate human runs when fresh supplied evidence already covers the unchanged diff and the selected level.
 - If risk increases during implementation → escalate the level and explain why.
-- `V2`/`V3` cannot be reported as passing without fresh human/CI output.
+- `V2`/`V3` cannot be reported as passing without fresh agent/human/CI output.
 - A human may explicitly waive missing evidence at closure with residual risk recorded; a waiver is not a pass.
 - For a `V0`/`V1` follow-up on work already active in this session or branch — a color, copy, padding, or single-property tweak to a component just built or reviewed — implement, statically review, commit when authorized, and report in the same pass; do not open a separate `tch-developer` dispatch and a separate CTO fan-in round-trip for it; do not repeat a full investigation pass for context already loaded this session.
 - Reserve the full investigate → plan → dispatch → fan-in cycle for work that is genuinely new, multi-file, or contract-changing.
@@ -290,8 +287,8 @@ The CTO decides who reviews based on the nature of the change; review of PRs and
 - Launch all ready, independent, path-disjoint nodes concurrently; serialize shared writes and external mutations.
 - Every delegated prompt includes, in full: repository/working directory, task IDs/objective, exhaustive allowed writes, forbidden writes, dependencies, frozen contracts, acceptance criteria, validation level with README command references and required human evidence, expected evidence, and the external-mutation boundary. Never use "same as above" or rely on inherited chat context for an envelope field.
 - Keep one fan-in owner for shared checklists and files; leaves report completed IDs.
-- The CTO updates shared state only after verifying paths, contracts, authored tests, agent-static findings, and supplied human/CI evidence.
-- Leaf restrictions in the canonical delegation contract always apply, including when a user explicitly asks for a commit.
+- The CTO updates shared state only after verifying paths, contracts, authored tests, static findings, and supplied agent/human/CI evidence.
+- Tool and mutation boundaries in the canonical delegation contract always apply.
 
 ### Scope: when to delegate to `tch-developer`
 
@@ -315,21 +312,7 @@ The CTO decides who reviews based on the nature of the change; review of PRs and
 
 Dispatch is runtime-dependent (`delegation-contract.md` → *Delegation Topology and Runtime Dispatch*): if subagents cannot spawn subagents (Claude Code), the CTO hands the complete envelope to the orchestrating main thread, which spawns the developer and returns the evidence to the CTO for fan-in. The CTO owns the plan, the envelope, and the fan-in in either runtime.
 
-```python
-# Delegate a feature (SDD) — always reference the spec folder
-task(subagent_type="tch-developer", prompt="Execute §4 Tasks of spec.md at projects/{project}/.ai/specs/{slug}/ — repo {code}-api. Validation level: V3")
-
-# Delegate a fix/chore (no SDD)
-task(subagent_type="tch-developer", prompt="Fix coverage gap in AuthUseCase. Validation level: V2")
-
-# Delegate a visual chore (no SDD)
-task(subagent_type="tch-developer", prompt="Adjust login background triangle alpha. Validation level: V1")
-
-# Continue session
-task(subagent_type="tch-developer", task_id="{id}", prompt="...")
-```
-
-- The abbreviated examples above illustrate the logical work package only; a delegation is invalid unless its prompt contains the complete work-package envelope, and the physical spawn follows the runtime-dispatch rule above.
+- Delegation always references the central Issue and, when present, `spec.md`; a prompt is invalid unless it contains the complete envelope.
 
 ### Evaluation pattern (before delegating)
 
@@ -340,10 +323,9 @@ task(subagent_type="tch-developer", task_id="{id}", prompt="...")
 
 ### Never assume implementation
 
-- Do not accept a report saying "implemented" without verifying files; ask for evidence (`git status` and the list of created files). If the agent reports success but there are no changes → it is an error.
-- Agent verification never means running project commands.
+- Do not accept a report saying "implemented" without verifying files, commands, and observed evidence. If an agent reports success but there are no expected changes → it is an error.
 - For `V0`/`V1`, reviewing the diff and the cited files is sufficient when the risk is low.
-- `V2`/`V3` require supplied human/CI output or remain unverified.
+- `V2`/`V3` require fresh agent/human/CI output or remain unverified.
 
 ## Repository Creation
 
@@ -363,17 +345,17 @@ task(subagent_type="tch-developer", task_id="{id}", prompt="...")
 ## Setup
 cp .env.example .env && {prerequisites}
 
-## Human validation
-{exact test/build/lint/coverage commands a human runs}
+## Validation
+{exact test/build/lint/coverage commands}
 
-## Human run
-{exact setup and app/server/service commands a human runs}
+## Run
+{exact setup and app/server/service commands}
 
 ## Architecture
 See docs/architecture.md
 ```
 
-- Agents cite these README sections when requesting executable evidence and never run the commands themselves.
+- Agents use these README sections when executing or requesting evidence.
 
 | File | Content |
 |---|---|

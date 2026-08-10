@@ -1,28 +1,27 @@
 # Arzov Workspace
 
-Arzov's workspace coordinates company strategy, Technology execution, and Growth acquisition through [OpenCode](https://opencode.ai) and Spec-Driven Development (SDD). Root `opencode.json`, `.opencode/**`, `.github/**`, this README, and `docs/**` own company runtime and governance; project directories own only their ordinary project context.
+Arzov's workspace coordinates company strategy, Technology execution, and Growth acquisition through [OpenCode](https://opencode.ai) and Specification-Driven Delivery (SDD). Root `opencode.json`, `.opencode/**`, `.github/**`, this README, and `docs/**` own company runtime and governance; project directories own only their ordinary project context.
 
 ## Runtime
 
 Root [`opencode.json`](opencode.json) is the reproducible runtime entrypoint. It selects `org-ceo`, permits two delegation levels, disables session sharing, and protects credentials, signing material, release artifacts, `.git`, and the credentials repository. No ordinary project or project-skill path is privileged by company identity. The published schema requires an OpenCode release that supports `subagent_depth`; use OpenCode 1.18.3 or newer.
 
-Quit and restart OpenCode after changing runtime, agent, or skill files; configuration is loaded only at startup.
+Quit and restart OpenCode and Claude after changing runtime, agent, or skill files; configuration is loaded at startup.
 
 ### Operator Dependencies
 
 - OpenCode 1.18.3 or newer.
-- GitHub CLI (`gh`) 2.x for user-authorized repository, central-Issue, and narrow Project operations. Authentication is operator-managed; only the CTO may check status or operate it, and no agent may request or print a token.
+- GitHub CLI (`gh`) 2.x for authorized repository, central-Issue, and Project operations. Any agent may operate inside its approved envelope; GitHub is the permission authority. Never request or print a token.
 
-GitHub mutations are not implied by installation or authentication. Only the CTO executes GitHub operations, following `github-operations`, with GitHub as the permission authority and the user's approved plan, work start, closure decision, or exact administration decision as the authorization boundary.
+GitHub mutations are not implied by installation or authentication. Any agent may execute exact operations authorized by the approved plan/envelope, following `github-operations`; the accountable leader owns fan-in and receipts.
 
-For GitHub, the tool is the permission authority: `gh` authenticates as the current user and GitHub enforces what that user may do, so the agent layer keeps no operation-specific GitHub allowlist. The CTO exclusively owns Git and GitHub execution and performs the deterministic control-plane sequence covered by an approved work start or closure without a second commit prompt or per-command confirmation, then verifies every mutation with a read-only receipt. An explicit completed-code closure request authorizes its corresponding dependency-ordered `gh pr merge --admin` attempts without another comment or confirmation, and `--admin` is the default protected-branch path because GitHub decides what the authenticated user may do; unrelated irreversible/wide-blast operations retain their explicit intent gate. See the [GitHub CLI notes](docs/operations/github-cli.md).
+For GitHub, `gh` authenticates as the current user and GitHub enforces actual permissions. Clear bounded operations covered by an approved decision proceed without per-command confirmation and receive read-only receipts. Irreversible, credential-exposing, ambiguous, or wide-blast actions require warning and exact confirmation. See the [GitHub CLI notes](docs/operations/github-cli.md).
 
 ### Runtime Git/GitHub boundary
 
-- Permissions are declarative configuration only — no guard code, no hooks, no scripts. Restriction is by damage, not by shell syntax: destructive commands are denied by pattern, force-push and build/test go to `ask` for the human to decide, and everything else is allowed.
-- OpenCode adds per-agent scoping (`*` deny, then `git *`/`gh *` allow, then build/test `ask`, then destructive denies); Developer Bash is completely denied. Claude Code applies [`.claude/settings.json`](.claude/settings.json) session-wide, and the role boundary comes from the agent definition — the Claude Developer omits the Bash tool entirely.
-- Only the `tch-cto` subagent operates Git/GitHub. With no hook, that is an instruction in [`CLAUDE.md`](CLAUDE.md) rather than a mechanical barrier.
-- Agents never execute Gradle/npm/test/compiler/linter/app/server/Docker/simulator/device/Terraform validation or run commands. Engineering validation is static `Read`/`Grep`/`Glob`/diff review; executable evidence is human-in-the-loop.
+- Permissions are declarative only — no guard code, hooks, or custom scripts. Normal operations are allowed; destructive, Python, and sensitive operations use runtime `ask`.
+- Roles define accountability, not exclusive tools. OpenCode and Claude agents may use Bash, Git/GitHub, validation, and external tools inside approved envelopes.
+- Agents run applicable Technology tests/builds/compiles by default unless the user says to skip them. Evidence names actual executor and output.
 - The canonical description, including residual limits, is [`docs/AGENTS.md` → *Runtime enforcement*](docs/AGENTS.md#runtime-enforcement).
 
 ## Initial Agent Graph
@@ -35,19 +34,19 @@ There are exactly three leaders:
 | `tch-cto` | Technology | Architecture, engineering plans/tasks, technical fan-in | `tch-developer` |
 | `grw-cgo` | Growth | Audiences, channels, experiments, metrics, Growth fan-in | `grw-social-acquisition` |
 
-The two specialists are non-delegating leaves. They cannot mutate Git history, branches, PRs, releases, deployments, or submodule pointers. The Growth leaf also cannot publish, spend, or perform outreach.
+The two specialists are non-delegating leaves. They may use runtime-exposed tools only for exact actions in their envelopes; leaders retain fan-in.
 
 Leaders use dependency graphs, dispatch independent ready nodes concurrently, and provide complete work-package envelopes. See [`docs/AGENTS.md`](docs/AGENTS.md).
 
 ## Durable Work
 
 - All future operational Issues live in `Arzov/arz-org` and remain canonical. Exactly one private organization Project, `Arzov Work`, may index only those Issues through exactly one table view named `Portfolio`; the visible columns are exactly Title, Assignees, Status, Scope, Department, Priority, and Target Date, and Scope options are exactly ORG, ARZ, and STG.
-- An initiative has direct executable children only. Executing repositories reference the central child; only a `work:final` PR may close it.
+- An initiative is an optional aggregate parent with direct work items only; work items may be standalone. Exactly one `work:final` PR may close code work.
 - Issues own bodies, lifecycle, ownership, hierarchy, dependencies, acceptance, approvals, blockers, and evidence. The Project must not duplicate those records, and conflicts resolve to the Issue.
-- The Project has one DATE `Target Date` for intended acceptance verification/Issue closure. Every initial date and retarget is human-approved and recorded in the Issue timeline; it never changes state automatically.
-- Done/cancelled, closure, cancellation, and reopen remain exact human gates. Leaves submit evidence only; routine Growth planning defaults to one central Issue artifact, table, or attachment with no branch. Durable artifacts use one versioned Markdown or CSV file in an approved project repository, with a branch only when that file changes. Neither path authorizes publication, spend, outreach, or scaling.
-- Features use `spec.md` (CEO) → `plan.md`/`tasks.md` (CTO) → leaf execution → leader fan-in. Every specification uses an applicable `.ai/specs/` root: company specifications route to `.ai/specs/org-{feature}/`, ordinary project specifications route to `projects/{project}/.ai/specs/{scope-code}-{feature}/`, completed company records live flat under `.ai/specs/org-{feature}/` (the `Status` field marks `done`). Legacy `projects/{project}/specs/` directories must not exist.
-- A project skill may live at `projects/{project}/.opencode/skills/{scope-code}-{capability}/` only for genuine project context — this path intentionally keeps the `.opencode/` name even though project `specs/`/`knowledge/` moved to `.ai/`, because OpenCode's own skill auto-discovery only recognizes the literal `.opencode/skills/`/`.claude/skills/`/`.agents/skills/` directory names at any nesting level. Each approved stable skill folder is registered explicitly in runtime discovery; parent project skill roots are never scanned, and no project path is registered while no stable project skill exists. Generated candidates remain quarantined and non-discoverable.
+- The Project has one optional DATE `Target Date` for intended acceptance verification/Issue closure. When set or changed, it is human-approved and recorded; it never changes state automatically.
+- Done/cancelled, closure, cancellation, and reopen remain exact human gates. Routine Growth planning defaults to one central Issue artifact, table, or attachment with no branch. Durable artifacts use one versioned Markdown or CSV file in an approved project repository, with a branch only when that file changes. Neither path independently authorizes publication, spend, outreach, or scaling.
+- Every task follows Planning → Implementation. Its Issue is the minimum Specification-Driven Delivery record; complex/durable work uses one `spec.md` with Intent, Delivery Plan, Evidence, and Work Packages under the applicable `.ai/specs/` root. Legacy separate `plan.md`/`tasks.md` records remain historical contracts.
+- A project skill may live at `projects/{project}/.opencode/skills/{scope-code}-{capability}/` only for genuine project context — this path intentionally keeps the `.opencode/` name even though project `specs/`/`knowledge/` moved to `.ai/`, because OpenCode discovers literal runtime skill directories. Each approved stable skill folder is registered explicitly; canonical project content may live under that project's `.ai/skills/` root and runtime stubs point to it. Nothing is auto-generated or auto-promoted.
 
 ## Company and Project Boundary
 
@@ -69,8 +68,8 @@ Leaders use dependency graphs, dispatch independent ready nodes concurrently, an
 - Arzov organization `default_repository_branch`: `main` for future repositories; every created repository still verifies its own `defaultBranchRef`.
 - Temporary prefixes: `feat`, `fix`, `chore`, `rel`, `hfx`, `backport`.
 - Environments: exactly LOC, DEV, and PRD. LOC is exclusively local execution and is never provisioned, deployed, or managed by CI/infrastructure. CI/infrastructure manages only DEV and PRD: development prereleases → DEV; release candidates and final releases → PRD.
-- Validation: `V0`/`V1` are agent-static; `V2` is a targeted README command recipe plus human output; `V3` is a full README recipe plus human/CI output.
-- Executable changes use test-first human-in-the-loop TDD. Clean ≥95% line, branch, and function coverage is a gate only with fresh human/CI evidence; missing `V2`/`V3` output remains unverified unless explicitly waived by the human at closure with residual risk recorded.
+- Validation: `V0`/`V1` are static; `V2` is targeted README command output; `V3` is full README test/build/lint/coverage output. Evidence may be agent-, human-, or CI-executed.
+- Executable changes use CTO-authored tests before production implementation, mocked external boundaries, default agent execution of applicable tests/builds/compiles, and no dead code. Clean ≥95% configured coverage metrics require fresh agent/human/CI evidence.
 - Code, comments, runtime configuration, and engineering evidence are English-only.
 
 ## Documentation
@@ -82,6 +81,6 @@ Leaders use dependency graphs, dispatch independent ready nodes concurrently, an
 - [GitHub CLI operations](docs/operations/github-cli.md) — dependency, authority model, and common operations.
 - [Central work tracking](.ai/skills/core/references/work-tracking.md) — taxonomy, hierarchy, ownership, and PR linkage.
 - [`Arzov Work` Project setup](docs/operations/github-project-preview.md) — target configuration and GitHub UI setup for the portfolio Project.
-- [GitFlow control plane](.ai/skills/tch-cto-playbook/references/gitflow-guide.md) — canonical CTO runbook and policy for later Actions/ruleset work.
+- [GitFlow control plane](.ai/skills/tch-cto-playbook/references/gitflow-guide.md) — canonical branch/operator runbook and policy.
 - [Hexagonal architecture](.ai/skills/tch-cto-playbook/references/hexagon-architecture.md) — Technology code structure.
 - [Legacy configuration removal](docs/operations/legacy-config-removal.md) — evidence, impact, and rollback.

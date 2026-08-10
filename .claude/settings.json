@@ -1,38 +1,26 @@
 {
   "permissions": {
-    "allow": [],
-    "ask": [
-      "Bash(git push --force:*)",
-      "Bash(git push --force-with-lease:*)",
-      "Bash(git branch -D:*)",
-      "Bash(./gradlew:*)",
-      "Bash(gradle:*)",
-      "Bash(./mvnw:*)",
-      "Bash(mvn:*)",
-      "Bash(make:*)",
-      "Bash(xcodebuild:*)",
-      "Bash(tsc:*)",
-      "Bash(pytest:*)",
-      "Bash(npm test:*)",
-      "Bash(npm run build:*)",
-      "Bash(yarn test:*)",
-      "Bash(pnpm test:*)",
-      "Bash(cargo test:*)",
-      "Bash(cargo build:*)",
-      "Bash(go test:*)",
-      "Bash(go build:*)",
-      "Bash(swift test:*)",
-      "Bash(swift build:*)"
+    "allow": [
+      "Bash(*)",
+      "Read(**)",
+      "Edit(**)",
+      "WebFetch",
+      "WebSearch"
     ],
-    "deny": [
+    "ask": [
+      "Bash(python:*)",
+      "Bash(python3:*)",
+      "Bash(rm -rf:*)",
+      "Bash(rm -fr:*)",
       "Bash(git reset --hard:*)",
       "Bash(git clean:*)",
       "Bash(git checkout .:*)",
       "Bash(git restore .:*)",
       "Bash(git filter-branch:*)",
+      "Bash(git push --force:*)",
+      "Bash(git push --force-with-lease:*)",
       "Bash(git push --mirror:*)",
-      "Bash(rm -rf:*)",
-      "Bash(rm -fr:*)",
+      "Bash(git branch -D:*)",
       "Bash(gh repo delete:*)",
       "Bash(gh repo transfer:*)",
       "Bash(gh repo rename:*)",
@@ -55,13 +43,13 @@
       "Read(**/*.jks)",
       "Read(**/*.keystore)",
       "Read(**/*.mobileprovision)",
-      "Read(**/*.tfstate)",
-      "Read(**/*.tfstate.*)",
+      "Read(**/*.tfstate*)",
       "Edit(.git/**)",
       "Edit(projects/arzov/arz-credentials/**)",
       "Edit(**/.env)",
       "Edit(**/.env.*)",
       "Edit(**/*credential*/**)",
+      "Edit(**/credentials.json)",
       "Edit(**/*service-account*.json)",
       "Edit(**/*service_account*.json)",
       "Edit(**/google-services.json)",
@@ -74,8 +62,8 @@
       "Edit(**/*.jks)",
       "Edit(**/*.keystore)",
       "Edit(**/*.mobileprovision)",
-      "Edit(**/*.tfstate)",
-      "Edit(**/*.tfstate.*)"
-    ]
+      "Edit(**/*.tfstate*)"
+    ],
+    "deny": []
   }
 }

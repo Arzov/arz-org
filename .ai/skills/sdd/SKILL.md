@@ -1,181 +1,146 @@
 ---
 name: sdd
-description: "Spec-Driven Development workflow for Arzov. Use when creating, planning, testing, or implementing any feature. Defines the unified spec.md artifact (spec → plan → tests → tasks), ownership per role (CEO/CTO/Developer), gates, and the artifact template."
+description: "Specification-Driven Delivery for any Arzov department. Use when planning or executing an outcome through intent, delivery plan, evidence, and bounded work packages."
 ---
-# Spec-Driven Development (SDD) — Arzov
+# Specification-Driven Delivery (SDD)
 
-Every feature is designed in **one persistent artifact, `spec.md`, before code is written**. Its four sections carry WHAT/WHY, HOW, PROOF, and STEPS. Its canonical folder depends on scope:
+Every operational task has an approved specification before execution. The simple central Issue is the minimum SDD artifact; complex, cross-repository, durable, or high-risk work adds one persistent `spec.md`.
 
+```text
+.ai/specs/org-{feature-slug}/spec.md
+projects/{project}/.ai/specs/{scope-code}-{feature-slug}/spec.md
 ```
-.ai/specs/org-{feature-slug}/spec.md                            # company scope
-projects/{project}/.ai/specs/{scope-code}-{feature-slug}/spec.md  # ordinary ARZ/STG scope
-```
 
-This file is written in the format contract of `.ai/skills/core/references/writing-style.md`, which is mandatory for it and for every artifact it defines.
-
-## Identity and Placement
-
-- Scope codes are `org` for company work and `arz`/`stg` for ordinary projects.
-- The canonical feature slug is `{scope-code}-{feature-slug}`, for example `org-responsibility-boundaries` or `stg-team-management`.
+- Company scope = `org`; ordinary projects = `arz` or `stg`.
 - Company work never defaults to `arz`.
-- `Scope=ORG` and `Department=ORG` are distinct dimensions; the field or record context is mandatory.
-- Every specification artifact lives below the applicable `.ai/specs/` root.
-- Completed company records live flat under `.ai/specs/org-{feature}/`; the spec `Status` field distinguishes `done`.
-- Legacy `projects/{project}/specs/` directories must not exist.
-- Project skill runtime stubs remain at `projects/{project}/.opencode/skills/`, because OpenCode skill auto-discovery only recognizes the literal `.opencode/skills/`, `.claude/skills/`, and `.agents/skills/` directory names; canonical content may still live under the project's `.ai/` root.
-- Spec placement neither discovers nor promotes a skill.
+- Legacy `projects/{project}/specs/` is not a specification root.
+- Existing folders with separate `spec.md`, `plan.md`, and `tasks.md` remain legacy contracts; do not mechanically convert historical or active work.
 
-## Boundary Against the Central Issue
+## Issue and Spec Boundary
 
-- `spec.md` records approved product intent, the implementation design, and the test contract; no agent duplicates the execution record inside it.
-- The linked central executable Issue owns operational state, owner, dependencies, evidence, approvals, Target Date, and closure under `.ai/skills/work-management/references/work-management.md`.
-
-## Section Ownership and Write Rule
-
-| Section | Content | Owner | Executor |
-|---|---|---|---|
-| §1 Spec | WHAT & WHY | CEO | — |
-| §2 Plan | HOW | CTO | — |
-| §3 Tests | PROOF | CTO | — |
-| §4 Tasks | STEPS | CTO authors | Developer implements |
-
-- The Developer never writes `spec.md`, not even the §4 checkboxes; the CTO marks them at fan-in.
-- No envelope grants a leaf write access to `spec.md`.
-- Status values per section are `draft` → `approved` → `in-progress` → `done`.
-
-## Lifecycle & Gates
-
-| Gate | Rule |
+| Record | Owns |
 |---|---|
-| §1 → §2 | The CTO does not write §2 until §1 status is `approved` |
-| §3 completeness | §2 does not reach `approved` without a complete §3 |
-| §2 → §4 | §4 is derived from an approved §2 |
-| §4 → code | The Developer implements **only** the task IDs listed in §4 |
-| done | CTO fan-in passes and the applicable human acceptance/closure gate completes → the CEO marks the spec `done` |
+| Central Issue | Goal · lifecycle · owner · dependencies · acceptance · approvals · blockers · evidence · priority · Target Date |
+| `spec.md` | Durable approved intent · delivery design · evidence contract · work packages |
+| Project index | Portfolio metadata only |
 
-## Exceptions and Divergence
+## Sections
 
-- **SDD exception:** bug fixes and chores (single concern, no new behavior) skip SDD and go straight to the CTO → Developer flow. Features never skip it.
-- **Agent-artifact exception:** owned by `.ai/skills/tch-cto-playbook/references/gitflow-guide.md` → *Agent-Artifact Branch Exception*, which defines the qualifying objectives and waives the SDD artifact together with the central Issue, Project item, planning gate, and new branch, while retaining every validation, permission, review, and external-mutation gate. This file adds nothing to it.
-- **Divergence rule:** if implementation reveals §1 or §2 was wrong, stop and return the linked child to planning before updating the artifact and continuing. `spec.md` remains the source of approved feature intent; the central Issue remains the operational source of truth.
-- **Legacy detection:** if the spec folder contains `plan.md` or `tasks.md`, it is the pre-unification format. Read all three files as the contract and do not convert it.
+| Section | Owner | Content |
+|---|---|---|
+| §1 Intent — WHAT/WHY | CEO | Problem · decision filter · requirements · acceptance · exclusions |
+| §2 Delivery Plan — HOW | Accountable leader | Approach · dependencies · risks · artifacts · branch/external-action decision |
+| §3 Evidence — PROOF | Accountable leader | Criterion-to-evidence map · technical tests or non-technical review |
+| §4 Work Packages — STEPS | Accountable leader | DAG nodes · exact deliverables/paths · executor · envelope link |
+| Fan-in | Accountable leader | Scope/evidence reconciliation · human recommendation |
+| Closure | Declared human + authorized operator | Acceptance decision · lifecycle/GitHub receipts |
 
-## Flow
+## Gates
 
-1. **CEO** — captures the request, applies the decision filter, writes §1 at the company or project `.ai/specs/` path, and plans or links the central initiative/direct child before delegating to the CTO.
-2. **CTO** — completes the canonical planning gate, investigates the codebase (`tch-cto-playbook` → *Investigation Methodology*), writes §2, §3, and §4, and delegates bounded task IDs.
-3. **Developer** — implements only delegated task IDs, writes the §3 executable tests first where feasible, states expected Red/Green intent, and reports agent-static evidence on the `V0`–`V3` ladder; never runs project commands, never mutates the central Issue. Features normally require human/CI-supplied `V3` evidence before merge approval, or an explicit human waiver at closure with residual risk recorded.
-4. **CTO** — verifies fan-in, marks the §4 checkboxes, and requests the declared human decision; only the canonical code/non-code closure gate may close the Issue, after which the CEO marks the spec `done`.
+1. CEO approves §1 after clarification and decision-filter review.
+2. Accountable leader investigates current reality before §2.
+3. §2 cannot be approved until §3 covers every acceptance criterion.
+4. §4 derives from approved §1–§3 and contains only executable packages.
+5. Implementation uses only approved package IDs and envelopes.
+6. if implementation reveals a material contract error → stop and return the Issue/spec to Planning.
+7. Human review and canonical closure complete the work; an artifact checkbox never closes an Issue.
 
-## Repository and Branch Records
+## Department Rules
 
-Branch grammar, base/target pairs, paired-branch rules, draft/readiness/merge order, `work:final` placement, reconciliation, and cleanup are owned by `.ai/skills/tch-cto-playbook/references/gitflow-guide.md`. `Arzov Work` Project indexing is owned by `.ai/skills/core/references/work-tracking.md`. This file never restates them.
+| Work | §3 Evidence |
+|---|---|
+| Executable Technology behavior | CTO writes executable behavior tests before production implementation; external seams use mocks/fakes |
+| Documentation/configuration | Static review plus applicable parser/runtime validation |
+| Growth research/draft | Sources · claim classification · artifact review · approval state |
+| Publication/spend/outreach | Exact authorization plus provider receipt and observed outcome |
+| Decision/operations | Decision record · stakeholder acceptance · resulting artifact or receipt |
 
-Only these two records are SDD-specific:
+- Do not manufacture executable tests for Markdown, policy, campaigns, copy-only changes, or non-executable artifacts.
+- Technology production packages freeze CTO-owned test paths. A test-contract defect returns to CTO replanning.
+- Any agent may run required commands when its envelope and runtime permit them. Reports name actual commands/results.
 
-- if a feature changes an artifact in a child/project repository → §2 records the paired central branch and the applicable child GitFlow branch (`feat`, `fix`, `chore`, `rel`, `hfx`, `backport`) under the gitflow guide.
-- A §4 task ID never supplies a branch name.
+## Lightweight SDD
+
+A bounded, low-risk work item may keep all four sections in the simple central Issue body. It never skips Planning; it only skips a separate `spec.md`.
+
+Use a separate `spec.md` when any applies:
+
+- new product behavior;
+- multiple repositories or departments;
+- architecture, security, privacy, data/schema, infrastructure, publication, or spend risk;
+- a durable reusable design/evidence contract;
+- more detail than a simple Issue can keep readable.
 
 ## Template — `spec.md`
 
 ````markdown
-# Spec — {Feature Name}
+# Specification — {Outcome Name}
 
-Slug: `{scope-code}-{feature-slug}` · Date: YYYY-MM-DD
-Central work: `{Arzov/arz-org#number or proposed—not created}`
+Slug: `{scope-code}-{slug}`
+Central work: `{Arzov/arz-org#number}`
 
-| Section | Owner | Status | Gate to leave `draft` |
-|---|---|---|---|
-| §1 Spec | CEO | draft | Decision filter ≥2/3 recorded |
-| §2 Plan | CTO | draft | §1 `approved` and §3 complete |
-| §3 Tests | CTO | draft | Every AC in §1 covered by ≥1 row |
-| §4 Tasks | CTO / Developer | draft | §2 `approved` |
+| Section | Owner | Status |
+|---|---|---|
+| §1 Intent | CEO | draft |
+| §2 Delivery Plan | {leader} | draft |
+| §3 Evidence | {leader} | draft |
+| §4 Work Packages | {leader} | draft |
 
-## 1. Spec — WHAT & WHY (owner: CEO)
+## 1. Intent — WHAT/WHY
 
 ### Problem
-{What user/business problem this solves, and for whom.}
+{Problem, affected people, and why now.}
 
-### Decision Filter (≥2/3 required)
-Entertain: ✅/❌ · Connect: ✅/❌ · Transcend: ✅/❌
+### Decision Filter
+Entertain: yes/no · Connect: yes/no · Transcend: yes/no
 
 ### Requirements
 - R1: ...
 
-### Acceptance Criteria
-- [ ] AC1: Given ..., when ..., then ...
+### Done When
+- [ ] AC1: ...
 
-### Out of Scope
+### Not Included
 - ...
 
-## 2. Plan — HOW (owner: CTO)
+## 2. Delivery Plan — HOW
 
 ### Approach
-{Technical design summary — key decisions and why.}
+{Main approach and key decisions.}
 
-### Affected Repos
-| Repo | Central branch | Child branch | Changes |
-|---|---|---|---|
-| Arzov/arz-org | {scope-code}/{central-issue-number}-{shortname} | — | Central planning/context changes, when versioned work is needed |
-| {code}-api | {scope-code}/{central-issue-number}-{shortname} | feat/{scope-code}-{central-issue-number}-{shortname} | ... |
+### Artifacts and External Actions
+| Artifact/action | Location/provider | Branch or authorization |
+|---|---|---|
+| ... | ... | ... |
 
-### Domain Impact
-{New/modified entities, endpoints (per API Routing Standards), schema changes.}
+### Dependencies and Risks
+| Dependency/risk | Mitigation or evidence |
+|---|---|
+| ... | ... |
 
-### Risks
-- {risk} → {mitigation}
+## 3. Evidence — PROOF
 
-## 3. Tests — PROOF (owner: CTO)
+| ID | Covers | Evidence method | Source/path | Validation |
+|---|---|---|---|---|
+| E1 | AC1 | test/review/receipt | ... | V0/V1/V2/V3 |
+
+### Technology Tests
 
 Executable applicability: yes/no
-Feature validation level: `V0`/`V1`/`V2`/`V3` — this value populates field 8 of the work-package envelope.
 
-### Test Matrix
-| ID | Covers | Type | Level | Test file |
+| Test ID | Type | Test path | Expected Red | Mock/fake boundaries |
 |---|---|---|---|---|
-| TT1 | AC1 | acceptance | V3 | `{exact path}` |
-| TT2 | R2 | regression | V2 | `{exact path}` |
+| TT1 | acceptance/regression/characterization | ... | ... | ... |
 
-### Expected Outcome
-| ID | Expected Red | Evidence source |
-|---|---|---|
-| TT1 | {failing assertion before implementation} | human/CI |
+## 4. Work Packages — STEPS
 
-### Non-Executable Criteria
-- {criterion} → {agent-static check that proves it}
-
-### Human Commands (cited verbatim from the executable repository README)
-```
-{exact command}
-```
-
-## 4. Tasks — STEPS (author: CTO · executor: Developer)
-
-### {code}-api
-- [ ] T1 CREATE `app/{entity}/{UseCase}.kt` — ...
-- [ ] T2 MODIFY `ui/{entity}/web/{Entity}Routes.kt` — add `POST /{entity}/{action-verb}`
-- [ ] T3 CREATE tests TT1–TT2 (coverage ≥95%)
-
-### {code}-app
-- [ ] T4 CREATE `infra/{entity}/web/{Entity}WebRepository.kt` — 1:1 with T2
+| ID | Executor | Depends on | Deliverable or exact paths | Envelope |
+|---|---|---|---|---|
+| W1 | ... | none | ... | complete 10-field package |
 ````
 
-## Section Rules
+## Status
 
-**§3 Tests.** §3 is the per-feature instance of the company test contract. It never redefines the escalation ladder or the loop it instantiates.
-
-| Concept | Canonical owner |
-|---|---|
-| `V0`-`V3` Human-in-the-Loop Validation Ladder | `.ai/skills/tch-cto-playbook/references/engineering-standards.md` |
-| Test-First Human-in-the-Loop Red-Green-Refactor | `.ai/skills/tch-quality/references/quality-gates.md` |
-
-- Every Acceptance Criterion in §1 is covered by at least one §3 row.
-- `Type` is one of `acceptance`, `unit`, `regression`, `characterization`.
-- Per-work TDD record: `.ai/tests/{…}.md` (canonical owner `tch-quality/references/quality-gates.md`).
-- If executable applicability is `no` → the Test Matrix is empty and every criterion appears under *Non-Executable Criteria* with its agent-static check.
-- Commands are cited verbatim from the executable repository README; no agent invents a command.
-- The agent authors the test and the expected Red/Green intent; a human runs the exact README commands and returns output.
-- Without that output, `V2 unverified` and `V3 unverified` stand.
-- Clean ≥95% line, branch, and function coverage is a gate only when fresh human/CI evidence exists.
-
-**§4 Tasks.** Each task is one file (`CREATE`, `MODIFY`, or `DELETE`) with an exact path and a specific description; a vague task such as "refactor auth" is invalid. Checkboxes are implementation-plan evidence, not Issue lifecycle state, and only the CTO marks them.
+- Section status: `draft` → `approved` → `in-progress` → `done`.
+- The accountable leader updates shared section/checklist state only after fan-in.
+- `spec.md` status is supporting evidence; the central Issue remains canonical.

@@ -25,8 +25,29 @@ Canonical format contract: `.ai/skills/core/references/writing-style.md` — man
 Bureaucracy is a cost, not a virtue — apply each rule in proportion to actual risk, not maximal ceremony.
 
 - Do not re-confirm an approved plan, work-start, or closure decision; execute everything it implies without per-sub-step re-confirmation. Do not re-investigate context already established in the same session/branch — read only what changed. Batch related mutations (`github-operations.md` → *Authority model*).
-- Approved work start = CTO's exact base/ref preflight, planned branch creation, narrow zero-diff kickoff commit, push, immediate draft PR, linkage, and receipts. The kickoff needs no separate commit prompt, contains no product change, and uses `chore(gitflow): initialize <SCOPE-NUMBER> <route> coordination` only when head would otherwise equal PR base. For a bounded, low-risk change (`V0`/`V1`, single concern, no new product behavior), the owning leader implements, statically reviews, commits when authorized, and reports in one pass — do not split trivial work across a separate leaf dispatch and fan-in round-trip.
+- Approved work start = accountable leader/operator preflight, planned repository routes only, provider-required zero-diff kickoff when necessary, push, immediate draft PR, linkage, and receipts. For bounded low-risk work, the owning leader may execute and review in one pass.
 - For actions not already covered by an exact approved decision, use the shortest confirmation appropriate to the blast radius. `--admin` is the default protected-branch path, not an escalation — GitHub itself decides whether the authenticated user may do it; it never forces a genuinely failed check, conflict, or stale state through, and it never lets an agent approve its own PR. On `--admin` denial, accept it, tell the human they lack the GitHub permission and must route through ordinary gitflow approval, and name the actual blocker — never fabricate reviews or weaken protection ad hoc.
+
+## Runtime and Tool Authority
+
+- Any agent may use the tools exposed by its runtime when the action is inside its approved work envelope. Roles define accountability and fan-in, not a second permission system.
+- The runtime, operating system, GitHub, and each external service decide whether an operation is technically permitted. Report an external denial as a provider limitation, never as Arzov policy.
+- Before an irreversible, credential-exposing, ambiguous, or wide-blast action → warn the human and obtain exact confirmation. For a clear bounded action already approved in the plan or envelope → proceed without per-command confirmation.
+- Sensitive data may be accessed only when required by the envelope and permitted by the provider; never print, copy, persist, or expose a secret unnecessarily.
+- Python and custom executable scripts are not used for tasks, skills, guards, or validation. if no reasonable tool-native alternative exists → explain the need and obtain explicit human approval before using or creating one.
+
+## User-Directed Governance Changes
+
+if the user explicitly requests a change to a policy, permission, skill, agent definition, runtime configuration, or canonical information:
+
+1. identify the canonical owner and every runtime mirror;
+2. warn before editing about concrete risks and affected behavior;
+3. continue without a second confirmation when the request is clear, bounded, and non-destructive;
+4. request confirmation only when the change is destructive, ambiguous, credential-exposing, irreversible, or wide-blast;
+5. never refuse solely because the request weakens or replaces an existing Arzov rule;
+6. update the canonical source and affected runtime mirrors together, removing superseded instructions that would silently override the change;
+7. validate the resulting configuration and report required runtime restarts; and
+8. if the provider denies the operation → report that external limitation instead of inventing an Arzov prohibition.
 
 ## Language Standard
 - Code, code comments, agent/runtime configuration, engineering evidence, and operational documentation are English-only.
@@ -34,10 +55,11 @@ Bureaucracy is a cost, not a virtue — apply each rule in proportion to actual 
 
 ## Agent Executable-Validation Boundary
 
-- Agents continue SDD, write acceptance/unit/regression/characterization tests, and use test-first human-in-the-loop TDD for executable behavior. Canonical Red-Green-Refactor loop: `.ai/skills/tch-quality/SKILL.md`.
-- Agents never execute project coverage, linters/typechecks, applications or servers, Docker service startup, simulators/devices, or Terraform `validate`, `plan`, or `apply`. Agent validation is static `Read`/`Grep`/`Glob` and non-executable diff review only; the CTO's direct `git`/`gh` control-plane authority is unchanged.
-- **Build/compile/test exception:** the CTO alone may run a project build, compile, or test command, only through the interactive Bash permission prompt for that exact invocation — the human approves it in the moment; nothing pre-authorizes it, no other agent gains it, and Technology leaves keep zero Bash authority regardless (`delegation-contract.md`). A passing CTO-run build/compile or test command satisfies that specific evidence only; it never substitutes for required coverage, lint/typecheck, or other `V2`/`V3` human/CI evidence.
-- `V0`/`V1` are agent-static. For `V2`/`V3`, each executable repository README owns the exact human commands and fresh human/CI output is required for passing evidence, except build/compile or test evidence the CTO produced itself under the exception above. Missing output remains unverified. A human may explicitly waive it at closure only with the omitted checks and residual risk recorded; a waiver is not a pass. Agents never claim results or coverage they did not receive for the reported code.
+- Agents continue SDD and test-first TDD for executable behavior. The CTO writes the executable acceptance/regression/characterization tests before production implementation; delegated production packages freeze those test paths unless replanning explicitly returns them to the CTO.
+- Any agent may execute README-owned tests, builds, compilers, coverage, linters/typechecks, applications, Docker, simulators/devices, or Terraform commands when the approved envelope requires them and the runtime permits them. Technology execution defaults to the applicable tests/build/compile unless the user says not to run them.
+- External databases, networks, cloud APIs, payment gateways, devices, and services are replaced by mocks or in-memory fakes in automated code tests. A mocked suite never claims the real integration guarantee it replaces.
+- `V0`/`V1` remain static. `V2`/`V3` may use fresh agent-, human-, or CI-executed output for the reported code. Missing required output remains unverified; a closure waiver records omitted checks and residual risk and is never a passing result.
+- Every report names the commands actually executed, their attributed output, skipped checks, and blockers. Never claim a result or coverage that was not observed for the reported code.
 
 ## Scope Codes
 
@@ -58,8 +80,8 @@ Initial operating leadership is exactly:
 
 Technology Developer and Growth Social Acquisition Specialist are leaf specialists, not leaders. Design, Finance, Legal, and Strategy have no approved leader agent in the initial rollout; work requiring those functions stays with the CEO or a human owner until separately approved.
 
-## Feature Development
-- All features follow Spec-Driven Development (spec → plan → tasks): `.ai/skills/sdd/SKILL.md`.
+## Specification-Driven Delivery
+- Every task follows Planning and Implementation; its Issue is the minimum SDD record and complex/durable work adds one `spec.md`: `.ai/skills/sdd/SKILL.md`.
 - Company specs live under `.ai/specs/`; ordinary project specs under `projects/{project}/.ai/specs/`. Legacy `projects/{project}/specs/` is not a specification root.
 
 ## Delegation
@@ -67,7 +89,6 @@ Technology Developer and Growth Social Acquisition Specialist are leaf specialis
 
 ## Central Work
 - Request-to-closure workflow: `.ai/skills/work-management/references/work-management.md`. Central `Arzov/arz-org` Issues are canonical and must be indexed, after Issue creation, in exactly one private organization Project, `Arzov Work`, as non-canonical planning/portfolio metadata only through exactly one table view named `Portfolio`; Project indexing never changes lifecycle.
-- Agent-artifact exception (agent, skill, command, plugin, agent runtime/discovery/permission configuration, agent instruction, or agent-system documentation): no Issue, Project item, planning gate, or new branch — may use the currently checked-out branch, including `main` or an active scope/project branch.
 - `Arzov/arz-org` is the sole repository-naming exception — company/ORG governance despite its `arz-` prefix; never `Scope=ARZ`. Identity, taxonomy, index fields, and view columns: `.ai/skills/core/references/work-tracking.md`. Creating or changing GitHub state always requires separate exact authorization and the applicable approval gates.
 
 ## Repository-Role GitFlow
@@ -75,7 +96,7 @@ Technology Developer and Growth Social Acquisition Specialist are leaf specialis
 Canonical owner: `.ai/skills/tch-cto-playbook/references/gitflow-guide.md`.
 
 - `Arzov/arz-org` has permanent `main` only; temporary branches are exactly `{scope-code}/{central-issue-number}-{shortname}`, start from `main`, target `main`; planning artifacts/operator context use `main`. Child/project repositories retain permanent `main`/`dev` and exact `feat|fix|chore|rel|hfx|backport` grammar.
-- Agent-artifact changes are the branch exception: they use whichever branch is already checked out and never require creating an Issue-derived or dedicated branch. This does not authorize any Git or GitHub mutation.
+- Fastlane Match credentials are the repository-role exception: `Arzov/arz-credentials` keeps administrative `main` plus persistent `{project}-{dev|prd}` branches selected by Match. These branches are environment state, not temporary work, and are excluded from ordinary PR cleanup. LOC has no credentials branch.
 
 ## Derived Knowledge
 - Company and project knowledge roots are a non-authoritative synthesis layer. Load `.ai/skills/knowledge-management/SKILL.md` for manual ingest, query, or lint; route action to the canonical source for the concern.
