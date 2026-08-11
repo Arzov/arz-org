@@ -196,7 +196,8 @@ Executable applicability: no for this planning artifact. The future Terraform st
 | W108-5 | CTO | W108-3, W108-4B | Static review, fresh human Terraform validation, and separately authorized manual CD receipt | Fan-in before human review |
 | W108-M | CTO | W108-4B | Mongo code relocation, renamed CD references, documentation, and temporary migration workflow | Approved code-only implementation envelope; V3 after separately authorized state migration |
 | W108-MS | CTO | W108-M | Temporary global-CD migration switch, README contract, and later restoration | Approved implementation envelope; V0 static before separately authorized migration dispatch |
-| W108-RC | CTO | W108-3 | Remove invalid `raw_team_state` from the BigQuery raw-table set | Approved narrow correction envelope; V0 static |
+| W108-RC1 | CTO | W108-3 | Temporarily reintroduce `raw_team_state` with deletion protection disabled only for that table | Approved narrow correction envelope; V0 static before separately authorized first apply |
+| W108-RC2 | CTO | W108-RC1 accepted | Remove `raw_team_state` after accepted deletion-protection update | Approved narrow correction envelope; V0 static before separately authorized second apply |
 | W107 | CTO | #108 accepted | Dataflow service account plus table-scoped raw/control read-write and mart-write bindings | Separate #107 planning and implementation envelope; V3 |
 | W111 | CTO | W107 accepted | Dashboard/human `mart_*` reader access only | Separate #111 planning and implementation envelope; V3 |
 
@@ -249,19 +250,34 @@ Executable applicability: no for this planning artifact. The future Terraform st
 
 After accepted E5 evidence, a separately authorized cleanup removes the `mongo_state_migration` input and migration job, removes normal-job false gates, deletes `.github/workflows/migrate-stg-api-mongo-state.manual.yml`, and restores the two-input unconditional global-CD contract. No cleanup occurs from a migration run itself.
 
-### W108-RC Production Envelope
+### W108-RC1 Production Envelope
 
 | Field | Value |
 |---|---|
 | Repository and working directory | `Arzov/stg-infra` · repository root |
-| Task IDs and objective | #108 W108-RC · remove the invalid `raw_team_state` table from the BigQuery foundation because no physical Mongo collection exists |
+| Task IDs and objective | #108 W108-RC1 · temporarily reintroduce invalid `raw_team_state` only to disable its provider deletion protection |
 | Allowed writes | `infra/stg-api/bigquery/main.tf` |
 | Forbidden writes | All other files, Terraform state, `.terraform/`, `.tfvars`, credentials, GitHub workflows, dispatch, plan, apply, cloud/provider resources, branches, PRs, and lifecycle records |
 | Dependencies | Static source evidence: `stg-api/.../TeamStateMigrationMongo.kt` sets `TEAM_STATE_COLLECTION = "teams"`; its test asserts the same |
-| Frozen contracts | Raw tables map only physical Mongo collections · team state remains embedded/backfilled fields in `teams` · raw-table set becomes 17 entries · no provider action |
-| Acceptance criteria | Delete only `"raw_team_state",` from `locals.raw_tables` · preserve every remaining raw/control/mart definition · no inferred domain/state collection introduced |
-| Validation level | V0 · static diff and exact raw-table-set review; Terraform/provider execution remains unperformed |
-| Expected evidence | Exact one-line Terraform diff · 17-entry raw-table review · source/test citation · skipped checks and residual risk |
+| Frozen contracts | The temporary 18th entry exists only to address the tracked remote table · `deletion_protection = each.value != "raw_team_state"` is false only for that address · no provider action |
+| Acceptance criteria | Re-add only `"raw_team_state",` and add only the conditional `deletion_protection` argument · first plan shows only in-place update of `google_bigquery_table.raw["raw_team_state"]` · no create, destroy, or replacement |
+| Validation level | V0 · static diff and exact raw-table-set review; separately authorized first apply requires V3 provider receipts |
+| Expected evidence | Exact two-line Terraform diff · 18-entry temporary raw-table review · source/test citation · first plan/apply receipt showing only protection update · skipped checks and residual risk |
+| Exact mutation boundary | The single listed Terraform file only; no Git, Terraform, state, cloud, or provider operation |
+
+### W108-RC2 Production Envelope
+
+| Field | Value |
+|---|---|
+| Repository and working directory | `Arzov/stg-infra` · repository root |
+| Task IDs and objective | #108 W108-RC2 · remove `raw_team_state` after accepted RC1 provider evidence |
+| Allowed writes | `infra/stg-api/bigquery/main.tf` |
+| Forbidden writes | All other files, Terraform state, `.terraform/`, `.tfvars`, credentials, GitHub workflows, dispatch, plan, apply, cloud/provider resources, branches, PRs, and lifecycle records |
+| Dependencies | Accepted RC1 plan/apply receipt proving only the deletion-protection update |
+| Frozen contracts | Raw tables map only physical Mongo collections · remaining raw tables use `deletion_protection = true` · no manual deletion |
+| Acceptance criteria | Delete only `"raw_team_state",` and replace the conditional protection expression with `true` · second plan destroys only `google_bigquery_table.raw["raw_team_state"]` · no other change, create, or replacement |
+| Validation level | V0 · static diff and exact 17-entry raw-table review; separately authorized second apply requires V3 provider receipts |
+| Expected evidence | Exact two-line Terraform diff · 17-entry raw-table review · first/second provider receipts · skipped checks and residual risk |
 | Exact mutation boundary | The single listed Terraform file only; no Git, Terraform, state, cloud, or provider operation |
 
 ### Human Gates
