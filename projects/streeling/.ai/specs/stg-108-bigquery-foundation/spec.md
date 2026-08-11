@@ -64,7 +64,7 @@ Entertain: no · Connect: yes · Transcend: yes
 | Dispatch inputs | Manual `workflow_dispatch` has only required `environment` (`dev|prd`) and required immutable `stg_api_image_digest`. |
 | Job conditions | Remove all component `if` conditions; every component job runs on every dispatch. |
 | Environment | The selected `dev` or `prd` GitHub environment supplies all component configuration and approval protections. |
-| Actions | BigQuery authenticates, runs format/init/validate, produces a plan, then applies that exact saved plan. Mongo adds format/validate before its existing saved-plan apply. |
+| Actions | BigQuery and Mongo authenticate, run init, produce a plan, then apply that exact saved plan. |
 | Configuration | Existing component variables/secrets, including `TERRAFORM_GCS_BUCKET_NAME`, `TERRAFORM_GCP_SERVICE_ACCOUNT`, and BigQuery `STG_API_BIGQUERY_GCP_PROJECT_ID`, `STG_API_BIGQUERY_GCP_REGION`, `STG_API_BIGQUERY_GCP_LOCATION`. |
 | Apply gate | A human separately authorizes each exact dispatch branch, environment, and API image digest. A commit, PR, or validation result never dispatches or applies. |
 
