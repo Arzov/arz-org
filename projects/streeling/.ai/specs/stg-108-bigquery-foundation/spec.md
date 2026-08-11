@@ -54,7 +54,7 @@ Entertain: no · Connect: yes · Transcend: yes
 | Provider inputs | `project_id`, `region`, and dataset location remain explicit variables; the approved concrete region is not inferred. |
 | Encryption | Google-managed encryption; do not configure a customer-managed key. |
 | API enablement | Enable only `bigquery.googleapis.com`; Dataflow, Scheduler, Workflows, storage, and Secret Manager APIs remain #107 scope. |
-| CD | Modify the existing `.github/workflows/cd.main.yml`, `.github/actions/cd/shared/deploy-mongo/action.yml`, and `README.md`; retain `.github/actions/cd/stg-api/deploy-bigquery/action.yml`. Use `workflow_dispatch` and the selected `dev|prd` environment. No new workflow or automatic trigger. |
+| CD | Rehome Mongo from `infra/shared/mongo` and `.github/actions/cd/shared/deploy-mongo` to `infra/stg-api/mongo` and `.github/actions/cd/stg-api/deploy-mongo`; retain the global `workflow_dispatch` contract. No new CD or automatic-trigger workflow. The separately authorized, temporary migration workflow is manual-only and not part of global CD. |
 
 ### CD Deployment Contract
 
@@ -65,16 +65,40 @@ Entertain: no · Connect: yes · Transcend: yes
 | Job conditions | Remove all component `if` conditions; every component job runs on every dispatch. |
 | Environment | The selected `dev` or `prd` GitHub environment supplies all component configuration and approval protections. |
 | Actions | BigQuery and Mongo authenticate, run init, produce a plan, then apply that exact saved plan. |
-| Configuration | Existing component variables/secrets, including `TERRAFORM_GCS_BUCKET_NAME`, `TERRAFORM_GCP_SERVICE_ACCOUNT`, and BigQuery `STG_API_BIGQUERY_GCP_PROJECT_ID`, `STG_API_BIGQUERY_GCP_REGION`, `STG_API_BIGQUERY_GCP_LOCATION`. |
+| Configuration | Existing global `TERRAFORM_GCS_BUCKET_NAME` and `TERRAFORM_GCP_SERVICE_ACCOUNT`; renamed Mongo `STG_API_MONGO_ATLAS_*` names; BigQuery `STG_API_BIGQUERY_GCP_PROJECT_ID`, `STG_API_BIGQUERY_GCP_REGION`, `STG_API_BIGQUERY_GCP_LOCATION`. |
 | Apply gate | A human separately authorizes each exact dispatch branch, environment, and API image digest. A commit, PR, or validation result never dispatches or applies. |
 
 ### Global CD Execution DAG
 
 ```text
 workflow_dispatch(environment, stg_api_image_digest)
-  → MongoDB Atlas · stg-api storage · stg-api BigQuery · stg-app Maps · Play Store service account
-  → stg-api server after MongoDB Atlas and stg-api storage
+  → stg-api MongoDB Atlas · stg-api storage · stg-api BigQuery · stg-app Maps · Play Store service account
+  → stg-api server after stg-api MongoDB Atlas and stg-api storage
 ```
+
+### Mongo Stack Relocation
+
+| Concern | Contract |
+|---|---|
+| Terraform paths | Move tracked `infra/shared/mongo/{main,variables,outputs}.tf` to `infra/stg-api/mongo/{main,variables,outputs}.tf`; never move `.terraform/`. |
+| Backend | Change GCS prefix from `shared/mongo` to `stg-api/mongo`; preserve all Terraform resource addresses and arguments. |
+| CD action | Move `.github/actions/cd/shared/deploy-mongo/action.yml` to `.github/actions/cd/stg-api/deploy-mongo/action.yml`. |
+| Workflow | Rename Mongo job and server `needs`/output references; preserve the `mongo_host` output and server ordering. |
+| GitHub configuration | Human creates the renamed environment-scoped names with existing values; no secret value is read, copied, or invented by an agent. |
+| State | A separately authorized human backend migration is required before Terraform init, plan, apply, or global CD dispatch. Preserve old state and configuration until verified migration and separate cleanup authorization. |
+| Temporary migration workflow | `.github/workflows/migrate-stg-api-mongo-state.manual.yml` is restricted to `feat/stg-108-bigquery-foundation` and has only a selected `dev|prd` environment input. It compares source/destination resource addresses, records sanitized state hashes only, requires a zero-change plan, and has no apply or cleanup step. Remove it only after accepted migration evidence and separately authorized cleanup. |
+
+| Current GitHub environment name | New GitHub environment name |
+|---|---|
+| `SHARED_MONGO_ATLAS_PUBLIC_KEY` | `STG_API_MONGO_ATLAS_PUBLIC_KEY` |
+| `SHARED_MONGO_ATLAS_PRIVATE_KEY` | `STG_API_MONGO_ATLAS_PRIVATE_KEY` |
+| `SHARED_MONGO_ATLAS_DB_USER` | `STG_API_MONGO_ATLAS_DB_USER` |
+| `SHARED_MONGO_ATLAS_DB_PASSWORD` | `STG_API_MONGO_ATLAS_DB_PASSWORD` |
+| `SHARED_MONGO_ATLAS_PROJECT_ID` | `STG_API_MONGO_ATLAS_PROJECT_ID` |
+| `SHARED_MONGO_ATLAS_PROVIDER_NAME` | `STG_API_MONGO_ATLAS_PROVIDER_NAME` |
+| `SHARED_MONGO_ATLAS_INSTANCE_SIZE` | `STG_API_MONGO_ATLAS_INSTANCE_SIZE` |
+| `SHARED_MONGO_ATLAS_REGION` | `STG_API_MONGO_ATLAS_REGION` |
+| `SHARED_MONGO_ATLAS_BACKING_PROVIDER_NAME` | `STG_API_MONGO_ATLAS_BACKING_PROVIDER_NAME` |
 
 ### Dataset and Table Design
 
@@ -139,6 +163,7 @@ raw_team_state
 | Collection inventory | Resolved: `USER_PROGRESSION_COLLECTION = "users"`; no extra raw table is required. |
 | No automatic expiry | Human acceptance records the initial retained-history posture; later expiry policy is a separate decision. |
 | Global dispatch blast radius | Every manual dispatch applies every component; exact human authorization names branch, environment, and immutable API image digest. |
+| Mongo backend relocation | A path/prefix-only code move without state migration can duplicate Atlas resources; require separately authorized `terraform init -migrate-state`, destination verification, and no-replacement plan before any dispatch. |
 | Table-scoped IAM | #107 V3 must confirm provider resource behavior before any separately authorized binding apply. |
 
 ## 3. Evidence — PROOF
@@ -147,7 +172,8 @@ raw_team_state
 |---|---|---|---|---|
 | E1 | AC1 | CTO static contract review and human planning acceptance | This spec and `Arzov/arz-org#108` | V0 |
 | E2 | AC2 | Secret-free Terraform and confirmation that #108 contains no named data-access member binding | `infra/stg-api/bigquery/**` | V3 |
-| E3 | AC3 | Fresh human validation output for every executed Terraform stack | `infra/shared/mongo`, `infra/stg-api/{storage,bigquery,server}`, `infra/stg-app/{maps,play-store}` | V3 |
+| E3 | AC3 | Fresh human validation output for every executed Terraform stack | `infra/stg-api/{mongo,storage,bigquery,server}`, `infra/stg-app/{maps,play-store}` | V3 |
+| E5 | Mongo relocation | Separately authorized temporary-workflow receipt: matching source/destination addresses, sanitized state hashes, and zero-change plan | `.github/workflows/migrate-stg-api-mongo-state.manual.yml` and GitHub Actions artifact/receipt | V3 |
 | E4 | AC3 | Separately authorized global manual CD dispatch and all component provider receipts | GitHub Actions and GCP/MongoDB Atlas provider receipts | V3 |
 
 ### Technology Tests
@@ -161,9 +187,10 @@ Executable applicability: no for this planning artifact. The future Terraform st
 | W108-1 | CTO | none | Human planning acceptance of revised §§2–4 | approved global-CD planning gate |
 | W108-2 | CTO | W108-1 | Central `stg/108-bigquery-foundation` route and draft final PR; `projects/streeling/.ai/specs/stg-108-bigquery-foundation/spec.md` | Approved work-start envelope |
 | W108-3 | CTO | W108-1 | `stg-infra` route `feat/stg-108-bigquery-foundation`; `infra/stg-api/bigquery/{main,variables,outputs}.tf` | Approved implementation envelope; V3 |
-| W108-4A | CTO | W108-3 | `.github/actions/cd/stg-api/deploy-bigquery/action.yml` and `.github/actions/cd/shared/deploy-mongo/action.yml` | Approved implementation envelope; V3 |
+| W108-4A | CTO | W108-3 | `.github/actions/cd/stg-api/deploy-bigquery/action.yml` and `.github/actions/cd/stg-api/deploy-mongo/action.yml` | Approved implementation envelope; V3 |
 | W108-4B | CTO | W108-4A | `.github/workflows/cd.main.yml` and `README.md` | Approved implementation envelope; V3 |
 | W108-5 | CTO | W108-3, W108-4B | Static review, fresh human Terraform validation, and separately authorized manual CD receipt | Fan-in before human review |
+| W108-M | CTO | W108-4B | Mongo code relocation, renamed CD references, documentation, and temporary migration workflow | Approved code-only implementation envelope; V3 after separately authorized state migration |
 | W107 | CTO | #108 accepted | Dataflow service account plus table-scoped raw/control read-write and mart-write bindings | Separate #107 planning and implementation envelope; V3 |
 | W111 | CTO | W107 accepted | Dashboard/human `mart_*` reader access only | Separate #111 planning and implementation envelope; V3 |
 
@@ -173,7 +200,7 @@ Executable applicability: no for this planning artifact. The future Terraform st
 |---|---|
 | Repository and working directory | `Arzov/stg-infra` · repository root |
 | Task IDs and objective | #108 W108-4 · global manual CD refactor for all component flows |
-| Allowed writes | `.github/actions/cd/stg-api/deploy-bigquery/action.yml` · `.github/actions/cd/shared/deploy-mongo/action.yml` · `.github/workflows/cd.main.yml` · `README.md` |
+| Allowed writes | `.github/actions/cd/stg-api/deploy-bigquery/action.yml` · `.github/actions/cd/stg-api/deploy-mongo/action.yml` · `.github/workflows/cd.main.yml` · `README.md` |
 | Forbidden writes | Terraform resources, credentials, state, all non-CD actions, GitHub dispatch, cloud/provider state, branches, PRs, and lifecycle records |
 | Dependencies | W108-3 fan-in and approved global-CD plan |
 | Frozen contracts | Only `environment` (`dev|prd`) and immutable `stg_api_image_digest` inputs · all component flows execute · BigQuery saved-plan apply · no automatic trigger |
@@ -181,6 +208,21 @@ Executable applicability: no for this planning artifact. The future Terraform st
 | Validation level | V3 · static review plus fresh human output for every executed stack and an exact authorized global dispatch receipt |
 | Expected evidence | Exact diff · commands/output · all component check/plan/apply receipts · provider receipts · skipped checks and blockers |
 | Exact mutation boundary | Listed CD paths only; dispatch and provider apply require separate exact human authorization |
+
+### W108-M Production Envelope
+
+| Field | Value |
+|---|---|
+| Repository and working directory | `Arzov/stg-infra` · repository root |
+| Task IDs and objective | #108 W108-M · rehome Mongo code from `shared/mongo` to `stg-api/mongo` without resource-address change |
+| Allowed writes | `infra/shared/mongo/{main,variables,outputs}.tf` → `infra/stg-api/mongo/{main,variables,outputs}.tf` · `.github/actions/cd/shared/deploy-mongo/action.yml` → `.github/actions/cd/stg-api/deploy-mongo/action.yml` · `.github/workflows/cd.main.yml` · `.github/workflows/migrate-stg-api-mongo-state.manual.yml` · `README.md` |
+| Forbidden writes | `.terraform/`, state, provider resources, credentials, GitHub environment values, dispatch, plan, apply, old-state/configuration deletion, unrelated actions |
+| Dependencies | Human code-only authorization; manual environment configuration and separately authorized state migration remain future gates before Terraform execution |
+| Frozen contracts | Resource addresses and arguments unchanged · backend prefix target `stg-api/mongo` · global two-input CD · `mongo_host` server dependency preserved · temporary migration workflow is manual-only, feature-branch-bound, has only the `dev|prd` environment input, has no apply or cleanup, and emits no raw state |
+| Acceptance criteria | Exact move paths only · all `SHARED_MONGO_ATLAS_*` code references become mapped `STG_API_MONGO_ATLAS_*` references · no old path/name reference remains in tracked code/docs except migration-source metadata · no `.terraform/` moved · migration workflow has only the selected environment input, verifies matching resource addresses and zero-change plan, and uploads sanitized evidence only |
+| Validation level | V3 · static diff review; later human source/destination state receipts, `terraform init -migrate-state`, and no-replacement plan evidence |
+| Expected evidence | Exact moved paths · diff review · GitHub configuration-name receipt without values · state migration/destination receipts · skipped checks and blockers |
+| Exact mutation boundary | Listed repository paths only; GitHub configuration, state migration, dispatch, and provider operations each require separate exact human authorization |
 
 ### Human Gates
 
