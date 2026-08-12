@@ -351,7 +351,7 @@ Planning created only this specification. Human-authorized work start later crea
 |---|---|
 | Central route | `stg/107-mongo-bigquery-dataflow` from `main` to `main`; draft final PR; `work:final`; closing reference `Closes #107`. |
 | Child route | `feat/stg-107-mongo-bigquery-dataflow` from `dev` to `dev`; draft intermediate PR `Arzov/stg-infra#9`; non-closing `Arzov/arz-org#107`. |
-| Test contract | Child commit `bf47830` after kickoff `56591c7`; five `.tftest.hcl` files under the frozen Dataflow, Workflows, and Scheduler test paths. |
+| Test contract | Child commits `bf47830` and `5e531ba` after kickoff `56591c7`; five `.tftest.hcl` files under the frozen Dataflow, Workflows, and Scheduler test paths. |
 | Static validation | `git diff --cached --check` passed; secret-pattern static search returned no matches. |
 | Executable validation | Terraform tests not run because `stg-infra/README.md` reserves every Terraform command for humans. `V3 unverified`. |
 | External boundary | Terraform/CD/cloud/data/credential execution `NOT PERFORMED`. |
