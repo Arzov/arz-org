@@ -54,7 +54,7 @@ Entertain: no · Connect: yes · Transcend: yes
 | Provider inputs | `project_id`, `region`, and dataset location remain explicit variables; the approved concrete region is not inferred. |
 | Encryption | Google-managed encryption; do not configure a customer-managed key. |
 | API enablement | Enable only `bigquery.googleapis.com`; Dataflow, Scheduler, Workflows, storage, and Secret Manager APIs remain #107 scope. |
-| CD | Rehome Mongo from `infra/shared/mongo` and `.github/actions/cd/shared/deploy-mongo` to `infra/stg-api/mongo` and `.github/actions/cd/stg-api/deploy-mongo`; retain the global `workflow_dispatch` contract. No new CD or automatic-trigger workflow. The temporary Mongo migration path is a conditional job in global CD; the existing standalone workflow remains until separately authorized cleanup. |
+| CD | Rehome Mongo from `infra/shared/mongo` and `.github/actions/cd/shared/deploy-mongo` to `infra/stg-api/mongo` and `.github/actions/cd/stg-api/deploy-mongo`; retain the global `workflow_dispatch` contract. No new CD or automatic-trigger workflow. The temporary Mongo migration path is the conditional global-CD job only. |
 
 ### CD Deployment Contract
 
@@ -90,7 +90,7 @@ workflow_dispatch(environment, stg_api_image_digest, mongo_state_migration=true)
 | Workflow | Rename Mongo job and server `needs`/output references; preserve the `mongo_host` output and server ordering. |
 | GitHub configuration | Human creates the renamed environment-scoped names with existing values; no secret value is read, copied, or invented by an agent. |
 | State | A separately authorized human backend migration is required before Terraform init, plan, apply, or global CD dispatch. Preserve old state and configuration until verified migration and separate cleanup authorization. |
-| Temporary migration workflow | `.github/workflows/migrate-stg-api-mongo-state.manual.yml` remains restricted to `feat/stg-108-bigquery-foundation` and has only a selected `dev|prd` environment input. The planned `cd.main.yml` migration job has the same source/destination address comparison, sanitized state hashes, zero-change plan, no apply, and no cleanup behavior; it must fail closed when the dispatch ref is not `feat/stg-108-bigquery-foundation`. Remove both temporary paths only after accepted migration evidence and separately authorized cleanup. |
+| Temporary migration job | The `cd.main.yml` migration job is restricted to `feat/stg-108-bigquery-foundation` and uses the selected `dev|prd` environment plus the required global digest. It compares source/destination resource addresses, records sanitized state hashes only, requires a zero-change plan, has no apply or cleanup behavior, and fails closed when the dispatch ref is not `feat/stg-108-bigquery-foundation`. Remove the temporary mode only after accepted migration evidence and separately authorized cleanup. |
 
 | Current GitHub environment name | New GitHub environment name |
 |---|---|
@@ -222,11 +222,11 @@ Executable applicability: no for this planning artifact. The future Terraform st
 |---|---|
 | Repository and working directory | `Arzov/stg-infra` · repository root |
 | Task IDs and objective | #108 W108-M · rehome Mongo code from `shared/mongo` to `stg-api/mongo` without resource-address change |
-| Allowed writes | `infra/shared/mongo/{main,variables,outputs}.tf` → `infra/stg-api/mongo/{main,variables,outputs}.tf` · `.github/actions/cd/shared/deploy-mongo/action.yml` → `.github/actions/cd/stg-api/deploy-mongo/action.yml` · `.github/workflows/cd.main.yml` · `.github/workflows/migrate-stg-api-mongo-state.manual.yml` · `README.md` |
+| Allowed writes | `infra/shared/mongo/{main,variables,outputs}.tf` → `infra/stg-api/mongo/{main,variables,outputs}.tf` · `.github/actions/cd/shared/deploy-mongo/action.yml` → `.github/actions/cd/stg-api/deploy-mongo/action.yml` · `.github/workflows/cd.main.yml` · `README.md` |
 | Forbidden writes | `.terraform/`, state, provider resources, credentials, GitHub environment values, dispatch, plan, apply, old-state/configuration deletion, unrelated actions |
 | Dependencies | Human code-only authorization; manual environment configuration and separately authorized state migration remain future gates before Terraform execution |
-| Frozen contracts | Resource addresses and arguments unchanged · backend prefix target `stg-api/mongo` · baseline global two-input CD · `mongo_host` server dependency preserved · temporary migration workflow is manual-only, feature-branch-bound, has only the `dev|prd` environment input, has no apply or cleanup, and emits no raw state. W108-MS temporarily supersedes the baseline global-CD input/job terms. |
-| Acceptance criteria | Exact move paths only · all `SHARED_MONGO_ATLAS_*` code references become mapped `STG_API_MONGO_ATLAS_*` references · no old path/name reference remains in tracked code/docs except migration-source metadata · no `.terraform/` moved · migration workflow has only the selected environment input, verifies matching resource addresses and zero-change plan, and uploads sanitized evidence only |
+| Frozen contracts | Resource addresses and arguments unchanged · backend prefix target `stg-api/mongo` · baseline global two-input CD · `mongo_host` server dependency preserved · temporary global-CD migration job is manual-only, feature-branch-bound, uses the selected `dev|prd` environment plus required digest, has no apply or cleanup, and emits no raw state. W108-MS temporarily supersedes the baseline global-CD input/job terms. |
+| Acceptance criteria | Exact move paths only · all `SHARED_MONGO_ATLAS_*` code references become mapped `STG_API_MONGO_ATLAS_*` references · no old path/name reference remains in tracked code/docs except migration-source metadata · no `.terraform/` moved · global-CD migration job verifies matching resource addresses and zero-change plan, and uploads sanitized evidence only |
 | Validation level | V3 · static diff review; later human source/destination state receipts, `terraform init -migrate-state`, and no-replacement plan evidence |
 | Expected evidence | Exact moved paths · diff review · GitHub configuration-name receipt without values · state migration/destination receipts · skipped checks and blockers |
 | Exact mutation boundary | Listed repository paths only; GitHub configuration, state migration, dispatch, and provider operations each require separate exact human authorization |
@@ -238,7 +238,7 @@ Executable applicability: no for this planning artifact. The future Terraform st
 | Repository and working directory | `Arzov/stg-infra` · repository root |
 | Task IDs and objective | #108 W108-MS · add the temporary global-CD Mongo state-migration switch while preserving normal CD behavior by default |
 | Allowed writes | `.github/workflows/cd.main.yml` · `README.md` |
-| Forbidden writes | Terraform resources, actions, state, `.terraform/`, credentials, GitHub environment values, standalone migration workflow, GitHub dispatch, plan, apply, provider resources, branches, PRs, and lifecycle records |
+| Forbidden writes | Terraform resources, actions, state, `.terraform/`, credentials, GitHub environment values, GitHub dispatch, plan, apply, provider resources, branches, PRs, and lifecycle records |
 | Dependencies | W108-M committed relocation and approved temporary-switch plan |
 | Frozen contracts | Required `environment` and `stg_api_image_digest` remain · boolean `mongo_state_migration` defaults `false` · false runs all normal CD jobs · true runs only migration · migration fails closed outside `feat/stg-108-bigquery-foundation` · migration has no apply or cleanup |
 | Acceptance criteria | Three workflow inputs exactly · normal jobs explicitly false-gated · migration job explicitly true-gated · migration preserves source/target migration, address/hash evidence, and zero-change plan · README names both modes and the required digest · no credential value in repository |
@@ -248,7 +248,7 @@ Executable applicability: no for this planning artifact. The future Terraform st
 
 ### Temporary-Switch Cleanup Gate
 
-After accepted E5 evidence, a separately authorized cleanup removes the `mongo_state_migration` input and migration job, removes normal-job false gates, deletes `.github/workflows/migrate-stg-api-mongo-state.manual.yml`, and restores the two-input unconditional global-CD contract. No cleanup occurs from a migration run itself.
+After accepted E5 evidence, a separately authorized cleanup removes the `mongo_state_migration` input and migration job, removes normal-job false gates, and restores the two-input unconditional global-CD contract. No cleanup occurs from a migration run itself.
 
 ### W108-RC1 Production Envelope
 
