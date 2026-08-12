@@ -355,3 +355,13 @@ Planning created only this specification. Human-authorized work start later crea
 | Static validation | `git diff --cached --check` passed; secret-pattern static search returned no matches. |
 | Executable validation | Terraform tests not run because `stg-infra/README.md` reserves every Terraform command for humans. `V3 unverified`. |
 | External boundary | Terraform/CD/cloud/data/credential execution `NOT PERFORMED`. |
+
+Human Red commands after production files exist, before implementation proceeds to Green:
+
+```bash
+cd infra/stg-api/dataflow && terraform test
+cd ../workflows && terraform test
+cd ../scheduler && terraform test
+```
+
+Expected Red: unresolved planned variables, locals, resources, and outputs referenced by the frozen tests. The human returns complete command output; agents do not run these commands under the repository README restriction.
