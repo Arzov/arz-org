@@ -189,7 +189,7 @@ Implementation must verify whether the Google provider supports the required tab
 6. Require saved-plan apply in each new Terraform action and summarize only non-sensitive outputs.
 7. Update `stg-infra/README.md` component, validation, DAG, configuration-name, and manual-dispatch documentation without changing the manual-only trigger.
 
-The same Workflow is the sole orchestration entrypoint: an authorized operator invokes it manually for DEV testing with an explicit mode and bounds, while Cloud Scheduler invokes incremental mode daily at `0 3 * * *` in `UTC`. Any manual PRD Workflow execution requires separate exact human authorization naming the environment, mode, and bounds.
+The same Workflow is the sole orchestration entrypoint: an authorized operator invokes it manually for DEV validation with an explicit mode and bounds, while Cloud Scheduler invokes incremental mode daily at `0 3 * * *` in `UTC`. Any manual PRD Workflow execution requires separate exact human authorization naming the environment, mode, and bounds.
 
 ### Legacy Reference Disposition
 
@@ -243,7 +243,7 @@ No KPI, collection, cursor, connectivity, secret, invocation, schedule, path, CD
 
 ### Static Review Contract
 
-No Terraform tests or Red/Green gate applies to #107 by explicit human direction. CTO review maps each acceptance criterion to exact production paths and verifies cursor selection, merge idempotency, reconciliation, schema drift, mart SQL, Workflow order, Scheduler configuration, IAM, secret references, state boundaries, and CD dependencies before requesting human provider evidence.
+CTO static review maps each acceptance criterion to exact production paths and verifies cursor selection, merge idempotency, reconciliation, schema drift, mart SQL, Workflow order, Scheduler configuration, IAM, secret references, state boundaries, and CD dependencies before requesting human provider evidence.
 
 ### Required Human / Provider Evidence
 
@@ -295,7 +295,7 @@ W107-B Dataflow ingestion/template
 | Dependencies | Approved work start |
 | Frozen contracts | Exact 17 collections · `(updatedAt, _id)` with append-only `refresh_tokens` `(createdAt, _id)` exception · full then daily cursor · 24-hour overlap · idempotent merge · tombstones/history · KPI SQL |
 | Acceptance criteria | Deterministic/replay-safe implementation · no payload logging · no dead code/duplication · pinned dependencies/artifacts · static acceptance map complete |
-| Validation level | V3 planned · static source review now; human plan/apply/CD/provider evidence later; no Terraform tests |
+| Validation level | V3 planned · static source review now; human plan/apply/CD/provider evidence later |
 | Expected evidence | Paths/diff · static contract findings · artifact digest/version · human provider receipts · residual risks |
 | Exact mutation boundary | Listed local source/assets only; no cloud, Mongo, BigQuery, Terraform, GitHub, branch, commit, or credential mutation without separate authorization |
 
@@ -310,7 +310,7 @@ W107-B Dataflow ingestion/template
 | Dependencies | W107-B static acceptance review · predecessor order C → D → E → F |
 | Frozen contracts | Separate prefixes · explicit variables/outputs · least privilege · manual global CD · all normal components · temporary migration-only mode preserved |
 | Acceptance criteria | Static DAG/IAM/state review passes · saved-plan actions · no secrets/principal literals · README exact validation/config contract |
-| Validation level | V3 planned · static source/path/secret/DAG review plus fresh human plan/apply/CD/provider output; no Terraform tests |
+| Validation level | V3 planned · static source/path/secret/DAG review plus fresh human plan/apply/CD/provider output |
 | Expected evidence | Exact paths/diff · static findings · human Terraform/CD/provider outputs · plan/IAM summary · blockers |
 | Exact mutation boundary | Listed local files only; Terraform, cloud, data, CD dispatch, GitHub, branch, commit, and credentials require separate exact authorization |
 
@@ -325,13 +325,13 @@ W107-B Dataflow ingestion/template
 | Dependencies | W107-F accepted static fan-in · human network/secret/config decisions · exact dispatch/run authorization |
 | Frozen contracts | Exact branch/environment/image digest/migration mode · Mongo read-only · approved run mode/bounds · sanitized receipts |
 | Acceptance criteria | §3 human/provider evidence complete · no unexplained mismatch/quarantine · rollback/retry evidence recorded |
-| Validation level | V3 · real human CD/provider evidence; no Terraform tests |
+| Validation level | V3 · real human CD/provider evidence |
 | Expected evidence | Dispatch URL/run IDs · sanitized plans/results/counts/watermarks/tombstones/marts · provider denials/blockers |
 | Exact mutation boundary | Only the exact separately human-authorized Terraform/CD/data operations; no inferred follow-up, cleanup, PRD, closure, or credential readout |
 
 ### Planning Mutation Statement
 
-Planning created only this specification. Human-authorized work start later created the central and child routes, draft PRs, and lifecycle synchronization. The mistakenly created Terraform test contracts were removed by explicit human direction before production. No production implementation, Terraform command, CD dispatch, cloud/data access, MongoDB/BigQuery/Dataflow operation, or credential access was performed.
+Planning created only this specification. Human-authorized work start later created the central and child routes, draft PRs, and lifecycle synchronization. The mistakenly created infrastructure validation files were removed by explicit human direction before production. No production implementation, Terraform command, CD dispatch, cloud/data access, MongoDB/BigQuery/Dataflow operation, or credential access was performed.
 
 ### Work-Start Evidence — 2026-08-12
 
@@ -339,7 +339,7 @@ Planning created only this specification. Human-authorized work start later crea
 |---|---|
 | Central route | `stg/107-mongo-bigquery-dataflow` from `main` to `main`; draft final PR; `work:final`; closing reference `Closes #107`. |
 | Child route | `feat/stg-107-mongo-bigquery-dataflow` from `dev` to `dev`; draft intermediate PR `Arzov/stg-infra#9`; non-closing `Arzov/arz-org#107`. |
-| Test correction | The five `.tftest.hcl` files from child commits `bf47830` and `5e531ba` were deleted; #107 has no Terraform-test or Red gate. |
+| Validation correction | The five unwanted infrastructure validation files from child commits `bf47830` and `5e531ba` were deleted. |
 | Static validation | `git diff --check` passed; path and secret-pattern review required for production fan-in. |
-| Future validation | `V3 unverified`; future proof is human Terraform plan/apply, global CD, and controlled provider output without Terraform tests. |
+| Future validation | `V3 unverified`; future proof is human Terraform plan/apply, global CD, and controlled provider output. |
 | External boundary | Terraform/CD/cloud/data/credential execution `NOT PERFORMED`. |
