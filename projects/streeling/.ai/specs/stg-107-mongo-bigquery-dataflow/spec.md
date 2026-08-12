@@ -7,7 +7,7 @@ Central work: `Arzov/arz-org#107`
 |---|---|---|
 | §1 Intent | CEO | approved |
 | §2 Delivery Plan | CTO | in-progress |
-| §3 Evidence | CTO | in-progress — test contract committed; Red not executed |
+| §3 Evidence | CTO | in-progress — static and human provider evidence planned |
 | §4 Work Packages | CTO | in-progress |
 
 ## 1. Intent — WHAT/WHY
@@ -36,14 +36,14 @@ Entertain: no · Connect: yes · Transcend: yes
 ### Done When
 
 - [ ] AC1: The 17 statically observed physical collections map exactly to the 17 existing `stg_api.raw_*` tables; no inferred `team_state` or user-progression collection exists.
-- [ ] AC2: Full backfill and daily incremental selection, overlap, tuple ordering, idempotent merge, watermark commit, retry, and replay behavior pass executable tests.
+- [ ] AC2: Static source review and later human provider receipts prove full backfill and daily incremental selection, overlap, tuple ordering, idempotent merge, watermark commit, retry, and replay behavior.
 - [ ] AC3: Daily reconciliation detects source IDs missing from MongoDB, emits idempotent tombstones, and retains historical analytical snapshots without mutating MongoDB.
 - [ ] AC4: Schema drift preserves every BSON field in raw JSON, quarantines records that cannot be encoded, blocks watermark advancement on incomplete collection runs, and does not silently drop fields.
 - [ ] AC5: Mart SQL produces the approved daily UTC user, team, pending-request, pending-offer, played-match, active-match, and substitute-match series from non-tombstoned raw records.
 - [ ] AC6: Dataflow, Workflows, and Scheduler identities and IAM are least privilege; no credential or concrete principal value is committed or invented.
 - [ ] AC7: Scheduler invokes the workflow at `0 3 * * *` in `UTC`; the workflow sequences ingestion, reconciliation, mart transformation, and atomic control updates with observable failure state.
 - [ ] AC8: Terraform paths, state prefixes, cross-stack variables/outputs, and CD jobs preserve the current `stg-infra` conventions and global deployment contract.
-- [ ] AC9: Fresh human V3 validation and separately authorized controlled-run evidence cover the implementation; no mocked test claims provider, network, MongoDB, BigQuery, Dataflow, Workflow, or Scheduler integration.
+- [ ] AC9: Fresh human Terraform plan/apply, CD, and controlled provider-run evidence cover the implementation.
 
 ### Not Included
 
@@ -217,7 +217,7 @@ The same Workflow is the sole orchestration entrypoint: an authorized operator i
 | Global CD blast radius | Existing contract intentionally deploys all normal components; exact dispatch remains a human gate. |
 | Raw current-state merge vs history | Raw keeps current payload/tombstone; control tombstones plus append-only daily marts retain analytical history. |
 | Mutable source during reconciliation | Capture run boundary; use consistent read concern where available; overlap and next reconciliation repair races; record limits as provider risk. |
-| `_id` mixed types | Canonical Extended JSON string for key; preserve original BSON type/value in payload; tuple comparator must define a deterministic canonical order and test mixed IDs. |
+| `_id` mixed types | Canonical Extended JSON string for key; preserve original BSON type/value in payload; static review verifies a deterministic canonical order and provider receipts cover observed mixed IDs. |
 
 ### Human Execution Gates
 
@@ -233,27 +233,17 @@ No KPI, collection, cursor, connectivity, secret, invocation, schedule, path, CD
 | ID | Covers | Evidence method | Validation |
 |---|---|---|---|
 | E1 | AC1, AC4 | Static allowlist/schema review plus separately authorized `listCollections` and field-profile receipt | V3 |
-| E2 | AC2 | CTO-authored unit/acceptance tests for tuple selection, overlap, merge, watermark, retry, and replay with in-memory fakes | V3 |
-| E3 | AC3 | Tombstone/reappearance/history tests plus controlled source/target reconciliation receipt | V3 |
-| E4 | AC5 | BigQuery SQL fixture tests for all approved UTC KPI formulas and idempotent date merge | V3 |
-| E5 | AC6 | IAM Terraform assertions/static review plus human plan showing exact non-replacing bindings | V3 |
-| E6 | AC7 | Workflow/Scheduler orchestration tests with mocked Google APIs plus human provider schedule/execution receipt | V3 |
-| E7 | AC8 | Terraform/CD static review and fresh human README validation for each affected stack | V3 |
+| E2 | AC2 | Static cursor/merge/watermark/retry/replay source review plus controlled provider-run receipts | V3 |
+| E3 | AC3 | Static tombstone/reappearance/history review plus controlled source/target reconciliation receipt | V3 |
+| E4 | AC5 | Static SQL/formula review plus provider mart outputs for all approved UTC KPIs and idempotent date rerun | V3 |
+| E5 | AC6 | IAM/secret static review plus human plan showing exact non-replacing least-privilege bindings | V3 |
+| E6 | AC7 | Workflow/Scheduler source and DAG review plus human schedule/execution receipt | V3 |
+| E7 | AC8 | Terraform/CD static review plus fresh human plan/apply/CD evidence for each affected stack | V3 |
 | E8 | AC9 | Authorized DEV full run, repeated replay, incremental overlap, deletion/reappearance, drift-failure, and mart receipts; PRD remains separately gated | V3 |
 
-### CTO-Owned Executable Tests — Write Before Production
+### Static Review Contract
 
-External MongoDB, BigQuery, GCS, Secret Manager, Dataflow, Workflows, Scheduler, IAM, clocks, and networks use mocks or in-memory fakes. Production packages freeze these paths; a test-contract defect returns to CTO replanning.
-
-| Test path | Type | Required Red behavior · fake boundary |
-|---|---|---|
-| `infra/stg-api/dataflow/src/test/java/com/arzov/streeling/analytics/CursorSelectionTest.java` | Acceptance | Tuple ordering, equal timestamps, 24-hour lower bound, run upper bound, mixed `_id`, missing/invalid timestamps, and `refresh_tokens` `(createdAt, _id)` exception · fake Mongo documents/clock. |
-| `infra/stg-api/dataflow/src/test/java/com/arzov/streeling/analytics/RawMergeTest.java` | Acceptance | Duplicate overlap and replay yield one current row; older record cannot overwrite newer; reappearance clears tombstone · in-memory BigQuery port. |
-| `infra/stg-api/dataflow/src/test/java/com/arzov/streeling/analytics/ReconciliationTest.java` | Acceptance | Missing ID creates one tombstone; repeat is idempotent; unexplained count/quarantine blocks watermark · fake Mongo/BigQuery. |
-| `infra/stg-api/dataflow/src/test/java/com/arzov/streeling/analytics/SchemaDriftTest.java` | Regression | Additive nested BSON survives Extended JSON; unsupported/missing key/timestamp quarantines and fails · no live database/storage. |
-| `infra/stg-api/dataflow/src/test/java/com/arzov/streeling/analytics/MartSqlTest.java` | Acceptance | UTC fixtures prove users, teams, pending requests/offers, played, active, and substitute metrics plus rerun stability · local SQL test harness/fake tables. |
-| `infra/stg-api/workflows/tests/orchestration.tftest.hcl` | Acceptance | Full/incremental/replay order, fail-stop, no premature watermark, mart-after-reconciliation · mocked provider/config inputs. |
-| `infra/stg-api/scheduler/tests/schedule.tftest.hcl` | Regression | Exactly `0 3 * * *`, `UTC`, workflow-only invocation, migration mode untouched · mocked provider/config inputs. |
+No Terraform tests or Red/Green gate applies to #107 by explicit human direction. CTO review maps each acceptance criterion to exact production paths and verifies cursor selection, merge idempotency, reconciliation, schema drift, mart SQL, Workflow order, Scheduler configuration, IAM, secret references, state boundaries, and CD dependencies before requesting human provider evidence.
 
 ### Required Human / Provider Evidence
 
@@ -273,8 +263,7 @@ Terraform plan/apply, global CD, Mongo/BigQuery/Dataflow execution, and data ins
 ### DAG
 
 ```text
-W107-0 tests
-  → W107-B Dataflow ingestion/template
+W107-B Dataflow ingestion/template
        → W107-C Dataflow Terraform/IAM
             → W107-D Workflows
                  → W107-E Scheduler
@@ -285,14 +274,13 @@ W107-0 tests
 
 | ID | Executor | Depends on | Deliverable or exact paths |
 |---|---|---|---|
-| W107-0 | CTO | approved Planning/work start | Create all CTO-owned test paths listed in §3 before production. |
-| W107-B | Developer | W107-0 Red | `infra/stg-api/dataflow/src/**`, template metadata/build config, SQL assets; frozen dataflow tests. |
-| W107-C | CTO | W107-B Green | `infra/stg-api/dataflow/{main,variables,outputs}.tf`; IAM, APIs, bucket, pinned template bindings. |
-| W107-D | CTO | W107-C | `infra/stg-api/workflows/{main,variables,outputs}.tf`, workflow template, frozen orchestration tests. |
-| W107-E | CTO | W107-D | `infra/stg-api/scheduler/{main,variables,outputs}.tf`, frozen schedule tests. |
+| W107-B | Developer | approved work start | `infra/stg-api/dataflow/src/**`, template metadata/build config, SQL assets. |
+| W107-C | CTO | W107-B static acceptance review | `infra/stg-api/dataflow/{main,variables,outputs}.tf`; IAM, APIs, bucket, pinned template bindings. |
+| W107-D | CTO | W107-C | `infra/stg-api/workflows/{main,variables,outputs}.tf`, workflow template. |
+| W107-E | CTO | W107-D | `infra/stg-api/scheduler/{main,variables,outputs}.tf`. |
 | W107-F | CTO | W107-C, W107-D, W107-E | Three local deploy actions · `.github/workflows/cd.main.yml` · `README.md`. |
 | W107-G | Human/operator | W107-F | Fresh Terraform validation/plans and separately authorized DEV provider/data receipts. |
-| W107-H | CTO | W107-G | Diff, test, IAM, provider, KPI, no-mutation reconciliation; recommendation to human approver. |
+| W107-H | CTO | W107-G | Diff, static contract, IAM, provider, KPI, and no-mutation reconciliation; recommendation to human approver. |
 
 ### Implementation Envelopes
 
@@ -302,13 +290,13 @@ W107-0 tests
 |---|---|
 | Repository and working directory | `Arzov/stg-infra` · repository root |
 | Task IDs and objective | #107 W107-B · implement custom raw ingestion, reconciliation, replay, drift, and mart transformation |
-| Allowed writes | `infra/stg-api/dataflow/src/**` · pinned template/build metadata · SQL assets · frozen §3 test paths excluded from writes |
-| Forbidden writes | Terraform stacks · workflows/CD · #108 tables · frozen tests · credentials/state · provider/data execution · GitHub/lifecycle mutation |
-| Dependencies | W107-0 Red |
-| Frozen contracts | Exact 17 collections · `(updatedAt, _id)` with append-only `refresh_tokens` `(createdAt, _id)` exception · full then daily cursor · 24-hour overlap · idempotent merge · tombstones/history · KPI SQL · mocked external seams |
-| Acceptance criteria | All frozen tests Green · deterministic/replay-safe · no payload logging · no dead code/duplication · pinned dependencies/artifacts |
-| Validation level | V3 · full local unit/build/lint/coverage command defined in updated README; provider integration separate |
-| Expected evidence | Paths/diff · Red/Green commands/output · coverage · artifact digest/version · residual integration risks |
+| Allowed writes | `infra/stg-api/dataflow/src/**` · pinned template/build metadata · SQL assets |
+| Forbidden writes | Terraform stacks · workflows/CD · #108 tables · credentials/state · provider/data execution · GitHub/lifecycle mutation |
+| Dependencies | Approved work start |
+| Frozen contracts | Exact 17 collections · `(updatedAt, _id)` with append-only `refresh_tokens` `(createdAt, _id)` exception · full then daily cursor · 24-hour overlap · idempotent merge · tombstones/history · KPI SQL |
+| Acceptance criteria | Deterministic/replay-safe implementation · no payload logging · no dead code/duplication · pinned dependencies/artifacts · static acceptance map complete |
+| Validation level | V3 planned · static source review now; human plan/apply/CD/provider evidence later; no Terraform tests |
+| Expected evidence | Paths/diff · static contract findings · artifact digest/version · human provider receipts · residual risks |
 | Exact mutation boundary | Listed local source/assets only; no cloud, Mongo, BigQuery, Terraform, GitHub, branch, commit, or credential mutation without separate authorization |
 
 #### W107-C/D/E/F — Infrastructure and CD
@@ -318,12 +306,12 @@ W107-0 tests
 | Repository and working directory | `Arzov/stg-infra` · repository root |
 | Task IDs and objective | #107 W107-C/D/E/F · provision three component stacks and integrate them into current global CD |
 | Allowed writes | `infra/stg-api/{dataflow,workflows,scheduler}/**` · `.github/actions/cd/stg-api/deploy-{dataflow,workflows,scheduler}/action.yml` · `.github/workflows/cd.main.yml` · `README.md` |
-| Forbidden writes | Existing component Terraform except explicit table IAM input compatibility after replanning · state/.terraform/.tfvars · credentials · frozen tests · provider/data execution · GitHub/lifecycle mutation |
-| Dependencies | W107-B Green · predecessor order C → D → E → F |
+| Forbidden writes | Existing component Terraform except explicit table IAM input compatibility after replanning · state/.terraform/.tfvars · credentials · provider/data execution · GitHub/lifecycle mutation |
+| Dependencies | W107-B static acceptance review · predecessor order C → D → E → F |
 | Frozen contracts | Separate prefixes · explicit variables/outputs · least privilege · manual global CD · all normal components · temporary migration-only mode preserved |
 | Acceptance criteria | Static DAG/IAM/state review passes · saved-plan actions · no secrets/principal literals · README exact validation/config contract |
-| Validation level | V3 · frozen mocked tests plus fresh human Terraform validation/plan for all three stacks; provider receipts separate |
-| Expected evidence | Exact paths/diff · test/static results · human Terraform outputs · plan/IAM summary · skipped provider actions/blockers |
+| Validation level | V3 planned · static source/path/secret/DAG review plus fresh human plan/apply/CD/provider output; no Terraform tests |
+| Expected evidence | Exact paths/diff · static findings · human Terraform/CD/provider outputs · plan/IAM summary · blockers |
 | Exact mutation boundary | Listed local files only; Terraform, cloud, data, CD dispatch, GitHub, branch, commit, and credentials require separate exact authorization |
 
 #### W107-G — Controlled Provider Evidence
@@ -334,16 +322,16 @@ W107-0 tests
 | Task IDs and objective | #107 W107-G · obtain V3 infrastructure and controlled data-pipeline evidence |
 | Allowed writes | Provider resources and data effects named by the exact human execution approval; Issue evidence receipt only if separately authorized |
 | Forbidden writes | PRD unless explicitly named · Mongo writes · credential exposure · unrelated resources/data · source-code changes · lifecycle closure |
-| Dependencies | W107-F accepted static/test fan-in · human network/secret/config decisions · exact dispatch/run authorization |
+| Dependencies | W107-F accepted static fan-in · human network/secret/config decisions · exact dispatch/run authorization |
 | Frozen contracts | Exact branch/environment/image digest/migration mode · Mongo read-only · approved run mode/bounds · sanitized receipts |
 | Acceptance criteria | §3 human/provider evidence complete · no unexplained mismatch/quarantine · rollback/retry evidence recorded |
-| Validation level | V3 · real provider evidence; mocked tests do not substitute |
+| Validation level | V3 · real human CD/provider evidence; no Terraform tests |
 | Expected evidence | Dispatch URL/run IDs · sanitized plans/results/counts/watermarks/tombstones/marts · provider denials/blockers |
 | Exact mutation boundary | Only the exact separately human-authorized Terraform/CD/data operations; no inferred follow-up, cleanup, PRD, closure, or credential readout |
 
 ### Planning Mutation Statement
 
-Planning created only this specification. Human-authorized work start later created the central and child routes, draft PRs, lifecycle synchronization, and the frozen test-contract commit. No production implementation, Terraform command, CD dispatch, cloud/data access, MongoDB/BigQuery/Dataflow operation, or credential access was performed.
+Planning created only this specification. Human-authorized work start later created the central and child routes, draft PRs, and lifecycle synchronization. The mistakenly created Terraform test contracts were removed by explicit human direction before production. No production implementation, Terraform command, CD dispatch, cloud/data access, MongoDB/BigQuery/Dataflow operation, or credential access was performed.
 
 ### Work-Start Evidence — 2026-08-12
 
@@ -351,17 +339,7 @@ Planning created only this specification. Human-authorized work start later crea
 |---|---|
 | Central route | `stg/107-mongo-bigquery-dataflow` from `main` to `main`; draft final PR; `work:final`; closing reference `Closes #107`. |
 | Child route | `feat/stg-107-mongo-bigquery-dataflow` from `dev` to `dev`; draft intermediate PR `Arzov/stg-infra#9`; non-closing `Arzov/arz-org#107`. |
-| Test contract | Child commits `bf47830` and `5e531ba` after kickoff `56591c7`; five `.tftest.hcl` files under the frozen Dataflow, Workflows, and Scheduler test paths. |
-| Static validation | `git diff --cached --check` passed; secret-pattern static search returned no matches. |
-| Executable validation | Terraform tests not run because `stg-infra/README.md` reserves every Terraform command for humans. `V3 unverified`. |
+| Test correction | The five `.tftest.hcl` files from child commits `bf47830` and `5e531ba` were deleted; #107 has no Terraform-test or Red gate. |
+| Static validation | `git diff --check` passed; path and secret-pattern review required for production fan-in. |
+| Future validation | `V3 unverified`; future proof is human Terraform plan/apply, global CD, and controlled provider output without Terraform tests. |
 | External boundary | Terraform/CD/cloud/data/credential execution `NOT PERFORMED`. |
-
-Human Red commands after production files exist, before implementation proceeds to Green:
-
-```bash
-cd infra/stg-api/dataflow && terraform test
-cd ../workflows && terraform test
-cd ../scheduler && terraform test
-```
-
-Expected Red: unresolved planned variables, locals, resources, and outputs referenced by the frozen tests. The human returns complete command output; agents do not run these commands under the repository README restriction.
