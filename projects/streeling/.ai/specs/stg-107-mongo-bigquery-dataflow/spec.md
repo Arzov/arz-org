@@ -98,11 +98,12 @@ This is a static code/schema inventory, not a live database enumeration. Impleme
 Cloud Scheduler 03:00 UTC
   → Workflows execution(mode = incremental)
   → for each exact collection in deterministic order
-      → launch pinned custom Dataflow Flex Template
+      → launch dated Google-managed MongoDB→BigQuery Flex Template
       → Mongo read with read-only credential
-      → stage normalized envelope / quarantine
-      → BigQuery MERGE into stg_api.raw_{collection}
-      → full source-ID reconciliation / tombstone MERGE
+      → append whole-document JSON to a run-scoped staging table
+      → BigQuery SQL validates and MERGEs the normalized raw envelope
+      → launch a second unfiltered managed-template job for full source-ID reconciliation
+      → tombstone MERGE
       → commit run + tuple watermark only after collection success
   → run mart BigQuery SQL
   → mark orchestration success
@@ -113,11 +114,13 @@ Manual authorized execution(mode = full|replay)
 
 | Concern | Contract |
 |---|---|
-| Template | Repository-owned, version-pinned custom Apache Beam Flex Template; never use a provider `latest` template. |
+| Template | Google-provided batch Flex Template at `gs://dataflow-templates-${region}/${dataflow_template_version}/flex/MongoDB_to_BigQuery`; `dataflow_template_version` is a required dated release such as the provider's `YYYY-MM-DD-NN_RCNN` form and validation rejects `latest`. |
+| Template mode | One job per collection · `userOption=NONE` · required parameters `mongoDbUri`, `database`, `collection`, `outputTableSpec` · optional BSON `filter` for incremental bounds. |
+| Staging | Workflow creates a run-scoped BigQuery table with managed-template output fields `id STRING`, `source_data STRING`, and `timestamp TIMESTAMP`; the template appends there, never directly to protected `raw_*`. |
 | Source read | MongoDB secondary-preferred read where supported · exact database and collection allowlist · no write privilege. |
 | Connectivity | Follow the legacy direct Atlas→Dataflow connector pattern, adapted to current Atlas/GCP networking and least privilege; no proxy, API application change, or Mongo write path. |
-| Secret | Mongo URI stays in Secret Manager; Terraform accepts only its secret identifier and grants the worker access to that exact secret. |
-| Envelope | `source_id = canonical string(_id)` · `source_updated_at = updatedAt` · `ingested_at` · `run_id` · `is_tombstone=false` · lossless Extended JSON `payload`. |
+| Secret | Mongo URI stays in Secret Manager; Terraform accepts only its secret identifier. Workflow resolves it at runtime and passes it as the required managed-template `mongoDbUri` launch parameter; source, Terraform, summaries, and logs never print it. |
+| Envelope | Post-template SQL maps `id` to `source_id`, extracts the configured source cursor timestamp from `source_data`, uses template `timestamp` as `ingested_at`, adds `run_id` and `is_tombstone=false`, and parses lossless whole-document JSON into `payload`. |
 | Merge | Stage by `run_id`; deduplicate each `source_id` to maximum `(source_updated_at, source_id)`; `MERGE` target by `source_id`; update only when incoming tuple is not older. |
 | Watermark | One row per collection; maximum successfully merged `(updatedAt, _id)`; advance only after merge, reconciliation, counts, and run record complete. |
 | Restriction | Raw payload includes sensitive source fields; only pipeline identities receive raw/control access. Marts never expose payload or direct identifiers. |
@@ -126,18 +129,18 @@ Manual authorized execution(mode = full|replay)
 
 | Mode / event | Required behavior |
 |---|---|
-| Full | Read all documents ordered by `(updatedAt, _id)` · stage and merge in bounded batches · reconcile all source IDs · write initial watermark only after complete success. |
-| Incremental | Let cursor field `T` be `updatedAt`, except `T=createdAt` for append-only `refresh_tokens`; with committed `(Wts, Wid)`, read from `Wts - 24h`, order `(T ASC, _id ASC)`, and safely re-merge overlap records. |
+| Full | Launch the managed template without a source filter into an empty run-scoped staging table · SQL validates/deduplicates `(T, _id)` and merges · reconcile all source IDs · write initial watermark only after complete success. |
+| Incremental | Let cursor field `T` be `updatedAt`, except `T=createdAt` for append-only `refresh_tokens`; build an escaped BSON `filter` for the 24-hour lower bound and run upper bound, then SQL orders/deduplicates `(T ASC, _id ASC)` before merge. The managed template itself does not implement tuple watermarks. |
 | Concurrent writes | Upper bound captured at run start; query through that bound · next run overlap recovers writes racing the boundary · tuple ordering resolves equal timestamps. |
 | Retry | Same `run_id` may retry failed stages; merge and tombstone keys are idempotent · failed runs never advance watermark. |
 | Replay | Operator supplies collection plus UTC lower/upper bounds and a new `run_id`; same merge path; watermark advances only if replay is contiguous and newer, otherwise remains unchanged. |
 | Delete | Daily full source-ID scan anti-joins current non-tombstoned raw IDs; missing IDs merge `is_tombstone=true`, append `control_tombstones`, and never erase payload/control/mart history. Reappearance clears current raw tombstone through normal merge. |
 | Count reconciliation | Record source selected, staged, merged, quarantined, current source-ID, target-active-ID, and tombstone counts; any unexplained mismatch fails the collection. No alert threshold is invented. |
 | Additive drift | Lossless payload accepts new fields automatically; observed field-path/type profile is recorded for review; marts remain explicit and unchanged. |
-| Incompatible drift | BSON/Extended-JSON encoding failure, missing `_id`, missing/invalid `updatedAt`, or mart-required type conflict writes a sanitized quarantine record and fails the collection; no watermark advancement. |
+| Incompatible drift | Managed-template job failure, malformed `source_data`, missing `_id`, missing/invalid configured cursor timestamp, or mart-required type conflict preserves the restricted staging table as quarantine evidence and fails the collection; no watermark advancement. |
 | Extra collection | Inventory mismatch fails closed and requires a planned raw-table/allowlist change; no inferred ingestion. |
 
-Quarantine storage is a restricted, run-scoped GCS prefix with sanitized metadata and encrypted source payload; retention and access follow the same restricted pipeline boundary. It is not a new BigQuery collection table and is never a mart source.
+Failed staging tables remain restricted, run-scoped quarantine evidence until the authorized operational cleanup policy removes them; successful staging tables are deleted only after merge, reconciliation, mart completion, and watermark commit. They are never dashboard or mart sources.
 
 ### Mart SQL and KPI Logic
 
@@ -158,8 +161,8 @@ All mart writes use BigQuery `MERGE` keyed by `snapshot_date`; rerunning a date 
 
 | Identity | Least-privilege contract |
 |---|---|
-| Dataflow worker | Specific Mongo URI secret accessor · dedicated temp/staging/quarantine bucket object access · Dataflow worker · table-scoped raw/control read-write and mart write · no project-wide BigQuery data editor. |
-| Workflow | Launch/inspect Dataflow jobs · create BigQuery jobs · act as the exact worker service account · update only required control/run resources · logging writer. |
+| Dataflow worker | Dataflow worker · required temporary/staging bucket object access · runtime write access only to the run-scoped staging table granted and managed by Workflows · no Secret Manager access · no raw/control/mart write access. |
+| Workflow | Access the exact Mongo URI secret · launch/inspect Dataflow jobs · create BigQuery jobs · act as the exact worker service account · create/manage run-scoped staging and its worker access · table-scoped raw/control read-write and mart write · logging writer. |
 | Scheduler | Invoke only the exact Workflow; no Mongo, Dataflow worker, storage, secret, or BigQuery data access. |
 | Terraform CD | Existing environment-scoped GCP deployment credential provisions resources; its value and concrete member are never output or committed. |
 | Mongo | Read-only database user through the approved direct Atlas→Dataflow connectivity pattern; URI held in Secret Manager and represented in Terraform only by an environment-specific secret ID variable; no Atlas admin or write role. |
@@ -170,14 +173,14 @@ Implementation must verify whether the Google provider supports the required tab
 
 | Component | Path · backend prefix | Owns |
 |---|---|---|
-| Dataflow | `infra/stg-api/dataflow/**` · `stg-api/dataflow` | APIs · worker identity · dedicated bucket · Flex Template/job resources · secret/table IAM · variables/outputs. |
-| Workflows | `infra/stg-api/workflows/**` · `stg-api/workflows` | Workflow definition · orchestration identity/IAM · schedule target outputs. |
+| Dataflow | `infra/stg-api/dataflow/**` · `stg-api/dataflow` | Dataflow/Storage APIs · worker identity · dedicated temp/staging bucket · worker job/bucket permissions · managed-template path/version variables/outputs. No Secret Manager, worker impersonation, staging-table, raw, control, or mart IAM. |
+| Workflows | `infra/stg-api/workflows/**` · `stg-api/workflows` | Workflow definition/identity · exact secret access · exact worker impersonation · run-scoped staging management · table-scoped raw/control/mart IAM · orchestration and Scheduler outputs. |
 | Scheduler | `infra/stg-api/scheduler/**` · `stg-api/scheduler` | Scheduler API/job · invoker identity/IAM · `0 3 * * *` and `UTC`. |
 
 - Cross-stack values use explicit environment configuration and Terraform outputs copied into approved GitHub environment variables; no `terraform_remote_state` or shared state.
-- Required values remain variables: project ID, region/location, dataset/table IDs, template image/spec URI, Mongo database, Mongo URI secret ID, workflow name/URI, service-account IDs, bucket name, worker limits, and collection configuration.
+- Required values remain variables: project ID, region/location, dataset/table IDs, dated managed-template version, Mongo database, Mongo URI secret ID, workflow name/URI, service-account IDs, bucket name, worker limits, and collection/cursor configuration.
 - No concrete secret, URI, project, service-account email, member, or credential value is invented in code or this plan.
-- #108 `infra/stg-api/bigquery` remains the table owner. #107 may add compatible table IAM resources in `dataflow`; it does not move or duplicate #108 tables.
+- #108 `infra/stg-api/bigquery` remains the table owner. #107 Workflows adds compatible table-scoped IAM without moving or duplicating #108 tables; Dataflow owns no protected-table IAM.
 
 ### CD Integration
 
@@ -191,12 +194,42 @@ Implementation must verify whether the Google provider supports the required tab
 
 The same Workflow is the sole orchestration entrypoint: an authorized operator invokes it manually for DEV validation with an explicit mode and bounds, while Cloud Scheduler invokes incremental mode daily at `0 3 * * *` in `UTC`. Any manual PRD Workflow execution requires separate exact human authorization naming the environment, mode, and bounds.
 
+### Exact Declarative Interface
+
+| Stack | Terraform resources |
+|---|---|
+| Dataflow | `google_project_service.dataflow` · `google_project_service.storage` · `google_service_account.worker` · `google_storage_bucket.pipeline` · worker `roles/dataflow.worker` and `roles/bigquery.jobUser` · pipeline-bucket object IAM |
+| Workflows | `google_project_service.workflows` · `google_project_service.secret_manager` · `google_service_account.workflow` · `google_workflows_workflow.mongo_analytics` · exact-secret accessor · exact worker `roles/iam.serviceAccountUser` · Dataflow launch/inspect · BigQuery job/table IAM · run-scoped staging custom roles/IAM · logging IAM |
+| Scheduler | `google_project_service.scheduler` · `google_service_account.scheduler` · exact `google_workflows_workflow_iam_member.workflow_invoker` · `google_cloud_scheduler_job.mongo_analytics` |
+
+| Stack | Exact variables |
+|---|---|
+| Dataflow | `project_id` · `region` · `location` · `dataflow_template_version` · `worker_service_account_id` · `pipeline_bucket_name` |
+| Workflows | `project_id` · `region` · `dataset_id` · `mongo_database` · `mongo_uri_secret_id` · `workflow_service_account_id` · `dataflow_template_path` · `dataflow_worker_service_account_email` · `dataflow_worker_service_account_name` · `dataflow_temp_location` · `dataflow_staging_location` · `dataflow_max_workers` · `collection_config` |
+| Scheduler | `project_id` · `region` · `workflow_name` · `workflow_execution_uri` · `scheduler_service_account_id` · `schedule` · `time_zone` |
+
+| Stack | Exact outputs |
+|---|---|
+| Dataflow | `dataflow_template_path` · `worker_service_account_email` · `worker_service_account_name` · `pipeline_bucket_name` · `temp_location` · `staging_location` |
+| Workflows | `workflow_name` · `workflow_execution_uri` · `workflow_service_account_email` · `workflow_service_account_name` |
+| Scheduler | `scheduler_job_name` · `scheduler_service_account_email` |
+
+| CD component | Environment configuration names |
+|---|---|
+| Shared | Existing `TERRAFORM_GCS_BUCKET_NAME` · existing secret `TERRAFORM_GCP_SERVICE_ACCOUNT` |
+| Dataflow | `STG_API_DATAFLOW_GCP_PROJECT_ID` · `STG_API_DATAFLOW_REGION` · `STG_API_DATAFLOW_LOCATION` · `STG_API_DATAFLOW_TEMPLATE_VERSION` · `STG_API_DATAFLOW_WORKER_SERVICE_ACCOUNT_ID` · `STG_API_DATAFLOW_PIPELINE_BUCKET_NAME` |
+| Workflows | `STG_API_WORKFLOWS_GCP_PROJECT_ID` · `STG_API_WORKFLOWS_REGION` · `STG_API_WORKFLOWS_DATASET_ID` · `STG_API_WORKFLOWS_MONGO_DATABASE` · `STG_API_WORKFLOWS_MONGO_URI_SECRET_ID` · `STG_API_WORKFLOWS_SERVICE_ACCOUNT_ID` · `STG_API_WORKFLOWS_DATAFLOW_MAX_WORKERS` · cross-stack Dataflow outputs passed as non-secret variables |
+| Scheduler | `STG_API_SCHEDULER_GCP_PROJECT_ID` · `STG_API_SCHEDULER_REGION` · `STG_API_SCHEDULER_SERVICE_ACCOUNT_ID` · `STG_API_SCHEDULER_SCHEDULE` · `STG_API_SCHEDULER_TIME_ZONE` · Workflow execution URI passed as a non-secret variable |
+
+- `collection_config` is the exact 17-entry map from §2 inventory; each entry contains `collection`, `raw_table_id`, and `cursor_field` only.
+- Defaults permitted only for `dataset_id="stg_api"`, `schedule="0 3 * * *"`, `time_zone="UTC"`, and bounded `dataflow_max_workers`; environment/provider identities and the dated template version have no invented concrete default.
+
 ### Legacy Reference Disposition
 
 | Legacy pattern | Decision |
 |---|---|
 | APIs for Dataflow, BigQuery, Workflows, Scheduler | Reuse only the required API-enablement intent in the owning stacks. |
-| `latest/flex/MongoDB_to_BigQuery` | Reject; pin repository-owned Flex Template artifact/version. |
+| `latest/flex/MongoDB_to_BigQuery` | Keep the Google-managed template family but reject `latest`; require `gs://dataflow-templates-${region}/${dataflow_template_version}/flex/MongoDB_to_BigQuery` with a dated version variable. |
 | Timestamp-only `_migration_watermarks` | Reject; #108 tuple control table is authoritative. |
 | Project-wide `roles/bigquery.dataEditor` | Reject; table-scoped raw/control/mart bindings. |
 | Workflow identity also used as Dataflow worker | Reject; separate workflow and worker identities. |
@@ -211,6 +244,12 @@ The same Workflow is the sole orchestration entrypoint: an authorized operator i
 | #109/#108 | Closed/done and frozen inputs; current 17-table foundation is reused. |
 | `refresh_tokens` lacks `updatedAt` | Approved append-only `(createdAt, _id)` cursor exception; daily reconciliation detects deletions. |
 | Mongo connectivity | Approved direct Atlas→Dataflow legacy pattern adapted to current least privilege/current infrastructure; provider configuration remains environment supplied. |
+| Managed template is Beta | Human-approved managed option; pin a dated release, capture the exact provider path in every run, and stop on incompatible provider behavior. |
+| Template writes append-only native output | Never target protected `raw_*`; write `id/source_data/timestamp` to run-scoped staging and enforce envelope/idempotency in BigQuery SQL. |
+| Template filter has no tuple-order guarantee | Filter only bounds the batch; post-template SQL validates, orders, and deduplicates `(T, _id)` before raw merge and watermark movement. |
+| No ID-only projection | Daily deletion reconciliation requires a second unfiltered managed-template read of each collection; isolate its staging tables, retain only IDs in reconciliation SQL, and record source count/cost/duration. |
+| Secret launch parameter | Workflow fetches the exact secret version at runtime; sanitize Workflow/Dataflow logs and receipts and never persist the URI in Terraform state or source. |
+| Secret delivery limitation | The managed template requires `mongoDbUri` as a launch parameter and does not accept a Secret Manager identifier; human provider evidence must prove the URI is not exposed in Workflow/Dataflow execution metadata or logs. if exposure cannot be prevented → stop and return to Planning. |
 | Full daily ID scan | Required for exact deletes; stream IDs only, bound workers, record duration/counts, and fail without watermark movement. |
 | Sensitive raw payload | Restricted identities only · no log payload · sanitized quarantine metadata · no dashboard/human raw binding. |
 | BigQuery table IAM provider behavior | Validate statically and through separately authorized human plan before apply; stop on replacement or widened access. |
@@ -223,10 +262,18 @@ The same Workflow is the sole orchestration entrypoint: an authorized operator i
 
 | Gate | Required authorization |
 |---|---|
-| DEV infrastructure/data execution | Exact branch, environment, immutable image digest, migration mode, Workflow mode, and run bounds. |
-| PRD infrastructure/data execution | Separate exact authorization naming PRD, branch, immutable image digest, migration mode, Workflow mode, and run bounds. |
+| DEV infrastructure/data execution | Exact branch, environment, existing API image digest, migration mode, dated managed-template version, Workflow mode, and run bounds. |
+| PRD infrastructure/data execution | Separate exact authorization naming PRD, branch, existing API image digest, migration mode, dated managed-template version, Workflow mode, and run bounds. |
 
 No KPI, collection, cursor, connectivity, secret, invocation, schedule, path, CD, retention, or transformation decision remains open in Planning. Environment values and provider executions are gated inputs, not open architecture decisions.
+
+### Remaining Provider Verification
+
+| Verification | Gate |
+|---|---|
+| Dated template release | Human supplies an available dated `${dataflow_template_version}` per environment before plan/apply; `latest` is invalid. |
+| Mongo URI confidentiality | DEV launch receipt must demonstrate that the required plaintext launch parameter is not exposed in provider metadata/logs; failure returns #107 to Planning. |
+| Template JSON fidelity | DEV full-run receipt must demonstrate that `userOption=NONE` preserves every BSON field in `source_data` and yields stable `id/source_data/timestamp`. |
 
 ## 3. Evidence — PROOF
 
@@ -248,7 +295,7 @@ CTO static review maps each acceptance criterion to exact production paths and v
 ### Required Human / Provider Evidence
 
 1. For each affected Terraform stack: README-owned `terraform fmt -check -recursive`, `terraform init`, and `terraform validate` output.
-2. Saved human `terraform plan` for `dataflow`, `workflows`, and `scheduler`: no protected-table replacement, no project-wide data editor, no secret value, expected state prefix.
+2. Saved human `terraform plan` for `dataflow`, `workflows`, and `scheduler`: dated managed-template path, no custom image/artifact, no protected-table replacement, no project-wide data editor, no secret value, expected state prefix.
 3. Controlled DEV full run: exact collection counts, zero unexplained quarantine, raw merge counts, tombstones, committed watermarks, mart date/counts.
 4. Repeat the same full/replay bounds: unchanged current raw cardinality and mart result.
 5. Incremental fixtures/controlled records around equal timestamps and the 24-hour overlap: no loss or duplicate current rows.
@@ -263,56 +310,117 @@ Terraform plan/apply, global CD, Mongo/BigQuery/Dataflow execution, and data ins
 ### DAG
 
 ```text
-W107-B Dataflow ingestion/template
-       → W107-C Dataflow Terraform/IAM
-            → W107-D Workflows
-                 → W107-E Scheduler
-                      → W107-F CD + README
-                           → W107-G human validation/provider execution
-                                → W107-H CTO fan-in/human review
+W107-D Dataflow Terraform ─┐
+W107-T transformation SQL ├→ W107-W Workflows → W107-S Scheduler
+                          └─────────────────────┐
+W107-D → W107-CD-D action                      │
+W107-W → W107-CD-W action                      ├→ W107-CD global CD + README
+W107-S → W107-CD-S action                      │
+                                               └→ W107-G provider evidence → W107-H fan-in
 ```
 
 | ID | Executor | Depends on | Deliverable or exact paths |
 |---|---|---|---|
-| W107-B | Developer | approved work start | `infra/stg-api/dataflow/src/**`, template metadata/build config, SQL assets. |
-| W107-C | CTO | W107-B static acceptance review | `infra/stg-api/dataflow/{main,variables,outputs}.tf`; IAM, APIs, bucket, pinned template bindings. |
-| W107-D | CTO | W107-C | `infra/stg-api/workflows/{main,variables,outputs}.tf`, workflow template. |
-| W107-E | CTO | W107-D | `infra/stg-api/scheduler/{main,variables,outputs}.tf`. |
-| W107-F | CTO | W107-C, W107-D, W107-E | Three local deploy actions · `.github/workflows/cd.main.yml` · `README.md`. |
-| W107-G | Human/operator | W107-F | Fresh Terraform validation/plans and separately authorized DEV provider/data receipts. |
+| W107-D | Developer | approved work start | `infra/stg-api/dataflow/{main,variables,outputs}.tf`. |
+| W107-T | Developer | approved work start | `infra/stg-api/dataflow/sql/**`. |
+| W107-W | Developer | W107-D, W107-T | `infra/stg-api/workflows/{main,variables,outputs}.tf` · `mongo_analytics.yaml.tmpl`. |
+| W107-S | Developer | W107-W | `infra/stg-api/scheduler/{main,variables,outputs}.tf`. |
+| W107-CD-D/W/S | Developer | corresponding stack | Three path-disjoint local deploy actions. |
+| W107-CD | Developer | W107-CD-D, W107-CD-W, W107-CD-S | `.github/workflows/cd.main.yml` · `README.md`. |
+| W107-G | Human/operator | W107-CD | Fresh Terraform plans and separately authorized DEV apply/CD/data receipts. |
 | W107-H | CTO | W107-G | Diff, static contract, IAM, provider, KPI, and no-mutation reconciliation; recommendation to human approver. |
 
 ### Implementation Envelopes
 
-#### W107-B — Dataflow Production
+#### W107-D — Managed Dataflow Infrastructure
 
 | Field | Value |
 |---|---|
 | Repository and working directory | `Arzov/stg-infra` · repository root |
-| Task IDs and objective | #107 W107-B · implement custom raw ingestion, reconciliation, replay, drift, and mart transformation |
-| Allowed writes | `infra/stg-api/dataflow/src/**` · pinned template/build metadata · SQL assets |
-| Forbidden writes | Terraform stacks · workflows/CD · #108 tables · credentials/state · provider/data execution · GitHub/lifecycle mutation |
-| Dependencies | Approved work start |
-| Frozen contracts | Exact 17 collections · `(updatedAt, _id)` with append-only `refresh_tokens` `(createdAt, _id)` exception · full then daily cursor · 24-hour overlap · idempotent merge · tombstones/history · KPI SQL |
-| Acceptance criteria | Deterministic/replay-safe implementation · no payload logging · no dead code/duplication · pinned dependencies/artifacts · static acceptance map complete |
-| Validation level | V3 planned · static source review now; human plan/apply/CD/provider evidence later |
-| Expected evidence | Paths/diff · static contract findings · artifact digest/version · human provider receipts · residual risks |
-| Exact mutation boundary | Listed local source/assets only; no cloud, Mongo, BigQuery, Terraform, GitHub, branch, commit, or credential mutation without separate authorization |
+| Task IDs and objective | #107 W107-D · declare managed-template worker infrastructure and least-privilege boundaries |
+| Allowed writes | `infra/stg-api/dataflow/main.tf` · `variables.tf` · `outputs.tf` |
+| Forbidden writes | Non-declarative source or build artifacts · other stacks · CD/README · #108 table resources · state/credentials/provider/GitHub |
+| Dependencies | Approved managed-template architecture |
+| Frozen contracts | Backend `stg-api/dataflow` · dated template path variable rejects `latest` · worker writes staging only · explicit cross-stack values · no custom artifact route |
+| Acceptance criteria | Dataflow/Storage APIs · worker identity · temp/staging bucket · worker job/bucket permissions only · template path and worker/bucket outputs · no Secret Manager, worker impersonation, staging-table, raw/control/mart IAM, or project-wide data editor |
+| Validation level | V3 planned · static Terraform/IAM/secret/path review; later human plan/apply/provider receipts |
+| Expected evidence | Exact resources/variables/outputs · dated-path validation · IAM matrix · secret scan · human non-replacing plan |
+| Exact mutation boundary | Three listed Terraform files only; no Terraform execution, provider, data, credentials, or GitHub mutation |
 
-#### W107-C/D/E/F — Infrastructure and CD
+#### W107-T — Declarative Transformations
 
 | Field | Value |
 |---|---|
 | Repository and working directory | `Arzov/stg-infra` · repository root |
-| Task IDs and objective | #107 W107-C/D/E/F · provision three component stacks and integrate them into current global CD |
-| Allowed writes | `infra/stg-api/{dataflow,workflows,scheduler}/**` · `.github/actions/cd/stg-api/deploy-{dataflow,workflows,scheduler}/action.yml` · `.github/workflows/cd.main.yml` · `README.md` |
-| Forbidden writes | Existing component Terraform except explicit table IAM input compatibility after replanning · state/.terraform/.tfvars · credentials · provider/data execution · GitHub/lifecycle mutation |
-| Dependencies | W107-B static acceptance review · predecessor order C → D → E → F |
-| Frozen contracts | Separate prefixes · explicit variables/outputs · least privilege · manual global CD · all normal components · temporary migration-only mode preserved |
-| Acceptance criteria | Static DAG/IAM/state review passes · saved-plan actions · no secrets/principal literals · README exact validation/config contract |
-| Validation level | V3 planned · static source/path/secret/DAG review plus fresh human plan/apply/CD/provider output |
-| Expected evidence | Exact paths/diff · static findings · human Terraform/CD/provider outputs · plan/IAM summary · blockers |
-| Exact mutation boundary | Listed local files only; Terraform, cloud, data, CD dispatch, GitHub, branch, commit, and credentials require separate exact authorization |
+| Task IDs and objective | #107 W107-T · declare staging validation, raw merge, reconciliation, watermark, and mart SQL |
+| Allowed writes | `infra/stg-api/dataflow/sql/create_staging.sql.tmpl` · `merge_raw.sql.tmpl` · `reconcile_tombstones.sql.tmpl` · `commit_ingestion_run.sql.tmpl` · `cleanup_staging.sql.tmpl` · `mart_daily_user_evolution.sql` · `mart_daily_team_evolution.sql` · `mart_daily_match_evolution.sql` · `mart_daily_match_snapshot.sql` · `mart_daily_feedback_evolution.sql` · `mart_match_substitute.sql` |
+| Forbidden writes | Terraform/YAML/CD/README · non-declarative source or build artifacts · provider/data/state/credentials/GitHub |
+| Dependencies | Approved SDD and #108 schema |
+| Frozen contracts | Managed output `id/source_data/timestamp` · raw envelope · 17 collections · cursor exception · overlap · tombstones/history · approved UTC KPI semantics |
+| Acceptance criteria | Run-scoped staging · `PARSE_JSON` validation · deterministic tuple dedupe · idempotent raw/mart `MERGE` · fail-before-watermark · successful-only cleanup · no direct identifiers in marts |
+| Validation level | V3 planned · static SQL/formula/idempotency review; later human BigQuery run receipts |
+| Expected evidence | Exact SQL paths · source-to-envelope map · KPI map · ordering/transaction boundaries · provider outputs |
+| Exact mutation boundary | Listed SQL templates only; no SQL execution, provider, data, GitHub, or credentials |
+
+#### W107-W — Workflow Orchestration
+
+| Field | Value |
+|---|---|
+| Repository and working directory | `Arzov/stg-infra` · repository root |
+| Task IDs and objective | #107 W107-W · declare one Workflow for manual full/replay and scheduled incremental runs |
+| Allowed writes | `infra/stg-api/workflows/main.tf` · `variables.tf` · `outputs.tf` · `mongo_analytics.yaml.tmpl` |
+| Forbidden writes | Dataflow/Scheduler/CD/README · SQL · non-declarative source or build artifacts · state/credentials/provider/GitHub |
+| Dependencies | W107-D and W107-T accepted |
+| Frozen contracts | Backend `stg-api/workflows` · collection-by-collection jobs · dated managed-template path · same Workflow entrypoint · fail-stop · Mongo URI secret ID only in Terraform · Dataflow owns no secret/protected-table IAM |
+| Acceptance criteria | Workflow identity and exact secret access · exact worker impersonation · run-scoped staging creation/management and worker table access · table-scoped raw/control/mart IAM · run input validation · full/incremental/replay filters · ingestion and unfiltered reconciliation staging · Flex Template launches with `userOption=NONE` · job polling · merge→reconcile→marts→watermark order · failure preserves staging and records all pending runs failed · name/execution URI outputs |
+| Validation level | V3 planned · static Terraform/YAML/DAG/secret review; later human plan/apply/execution receipts |
+| Expected evidence | Resource/variable/output list · launch-parameter map · exact stage/failure order · sanitized secret-flow review · provider receipt |
+| Exact mutation boundary | Four listed files only; no Workflow/Dataflow/SQL execution, provider, state, credentials, or GitHub mutation |
+
+#### W107-S — Scheduler
+
+| Field | Value |
+|---|---|
+| Repository and working directory | `Arzov/stg-infra` · repository root |
+| Task IDs and objective | #107 W107-S · declare daily incremental invocation of the shared Workflow |
+| Allowed writes | `infra/stg-api/scheduler/main.tf` · `variables.tf` · `outputs.tf` |
+| Forbidden writes | Other stacks · CD/README · state/credentials/provider/GitHub |
+| Dependencies | W107-W accepted |
+| Frozen contracts | Backend `stg-api/scheduler` · `0 3 * * *` · `UTC` · body mode `incremental` · exact Workflow only |
+| Acceptance criteria | Scheduler API/job · invoker identity with only Workflow invocation · explicit execution URI input · job output · no Mongo/secret/storage/BigQuery/Dataflow access |
+| Validation level | V3 planned · static Terraform/cron/IAM/body review; later human plan/apply/Scheduler receipt |
+| Expected evidence | Exact resources/variables/outputs · schedule/body/IAM review · provider receipt |
+| Exact mutation boundary | Three listed Terraform files only; no Scheduler/Workflow execution, provider, state, credentials, or GitHub mutation |
+
+#### W107-CD-D/W/S — Path-Disjoint Deploy Actions
+
+| Field | Value |
+|---|---|
+| Repository and working directory | `Arzov/stg-infra` · repository root |
+| Task IDs and objective | #107 W107-CD-D/W/S · add one saved-plan deploy action for each new stack |
+| Allowed writes | One package each: `.github/actions/cd/stg-api/deploy-dataflow/action.yml` · `deploy-workflows/action.yml` · `deploy-scheduler/action.yml` |
+| Forbidden writes | Other action paths · global workflow/README · infrastructure · dispatch/provider/state/credentials/GitHub |
+| Dependencies | Corresponding W107-D, W107-W, or W107-S accepted |
+| Frozen contracts | Existing auth/setup convention · externally configured backend bucket · plan saved to `tfplan` and exact saved plan applied · sanitized outputs |
+| Acceptance criteria | Correct working directory · exact environment inputs · init→plan `-out=tfplan`→apply · no secret output · independent path ownership |
+| Validation level | V3 planned · static YAML/command/input review; later human global-CD receipt |
+| Expected evidence | Exact action path/diff · input map · command order · secret scan · skipped dispatch |
+| Exact mutation boundary | The one assigned action file only; no dispatch, provider, state, credentials, or GitHub mutation |
+
+#### W107-CD — Global CD and README
+
+| Field | Value |
+|---|---|
+| Repository and working directory | `Arzov/stg-infra` · repository root |
+| Task IDs and objective | #107 W107-CD · integrate three new components into existing global CD and documentation |
+| Allowed writes | `.github/workflows/cd.main.yml` · `README.md` |
+| Forbidden writes | Actions · infrastructure/SQL/YAML · dispatch/provider/state/credentials/GitHub lifecycle |
+| Dependencies | W107-CD-D, W107-CD-W, and W107-CD-S accepted |
+| Frozen contracts | Existing three inputs unchanged · manual-only · migration false runs every normal component · migration true runs only temporary PRD-pending migration · six existing jobs and server ordering preserved |
+| Acceptance criteria | Dataflow after BigQuery · Workflows after Dataflow+BigQuery · Scheduler after Workflows · exact environment variable names documented · all nine normal components listed · no new trigger or input |
+| Validation level | V3 planned · static YAML/DAG/docs/secret review; later human global-CD receipt |
+| Expected evidence | Before/after job matrix · conditions/dependencies · variable-name inventory without values · README validation paths · skipped dispatch |
+| Exact mutation boundary | Two listed files only; no dispatch, provider, state, credentials, or GitHub mutation |
 
 #### W107-G — Controlled Provider Evidence
 
@@ -322,8 +430,8 @@ W107-B Dataflow ingestion/template
 | Task IDs and objective | #107 W107-G · obtain V3 infrastructure and controlled data-pipeline evidence |
 | Allowed writes | Provider resources and data effects named by the exact human execution approval; Issue evidence receipt only if separately authorized |
 | Forbidden writes | PRD unless explicitly named · Mongo writes · credential exposure · unrelated resources/data · source-code changes · lifecycle closure |
-| Dependencies | W107-F accepted static fan-in · human network/secret/config decisions · exact dispatch/run authorization |
-| Frozen contracts | Exact branch/environment/image digest/migration mode · Mongo read-only · approved run mode/bounds · sanitized receipts |
+| Dependencies | W107-CD accepted static fan-in · human network/secret/config decisions · exact dispatch/run authorization |
+| Frozen contracts | Exact branch/environment/existing API image digest/migration mode/dated template version · Mongo read-only · approved run mode/bounds · sanitized receipts |
 | Acceptance criteria | §3 human/provider evidence complete · no unexplained mismatch/quarantine · rollback/retry evidence recorded |
 | Validation level | V3 · real human CD/provider evidence |
 | Expected evidence | Dispatch URL/run IDs · sanitized plans/results/counts/watermarks/tombstones/marts · provider denials/blockers |
