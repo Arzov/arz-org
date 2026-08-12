@@ -273,7 +273,7 @@ After accepted E5 evidence, a separately authorized cleanup removes the `mongo_s
 | Task IDs and objective | #108 W108-RC2 · remove `raw_team_state` after accepted RC1 provider evidence |
 | Allowed writes | `infra/stg-api/bigquery/main.tf` |
 | Forbidden writes | All other files, Terraform state, `.terraform/`, `.tfvars`, credentials, GitHub workflows, dispatch, plan, apply, cloud/provider resources, branches, PRs, and lifecycle records |
-| Dependencies | Accepted RC1 plan/apply receipt proving only the deletion-protection update |
+| Dependencies | Human-confirmed RC1 unlock apply; provider receipt proving only the deletion-protection update remains required before #108 closure |
 | Frozen contracts | Raw tables map only physical Mongo collections · remaining raw tables use `deletion_protection = true` · no manual deletion |
 | Acceptance criteria | Delete only `"raw_team_state",` and replace the conditional protection expression with `true` · second plan destroys only `google_bigquery_table.raw["raw_team_state"]` · no other change, create, or replacement |
 | Validation level | V0 · static diff and exact 17-entry raw-table review; separately authorized second apply requires V3 provider receipts |
