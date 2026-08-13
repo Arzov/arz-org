@@ -161,7 +161,7 @@ All mart writes use BigQuery `MERGE` keyed by `snapshot_date`; rerunning a date 
 
 | Identity | Least-privilege contract |
 |---|---|
-| Dataflow worker | Dataflow worker · required temporary/staging bucket object access · runtime write access only to the run-scoped staging table granted and managed by Workflows · no Secret Manager access · no raw/control/mart write access. |
+| Dataflow worker | Dataflow worker · object access on the existing Storage-owned stg-api bucket · BigQuery job creation · runtime write access only to the run-scoped staging table granted and managed by Workflows · no Secret Manager access · no raw/control/mart write access. |
 | Workflow | Access the exact Mongo URI secret · launch/inspect Dataflow jobs · create BigQuery jobs · act as the exact worker service account · create/manage run-scoped staging and its worker access · table-scoped raw/control read-write and mart write · logging writer. |
 | Scheduler | Invoke only the exact Workflow; no Mongo, Dataflow worker, storage, secret, or BigQuery data access. |
 | Terraform CD | Existing environment-scoped GCP deployment credential provisions resources; its value and concrete member are never output or committed. |
@@ -173,24 +173,27 @@ Implementation must verify whether the Google provider supports the required tab
 
 | Component | Path · backend prefix | Owns |
 |---|---|---|
-| Dataflow | `infra/stg-api/dataflow/**` · `stg-api/dataflow` | Dataflow/Storage APIs · worker identity · dedicated temp/staging bucket · worker job/bucket permissions · managed-template path/version variables/outputs. No Secret Manager, worker impersonation, staging-table, raw, control, or mart IAM. |
+| Storage | `infra/stg-api/storage/**` · `stg-api/storage` | Sole lifecycle owner of the existing stg-api bucket and authoritative `bucket_name`/`bucket_url` outputs; #107 changes no Storage Terraform resource. |
+| Dataflow | `infra/stg-api/dataflow/**` · `stg-api/dataflow` | Dataflow/Storage APIs · worker identity · data-read of the Storage-owned bucket · additive worker object IAM · BigQuery job permission · managed-template path/version and temp/staging outputs. No bucket lifecycle, Secret Manager, worker impersonation, staging-table, raw, control, or mart IAM. |
 | Workflows | `infra/stg-api/workflows/**` · `stg-api/workflows` | Workflow definition/identity · exact secret access · exact worker impersonation · run-scoped staging management · table-scoped raw/control/mart IAM · orchestration and Scheduler outputs. |
 | Scheduler | `infra/stg-api/scheduler/**` · `stg-api/scheduler` | Scheduler API/job · invoker identity/IAM · `0 3 * * *` and `UTC`. |
 
-- Cross-stack values use explicit environment configuration and Terraform outputs copied into approved GitHub environment variables; no `terraform_remote_state` or shared state.
-- Required values remain variables: project ID, region/location, dataset/table IDs, dated managed-template version, Mongo database, Mongo URI secret ID, workflow name/URI, service-account IDs, bucket name, worker limits, and collection/cursor configuration.
+- Cross-stack values use action/job outputs passed directly through global CD; no `terraform_remote_state`, shared state, or copied bucket environment variable.
+- Required values remain variables: project ID, region, dataset/table IDs, dated managed-template version, Mongo database, Mongo URI secret ID, workflow name/URI, service-account IDs, Storage-owned bucket name, worker limits, and collection/cursor configuration.
 - No concrete secret, URI, project, service-account email, member, or credential value is invented in code or this plan.
 - #108 `infra/stg-api/bigquery` remains the table owner. #107 Workflows adds compatible table-scoped IAM without moving or duplicating #108 tables; Dataflow owns no protected-table IAM.
+- Storage state remains the only bucket lifecycle state. Dataflow may use `data "google_storage_bucket"` to resolve the passed name and `google_storage_bucket_iam_member` for the exact worker only; it must not declare, import, move, or destroy a bucket.
 
 ### CD Integration
 
-1. Add one local deploy action for each component at `.github/actions/cd/stg-api/deploy-{dataflow,workflows,scheduler}/action.yml`.
+1. Update the existing Storage action to expose `bucket_name`; retain the three local component actions at `.github/actions/cd/stg-api/deploy-{dataflow,workflows,scheduler}/action.yml`.
 2. Add normal global-CD jobs gated by `inputs.mongo_state_migration == false`.
-3. Deploy Dataflow after BigQuery; deploy Workflows after Dataflow and BigQuery; deploy Scheduler after Workflows.
-4. Preserve existing MongoDB, storage, BigQuery, server, Maps, and Play Store jobs and server dependencies.
-5. Preserve migration-only behavior when `mongo_state_migration == true`; do not remove it while future PRD migration remains pending.
-6. Require saved-plan apply in each new Terraform action and summarize only non-sensitive outputs.
-7. Update `stg-infra/README.md` component, validation, DAG, configuration-name, and manual-dispatch documentation without changing the manual-only trigger.
+3. Expose Storage action/job `bucket_name`; deploy Dataflow after Storage and BigQuery and pass that output as its required `storage_bucket_name` input.
+4. Deploy Workflows after Dataflow and BigQuery; deploy Scheduler after Workflows.
+5. Preserve Server after MongoDB and Storage; preserve existing MongoDB, Storage, BigQuery, Maps, and Play Store behavior.
+6. Preserve migration-only behavior when `mongo_state_migration == true`; do not remove it while future PRD migration remains pending.
+7. Require saved-plan apply in each affected Terraform action and summarize only non-sensitive outputs.
+8. Update `stg-infra/README.md` component, validation, DAG, configuration-name, one-bucket ownership, and manual-dispatch documentation without changing the manual-only trigger.
 
 The same Workflow is the sole orchestration entrypoint: an authorized operator invokes it manually for DEV validation with an explicit mode and bounds, while Cloud Scheduler invokes incremental mode daily at `0 3 * * *` in `UTC`. Any manual PRD Workflow execution requires separate exact human authorization naming the environment, mode, and bounds.
 
@@ -198,26 +201,28 @@ The same Workflow is the sole orchestration entrypoint: an authorized operator i
 
 | Stack | Terraform resources |
 |---|---|
-| Dataflow | `google_project_service.dataflow` · `google_project_service.storage` · `google_service_account.worker` · `google_storage_bucket.pipeline` · worker `roles/dataflow.worker` and `roles/bigquery.jobUser` · pipeline-bucket object IAM |
+| Storage | Existing `google_storage_bucket.storage`; existing Terraform outputs `bucket_name` and `bucket_url`; no #107 Terraform resource change |
+| Dataflow | `google_project_service.dataflow` · `google_project_service.storage` · `google_service_account.worker` · `data.google_storage_bucket.storage` · worker `roles/dataflow.worker` and `roles/bigquery.jobUser` · additive `google_storage_bucket_iam_member.worker_objects` on the Storage-owned bucket; no `google_storage_bucket` resource |
 | Workflows | `google_project_service.workflows` · `google_project_service.secret_manager` · `google_service_account.workflow` · `google_workflows_workflow.mongo_analytics` · exact-secret accessor · exact worker `roles/iam.serviceAccountUser` · Dataflow launch/inspect · BigQuery job/table IAM · run-scoped staging custom roles/IAM · logging IAM |
 | Scheduler | `google_project_service.scheduler` · `google_service_account.scheduler` · exact `google_workflows_workflow_iam_member.workflow_invoker` · `google_cloud_scheduler_job.mongo_analytics` |
 
 | Stack | Exact variables |
 |---|---|
-| Dataflow | `project_id` · `region` · `location` · `dataflow_template_version` · `worker_service_account_id` · `pipeline_bucket_name` |
+| Dataflow | `project_id` · `region` · `dataflow_template_version` · `worker_service_account_id` · `storage_bucket_name` |
 | Workflows | `project_id` · `region` · `dataset_id` · `mongo_database` · `mongo_uri_secret_id` · `workflow_service_account_id` · `dataflow_template_path` · `dataflow_worker_service_account_email` · `dataflow_worker_service_account_name` · `dataflow_temp_location` · `dataflow_staging_location` · `dataflow_max_workers` · `collection_config` |
 | Scheduler | `project_id` · `region` · `workflow_name` · `workflow_execution_uri` · `scheduler_service_account_id` · `schedule` · `time_zone` |
 
 | Stack | Exact outputs |
 |---|---|
-| Dataflow | `dataflow_template_path` · `worker_service_account_email` · `worker_service_account_name` · `pipeline_bucket_name` · `temp_location` · `staging_location` |
+| Storage action/job | `bucket_name` passed from existing Terraform output; `bucket_url` remains a Terraform/summary output and is not required by Dataflow |
+| Dataflow | `dataflow_template_path` · `worker_service_account_email` · `worker_service_account_name` · `temp_location` · `staging_location`; no bucket lifecycle output |
 | Workflows | `workflow_name` · `workflow_execution_uri` · `workflow_service_account_email` · `workflow_service_account_name` |
 | Scheduler | `scheduler_job_name` · `scheduler_service_account_email` |
 
 | CD component | Environment configuration names |
 |---|---|
 | Shared | Existing `TERRAFORM_GCS_BUCKET_NAME` · existing secret `TERRAFORM_GCP_SERVICE_ACCOUNT` |
-| Dataflow | `STG_API_DATAFLOW_GCP_PROJECT_ID` · `STG_API_DATAFLOW_REGION` · `STG_API_DATAFLOW_LOCATION` · `STG_API_DATAFLOW_TEMPLATE_VERSION` · `STG_API_DATAFLOW_PIPELINE_BUCKET_NAME` |
+| Dataflow | `STG_API_DATAFLOW_GCP_PROJECT_ID` · `STG_API_DATAFLOW_REGION` · `STG_API_DATAFLOW_TEMPLATE_VERSION` · Storage `bucket_name` job output passed as non-secret action input |
 | Workflows | `STG_API_WORKFLOWS_GCP_PROJECT_ID` · `STG_API_WORKFLOWS_REGION` · cross-stack Dataflow outputs passed as non-secret variables |
 | Scheduler | `STG_API_SCHEDULER_GCP_PROJECT_ID` · `STG_API_SCHEDULER_REGION` · Workflow execution URI passed as a non-secret variable |
 
@@ -253,6 +258,8 @@ The same Workflow is the sole orchestration entrypoint: an authorized operator i
 | Full daily ID scan | Required for exact deletes; stream IDs only, bound workers, record duration/counts, and fail without watermark movement. |
 | Sensitive raw payload | Restricted identities only · no log payload · sanitized quarantine metadata · no dashboard/human raw binding. |
 | BigQuery table IAM provider behavior | Validate statically and through separately authorized human plan before apply; stop on replacement or widened access. |
+| Cross-state bucket IAM | `google_storage_bucket_iam_member` is additive and Dataflow-state-owned, while Storage alone owns bucket lifecycle. Static review and plan must show no authoritative bucket IAM policy/binding and no bucket create/replace/destroy. |
+| Prior Dataflow apply/state | Human evidence: the prior Dataflow apply enabled APIs and created the worker/project IAM, then `google_storage_bucket.pipeline` failed with HTTP 409 because the bucket is owned by Storage. This proves the bucket resource did not create a new bucket; it does not prove whether Terraform recorded any failed/partial address. The next authorized Dataflow plan/state receipt must show no bucket create/replace/destroy. if state still contains `google_storage_bucket.pipeline`, both states claim one bucket, or another bucket exists → stop; do not apply. No import, state removal/move, or cleanup is currently justified by the supplied evidence alone. |
 | Global CD blast radius | Existing contract intentionally deploys all normal components; exact dispatch remains a human gate. |
 | Raw current-state merge vs history | Raw keeps current payload/tombstone; control tombstones plus append-only daily marts retain analytical history. |
 | Mutable source during reconciliation | Capture run boundary; use consistent read concern where available; overlap and next reconciliation repair races; record limits as provider risk. |
@@ -295,7 +302,7 @@ CTO static review maps each acceptance criterion to exact production paths and v
 ### Required Human / Provider Evidence
 
 1. For each affected Terraform stack: README-owned `terraform fmt -check -recursive`, `terraform init`, and `terraform validate` output.
-2. Saved human `terraform plan` for `dataflow`, `workflows`, and `scheduler`: dated managed-template path, no custom image/artifact, no protected-table replacement, no project-wide data editor, no secret value, expected state prefix.
+2. Saved human `terraform plan` for `dataflow`, `workflows`, and `scheduler`: dated managed-template path, Storage-owned bucket data-read, additive worker object IAM only, no bucket create/replace/destroy, no custom image/artifact, no protected-table replacement, no project-wide data editor, no secret value, expected state prefix.
 3. Controlled DEV full run: exact collection counts, zero unexplained quarantine, raw merge counts, tombstones, committed watermarks, mart date/counts.
 4. Repeat the same full/replay bounds: unchanged current raw cardinality and mart result.
 5. Incremental fixtures/controlled records around equal timestamps and the 24-hour overlap: no loss or duplicate current rows.
@@ -310,41 +317,56 @@ Terraform plan/apply, global CD, Mongo/BigQuery/Dataflow execution, and data ins
 ### DAG
 
 ```text
-W107-D Dataflow Terraform ─┐
-W107-T transformation SQL ├→ W107-W Workflows → W107-S Scheduler
-                          └─────────────────────┐
-W107-D → W107-CD-D action                      │
-W107-W → W107-CD-W action                      ├→ W107-CD global CD + README
-W107-S → W107-CD-S action                      │
-                                               └→ W107-G provider evidence → W107-H fan-in
+W107-ST Storage action output ─┐
+W107-D Dataflow Terraform ─────┼→ W107-CD-D Dataflow action ─┐
+W107-T transformation SQL ─────┴→ W107-W Workflows → W107-S Scheduler
+W107-W → W107-CD-W action                                      ├→ W107-CD global CD + README
+W107-S → W107-CD-S action                                      │
+                                                               └→ W107-G provider evidence → W107-H fan-in
 ```
 
 | ID | Executor | Depends on | Deliverable or exact paths |
 |---|---|---|---|
-| W107-D | Developer | approved work start | `infra/stg-api/dataflow/{main,variables,outputs}.tf`. |
+| W107-ST | Developer | architecture correction approved | `.github/actions/cd/stg-api/deploy-storage/action.yml`; expose existing `bucket_name` Terraform output. |
+| W107-D | Developer | architecture correction approved | `infra/stg-api/dataflow/{main,variables,outputs}.tf`; remove bucket lifecycle and consume Storage-owned bucket name. |
 | W107-T | Developer | approved work start | `infra/stg-api/dataflow/sql/**`. |
 | W107-W | Developer | W107-D, W107-T | `infra/stg-api/workflows/{main,variables,outputs}.tf` · `mongo_analytics.yaml.tmpl`. |
 | W107-S | Developer | W107-W | `infra/stg-api/scheduler/{main,variables,outputs}.tf`. |
-| W107-CD-D/W/S | Developer | corresponding stack | Three path-disjoint local deploy actions. |
-| W107-CD | Developer | W107-CD-D, W107-CD-W, W107-CD-S | `.github/workflows/cd.main.yml` · `README.md`. |
+| W107-CD-D/W/S | Developer | corresponding stack; W107-CD-D also depends on W107-ST | Dataflow, Workflows, and Scheduler local deploy actions. |
+| W107-CD | Developer | W107-ST, W107-CD-D, W107-CD-W, W107-CD-S | `.github/workflows/cd.main.yml` · `README.md`. |
 | W107-G | Human/operator | W107-CD | Fresh Terraform plans and separately authorized DEV apply/CD/data receipts. |
 | W107-H | CTO | W107-G | Diff, static contract, IAM, provider, KPI, and no-mutation reconciliation; recommendation to human approver. |
 
 ### Implementation Envelopes
+
+#### W107-CORR4 — Reuse Storage-Owned Bucket
+
+| Field | Value |
+|---|---|
+| Repository and working directory | `Arzov/stg-infra` · repository root |
+| Task IDs and objective | #107 W107-CORR4 · replace Dataflow bucket lifecycle ownership with the existing Storage bucket output and reconcile global CD |
+| Allowed writes | `infra/stg-api/dataflow/main.tf` · `variables.tf` · `outputs.tf` · `.github/actions/cd/stg-api/deploy-storage/action.yml` · `.github/actions/cd/stg-api/deploy-dataflow/action.yml` · `.github/workflows/cd.main.yml` · `README.md` |
+| Forbidden writes | Storage Terraform files · Workflows/Scheduler Terraform or actions · SQL/Workflow template · server/Mongo/BigQuery resources or actions · state/`.terraform`/`.tfvars` · credentials · provider/GitHub/lifecycle |
+| Dependencies | Existing Storage Terraform `bucket_name` output · #108 frozen dataset · current #107 Dataflow worker/Workflows interfaces · human-approved one-bucket architecture |
+| Frozen contracts | Storage state solely owns bucket lifecycle · Dataflow state owns only its APIs/worker/project IAM and additive exact-bucket worker object-IAM member · Dataflow requires BigQuery+Storage · Server requires Mongo+Storage · manual-only global CD/migration mode unchanged · dated managed template unchanged |
+| Acceptance criteria | Remove `google_storage_bucket.pipeline`, Dataflow `location`/`pipeline_bucket_name`, `pipeline_bucket_name` output, `STG_API_DATAFLOW_LOCATION`, and `STG_API_DATAFLOW_PIPELINE_BUCKET_NAME` · add Dataflow `storage_bucket_name` variable/data-read · Storage action/job emits existing `bucket_name` · Dataflow action consumes it · temp/staging paths use `gs://{bucket}/dataflow/{temp|staging}` · Dataflow needs Storage+BigQuery · no bucket lifecycle or authoritative `google_storage_bucket_iam_policy`/`google_storage_bucket_iam_binding` · no stale docs/references |
+| Validation level | V1 · YAML parse for changed action/workflow files · exact reference/resource/state-ownership review · secret scan · `git diff --check`; no tests or Terraform/provider execution |
+| Expected evidence | Exact changed paths · removed/added interface table · YAML/diff results · zero stale env/resource references · clean secret scan · state-risk finding · skipped Terraform/provider receipt |
+| Exact mutation boundary | Seven listed child files only; no Terraform command, CD dispatch, cloud/data/state mutation, credentials, commit/push, PR, Issue, or lifecycle action unless separately authorized |
 
 #### W107-D — Managed Dataflow Infrastructure
 
 | Field | Value |
 |---|---|
 | Repository and working directory | `Arzov/stg-infra` · repository root |
-| Task IDs and objective | #107 W107-D · declare managed-template worker infrastructure and least-privilege boundaries |
+| Task IDs and objective | #107 W107-D · consume the Storage-owned bucket and declare only Dataflow worker infrastructure/IAM |
 | Allowed writes | `infra/stg-api/dataflow/main.tf` · `variables.tf` · `outputs.tf` |
 | Forbidden writes | Non-declarative source or build artifacts · other stacks · CD/README · #108 table resources · state/credentials/provider/GitHub |
-| Dependencies | Approved managed-template architecture |
-| Frozen contracts | Backend `stg-api/dataflow` · dated template path variable rejects `latest` · worker writes staging only · explicit cross-stack values · no custom artifact route |
-| Acceptance criteria | Dataflow/Storage APIs · worker identity · temp/staging bucket · worker job/bucket permissions only · template path and worker/bucket outputs · no Secret Manager, worker impersonation, staging-table, raw/control/mart IAM, or project-wide data editor |
+| Dependencies | Approved managed-template architecture · existing Storage `bucket_name` output · W107-ST CD output contract |
+| Frozen contracts | Backend `stg-api/dataflow` · Storage is sole bucket lifecycle owner · dated template path rejects `latest` · worker writes run-scoped staging only · no custom artifact route |
+| Acceptance criteria | Delete `google_storage_bucket.pipeline` · delete Dataflow `location`/`pipeline_bucket_name` variables and bucket output · add required `storage_bucket_name` variable · data-read exact bucket · derive `gs://{bucket}/dataflow/temp` and `/dataflow/staging` · retain Dataflow/Storage APIs, worker `roles/dataflow.worker`, worker `roles/bigquery.jobUser`, and additive exact-bucket `roles/storage.objectAdmin` member · no Secret Manager, worker impersonation, protected-table IAM, authoritative bucket IAM, bucket lifecycle, or project-wide data editor |
 | Validation level | V3 planned · static Terraform/IAM/secret/path review; later human plan/apply/provider receipts |
-| Expected evidence | Exact resources/variables/outputs · dated-path validation · IAM matrix · secret scan · human non-replacing plan |
+| Expected evidence | Removed/added resource-variable-output map · one-state ownership matrix · dated-path validation · IAM review · secret scan · static no-bucket-lifecycle finding · later human no-create/replace/destroy plan |
 | Exact mutation boundary | Three listed Terraform files only; no Terraform execution, provider, data, credentials, or GitHub mutation |
 
 #### W107-T — Declarative Transformations
@@ -392,17 +414,17 @@ W107-S → W107-CD-S action                      │
 | Expected evidence | Exact resources/variables/outputs · schedule/body/IAM review · provider receipt |
 | Exact mutation boundary | Three listed Terraform files only; no Scheduler/Workflow execution, provider, state, credentials, or GitHub mutation |
 
-#### W107-CD-D/W/S — Path-Disjoint Deploy Actions
+#### W107-ST/CD-D/W/S — Deploy Actions
 
 | Field | Value |
 |---|---|
 | Repository and working directory | `Arzov/stg-infra` · repository root |
-| Task IDs and objective | #107 W107-CD-D/W/S · add one saved-plan deploy action for each new stack |
-| Allowed writes | One package each: `.github/actions/cd/stg-api/deploy-dataflow/action.yml` · `deploy-workflows/action.yml` · `deploy-scheduler/action.yml` |
+| Task IDs and objective | #107 W107-ST/CD-D/W/S · expose Storage bucket output and retain saved-plan deploy actions for each new stack |
+| Allowed writes | Path-disjoint packages: `.github/actions/cd/stg-api/deploy-storage/action.yml` · `deploy-dataflow/action.yml` · `deploy-workflows/action.yml` · `deploy-scheduler/action.yml` |
 | Forbidden writes | Other action paths · global workflow/README · infrastructure · dispatch/provider/state/credentials/GitHub |
-| Dependencies | Corresponding W107-D, W107-W, or W107-S accepted |
-| Frozen contracts | Existing auth/setup convention · externally configured backend bucket · plan saved to `tfplan` and exact saved plan applied · sanitized outputs |
-| Acceptance criteria | Correct working directory · exact environment inputs · init→plan `-out=tfplan`→apply · no secret output · independent path ownership |
+| Dependencies | W107-ST uses existing Storage Terraform output · W107-CD-D depends on W107-D and W107-ST · other actions depend on corresponding accepted stacks |
+| Frozen contracts | Storage Terraform owns bucket lifecycle · existing auth/setup convention · externally configured backend bucket · plan saved to `tfplan` and exact saved plan applied · sanitized outputs |
+| Acceptance criteria | Storage action exposes `bucket_name` via `$GITHUB_OUTPUT` and composite output · Dataflow action requires `storage_bucket_name`, passes it as Terraform `storage_bucket_name`, removes `location`/`pipeline_bucket_name` arguments and bucket output · other action behavior unchanged · no secret output |
 | Validation level | V3 planned · static YAML/command/input review; later human global-CD receipt |
 | Expected evidence | Exact action path/diff · input map · command order · secret scan · skipped dispatch |
 | Exact mutation boundary | The one assigned action file only; no dispatch, provider, state, credentials, or GitHub mutation |
@@ -415,9 +437,9 @@ W107-S → W107-CD-S action                      │
 | Task IDs and objective | #107 W107-CD · integrate three new components into existing global CD and documentation |
 | Allowed writes | `.github/workflows/cd.main.yml` · `README.md` |
 | Forbidden writes | Actions · infrastructure/SQL/YAML · dispatch/provider/state/credentials/GitHub lifecycle |
-| Dependencies | W107-CD-D, W107-CD-W, and W107-CD-S accepted |
+| Dependencies | W107-ST, W107-CD-D, W107-CD-W, and W107-CD-S accepted |
 | Frozen contracts | Existing three inputs unchanged · manual-only · migration false runs every normal component · migration true runs only temporary PRD-pending migration · six existing jobs and server ordering preserved |
-| Acceptance criteria | Dataflow after BigQuery · Workflows after Dataflow+BigQuery · Scheduler after Workflows · exact environment variable names documented · all nine normal components listed · no new trigger or input |
+| Acceptance criteria | Storage job exposes `bucket_name` · Dataflow depends on Storage+BigQuery and receives `needs.deploy-stg-api-storage.outputs.bucket_name` · remove `STG_API_DATAFLOW_LOCATION` and `STG_API_DATAFLOW_PIPELINE_BUCKET_NAME` · Workflows remains after Dataflow+BigQuery · Scheduler remains after Workflows · Server remains after Mongo+Storage · exact environment/input/output names documented · all nine normal components listed · no new trigger or dispatch input |
 | Validation level | V3 planned · static YAML/DAG/docs/secret review; later human global-CD receipt |
 | Expected evidence | Before/after job matrix · conditions/dependencies · variable-name inventory without values · README validation paths · skipped dispatch |
 | Exact mutation boundary | Two listed files only; no dispatch, provider, state, credentials, or GitHub mutation |
@@ -439,7 +461,7 @@ W107-S → W107-CD-S action                      │
 
 ### Planning Mutation Statement
 
-Planning created only this specification. Human-authorized work start later created the central and child routes, draft PRs, and lifecycle synchronization. The mistakenly created infrastructure validation files were removed by explicit human direction before production. No production implementation, Terraform command, CD dispatch, cloud/data access, MongoDB/BigQuery/Dataflow operation, or credential access was performed.
+Planning created only this specification. Human-authorized work start later created the central and child routes, draft PRs, and lifecycle synchronization. The mistakenly created infrastructure validation files were removed by explicit human direction before production. A later human-authorized Dataflow apply enabled APIs and created the worker/project IAM, then stopped when `google_storage_bucket.pipeline` returned HTTP 409 because Storage owns the bucket. No successful Dataflow bucket creation, CD dispatch, MongoDB/BigQuery/Dataflow job, or data operation is evidenced; state contents and credential handling beyond the supplied sanitized receipt remain unverified.
 
 ### Work-Start Evidence — 2026-08-12
 
@@ -450,4 +472,4 @@ Planning created only this specification. Human-authorized work start later crea
 | Validation correction | The five unwanted infrastructure validation files from child commits `bf47830` and `5e531ba` were deleted. |
 | Static validation | `git diff --check` passed; path and secret-pattern review required for production fan-in. |
 | Future validation | `V3 unverified`; future proof is human Terraform plan/apply, global CD, and controlled provider output. |
-| External boundary | Terraform/CD/cloud/data/credential execution `NOT PERFORMED`. |
+| External boundary | Human Dataflow apply reached APIs/worker/project IAM and failed at bucket create HTTP 409; CD/data execution `NOT PERFORMED`; no further provider or state mutation is authorized by this correction. |
