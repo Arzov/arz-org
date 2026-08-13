@@ -219,10 +219,10 @@ The same Workflow is the sole orchestration entrypoint: an authorized operator i
 | Shared | Existing `TERRAFORM_GCS_BUCKET_NAME` · existing secret `TERRAFORM_GCP_SERVICE_ACCOUNT` |
 | Dataflow | `STG_API_DATAFLOW_GCP_PROJECT_ID` · `STG_API_DATAFLOW_REGION` · `STG_API_DATAFLOW_LOCATION` · `STG_API_DATAFLOW_TEMPLATE_VERSION` · `STG_API_DATAFLOW_PIPELINE_BUCKET_NAME` |
 | Workflows | `STG_API_WORKFLOWS_GCP_PROJECT_ID` · `STG_API_WORKFLOWS_REGION` · cross-stack Dataflow outputs passed as non-secret variables |
-| Scheduler | `STG_API_SCHEDULER_GCP_PROJECT_ID` · `STG_API_SCHEDULER_REGION` · `STG_API_SCHEDULER_SERVICE_ACCOUNT_ID` · `STG_API_SCHEDULER_SCHEDULE` · `STG_API_SCHEDULER_TIME_ZONE` · Workflow execution URI passed as a non-secret variable |
+| Scheduler | `STG_API_SCHEDULER_GCP_PROJECT_ID` · `STG_API_SCHEDULER_REGION` · Workflow execution URI passed as a non-secret variable |
 
 - `collection_config` is the exact 17-entry map from §2 inventory; each entry contains `collection`, `raw_table_id`, and `cursor_field` only.
-- Defaults permitted only for `worker_service_account_id="stg-api-dataflow-worker"`, `dataset_id="stg_api"`, `mongo_database="stg-api"`, `mongo_uri_secret_id="stg-api-mongo-uri"`, `workflow_service_account_id="stg-api-analytics-workflow"`, `dataflow_max_workers=4`, `schedule="0 3 * * *"`, and `time_zone="UTC"`. Global CD does not map GitHub environment variables for the worker ID or five Workflow defaults; direct Terraform callers retain override capability. Other environment/provider identities and the dated template version have no invented concrete default.
+- Defaults permitted only for `worker_service_account_id="stg-api-dataflow-worker"`, `dataset_id="stg_api"`, `mongo_database="stg-api"`, `mongo_uri_secret_id="stg-api-mongo-uri"`, `workflow_service_account_id="stg-api-analytics-workflow"`, `dataflow_max_workers=4`, `scheduler_service_account_id="stg-api-analytics-scheduler"`, `schedule="0 3 * * *"`, and `time_zone="UTC"`. Global CD does not map GitHub environment variables for the Dataflow worker ID, five Workflow defaults, or three Scheduler defaults; direct Terraform callers retain override capability. Other environment/provider identities and the dated template version have no invented concrete default.
 
 ### Legacy Reference Disposition
 
