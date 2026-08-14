@@ -372,8 +372,7 @@ Required replacement inventories:
 | Create ingestion/reconciliation staging | `project_id`, `dataset_id`, `staging_table_id` |
 | Merge raw | `project_id`, `dataset_id`, `staging_table_id`, `raw_table_id`, `cursor_field`, `run_id` |
 | Reconcile tombstones | `project_id`, `dataset_id`, `reconciliation_staging_table_id`, `raw_table_id`, `collection`, `run_id`, `run_at` |
-| Commit success | `project_id`, `dataset_id`, `run_id`, `collection`, `started_at`, `completed_at`, `extracted_count`, `ingested_count`, `tombstone_count`, `error_count`, `source_updated_at`, `source_id`, `run_succeeded`, `advance_watermark` |
-| Commit failure | Same commit inventory and order; failure values remain `error_count=1`, empty source tuple, `run_succeeded=FALSE`, `advance_watermark=FALSE` |
+| Commit success/failure | `project_id`, `dataset_id` only; all runtime scalars are named query parameters |
 | Cleanup ingestion/reconciliation | `project_id`, `dataset_id`, `staging_table_id` |
 | Watermark read | `project_id`, `dataset_id`, `collection` |
 | Replay contiguity | `project_id`, `dataset_id`, `collection`, `lower_bound`, `upper_bound` |
@@ -381,6 +380,8 @@ Required replacement inventories:
 | Failed-run observed counts | `project_id`, `dataset_id`, `ingestion_table_id`, `raw_table_id`, `run_id`, `collection` |
 
 Template argument flow is explicit: `main` passes the create/merge/reconcile/commit/cleanup/watermark/replay/count templates into `ingest_one_collection`; it passes the failed-count template into `observe_failed_run_counts`; and it passes the commit template through `record_failed_pending_runs` into `record_failed_run`. No subworkflow reads parent scope implicitly, embeds a duplicate template literal, or fetches SQL externally.
+
+Commit success and failure use the same ordered typed named-parameter inventory: `run_id STRING`, `collection STRING`, `started_at TIMESTAMP`, `completed_at TIMESTAMP`, `extracted_count INT64`, `ingested_count INT64`, `tombstone_count INT64`, `error_count INT64`, `source_updated_at TIMESTAMP`, `source_id STRING`, `run_succeeded BOOL`, and `advance_watermark BOOL`. Failure binds `error_count=1`, a nullable timestamp represented by an empty `parameterValue` object, empty source ID, and both Booleans false; assertions permit that failed tuple and the constant-row guard emits no watermark source row.
 
 Official constraints: [Workflows expressions](https://cloud.google.com/workflows/docs/reference/syntax/expressions) · [Workflows quotas and limits](https://cloud.google.com/workflows/quotas#resource_limits) · [`text.replace_all`](https://cloud.google.com/workflows/docs/reference/stdlib/text/replace_all) · [`base64.decode`](https://cloud.google.com/workflows/docs/reference/stdlib/base64/decode) · [`text.decode`](https://cloud.google.com/workflows/docs/reference/stdlib/text/decode) · [Terraform escaping for Workflows](https://cloud.google.com/workflows/docs/create-workflow-terraform#define_and_deploy_a_workflow).
 
@@ -421,6 +422,7 @@ Official constraints: [Workflows expressions](https://cloud.google.com/workflows
 | BigQuery tuple comparison | Follow-up human DEV runtime receipt: failed-run watermark persistence returned HTTP 400 for unsupported relational `STRUCT(...) > STRUCT(...)`; because this handler query remains before the sanitized raise, it still masked the original ingestion error. Replace it with `incoming.source_updated_at > target.source_updated_at OR (timestamps equal AND incoming.source_id > target.source_id)`. Apply the corresponding non-strict `>=` scalar predicate to latent `merge_raw.sql.tmpl`, which used unsupported `STRUCT(...) >= STRUCT(...)` even though the masked path had not yet proved whether it ran. Raw/watermark schema fields are REQUIRED; staging and advancement assertions prohibit null/empty incoming tuples, so scalar comparison has no nullable-tuple ambiguity. |
 | SQL invariant coverage | Static CORR13 review found that replay cardinality, managed-template timestamps, reconciliation IDs/atomicity, count conservation, and mart-required source fields were not all fail-closed before watermark commit. Add aggregate replay logic, staging/reconciliation guards, one transaction around both tombstone MERGEs, three conservation assertions, and required-field guards before unchanged mart KPI MERGEs. Dynamic identifiers require `EXECUTE IMMEDIATE SELECT COUNTIF(...) INTO invalid_row_count`; `ASSERT` remains a static debugging statement because BigQuery documents dynamic payloads as query/DDL/DML/DCL statements, not debugging statements. Provider execution remains required to prove compilation and behavior. |
 | BigQuery location and failure diagnostics | BigQuery query jobs must run and be polled in the dataset location; the Workflow previously omitted QueryRequest location and made polling depend on a response-derived location field. Thread the existing `STG_API_BIGQUERY_GCP_LOCATION` through the Workflows action/Terraform/runtime and every `run_query` call, use it in both connector locations, and never infer it from the Workflow deployment region. Connector `HttpError` maps may contain provider response bodies, so `run_query` catches request/poll failures, clears SQL/error/result payload variables, and raises constant diagnostics. Collection and mart handlers clear their primary/persistence error objects and emit only stage/result/staging plus allowlisted collection and validated run ID. |
+| Commit SQL parameterization | Rendering runtime run IDs, collections, timestamps, counts, source tuples, and Booleans into SQL creates quoting and second-order replacement risk. Keep only validated project/dataset identifiers in the renderer; bind the 12 runtime scalars as typed named BigQuery parameters in identical success/failure order. A SQL `NULL` scalar keeps the required `parameterValue` map but omits its optional string `value`; empty string remains a distinct source-ID value. This preserves assertions, transaction/MERGEs, CORR11's constant row, CORR12's strict lexicographic watermark comparison, and CORR14's location/error boundary. |
 | Full daily ID scan | Required for exact deletes; stream IDs only, bound workers, record duration/counts, and fail without watermark movement. |
 | Sensitive raw payload | Restricted identities only · no log payload · sanitized quarantine metadata · no dashboard/human raw binding. |
 | Dataset-wide technical access | Human accepts broader access inside dedicated `stg_api` to remove custom-role creation and runtime table-IAM mutation. Residual risk: either pipeline identity can edit every current/future table in that dataset; isolation depends on keeping non-pipeline data and dashboard principals out. |
@@ -496,7 +498,8 @@ W107-G handler 400 → W107-CORR11 constant-row SQL ─────────�
 W107-G STRUCT 400 → W107-CORR12 scalar tuple predicates ───────┤
 W107-CORR12 → W107-CORR13 SQL invariant hardening ──────────────┤
 W107-CORR13 → W107-CORR14 location/error/row guards ────────────┤
-W107-CORR9…CORR14 → W107-CD + README                           ├→ W107-G provider evidence
+W107-CORR14 → W107-CORR15 typed commit parameters ──────────────┤
+W107-CORR9…CORR15 → W107-CD + README                           ├→ W107-G provider evidence
                                                                └→ W107-G provider evidence → W107-H fan-in
 ```
 
@@ -515,6 +518,7 @@ W107-CORR9…CORR14 → W107-CD + README                           ├→ W107-G
 | W107-CORR12 | Developer | DEV runtime unsupported `STRUCT >` receipt | Replace strict watermark and latent non-strict raw tuple comparisons with explicit lexicographic timestamp/source-ID predicates. |
 | W107-CORR13 | CTO | W107-CORR12 static fan-in | Harden replay, source validation, reconciliation atomicity, count conservation, and mart-required fields across the exact 11-path SQL/renderer envelope. |
 | W107-CORR14 | CTO | W107-CORR13 static fan-in | Bind every BigQuery query/poll to the existing dataset location, guard optional result rows, and preserve sanitized primary plus failure-persistence diagnostics. |
+| W107-CORR15 | CTO | W107-CORR14 static fan-in | Replace commit runtime rendering with identical typed success/failure BigQuery parameter inventories and close CORR13–15 static fan-in. |
 | W107-S | Developer | W107-W | `infra/stg-api/scheduler/{main,variables,outputs}.tf`. |
 | W107-CD-D/W/S | Developer | corresponding stack; W107-CD-D also depends on W107-ST | Dataflow, Workflows, and Scheduler local deploy actions. |
 | W107-CD | Developer | W107-ST, W107-CD-D, W107-CD-W, W107-CD-S | `.github/workflows/cd.main.yml` · `README.md`. |
@@ -522,6 +526,21 @@ W107-CORR9…CORR14 → W107-CD + README                           ├→ W107-G
 | W107-H | CTO | W107-G | Diff, static contract, IAM, provider, KPI, and no-mutation reconciliation; recommendation to human approver. |
 
 ### Implementation Envelopes
+
+#### W107-CORR15 — Parameterize Ingestion Commits
+
+| Field | Value |
+|---|---|
+| Repository and working directory | `Arzov/stg-infra` · repository root |
+| Task IDs and objective | #107 W107-CORR15-PARAM · remove runtime scalar interpolation from success/failure commit SQL while preserving exact commit and watermark behavior |
+| Allowed writes | `infra/stg-api/dataflow/sql/commit_ingestion_run.sql.tmpl` · `infra/stg-api/workflows/mongo_analytics.yaml.tmpl` only |
+| Forbidden writes | Other SQL · Terraform/actions/CD/README · credentials/state/provider/GitHub/lifecycle |
+| Dependencies | W107-CORR14 child `53b1c33dcf9c69fc9be37d306413b941663b7a4f` · existing `run_query` named-parameter interface/location/error guards · BigQuery QueryParameter scalar encoding |
+| Frozen contracts | Four assertions · one transaction · two MERGEs · CORR11 constant row · CORR12 strict timestamp/source-ID predicate · success/failure run semantics · five-field count result · CORR14 13-call location/error/row flow |
+| Acceptance criteria | Commit renderer retains only `project_id`/`dataset_id` · exactly 12 runtime names use identical ordered success/failure types · success values preserve counts/source tuple/advancement · failure uses error one, nullable TIMESTAMP with empty parameter map, empty source ID, and false Booleans · failed assertions pass and watermark source emits zero rows · both commit executions pass their parameter lists · no runtime `${...}` or second-order interpolation · frozen SQL structure and CORR14 scans pass · expression/source limits remain bounded |
+| Validation level | V1 static · exact two-path diff · renderer/parameter inventory · nullable/empty/truth-table audit · SQL structure and previous-revision semantic comparison · raw YAML parsing · CORR14 preservation · expression/source measurements · `git diff --check`; BigQuery/Workflow provider behavior remains V3 pending |
+| Expected evidence | Exact child SHA/paths · two renderer identifiers · 12 typed parameters twice · nullable encoding · commit-call bindings · assertion/watermark truth table · transaction/MERGE/CORR11/12/14 preservation · source/expression headroom |
+| Exact mutation boundary | Two named child paths only; no Terraform/provider/CD/rerun/data/secret/state, Issue/lifecycle, merge, or deployment mutation |
 
 #### W107-CORR14 — Bind and Sanitize Workflow Queries
 
@@ -917,3 +936,17 @@ Planning created only this specification. Human-authorized work start later crea
 | Static limits | Longest raw line containing a Workflow expression is `274/400` characters, a conservative upper bound on expression length. With a maximum validated 32-character regional location, rendered source is bounded at `67,884/131,072` bytes with `63,188` bytes headroom. Dynamic SQL/memory bounds remain unchanged from CORR13. |
 | Static commands | Exact status/diff/path/log/branch/email/head/remote-head preflight · `git diff --check` · Ruby safe-load for Workflow/action/CD YAML · 13-call location inventory · request/poll/response-location scans · four row guards · four combined diagnostic outcomes · eight caught/cleared errors · SQL/query-payload clearing scans · `wc`/`git grep`/bounded rendered-size arithmetic. All reported static checks passed. |
 | Validation boundary | Terraform, BigQuery, Workflows provider compilation/execution, CD, data inspection, and lifecycle actions were `NOT PERFORMED`; `V2 unverified`; `V3 unverified`. |
+
+### W107-CORR15 Final Static Fan-In — 2026-08-14
+
+| Artifact | Receipt |
+|---|---|
+| Child correction | `Arzov/stg-infra@65110951b4731dabf040bbc36d73a345f67ea3b0`; exact two-path W107-CORR15-PARAM envelope; pushed branch `feat/stg-107-mongo-bigquery-dataflow`. |
+| Renderer and parameters | Commit SQL has exactly two unique renderer placeholders, `project_id` and `dataset_id`, and exactly 12 unique `@name` parameters. Success and failure Workflow lists have identical ordered names/types: two strings, two timestamps, four integers, nullable timestamp, source-ID string, and two Booleans. Both the deferred success commit and immediate failed commit pass their parameter inventory to `run_query`; runtime scalars no longer enter renderer replacements. |
+| Nullable failure behavior | Failure binds `source_updated_at TIMESTAMP` through an empty `parameterValue` map, `source_id=""`, `error_count="1"`, `run_succeeded="false"`, and `advance_watermark="false"`. The successful empty-source path uses the same empty-map encoding and forces advancement false. The four assertions pass for the valid failed state, the failed run MERGE persists, and CORR11's constant-row `WHERE @run_succeeded AND @advance_watermark` emits no watermark row. Failure with advancement true remains rejected. |
+| SQL preservation | Four assertions, one transaction, two MERGEs, CORR11 `FROM (SELECT 1) AS watermark_guard`, and CORR12's strict timestamp-then-source-ID watermark comparison remain. Structural SQL changes are limited to replacing runtime literals/casts with typed `@parameters`; table identifiers remain renderer-owned. No second-order runtime interpolation path remains. |
+| CORR14 preservation | All 13 `run_query` calls remain; QueryRequest and polling use configured `bigquery_location`; response-derived location references remain zero; four optional-row guards and eight caught/cleared error objects remain. Raw Workflow YAML parsing passed, and no CORR14 location/error/diagnostic contract was weakened. |
+| Static limits | Longest raw line containing a Workflow expression remains `274/400`. Maximum bounded rendered source is `70,628/131,072` bytes with `60,444` bytes headroom. Dynamic SQL conservative runtime accounting decreases to `40,492/524,288` bytes; the largest dynamic SQL template is now `3,388/262,144` bytes. |
+| Corrected fan-in defect | The initial nullable timestamp used undocumented `parameterValue.value: null`. CTO review corrected success-null and failure-null paths to the schema-consistent required empty `parameterValue` object; scalar BOOL/INT64/TIMESTAMP non-null values remain REST strings. |
+| Static commands | Exact status/diff/path/log/branch/email/head/remote-head preflight · `git diff --check` · raw YAML safe-load · renderer and `@parameter` inventories · commit-call scans · assertion/transaction/MERGE/CORR11/CORR12 scans · CORR14 location/row/error scans · source/base64/expression byte measurements and bounded arithmetic. All reported static checks passed. |
+| Final static boundary | CORR13, CORR14, and CORR15 static fan-in is complete. Terraform, BigQuery, Workflows provider compilation/execution, CD, data inspection, and lifecycle actions were `NOT PERFORMED`; `V2 unverified`; `V3 unverified`. |
