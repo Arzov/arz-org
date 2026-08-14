@@ -211,7 +211,7 @@ The same Workflow is the sole orchestration entrypoint: an authorized operator i
 |---|---|
 | Dataflow | `project_id` · `region` · `dataflow_template_version` · `worker_service_account_id` · `storage_bucket_name` |
 | Workflows | `project_id` · `region` · `bigquery_location` · `dataset_id` · `mongo_database` · `mongo_uri_secret_id` · `workflow_service_account_id` · `secret_publisher_service_account_email` · `dataflow_template_path` · `dataflow_worker_service_account_email` · `dataflow_worker_service_account_name` · `dataflow_temp_location` · `dataflow_staging_location` · `dataflow_max_workers` · `collection_config` |
-| Scheduler | `project_id` · `region` · `workflow_name` · `workflow_execution_uri` · `scheduler_service_account_id` · `schedule` · `time_zone` |
+| Scheduler | `project_id` · `scheduler_region` · `workflow_name` · `workflow_execution_uri` · `scheduler_service_account_id` · `schedule` · `time_zone` |
 
 | Stack | Exact outputs |
 |---|---|
@@ -424,6 +424,7 @@ Official constraints: [Workflows expressions](https://cloud.google.com/workflows
 | BigQuery location and failure diagnostics | BigQuery query jobs must run and be polled in the dataset location; the Workflow previously omitted QueryRequest location and made polling depend on a response-derived location field. Thread the existing `STG_API_BIGQUERY_GCP_LOCATION` through the Workflows action/Terraform/runtime and every `run_query` call, use it in both connector locations, and never infer it from the Workflow deployment region. Connector `HttpError` maps may contain provider response bodies, so `run_query` catches request/poll failures, clears SQL/error/result payload variables, and raises constant diagnostics. Collection and mart handlers clear their primary/persistence error objects and emit only stage/result/staging plus allowlisted collection and validated run ID. |
 | Commit SQL parameterization | Rendering runtime run IDs, collections, timestamps, counts, source tuples, and Booleans into SQL creates quoting and second-order replacement risk. Keep only validated project/dataset identifiers in the renderer; bind the 12 runtime scalars as typed named BigQuery parameters in identical success/failure order. A SQL `NULL` scalar keeps the required `parameterValue` map but omits its optional string `value`; empty string remains a distinct source-ID value. This preserves assertions, transaction/MERGEs, CORR11's constant row, CORR12's strict lexicographic watermark comparison, and CORR14's location/error boundary. |
 | Workflow deletion protection | Human explicitly authorized `deletion_protection=false` on `google_workflows_workflow.mongo_analytics`, replacing the provider's protective default. A future authorized apply that changes the immutable Workflow region may therefore destroy and recreate the Workflow instead of being blocked. This risk is limited to the Workflow resource and in-flight availability/executions; the separately owned BigQuery dataset/tables and their data are not replacement targets. Every provider plan/apply and CD dispatch remains separately gated. |
+| Scheduler and Workflow locations | Human provider evidence reports that the old Scheduler job was destroyed and replacement creation in `southamerica-west1` was rejected because that location is unsupported by Cloud Scheduler. Scheduler placement is therefore the independent required `scheduler_region`, validated against the exact 30 locations in the official [Cloud Scheduler locations](https://cloud.google.com/scheduler/docs/locations) list updated 2026-07-29. Workflow resource name and execution URI retain their own region; project/full-name/exact-URI guards permit an approved `southamerica-east1` Scheduler to invoke the `southamerica-west1` Workflow. The user must update `STG_API_SCHEDULER_REGION` before a separately authorized provider/CD rerun. |
 | Full daily ID scan | Required for exact deletes; stream IDs only, bound workers, record duration/counts, and fail without watermark movement. |
 | Sensitive raw payload | Restricted identities only · no log payload · sanitized quarantine metadata · no dashboard/human raw binding. |
 | Dataset-wide technical access | Human accepts broader access inside dedicated `stg_api` to remove custom-role creation and runtime table-IAM mutation. Residual risk: either pipeline identity can edit every current/future table in that dataset; isolation depends on keeping non-pipeline data and dashboard principals out. |
@@ -500,7 +501,8 @@ W107-G STRUCT 400 → W107-CORR12 scalar tuple predicates ───────�
 W107-CORR12 → W107-CORR13 SQL invariant hardening ──────────────┤
 W107-CORR13 → W107-CORR14 location/error/row guards ────────────┤
 W107-CORR14 → W107-CORR15 typed commit parameters ──────────────┤
-W107-CORR9…CORR15 → W107-CD + README                           ├→ W107-G provider evidence
+W107-CORR15 → W107-CORR16 independent Scheduler region ─────────┤
+W107-CORR9…CORR16 → W107-CD + README                           ├→ W107-G provider evidence
                                                                └→ W107-G provider evidence → W107-H fan-in
 ```
 
@@ -520,6 +522,7 @@ W107-CORR9…CORR15 → W107-CD + README                           ├→ W107-G
 | W107-CORR13 | CTO | W107-CORR12 static fan-in | Harden replay, source validation, reconciliation atomicity, count conservation, and mart-required fields across the exact 11-path SQL/renderer envelope. |
 | W107-CORR14 | CTO | W107-CORR13 static fan-in | Bind every BigQuery query/poll to the existing dataset location, guard optional result rows, and preserve sanitized primary plus failure-persistence diagnostics. |
 | W107-CORR15 | CTO | W107-CORR14 static fan-in | Replace commit runtime rendering with identical typed success/failure BigQuery parameter inventories and close CORR13–15 static fan-in. |
+| W107-CORR16 | CTO + Developer | Human Scheduler replacement rejection | Freeze five mocked-provider region/identity/URI tests, introduce independent `scheduler_region`, and validate the exact official 30-location list. |
 | W107-S | Developer | W107-W | `infra/stg-api/scheduler/{main,variables,outputs}.tf`. |
 | W107-CD-D/W/S | Developer | corresponding stack; W107-CD-D also depends on W107-ST | Dataflow, Workflows, and Scheduler local deploy actions. |
 | W107-CD | Developer | W107-ST, W107-CD-D, W107-CD-W, W107-CD-S | `.github/workflows/cd.main.yml` · `README.md`. |
@@ -527,6 +530,21 @@ W107-CORR9…CORR15 → W107-CD + README                           ├→ W107-G
 | W107-H | CTO | W107-G | Diff, static contract, IAM, provider, KPI, and no-mutation reconciliation; recommendation to human approver. |
 
 ### Implementation Envelopes
+
+#### W107-CORR16 — Decouple Scheduler and Workflow Regions
+
+| Field | Value |
+|---|---|
+| Repository and working directory | `Arzov/stg-infra` · repository root |
+| Task IDs and objective | #107 W107-CORR16-T1/I · test first, then decouple Scheduler placement from the target Workflow region while preserving exact identity/URI controls |
+| Allowed writes | `infra/stg-api/scheduler/tests/region_contract.tftest.hcl` · `infra/stg-api/scheduler/main.tf` · `variables.tf` · `.github/actions/cd/stg-api/deploy-scheduler/action.yml` · `README.md` |
+| Forbidden writes | Scheduler outputs · global CD · other stacks/actions/tests · central spec from developer package · credentials/state/provider/GitHub/lifecycle |
+| Dependencies | Human receipt: old Scheduler destroyed and `southamerica-west1` replacement rejected · official Cloud Scheduler locations list updated 2026-07-29 · W107-CORR10 IAM and current Workflows output contracts |
+| Frozen contracts | Input exactly `scheduler_region` · exact official 30-location membership · existing `STG_API_SCHEDULER_REGION` mapping · Workflow may use another region · same project/full regional name/exact execution URI · `0 3 * * *`, UTC, incremental body, project invoker IAM, identity, outputs, and global CD unchanged |
+| Acceptance criteria | Mock Google provider · accept Scheduler `southamerica-east1` targeting Workflow `southamerica-west1` · accept `us-central1` · reject `southamerica-west1` at `var.scheduler_region` · reject wrong Workflow project and mismatched URI · provider and job use `scheduler_region` · action maps existing environment variable · README cites official source/date/list · exactly 30 official members with no extras/omissions · frozen test unchanged during production implementation |
+| Validation level | V1 static fan-in now; V3 pending human Terraform format/init/validate/test and provider rerun · exact five paths · HCL/test syntax review · action YAML parse · source membership/reference/preservation scans · `git diff --check` |
+| Expected evidence | Child SHA/test hash · five behavior map · exact 30 grouped membership · location/project/name/URI findings · action/docs mapping · schedule/body/IAM/outputs/global-CD preservation · supplied provider receipt · pending variable/provider steps |
+| Exact mutation boundary | Five named child paths and authorized commits/pushes only; no Terraform/provider/CD/data/state, Issue/lifecycle, merge, or deployment mutation |
 
 #### W107-CORR15 — Parameterize Ingestion Commits
 
@@ -960,3 +978,18 @@ Planning created only this specification. Human-authorized work start later crea
 | Intended behavior | The provider's default protection is intentionally disabled. A future separately authorized apply that changes the Workflow region may destroy and recreate `stg-api-mongo-analytics`; temporary Workflow unavailability and interruption of in-flight executions are accepted plan risks for that operation. |
 | Data boundary | Workflow replacement does not target the separately state-owned BigQuery dataset, raw/control/mart tables, or their data. No SQL, Workflow source, IAM, secret, Dataflow, Scheduler, or CD behavior changed in this configuration commit. |
 | Static evidence | Exact one-path semantic diff · one explicit declaration · `git diff --check` · branch/head/remote-head/corporate-email preflight. Terraform format/init/validate/plan/apply, Workflow mutation, BigQuery inspection, CD, and lifecycle actions were `NOT PERFORMED`; `V2 unverified`; `V3 unverified`. |
+
+### W107-CORR16 Final Static Fan-In — 2026-08-14
+
+| Artifact | Receipt |
+|---|---|
+| Provider receipt and cause | Human-supplied receipt: the old Scheduler job was destroyed, then Cloud Scheduler rejected replacement in `southamerica-west1`. This proves the Scheduler placement cannot reuse that Workflow region; it does not evidence a successful replacement job. |
+| Official location contract | The official [Cloud Scheduler locations](https://cloud.google.com/scheduler/docs/locations) page, last updated 2026-07-29 UTC, lists exactly 30 regions: Americas 10, Europe 8, Asia Pacific 9, and Middle East 3. Production and README contain that exact membership. `southamerica-east1` and `us-central1` are present; `southamerica-west1` is absent. |
+| CTO test contract | `infra/stg-api/scheduler/tests/region_contract.tftest.hcl`, SHA-256 `2d5fcdf2ec932a32aa50c48e11f8b23a290739914763c02a4638693c43ee6440`, uses a mocked Google provider and five plan runs: cross-region acceptance, `us-central1` acceptance, unsupported Scheduler-region rejection, wrong-project rejection, and mismatched-URI rejection. CTO corrected two pre-implementation defects: input `region`→`scheduler_region`, then allowlist count 31→30. |
+| Child implementation | `Arzov/stg-infra@dca0bc25a9f3c25e0c1d4bcbccfb8907c7c66cd2`; exact five-path test/implementation envelope; pushed branch `feat/stg-107-mongo-bigquery-dataflow`. Provider and Scheduler job use required `scheduler_region`; the existing action maps `STG_API_SCHEDULER_REGION`; README records independent locations and the official source/date. |
+| Target guards | Workflow variable regex retains a full regional resource name. Resource preconditions require the same project and the exact execution endpoint derived from the full Workflow name, without requiring Scheduler/Workflow region equality. The Scheduler target uses that exact URI. |
+| Preservation | Schedule `0 3 * * *`, `UTC`, incremental request body, Scheduler identity, project `roles/workflows.invoker`, outputs, and global CD source are unchanged. No Mongo, BigQuery, Dataflow, secret, or additional IAM behavior changed. |
+| Corrected membership defect | Developer's first 30-count implementation included four unsupported locations (`asia-south2`, `australia-southeast2`, `europe-north1`, `northamerica-northeast2`) and omitted four official locations (`me-central1`, `me-central2`, `me-west1`, `us-south1`). CTO fan-in replaced those memberships in Terraform and README before commit. |
+| Static evidence | Exact path/status/diff/log/branch/email/head/remote-head preflight · `git diff --check` · frozen untracked-file whitespace check before commit · action YAML safe-load · exact 30-member and stale-reference scans · test syntax/behavior review · unchanged outputs/global-CD diff · test hash. All reported static checks passed. |
+| Pending human actions | Update the selected GitHub environment variable `STG_API_SCHEDULER_REGION` from unsupported `southamerica-west1` to an approved Scheduler location, expected `southamerica-east1`, then separately authorize and run Terraform/CD/provider validation. No value was changed and no rerun occurred during fan-in. |
+| Validation boundary | Terraform format/init/validate/test/plan/apply, provider mutation, CD, data inspection, and lifecycle actions were `NOT PERFORMED`; `V2 unverified`; `V3 unverified`. |
