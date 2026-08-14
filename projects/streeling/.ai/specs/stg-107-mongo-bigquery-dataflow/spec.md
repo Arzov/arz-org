@@ -380,6 +380,20 @@ W107-BQ, W107-S, W107-W, W107-WC, and W107-CD passed CTO V1 fan-in. W107-G remai
 | Provider compile | Provider compile for the rendered Workflow remains a W107-G human/provider evidence gate; this is a static YAML correctness fix, not a provider run. |
 | No other side effects | No Terraform, provider, CD, data, lifecycle, or other source file changed. No `.tftest.hcl` was created or referenced. |
 
+### W107-W/W107-WC Provider Compile Failure 2 — Receipt
+
+| Field | Value |
+|---|---|
+| Human receipt | Workflow provider compile failure: parse error at `read_final_source_count` / `normalize_metric_context`. |
+| Root cause | In `infra/stg-api/workflows/mongo_analytics.yaml.tmpl` line 730, the Workflows expression used `default(map.get(metric.name, "context"), {})`. Workflows expressions do not accept a literal-object `{}` default; the language expects a constructor call or a string/array literal here, so the parser aborted with the `normalize_metric_context` error. |
+| Local fix | Replace the literal-object default with `json.decode("{}")`, which returns an empty map at evaluation time: `metric_context: $${default(map.get(metric.name, "context"), json.decode("{}"))}`. |
+| Sole path | `infra/stg-api/workflows/mongo_analytics.yaml.tmpl` (line 730). No other file changed. |
+| Other literal-object defaults | Workflow expression scan for unquoted `{}` literals (across all 252 `${\u2026}` expressions in the template) returned zero remaining offenders. Every other `default(...)` default in the template is a string literal (`""`), boolean (`false`), or array literal (`[]`); all are valid Workflows defaults. |
+| YAML parse | Expression-neutralized YAML parse (Ruby `YAML.safe_load`) returns `OK` with the same top-level keys. |
+| Semantics | At evaluation time, `default(map.get(metric.name, "context"), json.decode("{}"))` returns `{}` when the key is missing, same as the prior literal `{}` default; the downstream `default(map.get(metric_context, metric_context_key), "")` guard on line 733 then uses the empty map as a no-op context, identical to the previous behavior. The only semantic shift is the construction path of the empty map via `json.decode`, which is the supported Workflows spelling. |
+| Provider compile | Provider compile for the rendered Workflow remains a W107-G human/provider evidence gate; this is a static YAML/Workflows expression fix, not a provider run. |
+| No other side effects | No Terraform, provider, CD, data, lifecycle, or other source file changed. No `.tftest.hcl` was created or referenced. |
+
 ### W107-BQ — Current-State BigQuery Schema
 
 | Field | Value |
