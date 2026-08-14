@@ -3,14 +3,14 @@
 Slug: `stg-107-mongo-bigquery-dataflow`
 Central work: `Arzov/arz-org#107`
 
-> **Supersession (2026-08-14).** The initial human-approved contract (sequential claim/fail/validate/apply/reinsert Smart Merge with provider-metric completeness gate) is superseded by the **parallel minimal-snapshot** design recorded in this section. The current production code in `Arzov/stg-infra` matches the new design. The earlier §2 narrative, the W107-W/W107-WC envelopes, the `control_ingestion_runs` schema, and the `claim_snapshot` / `fail_snapshot` / `validate_staging` / `complete_snapshot` SQL files remain in the working tree as **residual gaps** deliberately **not touched** by this envelope; their removal or schema expansion is a separately authorized follow-up.
+> **Supersession (2026-08-14).** The initial human-approved contract (sequential claim/fail/validate/apply/reinsert Smart Merge with provider-metric completeness gate) is superseded by the **parallel minimal-snapshot** design recorded in this section. The current production code in `Arzov/stg-infra` matches the new design and the W107-CLEANUP commit closed the four residual gaps (deleted the four obsolete SQL files, removed `control_ingestion_runs` from the `bigquery` schema, and added the `counts JSON NULLABLE` column to `control_snapshot_runs`). The W107-W/W107-WC narrative is preserved as the prior human-approved record and is not authoritative for any current implementation.
 
 | Section | Owner | Status |
 |---|---|---|
 | §1 Intent | CEO | approved |
-| §2 Delivery Plan | CTO | human-approved (initial) → human-approved supersession (parallel minimal snapshot) |
-| §3 Evidence | CTO | human-approved (initial) → V1 static fan-in accepted with residual gaps |
-| §4 Work Packages | CTO | V1 fan-in accepted with residual gaps · W107-G provider evidence pending |
+| §2 Delivery Plan | CTO | human-approved (initial) → human-approved supersession (parallel minimal snapshot) → W107-CLEANUP closed |
+| §3 Evidence | CTO | human-approved (initial) → V1 static fan-in accepted with residual gaps → W107-CLEANUP V1 static fan-in accepted |
+| §4 Work Packages | CTO | W107-CLEANUP V1 fan-in accepted · W107-G provider evidence pending |
 
 ## 1. Intent — WHAT/WHY
 
@@ -491,7 +491,7 @@ The prior human-approved §2 contract (sequential claim/fail/validate/apply/rein
 | Claim / owner | `claim_snapshot` / `fail_snapshot` / `persist_owned_snapshot_failure` via `control_snapshot_runs` `MERGE` keyed by `snapshot_date` | **Removed**; one minimal `write_snapshot_run` after the 17 barrier |
 | `read_final_source_count` / `validate_staging` | Provider metric + 4-column staging validation | **Removed**; staging completeness derived from the staging table itself |
 | `control_ingestion_runs` | Per-collection row with run/snapshot/collection/status + 10 counts | **Removed**; no per-collection control write |
-| `control_snapshot_runs` | `(snapshot_date, run_id, status, started_at, completed_at)` keyed by `snapshot_date` | `(snapshot_date, run_id, status, started_at, completed_at, counts)` — the **`counts` column is deferred** in the `bigquery` schema (see residual gaps) |
+| `control_snapshot_runs` | `(snapshot_date, run_id, status, started_at, completed_at)` keyed by `snapshot_date` | `(snapshot_date, run_id, status, started_at, completed_at, counts JSON NULLABLE)` — the `counts` column is provisioned by the `bigquery` stack and written by the Workflows `write_snapshot_run` MERGE |
 | Mart barrier | Six marts refreshed in parallel after the 17 barrier | Six marts concatenated in **one `BEGIN TRANSACTION` / `COMMIT TRANSACTION` barrier** after all 17 parallel results succeed |
 | `collection_config` | Exactly 17 entries, `raw_table_id` only | **Unchanged** |
 | Terraform I/O (`variables.tf`, `outputs.tf`, `main.tf` IAM/secret/template/bucket/location) | Per interface table above | **Unchanged** (secret/IAM/template/bucket/location interfaces preserved) |
@@ -506,17 +506,38 @@ The prior human-approved §2 contract (sequential claim/fail/validate/apply/rein
 - One atomic BigQuery smart MERGE per collection, with **`WHEN NOT MATCHED BY SOURCE AND previous_raw_count = 0 THEN DELETE`**; the `deleted_id_count` derivation uses the same predicate and the final count assertion is `previous_raw_count + inserted_count - deleted_id_count = final_raw_count`.
 - Internal staging consistency: `staged_row_count = distinct_id_count`; `COUNTIF(source_id IS NULL OR source_id = '' OR ingested_at IS NULL) = 0`.
 - Six marts visit `raw_*` in one `BEGIN TRANSACTION … COMMIT TRANSACTION` barrier script via `run_query`.
-- One minimal `write_snapshot_run` `MERGE` keyed by `snapshot_date` after the marts barrier; only the five columns defined in the `bigquery` Terraform schema are written (`counts` column is deferred — see residual gaps).
-- Secrets, IAM, dated template, Storage-owned bucket, Scheduler region, and `control_schemas` table-control logic are **out of scope** for this envelope; no `bigquery` Terraform change, no Scheduler Terraform change, no CD change.
+- One minimal `write_snapshot_run` `MERGE` keyed by `snapshot_date` after the marts barrier. The MERGE writes the existing five columns plus a structured `counts JSON` payload (`{parallel_limit, collection_count, marts_refreshed, started_at, completed_at}`) into the `counts` column added by the `bigquery` stack. The `counts` parameter is bound as a `JSON` named parameter.
+- Secrets, IAM, dated template, Storage-owned bucket, and Scheduler region are **out of scope** for this envelope; no Scheduler Terraform change, no CD change.
 
-#### Residual gaps (deliberately not touched by this envelope)
+#### Residual gaps
 
-| Gap | Where | Why deferred | Follow-up envelope |
-|---|---|---|---|
-| Stale SQL files `claim_snapshot.sql.tmpl`, `fail_snapshot.sql.tmpl`, `validate_staging.sql.tmpl`, `complete_snapshot.sql.tmpl` remain on disk | `infra/stg-api/dataflow/sql/` | Their deletion is a destructive SQL-file removal; the new envelope lists only `create_staging`, `apply_snapshot`, `cleanup_staging`, and the six marts as allowed writes. `complete_snapshot.sql.tmpl` still references `control_ingestion_runs`, so deletion must be coordinated with the `bigquery` Terraform change below. | Separate deletion envelope with human approval |
-| `control_ingestion_runs` Terraform-managed table remains | `infra/stg-api/bigquery/main.tf` `local.control_schemas` and `google_bigquery_table.control` | Removing the schema is destructive on a populated table; the new envelope outlaws `bigquery` Terraform changes. | Separate `bigquery` Terraform envelope with explicit destructive confirmation |
-| `control_snapshot_runs` schema lacks `counts` column | `infra/stg-api/bigquery/main.tf` `local.control_schemas` and the rendered Workflow `write_snapshot_run` MERGE | Adding the column is a `bigquery` Terraform change (out of scope) and would change the `MERGE` shape. The Workflows `write_snapshot_run` MERGE writes only the five columns defined in the Terraform schema; the `counts` payload is not material to the Barrier contract. | Same `bigquery` envelope as the row above |
-| W107-W/W107-WC envelopes and the old §2 narrative still describe the prior design | `projects/streeling/.ai/specs/stg-107-mongo-bigquery-dataflow/spec.md` | The supersession is recorded in this section; rewriting every reference (W107-W/W107-WC tables, `control_ingestion_runs` schema, `refresh_marts` ordering, `Fail-Closed Completeness Evidence`) is a material spec rewrite that needs a separate human approval, not a follow-up mixing residual-gap deletion with the redesign. | Same Central Spec envelope as the row above |
+The four residual gaps recorded in the prior revision have been **closed** by the W107-CLEANUP commit (child `3aeb614`). The current production code in `Arzov/stg-infra` matches the new design exactly; no follow-up envelope is pending for these items.
+
+| Gap | Status after W107-CLEANUP |
+|---|---|
+| Stale SQL files `claim_snapshot.sql.tmpl`, `fail_snapshot.sql.tmpl`, `validate_staging.sql.tmpl`, `complete_snapshot.sql.tmpl` remain on disk | **Removed.** The four files are deleted from the repository tree. |
+| `control_ingestion_runs` Terraform-managed table remains | **Removed.** `local.control_schemas` now contains only `control_snapshot_runs`; `google_bigquery_table.control` therefore provisions only `control_snapshot_runs`. |
+| `control_snapshot_runs` schema lacks `counts` column | **Resolved.** The schema now declares `counts JSON NULLABLE`; the Workflows `write_snapshot_run` MERGE writes the column through a `JSON` named parameter. |
+| W107-W/W107-WC envelopes and the old §2 narrative still describe the prior design | **Recorded as historical contract.** The supersession section remains the canonical contract; the older W107-W/W107-WC narrative is preserved only as the prior human-approved record and is not authoritative for any current implementation. |
+
+#### Removed symbols (deleted in W107-CLEANUP)
+
+The following symbols are removed from the production tree by the W107-CLEANUP commit. The central spec, the central gitlink, the `bigquery` Terraform, and the Workflows template no longer reference any of them.
+
+| Symbol | Removed from |
+|---|---|
+| `claim_snapshot.sql.tmpl` | `infra/stg-api/dataflow/sql/claim_snapshot.sql.tmpl` (deleted) |
+| `fail_snapshot.sql.tmpl` | `infra/stg-api/dataflow/sql/fail_snapshot.sql.tmpl` (deleted) |
+| `validate_staging.sql.tmpl` | `infra/stg-api/dataflow/sql/validate_staging.sql.tmpl` (deleted) |
+| `complete_snapshot.sql.tmpl` | `infra/stg-api/dataflow/sql/complete_snapshot.sql.tmpl` (deleted) |
+| `control_ingestion_runs` | `infra/stg-api/bigquery/main.tf` `local.control_schemas` (removed); `google_bigquery_table.control["control_ingestion_runs"]` is no longer provisioned |
+| `read_final_source_count` | Never present in the current orchestration; listed for completeness |
+| `persist_owned_snapshot_failure` | Never present in the current orchestration; listed for completeness |
+| `fail_claim` | Never present in the current orchestration; listed for completeness |
+| `decode_secret_payload`, `fail_secret_decode`, `clear_secret_payload`, `secure_decode` | Never present in the current orchestration; listed for completeness |
+| Provider metric path (`getMetrics`, `metric_name`, `metric_origin`, `metric_context`, `metric_time`, `metric_result`, `metric_payload`, `metric_context_key`, `metric_context_value`, `JobMetrics`, `ElementCount`) | Never present in the current orchestration; the completeness gate is `JOB_STATE_DONE` plus internal staging consistency only |
+
+The labels `fail_collection`, `fail_snapshot_apply`, `fail_snapshot_write`, `propagate_safe_stage`, and `ingest_collection` remain in the Workflows template as internal step names; they are not orphan references to the deleted symbols.
 
 #### Evidence
 
