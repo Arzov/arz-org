@@ -121,7 +121,7 @@ Manual authorized execution(mode = full|replay)
 | Connectivity | Follow the legacy direct Atlas→Dataflow connector pattern, adapted to current Atlas/GCP networking and least privilege; no proxy, API application change, or Mongo write path. |
 | Secret | Workflows Terraform creates Secret Manager metadata/IAM only. The existing Workflows action composes and publishes the URI after apply; Workflow resolves `versions/latest` at runtime and passes it as the required managed-template `mongoDbUri` launch parameter. Source, Terraform state/plan, outputs, summaries, artifacts, command arguments, and logs never carry the URI. |
 | Envelope | Post-template SQL maps `id` to `source_id`, extracts the configured source cursor timestamp from `source_data`, uses template `timestamp` as `ingested_at`, adds `run_id` and `is_tombstone=false`, and parses lossless whole-document JSON into `payload`. |
-| Merge | Stage by `run_id`; deduplicate each `source_id` to maximum `(source_updated_at, source_id)`; `MERGE` target by `source_id`; update only when incoming tuple is not older. |
+| Merge | Stage by `run_id`; deduplicate each `source_id` to maximum `(source_updated_at, source_id)`; `MERGE` target by `source_id`; update only when incoming timestamp is newer or timestamps are equal and incoming `source_id >= target.source_id`. Use explicit scalar predicates because BigQuery does not support relational `STRUCT` tuple comparison. |
 | Watermark | One row per collection; maximum successfully merged `(updatedAt, _id)`; advance only after merge, reconciliation, counts, and run record complete. |
 | Restriction | Raw payload includes sensitive source fields; only pipeline identities receive raw/control access. Marts never expose payload or direct identifiers. |
 
@@ -418,6 +418,7 @@ Official constraints: [Workflows expressions](https://cloud.google.com/workflows
 | Workflow expression parser | Workflows expressions are limited to 400 characters; ordinary YAML parsing does not compile the provider expression language. Base64-transport declarative SQL, render through one-replacement-per-step `render_sql`, statically reject nested replacement chains/oversized expressions, and require a provider compile receipt before any execution evidence. |
 | Scheduler IAM scope | Provider receipt reports unsupported resource `google_workflows_workflow_iam_member`. Use additive `google_project_iam_member` with the same project, `roles/workflows.invoker`, and dedicated Scheduler service-account member. Accepted DEV residual: authorization covers all Workflows in the DEV project, not only `stg-api-mongo-analytics`; exact workflow-name/execution-URI preconditions constrain Terraform wiring but do not narrow IAM permission. PRD remains separately gated and would inherit the same project-wide scope if later applied. |
 | Failed-run watermark source | Human DEV runtime receipt: after an ingestion failure, failed-run persistence returned handler HTTP 400 before the sanitized ingestion raise. `commit_ingestion_run.sql.tmpl` placed `WHERE ${run_succeeded} AND ${advance_watermark}` after a constant-only watermark `SELECT` with no `FROM`; the handler query failed and masked the original ingestion error. Add exactly one constant row `FROM (SELECT 1) AS watermark_guard` before the existing predicate. This changes no placeholder, predicate, transaction, MERGE, or truth-table behavior; the next authorized DEV run may now reveal the original upstream ingestion failure rather than prove ingestion success. |
+| BigQuery tuple comparison | Follow-up human DEV runtime receipt: failed-run watermark persistence returned HTTP 400 for unsupported relational `STRUCT(...) > STRUCT(...)`; because this handler query remains before the sanitized raise, it still masked the original ingestion error. Replace it with `incoming.source_updated_at > target.source_updated_at OR (timestamps equal AND incoming.source_id > target.source_id)`. Apply the corresponding non-strict `>=` scalar predicate to latent `merge_raw.sql.tmpl`, which used unsupported `STRUCT(...) >= STRUCT(...)` even though the masked path had not yet proved whether it ran. Raw/watermark schema fields are REQUIRED; staging and advancement assertions prohibit null/empty incoming tuples, so scalar comparison has no nullable-tuple ambiguity. |
 | Full daily ID scan | Required for exact deletes; stream IDs only, bound workers, record duration/counts, and fail without watermark movement. |
 | Sensitive raw payload | Restricted identities only · no log payload · sanitized quarantine metadata · no dashboard/human raw binding. |
 | Dataset-wide technical access | Human accepts broader access inside dedicated `stg_api` to remove custom-role creation and runtime table-IAM mutation. Residual risk: either pipeline identity can edit every current/future table in that dataset; isolation depends on keeping non-pipeline data and dashboard principals out. |
@@ -490,7 +491,8 @@ Mongo job output/secrets ─────────→ W107-CORR6 secret publis
 W107-W/CORR6 → W107-CORR7 SQL → W107-CORR8 map → W107-CORR9 params
 W107-S → W107-CORR10 Scheduler project IAM ────────────────────┼→ W107-CD-S action
 W107-G handler 400 → W107-CORR11 constant-row SQL ─────────────┤
-W107-CORR9/CORR10/CORR11 → W107-CD global CD + README         ├→ W107-G provider evidence
+W107-G STRUCT 400 → W107-CORR12 scalar tuple predicates ───────┤
+W107-CORR9/CORR10/CORR11/CORR12 → W107-CD global CD + README  ├→ W107-G provider evidence
                                                                └→ W107-G provider evidence → W107-H fan-in
 ```
 
@@ -506,6 +508,7 @@ W107-CORR9/CORR10/CORR11 → W107-CD global CD + README         ├→ W107-G pr
 | W107-CORR9 | Developer | provider compiler receipt after W107-CORR8 | Remove the unsupported list-valued `run_query` parameter default and pass `query_parameters` explicitly at all 13 calls. |
 | W107-CORR10 | Developer | Scheduler provider schema receipt | Replace unsupported workflow-level IAM with additive project-level Workflow invoker IAM and record accepted DEV scope. |
 | W107-CORR11 | Developer | DEV runtime handler HTTP 400 | Add a constant source row before the existing failed-run watermark predicate; preserve SQL semantics and unmask the original ingestion failure. |
+| W107-CORR12 | Developer | DEV runtime unsupported `STRUCT >` receipt | Replace strict watermark and latent non-strict raw tuple comparisons with explicit lexicographic timestamp/source-ID predicates. |
 | W107-S | Developer | W107-W | `infra/stg-api/scheduler/{main,variables,outputs}.tf`. |
 | W107-CD-D/W/S | Developer | corresponding stack; W107-CD-D also depends on W107-ST | Dataflow, Workflows, and Scheduler local deploy actions. |
 | W107-CD | Developer | W107-ST, W107-CD-D, W107-CD-W, W107-CD-S | `.github/workflows/cd.main.yml` · `README.md`. |
@@ -513,6 +516,21 @@ W107-CORR9/CORR10/CORR11 → W107-CD global CD + README         ├→ W107-G pr
 | W107-H | CTO | W107-G | Diff, static contract, IAM, provider, KPI, and no-mutation reconciliation; recommendation to human approver. |
 
 ### Implementation Envelopes
+
+#### W107-CORR12 — Replace Unsupported STRUCT Ordering
+
+| Field | Value |
+|---|---|
+| Repository and working directory | `Arzov/stg-infra` · repository root |
+| Task IDs and objective | #107 W107-CORR12 · correct BigQuery runtime rejection of relational STRUCT tuple ordering in failed-run watermark persistence and latent raw merge |
+| Allowed writes | `infra/stg-api/dataflow/sql/commit_ingestion_run.sql.tmpl` · `infra/stg-api/dataflow/sql/merge_raw.sql.tmpl` only |
+| Forbidden writes | Other SQL · Terraform · Workflow/Scheduler YAML · actions/CD/README · scripts/tests · credentials/state/provider/GitHub/lifecycle |
+| Dependencies | Human DEV handler HTTP 400 for unsupported `STRUCT >` · W107-CORR11 constant-row source · #108 REQUIRED raw/watermark tuple schema · staging/advance tuple assertions |
+| Frozen contracts | All placeholders · assertions · staging validation/dedupe · transaction and both commit MERGEs · raw MERGE target/source/update/insert · strict watermark and non-strict raw tuple-order semantics · handler ordering |
+| Acceptance criteria | Replace watermark `STRUCT(incoming.source_updated_at, incoming.source_id) > STRUCT(target.source_updated_at, target.source_id)` only with timestamp `>` or timestamp equality plus source-ID `>` · replace latent raw `STRUCT(...) >= STRUCT(...)` only with timestamp `>` or timestamp equality plus source-ID `>=` · surrounding SQL byte-identical after reversing those blocks · placeholder inventories unchanged · no `STRUCT(` comparison remains in Dataflow SQL · verify required target fields and non-null/non-empty incoming contracts · verify nine timestamp/source-ID relation outcomes for each predicate · record that the handler 400 still masked the unknown original ingestion failure and next DEV run remains diagnostic |
+| Validation level | V1 static · exact two-path/two-block diff · previous-revision reconstruction · placeholder/null/schema audit · strict/non-strict truth tables · global STRUCT scan · handler-order review · `git diff --check`; BigQuery/runtime validation remains V3 pending |
+| Expected evidence | Exact paths/SHA · replacement predicates · unchanged surrounding SQL/placeholders · schema/null contracts · truth tables · zero STRUCT comparisons · masking/pending-rerun assessment |
+| Exact mutation boundary | Two named SQL templates only; no Terraform/provider/CD/rerun/data/secret/state, commit/push, GitHub, Issue, or lifecycle mutation unless separately authorized |
 
 #### W107-CORR11 — Anchor Failed-Run Watermark Predicate
 
@@ -523,7 +541,7 @@ W107-CORR9/CORR10/CORR11 → W107-CD global CD + README         ├→ W107-G pr
 | Allowed writes | `infra/stg-api/dataflow/sql/commit_ingestion_run.sql.tmpl` only |
 | Forbidden writes | Other SQL · Terraform · Workflow/Scheduler YAML · actions/CD/README · scripts/tests · credentials/state/provider/GitHub/lifecycle |
 | Dependencies | Human DEV runtime receipt · existing failure order `record_failed_pending_runs` before sanitized raise · W107-CORR7 renderer and commit placeholder inventory |
-| Frozen contracts | All 14 placeholders · four assertions · transaction boundary · run-record MERGE · watermark MERGE · exact `WHERE ${run_succeeded} AND ${advance_watermark}` predicate · tuple comparison · success/failure counts/status/watermark semantics · handler ordering |
+| Frozen contracts | All 14 placeholders · four assertions · transaction boundary · run-record MERGE · watermark MERGE · exact `WHERE ${run_succeeded} AND ${advance_watermark}` predicate · tuple-order semantics · success/failure counts/status/watermark semantics · handler ordering |
 | Acceptance criteria | Add exactly `FROM (SELECT 1) AS watermark_guard` immediately before the existing watermark predicate · no other SQL change · placeholder inventory unchanged · one `BEGIN`/`COMMIT` and two MERGEs unchanged · truth table remains: `true/true` one watermark source row, `true/false` zero, `false/true` assertion failure, `false/false` failed run with zero watermark rows · record that the handler 400 masked the original ingest error and correction does not identify/fix that upstream failure |
 | Validation level | V1 static · sole-line diff · previous-revision byte comparison excluding insertion · placeholder/MERGE/transaction/predicate assertions · four-state truth table · Workflow handler-order review · `git diff --check`; SQL/provider/runtime validation remains V3 pending |
 | Expected evidence | Exact path/SHA · sole insertion · unchanged placeholder inventory/transaction/MERGEs/predicate · truth table · masking assessment · pending DEV rerun |
@@ -826,3 +844,15 @@ Planning created only this specification. Human-authorized work start later crea
 | Static preservation | Removing the one added line reproduces the previous SQL byte-for-byte. All 14 placeholders, four assertions, one transaction, two MERGEs, and the watermark predicate are unchanged; `git diff --check` passed. |
 | Truth table | `run_succeeded=true/advance=true`: assertion passes and one watermark source row · `true/false`: pass and zero rows · `false/true`: assertion fails before transaction · `false/false`: failed run persists and watermark source has zero rows. |
 | Pending runtime behavior | A future separately authorized DEV run should allow failed-run persistence to complete when the upstream ingestion still fails, but may then expose the original ingestion error that was previously masked. It must not be treated as expected success. Provider execution and rerun were `NOT PERFORMED`; `V2 unverified`; `V3 unverified`. |
+
+### W107-CORR12 Static Fan-In — 2026-08-13
+
+| Artifact | Receipt |
+|---|---|
+| Runtime receipt and masking cause | Human-supplied DEV receipt: failed-run watermark persistence returned BigQuery HTTP 400 for unsupported relational `STRUCT >`. The handler `run_query` remains unhandled before `sanitize_ingestion_failure`, so this 400 still replaced the original ingestion failure signal. The original error remains unknown. |
+| Latent defect | `merge_raw.sql.tmpl` used the corresponding unsupported non-strict `STRUCT >=` comparison. The masked receipt does not prove whether that statement caused the original ingestion failure, but leaving it would create the same BigQuery incompatibility when reached. |
+| Child correction | `Arzov/stg-infra@f2470ea0899a699f701ac166b5840979741f4fbb`; exact changed paths `commit_ingestion_run.sql.tmpl` and `merge_raw.sql.tmpl`; draft PR `Arzov/stg-infra#9` head verified at that SHA. |
+| Static preservation | Replacing each new scalar block with its previous STRUCT block reproduces both prior files byte-for-byte. Placeholder inventories remain 14 and 6. No `STRUCT(` expression remains in Dataflow SQL; `git diff --check` passed. |
+| Schema/null contract | Raw and control-watermark `source_updated_at TIMESTAMP` and `source_id STRING` are REQUIRED. Staging rejects null/empty IDs and null cursor timestamps; raw incoming rows filter null timestamps; watermark advancement asserts a parseable timestamp and non-empty source ID. Explicit comparisons therefore preserve deterministic two-valued tuple ordering. |
+| Truth tables | For both predicates, newer timestamp wins and older timestamp loses regardless of ID. At equal timestamps, raw merge accepts equal-or-greater ID (`>=`), while watermark advancement accepts only greater ID (`>`). |
+| Pending runtime behavior | A future separately authorized DEV rerun may progress through failed-run persistence and may reveal the original ingestion error, including whether latent raw comparison was that error. It must not be treated as expected success. Provider execution and rerun were `NOT PERFORMED`; `V2 unverified`; `V3 unverified`. |
