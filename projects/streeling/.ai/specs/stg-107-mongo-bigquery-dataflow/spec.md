@@ -377,7 +377,7 @@ Required replacement inventories:
 | Cleanup ingestion/reconciliation | `project_id`, `dataset_id`, `staging_table_id` |
 | Watermark read | `project_id`, `dataset_id`, `collection` |
 | Replay contiguity | `project_id`, `dataset_id`, `collection`, `lower_bound`, `upper_bound` |
-| Counts/cursor | `project_id`, `dataset_id`, `ingestion_table_id`, `raw_table_id`, `run_id`, `collection` |
+| Counts/cursor | `project_id`, `dataset_id`, `ingestion_table_id`, `raw_table_id`, `reconciliation_staging_table_id`, `run_id`, `collection` |
 | Failed-run observed counts | `project_id`, `dataset_id`, `ingestion_table_id`, `raw_table_id`, `run_id`, `collection` |
 
 Template argument flow is explicit: `main` passes the create/merge/reconcile/commit/cleanup/watermark/replay/count templates into `ingest_one_collection`; it passes the failed-count template into `observe_failed_run_counts`; and it passes the commit template through `record_failed_pending_runs` into `record_failed_run`. No subworkflow reads parent scope implicitly, embeds a duplicate template literal, or fetches SQL externally.
@@ -419,6 +419,7 @@ Official constraints: [Workflows expressions](https://cloud.google.com/workflows
 | Scheduler IAM scope | Provider receipt reports unsupported resource `google_workflows_workflow_iam_member`. Use additive `google_project_iam_member` with the same project, `roles/workflows.invoker`, and dedicated Scheduler service-account member. Accepted DEV residual: authorization covers all Workflows in the DEV project, not only `stg-api-mongo-analytics`; exact workflow-name/execution-URI preconditions constrain Terraform wiring but do not narrow IAM permission. PRD remains separately gated and would inherit the same project-wide scope if later applied. |
 | Failed-run watermark source | Human DEV runtime receipt: after an ingestion failure, failed-run persistence returned handler HTTP 400 before the sanitized ingestion raise. `commit_ingestion_run.sql.tmpl` placed `WHERE ${run_succeeded} AND ${advance_watermark}` after a constant-only watermark `SELECT` with no `FROM`; the handler query failed and masked the original ingestion error. Add exactly one constant row `FROM (SELECT 1) AS watermark_guard` before the existing predicate. This changes no placeholder, predicate, transaction, MERGE, or truth-table behavior; the next authorized DEV run may now reveal the original upstream ingestion failure rather than prove ingestion success. |
 | BigQuery tuple comparison | Follow-up human DEV runtime receipt: failed-run watermark persistence returned HTTP 400 for unsupported relational `STRUCT(...) > STRUCT(...)`; because this handler query remains before the sanitized raise, it still masked the original ingestion error. Replace it with `incoming.source_updated_at > target.source_updated_at OR (timestamps equal AND incoming.source_id > target.source_id)`. Apply the corresponding non-strict `>=` scalar predicate to latent `merge_raw.sql.tmpl`, which used unsupported `STRUCT(...) >= STRUCT(...)` even though the masked path had not yet proved whether it ran. Raw/watermark schema fields are REQUIRED; staging and advancement assertions prohibit null/empty incoming tuples, so scalar comparison has no nullable-tuple ambiguity. |
+| SQL invariant coverage | Static CORR13 review found that replay cardinality, managed-template timestamps, reconciliation IDs/atomicity, count conservation, and mart-required source fields were not all fail-closed before watermark commit. Add aggregate replay logic, staging/reconciliation guards, one transaction around both tombstone MERGEs, three conservation assertions, and required-field guards before unchanged mart KPI MERGEs. Dynamic identifiers require `EXECUTE IMMEDIATE SELECT COUNTIF(...) INTO invalid_row_count`; `ASSERT` remains a static debugging statement because BigQuery documents dynamic payloads as query/DDL/DML/DCL statements, not debugging statements. Provider execution remains required to prove compilation and behavior. |
 | Full daily ID scan | Required for exact deletes; stream IDs only, bound workers, record duration/counts, and fail without watermark movement. |
 | Sensitive raw payload | Restricted identities only · no log payload · sanitized quarantine metadata · no dashboard/human raw binding. |
 | Dataset-wide technical access | Human accepts broader access inside dedicated `stg_api` to remove custom-role creation and runtime table-IAM mutation. Residual risk: either pipeline identity can edit every current/future table in that dataset; isolation depends on keeping non-pipeline data and dashboard principals out. |
@@ -492,7 +493,8 @@ W107-W/CORR6 → W107-CORR7 SQL → W107-CORR8 map → W107-CORR9 params
 W107-S → W107-CORR10 Scheduler project IAM ────────────────────┼→ W107-CD-S action
 W107-G handler 400 → W107-CORR11 constant-row SQL ─────────────┤
 W107-G STRUCT 400 → W107-CORR12 scalar tuple predicates ───────┤
-W107-CORR9/CORR10/CORR11/CORR12 → W107-CD global CD + README  ├→ W107-G provider evidence
+W107-CORR12 → W107-CORR13 SQL invariant hardening ──────────────┤
+W107-CORR9/CORR10/CORR11/CORR12/CORR13 → W107-CD + README     ├→ W107-G provider evidence
                                                                └→ W107-G provider evidence → W107-H fan-in
 ```
 
@@ -509,6 +511,7 @@ W107-CORR9/CORR10/CORR11/CORR12 → W107-CD global CD + README  ├→ W107-G pr
 | W107-CORR10 | Developer | Scheduler provider schema receipt | Replace unsupported workflow-level IAM with additive project-level Workflow invoker IAM and record accepted DEV scope. |
 | W107-CORR11 | Developer | DEV runtime handler HTTP 400 | Add a constant source row before the existing failed-run watermark predicate; preserve SQL semantics and unmask the original ingestion failure. |
 | W107-CORR12 | Developer | DEV runtime unsupported `STRUCT >` receipt | Replace strict watermark and latent non-strict raw tuple comparisons with explicit lexicographic timestamp/source-ID predicates. |
+| W107-CORR13 | CTO | W107-CORR12 static fan-in | Harden replay, source validation, reconciliation atomicity, count conservation, and mart-required fields across the exact 11-path SQL/renderer envelope. |
 | W107-S | Developer | W107-W | `infra/stg-api/scheduler/{main,variables,outputs}.tf`. |
 | W107-CD-D/W/S | Developer | corresponding stack; W107-CD-D also depends on W107-ST | Dataflow, Workflows, and Scheduler local deploy actions. |
 | W107-CD | Developer | W107-ST, W107-CD-D, W107-CD-W, W107-CD-S | `.github/workflows/cd.main.yml` · `README.md`. |
@@ -516,6 +519,21 @@ W107-CORR9/CORR10/CORR11/CORR12 → W107-CD global CD + README  ├→ W107-G pr
 | W107-H | CTO | W107-G | Diff, static contract, IAM, provider, KPI, and no-mutation reconciliation; recommendation to human approver. |
 
 ### Implementation Envelopes
+
+#### W107-CORR13 — Harden Analytics SQL Invariants
+
+| Field | Value |
+|---|---|
+| Repository and working directory | `Arzov/stg-infra` · repository root |
+| Task IDs and objective | #107 W107-CORR13 · fail closed on invalid replay state, provider rows, reconciliation IDs, count divergence, and mart-required source fields before watermark commit |
+| Allowed writes | `infra/stg-api/dataflow/sql/calculate_counts_and_cursor.sql.tmpl` · six existing `mart_*.sql` files · `merge_raw.sql.tmpl` · `reconcile_tombstones.sql.tmpl` · `replay_contiguity.sql.tmpl` · `infra/stg-api/workflows/mongo_analytics.yaml.tmpl` |
+| Forbidden writes | Other SQL · Terraform · actions/CD/README · scripts/tests · credentials/state/provider/GitHub/lifecycle |
+| Dependencies | W107-CORR11 constant-row guard · W107-CORR12 scalar tuple predicates · #108 REQUIRED schema · existing renderer and exact collection/table allowlists |
+| Frozen contracts | Existing SQL placeholders except additive count-template reconciliation staging ID · five-field counts result order · all mart KPI MERGE bodies · CORR11/CORR12 predicates · commit SQL · staging lifecycle · Workflow order and query parameters |
+| Acceptance criteria | Replay query compiles as one aggregate row and advances only for exactly one in-range watermark · reject null provider timestamps and reconciliation IDs · execute both tombstone MERGEs in one transaction · assert distinct extraction/active ingestion, control/raw tombstone, and active raw/reconciliation source-ID conservation · retain five count/cursor fields · guard every mart-required status/ID/timestamp before its unchanged KPI MERGE · render the additive reconciliation staging identifier · no dynamic `ASSERT` payload · no KPI drift or `STRUCT(` regression |
+| Validation level | V1 static · exact 11-path diff · placeholder/result-order/transaction/conservation/required-field audits · prior-source KPI comparison · raw YAML parse · expression/source/memory measurements · `git diff --check`; BigQuery/Workflow/provider behavior remains V3 pending |
+| Expected evidence | Exact child SHA/paths · replay and conservation semantics · eight mart guards across six files · unchanged KPI bodies · transaction/placeholder renderer findings · source limits · pending provider receipts |
+| Exact mutation boundary | Eleven named child paths only; no Terraform/provider/CD/rerun/data/secret/state, Issue/lifecycle, merge, or deployment mutation |
 
 #### W107-CORR12 — Replace Unsupported STRUCT Ordering
 
@@ -856,3 +874,15 @@ Planning created only this specification. Human-authorized work start later crea
 | Schema/null contract | Raw and control-watermark `source_updated_at TIMESTAMP` and `source_id STRING` are REQUIRED. Staging rejects null/empty IDs and null cursor timestamps; raw incoming rows filter null timestamps; watermark advancement asserts a parseable timestamp and non-empty source ID. Explicit comparisons therefore preserve deterministic two-valued tuple ordering. |
 | Truth tables | For both predicates, newer timestamp wins and older timestamp loses regardless of ID. At equal timestamps, raw merge accepts equal-or-greater ID (`>=`), while watermark advancement accepts only greater ID (`>`). |
 | Pending runtime behavior | A future separately authorized DEV rerun may progress through failed-run persistence and may reveal the original ingestion error, including whether latent raw comparison was that error. It must not be treated as expected success. Provider execution and rerun were `NOT PERFORMED`; `V2 unverified`; `V3 unverified`. |
+
+### W107-CORR13 Static Fan-In — 2026-08-13
+
+| Artifact | Receipt |
+|---|---|
+| Child correction | `Arzov/stg-infra@a2a9835940e020459d858b01b385b8969471439e`; exact 11-path W107-CORR13 envelope; pushed branch `feat/stg-107-mongo-bigquery-dataflow`. |
+| Replay and source guards | Replay returns one aggregate Boolean row and requires one watermark row in range. Ingestion rejects null IDs, provider timestamps, JSON, and cursor timestamps. Reconciliation rejects null/empty IDs before mutation. CORR11's constant row and CORR12's explicit scalar predicates remain intact; Dataflow SQL contains zero `STRUCT(` comparisons. |
+| Reconciliation and conservation | One transaction encloses both tombstone MERGEs. Counts SQL asserts distinct extracted IDs equal current-run active raw rows, current-run control tombstones equal current-run raw tombstones, and active raw IDs equal the reconciliation source-ID set; its ordered five-field output is retained. The renderer supplies the additive `reconciliation_staging_table_id`. |
+| Mart validation | Six mart files declare one reusable invalid-row count, run eight dynamic aggregate queries through `EXECUTE IMMEDIATE ... INTO`, and apply eight static `ASSERT` statements before their existing MERGEs. Previous-revision KPI bodies are unchanged. The initial dynamic-`ASSERT` draft was rejected during CTO review because BigQuery documents dynamic payloads as query/DDL/DML/DCL statements; no dynamic `ASSERT` remains. |
+| Static limits | Raw Workflow YAML safe-load passed. The only Workflow structure delta is the parsed two-line replacement entry; every changed injected SQL value remains a Terraform JSON/base64 scalar, so it cannot alter YAML structure. Relative to the prior exact rendered baseline, source is `61,902/131,072` bytes with `69,170` bytes headroom; maximum expression remains `250/400` because no prior expression changed and the one added expression is shorter. Dynamic SQL totals `11,066` raw and `14,768` base64 bytes; largest SQL is `3,597/262,144`; conservative runtime accounting is `40,977/524,288` bytes. |
+| Static commands | `git diff --check`; exact path/status/diff/log/branch/email/head/remote-head preflight; structural counts for six declarations, eight query results, eight assertions, fourteen mart dynamic statements, one transaction pair, three reconciliation renderer references, and zero STRUCT comparisons; placeholder inventories; raw YAML safe-load; byte/base64/JSON-size measurements. All reported static checks passed. |
+| Validation boundary | Terraform, BigQuery, Workflows compilation, provider execution, CD, and data inspection were `NOT PERFORMED`; `V2 unverified`; `V3 unverified`. A separately authorized DEV provider run remains diagnostic and may expose the original ingestion failure. |
