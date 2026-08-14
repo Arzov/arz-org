@@ -319,6 +319,7 @@ Human provider evidence on 2026-08-13 proves that `google_workflows_workflow.mon
 | Replacement safety | Preserve existing validated/allowlisted identifiers and values exactly; do not change SQL quoting, predicates, transaction order, watermark/tombstone semantics, success/failure counts, staging retention, or cleanup timing. Replacement names must match the template inventory exactly. No generic user-supplied template, placeholder name, or replacement list enters the Workflow. |
 | Partial-apply convergence | Human evidence says secret metadata, Workflow accessor IAM, and Terraform-CD version-adder IAM succeeded before Workflow compilation failed. The publication action did not run because Terraform apply failed, so no secret version is evidenced. The next Workflows plan should retain those three converged resources as no-op and propose creation of `google_workflows_workflow.mongo_analytics`; it must never propose a Terraform secret version. If it proposes secret recreation/replacement or the provider returns 409, stop for state/identity reconciliation rather than applying, importing, deleting, or recreating. After a successful Workflow apply, the existing action proceeds to publish one enabled URI version by stdin; an IAM-propagation publication failure leaves infrastructure converged and is handled by a later authorized rerun under the accepted duplicate-version semantics. |
 | Follow-up compiler receipt | Human-supplied provider compilation of child `13cea3664ddad95fc0501ad7da5c31dc643b010f` advanced past the original injected-SQL parser failure, then rejected the failed-pending-commit inline map expression in `list.concat(pending_commits, {"run_id":...})`. Workflow creation and URI publication still did not complete; previously converged secret metadata/IAM remain the supplied partial-success boundary. The correction defines `failed_commit` as an ordinary YAML map assignment and then evaluates only `list.concat(pending_commits, failed_commit)`. Inline map expressions are forbidden throughout the Workflow source. |
+| Parameter-default compiler receipt | Human-supplied provider compilation of child `a08ed2acaef767acb185827f83c4396b0320f29f` returned exactly `default value for parameter 'query_parameters' must be a literal`. Cause: `run_query` declared the list default `query_parameters: []`, which the provider compiler does not accept as a supported parameter-default literal. Correction: make `query_parameters` required and pass it explicitly at every call; 12 non-mart calls pass `[]`, while the existing mart call retains its four named parameters. Audit every subworkflow signature and permit only the three existing scalar numeric zero defaults on failed-run counts. |
 | Fallback | Base64 transport is approved because it removes delimiter ambiguity and keeps SQL out of expressions. Do not fall back to nested calls, multiline expressions, external files fetched at runtime, custom code, scripts, or provider-side runtime templating. If the rendered source exceeds 128 KB, stop and return to CTO planning rather than compressing, splitting deployment ownership, or weakening SQL behavior. |
 
 Exact renderer shape:
@@ -484,8 +485,8 @@ W107-ST Storage action output ─┐
 W107-D Dataflow Terraform ─────┼→ W107-CD-D Dataflow action ─┐
 W107-T transformation SQL ─────┴→ W107-W Workflows ────────────┐
 Mongo job output/secrets ─────────→ W107-CORR6 secret publish ─┼→ W107-S Scheduler
-W107-W/CORR6 → W107-CORR7 bounded SQL rendering → W107-CORR8 map correction
-W107-CORR8 → W107-CD-W action → W107-CD global CD + README     ├→ W107-G provider evidence
+W107-W/CORR6 → W107-CORR7 SQL → W107-CORR8 map → W107-CORR9 required params
+W107-CORR9 → W107-CD-W action → W107-CD global CD + README     ├→ W107-G provider evidence
 W107-S → W107-CD-S action                                      │
                                                                └→ W107-G provider evidence → W107-H fan-in
 ```
@@ -499,6 +500,7 @@ W107-S → W107-CD-S action                                      │
 | W107-CORR6 | Developer | W107-W · existing Mongo job output/secrets | Workflows secret metadata/IAM · Workflows action version publication · global-CD input/dependency wiring · README. |
 | W107-CORR7 | Developer | provider compile failure at W107-W | Base64 SQL transport · bounded `render_sql` subworkflow · declarative templates for current inline orchestration SQL · no SQL-semantic change. |
 | W107-CORR8 | Developer | provider compiler receipt after W107-CORR7 | Replace the sole failed-commit inline map expression with a YAML map variable and variable-only `list.concat`; preserve failure persistence semantics. |
+| W107-CORR9 | Developer | provider compiler receipt after W107-CORR8 | Remove the unsupported list-valued `run_query` parameter default and pass `query_parameters` explicitly at all 13 calls. |
 | W107-S | Developer | W107-W | `infra/stg-api/scheduler/{main,variables,outputs}.tf`. |
 | W107-CD-D/W/S | Developer | corresponding stack; W107-CD-D also depends on W107-ST | Dataflow, Workflows, and Scheduler local deploy actions. |
 | W107-CD | Developer | W107-ST, W107-CD-D, W107-CD-W, W107-CD-S | `.github/workflows/cd.main.yml` · `README.md`. |
@@ -506,6 +508,21 @@ W107-S → W107-CD-S action                                      │
 | W107-H | CTO | W107-G | Diff, static contract, IAM, provider, KPI, and no-mutation reconciliation; recommendation to human approver. |
 
 ### Implementation Envelopes
+
+#### W107-CORR9 — Require Query Parameters Explicitly
+
+| Field | Value |
+|---|---|
+| Repository and working directory | `Arzov/stg-infra` · repository root |
+| Task IDs and objective | #107 W107-CORR9 · correct provider receipt `default value for parameter 'query_parameters' must be a literal` without changing query behavior |
+| Allowed writes | `infra/stg-api/workflows/mongo_analytics.yaml.tmpl` only |
+| Forbidden writes | Terraform · SQL · actions/CD/README · all other source · scripts/tests · credentials/state/provider/GitHub/lifecycle |
+| Dependencies | W107-CORR8 child `a08ed2acaef767acb185827f83c4396b0320f29f` · supplied compiler rejection of `run_query` list default |
+| Frozen contracts | All 13 query call sites, SQL strings, query order/results, `parameterMode="NAMED"`, existing four mart parameters/types/values, polling/failure behavior, renderer, IAM, secrets, and CD behavior remain unchanged |
+| Acceptance criteria | Change `run_query.params` from `[project_id, sql, query_parameters: []]` to required `[project_id, sql, query_parameters]` · every one of 13 `run_query` calls explicitly supplies the argument · exactly 12 non-mart calls pass literal `[]` · mart call retains ordered `project_id`, `dataset_id`, `snapshot_date`, `calculated_at` parameter objects byte-for-byte by parsed value · audit all subworkflow defaults and retain only integer `0` defaults for `record_failed_run.extracted_count`, `.ingested_count`, and `.tombstone_count` · no list/map/string/null default remains · raw/rendered YAML parse · expressions/source remain within limits |
+| Validation level | V1 static · sole-path diff · raw/reconstructed YAML parse · recursive call inventory · previous-revision mart comparison · complete default audit · expression/source-size measurement · `git diff --check`; provider compilation remains V3 pending |
+| Expected evidence | Exact path/SHA · 13 explicit calls · 12 empty lists · unchanged four-entry mart list · required signature · three scalar numeric defaults only · YAML result · maximum expression/source bytes · pending provider receipt |
+| Exact mutation boundary | Sole child template path only; no Terraform/provider/CD/data/secret/state, commit/push, GitHub, Issue, or lifecycle mutation unless separately authorized |
 
 #### W107-CORR8 — Externalize Failed Commit Map
 
@@ -742,3 +759,14 @@ Planning created only this specification. Human-authorized work start later crea
 | Semantic review | `failed_commit` is a YAML map with the exact six prior fields and values. The immediately following assignment is `list.concat(pending_commits, failed_commit)`, followed immediately by `fail_all_pending_collection_runs`; observed-count, persistence, sanitization, and staging-retention behavior is unchanged. |
 | Static validation | Raw template and reconstructed rendered YAML parsed successfully; inline map expressions `0`; maximum rendered expression `250/400` characters; rendered source `55,618/131,072` bytes with `75,454` bytes headroom; `git diff --check` passed. |
 | Pending provider behavior | Next Workflows plan should retain supplied successful secret metadata/IAM as no-op and propose Workflow creation only. Apply must prove compiler acceptance before the action can publish a URI version. Terraform/provider execution was `NOT PERFORMED`; `V2 unverified`; `V3 unverified`. |
+
+### W107-CORR9 Static Fan-In — 2026-08-13
+
+| Artifact | Receipt |
+|---|---|
+| Provider receipt and cause | Human-supplied compile attempt against child `a08ed2acaef767acb185827f83c4396b0320f29f` returned exactly `default value for parameter 'query_parameters' must be a literal`. The unsupported boundary was the list-valued default in `run_query.params`; Workflow creation and URI publication did not complete. |
+| Child correction | `Arzov/stg-infra@df063a0bc3e4a8b6673b558ed49b14531a06e7ef`; sole changed path `infra/stg-api/workflows/mongo_analytics.yaml.tmpl`; draft PR `Arzov/stg-infra#9` head verified at that SHA. |
+| Call inventory | `run_query` now requires `project_id`, `sql`, and `query_parameters`. All 13 calls pass the argument: 12 exact empty lists and one mart list preserving ordered `project_id`, `dataset_id`, `snapshot_date`, and `calculated_at` objects from the previous revision. |
+| Default audit | Every subworkflow signature was inspected. Only three defaults remain: integer `0` for `record_failed_run.extracted_count`, `ingested_count`, and `tombstone_count`; no collection, string, null, or other default remains. |
+| Static validation | Raw template and reconstructed rendered YAML parsed successfully; maximum rendered expression `250/400` characters; rendered source `56,030/131,072` bytes with `75,042` bytes headroom; sole-path diff and `git diff --check` passed. |
+| Pending provider behavior | Next Workflows plan should retain supplied successful secret metadata/IAM as no-op and propose Workflow creation only. Apply must prove all signatures compile before the action can publish a URI version. Terraform/provider execution was `NOT PERFORMED`; `V2 unverified`; `V3 unverified`. |
