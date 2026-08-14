@@ -318,6 +318,7 @@ Human provider evidence on 2026-08-13 proves that `google_workflows_workflow.mon
 | SQL inventory | Existing templates: create staging, merge raw, reconcile tombstones, commit ingestion success/failure, and cleanup. Add declarative templates for watermark read, replay contiguity, counts/cursor, and failed-run observed counts so all SQL follows one transport/rendering path. Mart SQL remains parameterized static data because it is not dynamically replaced; encode/decode it too only if required to keep literal content outside expression syntax and the source-size budget remains valid. |
 | Replacement safety | Preserve existing validated/allowlisted identifiers and values exactly; do not change SQL quoting, predicates, transaction order, watermark/tombstone semantics, success/failure counts, staging retention, or cleanup timing. Replacement names must match the template inventory exactly. No generic user-supplied template, placeholder name, or replacement list enters the Workflow. |
 | Partial-apply convergence | Human evidence says secret metadata, Workflow accessor IAM, and Terraform-CD version-adder IAM succeeded before Workflow compilation failed. The publication action did not run because Terraform apply failed, so no secret version is evidenced. The next Workflows plan should retain those three converged resources as no-op and propose creation of `google_workflows_workflow.mongo_analytics`; it must never propose a Terraform secret version. If it proposes secret recreation/replacement or the provider returns 409, stop for state/identity reconciliation rather than applying, importing, deleting, or recreating. After a successful Workflow apply, the existing action proceeds to publish one enabled URI version by stdin; an IAM-propagation publication failure leaves infrastructure converged and is handled by a later authorized rerun under the accepted duplicate-version semantics. |
+| Follow-up compiler receipt | Human-supplied provider compilation of child `13cea3664ddad95fc0501ad7da5c31dc643b010f` advanced past the original injected-SQL parser failure, then rejected the failed-pending-commit inline map expression in `list.concat(pending_commits, {"run_id":...})`. Workflow creation and URI publication still did not complete; previously converged secret metadata/IAM remain the supplied partial-success boundary. The correction defines `failed_commit` as an ordinary YAML map assignment and then evaluates only `list.concat(pending_commits, failed_commit)`. Inline map expressions are forbidden throughout the Workflow source. |
 | Fallback | Base64 transport is approved because it removes delimiter ambiguity and keeps SQL out of expressions. Do not fall back to nested calls, multiline expressions, external files fetched at runtime, custom code, scripts, or provider-side runtime templating. If the rendered source exceeds 128 KB, stop and return to CTO planning rather than compressing, splitting deployment ownership, or weakening SQL behavior. |
 
 Exact renderer shape:
@@ -483,8 +484,8 @@ W107-ST Storage action output ─┐
 W107-D Dataflow Terraform ─────┼→ W107-CD-D Dataflow action ─┐
 W107-T transformation SQL ─────┴→ W107-W Workflows ────────────┐
 Mongo job output/secrets ─────────→ W107-CORR6 secret publish ─┼→ W107-S Scheduler
-W107-W/CORR6 → W107-CORR7 bounded SQL rendering ───────────────┼→ W107-CD-W action
-W107-CORR7 → W107-CD global CD + README                        ├→ W107-G provider evidence
+W107-W/CORR6 → W107-CORR7 bounded SQL rendering → W107-CORR8 map correction
+W107-CORR8 → W107-CD-W action → W107-CD global CD + README     ├→ W107-G provider evidence
 W107-S → W107-CD-S action                                      │
                                                                └→ W107-G provider evidence → W107-H fan-in
 ```
@@ -497,6 +498,7 @@ W107-S → W107-CD-S action                                      │
 | W107-W | Developer | W107-D, W107-T | `infra/stg-api/workflows/{main,variables,outputs}.tf` · `mongo_analytics.yaml.tmpl`. |
 | W107-CORR6 | Developer | W107-W · existing Mongo job output/secrets | Workflows secret metadata/IAM · Workflows action version publication · global-CD input/dependency wiring · README. |
 | W107-CORR7 | Developer | provider compile failure at W107-W | Base64 SQL transport · bounded `render_sql` subworkflow · declarative templates for current inline orchestration SQL · no SQL-semantic change. |
+| W107-CORR8 | Developer | provider compiler receipt after W107-CORR7 | Replace the sole failed-commit inline map expression with a YAML map variable and variable-only `list.concat`; preserve failure persistence semantics. |
 | W107-S | Developer | W107-W | `infra/stg-api/scheduler/{main,variables,outputs}.tf`. |
 | W107-CD-D/W/S | Developer | corresponding stack; W107-CD-D also depends on W107-ST | Dataflow, Workflows, and Scheduler local deploy actions. |
 | W107-CD | Developer | W107-ST, W107-CD-D, W107-CD-W, W107-CD-S | `.github/workflows/cd.main.yml` · `README.md`. |
@@ -504,6 +506,21 @@ W107-S → W107-CD-S action                                      │
 | W107-H | CTO | W107-G | Diff, static contract, IAM, provider, KPI, and no-mutation reconciliation; recommendation to human approver. |
 
 ### Implementation Envelopes
+
+#### W107-CORR8 — Externalize Failed Commit Map
+
+| Field | Value |
+|---|---|
+| Repository and working directory | `Arzov/stg-infra` · repository root |
+| Task IDs and objective | #107 W107-CORR8 · correct the follow-up Workflows compiler rejection by removing the failed-pending-commit inline map expression |
+| Allowed writes | `infra/stg-api/workflows/mongo_analytics.yaml.tmpl` only |
+| Forbidden writes | Terraform · SQL · actions/CD/README · variables/outputs · all other source · scripts/tests · credentials/state/provider/GitHub/lifecycle |
+| Dependencies | W107-CORR7 child `13cea3664ddad95fc0501ad7da5c31dc643b010f` · supplied compiler rejection at `queue_failed_ingestion` |
+| Frozen contracts | Same six failed-commit fields/values · append to existing `pending_commits` before `record_failed_pending_runs` · secret clearing, observed counts, failure persistence, sanitized raise, staging retention, base64 renderer, SQL, IAM, and CD behavior unchanged |
+| Acceptance criteria | Assign `failed_commit` as a YAML map with exact ordered keys `run_id`, `collection`, `started_at`, `extracted_count`, `ingested_count`, `tombstone_count` and existing expression values · next assignment is exactly `pending_commits: $${list.concat(pending_commits, failed_commit)}` · failure persistence remains the immediately following step · no inline map expression remains anywhere · rendered YAML parses · each expression ≤400 characters · source ≤128 KB |
+| Validation level | V1 static · sole-path diff · raw and reconstructed YAML parse · map/value/order assertion · inline-map scan · expression/source-size measurement · `git diff --check`; provider compilation remains V3 pending |
+| Expected evidence | Exact path/SHA · six keys/values · concat/failure order · zero inline maps · maximum expression · source bytes · YAML result · pending provider compile receipt |
+| Exact mutation boundary | Sole child template path only; no Terraform/provider/CD/data/secret/state, commit/push, GitHub, Issue, or lifecycle mutation unless separately authorized |
 
 #### W107-CORR7 — Bound Workflows SQL Expressions
 
@@ -715,3 +732,13 @@ Planning created only this specification. Human-authorized work start later crea
 | Preservation review | Existing five dynamic SQL and six mart SQL files were byte-unchanged. Four new templates preserve the removed inline watermark, replay-contiguity, counts/cursor, and failed-count statements. No nested `text.replace_all`, inline SQL Workflows expression, stale unencoded dynamic-template reference, or out-of-envelope child path remained. |
 | Provider expectation | Supplied partial apply converged secret metadata and both exact-secret IAM members, then failed Workflow compilation; secret publication was not reached. Next plan should show those converged resources unchanged and Workflow creation only. Successful apply must compile the Workflow before the action publishes the first evidenced secret version. |
 | Validation boundary | Provider/Terraform execution was `NOT PERFORMED`; `V2 unverified`; `V3 unverified`. |
+
+### W107-CORR8 Static Fan-In — 2026-08-13
+
+| Artifact | Receipt |
+|---|---|
+| Provider receipt and cause | Human-supplied compile attempt against child `13cea3664ddad95fc0501ad7da5c31dc643b010f` passed the earlier SQL-expression location and then rejected the inline failed-commit map inside `list.concat`; Workflow creation and secret publication did not complete. The exact correction boundary is `main.queue_failed_ingestion`. |
+| Child correction | `Arzov/stg-infra@a08ed2acaef767acb185827f83c4396b0320f29f`; sole changed path `infra/stg-api/workflows/mongo_analytics.yaml.tmpl`; draft PR `Arzov/stg-infra#9` head verified at that SHA. |
+| Semantic review | `failed_commit` is a YAML map with the exact six prior fields and values. The immediately following assignment is `list.concat(pending_commits, failed_commit)`, followed immediately by `fail_all_pending_collection_runs`; observed-count, persistence, sanitization, and staging-retention behavior is unchanged. |
+| Static validation | Raw template and reconstructed rendered YAML parsed successfully; inline map expressions `0`; maximum rendered expression `250/400` characters; rendered source `55,618/131,072` bytes with `75,454` bytes headroom; `git diff --check` passed. |
+| Pending provider behavior | Next Workflows plan should retain supplied successful secret metadata/IAM as no-op and propose Workflow creation only. Apply must prove compiler acceptance before the action can publish a URI version. Terraform/provider execution was `NOT PERFORMED`; `V2 unverified`; `V3 unverified`. |
