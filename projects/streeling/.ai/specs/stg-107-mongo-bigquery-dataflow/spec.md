@@ -163,7 +163,7 @@ All mart writes use BigQuery `MERGE` keyed by `snapshot_date`; rerunning a date 
 |---|---|
 | Dataflow worker | Dataflow worker · object access on the existing Storage-owned stg-api bucket · project `roles/bigquery.jobUser` · dataset `stg_api` `roles/bigquery.dataEditor` · no Secret Manager access. |
 | Workflow | Access the exact Terraform-owned Mongo URI secret · launch/inspect Dataflow jobs · act as the exact worker service account · project `roles/bigquery.jobUser` · dataset `stg_api` `roles/bigquery.dataEditor` · logging writer. |
-| Scheduler | Invoke only the exact Workflow; no Mongo, Dataflow worker, storage, secret, or BigQuery data access. |
+| Scheduler | Project `roles/workflows.invoker` for its dedicated service account because the configured provider rejects workflow-level IAM resource `google_workflows_workflow_iam_member`; the Scheduler job URI and retained preconditions still target the exact analytics Workflow. No Mongo, Dataflow worker, storage, secret, or BigQuery data access. Accepted DEV residual: this service account can invoke every Workflow in the DEV project. |
 | Terraform CD | Existing environment-scoped GCP deployment identity provisions the secret metadata/IAM and receives exact-secret `roles/secretmanager.secretVersionAdder`; its credential and composed Mongo URI are never output, committed, summarized, or stored in Terraform state. |
 | Mongo | Read-only database user through the approved direct Atlas→Dataflow connectivity pattern; username/password come from existing GitHub environment secrets, host comes from the Mongo job output, and the composed URI is published only as a Secret Manager version; no Atlas admin or write role. |
 
@@ -205,7 +205,7 @@ The same Workflow is the sole orchestration entrypoint: an authorized operator i
 | Storage | Existing `google_storage_bucket.storage`; existing Terraform outputs `bucket_name` and `bucket_url`; no #107 Terraform resource change |
 | Dataflow | `google_project_service.dataflow` · `google_project_service.storage` · `google_service_account.worker` · `data.google_storage_bucket.storage` · worker `roles/dataflow.worker` and project `roles/bigquery.jobUser` · `google_bigquery_dataset_iam_member.worker_data_editor` on `stg_api` · additive Storage-bucket worker member; no `google_storage_bucket` resource |
 | Workflows | `google_project_service.workflows` · `google_project_service.secret_manager` · `google_secret_manager_secret.mongo_uri` · `google_service_account.workflow` · Workflow exact-secret accessor · Terraform CD exact-secret `roles/secretmanager.secretVersionAdder` · `google_workflows_workflow.mongo_analytics` · exact worker `roles/iam.serviceAccountUser` · Dataflow launch/inspect · project `roles/bigquery.jobUser` · `google_bigquery_dataset_iam_member.workflow_data_editor` on `stg_api` · logging IAM; no Terraform secret version/custom role/table IAM |
-| Scheduler | `google_project_service.scheduler` · `google_service_account.scheduler` · exact `google_workflows_workflow_iam_member.workflow_invoker` · `google_cloud_scheduler_job.mongo_analytics` |
+| Scheduler | `google_project_service.scheduler` · `google_service_account.scheduler` · additive `google_project_iam_member.workflow_invoker` with project `roles/workflows.invoker` · `google_cloud_scheduler_job.mongo_analytics` with exact URI preconditions |
 
 | Stack | Exact variables |
 |---|---|
@@ -416,6 +416,7 @@ Official constraints: [Workflows expressions](https://cloud.google.com/workflows
 | Prior Workflows secret 404 | Human evidence: prior apply reached the exact-secret IAM member while `stg-api-mongo-uri` metadata did not exist and returned 404. The corrected explicit `google_secret_manager_secret.mongo_uri` reference orders metadata before both IAM members. Next plan should create secret metadata, Workflow accessor, and CD version-adder; next apply should converge those resources before the action publishes the first version. The 404 does not prove any secret/IAM state record exists. |
 | Publisher permission | Terraform CD service account needs exact-secret `secretmanager.versions.add`, delivered by `roles/secretmanager.secretVersionAdder`; Terraform apply also needs its existing ability to create secret metadata and set exact-secret IAM. No payload accessor is granted to the publisher. |
 | Workflow expression parser | Workflows expressions are limited to 400 characters; ordinary YAML parsing does not compile the provider expression language. Base64-transport declarative SQL, render through one-replacement-per-step `render_sql`, statically reject nested replacement chains/oversized expressions, and require a provider compile receipt before any execution evidence. |
+| Scheduler IAM scope | Provider receipt reports unsupported resource `google_workflows_workflow_iam_member`. Use additive `google_project_iam_member` with the same project, `roles/workflows.invoker`, and dedicated Scheduler service-account member. Accepted DEV residual: authorization covers all Workflows in the DEV project, not only `stg-api-mongo-analytics`; exact workflow-name/execution-URI preconditions constrain Terraform wiring but do not narrow IAM permission. PRD remains separately gated and would inherit the same project-wide scope if later applied. |
 | Full daily ID scan | Required for exact deletes; stream IDs only, bound workers, record duration/counts, and fail without watermark movement. |
 | Sensitive raw payload | Restricted identities only · no log payload · sanitized quarantine metadata · no dashboard/human raw binding. |
 | Dataset-wide technical access | Human accepts broader access inside dedicated `stg_api` to remove custom-role creation and runtime table-IAM mutation. Residual risk: either pipeline identity can edit every current/future table in that dataset; isolation depends on keeping non-pipeline data and dashboard principals out. |
@@ -465,7 +466,7 @@ CTO static review maps each acceptance criterion to exact production paths and v
 ### Required Human / Provider Evidence
 
 1. For each affected Terraform stack: README-owned `terraform fmt -check -recursive`, `terraform init`, and `terraform validate` output.
-2. Saved human `terraform plan` for `dataflow`, `workflows`, and `scheduler`: dated managed-template path · Storage-owned bucket data-read and additive worker object IAM only · Workflows-owned `stg-api-mongo-uri` metadata, exact Workflow accessor, exact Terraform-CD version-adder, and no secret version/payload · base64 SQL transport with no nested/oversized Workflows expression · Dataflow worker and Workflow additive `roles/bigquery.dataEditor` on dataset `stg_api` · both project `roles/bigquery.jobUser` retained · no custom-role create/update, table IAM, runtime IAM, project-wide data editor, protected dataset/table replacement, bucket create/replace/destroy, custom image/artifact, or secret value · expected state prefixes.
+2. Saved human `terraform plan` for `dataflow`, `workflows`, and `scheduler`: dated managed-template path · Storage-owned bucket data-read and additive worker object IAM only · Workflows-owned `stg-api-mongo-uri` metadata, exact Workflow accessor, exact Terraform-CD version-adder, and no secret version/payload · base64 SQL transport with no nested/oversized Workflows expression · Scheduler additive project `roles/workflows.invoker` for only its dedicated service account with exact URI preconditions retained · Dataflow worker and Workflow additive `roles/bigquery.dataEditor` on dataset `stg_api` · both project `roles/bigquery.jobUser` retained · no custom-role create/update, table IAM, runtime IAM, project-wide data editor, protected dataset/table replacement, bucket create/replace/destroy, custom image/artifact, or secret value · expected state prefixes.
 3. Controlled DEV full run: exact collection counts, zero unexplained quarantine, raw merge counts, tombstones, committed watermarks, mart date/counts.
 4. Repeat the same full/replay bounds: unchanged current raw cardinality and mart result.
 5. Incremental fixtures/controlled records around equal timestamps and the 24-hour overlap: no loss or duplicate current rows.
@@ -485,9 +486,9 @@ W107-ST Storage action output ─┐
 W107-D Dataflow Terraform ─────┼→ W107-CD-D Dataflow action ─┐
 W107-T transformation SQL ─────┴→ W107-W Workflows ────────────┐
 Mongo job output/secrets ─────────→ W107-CORR6 secret publish ─┼→ W107-S Scheduler
-W107-W/CORR6 → W107-CORR7 SQL → W107-CORR8 map → W107-CORR9 required params
-W107-CORR9 → W107-CD-W action → W107-CD global CD + README     ├→ W107-G provider evidence
-W107-S → W107-CD-S action                                      │
+W107-W/CORR6 → W107-CORR7 SQL → W107-CORR8 map → W107-CORR9 params
+W107-S → W107-CORR10 Scheduler project IAM ────────────────────┼→ W107-CD-S action
+W107-CORR9/CORR10 → W107-CD global CD + README                ├→ W107-G provider evidence
                                                                └→ W107-G provider evidence → W107-H fan-in
 ```
 
@@ -501,6 +502,7 @@ W107-S → W107-CD-S action                                      │
 | W107-CORR7 | Developer | provider compile failure at W107-W | Base64 SQL transport · bounded `render_sql` subworkflow · declarative templates for current inline orchestration SQL · no SQL-semantic change. |
 | W107-CORR8 | Developer | provider compiler receipt after W107-CORR7 | Replace the sole failed-commit inline map expression with a YAML map variable and variable-only `list.concat`; preserve failure persistence semantics. |
 | W107-CORR9 | Developer | provider compiler receipt after W107-CORR8 | Remove the unsupported list-valued `run_query` parameter default and pass `query_parameters` explicitly at all 13 calls. |
+| W107-CORR10 | Developer | Scheduler provider schema receipt | Replace unsupported workflow-level IAM with additive project-level Workflow invoker IAM and record accepted DEV scope. |
 | W107-S | Developer | W107-W | `infra/stg-api/scheduler/{main,variables,outputs}.tf`. |
 | W107-CD-D/W/S | Developer | corresponding stack; W107-CD-D also depends on W107-ST | Dataflow, Workflows, and Scheduler local deploy actions. |
 | W107-CD | Developer | W107-ST, W107-CD-D, W107-CD-W, W107-CD-S | `.github/workflows/cd.main.yml` · `README.md`. |
@@ -508,6 +510,21 @@ W107-S → W107-CD-S action                                      │
 | W107-H | CTO | W107-G | Diff, static contract, IAM, provider, KPI, and no-mutation reconciliation; recommendation to human approver. |
 
 ### Implementation Envelopes
+
+#### W107-CORR10 — Use Supported Scheduler Invoker IAM
+
+| Field | Value |
+|---|---|
+| Repository and working directory | `Arzov/stg-infra` · repository root |
+| Task IDs and objective | #107 W107-CORR10 · correct provider receipt `unsupported resource google_workflows_workflow_iam_member` with supported additive project IAM |
+| Allowed writes | `infra/stg-api/scheduler/main.tf` only |
+| Forbidden writes | Other Scheduler files · Workflows/Dataflow/Storage/BigQuery/Server/Mongo · actions/CD/README · SQL/YAML · scripts/tests · credentials/state/provider/GitHub/lifecycle |
+| Dependencies | W107-S · supplied provider schema rejection · dedicated Scheduler service account · accepted DEV project-wide Workflow invocation residual |
+| Frozen contracts | Same `var.project_id`, `roles/workflows.invoker`, and `serviceAccount:${google_service_account.scheduler.email}` · both workflow-name/execution-URI preconditions · exact Scheduler target URI/body/schedule/time zone · additive IAM · no other permission or behavior change |
+| Acceptance criteria | Replace only `google_workflows_workflow_iam_member.workflow_invoker` with `google_project_iam_member.workflow_invoker` · remove unsupported `region`/`workflow` resource arguments · preserve project/role/member exactly · preserve both lifecycle preconditions unchanged · update Scheduler `depends_on` to the new address · no stale unsupported resource/address · document that IAM permits this SA to invoke all Workflows in DEV project while exact preconditions constrain only job wiring |
+| Validation level | V1 static · sole-path Terraform diff · old/new project/role/member equivalence · precondition text comparison · dependency/reference scan · `git diff --check`; Terraform/provider validation remains V3 pending |
+| Expected evidence | Exact path/SHA · resource/address delta · preserved project/role/member/preconditions · updated dependency · zero stale references · accepted residual · pending provider receipt |
+| Exact mutation boundary | Sole child Scheduler `main.tf` only; no Terraform/provider/CD/data/secret/state, commit/push, GitHub, Issue, or lifecycle mutation unless separately authorized |
 
 #### W107-CORR9 — Require Query Parameters Explicitly
 
@@ -653,8 +670,8 @@ W107-S → W107-CD-S action                                      │
 | Allowed writes | `infra/stg-api/scheduler/main.tf` · `variables.tf` · `outputs.tf` |
 | Forbidden writes | Other stacks · CD/README · state/credentials/provider/GitHub |
 | Dependencies | W107-W accepted |
-| Frozen contracts | Backend `stg-api/scheduler` · `0 3 * * *` · `UTC` · body mode `incremental` · exact Workflow only |
-| Acceptance criteria | Scheduler API/job · invoker identity with only Workflow invocation · explicit execution URI input · job output · no Mongo/secret/storage/BigQuery/Dataflow access |
+| Frozen contracts | Backend `stg-api/scheduler` · `0 3 * * *` · `UTC` · body mode `incremental` · exact target URI/preconditions · accepted project-level invoker IAM residual |
+| Acceptance criteria | Scheduler API/job · dedicated invoker identity with project `roles/workflows.invoker` · explicit exact execution URI input/preconditions · job output · no Mongo/secret/storage/BigQuery/Dataflow access |
 | Validation level | V3 planned · static Terraform/cron/IAM/body review; later human plan/apply/Scheduler receipt |
 | Expected evidence | Exact resources/variables/outputs · schedule/body/IAM review · provider receipt |
 | Exact mutation boundary | Three listed Terraform files only; no Scheduler/Workflow execution, provider, state, credentials, or GitHub mutation |
@@ -770,3 +787,13 @@ Planning created only this specification. Human-authorized work start later crea
 | Default audit | Every subworkflow signature was inspected. Only three defaults remain: integer `0` for `record_failed_run.extracted_count`, `ingested_count`, and `tombstone_count`; no collection, string, null, or other default remains. |
 | Static validation | Raw template and reconstructed rendered YAML parsed successfully; maximum rendered expression `250/400` characters; rendered source `56,030/131,072` bytes with `75,042` bytes headroom; sole-path diff and `git diff --check` passed. |
 | Pending provider behavior | Next Workflows plan should retain supplied successful secret metadata/IAM as no-op and propose Workflow creation only. Apply must prove all signatures compile before the action can publish a URI version. Terraform/provider execution was `NOT PERFORMED`; `V2 unverified`; `V3 unverified`. |
+
+### W107-CORR10 Static Fan-In — 2026-08-13
+
+| Artifact | Receipt |
+|---|---|
+| Provider receipt and cause | Human-supplied Scheduler provider receipt: unsupported resource `google_workflows_workflow_iam_member`. The configured provider cannot plan/apply that workflow-level IAM resource, so Scheduler deployment remains unvalidated. |
+| Child correction | `Arzov/stg-infra@e84cd0aab2277639d8ce91e635b292625062e65a`; sole changed path `infra/stg-api/scheduler/main.tf`; draft PR `Arzov/stg-infra#9` head verified at that SHA. |
+| Static Terraform review | Replaced the unsupported resource with additive `google_project_iam_member.workflow_invoker`; `var.project_id`, `roles/workflows.invoker`, and the dedicated Scheduler service-account member are equivalent; both preconditions are unchanged; Scheduler dependency targets the new address; stale unsupported references `0`; `git diff --check` passed. |
+| Accepted residual | In DEV, the dedicated Scheduler service account may invoke all Workflows in the project rather than only the analytics Workflow. The job remains wired to the exact Workflow URI, but preconditions do not reduce IAM scope. No Mongo, secret, storage, BigQuery, or Dataflow permission was added. PRD remains separately gated and would carry the same residual if applied. |
+| Pending provider behavior | Next Scheduler plan should replace the unsupported desired address with one additive project IAM member and preserve the Scheduler job; because the unsupported resource never planned/applied successfully, no workflow-level IAM state is expected. Provider plan/apply must prove schema acceptance and resulting IAM/job convergence. Terraform/provider execution was `NOT PERFORMED`; `V2 unverified`; `V3 unverified`. |
