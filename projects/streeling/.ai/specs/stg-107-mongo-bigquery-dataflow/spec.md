@@ -366,6 +366,20 @@ W107-S ────────────────────────�
 
 W107-BQ, W107-S, W107-W, W107-WC, and W107-CD passed CTO V1 fan-in. W107-G remains the separately authorized human/provider evidence gate.
 
+### W107-W/W107-WC Provider Compile Failure — Receipt
+
+| Field | Value |
+|---|---|
+| Human receipt | Workflow provider compile failure: `Unterminated expression around text.match_regex(failure_message, "^Analytics failure...`). |
+| Root cause | Unquoted YAML scalar at `infra/stg-api/workflows/mongo_analytics.yaml.tmpl` line 201 whose plain scalar value contains `:` (the regex literal `^Analytics failure: stage=...`), which YAML parses as a mapping start and breaks the Workflows expression token stream. |
+| Local fix | Wrap the `condition:` value in single quotes only: `condition: '$${text.match_regex(failure_message, "^Analytics failure: stage=[a-z_]+$")}'`. Expression body and semantics are unchanged. |
+| Sole path | `infra/stg-api/workflows/mongo_analytics.yaml.tmpl` (line 201). No other file changed. |
+| Other colon scalars | Plain-scalar `:` (colon-space) hazard scan returned zero remaining lines; the only other `match_regex` condition (line 754) uses a regex with no colon and inside double-quoted string literals that YAML preserves. |
+| YAML parse | Expression-neutralized YAML parse (Python `PyYAML.safe_load` and Ruby `YAML.safe_load`) returns `OK` with top-level keys `main, persist_owned_snapshot_failure, ingest_one_collection, launch_and_poll_dataflow, read_final_source_count, render_sql, run_query, run_mart_queries`. |
+| Semantics | `condition` body string is identical before and after the wrap: `$${text.match_regex(failure_message, "^Analytics failure: stage=[a-z_]+$")}`. Workflows receives the same expression; only the YAML scalar quoting changed. |
+| Provider compile | Provider compile for the rendered Workflow remains a W107-G human/provider evidence gate; this is a static YAML correctness fix, not a provider run. |
+| No other side effects | No Terraform, provider, CD, data, lifecycle, or other source file changed. No `.tftest.hcl` was created or referenced. |
+
 ### W107-BQ — Current-State BigQuery Schema
 
 | Field | Value |
