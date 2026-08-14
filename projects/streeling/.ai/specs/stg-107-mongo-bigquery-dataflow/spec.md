@@ -417,6 +417,7 @@ Official constraints: [Workflows expressions](https://cloud.google.com/workflows
 | Publisher permission | Terraform CD service account needs exact-secret `secretmanager.versions.add`, delivered by `roles/secretmanager.secretVersionAdder`; Terraform apply also needs its existing ability to create secret metadata and set exact-secret IAM. No payload accessor is granted to the publisher. |
 | Workflow expression parser | Workflows expressions are limited to 400 characters; ordinary YAML parsing does not compile the provider expression language. Base64-transport declarative SQL, render through one-replacement-per-step `render_sql`, statically reject nested replacement chains/oversized expressions, and require a provider compile receipt before any execution evidence. |
 | Scheduler IAM scope | Provider receipt reports unsupported resource `google_workflows_workflow_iam_member`. Use additive `google_project_iam_member` with the same project, `roles/workflows.invoker`, and dedicated Scheduler service-account member. Accepted DEV residual: authorization covers all Workflows in the DEV project, not only `stg-api-mongo-analytics`; exact workflow-name/execution-URI preconditions constrain Terraform wiring but do not narrow IAM permission. PRD remains separately gated and would inherit the same project-wide scope if later applied. |
+| Failed-run watermark source | Human DEV runtime receipt: after an ingestion failure, failed-run persistence returned handler HTTP 400 before the sanitized ingestion raise. `commit_ingestion_run.sql.tmpl` placed `WHERE ${run_succeeded} AND ${advance_watermark}` after a constant-only watermark `SELECT` with no `FROM`; the handler query failed and masked the original ingestion error. Add exactly one constant row `FROM (SELECT 1) AS watermark_guard` before the existing predicate. This changes no placeholder, predicate, transaction, MERGE, or truth-table behavior; the next authorized DEV run may now reveal the original upstream ingestion failure rather than prove ingestion success. |
 | Full daily ID scan | Required for exact deletes; stream IDs only, bound workers, record duration/counts, and fail without watermark movement. |
 | Sensitive raw payload | Restricted identities only · no log payload · sanitized quarantine metadata · no dashboard/human raw binding. |
 | Dataset-wide technical access | Human accepts broader access inside dedicated `stg_api` to remove custom-role creation and runtime table-IAM mutation. Residual risk: either pipeline identity can edit every current/future table in that dataset; isolation depends on keeping non-pipeline data and dashboard principals out. |
@@ -488,7 +489,8 @@ W107-T transformation SQL ─────┴→ W107-W Workflows ─────
 Mongo job output/secrets ─────────→ W107-CORR6 secret publish ─┼→ W107-S Scheduler
 W107-W/CORR6 → W107-CORR7 SQL → W107-CORR8 map → W107-CORR9 params
 W107-S → W107-CORR10 Scheduler project IAM ────────────────────┼→ W107-CD-S action
-W107-CORR9/CORR10 → W107-CD global CD + README                ├→ W107-G provider evidence
+W107-G handler 400 → W107-CORR11 constant-row SQL ─────────────┤
+W107-CORR9/CORR10/CORR11 → W107-CD global CD + README         ├→ W107-G provider evidence
                                                                └→ W107-G provider evidence → W107-H fan-in
 ```
 
@@ -503,6 +505,7 @@ W107-CORR9/CORR10 → W107-CD global CD + README                ├→ W107-G pr
 | W107-CORR8 | Developer | provider compiler receipt after W107-CORR7 | Replace the sole failed-commit inline map expression with a YAML map variable and variable-only `list.concat`; preserve failure persistence semantics. |
 | W107-CORR9 | Developer | provider compiler receipt after W107-CORR8 | Remove the unsupported list-valued `run_query` parameter default and pass `query_parameters` explicitly at all 13 calls. |
 | W107-CORR10 | Developer | Scheduler provider schema receipt | Replace unsupported workflow-level IAM with additive project-level Workflow invoker IAM and record accepted DEV scope. |
+| W107-CORR11 | Developer | DEV runtime handler HTTP 400 | Add a constant source row before the existing failed-run watermark predicate; preserve SQL semantics and unmask the original ingestion failure. |
 | W107-S | Developer | W107-W | `infra/stg-api/scheduler/{main,variables,outputs}.tf`. |
 | W107-CD-D/W/S | Developer | corresponding stack; W107-CD-D also depends on W107-ST | Dataflow, Workflows, and Scheduler local deploy actions. |
 | W107-CD | Developer | W107-ST, W107-CD-D, W107-CD-W, W107-CD-S | `.github/workflows/cd.main.yml` · `README.md`. |
@@ -510,6 +513,21 @@ W107-CORR9/CORR10 → W107-CD global CD + README                ├→ W107-G pr
 | W107-H | CTO | W107-G | Diff, static contract, IAM, provider, KPI, and no-mutation reconciliation; recommendation to human approver. |
 
 ### Implementation Envelopes
+
+#### W107-CORR11 — Anchor Failed-Run Watermark Predicate
+
+| Field | Value |
+|---|---|
+| Repository and working directory | `Arzov/stg-infra` · repository root |
+| Task IDs and objective | #107 W107-CORR11 · correct failed-run persistence handler HTTP 400 so it no longer masks the original DEV ingestion failure |
+| Allowed writes | `infra/stg-api/dataflow/sql/commit_ingestion_run.sql.tmpl` only |
+| Forbidden writes | Other SQL · Terraform · Workflow/Scheduler YAML · actions/CD/README · scripts/tests · credentials/state/provider/GitHub/lifecycle |
+| Dependencies | Human DEV runtime receipt · existing failure order `record_failed_pending_runs` before sanitized raise · W107-CORR7 renderer and commit placeholder inventory |
+| Frozen contracts | All 14 placeholders · four assertions · transaction boundary · run-record MERGE · watermark MERGE · exact `WHERE ${run_succeeded} AND ${advance_watermark}` predicate · tuple comparison · success/failure counts/status/watermark semantics · handler ordering |
+| Acceptance criteria | Add exactly `FROM (SELECT 1) AS watermark_guard` immediately before the existing watermark predicate · no other SQL change · placeholder inventory unchanged · one `BEGIN`/`COMMIT` and two MERGEs unchanged · truth table remains: `true/true` one watermark source row, `true/false` zero, `false/true` assertion failure, `false/false` failed run with zero watermark rows · record that the handler 400 masked the original ingest error and correction does not identify/fix that upstream failure |
+| Validation level | V1 static · sole-line diff · previous-revision byte comparison excluding insertion · placeholder/MERGE/transaction/predicate assertions · four-state truth table · Workflow handler-order review · `git diff --check`; SQL/provider/runtime validation remains V3 pending |
+| Expected evidence | Exact path/SHA · sole insertion · unchanged placeholder inventory/transaction/MERGEs/predicate · truth table · masking assessment · pending DEV rerun |
+| Exact mutation boundary | Sole commit SQL template only; no Terraform/provider/CD/rerun/data/secret/state, commit/push, GitHub, Issue, or lifecycle mutation unless separately authorized |
 
 #### W107-CORR10 — Use Supported Scheduler Invoker IAM
 
@@ -797,3 +815,14 @@ Planning created only this specification. Human-authorized work start later crea
 | Static Terraform review | Replaced the unsupported resource with additive `google_project_iam_member.workflow_invoker`; `var.project_id`, `roles/workflows.invoker`, and the dedicated Scheduler service-account member are equivalent; both preconditions are unchanged; Scheduler dependency targets the new address; stale unsupported references `0`; `git diff --check` passed. |
 | Accepted residual | In DEV, the dedicated Scheduler service account may invoke all Workflows in the project rather than only the analytics Workflow. The job remains wired to the exact Workflow URI, but preconditions do not reduce IAM scope. No Mongo, secret, storage, BigQuery, or Dataflow permission was added. PRD remains separately gated and would carry the same residual if applied. |
 | Pending provider behavior | Next Scheduler plan should replace the unsupported desired address with one additive project IAM member and preserve the Scheduler job; because the unsupported resource never planned/applied successfully, no workflow-level IAM state is expected. Provider plan/apply must prove schema acceptance and resulting IAM/job convergence. Terraform/provider execution was `NOT PERFORMED`; `V2 unverified`; `V3 unverified`. |
+
+### W107-CORR11 Static Fan-In — 2026-08-13
+
+| Artifact | Receipt |
+|---|---|
+| Runtime receipt and masking cause | Human-supplied DEV receipt: the ingestion exception path reached failed-run persistence, whose BigQuery handler query returned HTTP 400. `fail_all_pending_collection_runs` executes before `sanitize_ingestion_failure` and its `run_query` error is unhandled, so the handler 400 replaced the original ingestion failure signal. No successful ingestion is evidenced. |
+| SQL cause/correction | The watermark MERGE source selected constants and then applied `WHERE ${run_succeeded} AND ${advance_watermark}` without a source relation. Add one constant row `FROM (SELECT 1) AS watermark_guard` immediately before that unchanged predicate, allowing the predicate to emit one or zero rows declaratively. |
+| Child correction | `Arzov/stg-infra@0373f71f2a365299d411c902f42aab26e5cfb910`; sole changed path `infra/stg-api/dataflow/sql/commit_ingestion_run.sql.tmpl`; draft PR `Arzov/stg-infra#9` head verified at that SHA. |
+| Static preservation | Removing the one added line reproduces the previous SQL byte-for-byte. All 14 placeholders, four assertions, one transaction, two MERGEs, and the watermark predicate are unchanged; `git diff --check` passed. |
+| Truth table | `run_succeeded=true/advance=true`: assertion passes and one watermark source row · `true/false`: pass and zero rows · `false/true`: assertion fails before transaction · `false/false`: failed run persists and watermark source has zero rows. |
+| Pending runtime behavior | A future separately authorized DEV run should allow failed-run persistence to complete when the upstream ingestion still fails, but may then expose the original ingestion error that was previously masked. It must not be treated as expected success. Provider execution and rerun were `NOT PERFORMED`; `V2 unverified`; `V3 unverified`. |
