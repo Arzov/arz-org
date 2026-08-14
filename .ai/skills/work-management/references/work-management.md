@@ -129,7 +129,7 @@ Not included:
 
 1. CTO maps every executable acceptance criterion to a behavior test.
 2. CTO writes executable acceptance/regression/characterization tests before production implementation.
-   - Terraform is excluded: no executable Terraform test artifacts or `.tftest.hcl`; use static review and applicable format/init/validate/saved-plan/provider evidence.
+   - Purely declarative Terraform/HCL, YAML/JSON manifests, declarative SQL, policy, and configuration are excluded from separate executable-test authoring; use applicable static/schema/lint/render/format/validate/dry-run/plan/provider evidence. Embedded imperative code remains test-first.
 3. Tests replace databases, networks, cloud APIs, payment gateways, devices, and services with mocks or in-memory fakes.
 4. CTO or a delegated agent runs the focused Red command when the runtime permits it.
 5. Production packages freeze CTO-owned test paths; a test-contract defect returns to CTO replanning.

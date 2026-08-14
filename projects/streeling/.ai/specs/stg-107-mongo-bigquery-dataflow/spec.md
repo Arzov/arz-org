@@ -7,7 +7,7 @@ Central work: `Arzov/arz-org#107`
 |---|---|---|
 | §1 Intent | CEO | approved |
 | §2 Delivery Plan | CTO | human-approved |
-| §3 Evidence | CTO | human-approved · Terraform declarative exception |
+| §3 Evidence | CTO | human-approved · declarative-artifact exception |
 | §4 Work Packages | CTO | V1 fan-in accepted · W107-G provider evidence pending |
 
 ## 1. Intent — WHAT/WHY
@@ -261,7 +261,7 @@ No Terraform/provider/CD/data/state/Git/GitHub/lifecycle mutation is authorized 
 | PASS | `SUCCESS` and another `RUNNING` return before secret access/Dataflow/raw DML; only `FAILED` transfers ownership. Every handled owner failure attempts an owner-scoped `FAILED` update while preserving the primary safe-stage failure; abrupt stale `RUNNING` remains fail-closed/manual. |
 | PASS | Exact accepted source/stage/distinct zero reaches the atomic physical delete; unavailable, stale, ambiguous, non-final, non-integral, malformed, duplicate-ID, or divergent evidence still stops before raw DML. |
 | PASS | Staging has no automatic expiration. Failed or pre-barrier staging remains restricted until separately authorized cleanup; successful staging is cleaned only after all 17 applies and mart completion. |
-| PASS | Raw DML starts only after terminal job, exact metric, staging schema/JSON/ID, and conservation gates; raw plus collection success share one transaction; JSON-equal rows are no-op; marts wait for 17 successful collection returns; obsolete incremental/replay/watermark/tombstone paths and Terraform executable tests are absent. |
+| PASS | Raw DML starts only after terminal job, exact metric, staging schema/JSON/ID, and conservation gates; raw plus collection success share one transaction; JSON-equal rows are no-op; marts wait for 17 successful collection returns; obsolete incremental/replay/watermark/tombstone paths and separate executable tests for declarative artifacts are absent. |
 | PASS | Secret payload/result/error variables are cleared on handled paths; logs and raises use constant stages or allowlisted collection/run identifiers; plaintext URI exposure remains a mandatory W107-G provider-metadata gate. |
 | PASS | Static source inventory is 57,450 bytes before Terraform rendering; no oversized/nested Workflows expression was found. Rendered-source `<128 KB`, expression `<400`, YAML/provider compilation, SQL serialization, and connector semantics remain W107-G evidence, not static claims. |
 
@@ -326,9 +326,9 @@ W107-CD changes no Terraform/runtime interface. It removes `cursor_field` from t
 | E5 | AC9 | V1 Scheduler body/DAG review · duplicate/concurrent controlled run receipts | V1 + provider |
 | E6 | AC10–AC11 | V1 state/CD/interface review · human validation/plan/apply/CD evidence | V1 + provider |
 
-### Terraform Declarative Evidence
+### Declarative Evidence
 
-- Executable applicability: no; Terraform declarations use static and provider evidence only.
+- Executable applicability: no for the purely declarative Terraform/HCL, YAML/JSON manifest, declarative SQL, policy, and configuration artifacts in scope; they use applicable static/schema/lint/render/format/validate/dry-run/plan/provider evidence. Embedded imperative code, if introduced, is not exempt and remains test-first.
 - CTO V1 review covers exact declarations, rendered Workflow/Scheduler contracts, SQL invariants, IAM, state ownership, CD interfaces, stale-policy removal, expression/source limits, and destructive-plan risks.
 - Human/provider evidence proves formatting, initialization, validation, saved-plan shape, apply convergence, Workflow compilation, managed-template metrics, BigQuery transactions, scheduling, and controlled data behavior.
 - No static review claims Mongo completeness, provider compilation, IAM effect, Dataflow metric availability, BigQuery atomicity, or actual data conservation.
@@ -403,7 +403,7 @@ W107-BQ, W107-S, W107-W, W107-WC, and W107-CD passed CTO V1 fan-in. W107-G remai
 | Repository and working directory | `Arzov/stg-infra` · repository root |
 | Task IDs and objective | #107 `W107-WC` · correct W107-W logical ownership, recoverable failure, and verified-empty behavior without weakening any completeness gate |
 | Allowed writes | `infra/stg-api/workflows/main.tf` · `infra/stg-api/workflows/mongo_analytics.yaml.tmpl` · `infra/stg-api/dataflow/sql/claim_snapshot.sql.tmpl` · `infra/stg-api/dataflow/sql/apply_snapshot.sql.tmpl` · `infra/stg-api/dataflow/sql/create_staging.sql.tmpl` · create `infra/stg-api/dataflow/sql/fail_snapshot.sql.tmpl` only |
-| Forbidden writes | Accepted BigQuery/Scheduler schema and Terraform · all other SQL · marts · actions/global CD/README/specs · credentials/state/generated files · executable Terraform tests · Git/GitHub/provider/data/lifecycle |
+| Forbidden writes | Accepted BigQuery/Scheduler schema and Terraform · all other SQL · marts · actions/global CD/README/specs · credentials/state/generated files · separate executable tests for declarative artifacts · Git/GitHub/provider/data/lifecycle |
 | Dependencies | W107-W adversarial findings · accepted BQ raw/control schema · parameterless entrypoint · exact metric/staging gates · existing safe-stage contract |
 | Frozen contracts | Exact 17 collections/order · one unfiltered managed job each · accepted raw/control fields · no mode/bounds/selector/watermark/replay/second job/tombstone · no raw DML before terminal/metric/staging/conservation gates · atomic raw/control transaction · smart no-op · physical delete · marts after 17 · URI hygiene |
 | Acceptance criteria | Move claim observation/mutation into one serialized transaction using one `MERGE` keyed by `snapshot_date` plus exact postcondition · provider-concurrent claims can yield at most one `CLAIMED` owner · existing `SUCCESS` and another active `RUNNING` launch no Dataflow job and perform no raw DML · only `FAILED` may atomically transfer ownership to a new parameterless run · every handled owner failure attempts owner-scoped `FAILED` persistence without masking/leaking the original safe stage · abrupt stale `RUNNING` remains fail-closed/manual · remove only the blanket `staged_row_count=0 AND previous_raw_count>0` assertion so exact accepted source/stage/distinct zero may physically clear raw · every unavailable/divergent counter still reaches zero raw DML · remove automatic staging expiration · preserve transaction conservation, controls, failed-staging retention, successful cleanup, 17/mart barrier, expression/source limits, and zero obsolete paths |

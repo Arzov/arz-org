@@ -88,7 +88,7 @@ Claude Code and OpenCode share the `.ai/` skill content and nothing else. Sessio
 Use `references/engineering-standards.md` → *Validation Ladder*.
 
 - CTO selects the level and writes executable behavior tests before production implementation.
-- Terraform is excluded from executable-test authoring: never create or require `.tftest.hcl`; use static review and applicable format/init/validate/saved-plan/provider evidence.
+- Purely declarative Terraform/HCL, YAML/JSON manifests, declarative SQL, policy, and configuration are excluded from separate executable-test authoring; use applicable static/schema/lint/render/format/validate/dry-run/plan/provider evidence. Embedded imperative code remains test-first.
 - Any authorized agent executes README-owned commands when the runtime permits it; human/CI output remains valid evidence.
 - Each executable repository README is the command source of truth.
 - Pick the validation level before delegating.

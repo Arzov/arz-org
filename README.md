@@ -70,7 +70,7 @@ Leaders use dependency graphs, dispatch independent ready nodes concurrently, an
 - Environments: exactly LOC, DEV, and PRD. LOC is exclusively local execution and is never provisioned, deployed, or managed by CI/infrastructure. CI/infrastructure manages only DEV and PRD: development prereleases → DEV; release candidates and final releases → PRD.
 - Validation: `V0`/`V1` are static; `V2` is targeted README command output; `V3` is full README test/build/lint/coverage output. Evidence may be agent-, human-, or CI-executed.
 - Executable changes use CTO-authored tests before production implementation, mocked external boundaries, default agent execution of applicable tests/builds/compiles, and no dead code. Clean ≥95% configured coverage metrics require fresh agent/human/CI evidence.
-- Terraform declarations are the exception: Arzov creates no `.tftest.hcl` or executable Terraform tests and uses static review plus applicable format/init/validate/saved-plan/provider evidence.
+- Purely declarative Terraform/HCL, YAML/JSON manifests, declarative SQL, policy, and configuration receive no separate executable tests; Arzov uses applicable static/schema/lint/render/format/validate/dry-run/plan/provider evidence. Embedded imperative code remains test-first.
 - Code, comments, runtime configuration, and engineering evidence are English-only.
 
 ## Documentation
