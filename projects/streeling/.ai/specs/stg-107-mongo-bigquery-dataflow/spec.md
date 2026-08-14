@@ -119,7 +119,7 @@ Manual authorized execution(mode = full|replay)
 | Staging | Workflow creates a run-scoped BigQuery table with managed-template output fields `id STRING`, `source_data STRING`, and `timestamp TIMESTAMP`; the template appends there, never directly to protected `raw_*`. |
 | Source read | MongoDB secondary-preferred read where supported · exact database and collection allowlist · no write privilege. |
 | Connectivity | Follow the legacy direct Atlas→Dataflow connector pattern, adapted to current Atlas/GCP networking and least privilege; no proxy, API application change, or Mongo write path. |
-| Secret | Mongo URI stays in Secret Manager; Terraform accepts only its secret identifier. Workflow resolves it at runtime and passes it as the required managed-template `mongoDbUri` launch parameter; source, Terraform, summaries, and logs never print it. |
+| Secret | Workflows Terraform creates Secret Manager metadata/IAM only. The existing Workflows action composes and publishes the URI after apply; Workflow resolves `versions/latest` at runtime and passes it as the required managed-template `mongoDbUri` launch parameter. Source, Terraform state/plan, outputs, summaries, artifacts, command arguments, and logs never carry the URI. |
 | Envelope | Post-template SQL maps `id` to `source_id`, extracts the configured source cursor timestamp from `source_data`, uses template `timestamp` as `ingested_at`, adds `run_id` and `is_tombstone=false`, and parses lossless whole-document JSON into `payload`. |
 | Merge | Stage by `run_id`; deduplicate each `source_id` to maximum `(source_updated_at, source_id)`; `MERGE` target by `source_id`; update only when incoming tuple is not older. |
 | Watermark | One row per collection; maximum successfully merged `(updatedAt, _id)`; advance only after merge, reconciliation, counts, and run record complete. |
@@ -162,10 +162,10 @@ All mart writes use BigQuery `MERGE` keyed by `snapshot_date`; rerunning a date 
 | Identity | Least-privilege contract |
 |---|---|
 | Dataflow worker | Dataflow worker · object access on the existing Storage-owned stg-api bucket · project `roles/bigquery.jobUser` · dataset `stg_api` `roles/bigquery.dataEditor` · no Secret Manager access. |
-| Workflow | Access the exact Mongo URI secret · launch/inspect Dataflow jobs · act as the exact worker service account · project `roles/bigquery.jobUser` · dataset `stg_api` `roles/bigquery.dataEditor` · logging writer. |
+| Workflow | Access the exact Terraform-owned Mongo URI secret · launch/inspect Dataflow jobs · act as the exact worker service account · project `roles/bigquery.jobUser` · dataset `stg_api` `roles/bigquery.dataEditor` · logging writer. |
 | Scheduler | Invoke only the exact Workflow; no Mongo, Dataflow worker, storage, secret, or BigQuery data access. |
-| Terraform CD | Existing environment-scoped GCP deployment credential provisions resources; its value and concrete member are never output or committed. |
-| Mongo | Read-only database user through the approved direct Atlas→Dataflow connectivity pattern; URI held in Secret Manager and represented in Terraform only by an environment-specific secret ID variable; no Atlas admin or write role. |
+| Terraform CD | Existing environment-scoped GCP deployment identity provisions the secret metadata/IAM and receives exact-secret `roles/secretmanager.secretVersionAdder`; its credential and composed Mongo URI are never output, committed, summarized, or stored in Terraform state. |
+| Mongo | Read-only database user through the approved direct Atlas→Dataflow connectivity pattern; username/password come from existing GitHub environment secrets, host comes from the Mongo job output, and the composed URI is published only as a Secret Manager version; no Atlas admin or write role. |
 
 Human-approved simplification accepts broader editor access within the dedicated technical dataset `stg_api` for the two pipeline identities. It does not grant project-wide BigQuery data editing, dashboard access, or access to another dataset; #111 owns future dashboard viewer IAM.
 
@@ -175,7 +175,7 @@ Human-approved simplification accepts broader editor access within the dedicated
 |---|---|---|
 | Storage | `infra/stg-api/storage/**` · `stg-api/storage` | Sole lifecycle owner of the existing stg-api bucket and authoritative `bucket_name`/`bucket_url` outputs; #107 changes no Storage Terraform resource. |
 | Dataflow | `infra/stg-api/dataflow/**` · `stg-api/dataflow` | Dataflow/Storage APIs · worker identity · data-read of the Storage-owned bucket · additive worker object IAM · project BigQuery job permission · dataset `stg_api` editor member · managed-template path/version and temp/staging outputs. No bucket lifecycle or Secret Manager. |
-| Workflows | `infra/stg-api/workflows/**` · `stg-api/workflows` | Workflow definition/identity · exact secret access · exact worker impersonation · project BigQuery job permission · dataset `stg_api` editor member · orchestration and Scheduler outputs. No custom role, table IAM, or runtime IAM mutation. |
+| Workflows | `infra/stg-api/workflows/**` · `stg-api/workflows` | Secret metadata · Workflow exact-secret access · Terraform CD exact-secret version publication · Workflow definition/identity · exact worker impersonation · project BigQuery job permission · dataset `stg_api` editor member · orchestration and Scheduler outputs. Terraform owns no secret version/payload; no custom role, table IAM, or runtime IAM mutation. |
 | Scheduler | `infra/stg-api/scheduler/**` · `stg-api/scheduler` | Scheduler API/job · invoker identity/IAM · `0 3 * * *` and `UTC`. |
 
 - Cross-stack values use action/job outputs passed directly through global CD; no `terraform_remote_state`, shared state, or copied bucket environment variable.
@@ -189,11 +189,12 @@ Human-approved simplification accepts broader editor access within the dedicated
 1. Update the existing Storage action to expose `bucket_name`; retain the three local component actions at `.github/actions/cd/stg-api/deploy-{dataflow,workflows,scheduler}/action.yml`.
 2. Add normal global-CD jobs gated by `inputs.mongo_state_migration == false`.
 3. Expose Storage action/job `bucket_name`; deploy Dataflow after Storage and BigQuery and pass that output as its required `storage_bucket_name` input.
-4. Deploy Workflows after Dataflow and BigQuery; deploy Scheduler after Workflows.
-5. Preserve Server after MongoDB and Storage; preserve existing MongoDB, Storage, BigQuery, Maps, and Play Store behavior.
-6. Preserve migration-only behavior when `mongo_state_migration == true`; do not remove it while future PRD migration remains pending.
-7. Require saved-plan apply in each affected Terraform action and summarize only non-sensitive outputs.
-8. Update `stg-infra/README.md` component, validation, DAG, configuration-name, one-bucket ownership, and manual-dispatch documentation without changing the manual-only trigger.
+4. Deploy Workflows after MongoDB, Dataflow, and BigQuery; pass Mongo username/password GitHub secrets and Mongo `mongo_host` output into the existing Workflows action, then publish the URI version inside that action after Terraform apply.
+5. Keep secret publication inside `.github/actions/cd/stg-api/deploy-workflows/action.yml`; do not add a job, workflow, Terraform secret version, file artifact, or output carrying the URI.
+6. Preserve Server after MongoDB and Storage; preserve existing MongoDB, Storage, BigQuery, Maps, and Play Store behavior.
+7. Preserve migration-only behavior when `mongo_state_migration == true`; do not remove it while future PRD migration remains pending.
+8. Require saved-plan apply in each affected Terraform action and summarize only non-sensitive outputs.
+9. Update `stg-infra/README.md` component, validation, DAG, configuration-name, one-bucket/secret ownership, and manual-dispatch documentation without changing the manual-only trigger.
 
 The same Workflow is the sole orchestration entrypoint: an authorized operator invokes it manually for DEV validation with an explicit mode and bounds, while Cloud Scheduler invokes incremental mode daily at `0 3 * * *` in `UTC`. Any manual PRD Workflow execution requires separate exact human authorization naming the environment, mode, and bounds.
 
@@ -203,31 +204,104 @@ The same Workflow is the sole orchestration entrypoint: an authorized operator i
 |---|---|
 | Storage | Existing `google_storage_bucket.storage`; existing Terraform outputs `bucket_name` and `bucket_url`; no #107 Terraform resource change |
 | Dataflow | `google_project_service.dataflow` · `google_project_service.storage` · `google_service_account.worker` · `data.google_storage_bucket.storage` · worker `roles/dataflow.worker` and project `roles/bigquery.jobUser` · `google_bigquery_dataset_iam_member.worker_data_editor` on `stg_api` · additive Storage-bucket worker member; no `google_storage_bucket` resource |
-| Workflows | `google_project_service.workflows` · `google_project_service.secret_manager` · `google_service_account.workflow` · `google_workflows_workflow.mongo_analytics` · exact-secret accessor · exact worker `roles/iam.serviceAccountUser` · Dataflow launch/inspect · project `roles/bigquery.jobUser` · `google_bigquery_dataset_iam_member.workflow_data_editor` on `stg_api` · logging IAM; no custom role/table IAM |
+| Workflows | `google_project_service.workflows` · `google_project_service.secret_manager` · `google_secret_manager_secret.mongo_uri` · `google_service_account.workflow` · Workflow exact-secret accessor · Terraform CD exact-secret `roles/secretmanager.secretVersionAdder` · `google_workflows_workflow.mongo_analytics` · exact worker `roles/iam.serviceAccountUser` · Dataflow launch/inspect · project `roles/bigquery.jobUser` · `google_bigquery_dataset_iam_member.workflow_data_editor` on `stg_api` · logging IAM; no Terraform secret version/custom role/table IAM |
 | Scheduler | `google_project_service.scheduler` · `google_service_account.scheduler` · exact `google_workflows_workflow_iam_member.workflow_invoker` · `google_cloud_scheduler_job.mongo_analytics` |
 
 | Stack | Exact variables |
 |---|---|
 | Dataflow | `project_id` · `region` · `dataflow_template_version` · `worker_service_account_id` · `storage_bucket_name` |
-| Workflows | `project_id` · `region` · `dataset_id` · `mongo_database` · `mongo_uri_secret_id` · `workflow_service_account_id` · `dataflow_template_path` · `dataflow_worker_service_account_email` · `dataflow_worker_service_account_name` · `dataflow_temp_location` · `dataflow_staging_location` · `dataflow_max_workers` · `collection_config` |
+| Workflows | `project_id` · `region` · `dataset_id` · `mongo_database` · `mongo_uri_secret_id` · `workflow_service_account_id` · `secret_publisher_service_account_email` · `dataflow_template_path` · `dataflow_worker_service_account_email` · `dataflow_worker_service_account_name` · `dataflow_temp_location` · `dataflow_staging_location` · `dataflow_max_workers` · `collection_config` |
 | Scheduler | `project_id` · `region` · `workflow_name` · `workflow_execution_uri` · `scheduler_service_account_id` · `schedule` · `time_zone` |
 
 | Stack | Exact outputs |
 |---|---|
 | Storage action/job | `bucket_name` passed from existing Terraform output; `bucket_url` remains a Terraform/summary output and is not required by Dataflow |
 | Dataflow | `dataflow_template_path` · `worker_service_account_email` · `worker_service_account_name` · `temp_location` · `staging_location`; no bucket lifecycle output |
-| Workflows | `workflow_name` · `workflow_execution_uri` · `workflow_service_account_email` · `workflow_service_account_name` |
+| Workflows | `workflow_name` · `workflow_execution_uri` · `workflow_service_account_email` · `workflow_service_account_name` · `mongo_database` · `mongo_uri_secret_id`; database/secret ID are non-sensitive metadata consumed by the same deploy action |
 | Scheduler | `scheduler_job_name` · `scheduler_service_account_email` |
 
 | CD component | Environment configuration names |
 |---|---|
 | Shared | Existing `TERRAFORM_GCS_BUCKET_NAME` · existing secret `TERRAFORM_GCP_SERVICE_ACCOUNT` |
 | Dataflow | `STG_API_DATAFLOW_GCP_PROJECT_ID` · `STG_API_DATAFLOW_REGION` · `STG_API_DATAFLOW_TEMPLATE_VERSION` · Storage `bucket_name` job output passed as non-secret action input |
-| Workflows | `STG_API_WORKFLOWS_GCP_PROJECT_ID` · `STG_API_WORKFLOWS_REGION` · cross-stack Dataflow outputs passed as non-secret variables |
+| Workflows | `STG_API_WORKFLOWS_GCP_PROJECT_ID` · `STG_API_WORKFLOWS_REGION` · existing secrets `STG_API_MONGO_ATLAS_DB_USER`/`STG_API_MONGO_ATLAS_DB_PASSWORD` · Mongo `mongo_host` job output · cross-stack Dataflow outputs |
 | Scheduler | `STG_API_SCHEDULER_GCP_PROJECT_ID` · `STG_API_SCHEDULER_REGION` · Workflow execution URI passed as a non-secret variable |
 
 - `collection_config` is the exact 17-entry map from §2 inventory; each entry contains `collection`, `raw_table_id`, and `cursor_field` only.
 - Defaults permitted only for `worker_service_account_id="stg-api-dataflow-worker"`, `dataset_id="stg_api"`, `mongo_database="stg-api"`, `mongo_uri_secret_id="stg-api-mongo-uri"`, `workflow_service_account_id="stg-api-analytics-workflow"`, `dataflow_max_workers=4`, `scheduler_service_account_id="stg-api-analytics-scheduler"`, `schedule="0 3 * * *"`, and `time_zone="UTC"`. Global CD does not map GitHub environment variables for the Dataflow worker ID, five Workflow defaults, or three Scheduler defaults; direct Terraform callers retain override capability. Other environment/provider identities and the dated template version have no invented concrete default.
+
+### Mongo URI Secret Publication
+
+| Concern | Contract |
+|---|---|
+| Terraform | Create `google_secret_manager_secret.mongo_uri` with `secret_id=var.mongo_uri_secret_id` and automatic replication · bind Workflow `roles/secretmanager.secretAccessor` to that resource · bind `var.secret_publisher_service_account_email` exact-secret `roles/secretmanager.secretVersionAdder` · never declare `google_secret_manager_secret_version` or a payload variable/output. |
+| Publisher identity | Existing `TERRAFORM_GCP_SERVICE_ACCOUNT` JSON input; action extracts `.client_email` with `jq -er`, validates a service-account email, and passes only that non-secret email to Terraform as `secret_publisher_service_account_email`. The extraction step never prints or creates another persisted copy of the JSON; the existing auth action retains ownership of its runner-temporary credential-file lifecycle. |
+| Action inputs | Required `mongo_username` · `mongo_password` · `mongo_host` in existing `deploy-workflows`; global Workflows job passes existing GitHub secrets `STG_API_MONGO_ATLAS_DB_USER`/`STG_API_MONGO_ATLAS_DB_PASSWORD` and `needs.deploy-stg-api-mongo.outputs.mongo_host`. |
+| GCP CLI | Existing action authentication remains first · add `google-github-actions/setup-gcloud@v2` before publication because no setup-gcloud step currently exists · use that authenticated context after Terraform apply. |
+| URI construction | Reject empty values; require DNS-label host `^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*$` with no scheme, userinfo, slash, query, port, whitespace, empty label, or leading/trailing hyphen · URL-encode username, password, and Terraform-output database independently by stdin with `printf '%s' "$value" \| jq -sRr @uri` · compose `mongodb+srv://{user}:{password}@{host}/{database}?retryWrites=true&w=majority`. |
+| Secret hygiene | Run `set -euo pipefail`, never `set -x` · mask encoded username/password and full URI before use · keep values in step-local shell variables · never write URI/components to `$GITHUB_ENV`, `$GITHUB_OUTPUT`, files, artifacts, summaries, Terraform variables/state, or command arguments · publish by stdin and suppress normal stdout. |
+| Version semantics | `gcloud secrets versions add "$secret_id" --project="$project_id" --data-file=- --quiet`; Secret Manager versions are immutable and every successful normal CD run appends one enabled version, which becomes `latest`. Equivalent duplicate versions on rerun are accepted; payload deduplication is rejected because it would require payload read access. |
+| Failure/idempotency | Terraform apply completes metadata/IAM before publication. if publication fails → Workflows job fails; infrastructure may already converge but no success receipt is emitted. Rerun safely re-applies Terraform and appends a new version; an ambiguous post-request failure may produce an equivalent duplicate version. Never disable/destroy previous versions automatically. |
+
+Exact publisher-principal extraction before Terraform plan:
+
+```bash
+set -euo pipefail
+publisher_email="$(printf '%s' "$TERRAFORM_CREDENTIALS_JSON" | jq -er '
+  .client_email
+  | select(type == "string")
+  | select(test("^[a-z][a-z0-9-]{4,28}[a-z0-9]@[a-z][a-z0-9-]{4,28}[a-z0-9]\\.iam\\.gserviceaccount\\.com$"))
+')"
+printf 'publisher_service_account_email=%s\n' "$publisher_email" >> "$GITHUB_OUTPUT"
+```
+
+- Step environment: `TERRAFORM_CREDENTIALS_JSON: ${{ inputs.terraform_gcp_service_account }}`.
+- Terraform plan adds only `-var="secret_publisher_service_account_email=${{ steps.publisher_identity.outputs.publisher_service_account_email }}"`.
+- The extracted email is non-sensitive; credentials JSON is never a shell command argument, output, action-created artifact, summary, or log value. The existing auth action may create its documented runner-temporary credentials file for ADC and cleans it in post-action handling.
+
+Exact Workflows action order:
+
+1. `google-github-actions/auth@v2`.
+2. `google-github-actions/setup-gcloud@v2`.
+3. Terraform setup/init.
+4. Extract publisher service-account email.
+5. Saved Terraform plan/apply.
+6. Read `mongo_database` and `mongo_uri_secret_id` directly from non-sensitive Terraform outputs while constructing and publishing one secret version by stdin.
+7. Emit the existing non-sensitive Workflow outputs to the composite-action interface.
+8. Emit only existing sanitized Workflow summary fields; never summarize secret/version/credentials/host.
+
+Exact publication step:
+
+```bash
+set -euo pipefail
+set +x
+
+test -n "$MONGO_USERNAME"
+test -n "$MONGO_PASSWORD"
+[[ "$MONGO_USERNAME" != *$'\n'* && "$MONGO_USERNAME" != *$'\r'* ]]
+[[ "$MONGO_PASSWORD" != *$'\n'* && "$MONGO_PASSWORD" != *$'\r'* ]]
+if ! [[ "$MONGO_HOST" =~ ^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$ ]]; then
+  echo "MongoDB host must be a DNS hostname without a scheme, port, path, query, or user information." >&2
+  exit 1
+fi
+
+echo "::add-mask::${MONGO_USERNAME}"
+echo "::add-mask::${MONGO_PASSWORD}"
+encoded_username="$(printf '%s' "$MONGO_USERNAME" | jq -sRr @uri)"
+encoded_password="$(printf '%s' "$MONGO_PASSWORD" | jq -sRr @uri)"
+encoded_database="$(terraform output -raw mongo_database | jq -sRr @uri)"
+secret_id="$(terraform output -raw mongo_uri_secret_id)"
+mongo_uri="mongodb+srv://${encoded_username}:${encoded_password}@${MONGO_HOST}/${encoded_database}?retryWrites=true&w=majority"
+
+echo "::add-mask::${encoded_username}"
+echo "::add-mask::${encoded_password}"
+echo "::add-mask::${mongo_uri}"
+printf '%s' "$mongo_uri" | gcloud secrets versions add "$secret_id" \
+  --project='${{ env.STG_API_WORKFLOWS_GCP_PROJECT_ID }}' \
+  --data-file=- \
+  --quiet >/dev/null
+unset mongo_uri encoded_username encoded_password encoded_database secret_id
+```
 
 ### Legacy Reference Disposition
 
@@ -255,6 +329,11 @@ The same Workflow is the sole orchestration entrypoint: an authorized operator i
 | No ID-only projection | Daily deletion reconciliation requires a second unfiltered managed-template read of each collection; isolate its staging tables, retain only IDs in reconciliation SQL, and record source count/cost/duration. |
 | Secret launch parameter | Workflow fetches the exact secret version at runtime; sanitize Workflow/Dataflow logs and receipts and never persist the URI in Terraform state or source. |
 | Secret delivery limitation | The managed template requires `mongoDbUri` as a launch parameter and does not accept a Secret Manager identifier; human provider evidence must prove the URI is not exposed in Workflow/Dataflow execution metadata or logs. if exposure cannot be prevented → stop and return to Planning. |
+| Credential encoding | Username/password may contain reserved URI characters. Encode each credential component and database independently before URI composition; do not encode the host or the entire URI. Reject empty/line-break credentials and any host containing scheme, userinfo, path, query, port, or whitespace. |
+| Secret version accumulation | Every successful normal CD run appends an immutable enabled version and moves `latest`; equivalent duplicate versions are accepted to avoid granting payload read access. Version retention/disable/destroy is a separate human-approved lifecycle concern. |
+| Secret metadata convergence | Expected next plan creates `stg-api-mongo-uri` metadata and exact IAM if absent. if the secret already exists outside Workflows state → apply may return 409; stop and require separately authorized import after verifying project/secret identity. Never delete/recreate the secret to resolve ownership. Prior partial apply does not prove metadata/state presence. |
+| Prior Workflows secret 404 | Human evidence: prior apply reached the exact-secret IAM member while `stg-api-mongo-uri` metadata did not exist and returned 404. The corrected explicit `google_secret_manager_secret.mongo_uri` reference orders metadata before both IAM members. Next plan should create secret metadata, Workflow accessor, and CD version-adder; next apply should converge those resources before the action publishes the first version. The 404 does not prove any secret/IAM state record exists. |
+| Publisher permission | Terraform CD service account needs exact-secret `secretmanager.versions.add`, delivered by `roles/secretmanager.secretVersionAdder`; Terraform apply also needs its existing ability to create secret metadata and set exact-secret IAM. No payload accessor is granted to the publisher. |
 | Full daily ID scan | Required for exact deletes; stream IDs only, bound workers, record duration/counts, and fail without watermark movement. |
 | Sensitive raw payload | Restricted identities only · no log payload · sanitized quarantine metadata · no dashboard/human raw binding. |
 | Dataset-wide technical access | Human accepts broader access inside dedicated `stg_api` to remove custom-role creation and runtime table-IAM mutation. Residual risk: either pipeline identity can edit every current/future table in that dataset; isolation depends on keeping non-pipeline data and dashboard principals out. |
@@ -292,7 +371,7 @@ No KPI, collection, cursor, connectivity, secret, invocation, schedule, path, CD
 | E2 | AC2 | Static cursor/merge/watermark/retry/replay source review plus controlled provider-run receipts | V3 |
 | E3 | AC3 | Static tombstone/reappearance/history review plus controlled source/target reconciliation receipt | V3 |
 | E4 | AC5 | Static SQL/formula review plus provider mart outputs for all approved UTC KPIs and idempotent date rerun | V3 |
-| E5 | AC6 | IAM/secret static review plus human plan showing the two approved additive dataset editor members, retained project jobUser bindings, and no protected dataset/table replacement | V3 |
+| E5 | AC6 | IAM/secret static review plus human plan showing Terraform-owned secret metadata, exact Workflow accessor, exact CD version-adder, the two approved dataset editor members, retained project jobUser bindings, and no protected dataset/table replacement | V3 |
 | E6 | AC7 | Workflow/Scheduler source and DAG review plus human schedule/execution receipt | V3 |
 | E7 | AC8 | Terraform/CD static review plus fresh human plan/apply/CD evidence for each affected stack | V3 |
 | E8 | AC9 | Authorized DEV full run, repeated replay, incremental overlap, deletion/reappearance, drift-failure, and mart receipts; PRD remains separately gated | V3 |
@@ -304,13 +383,13 @@ CTO static review maps each acceptance criterion to exact production paths and v
 ### Required Human / Provider Evidence
 
 1. For each affected Terraform stack: README-owned `terraform fmt -check -recursive`, `terraform init`, and `terraform validate` output.
-2. Saved human `terraform plan` for `dataflow`, `workflows`, and `scheduler`: dated managed-template path · Storage-owned bucket data-read and additive worker object IAM only · Dataflow worker and Workflow additive `roles/bigquery.dataEditor` on dataset `stg_api` · both project `roles/bigquery.jobUser` retained · no custom-role create/update, table IAM, runtime IAM, project-wide data editor, protected dataset/table replacement, bucket create/replace/destroy, custom image/artifact, or secret value · expected state prefixes.
+2. Saved human `terraform plan` for `dataflow`, `workflows`, and `scheduler`: dated managed-template path · Storage-owned bucket data-read and additive worker object IAM only · Workflows-owned `stg-api-mongo-uri` metadata, exact Workflow accessor, exact Terraform-CD version-adder, and no secret version/payload · Dataflow worker and Workflow additive `roles/bigquery.dataEditor` on dataset `stg_api` · both project `roles/bigquery.jobUser` retained · no custom-role create/update, table IAM, runtime IAM, project-wide data editor, protected dataset/table replacement, bucket create/replace/destroy, custom image/artifact, or secret value · expected state prefixes.
 3. Controlled DEV full run: exact collection counts, zero unexplained quarantine, raw merge counts, tombstones, committed watermarks, mart date/counts.
 4. Repeat the same full/replay bounds: unchanged current raw cardinality and mart result.
 5. Incremental fixtures/controlled records around equal timestamps and the 24-hour overlap: no loss or duplicate current rows.
 6. Authorized deletion and reappearance scenario: one tombstone, retained previous daily mart, later active raw restoration.
 7. Scheduler and Workflow provider receipt: `03:00 UTC`, exact identity, ordered jobs, failure visibility.
-8. Global CD receipt: all normal components deploy when migration is false; migration-only behavior remains when true.
+8. Global CD receipt: all normal components deploy when migration is false; Workflows depends on Mongo+Dataflow+BigQuery and publishes one enabled secret version without payload in logs/state/outputs; migration-only behavior remains when true.
 
 Terraform plan/apply, global CD, Mongo/BigQuery/Dataflow execution, and data inspection are not validation commands an agent may run under this Planning envelope.
 
@@ -321,8 +400,9 @@ Terraform plan/apply, global CD, Mongo/BigQuery/Dataflow execution, and data ins
 ```text
 W107-ST Storage action output ─┐
 W107-D Dataflow Terraform ─────┼→ W107-CD-D Dataflow action ─┐
-W107-T transformation SQL ─────┴→ W107-W Workflows → W107-S Scheduler
-W107-W → W107-CD-W action                                      ├→ W107-CD global CD + README
+W107-T transformation SQL ─────┴→ W107-W Workflows ────────────┐
+Mongo job output/secrets ─────────→ W107-CORR6 secret publish ─┼→ W107-S Scheduler
+W107-W/CORR6 → W107-CD-W action                                ├→ W107-CD global CD + README
 W107-S → W107-CD-S action                                      │
                                                                └→ W107-G provider evidence → W107-H fan-in
 ```
@@ -333,6 +413,7 @@ W107-S → W107-CD-S action                                      │
 | W107-D | Developer | architecture correction approved | `infra/stg-api/dataflow/{main,variables,outputs}.tf`; remove bucket lifecycle and consume Storage-owned bucket name. |
 | W107-T | Developer | approved work start | `infra/stg-api/dataflow/sql/**`. |
 | W107-W | Developer | W107-D, W107-T | `infra/stg-api/workflows/{main,variables,outputs}.tf` · `mongo_analytics.yaml.tmpl`. |
+| W107-CORR6 | Developer | W107-W · existing Mongo job output/secrets | Workflows secret metadata/IAM · Workflows action version publication · global-CD input/dependency wiring · README. |
 | W107-S | Developer | W107-W | `infra/stg-api/scheduler/{main,variables,outputs}.tf`. |
 | W107-CD-D/W/S | Developer | corresponding stack; W107-CD-D also depends on W107-ST | Dataflow, Workflows, and Scheduler local deploy actions. |
 | W107-CD | Developer | W107-ST, W107-CD-D, W107-CD-W, W107-CD-S | `.github/workflows/cd.main.yml` · `README.md`. |
@@ -340,6 +421,21 @@ W107-S → W107-CD-S action                                      │
 | W107-H | CTO | W107-G | Diff, static contract, IAM, provider, KPI, and no-mutation reconciliation; recommendation to human approver. |
 
 ### Implementation Envelopes
+
+#### W107-CORR6 — Provision and Publish Mongo URI
+
+| Field | Value |
+|---|---|
+| Repository and working directory | `Arzov/stg-infra` · repository root |
+| Task IDs and objective | #107 W107-CORR6 · provision `stg-api-mongo-uri` metadata/IAM in Workflows Terraform and publish an encoded Mongo URI version inside the existing Workflows deploy action |
+| Allowed writes | `infra/stg-api/workflows/main.tf` · `variables.tf` · `outputs.tf` · `.github/actions/cd/stg-api/deploy-workflows/action.yml` · `.github/workflows/cd.main.yml` · `README.md` |
+| Forbidden writes | Mongo Terraform/action/outputs · Dataflow/Storage/BigQuery/Server/Scheduler · SQL/Workflow template · new job/workflow/action/script · state/`.terraform`/`.tfvars` · credentials · provider/GitHub/lifecycle |
+| Dependencies | Existing `deploy-stg-api-mongo.outputs.mongo_host` · existing GitHub secrets `STG_API_MONGO_ATLAS_DB_USER`/`STG_API_MONGO_ATLAS_DB_PASSWORD` · existing authenticated Terraform CD service-account JSON · default `mongo_uri_secret_id="stg-api-mongo-uri"` |
+| Frozen contracts | Workflows job remains the single publication job · migration mode unchanged · Terraform owns metadata/IAM only, never payload/version · Workflow reads `versions/latest` · secret ID/database defaults remain overridable · IAM simplification and Dataflow/Storage interfaces unchanged |
+| Acceptance criteria | Terraform creates exact secret metadata and Workflow accessor · adds validated `secret_publisher_service_account_email` and exact-secret version-adder · outputs database/secret ID · action requires username/password/host · extracts publisher email without printing JSON · adds setup-gcloud v2 · applies Terraform before publication · validates/encodes components · streams URI by stdin to one new enabled version · no payload in state/args/env/output/file/artifact/summary/log · global Workflows job needs Mongo+BigQuery+Dataflow and passes exact secrets/host · README documents version/rerun/permission contract |
+| Validation level | V1 · Terraform/resource/interface static review · action/global YAML parse · shell/secret-flow review · stale-reference/secret-pattern scan · `git diff --check`; no tests or provider execution |
+| Expected evidence | Exact six paths · resource/input/output/DAG delta · command text · URL-encoding and host-validation findings · IAM matrix · no-payload-state/log finding · partial-state/next-plan expectation · skipped provider receipt |
+| Exact mutation boundary | Six listed child files only; no Terraform/CD/cloud/secret-version/state operation, credentials access beyond static references, commit/push, PR, Issue, or lifecycle action unless separately authorized |
 
 #### W107-CORR5 — Simplify BigQuery IAM
 
@@ -410,7 +506,7 @@ W107-S → W107-CD-S action                                      │
 | Allowed writes | `infra/stg-api/workflows/main.tf` · `variables.tf` · `outputs.tf` · `mongo_analytics.yaml.tmpl` |
 | Forbidden writes | Dataflow/Scheduler/CD/README · SQL · non-declarative source or build artifacts · state/credentials/provider/GitHub |
 | Dependencies | W107-D and W107-T accepted |
-| Frozen contracts | Backend `stg-api/workflows` · collection-by-collection jobs · dated managed-template path · same Workflow entrypoint · fail-stop · Mongo URI secret ID only in Terraform · Dataflow owns no secret/protected-table IAM |
+| Frozen contracts | Backend `stg-api/workflows` · collection-by-collection jobs · dated managed-template path · same Workflow entrypoint · fail-stop · Terraform owns Mongo secret metadata/IAM only and the Workflows action publishes payload versions · Dataflow owns no secret/protected-table IAM |
 | Acceptance criteria | Workflow identity and exact secret access · exact worker impersonation · project `roles/bigquery.jobUser` · dataset `stg_api` `roles/bigquery.dataEditor` · no custom role/table IAM/runtime IAM API calls · run input validation · full/incremental/replay filters · ingestion and unfiltered reconciliation staging · Flex Template launches with `userOption=NONE` · job polling · merge→reconcile→marts→watermark order · failure preserves staging and records all pending runs failed · name/execution URI outputs |
 | Validation level | V3 planned · static Terraform/YAML/DAG/secret review; later human plan/apply/execution receipts |
 | Expected evidence | Resource/variable/output list · launch-parameter map · exact stage/failure order · sanitized secret-flow review · provider receipt |
@@ -456,7 +552,7 @@ W107-S → W107-CD-S action                                      │
 | Forbidden writes | Actions · infrastructure/SQL/YAML · dispatch/provider/state/credentials/GitHub lifecycle |
 | Dependencies | W107-ST, W107-CD-D, W107-CD-W, and W107-CD-S accepted |
 | Frozen contracts | Existing three inputs unchanged · manual-only · migration false runs every normal component · migration true runs only temporary PRD-pending migration · six existing jobs and server ordering preserved |
-| Acceptance criteria | Storage job exposes `bucket_name` · Dataflow depends on Storage+BigQuery and receives `needs.deploy-stg-api-storage.outputs.bucket_name` · remove `STG_API_DATAFLOW_LOCATION` and `STG_API_DATAFLOW_PIPELINE_BUCKET_NAME` · Workflows remains after Dataflow+BigQuery · Scheduler remains after Workflows · Server remains after Mongo+Storage · exact environment/input/output names documented · all nine normal components listed · no new trigger or dispatch input |
+| Acceptance criteria | Storage job exposes `bucket_name` · Dataflow depends on Storage+BigQuery and receives `needs.deploy-stg-api-storage.outputs.bucket_name` · remove `STG_API_DATAFLOW_LOCATION` and `STG_API_DATAFLOW_PIPELINE_BUCKET_NAME` · Workflows runs after Mongo+Dataflow+BigQuery · Scheduler remains after Workflows · Server remains after Mongo+Storage · exact environment/input/output names documented · all nine normal components listed · no new trigger or dispatch input |
 | Validation level | V3 planned · static YAML/DAG/docs/secret review; later human global-CD receipt |
 | Expected evidence | Before/after job matrix · conditions/dependencies · variable-name inventory without values · README validation paths · skipped dispatch |
 | Exact mutation boundary | Two listed files only; no dispatch, provider, state, credentials, or GitHub mutation |
@@ -490,3 +586,13 @@ Planning created only this specification. Human-authorized work start later crea
 | Static validation | `git diff --check` passed; path and secret-pattern review required for production fan-in. |
 | Future validation | `V3 unverified`; future proof is human Terraform plan/apply, global CD, and controlled provider output. |
 | External boundary | Human Dataflow apply reached APIs/worker/project IAM and failed at bucket create HTTP 409; CD/data execution `NOT PERFORMED`; no further provider or state mutation is authorized by this correction. |
+
+### W107-CORR6 Evidence — 2026-08-13
+
+| Artifact | Receipt |
+|---|---|
+| Child implementation | `Arzov/stg-infra@638dd7e7786bf6363ed1af29a1a250587f037d3a`; exact six-path W107-CORR6 envelope; draft PR `Arzov/stg-infra#9` head verified at that SHA. |
+| Static validation | Ruby `YAML.safe_load_file(..., aliases: true)` passed for the Workflows action and global CD workflow; `git diff --check` passed; resource/reference and secret-flow scans found no Workflows `google_secret_manager_secret_version`, payload variable/output, URI argument/output/artifact/summary, or Terraform-state payload path. |
+| Security review | Publisher email is validated before Terraform plan; credentials/database are encoded independently; raw and encoded credentials plus the full URI are masked; host rejects scheme, port, path, query, userinfo, whitespace, empty labels, and leading/trailing hyphens; publication uses stdin with normal stdout suppressed. |
+| Provider boundary | Terraform format/init/validate/plan/apply and global CD are human-only under the repository README and were `NOT PERFORMED`; `V2 unverified`; `V3 unverified`. |
+| Prior provider result | Human-supplied Workflows apply reached exact-secret IAM before metadata and returned 404. The explicit secret resource dependency is the correction; next plan/apply and actual state contents remain unverified. |
