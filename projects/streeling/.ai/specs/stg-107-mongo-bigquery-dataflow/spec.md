@@ -210,7 +210,7 @@ The same Workflow is the sole orchestration entrypoint: an authorized operator i
 | Stack | Exact variables |
 |---|---|
 | Dataflow | `project_id` · `region` · `dataflow_template_version` · `worker_service_account_id` · `storage_bucket_name` |
-| Workflows | `project_id` · `region` · `dataset_id` · `mongo_database` · `mongo_uri_secret_id` · `workflow_service_account_id` · `secret_publisher_service_account_email` · `dataflow_template_path` · `dataflow_worker_service_account_email` · `dataflow_worker_service_account_name` · `dataflow_temp_location` · `dataflow_staging_location` · `dataflow_max_workers` · `collection_config` |
+| Workflows | `project_id` · `region` · `bigquery_location` · `dataset_id` · `mongo_database` · `mongo_uri_secret_id` · `workflow_service_account_id` · `secret_publisher_service_account_email` · `dataflow_template_path` · `dataflow_worker_service_account_email` · `dataflow_worker_service_account_name` · `dataflow_temp_location` · `dataflow_staging_location` · `dataflow_max_workers` · `collection_config` |
 | Scheduler | `project_id` · `region` · `workflow_name` · `workflow_execution_uri` · `scheduler_service_account_id` · `schedule` · `time_zone` |
 
 | Stack | Exact outputs |
@@ -224,7 +224,7 @@ The same Workflow is the sole orchestration entrypoint: an authorized operator i
 |---|---|
 | Shared | Existing `TERRAFORM_GCS_BUCKET_NAME` · existing secret `TERRAFORM_GCP_SERVICE_ACCOUNT` |
 | Dataflow | `STG_API_DATAFLOW_GCP_PROJECT_ID` · `STG_API_DATAFLOW_REGION` · `STG_API_DATAFLOW_TEMPLATE_VERSION` · Storage `bucket_name` job output passed as non-secret action input |
-| Workflows | `STG_API_WORKFLOWS_GCP_PROJECT_ID` · `STG_API_WORKFLOWS_REGION` · existing secrets `STG_API_MONGO_ATLAS_DB_USER`/`STG_API_MONGO_ATLAS_DB_PASSWORD` · Mongo `mongo_host` job output · cross-stack Dataflow outputs |
+| Workflows | `STG_API_WORKFLOWS_GCP_PROJECT_ID` · `STG_API_WORKFLOWS_REGION` · existing BigQuery variable `STG_API_BIGQUERY_GCP_LOCATION` · existing secrets `STG_API_MONGO_ATLAS_DB_USER`/`STG_API_MONGO_ATLAS_DB_PASSWORD` · Mongo `mongo_host` job output · cross-stack Dataflow outputs |
 | Scheduler | `STG_API_SCHEDULER_GCP_PROJECT_ID` · `STG_API_SCHEDULER_REGION` · Workflow execution URI passed as a non-secret variable |
 
 - `collection_config` is the exact 17-entry map from §2 inventory; each entry contains `collection`, `raw_table_id`, and `cursor_field` only.
@@ -420,6 +420,7 @@ Official constraints: [Workflows expressions](https://cloud.google.com/workflows
 | Failed-run watermark source | Human DEV runtime receipt: after an ingestion failure, failed-run persistence returned handler HTTP 400 before the sanitized ingestion raise. `commit_ingestion_run.sql.tmpl` placed `WHERE ${run_succeeded} AND ${advance_watermark}` after a constant-only watermark `SELECT` with no `FROM`; the handler query failed and masked the original ingestion error. Add exactly one constant row `FROM (SELECT 1) AS watermark_guard` before the existing predicate. This changes no placeholder, predicate, transaction, MERGE, or truth-table behavior; the next authorized DEV run may now reveal the original upstream ingestion failure rather than prove ingestion success. |
 | BigQuery tuple comparison | Follow-up human DEV runtime receipt: failed-run watermark persistence returned HTTP 400 for unsupported relational `STRUCT(...) > STRUCT(...)`; because this handler query remains before the sanitized raise, it still masked the original ingestion error. Replace it with `incoming.source_updated_at > target.source_updated_at OR (timestamps equal AND incoming.source_id > target.source_id)`. Apply the corresponding non-strict `>=` scalar predicate to latent `merge_raw.sql.tmpl`, which used unsupported `STRUCT(...) >= STRUCT(...)` even though the masked path had not yet proved whether it ran. Raw/watermark schema fields are REQUIRED; staging and advancement assertions prohibit null/empty incoming tuples, so scalar comparison has no nullable-tuple ambiguity. |
 | SQL invariant coverage | Static CORR13 review found that replay cardinality, managed-template timestamps, reconciliation IDs/atomicity, count conservation, and mart-required source fields were not all fail-closed before watermark commit. Add aggregate replay logic, staging/reconciliation guards, one transaction around both tombstone MERGEs, three conservation assertions, and required-field guards before unchanged mart KPI MERGEs. Dynamic identifiers require `EXECUTE IMMEDIATE SELECT COUNTIF(...) INTO invalid_row_count`; `ASSERT` remains a static debugging statement because BigQuery documents dynamic payloads as query/DDL/DML/DCL statements, not debugging statements. Provider execution remains required to prove compilation and behavior. |
+| BigQuery location and failure diagnostics | BigQuery query jobs must run and be polled in the dataset location; the Workflow previously omitted QueryRequest location and made polling depend on a response-derived location field. Thread the existing `STG_API_BIGQUERY_GCP_LOCATION` through the Workflows action/Terraform/runtime and every `run_query` call, use it in both connector locations, and never infer it from the Workflow deployment region. Connector `HttpError` maps may contain provider response bodies, so `run_query` catches request/poll failures, clears SQL/error/result payload variables, and raises constant diagnostics. Collection and mart handlers clear their primary/persistence error objects and emit only stage/result/staging plus allowlisted collection and validated run ID. |
 | Full daily ID scan | Required for exact deletes; stream IDs only, bound workers, record duration/counts, and fail without watermark movement. |
 | Sensitive raw payload | Restricted identities only · no log payload · sanitized quarantine metadata · no dashboard/human raw binding. |
 | Dataset-wide technical access | Human accepts broader access inside dedicated `stg_api` to remove custom-role creation and runtime table-IAM mutation. Residual risk: either pipeline identity can edit every current/future table in that dataset; isolation depends on keeping non-pipeline data and dashboard principals out. |
@@ -494,7 +495,8 @@ W107-S → W107-CORR10 Scheduler project IAM ───────────�
 W107-G handler 400 → W107-CORR11 constant-row SQL ─────────────┤
 W107-G STRUCT 400 → W107-CORR12 scalar tuple predicates ───────┤
 W107-CORR12 → W107-CORR13 SQL invariant hardening ──────────────┤
-W107-CORR9/CORR10/CORR11/CORR12/CORR13 → W107-CD + README     ├→ W107-G provider evidence
+W107-CORR13 → W107-CORR14 location/error/row guards ────────────┤
+W107-CORR9…CORR14 → W107-CD + README                           ├→ W107-G provider evidence
                                                                └→ W107-G provider evidence → W107-H fan-in
 ```
 
@@ -512,6 +514,7 @@ W107-CORR9/CORR10/CORR11/CORR12/CORR13 → W107-CD + README     ├→ W107-G pr
 | W107-CORR11 | Developer | DEV runtime handler HTTP 400 | Add a constant source row before the existing failed-run watermark predicate; preserve SQL semantics and unmask the original ingestion failure. |
 | W107-CORR12 | Developer | DEV runtime unsupported `STRUCT >` receipt | Replace strict watermark and latent non-strict raw tuple comparisons with explicit lexicographic timestamp/source-ID predicates. |
 | W107-CORR13 | CTO | W107-CORR12 static fan-in | Harden replay, source validation, reconciliation atomicity, count conservation, and mart-required fields across the exact 11-path SQL/renderer envelope. |
+| W107-CORR14 | CTO | W107-CORR13 static fan-in | Bind every BigQuery query/poll to the existing dataset location, guard optional result rows, and preserve sanitized primary plus failure-persistence diagnostics. |
 | W107-S | Developer | W107-W | `infra/stg-api/scheduler/{main,variables,outputs}.tf`. |
 | W107-CD-D/W/S | Developer | corresponding stack; W107-CD-D also depends on W107-ST | Dataflow, Workflows, and Scheduler local deploy actions. |
 | W107-CD | Developer | W107-ST, W107-CD-D, W107-CD-W, W107-CD-S | `.github/workflows/cd.main.yml` · `README.md`. |
@@ -519,6 +522,21 @@ W107-CORR9/CORR10/CORR11/CORR12/CORR13 → W107-CD + README     ├→ W107-G pr
 | W107-H | CTO | W107-G | Diff, static contract, IAM, provider, KPI, and no-mutation reconciliation; recommendation to human approver. |
 
 ### Implementation Envelopes
+
+#### W107-CORR14 — Bind and Sanitize Workflow Queries
+
+| Field | Value |
+|---|---|
+| Repository and working directory | `Arzov/stg-infra` · repository root |
+| Task IDs and objective | #107 W107-CORR14-WF · route the existing BigQuery dataset location through all Workflow query jobs and fail safely without masking or leaking primary/persistence diagnostics |
+| Allowed writes | `.github/actions/cd/stg-api/deploy-workflows/action.yml` · `.github/workflows/cd.main.yml` · `README.md` · `infra/stg-api/workflows/main.tf` · `mongo_analytics.yaml.tmpl` · `variables.tf` |
+| Forbidden writes | SQL · other Terraform/actions/workflows/docs · credentials/state/provider/GitHub/lifecycle |
+| Dependencies | W107-CORR13 child `a2a9835940e020459d858b01b385b8969471439e` · existing `STG_API_BIGQUERY_GCP_LOCATION` · 13 `run_query` sites · supplied missing-row and masked-diagnostic risk |
+| Frozen contracts | Existing BigQuery dataset location value · all SQL/templates/query parameters/order · ingestion/reconciliation/mart/commit/cleanup behavior · staging retention · secrets/IAM/CD DAG · CORR11–13 guards |
+| Acceptance criteria | Reuse the exact existing BigQuery location through the global CD action input, Terraform variable/template, main/subworkflow parameters, and all 13 `run_query` calls · set QueryRequest and `getQueryResults` location from that value · normalize absent `rows` before indexing and require singleton count rows · preserve valid no-watermark/replay-false behavior · report sanitized primary and failure-persistence outcomes even when persistence fails · clear caught connector/handler error objects, SQL, and failed response payloads before constant raises · no secret/raw SQL/provider-error output · each expression ≤400 and rendered source ≤128 KB |
+| Validation level | V1 static · exact six-path diff · complete location/call graph · raw YAML parsing · row-state and diagnostic truth tables · leak scan · expression/source measurements · `git diff --check`; Terraform/Workflow/BigQuery provider behavior remains V3 pending |
+| Expected evidence | Exact child SHA/paths · 13/13 query-call locations · request/poll location findings · guarded-row branches · four primary/persistence outcomes · cleared payload inventory · source/expression headroom · pending provider receipts |
+| Exact mutation boundary | Six named child paths only; no Terraform/provider/CD/rerun/data/secret/state, Issue/lifecycle, merge, or deployment mutation |
 
 #### W107-CORR13 — Harden Analytics SQL Invariants
 
@@ -886,3 +904,16 @@ Planning created only this specification. Human-authorized work start later crea
 | Static limits | Raw Workflow YAML safe-load passed. The only Workflow structure delta is the parsed two-line replacement entry; every changed injected SQL value remains a Terraform JSON/base64 scalar, so it cannot alter YAML structure. Relative to the prior exact rendered baseline, source is `61,902/131,072` bytes with `69,170` bytes headroom; maximum expression remains `250/400` because no prior expression changed and the one added expression is shorter. Dynamic SQL totals `11,066` raw and `14,768` base64 bytes; largest SQL is `3,597/262,144`; conservative runtime accounting is `40,977/524,288` bytes. |
 | Static commands | `git diff --check`; exact path/status/diff/log/branch/email/head/remote-head preflight; structural counts for six declarations, eight query results, eight assertions, fourteen mart dynamic statements, one transaction pair, three reconciliation renderer references, and zero STRUCT comparisons; placeholder inventories; raw YAML safe-load; byte/base64/JSON-size measurements. All reported static checks passed. |
 | Validation boundary | Terraform, BigQuery, Workflows compilation, provider execution, CD, and data inspection were `NOT PERFORMED`; `V2 unverified`; `V3 unverified`. A separately authorized DEV provider run remains diagnostic and may expose the original ingestion failure. |
+
+### W107-CORR14 Static Fan-In — 2026-08-13
+
+| Artifact | Receipt |
+|---|---|
+| Child correction | `Arzov/stg-infra@53b1c33dcf9c69fc9be37d306413b941663b7a4f`; exact six-path W107-CORR14-WF envelope; pushed branch `feat/stg-107-mongo-bigquery-dataflow`. |
+| Location flow | Global CD reuses `STG_API_BIGQUERY_GCP_LOCATION`; the Workflows action passes required `bigquery_location` to Terraform; Terraform validates exact `US`/`EU` or a bounded regional identifier and injects it into Workflow source. Main and four query-owning subworkflows thread the value to all 13 `run_query` calls. `jobs.query.body.location` and `jobs.getQueryResults.location` both use that configured value; zero response-derived polling-location references remain. |
+| Result guards | Four query-result row lists use `default(map.get(result, "rows"), [])`. No watermark row retains the epoch lower bound; replay without exactly one result remains non-advancing; successful and failed count queries require exactly one row before indexing. Existing SQL, query parameters, and stage order are unchanged. |
+| Diagnostics and leakage | Collection and mart handlers distinguish `primary=FAILED` with `failure_persistence=SUCCEEDED|FAILED`, retain staging, and never concatenate caught errors. All eight caught error objects are nulled. `run_query` catches request/poll connector failures, clears SQL and error objects, uses configured polling location, and clears failed query pages/error arrays before constant raises. No `sys.log`, dynamic error raise/return, secret output, raw SQL output, or provider error payload path was found. |
+| Corrected fan-in defects | CTO review replaced response-derived polling location with the configured location, rejected the initial any-two-uppercase location regex in favor of exact `US`/`EU`, sanitized connector exceptions, cleared error/result variables, and quoted two expression-valued raises whose colons initially broke raw YAML parsing. Final raw Workflow/action/CD YAML parsing passed. |
+| Static limits | Longest raw line containing a Workflow expression is `274/400` characters, a conservative upper bound on expression length. With a maximum validated 32-character regional location, rendered source is bounded at `67,884/131,072` bytes with `63,188` bytes headroom. Dynamic SQL/memory bounds remain unchanged from CORR13. |
+| Static commands | Exact status/diff/path/log/branch/email/head/remote-head preflight · `git diff --check` · Ruby safe-load for Workflow/action/CD YAML · 13-call location inventory · request/poll/response-location scans · four row guards · four combined diagnostic outcomes · eight caught/cleared errors · SQL/query-payload clearing scans · `wc`/`git grep`/bounded rendered-size arithmetic. All reported static checks passed. |
+| Validation boundary | Terraform, BigQuery, Workflows provider compilation/execution, CD, data inspection, and lifecycle actions were `NOT PERFORMED`; `V2 unverified`; `V3 unverified`. |
