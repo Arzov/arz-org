@@ -44,6 +44,7 @@ Canonical contract: [work management](../../.ai/skills/work-management/reference
 
 1. CTO maps acceptance to executable behavior tests.
 2. CTO writes tests before production code.
+   - Terraform is excluded: no executable Terraform tests or `.tftest.hcl`; use static review and applicable format/init/validate/saved-plan/provider evidence.
 3. Tests mock/fake databases, networks, cloud APIs, payment gateways, devices, and external services.
 4. CTO/delegate runs Red when permitted.
 5. Developer receives frozen test paths and implements the smallest Green change.

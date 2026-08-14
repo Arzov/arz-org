@@ -16,6 +16,7 @@
 
 - Tests assert observable behavior, not implementation trivia.
 - CTO writes selected executable tests before production implementation.
+- Terraform declarations do not receive executable test artifacts; their gates are static review and applicable format/init/validate/saved-plan/provider evidence.
 
 ## Code-Only Test Boundary
 

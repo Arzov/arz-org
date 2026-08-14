@@ -74,6 +74,7 @@ Canonical flow: `.ai/skills/work-management/references/work-management.md`.
 ## Technology Quality
 
 - CTO writes executable behavior tests before production implementation.
+- Terraform is the declarative exception: no executable Terraform tests or `.tftest.hcl`; use static review and applicable format/init/validate/saved-plan/provider evidence.
 - External databases, networks, cloud APIs, payment gateways, devices, and services use mocks or in-memory fakes in automated tests.
 - Developer production envelopes freeze CTO-owned test paths.
 - Agents run applicable tests/builds/compiles by default unless the user says not to run them.

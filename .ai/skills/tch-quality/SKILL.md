@@ -9,6 +9,7 @@ Canonical procedure: `.ai/skills/tch-quality/references/quality-gates.md`. Valid
 ## TDD Ownership
 
 - CTO selects and writes executable acceptance/regression/characterization tests before production implementation.
+- Terraform is a declarative exception: no `.tftest.hcl` or other executable Terraform tests; use static review and applicable format/init/validate/saved-plan/provider evidence.
 - CTO records the test/evidence contract in SDD §3 or the lightweight Issue.
 - Developer production envelopes freeze CTO-owned test paths. A defective test returns to CTO replanning; production work never weakens it.
 - Developer implements the smallest Green change, removes duplication/dead code, and refactors only after Green evidence.

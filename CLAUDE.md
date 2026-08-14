@@ -34,6 +34,7 @@ Read and apply:
 ## Technology Execution
 
 - CTO writes executable behavior tests before delegating production implementation.
+- Terraform is the declarative exception: no `.tftest.hcl` or executable Terraform tests; use static and format/init/validate/plan/provider evidence.
 - Tests use mocks or in-memory fakes for databases, networks, cloud APIs, payment gateways, devices, and external services.
 - Agents run applicable tests/builds/compiles by default when the user has not said to skip them.
 - Developer production packages freeze CTO-owned test paths; a test-contract defect returns to CTO replanning.

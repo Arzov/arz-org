@@ -9,6 +9,7 @@ Technical standards enforced by the CTO; all engineering work must comply with t
 - **Infrastructure:** CI/infrastructure manages DEV and PRD only, using Terraform on GCP; manual cloud changes are forbidden. LOC is exclusively local execution and must never be provisioned, deployed, or managed by CI/infrastructure.
 - **Hardcoding:** Never hardcode tweakable values — env vars + co-located config (no `_config/` folders; see `hexagon-architecture.md` → *Configuration & Plugins*)
 - **Quality:** CTO-authored tests before production implementation, code-only mocked external boundaries, English-only code/comments, fresh lint/compile evidence, no accepted new duplication, and no dead code.
+- **Terraform exception:** Do not create or require executable Terraform tests or `.tftest.hcl`; validate declarations through static review and applicable format/init/validate/saved-plan/provider evidence.
 - **Corporate commit identity:** before committing, confirm the effective `git config user.email` ends with `@arzov.com`, per `.ai/skills/commit/SKILL.md` → *Preflight*. On mismatch, report the configured address and the rule to the human instead of committing or reconfiguring Git.
 - **JSON configuration well-formedness:** before landing JSON configuration, read the complete changed file and validate it with an available tool-native parser/schema command. Never use Python or create a custom validation script without prior human approval.
 

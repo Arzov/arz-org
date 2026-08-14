@@ -56,6 +56,7 @@ if the user explicitly requests a change to a policy, permission, skill, agent d
 ## Agent Executable-Validation Boundary
 
 - Agents continue SDD and test-first TDD for executable behavior. The CTO writes the executable acceptance/regression/characterization tests before production implementation; delegated production packages freeze those test paths unless replanning explicitly returns them to the CTO.
+- Terraform is the declarative-infrastructure exception: do not create or require `.tftest.hcl` or other executable Terraform test artifacts. Validate Terraform through static review and applicable `fmt -check`, `init`, `validate`, saved-plan review, and authorized apply/provider evidence.
 - Any agent may execute README-owned tests, builds, compilers, coverage, linters/typechecks, applications, Docker, simulators/devices, or Terraform commands when the approved envelope requires them and the runtime permits them. Technology execution defaults to the applicable tests/build/compile unless the user says not to run them.
 - External databases, networks, cloud APIs, payment gateways, devices, and services are replaced by mocks or in-memory fakes in automated code tests. A mocked suite never claims the real integration guarantee it replaces.
 - `V0`/`V1` remain static. `V2`/`V3` may use fresh agent-, human-, or CI-executed output for the reported code. Missing required output remains unverified; a closure waiver records omitted checks and residual risk and is never a passing result.
