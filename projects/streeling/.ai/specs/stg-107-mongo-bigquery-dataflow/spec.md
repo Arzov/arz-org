@@ -303,6 +303,85 @@ printf '%s' "$mongo_uri" | gcloud secrets versions add "$secret_id" \
 unset mongo_uri encoded_username encoded_password encoded_database secret_id
 ```
 
+### Declarative SQL Rendering Correction
+
+Human provider evidence on 2026-08-13 proves that `google_workflows_workflow.mongo_analytics` does not compile: Google Workflows reports `Unterminated expression` beginning where the Terraform-injected `create_staging_sql` text starts with `-- Parameters substituted by orchestration...`. Secret metadata and IAM converged before Workflow creation failed.
+
+| Finding | Contract |
+|---|---|
+| Root cause | Google Workflows limits each expression to 400 characters. Current `mongo_analytics.yaml.tmpl` embeds complete SQL strings inside deeply nested `text.replace_all(...)` expressions, so the resulting Workflows expressions exceed the documented parser limit. YAML parsing cannot detect this provider-language failure. Literal SQL `${...}` placeholders are also unsafe to expose directly in rendered Workflow source because Terraform and Workflows both use that delimiter. |
+| Exact affected current sites | SQL replacement chains: lines 222 (`create_ingestion_staging`), 243 (`merge_raw`), 248 (`create_reconciliation_staging`), 269 (`reconcile_tombstones`), 279 (`commit_sql` success), 280–281 (both cleanup statements), and 507 (`failed_sql`). Other long inline SQL expressions at lines 198 (`query_watermark`), 213 (`determine_replay_contiguity`), 274 (`calculate_counts_and_cursor`), and 471 (`query_observed_counts`) must move through the same renderer rather than becoming the next compile failure. Nested run-ID normalization at lines 183 and 465 must become one bounded regex replacement or sequential assignments so no nested `text.replace_all` chain remains. Line numbers identify child commit `638dd7e7786bf6363ed1af29a1a250587f037d3a` and may shift during correction. |
+| Terraform boundary | `main.tf` reads every orchestration SQL template and passes `base64encode(file(...))` values into `templatefile`. `main.initialize` stores each encoded dynamic template exactly once as static scalar data and threads only those variables through subworkflow arguments; do not duplicate long base64 literals at call sites. Base64 is source transport only: it prevents SQL `${...}` tokens from entering Terraform/Workflows source syntax and is decoded inside Workflows. Terraform still owns no runtime data or secret payload. |
+| Renderer interface | Add one `render_sql` subworkflow with `params: [template_b64, replacements]`. It decodes once with bounded `text.decode(base64.decode(template_b64))`, iterates an ordered replacement list, applies exactly one bounded `text.replace_all(rendered_sql, "$" + "{" + replacement.name + "}", replacement.value)` per iteration, and returns the final string. Every replacement value is a string before the call. Use an ordered list, never map iteration, because replacement order is contractual. |
+| Literal-data rule | SQL templates retain literal `${name}` placeholders. Encoded templates are static YAML data, decoded only at runtime, and are never evaluated as Workflows expressions. Replacement targets are constructed at runtime from `replacement.name`; no YAML scalar contains a standalone literal `${name}` target. Rendered SQL is passed only as `run_query.sql`, never logged, summarized, emitted, or reparsed as Workflow source. |
+| Expression bound | No individual Workflows expression may exceed 400 characters. No SQL body may be concatenated or nested into an expression. Each call builds a short replacement list and calls `render_sql`; the renderer performs one replacement per loop step. Base64 does not waive provider limits: rendered source must remain ≤128 KB, each resulting SQL string ≤256 KB, and aggregate execution variables/arguments ≤512 KB. |
+| SQL inventory | Existing templates: create staging, merge raw, reconcile tombstones, commit ingestion success/failure, and cleanup. Add declarative templates for watermark read, replay contiguity, counts/cursor, and failed-run observed counts so all SQL follows one transport/rendering path. Mart SQL remains parameterized static data because it is not dynamically replaced; encode/decode it too only if required to keep literal content outside expression syntax and the source-size budget remains valid. |
+| Replacement safety | Preserve existing validated/allowlisted identifiers and values exactly; do not change SQL quoting, predicates, transaction order, watermark/tombstone semantics, success/failure counts, staging retention, or cleanup timing. Replacement names must match the template inventory exactly. No generic user-supplied template, placeholder name, or replacement list enters the Workflow. |
+| Partial-apply convergence | Human evidence says secret metadata, Workflow accessor IAM, and Terraform-CD version-adder IAM succeeded before Workflow compilation failed. The publication action did not run because Terraform apply failed, so no secret version is evidenced. The next Workflows plan should retain those three converged resources as no-op and propose creation of `google_workflows_workflow.mongo_analytics`; it must never propose a Terraform secret version. If it proposes secret recreation/replacement or the provider returns 409, stop for state/identity reconciliation rather than applying, importing, deleting, or recreating. After a successful Workflow apply, the existing action proceeds to publish one enabled URI version by stdin; an IAM-propagation publication failure leaves infrastructure converged and is handled by a later authorized rerun under the accepted duplicate-version semantics. |
+| Fallback | Base64 transport is approved because it removes delimiter ambiguity and keeps SQL out of expressions. Do not fall back to nested calls, multiline expressions, external files fetched at runtime, custom code, scripts, or provider-side runtime templating. If the rendered source exceeds 128 KB, stop and return to CTO planning rather than compressing, splitting deployment ownership, or weakening SQL behavior. |
+
+Exact renderer shape:
+
+```yaml
+render_sql:
+  params: [template_b64, replacements]
+  steps:
+    - decode_template:
+        assign:
+          - rendered_sql: $${text.decode(base64.decode(template_b64))}
+    - apply_replacements:
+        for:
+          value: replacement
+          in: $${replacements}
+          steps:
+            - replace_placeholder:
+                assign:
+                  - rendered_sql: $${text.replace_all(rendered_sql, "$" + "{" + replacement.name + "}", replacement.value)}
+    - return_rendered_sql:
+        return: $${rendered_sql}
+```
+
+Each SQL call follows this interface and passes the renderer result to the existing `run_query` subworkflow:
+
+```yaml
+- render_create_ingestion_staging:
+    call: render_sql
+    args:
+      template_b64: ${jsonencode(create_staging_sql_b64)}
+      replacements:
+        - name: "project_id"
+          value: $${project_id}
+        - name: "dataset_id"
+          value: $${dataset_id}
+        - name: "staging_table_id"
+          value: $${ingestion_table}
+    result: create_ingestion_staging_sql
+- create_ingestion_staging:
+    call: run_query
+    args:
+      project_id: $${project_id}
+      sql: $${create_ingestion_staging_sql}
+```
+
+Required replacement inventories:
+
+| SQL path | Ordered replacement names |
+|---|---|
+| Create ingestion/reconciliation staging | `project_id`, `dataset_id`, `staging_table_id` |
+| Merge raw | `project_id`, `dataset_id`, `staging_table_id`, `raw_table_id`, `cursor_field`, `run_id` |
+| Reconcile tombstones | `project_id`, `dataset_id`, `reconciliation_staging_table_id`, `raw_table_id`, `collection`, `run_id`, `run_at` |
+| Commit success | `project_id`, `dataset_id`, `run_id`, `collection`, `started_at`, `completed_at`, `extracted_count`, `ingested_count`, `tombstone_count`, `error_count`, `source_updated_at`, `source_id`, `run_succeeded`, `advance_watermark` |
+| Commit failure | Same commit inventory and order; failure values remain `error_count=1`, empty source tuple, `run_succeeded=FALSE`, `advance_watermark=FALSE` |
+| Cleanup ingestion/reconciliation | `project_id`, `dataset_id`, `staging_table_id` |
+| Watermark read | `project_id`, `dataset_id`, `collection` |
+| Replay contiguity | `project_id`, `dataset_id`, `collection`, `lower_bound`, `upper_bound` |
+| Counts/cursor | `project_id`, `dataset_id`, `ingestion_table_id`, `raw_table_id`, `run_id`, `collection` |
+| Failed-run observed counts | `project_id`, `dataset_id`, `ingestion_table_id`, `raw_table_id`, `run_id`, `collection` |
+
+Template argument flow is explicit: `main` passes the create/merge/reconcile/commit/cleanup/watermark/replay/count templates into `ingest_one_collection`; it passes the failed-count template into `observe_failed_run_counts`; and it passes the commit template through `record_failed_pending_runs` into `record_failed_run`. No subworkflow reads parent scope implicitly, embeds a duplicate template literal, or fetches SQL externally.
+
+Official constraints: [Workflows expressions](https://cloud.google.com/workflows/docs/reference/syntax/expressions) · [Workflows quotas and limits](https://cloud.google.com/workflows/quotas#resource_limits) · [`text.replace_all`](https://cloud.google.com/workflows/docs/reference/stdlib/text/replace_all) · [`base64.decode`](https://cloud.google.com/workflows/docs/reference/stdlib/base64/decode) · [`text.decode`](https://cloud.google.com/workflows/docs/reference/stdlib/text/decode) · [Terraform escaping for Workflows](https://cloud.google.com/workflows/docs/create-workflow-terraform#define_and_deploy_a_workflow).
+
 ### Legacy Reference Disposition
 
 | Legacy pattern | Decision |
@@ -334,6 +413,7 @@ unset mongo_uri encoded_username encoded_password encoded_database secret_id
 | Secret metadata convergence | Expected next plan creates `stg-api-mongo-uri` metadata and exact IAM if absent. if the secret already exists outside Workflows state → apply may return 409; stop and require separately authorized import after verifying project/secret identity. Never delete/recreate the secret to resolve ownership. Prior partial apply does not prove metadata/state presence. |
 | Prior Workflows secret 404 | Human evidence: prior apply reached the exact-secret IAM member while `stg-api-mongo-uri` metadata did not exist and returned 404. The corrected explicit `google_secret_manager_secret.mongo_uri` reference orders metadata before both IAM members. Next plan should create secret metadata, Workflow accessor, and CD version-adder; next apply should converge those resources before the action publishes the first version. The 404 does not prove any secret/IAM state record exists. |
 | Publisher permission | Terraform CD service account needs exact-secret `secretmanager.versions.add`, delivered by `roles/secretmanager.secretVersionAdder`; Terraform apply also needs its existing ability to create secret metadata and set exact-secret IAM. No payload accessor is granted to the publisher. |
+| Workflow expression parser | Workflows expressions are limited to 400 characters; ordinary YAML parsing does not compile the provider expression language. Base64-transport declarative SQL, render through one-replacement-per-step `render_sql`, statically reject nested replacement chains/oversized expressions, and require a provider compile receipt before any execution evidence. |
 | Full daily ID scan | Required for exact deletes; stream IDs only, bound workers, record duration/counts, and fail without watermark movement. |
 | Sensitive raw payload | Restricted identities only · no log payload · sanitized quarantine metadata · no dashboard/human raw binding. |
 | Dataset-wide technical access | Human accepts broader access inside dedicated `stg_api` to remove custom-role creation and runtime table-IAM mutation. Residual risk: either pipeline identity can edit every current/future table in that dataset; isolation depends on keeping non-pipeline data and dashboard principals out. |
@@ -373,7 +453,7 @@ No KPI, collection, cursor, connectivity, secret, invocation, schedule, path, CD
 | E4 | AC5 | Static SQL/formula review plus provider mart outputs for all approved UTC KPIs and idempotent date rerun | V3 |
 | E5 | AC6 | IAM/secret static review plus human plan showing Terraform-owned secret metadata, exact Workflow accessor, exact CD version-adder, the two approved dataset editor members, retained project jobUser bindings, and no protected dataset/table replacement | V3 |
 | E6 | AC7 | Workflow/Scheduler source and DAG review plus human schedule/execution receipt | V3 |
-| E7 | AC8 | Terraform/CD static review plus fresh human plan/apply/CD evidence for each affected stack | V3 |
+| E7 | AC8 | Terraform/CD static review, generated-source expression/size audit, and fresh human plan/apply/CD evidence for each affected stack | V3 |
 | E8 | AC9 | Authorized DEV full run, repeated replay, incremental overlap, deletion/reappearance, drift-failure, and mart receipts; PRD remains separately gated | V3 |
 
 ### Static Review Contract
@@ -383,13 +463,14 @@ CTO static review maps each acceptance criterion to exact production paths and v
 ### Required Human / Provider Evidence
 
 1. For each affected Terraform stack: README-owned `terraform fmt -check -recursive`, `terraform init`, and `terraform validate` output.
-2. Saved human `terraform plan` for `dataflow`, `workflows`, and `scheduler`: dated managed-template path · Storage-owned bucket data-read and additive worker object IAM only · Workflows-owned `stg-api-mongo-uri` metadata, exact Workflow accessor, exact Terraform-CD version-adder, and no secret version/payload · Dataflow worker and Workflow additive `roles/bigquery.dataEditor` on dataset `stg_api` · both project `roles/bigquery.jobUser` retained · no custom-role create/update, table IAM, runtime IAM, project-wide data editor, protected dataset/table replacement, bucket create/replace/destroy, custom image/artifact, or secret value · expected state prefixes.
+2. Saved human `terraform plan` for `dataflow`, `workflows`, and `scheduler`: dated managed-template path · Storage-owned bucket data-read and additive worker object IAM only · Workflows-owned `stg-api-mongo-uri` metadata, exact Workflow accessor, exact Terraform-CD version-adder, and no secret version/payload · base64 SQL transport with no nested/oversized Workflows expression · Dataflow worker and Workflow additive `roles/bigquery.dataEditor` on dataset `stg_api` · both project `roles/bigquery.jobUser` retained · no custom-role create/update, table IAM, runtime IAM, project-wide data editor, protected dataset/table replacement, bucket create/replace/destroy, custom image/artifact, or secret value · expected state prefixes.
 3. Controlled DEV full run: exact collection counts, zero unexplained quarantine, raw merge counts, tombstones, committed watermarks, mart date/counts.
 4. Repeat the same full/replay bounds: unchanged current raw cardinality and mart result.
 5. Incremental fixtures/controlled records around equal timestamps and the 24-hour overlap: no loss or duplicate current rows.
 6. Authorized deletion and reappearance scenario: one tombstone, retained previous daily mart, later active raw restoration.
 7. Scheduler and Workflow provider receipt: `03:00 UTC`, exact identity, ordered jobs, failure visibility.
-8. Global CD receipt: all normal components deploy when migration is false; Workflows depends on Mongo+Dataflow+BigQuery and publishes one enabled secret version without payload in logs/state/outputs; migration-only behavior remains when true.
+8. Provider compile/apply receipt: `google_workflows_workflow.mongo_analytics` accepts the rendered source with no parser error before any Workflow execution is attempted. YAML parsing alone is insufficient and never satisfies this gate.
+9. Global CD receipt: all normal components deploy when migration is false; Workflows depends on Mongo+Dataflow+BigQuery and publishes one enabled secret version without payload in logs/state/outputs; migration-only behavior remains when true.
 
 Terraform plan/apply, global CD, Mongo/BigQuery/Dataflow execution, and data inspection are not validation commands an agent may run under this Planning envelope.
 
@@ -402,7 +483,8 @@ W107-ST Storage action output ─┐
 W107-D Dataflow Terraform ─────┼→ W107-CD-D Dataflow action ─┐
 W107-T transformation SQL ─────┴→ W107-W Workflows ────────────┐
 Mongo job output/secrets ─────────→ W107-CORR6 secret publish ─┼→ W107-S Scheduler
-W107-W/CORR6 → W107-CD-W action                                ├→ W107-CD global CD + README
+W107-W/CORR6 → W107-CORR7 bounded SQL rendering ───────────────┼→ W107-CD-W action
+W107-CORR7 → W107-CD global CD + README                        ├→ W107-G provider evidence
 W107-S → W107-CD-S action                                      │
                                                                └→ W107-G provider evidence → W107-H fan-in
 ```
@@ -414,6 +496,7 @@ W107-S → W107-CD-S action                                      │
 | W107-T | Developer | approved work start | `infra/stg-api/dataflow/sql/**`. |
 | W107-W | Developer | W107-D, W107-T | `infra/stg-api/workflows/{main,variables,outputs}.tf` · `mongo_analytics.yaml.tmpl`. |
 | W107-CORR6 | Developer | W107-W · existing Mongo job output/secrets | Workflows secret metadata/IAM · Workflows action version publication · global-CD input/dependency wiring · README. |
+| W107-CORR7 | Developer | provider compile failure at W107-W | Base64 SQL transport · bounded `render_sql` subworkflow · declarative templates for current inline orchestration SQL · no SQL-semantic change. |
 | W107-S | Developer | W107-W | `infra/stg-api/scheduler/{main,variables,outputs}.tf`. |
 | W107-CD-D/W/S | Developer | corresponding stack; W107-CD-D also depends on W107-ST | Dataflow, Workflows, and Scheduler local deploy actions. |
 | W107-CD | Developer | W107-ST, W107-CD-D, W107-CD-W, W107-CD-S | `.github/workflows/cd.main.yml` · `README.md`. |
@@ -421,6 +504,21 @@ W107-S → W107-CD-S action                                      │
 | W107-H | CTO | W107-G | Diff, static contract, IAM, provider, KPI, and no-mutation reconciliation; recommendation to human approver. |
 
 ### Implementation Envelopes
+
+#### W107-CORR7 — Bound Workflows SQL Expressions
+
+| Field | Value |
+|---|---|
+| Repository and working directory | `Arzov/stg-infra` · repository root |
+| Task IDs and objective | #107 W107-CORR7 · correct the provider-proven `Unterminated expression` failure by moving every orchestration SQL statement to base64-transport declarative templates rendered through one bounded replacement operation per Workflow loop iteration |
+| Allowed writes | `infra/stg-api/workflows/main.tf` · `infra/stg-api/workflows/mongo_analytics.yaml.tmpl` · create only `infra/stg-api/dataflow/sql/read_watermark.sql.tmpl`, `replay_contiguity.sql.tmpl`, `calculate_counts_and_cursor.sql.tmpl`, and `observe_failed_run_counts.sql.tmpl` |
+| Forbidden writes | Existing SQL template semantics/content · variables/outputs · actions/global CD/README · Dataflow/Storage/BigQuery/Scheduler/Server/Mongo Terraform · credentials/state/`.terraform`/`.tfvars` · custom scripts/code/tests · provider/GitHub/lifecycle |
+| Dependencies | Current child commit `638dd7e7786bf6363ed1af29a1a250587f037d3a` · human provider failure creating `google_workflows_workflow.mongo_analytics` · official 400-character expression and 128 KB source limits |
+| Frozen contracts | SQL semantics, placeholder names, ordering, counts, cursor/replay filters, merge/reconcile/commit success/failure, staging retention/cleanup, mart behavior, `run_query`, IAM, secrets, CD DAG, and all Terraform resources remain unchanged · no executable/custom test artifacts |
+| Acceptance criteria | `main.tf` passes each dynamic SQL template as `base64encode(file(...))` · `main.initialize` declares each encoded template once and explicit subworkflow parameters thread it only to its consumers · add `render_sql(template_b64,replacements)` that decodes once and applies exactly one `text.replace_all` per ordered-list iteration · rendered placeholder target is built as `"$" + "{" + replacement.name + "}"` · all replacement values are strings · replace current nested SQL rendering at child lines 222, 243, 248, 269, 279–281, and 507 · move inline SQL at lines 198, 213, 274, and 471 into the four named templates and render them through the same interface · remove nested run-ID replacements at lines 183/465 · no nested `text.replace_all` remains · no SQL body/literal `${name}` appears inside a Workflows expression · each rendered expression ≤400 characters · rendered Workflow source ≤128 KB · final SQL strings ≤256 KB and expected aggregate variables ≤512 KB · no changed SQL behavior |
+| Validation level | V1 static correction now; V3 remains unverified until human Terraform plan/apply proves provider compilation · parse rendered YAML with a standard parser · inspect Terraform-rendered source or equivalent plan-visible source without credentials · audit every `${...}` Workflows expression length ≤400 and source byte size ≤128 KB · scan zero nested replacements and exact replacement inventories · diff all existing SQL templates unchanged · `git diff --check`; YAML success is necessary but insufficient |
+| Expected evidence | Exact affected paths · before/after SQL-call inventory · renderer interface · per-template ordered replacement inventory · maximum rendered expression length and total source bytes · zero nested replacement findings · existing SQL templates byte-for-byte unchanged · parser result · provider compile explicitly pending · no provider execution |
+| Exact mutation boundary | Two existing Workflows files plus four new declarative SQL templates only; no commit/push, Terraform/provider/CD/data/secret/state, GitHub, Issue, or lifecycle mutation unless separately authorized |
 
 #### W107-CORR6 — Provision and Publish Mongo URI
 
@@ -596,3 +694,24 @@ Planning created only this specification. Human-authorized work start later crea
 | Security review | Publisher email is validated before Terraform plan; credentials/database are encoded independently; raw and encoded credentials plus the full URI are masked; host rejects scheme, port, path, query, userinfo, whitespace, empty labels, and leading/trailing hyphens; publication uses stdin with normal stdout suppressed. |
 | Provider boundary | Terraform format/init/validate/plan/apply and global CD are human-only under the repository README and were `NOT PERFORMED`; `V2 unverified`; `V3 unverified`. |
 | Prior provider result | Human-supplied Workflows apply reached exact-secret IAM before metadata and returned 404. The explicit secret resource dependency is the correction; next plan/apply and actual state contents remain unverified. |
+
+### W107-CORR7 Investigation Evidence — 2026-08-13
+
+| Artifact | Receipt |
+|---|---|
+| Provider failure | Human-supplied apply: secret metadata/IAM succeeded; `google_workflows_workflow.mongo_analytics` failed compilation with `Unterminated expression` beginning inside Terraform-injected create-staging SQL. No Workflow execution occurred. |
+| Root-cause review | Current child lines 222, 243, 248, 269, 279–281, and 507 embed complete SQL in nested replacement expressions; Google documents a 400-character maximum per Workflows expression. Four additional inline SQL expressions and two nested run-ID normalizers are included in the correction to prevent serial compile failures. |
+| Architecture decision | Base64-encode static SQL at Terraform render time; decode and replace literal placeholders as runtime data through one reusable `render_sql` subworkflow and ordered replacement lists. No external fetch, custom code, script, or test file. |
+| Validation boundary | Standard YAML parse cannot compile Workflows expressions. Static generated-source size/expression audits are required, but only a human provider create/update receipt proves compilation; `V2 unverified`; `V3 unverified`. Provider execution was `NOT PERFORMED` by the agent. |
+
+### W107-CORR7 Static Fan-In — 2026-08-13
+
+| Artifact | Receipt |
+|---|---|
+| Child implementation | `Arzov/stg-infra@13cea3664ddad95fc0501ad7da5c31dc643b010f`; exact six-path W107-CORR7 envelope; draft PR `Arzov/stg-infra#9` head verified at that SHA. |
+| Architecture | Nine dynamic SQL templates are base64-encoded by Terraform, initialized once as static Workflow data, threaded explicitly, decoded by `render_sql`, and rendered with one ordered `text.replace_all` per loop iteration. Twelve renderer calls cover watermark, replay, staging twice, merge, reconciliation, counts, success/failure commit, cleanup twice, and failed counts. |
+| Expressions and source | Maximum rendered Workflows expression: `251/400` characters. Reconstructed rendered source with the exact 17-entry collection configuration and bounded deployment-shaped values: `55,371/131,072` bytes, with `75,701` bytes headroom. Standard Ruby YAML safe-load passed for that rendered source. Provider compilation remains unproven. |
+| Placeholder and memory audit | All 12 call inventories matched template placeholders with no missing, extra, or residual `${name}` token. Dynamic SQL raw/base64 totals were `9,542`/`12,736` bytes; largest SQL was `3,487/262,144` bytes; conservative SQL runtime accounting was `37,421/524,288` bytes. |
+| Preservation review | Existing five dynamic SQL and six mart SQL files were byte-unchanged. Four new templates preserve the removed inline watermark, replay-contiguity, counts/cursor, and failed-count statements. No nested `text.replace_all`, inline SQL Workflows expression, stale unencoded dynamic-template reference, or out-of-envelope child path remained. |
+| Provider expectation | Supplied partial apply converged secret metadata and both exact-secret IAM members, then failed Workflow compilation; secret publication was not reached. Next plan should show those converged resources unchanged and Workflow creation only. Successful apply must compile the Workflow before the action publishes the first evidenced secret version. |
+| Validation boundary | Provider/Terraform execution was `NOT PERFORMED`; `V2 unverified`; `V3 unverified`. |
