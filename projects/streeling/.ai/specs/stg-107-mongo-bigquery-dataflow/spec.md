@@ -414,6 +414,23 @@ W107-BQ, W107-S, W107-W, W107-WC, and W107-CD passed CTO V1 fan-in. W107-G remai
 | Deferred item | The six-mart barrier's use of `EXECUTE IMMEDIATE` inside `BEGIN TRANSACTION ... COMMIT TRANSACTION` is unconfirmed against BigQuery's documented multi-statement-transaction support and was left unchanged; flagged for a minimal dry run as part of the W107-G human/provider evidence pass rather than a speculative rewrite. |
 | No other side effects | No Terraform, provider, CD, data, lifecycle, or other source file changed in `Arzov/stg-infra`. No `.tftest.hcl` was created or referenced. No commit/push performed in `Arzov/stg-infra`; working tree carries the uncommitted fix pending human review. |
 
+### W107-CD-Compile — First Real Provider Compile Failure — Receipt
+
+| Field | Value |
+|---|---|
+| Human receipt | First real `terraform apply`/CD run against the parallel minimal-snapshot design failed provider compile on `google_workflows_workflow.mongo_analytics` with three parse errors: `unexpected entry 'limit'` (line 89), `unexpected entry 'assign'` / `step matches multiple types: 'try', 'assign'` (line 173), and `maximum length for an expression is 400 characters, the provided expression has a length of 851` (line 181). None of the three are catchable by generic YAML parsing or V1 static review; they are GCP Workflows' own semantic/syntax rules, only checkable by the real compiler. Unrelated to the W107-Parallel-Fix receipt above. |
+| Root cause A | `ingest_collections.parallel` used `limit: 4`; `limit` is not a recognized Workflows field. Confirmed against official GCP Workflows "Execute workflow steps in parallel" documentation: the concurrency field is spelled `concurrency_limit`. This also means the spec's own contract text (this section, prior wording) carried the wrong field name since the original supersession write-up. |
+| Local fix A | Renamed `limit: 4` to `concurrency_limit: 4`. No other change to the step. |
+| Root cause B | `write_snapshot_run` combined `assign:` and `try:` as sibling keys under one step; a Workflows step must be exactly one type. |
+| Local fix B | Split into three steps: `compute_snapshot_counts` (assign, unchanged logic), `render_snapshot_run_sql` (call `render_sql`, same shape as the existing `render_cleanup` step), and `write_snapshot_run` (try/except, unchanged query_parameters/except/raised stage). |
+| Root cause C | The `write_snapshot_run` step's `sql` argument was built as one inline `${...}` expression concatenating ~19 string literals (the full MERGE statement), measuring 851 characters against Workflows' 400-character per-expression limit. This was the only place in the file that built SQL this way; every other query already shipped as a `.sql.tmpl` file rendered at runtime via `render_sql`. |
+| Local fix C | Created `infra/stg-api/dataflow/sql/write_snapshot_run.sql.tmpl` (the same MERGE, as a literal SQL file using the `${project_id}`/`${dataset_id}` renderer-placeholder convention already used by `apply_snapshot.sql.tmpl`); added `write_snapshot_run_sql_b64 = base64encode(file(...))` to `workflows/main.tf`'s `templatefile()` var map (an internal var, not a new module input); added `write_snapshot_run_template_b64` to the `initialize` step; `write_snapshot_run`'s `sql:` now reads `$${snapshot_run_sql}`, the `render_snapshot_run_sql` step's result. |
+| Sole paths | `infra/stg-api/workflows/mongo_analytics.yaml.tmpl`, `infra/stg-api/workflows/main.tf` (one added line), and new `infra/stg-api/dataflow/sql/write_snapshot_run.sql.tmpl`. No other file changed. |
+| Frozen contracts affected | Corrects `parallel.limit` to `parallel.concurrency_limit` in the "New parallel minimal-snapshot contract" table (`Concurrency` row, above) and "Frozen contracts for the new design" (above); documents the `write_snapshot_run` MERGE's file-based rendering in the same bullet list (above). No other frozen contract (17-collection order, one unfiltered Dataflow job per collection, one transaction per collection, staging gates, marts-after-17 barrier, delete semantics from the prior receipt) changed. |
+| YAML parse | Expression-neutralized YAML parse (Python `yaml.safe_load`) returns `OK` with the same top-level keys. Walked every parsed step for step-type-key collisions: zero found, including the new 3-step split. Computed the folded length of every `${...}` expression in the file: zero exceed 400 characters; the only other multi-line-built expression (`assemble_marts_sql`'s `barrier_sql`, pre-existing, untouched) folds to 377 characters. |
+| Validation level | V1 static only. Provider compile is what caught these three bugs in the first place; the next CD run is the actual re-verification, not a further static claim. |
+| No other side effects | No Terraform, provider, CD, data, lifecycle, or other source file changed. No `.tftest.hcl` was created or referenced. No commit/push performed by the agent in `Arzov/stg-infra` beyond the one authorized commit; the human runs the next CD. |
+
 ### W107-BQ — Current-State BigQuery Schema
 
 | Field | Value |
@@ -503,7 +520,7 @@ The prior human-approved §2 contract (sequential claim/fail/validate/apply/rein
 | Concern | Prior contract (superseded) | New parallel minimal-snapshot contract |
 |---|---|---|
 | Entrypoint | `main.params=[]` (unchanged) | `main.params=[]` (unchanged) |
-| Concurrency | Sequential per collection | `parallel: { for: { value: collection, in: collection_order }, limit: 4 }` so up to 4 collections run concurrently |
+| Concurrency | Sequential per collection | `parallel: { for: { value: collection, in: collection_order }, concurrency_limit: 4 }` so up to 4 collections run concurrently |
 | Completeness gate | `JOB_STATE_DONE` + pinned Dataflow source-counter (metric path) + staging invariants | `JOB_STATE_DONE` + internal staging consistency only (`staged_row_count = distinct_id_count`); **no provider metric path** |
 | Atomic smart MERGE | Insert / update / no-op / delete / reinsert with metric conservation | Insert / update / no-op / **unconditional physical delete of source_ids absent from staging, guarded by `ASSERT NOT (staged_row_count = 0 AND previous_raw_count > 0)`**; reinsert reduced to insert (no `is_tombstone` row exists) |
 | Claim / owner | `claim_snapshot` / `fail_snapshot` / `persist_owned_snapshot_failure` via `control_snapshot_runs` `MERGE` keyed by `snapshot_date` | **Removed**; one minimal `write_snapshot_run` after the 17 barrier |
@@ -519,12 +536,12 @@ The prior human-approved §2 contract (sequential claim/fail/validate/apply/rein
 #### Frozen contracts for the new design
 
 - Parameterless `main.params: []`; the new design does not change Scheduler body and keeps `{}` after base64 decoding.
-- `parallel.limit = 4`; the inner `for` iterates over `collection_order` (the same 17-entry deterministic order).
+- `parallel.concurrency_limit = 4`; the inner `for` iterates over `collection_order` (the same 17-entry deterministic order).
 - One unfiltered Dataflow launch per collection (`userOption=NONE`, no `filter`, no `cursor_field`, no second job); terminal `JOB_STATE_DONE` is the only completeness gate.
 - One atomic BigQuery smart MERGE per collection, with **`WHEN NOT MATCHED BY SOURCE THEN DELETE`** (unconditional), preceded by the fail-closed guard `ASSERT NOT (staged_row_count = 0 AND previous_raw_count > 0)`; the `deleted_id_count` derivation matches the same unconditional predicate and the final count assertion is `previous_raw_count + inserted_count - deleted_id_count = final_raw_count`.
 - Internal staging consistency: `staged_row_count = distinct_id_count`; `COUNTIF(source_id IS NULL OR source_id = '' OR ingested_at IS NULL) = 0`.
 - Six marts visit `raw_*` in one `BEGIN TRANSACTION … COMMIT TRANSACTION` barrier script via `run_query`.
-- One minimal `write_snapshot_run` `MERGE` keyed by `snapshot_date` after the marts barrier. The MERGE writes the existing five columns plus a structured `counts JSON` payload (`{parallel_limit, collection_count, marts_refreshed, started_at, completed_at}`) into the `counts` column added by the `bigquery` stack. The `counts` parameter is bound as a `JSON` named parameter.
+- One minimal `write_snapshot_run` `MERGE` keyed by `snapshot_date` after the marts barrier. The MERGE ships as `infra/stg-api/dataflow/sql/write_snapshot_run.sql.tmpl`, loaded via `file()`+`base64encode()` in `workflows/main.tf` and rendered at runtime by the existing `render_sql` subworkflow (the same pattern as every other query), not as an inline Workflows expression. It writes the existing five columns plus a structured `counts JSON` payload (`{parallel_limit, collection_count, marts_refreshed, started_at, completed_at}`) into the `counts` column added by the `bigquery` stack. The `counts` parameter is bound as a `JSON` named parameter.
 - Secrets, IAM, dated template, Storage-owned bucket, and Scheduler region are **out of scope** for this envelope; no Scheduler Terraform change, no CD change.
 
 #### Residual gaps
