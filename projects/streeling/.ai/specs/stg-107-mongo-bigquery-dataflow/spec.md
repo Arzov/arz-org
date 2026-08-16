@@ -431,6 +431,19 @@ W107-BQ, W107-S, W107-W, W107-WC, and W107-CD passed CTO V1 fan-in. W107-G remai
 | Validation level | V1 static only. Provider compile is what caught these three bugs in the first place; the next CD run is the actual re-verification, not a further static claim. |
 | No other side effects | No Terraform, provider, CD, data, lifecycle, or other source file changed. No `.tftest.hcl` was created or referenced. No commit/push performed by the agent in `Arzov/stg-infra` beyond the one authorized commit; the human runs the next CD. |
 
+### W107-CD-Compile-2 — Second Real Provider Compile Failure — Receipt
+
+| Field | Value |
+|---|---|
+| Human receipt | Second real CD run (after W107-CD-Compile above) failed provider compile at `compute_snapshot_counts`: `extraneous input '{' expecting {'[', LOGICAL_NOT, '(', ')', '-', TRUE, FALSE, NULL, NUM_FLOAT, NUM_INT, STRING, IDENTIFIER}` on the `counts_json` assignment. |
+| Root cause | `counts_json: '$${json.encode({"parallel_limit": 4, ...})}'` (introduced by the W107-Parallel-Fix rewrite, untouched by W107-CD-Compile) passed a literal object `{...}` as an expression argument. GCP Workflows expressions do not support object/map literal syntax at all — the parser's expected-token list includes `[` (array literals) but never `{`. This is the same bug class already recorded as the second Workflow compile fix (an empty `{}` default), just with non-empty content, so the earlier bare-`{}` scan didn't catch it. |
+| Local fix | Replaced the `json.encode({...})` call with direct string concatenation building the identical JSON text, using `\"`-escaped double quotes exactly as GCP's own Workflows documentation examples show (e.g. `"${sys.get_env(\"GOOGLE_CLOUD_PROJECT_ID\")}"`). Output JSON is byte-identical to what the unreachable expression would have produced for the same `started_at`/`completed_at` inputs. |
+| Sole path | `infra/stg-api/workflows/mongo_analytics.yaml.tmpl` (one line). No other file changed. |
+| Frozen contracts affected | None; this only changes how `counts_json` is constructed, not the `counts` JSON payload shape (`{parallel_limit, collection_count, marts_refreshed, started_at, completed_at}`) already documented in "Frozen contracts for the new design" above. |
+| Evidence | Expression-neutralized YAML parse: `OK`, same top-level keys; `compute_snapshot_counts`'s `assign:` list still has exactly `completed_at`/`counts_json`. Measured new `${...}` expression length exactly: 162 characters, under the 400-char limit. Hand-substituted sample RFC3339 timestamps and parsed the resulting string with `json.loads`: valid JSON, correct key names/types. Grepped the whole file for any other `{"`-shaped object-literal construct: zero remaining instances — every other `{` in the file is inside an existing string literal. |
+| Validation level | V1 static only. Provider compile is what caught this; the next CD run is the actual re-verification. |
+| No other side effects | No Terraform, provider, CD, data, lifecycle, or other source file changed. No `.tftest.hcl` was created or referenced. No commit/push performed by the agent beyond the one authorized commit; the human runs the next CD. |
+
 ### W107-BQ — Current-State BigQuery Schema
 
 | Field | Value |
