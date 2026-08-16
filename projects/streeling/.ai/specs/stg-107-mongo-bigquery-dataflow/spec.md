@@ -523,6 +523,19 @@ W107-BQ, W107-S, W107-W, W107-WC, and W107-CD passed CTO V1 fan-in. W107-G remai
 | Validation level | V1 static only. No `terraform`/`gcloud`/BigQuery execution performed or possible from this envelope. Real verification is the next CD (`workflows` stack only — no `bigquery` schema change this time) and Workflow execution, then `SELECT * FROM mart_kpi_daily WHERE snapshot_date = CURRENT_DATE() ORDER BY kpi` to confirm all 14 KPIs land. |
 | No other side effects | No IAM, Scheduler, `dataflow` stack, `bigquery/main.tf`, or README file changed. No commit/push performed by the agent beyond the one authorized commit. |
 
+### W107-Quota-Revert — IN_USE_ADDRESSES Exhausted at concurrency_limit=17 — Receipt
+
+| Field | Value |
+|---|---|
+| Human receipt | Real CD/Workflow run at `concurrency_limit=17` failed a Dataflow job launch: `"Quota 'IN_USE_ADDRESSES' exceeded. Limit: 8.0 in region southamerica-west1."` (job `stg-api-snapshot-user-devices-...`). This is exactly the trade-off flagged and accepted in the W107-Full-Parallel receipt when concurrency was raised: *"if the next execution fails on quota, the human can lower `concurrency_limit` again rather than treating it as a new code defect."* |
+| Root cause | The Workflow launches the Dataflow flex template with no `usePublicIps`/network config (confirmed by grep across `mongo_analytics.yaml.tmpl` and `dataflow/main.tf` — no such config exists anywhere in this stack), so every launcher and worker VM gets a default external IP address. At `concurrency_limit=17`, up to 17 Dataflow jobs launch near-simultaneously, each requesting at least one external address, exhausting the region's 8-address quota almost immediately. The prior working value, `concurrency_limit=4`, was already close to this ceiling (empirically ~4 jobs × ~2 addresses each ≈ 8) — headroom, not the theoretical worst case, is what kept it working before. |
+| Options presented | (1) Lower `concurrency_limit` back down — fast, zero-risk, already the agreed fallback. (2) Investigate `usePublicIps: false` to eliminate address consumption entirely and keep full 17-way parallelism — a root-cause fix, but requires unverified network prerequisites (Private Google Access / Cloud NAT on the project's default network) that cannot be confirmed from this session; enabling it without that verification risks breaking worker connectivity to Google APIs in a different way. Human chose option 1. |
+| Change | `ingest_collections.parallel.concurrency_limit`: `17` → `3` (not `4`, to leave margin below the empirically-observed near-ceiling rather than sit exactly at it). `compute_snapshot_counts`'s hardcoded `counts_json` `parallel_limit` literal updated to `3` to match (the same drift-risk item flagged in the original V1 review and corrected at every prior concurrency change). |
+| Frozen contracts affected | Corrects `parallel.concurrency_limit` to `3` in the "New parallel minimal-snapshot contract" table (`Concurrency` row, above) and "Frozen contracts for the new design" (above). No other frozen contract changed. |
+| Evidence | `git diff --check`: passed. Expression-neutralized YAML parse: `OK`, same top-level keys. Grepped for `usePublicIps`/`network`/`subnetwork` across the Workflow template and `dataflow/main.tf` to confirm the root-cause claim: zero matches. |
+| Validation level | V1 static only; no `terraform`/`gcloud`/Dataflow execution possible from this envelope. The next CD/Workflow execution is the real confirmation this stays under the address quota. |
+| No other side effects | No Terraform, SQL, IAM, or interface file changed — single-file Workflow YAML edit. No commit/push performed by the agent beyond the one authorized commit. If the human later wants to revisit the `usePublicIps: false` root-cause fix, network prerequisites (Private Google Access / Cloud NAT) need separate, human-verified investigation first. |
+
 ### W107-BQ — Current-State BigQuery Schema
 
 | Field | Value |
@@ -612,7 +625,7 @@ The prior human-approved §2 contract (sequential claim/fail/validate/apply/rein
 | Concern | Prior contract (superseded) | New parallel minimal-snapshot contract |
 |---|---|---|
 | Entrypoint | `main.params=[]` (unchanged) | `main.params=[]` (unchanged) |
-| Concurrency | Sequential per collection | `parallel: { for: { value: collection, in: collection_order }, concurrency_limit: 17 }` so all 17 collections run concurrently |
+| Concurrency | Sequential per collection | `parallel: { for: { value: collection, in: collection_order }, concurrency_limit: 3 }` so up to 3 collections run concurrently |
 | Completeness gate | `JOB_STATE_DONE` + pinned Dataflow source-counter (metric path) + staging invariants | `JOB_STATE_DONE` + internal staging consistency only (`staged_row_count = distinct_id_count`); **no provider metric path** |
 | Atomic smart MERGE | Insert / update / no-op / delete / reinsert with metric conservation | Insert / update / no-op / **unconditional physical delete of source_ids absent from staging, guarded by `ASSERT NOT (staged_row_count = 0 AND previous_raw_count > 0)`**; reinsert reduced to insert (no `is_tombstone` row exists) |
 | Claim / owner | `claim_snapshot` / `fail_snapshot` / `persist_owned_snapshot_failure` via `control_snapshot_runs` `MERGE` keyed by `snapshot_date` | **Removed**; one minimal `write_snapshot_run` after the 17 barrier |
@@ -628,7 +641,7 @@ The prior human-approved §2 contract (sequential claim/fail/validate/apply/rein
 #### Frozen contracts for the new design
 
 - Parameterless `main.params: []`; the new design does not change Scheduler body and keeps `{}` after base64 decoding.
-- `parallel.concurrency_limit = 17`; the inner `for` iterates over `collection_order` (the same 17-entry deterministic order), so no collection is queued behind another.
+- `parallel.concurrency_limit = 3`; the inner `for` iterates over `collection_order` (the same 17-entry deterministic order).
 - One unfiltered Dataflow launch per collection (`userOption=NONE`, no `filter`, no `cursor_field`, no second job); terminal `JOB_STATE_DONE` is the only completeness gate.
 - One atomic BigQuery smart MERGE per collection, with **`WHEN NOT MATCHED BY SOURCE THEN DELETE`** (unconditional), preceded by the fail-closed guard `ASSERT NOT (staged_row_count = 0 AND previous_raw_count > 0)`; the `deleted_id_count` derivation matches the same unconditional predicate and the final count assertion is `previous_raw_count + inserted_count - deleted_id_count = final_raw_count`.
 - Internal staging consistency: `staged_row_count = distinct_id_count`; `COUNTIF(source_id IS NULL OR source_id = '' OR ingested_at IS NULL) = 0`.
