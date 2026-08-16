@@ -485,6 +485,18 @@ W107-BQ, W107-S, W107-W, W107-WC, and W107-CD passed CTO V1 fan-in. W107-G remai
 | Validation level | V1 static only. Per GCP's own documentation, a pre-existing workflow needs a redeploy for step-entry history to take effect — the next CD run both raises `concurrency_limit` to 17 (previous receipt) and enables this, and is the real confirmation. |
 | No other side effects | No SQL file changed. No commit/push performed by the agent beyond the one authorized commit. |
 
+### W107-Naming-Cleanup — Drop w107 Prefix From Staging Tables and Jobs — Receipt
+
+| Field | Value |
+|---|---|
+| Human request | Remove the `w107` work-package/Issue-tracking prefix (`Arzov/arz-org#107`) from staging table names and Dataflow job names specifically; use `tmp_*` for staging tables. Scope explicitly excluded `run_id` itself as persisted data lineage. |
+| Change | `initialize`: replaced `safe_run_id` (sanitized `run_id`, i.e. `w107-<execution_id>`) with `safe_execution_id` (sanitized `execution_id` directly) — `safe_run_id`'s only consumer was staging-table naming, so this is a like-for-like swap, not new dead code. Staging table naming (both the `prepare_collection` assignment and the independent recomputation inside `cleanup_successful_staging`'s `render_cleanup`, which must match identically or cleanup targets a table that was never created under the new name): `w107_stage_<collection>_<safe_run_id>` → `tmp_<collection>_<safe_execution_id>`. Dataflow `job_suffix`: `<collection>-<run_id>` → `<collection>-<execution_id>`, dropping `w107-` from the rendered job name (`stg-api-snapshot-<collection>-<execution_id>`); `execution_id` was not previously in `ingest_one_collection`'s param scope (only `run_id` was) and was added to its `params` list and threaded through the `ingest_collection` call site. |
+| Explicitly unchanged | `run_id` (`w107-<execution_id>`) itself is untouched — it is persisted data lineage (`raw_*.run_id`, `control_snapshot_runs.run_id`), out of the scope the human named. `w107` still appears exactly once in the file, in the `run_id` assignment. |
+| Frozen contracts affected | None — this is a resource-naming/observability convention, not a documented interface, schema, or orchestration contract in this spec. |
+| Evidence | Expression-neutralized YAML parse: `OK`, same top-level keys. Grepped for remaining `w107` occurrences: exactly one (the `run_id` assignment, intentional). Confirmed both `staging_table` occurrences (`prepare_collection` and `cleanup_successful_staging`'s `render_cleanup`) use the identical new expression, so create and cleanup stay in sync. `git diff --check`: passed. |
+| Validation level | V1 static only. The next CD/Workflow execution is the real confirmation that staging tables are created and cleaned up under the new `tmp_*` name and that the Dataflow job launches successfully with the new name. |
+| No other side effects | No Terraform, SQL, IAM, or interface file changed. No commit/push performed by the agent beyond the one authorized commit. |
+
 ### W107-BQ — Current-State BigQuery Schema
 
 | Field | Value |
