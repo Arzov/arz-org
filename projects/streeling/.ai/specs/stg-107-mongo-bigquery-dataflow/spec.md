@@ -460,6 +460,19 @@ W107-BQ, W107-S, W107-W, W107-WC, and W107-CD passed CTO V1 fan-in. W107-G remai
 | No other side effects | No Terraform, provider, CD, data, lifecycle, or other source file changed. No `.tftest.hcl` was created or referenced. No commit/push performed by the agent beyond the one authorized commit; the human runs the next Workflow execution. Redeploying the `workflows` stack (CD) is still required before the new SQL content takes effect, since these files are `file()`-loaded, not runtime-templated. |
 | Residual risk | The `%b %e, %Y, %l:%M:%S %p` format string assumes the pinned Dataflow template's `GSON` default `Date` adapter keeps resolving to an English/`en-US`-shaped locale on the worker JVM. Gson's no-arg default date adapter is not hardcoded to a fixed locale in every code path; if a future worker image, JDK version, or template revision changes the effective runtime locale, the emitted string shape could shift again. This fails closed, not silently — a shape the format string can't parse re-triggers the same `ASSERT` and blocks the mart barrier rather than corrupting data — but a recurrence would need the same empirical-format-discovery process repeated. Not fixable from this repository; the pinned template is Google-owned and out of our control. |
 
+### W107-Full-Parallel — Concurrency Raised to 17 — Receipt
+
+| Field | Value |
+|---|---|
+| Human request | Human asked to raise `parallel.concurrency_limit` from `4` to `17` so all 17 collections launch concurrently instead of queuing in batches of 4. |
+| Technical check before applying | Confirmed against GCP's Workflows quotas documentation that the platform limit on concurrently executing branches/iterations within one `parallel` step is `20`; `17` is within that limit, so this is not blocked by a hard platform ceiling. |
+| Flagged trade-off | Raising concurrency increases peak resource usage: up to 17 simultaneous Dataflow Flex Template job launches, each with up to `dataflow_max_workers = 4` workers, i.e. a peak of up to 68 Compute Engine workers requested at once in `streeling-dev-478002`, versus the prior ~4-at-a-time staggering. This could hit a Compute Engine/Dataflow quota ceiling the prior batching happened to stay under; if the next execution fails on quota, the human can lower `concurrency_limit` again rather than treating it as a new code defect. In exchange, total wall-clock run time drops and the Mongo-side point-in-time divergence window between the first and last collection read (an already-documented HIGH risk in the Dependencies and Risks table) shrinks. |
+| Changes | `infra/stg-api/workflows/mongo_analytics.yaml.tmpl`: `concurrency_limit: 4` → `17` (`ingest_collections.parallel`); the previously-flagged hardcoded `"parallel_limit": 4` literal inside `compute_snapshot_counts`'s `counts_json` construction (noted as a drift risk in the original V1 review) updated to `17` to match, so the persisted `control_snapshot_runs.counts` payload stays accurate. `dataflow_max_workers` (per-job worker count) is unchanged — this request was about cross-collection concurrency only. |
+| Frozen contracts affected | Corrects `parallel.concurrency_limit` to `17` in the "New parallel minimal-snapshot contract" table (`Concurrency` row, above) and "Frozen contracts for the new design" (above). No other frozen contract changed. |
+| Evidence | YAML re-parse (`yaml.safe_load`) after the edit: `OK`, same top-level keys. `git diff --check`: passed. |
+| Validation level | V1 static only; no Terraform/provider/BigQuery/Dataflow execution performed. Real confirmation that 17-way concurrency doesn't hit a project quota is the next CD/Workflow execution. |
+| No other side effects | No Terraform file changed, no SQL file changed. No commit/push performed by the agent beyond the one authorized commit. |
+
 ### W107-BQ — Current-State BigQuery Schema
 
 | Field | Value |
@@ -549,7 +562,7 @@ The prior human-approved §2 contract (sequential claim/fail/validate/apply/rein
 | Concern | Prior contract (superseded) | New parallel minimal-snapshot contract |
 |---|---|---|
 | Entrypoint | `main.params=[]` (unchanged) | `main.params=[]` (unchanged) |
-| Concurrency | Sequential per collection | `parallel: { for: { value: collection, in: collection_order }, concurrency_limit: 4 }` so up to 4 collections run concurrently |
+| Concurrency | Sequential per collection | `parallel: { for: { value: collection, in: collection_order }, concurrency_limit: 17 }` so all 17 collections run concurrently |
 | Completeness gate | `JOB_STATE_DONE` + pinned Dataflow source-counter (metric path) + staging invariants | `JOB_STATE_DONE` + internal staging consistency only (`staged_row_count = distinct_id_count`); **no provider metric path** |
 | Atomic smart MERGE | Insert / update / no-op / delete / reinsert with metric conservation | Insert / update / no-op / **unconditional physical delete of source_ids absent from staging, guarded by `ASSERT NOT (staged_row_count = 0 AND previous_raw_count > 0)`**; reinsert reduced to insert (no `is_tombstone` row exists) |
 | Claim / owner | `claim_snapshot` / `fail_snapshot` / `persist_owned_snapshot_failure` via `control_snapshot_runs` `MERGE` keyed by `snapshot_date` | **Removed**; one minimal `write_snapshot_run` after the 17 barrier |
@@ -565,7 +578,7 @@ The prior human-approved §2 contract (sequential claim/fail/validate/apply/rein
 #### Frozen contracts for the new design
 
 - Parameterless `main.params: []`; the new design does not change Scheduler body and keeps `{}` after base64 decoding.
-- `parallel.concurrency_limit = 4`; the inner `for` iterates over `collection_order` (the same 17-entry deterministic order).
+- `parallel.concurrency_limit = 17`; the inner `for` iterates over `collection_order` (the same 17-entry deterministic order), so no collection is queued behind another.
 - One unfiltered Dataflow launch per collection (`userOption=NONE`, no `filter`, no `cursor_field`, no second job); terminal `JOB_STATE_DONE` is the only completeness gate.
 - One atomic BigQuery smart MERGE per collection, with **`WHEN NOT MATCHED BY SOURCE THEN DELETE`** (unconditional), preceded by the fail-closed guard `ASSERT NOT (staged_row_count = 0 AND previous_raw_count > 0)`; the `deleted_id_count` derivation matches the same unconditional predicate and the final count assertion is `previous_raw_count + inserted_count - deleted_id_count = final_raw_count`.
 - Internal staging consistency: `staged_row_count = distinct_id_count`; `COUNTIF(source_id IS NULL OR source_id = '' OR ingested_at IS NULL) = 0`.
