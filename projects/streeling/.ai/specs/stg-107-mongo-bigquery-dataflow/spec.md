@@ -473,6 +473,18 @@ W107-BQ, W107-S, W107-W, W107-WC, and W107-CD passed CTO V1 fan-in. W107-G remai
 | Validation level | V1 static only; no Terraform/provider/BigQuery/Dataflow execution performed. Real confirmation that 17-way concurrency doesn't hit a project quota is the next CD/Workflow execution. |
 | No other side effects | No Terraform file changed, no SQL file changed. No commit/push performed by the agent beyond the one authorized commit. |
 
+### W107-Execution-History — Detailed Execution History Enabled — Receipt
+
+| Field | Value |
+|---|---|
+| Human observation | After a successful execution, the Workflows console's visual step graph did not highlight `run_marts`/`cleanup_successful_staging`/`write_snapshot_run` as executed, despite the run having succeeded. Confirmed by step-order/`next:` analysis that no code path could reach `completed` without running all three — the discrepancy is a console-rendering artifact, not a functional gap. |
+| Root cause | `google_workflows_workflow.mongo_analytics` did not set `execution_history_level`, so it defaulted to `EXECUTION_HISTORY_LEVEL_UNSPECIFIED` (effectively Basic). Confirmed against GCP's Workflows execution-history documentation: `Detailed` is specifically required for the execution history (and, by extension, the console's step visualization) to fully represent `for` loops and parallel branches/iterations — exactly what `ingest_collections` (`parallel.for`) and `cleanup_successful_staging` (`for`) use. |
+| Change | Added `execution_history_level = "EXECUTION_HISTORY_DETAILED"` to the `google_workflows_workflow.mongo_analytics` resource in `infra/stg-api/workflows/main.tf`. Purely an observability/console setting — no workflow logic, IAM, secret, or interface change. GCP's docs note a slight execution-performance cost for Detailed history; no functional risk. |
+| Frozen contracts affected | None — this is a new Terraform attribute on an already-owned resource, not a change to any documented contract in this spec. |
+| Evidence | `git diff --check`: passed. No `terraform`/`gcloud`/provider execution performed. |
+| Validation level | V1 static only. Per GCP's own documentation, a pre-existing workflow needs a redeploy for step-entry history to take effect — the next CD run both raises `concurrency_limit` to 17 (previous receipt) and enables this, and is the real confirmation. |
+| No other side effects | No SQL file changed. No commit/push performed by the agent beyond the one authorized commit. |
+
 ### W107-BQ — Current-State BigQuery Schema
 
 | Field | Value |
