@@ -536,6 +536,18 @@ W107-BQ, W107-S, W107-W, W107-WC, and W107-CD passed CTO V1 fan-in. W107-G remai
 | Validation level | V1 static only; no `terraform`/`gcloud`/Dataflow execution possible from this envelope. The next CD/Workflow execution is the real confirmation this stays under the address quota. |
 | No other side effects | No Terraform, SQL, IAM, or interface file changed — single-file Workflow YAML edit. No commit/push performed by the agent beyond the one authorized commit. If the human later wants to revisit the `usePublicIps: false` root-cause fix, network prerequisites (Private Google Access / Cloud NAT) need separate, human-verified investigation first. |
 
+### W107-Concurrency-5 — Raised From 3 to 5 — Receipt
+
+| Field | Value |
+|---|---|
+| Human request | Raise `parallel.concurrency_limit` from `3` back up to `5`, after the quota-driven revert to `3` (W107-Quota-Revert). |
+| Flagged risk | `concurrency_limit=4` previously ran close to the region's 8-address `IN_USE_ADDRESSES` ceiling (the same quota that failed at `17`); `5` will plausibly exceed it again. Human accepted this explicitly — same known fallback (lower the value again) applies if the next execution hits the quota. |
+| Change | `ingest_collections.parallel.concurrency_limit`: `3` → `5`. `compute_snapshot_counts`'s `counts_json` `parallel_limit` literal updated to `5` to match. |
+| Frozen contracts affected | Corrects `parallel.concurrency_limit` to `5` in the "New parallel minimal-snapshot contract" table (`Concurrency` row, above) and "Frozen contracts for the new design" (above). No other frozen contract changed. |
+| Evidence | `git diff --check`: passed. Expression-neutralized YAML parse: `OK`, same top-level keys. |
+| Validation level | V1 static only. The next CD/Workflow execution is the real confirmation of whether this stays under the address quota. |
+| No other side effects | Single-file Workflow YAML edit. No commit/push performed by the agent beyond the one authorized commit. |
+
 ### W107-BQ — Current-State BigQuery Schema
 
 | Field | Value |
@@ -625,7 +637,7 @@ The prior human-approved §2 contract (sequential claim/fail/validate/apply/rein
 | Concern | Prior contract (superseded) | New parallel minimal-snapshot contract |
 |---|---|---|
 | Entrypoint | `main.params=[]` (unchanged) | `main.params=[]` (unchanged) |
-| Concurrency | Sequential per collection | `parallel: { for: { value: collection, in: collection_order }, concurrency_limit: 3 }` so up to 3 collections run concurrently |
+| Concurrency | Sequential per collection | `parallel: { for: { value: collection, in: collection_order }, concurrency_limit: 5 }` so up to 5 collections run concurrently |
 | Completeness gate | `JOB_STATE_DONE` + pinned Dataflow source-counter (metric path) + staging invariants | `JOB_STATE_DONE` + internal staging consistency only (`staged_row_count = distinct_id_count`); **no provider metric path** |
 | Atomic smart MERGE | Insert / update / no-op / delete / reinsert with metric conservation | Insert / update / no-op / **unconditional physical delete of source_ids absent from staging, guarded by `ASSERT NOT (staged_row_count = 0 AND previous_raw_count > 0)`**; reinsert reduced to insert (no `is_tombstone` row exists) |
 | Claim / owner | `claim_snapshot` / `fail_snapshot` / `persist_owned_snapshot_failure` via `control_snapshot_runs` `MERGE` keyed by `snapshot_date` | **Removed**; one minimal `write_snapshot_run` after the 17 barrier |
@@ -641,7 +653,7 @@ The prior human-approved §2 contract (sequential claim/fail/validate/apply/rein
 #### Frozen contracts for the new design
 
 - Parameterless `main.params: []`; the new design does not change Scheduler body and keeps `{}` after base64 decoding.
-- `parallel.concurrency_limit = 3`; the inner `for` iterates over `collection_order` (the same 17-entry deterministic order).
+- `parallel.concurrency_limit = 5`; the inner `for` iterates over `collection_order` (the same 17-entry deterministic order).
 - One unfiltered Dataflow launch per collection (`userOption=NONE`, no `filter`, no `cursor_field`, no second job); terminal `JOB_STATE_DONE` is the only completeness gate.
 - One atomic BigQuery smart MERGE per collection, with **`WHEN NOT MATCHED BY SOURCE THEN DELETE`** (unconditional), preceded by the fail-closed guard `ASSERT NOT (staged_row_count = 0 AND previous_raw_count > 0)`; the `deleted_id_count` derivation matches the same unconditional predicate and the final count assertion is `previous_raw_count + inserted_count - deleted_id_count = final_raw_count`.
 - Internal staging consistency: `staged_row_count = distinct_id_count`; `COUNTIF(source_id IS NULL OR source_id = '' OR ingested_at IS NULL) = 0`.
