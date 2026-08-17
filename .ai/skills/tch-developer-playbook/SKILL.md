@@ -57,6 +57,7 @@ Cross-cutting policies apply to every task. Full definitions live in the CTO pla
 Test and code-quality standards:
 
 - CTO writes acceptance/regression/characterization tests before production implementation; treat delegated test paths as frozen.
+- Purely declarative Terraform/HCL, YAML/JSON manifest, declarative SQL, policy, and configuration packages have no separate executable test paths; use the CTO-declared static/schema/lint/render/format/validate/dry-run/plan/provider evidence contract. Test embedded imperative code normally.
 - Implement the smallest Green production change and run applicable README commands when the envelope/runtime permit it.
 - Do not force tests onto docs, Growth content, or other non-executable artifacts.
 - Clean ≥95% for repository-configured line/branch/function metrics without regression is a gate only when fresh agent/human/CI evidence exists.

@@ -34,6 +34,7 @@ Read and apply:
 ## Technology Execution
 
 - CTO writes executable behavior tests before delegating production implementation.
+- Purely declarative Terraform/HCL, YAML/JSON manifests, declarative SQL, policy, and configuration receive no separate executable tests; use applicable static/schema/lint/render/format/validate/dry-run/plan/provider evidence. Embedded imperative code remains test-first.
 - Tests use mocks or in-memory fakes for databases, networks, cloud APIs, payment gateways, devices, and external services.
 - Agents run applicable tests/builds/compiles by default when the user has not said to skip them.
 - Developer production packages freeze CTO-owned test paths; a test-contract defect returns to CTO replanning.

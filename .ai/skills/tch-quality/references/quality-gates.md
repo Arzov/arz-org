@@ -16,6 +16,7 @@
 
 - Tests assert observable behavior, not implementation trivia.
 - CTO writes selected executable tests before production implementation.
+- Purely declarative Terraform/HCL, YAML/JSON manifests, declarative SQL, policy, and configuration do not receive separate executable tests; their gates are applicable static/schema/lint/render/format/validate/dry-run/plan/provider evidence. Embedded imperative code keeps executable gates.
 
 ## Code-Only Test Boundary
 

@@ -50,6 +50,7 @@ projects/{project}/.ai/specs/{scope-code}-{feature-slug}/spec.md
 | Work | §3 Evidence |
 |---|---|
 | Executable Technology behavior | CTO writes executable behavior tests before production implementation; external seams use mocks/fakes |
+| Purely declarative Terraform/HCL, YAML/JSON manifests, declarative SQL, policy, configuration | No separate executable tests; static/schema/lint/render/format/validate/dry-run/plan review plus authorized provider evidence; embedded imperative code remains test-first |
 | Documentation/configuration | Static review plus applicable parser/runtime validation |
 | Growth research/draft | Sources · claim classification · artifact review · approval state |
 | Publication/spend/outreach | Exact authorization plus provider receipt and observed outcome |
