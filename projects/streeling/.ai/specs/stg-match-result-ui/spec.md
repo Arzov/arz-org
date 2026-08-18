@@ -102,6 +102,13 @@ A read-only investigation prompted by a human question ("what happens when a use
 - **Fix:** new pure function `isEligibleResultReportingCaptain(isCaptainOfLocalTeam, isCaptainOfVisitTeam) = isCaptainOfLocalTeam != isCaptainOfVisitTeam` (`MatchDetailScreen.kt`, top-level `internal`), replacing the OR at the one call site that gated the button (`canShowReportResultAction`). `ReportMatchResultService`'s own authorization/state-machine logic is unchanged — this is a client-only correctness fix that makes the client stop offering an action the server was always going to reject; the server remains the sole authority.
 - **Test-first:** `MatchDetailScreenEligibilityTest.kt` (new, 4 tests) asserts eligibility for exactly-local-captain, exactly-visit-captain, both-captain (the bug case — was `true`, now `false`), and neither-captain, before/alongside the one-line fix.
 
+**Second fix, same round (2026-08-18):** the first fix only replicated `deriveResultReportingSide`'s exclusivity half of stg-api's `isResultActionEligible` (`GetPendingPostMatchPromptService.kt:78-90`). Its second condition — the caller's own side must not have already reported (`result?.localReport == null` / `result?.visitReport == null`) — was still unreplicated, so a single-side captain whose own side had already submitted could still see an actionable button.
+
+- **Data-availability check:** the client-relative equivalent of "own side already reported" is `MatchResult.ownReport == null` — already fetched by `MatchDetailScreen`'s existing `GetMatchResultService` call (`GetMatchResultService.kt`'s `selectOwnReport` resolves this caller-relative, privacy-masked field server-side, mirroring STG-16 R5). No new data was needed.
+- **Boundary decision:** again, no `stg-api` change — same reasoning as the first fix: the client already holds the exact signal needed, so widening the DTO would be a strictly weaker solution for a value already available.
+- **Fix:** `isEligibleResultReportingCaptain` extended to a third parameter, `hasOwnReportSubmitted: Boolean`, and now returns `(isCaptainOfLocalTeam != isCaptainOfVisitTeam) && !hasOwnReportSubmitted`. The one call site passes `matchResult?.ownReport != null`. The separately-gated terminal-result check (`!resultStateIsTerminal`) is untouched — it already correctly covered the first `isResultActionEligible` condition.
+- **Test-first:** `MatchDetailScreenEligibilityTest.kt` extended to 5 tests, covering both-captain-regardless-of-own-report and the new own-report-submitted-for-a-single-side-captain case.
+
 ## 3. Evidence — PROOF
 
 | ID | Covers | Evidence method | Source/path | Validation |
@@ -110,8 +117,8 @@ A read-only investigation prompted by a human question ("what happens when a use
 | E2 | AC5 (baseline lock-in) | Characterization of pre-stepper free-text score-draft bounds/validity | `ScoreEntryCharacterizationTest.kt` (5 tests) | V3 |
 | E3 | AC2 | Acceptance tests for the new `+`/`−` stepper reducer events/clamp | `ScoreStepperAcceptanceTest.kt` (6 tests) | V3 |
 | E4 | AC1 | Acceptance tests for wizard-step derivation/back-navigation eligibility | `PostMatchWizardNavigationTest.kt` (5 tests) | V3 |
-| E5 | AC1–AC4 | Static review + successful compile/build of `StgScoreStepper`/`StgMultiSelectDropdown`/wizard-gated `MatchResultPromptBottomSheet` on both targets (no Compose UI test harness in this repo) | `testDebugUnitTest` + `iosSimulatorArm64Test` full-suite green (313/313 both targets) | V3 |
-| E6 | Bug fix (MatchDetailScreen shared-captain button) | Acceptance tests for the corrected exclusivity predicate, all four captain/non-captain combinations | `MatchDetailScreenEligibilityTest.kt` (4 tests) | V3 |
+| E5 | AC1–AC4 | Static review + successful compile/build of `StgScoreStepper`/`StgMultiSelectDropdown`/wizard-gated `MatchResultPromptBottomSheet` on both targets (no Compose UI test harness in this repo) | `testDebugUnitTest` + `iosSimulatorArm64Test` full-suite green (314/314 both targets) | V3 |
+| E6 | Bug fixes (MatchDetailScreen result-action gating: exclusivity + not-already-reported) | Acceptance tests for the corrected predicate — exclusivity (4 combinations) and own-report-submitted (2 additional cases) | `MatchDetailScreenEligibilityTest.kt` (5 tests) | V3 |
 
 ### Technology Tests
 
