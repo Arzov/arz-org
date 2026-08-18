@@ -181,6 +181,16 @@ A fourth human visual pass asked for the leftover left-side ranking page-jump ro
 
 **Test-first:** no new branching logic (removal of dead UI/wiring, a numeric default change, and a pure decorative draw addition) — evidence is successful compile, no new warnings on any changed file, and full-suite green on both platforms (314/314).
 
+### Fifth Visual-Review Pass (2026-08-18)
+
+A fifth human visual pass asked for `StgColors.Primary` to read more dominant in the match card band's left-half gradient, without changing Primary's actual color value.
+
+1. **Gradient stop shift, Primary → 65% before transitioning to Secondary.** The band's left half previously reused the shared `StgPrimaryAccentGradient` asset (`StgGradients.kt`) — an even Primary/Secondary blend, softened at both ends, also backing ~15 unrelated call sites app-wide (`StgButton`, `StgSubTitle`, `StgBottomScrollBar`, auth-screen title accents, etc.). Editing that shared asset in place would have widened this single-card ask into an app-wide visual change well beyond the requested scope, so a local `MatchCardBandGradient` brush was forked in `MatchTimeline.kt` instead: `0f to StgColors.Primary, 0.65f to StgColors.Primary, 1f to StgColors.Secondary` — same two brand colors and hue/brightness, only the stop position moved. `StgPrimaryAccentGradient`'s import was removed from `MatchTimeline.kt` as it's no longer referenced there; `StgGradients.kt` itself is untouched, so all other consumers are unaffected.
+
+**New components:** one — `MatchCardBandGradient`, a local `Brush` constant in `MatchTimeline.kt`, deliberately not a shared asset since this ask is scoped to a single card.
+
+**Test-first:** no new branching logic (a single-parameter Brush/color-stop change) — evidence is successful compile, no new warnings on the changed file, and full-suite green on both platforms (314/314).
+
 ## 3. Evidence — PROOF
 
 | ID | Covers | Evidence method | Source/path | Validation |
@@ -195,6 +205,7 @@ A fourth human visual pass asked for the leftover left-side ranking page-jump ro
 | E8 | Second visual-review pass (ranking column alignment/pagination/casing; match-card diagonal-band redesign; `StgBackButton` size+icon generalization) | No branching logic introduced (visual/layout only, V1) — successful compile, no new warnings, existing `TeamRankingsSectionTest.kt` (19 tests) confirmed unaffected, full-suite green both targets (314/314) | `MatchTimeline.kt`, `TeamRankingsSection.kt`, `StgBackButton.kt` | V1 |
 | E9 | Third visual-review pass (collapsible ranking section reusing `KickoffScreen`'s mechanism; back/page-number/forward pagination row; match-card name casing reverted to uppercase) | No branching logic introduced (visual/layout only, V1) — successful compile, no new warnings on any changed file, full-suite green both targets (314/314) | `TeamRankingsSection.kt`, `MatchTimeline.kt`, `KickoffScreen.kt`, `StgCollapsibleSubTitle.kt` | V1 |
 | E10 | Fourth visual-review pass (removed leftover left-side ranking page-jump row and its dead wiring incl. `jumpToRankingsPage()`; ranking default page size lowered to 10; new diagonal-line texture on match-card band's right half) | No branching logic introduced (visual/layout only, V1) — successful compile, no new warnings on any changed file, full-suite green both targets (314/314) | `TeamRankingsSection.kt`, `PlayScreen.kt`, `MainScreen.kt`, `MatchTimeline.kt` | V1 |
+| E11 | Fifth visual-review pass (match-card band left-half gradient stop shift — Primary dominant to 65% — via new local `MatchCardBandGradient`, forked from the shared `StgPrimaryAccentGradient` to keep the change scoped to this card only) | No branching logic introduced (single-parameter Brush/color-stop change, V1) — successful compile, no new warnings on the changed file, full-suite green both targets (314/314) | `MatchTimeline.kt` | V1 |
 
 ### Technology Tests
 
