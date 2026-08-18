@@ -207,6 +207,15 @@ The human confirmed the sixth pass's fix but asked for the gradient's direction 
 
 **Test-first:** a geometric refinement to the same Brush-construction function, no new branching logic — evidence is successful compile, no new warnings on the changed file, and full-suite green on both platforms (314/314).
 
+### Eighth Visual-Review Pass (2026-08-18)
+
+Human request (Spanish): (1) rankings "equipos" column not in i18n; (2) Matches screen must use the same versus/match card as Play timeline; same branches.
+
+1. **Rankings team-column header i18n.** `TeamRankingsSection.kt` hard-coded `"Equipo"`. Added `play_ranking_header_team` in `values`/`values-es` (`Equipo`) and `values-en` (`Team`); header now uses `stringResource`. Stat abbreviations already i18n'd; no leftover hard-coded team column title.
+2. **Shared Play band card on Matches.** Extracted Play timeline's private diagonal-band `MatchCard` (band + metadata strip + press/glow) to `ui/shared/components/StgMatchCard.kt`. `MatchTimeline` thin-wraps it; `MatchSummaryCard` (Matches list + History) is a thin facade preserving `bottomContent` (chat preview / history result). No business-logic, navigation, or API change. `StgMatchVersus` remains for detail/request/need-patch surfaces that still need that component.
+
+**Test-first / validation:** shared-component extraction (V2 compile + unit tests). `./gradlew :composeApp:compileDebugKotlinAndroid :composeApp:testDebugUnitTest` — BUILD SUCCESSFUL (rerun-tasks). iOS suite not run this pass. stg-app `6aff065`.
+
 ## 3. Evidence — PROOF
 
 | ID | Covers | Evidence method | Source/path | Validation |
@@ -224,6 +233,7 @@ The human confirmed the sixth pass's fix but asked for the gradient's direction 
 | E11 | Fifth visual-review pass (match-card band left-half gradient stop shift — Primary dominant to 65% — via new local `MatchCardBandGradient`, forked from the shared `StgPrimaryAccentGradient` to keep the change scoped to this card only) | No branching logic introduced (single-parameter Brush/color-stop change, V1) — successful compile, no new warnings on the changed file, full-suite green both targets (314/314) | `MatchTimeline.kt` | V1 |
 | E12 | Sixth visual-review pass (bug fix — Secondary invisible in the fifth pass's band gradient because its stops were fractions of the full unclipped Box, not the diagonally-clipped visible region; fixed via a size-aware `matchCardBandGradient(size)` with an explicit `end` Offset matching the shape's actual 0.60 * width visible boundary) | No branching logic introduced (Brush-construction bug fix, V1) — successful compile, no new warnings on the changed file, full-suite green both targets (314/314) | `MatchTimeline.kt` | V1 |
 | E13 | Seventh visual-review pass (gradient direction constrained to a true 45° via `end = Offset(d, d)`, `d` derived from the diagonal-cut shape's farthest visible corner along the (1,1) direction) | No branching logic introduced (geometric refinement to the same Brush-construction function, V1) — successful compile, no new warnings on the changed file, full-suite green both targets (314/314) | `MatchTimeline.kt` | V1 |
+| E14 | Eighth visual-review pass (rankings team-column i18n `play_ranking_header_team`; extract Play band card to shared `StgMatchCard`; Matches/History via `MatchSummaryCard` facade) | Shared extraction + string resources — `compileDebugKotlinAndroid` + `testDebugUnitTest` BUILD SUCCESSFUL (rerun-tasks); iOS suite skipped this pass | `StgMatchCard.kt`, `MatchTimeline.kt`, `MatchSummaryCard.kt`, `TeamRankingsSection.kt`, `values*/strings.xml` | V2 |
 
 ### Technology Tests
 
