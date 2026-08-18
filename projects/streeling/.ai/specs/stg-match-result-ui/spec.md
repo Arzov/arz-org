@@ -93,6 +93,15 @@ No new step-indicator primitive, no new team-identity/avatar primitive, no new b
 | MainScreen app-entry prompt lacks own-team name/crest data | Text-identity fallback (no fabrication); widening the DTO is a `stg-api` change, out of scope this round — flagged, not resolved |
 | Discrepancy-outcome display location | Preserved as-is (History/MatchDetail) per default instruction; not relocated into the sheet |
 
+### Bug Found and Fixed During Implementation (2026-08-18, not a new Issue)
+
+A read-only investigation prompted by a human question ("what happens when a user is captain of both participating teams") surfaced a genuine, pre-existing client-side eligibility bug in `MatchDetailScreen.kt`, unrelated to and predating this round's wizard restructuring:
+
+- **Bug:** `isCaptainOfEitherTeam = isCaptainOfLocalTeam || isCaptainOfVisitTeam` (plain OR) evaluated `true` for a user captaining **both** participating teams, so `canShowReportResultAction` showed an editable "INFORMAR RESULTADO" action to that user. Server-side, `ReportMatchResultService`/`deriveResultReportingSide` (`stg-api`, `matchResultEligibility.kt:24-36`) treats `captainsLocal == captainsVisit` (both true, same as both false) as ineligible and unconditionally throws `NotAuthorizedException` — confirmed by the existing `stg-api` test `` `shared captaincy is rejected before result persistence access` `` (`ReportMatchResultServiceTest.kt:130-140`). STG-17 R8 supersedes STG-16 R1/R2's shared-captain shortcut; there is no successful shared-captain result-submission path left in the codebase. `MainScreen` and `HistoryScreen` were unaffected — both consume a server-computed `canReportResult`/eligibility signal (`GetPendingPostMatchPromptService.kt:49-56`; `MatchRoutes.kt:457,469` → `HistoryScreen.kt:477-484`) that already reflects this correctly; only `MatchDetailScreen` re-derived eligibility client-side and got the exclusivity wrong.
+- **Boundary decision (human explicitly asked for this judgment call):** no `stg-api` change was made or needed. The client already fetches both teams' `captainId` fresh per screen load via the same `GetTeamService`/`Team` aggregate the server itself reads (`MatchDetailScreen.kt`, `LaunchedEffect(match.id, ...)`), so the exact same exclusivity condition the server computes can be — and was — replicated client-side from data already present, with no new field, no new endpoint, and no staleness/authority change versus before. Adding a server DTO field was considered and judged unnecessary: it would be a strictly weaker solution (an extra API surface for a value the client can already derive byte-for-byte identically), not a naturally in-scope necessity.
+- **Fix:** new pure function `isEligibleResultReportingCaptain(isCaptainOfLocalTeam, isCaptainOfVisitTeam) = isCaptainOfLocalTeam != isCaptainOfVisitTeam` (`MatchDetailScreen.kt`, top-level `internal`), replacing the OR at the one call site that gated the button (`canShowReportResultAction`). `ReportMatchResultService`'s own authorization/state-machine logic is unchanged — this is a client-only correctness fix that makes the client stop offering an action the server was always going to reject; the server remains the sole authority.
+- **Test-first:** `MatchDetailScreenEligibilityTest.kt` (new, 4 tests) asserts eligibility for exactly-local-captain, exactly-visit-captain, both-captain (the bug case — was `true`, now `false`), and neither-captain, before/alongside the one-line fix.
+
 ## 3. Evidence — PROOF
 
 | ID | Covers | Evidence method | Source/path | Validation |
@@ -101,7 +110,8 @@ No new step-indicator primitive, no new team-identity/avatar primitive, no new b
 | E2 | AC5 (baseline lock-in) | Characterization of pre-stepper free-text score-draft bounds/validity | `ScoreEntryCharacterizationTest.kt` (5 tests) | V3 |
 | E3 | AC2 | Acceptance tests for the new `+`/`−` stepper reducer events/clamp | `ScoreStepperAcceptanceTest.kt` (6 tests) | V3 |
 | E4 | AC1 | Acceptance tests for wizard-step derivation/back-navigation eligibility | `PostMatchWizardNavigationTest.kt` (5 tests) | V3 |
-| E5 | AC1–AC4 | Static review + successful compile/build of `StgScoreStepper`/`StgMultiSelectDropdown`/wizard-gated `MatchResultPromptBottomSheet` on both targets (no Compose UI test harness in this repo) | `testDebugUnitTest` + `iosSimulatorArm64Test` full-suite green (309/309 both targets) | V3 |
+| E5 | AC1–AC4 | Static review + successful compile/build of `StgScoreStepper`/`StgMultiSelectDropdown`/wizard-gated `MatchResultPromptBottomSheet` on both targets (no Compose UI test harness in this repo) | `testDebugUnitTest` + `iosSimulatorArm64Test` full-suite green (313/313 both targets) | V3 |
+| E6 | Bug fix (MatchDetailScreen shared-captain button) | Acceptance tests for the corrected exclusivity predicate, all four captain/non-captain combinations | `MatchDetailScreenEligibilityTest.kt` (4 tests) | V3 |
 
 ### Technology Tests
 
@@ -112,6 +122,7 @@ Executable applicability: yes
 | TT1 | characterization | `ScoreEntryCharacterizationTest.kt` | n/a — asserts pre-existing passing behavior | none (pure logic) |
 | TT2 | acceptance | `ScoreStepperAcceptanceTest.kt` | Initial run had one test-authoring bug (invalid `isValid` assertion), fixed same round — see PR history | none (pure logic) |
 | TT3 | acceptance | `PostMatchWizardNavigationTest.kt` | n/a — written alongside `PostMatchWizardNavigation` | none (pure logic) |
+| TT4 | acceptance | `MatchDetailScreenEligibilityTest.kt` | n/a — new pure function, no prior implementation to be red against | none (pure logic) |
 
 ## 4. Work Packages — STEPS
 
