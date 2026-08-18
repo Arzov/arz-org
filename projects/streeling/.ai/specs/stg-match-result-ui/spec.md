@@ -199,6 +199,14 @@ The human reported that Secondary was not visible at all in the fifth pass's ban
 
 **Test-first:** bug fix on a decorative Brush construction, no new branching logic — evidence is successful compile, no new warnings on the changed file, and full-suite green on both platforms (314/314).
 
+### Seventh Visual-Review Pass (2026-08-18, refinement)
+
+The human confirmed the sixth pass's fix but asked for the gradient's direction to be a true 45° diagonal. The sixth pass's `end = Offset(size.width * (0.5 + MatchCardBandDiagonalSlantRatio), size.height)` fixed Secondary's visibility but wasn't geometrically 45° — since the band is far wider than tall, that vector's x/y deltas were very unequal, closer to horizontal than diagonal.
+
+**Fix:** switched to `end = Offset(d, d)` — equal x/y deltas, which is geometrically 45° by construction, regardless of the band's aspect ratio. `d` is derived, not guessed: `MatchCardBandDiagonalShape`'s visible left region is a convex quadrilateral, so the point that maximizes `x + y` (the farthest point along the `(1,1)` gradient direction, i.e. where `t=1` must land so Secondary isn't clipped away again) is necessarily one of its two diagonal-boundary corners — `(width/2 + slant, 0)` (top) or `(width/2 - slant, height)` (bottom) — never a left-edge corner, since those are fixed at `x=0`. `d` is set to half the larger of those two corners' `x + y` sums, computed per-draw from the real size so the derivation holds for any band aspect ratio, not just today's width-dominant one. Stop fractions unchanged (`0f`/`0.65f`/`1f`).
+
+**Test-first:** a geometric refinement to the same Brush-construction function, no new branching logic — evidence is successful compile, no new warnings on the changed file, and full-suite green on both platforms (314/314).
+
 ## 3. Evidence — PROOF
 
 | ID | Covers | Evidence method | Source/path | Validation |
@@ -215,6 +223,7 @@ The human reported that Secondary was not visible at all in the fifth pass's ban
 | E10 | Fourth visual-review pass (removed leftover left-side ranking page-jump row and its dead wiring incl. `jumpToRankingsPage()`; ranking default page size lowered to 10; new diagonal-line texture on match-card band's right half) | No branching logic introduced (visual/layout only, V1) — successful compile, no new warnings on any changed file, full-suite green both targets (314/314) | `TeamRankingsSection.kt`, `PlayScreen.kt`, `MainScreen.kt`, `MatchTimeline.kt` | V1 |
 | E11 | Fifth visual-review pass (match-card band left-half gradient stop shift — Primary dominant to 65% — via new local `MatchCardBandGradient`, forked from the shared `StgPrimaryAccentGradient` to keep the change scoped to this card only) | No branching logic introduced (single-parameter Brush/color-stop change, V1) — successful compile, no new warnings on the changed file, full-suite green both targets (314/314) | `MatchTimeline.kt` | V1 |
 | E12 | Sixth visual-review pass (bug fix — Secondary invisible in the fifth pass's band gradient because its stops were fractions of the full unclipped Box, not the diagonally-clipped visible region; fixed via a size-aware `matchCardBandGradient(size)` with an explicit `end` Offset matching the shape's actual 0.60 * width visible boundary) | No branching logic introduced (Brush-construction bug fix, V1) — successful compile, no new warnings on the changed file, full-suite green both targets (314/314) | `MatchTimeline.kt` | V1 |
+| E13 | Seventh visual-review pass (gradient direction constrained to a true 45° via `end = Offset(d, d)`, `d` derived from the diagonal-cut shape's farthest visible corner along the (1,1) direction) | No branching logic introduced (geometric refinement to the same Brush-construction function, V1) — successful compile, no new warnings on the changed file, full-suite green both targets (314/314) | `MatchTimeline.kt` | V1 |
 
 ### Technology Tests
 
