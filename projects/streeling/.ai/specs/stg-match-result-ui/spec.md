@@ -169,6 +169,18 @@ A third human visual pass requested the ranking section become collapsible like 
 
 **Test-first:** no new branching logic (the collapse trigger reuses `KickoffScreen`'s own already-established pattern verbatim; the pagination and casing changes are layout/value changes) — evidence is successful compile, no new warnings on any changed file, and full-suite green on both platforms.
 
+### Fourth Visual-Review Pass (2026-08-18)
+
+A fourth human visual pass asked for the leftover left-side ranking page-jump row to be removed, the ranking table's default page size to be lowered, and a decorative diagonal-line texture added to the match card band.
+
+1. **Removed the leftover left-aligned page-number-chip jump row (`RankingPageJumpRow`).** Confirmed as a genuine, separate element from the bottom-right back/number/forward row built in the third pass — not visual confusion (also independently corroborated by that pass's own note that this row was "untouched" and out of scope then). Removed the composable entirely from `TeamRankingsSection.kt`, along with its now-unreachable `maxVisitedPage`/`onJumpToPage` parameters and their callers through `PlayScreen.kt` into `MainScreen.kt`, including deleting `MainScreen`'s dedicated `jumpToRankingsPage()` function — avoiding dead parameters/functions per the no-dead-code standard. `MainScreen`'s `rankingPageCursors` cursor-stack *state* is unchanged and fully preserved, since `loadPreviousRankingsPage()` still depends on it.
+2. **Ranking table default page size lowered to 10 (was 20).** Changed the `size` argument passed to `GetTeamRankingsService.Input` inside `MainScreen.kt`'s `loadRankingsPage()`. Purely a pagination-density default; no page-size control exists in the UI to preserve, no ranking calculation/ordering/eligibility logic touched.
+3. **Diagonal-line texture added to the match card band's right (solid-Background) half.** A human-provided reference image (a different match-card mockup) was consulted for one isolated visual detail only — a subtle, evenly-spaced diagonal hatch texture on its dark side — not its layout/logos/tags/button. Grepped the codebase first ("stripe"/"hatch"/"diagonal"/"drawWithCache"/"repeating") and confirmed no existing stripe/hatch-texture drawing utility exists anywhere; the only near-hit, `MatchVersusStripeHeight`, is an unrelated dimension constant. Implemented as new: a `MatchCardBandRightRegionShape` (`GenericShape`, the geometric complement of the pre-existing `MatchCardBandDiagonalShape` split) clips a new `Box` to exactly the right half, over which a `Modifier.drawBehind` draws repeated parallel 45° `StgColors.Line` strokes at low opacity (`0.20f`) and fixed spacing (`8.dp`) via a `drawLine` loop. Left (gradient) half, logos, "VS" pill, and tag strip are untouched.
+
+**New components:** one — `MatchCardBandRightRegionShape` plus the accompanying `drawBehind` texture block in `MatchTimeline.kt` — both new, confirmed no existing utility to reuse.
+
+**Test-first:** no new branching logic (removal of dead UI/wiring, a numeric default change, and a pure decorative draw addition) — evidence is successful compile, no new warnings on any changed file, and full-suite green on both platforms (314/314).
+
 ## 3. Evidence — PROOF
 
 | ID | Covers | Evidence method | Source/path | Validation |
@@ -182,6 +194,7 @@ A third human visual pass requested the ranking section become collapsible like 
 | E7 | Bundled visual refactors (Play match card glass/logo layout; ranking table padding + horizontal scroll) + human visual-review revisions (blended gradient glow; small logos + uppercase names; ranking right-padding structural fix) | No branching logic introduced (visual/layout only, V1) — successful compile + existing `TeamRankingsSectionTest.kt` (19 tests, presentation-state logic, confirmed unaffected) + full-suite green both targets (314/314) | `MatchTimeline.kt`, `TeamRankingsSection.kt` | V1 |
 | E8 | Second visual-review pass (ranking column alignment/pagination/casing; match-card diagonal-band redesign; `StgBackButton` size+icon generalization) | No branching logic introduced (visual/layout only, V1) — successful compile, no new warnings, existing `TeamRankingsSectionTest.kt` (19 tests) confirmed unaffected, full-suite green both targets (314/314) | `MatchTimeline.kt`, `TeamRankingsSection.kt`, `StgBackButton.kt` | V1 |
 | E9 | Third visual-review pass (collapsible ranking section reusing `KickoffScreen`'s mechanism; back/page-number/forward pagination row; match-card name casing reverted to uppercase) | No branching logic introduced (visual/layout only, V1) — successful compile, no new warnings on any changed file, full-suite green both targets (314/314) | `TeamRankingsSection.kt`, `MatchTimeline.kt`, `KickoffScreen.kt`, `StgCollapsibleSubTitle.kt` | V1 |
+| E10 | Fourth visual-review pass (removed leftover left-side ranking page-jump row and its dead wiring incl. `jumpToRankingsPage()`; ranking default page size lowered to 10; new diagonal-line texture on match-card band's right half) | No branching logic introduced (visual/layout only, V1) — successful compile, no new warnings on any changed file, full-suite green both targets (314/314) | `TeamRankingsSection.kt`, `PlayScreen.kt`, `MainScreen.kt`, `MatchTimeline.kt` | V1 |
 
 ### Technology Tests
 
