@@ -157,6 +157,18 @@ A further human visual pass requested four adjustments to `TeamRankingsSection.k
 
 **Test-first:** no new branching logic (all four ranking changes and the card redesign are layout/value changes, no new conditionals worth unit-testing) — evidence is successful compile + full-suite green on both platforms.
 
+### Third Visual-Review Pass (2026-08-18)
+
+A third human visual pass requested the ranking section become collapsible like `KickoffScreen`, a pagination-row restructure, and a reversal of the match card's name-casing choice from the previous round.
+
+1. **Team ranking made collapsible, reusing `KickoffScreen.kt`'s existing mechanism.** Read `KickoffScreen.kt` fully first: it already collapses its "select team" and "game format" sections via a private `CollapsibleSubTitle` (title + rotating triangle indicator, `animateFloatAsState` 0°→180°) paired with `AnimatedVisibility` (`expandVertically(tween(200)) + fadeIn(tween(200))` / `shrinkVertically(tween(200)) + fadeOut(tween(200))`). `CollapsibleSubTitle` itself was already fully generic (`title`/`expanded`/`onToggle` only) — only its *callers'* local `remember` booleans were Kickoff-specific, not the composable. **Extracted, not copy-pasted:** moved it to a new shared `StgCollapsibleSubTitle` (`ui/shared/components/StgCollapsibleSubTitle.kt`); `KickoffScreen.kt` now calls the shared version and its own private copy was deleted (no duplication left behind). `TeamRankingsSection` uses the same shared component with its own local `rankingsExpanded` state (`remember { mutableStateOf(true) }`, defaulting open like KickoffScreen's own sections) and the identical `AnimatedVisibility` enter/exit spec.
+2. **Pagination restructured: back — page number ("N/T") — forward, one row, bottom-right.** The previous round's separate "página X de Y" sentence and the prev/next icon-button row are merged into one `Arrangement.End`-aligned row (respecting the section's existing outer horizontal padding): `StgBackButton` (previous) → compact `"$currentPage/$totalPages"` label → `StgBackButton` (next). `StgBackButton` itself (size/icon parameters, small-icon-button styling) is unchanged from the prior round — only this row's composition and position changed. The now-orphaned `play_ranking_page_indicator` string resource was removed from all three locales. The separate page-jump row (`RankingPageJumpRow`, visited-pages-only) is untouched — out of this round's explicitly-scoped "last round's pagination" ask.
+3. **Match card team names reverted to uppercase**, undoing the previous round's lowercase choice per explicit new direction; font, 2-line wrap, and per-side contrast color are all unchanged.
+
+**New components:** one — `StgCollapsibleSubTitle` — but it is an *extraction* of already-existing, already-generic logic (not new behavior), immediately adopted by its original caller (`KickoffScreen.kt`) too, so no duplication remains anywhere in the codebase.
+
+**Test-first:** no new branching logic (the collapse trigger reuses `KickoffScreen`'s own already-established pattern verbatim; the pagination and casing changes are layout/value changes) — evidence is successful compile, no new warnings on any changed file, and full-suite green on both platforms.
+
 ## 3. Evidence — PROOF
 
 | ID | Covers | Evidence method | Source/path | Validation |
@@ -169,6 +181,7 @@ A further human visual pass requested four adjustments to `TeamRankingsSection.k
 | E6 | Bug fixes (MatchDetailScreen result-action gating: exclusivity + not-already-reported) | Acceptance tests for the corrected predicate — exclusivity (4 combinations) and own-report-submitted (2 additional cases) | `MatchDetailScreenEligibilityTest.kt` (5 tests) | V3 |
 | E7 | Bundled visual refactors (Play match card glass/logo layout; ranking table padding + horizontal scroll) + human visual-review revisions (blended gradient glow; small logos + uppercase names; ranking right-padding structural fix) | No branching logic introduced (visual/layout only, V1) — successful compile + existing `TeamRankingsSectionTest.kt` (19 tests, presentation-state logic, confirmed unaffected) + full-suite green both targets (314/314) | `MatchTimeline.kt`, `TeamRankingsSection.kt` | V1 |
 | E8 | Second visual-review pass (ranking column alignment/pagination/casing; match-card diagonal-band redesign; `StgBackButton` size+icon generalization) | No branching logic introduced (visual/layout only, V1) — successful compile, no new warnings, existing `TeamRankingsSectionTest.kt` (19 tests) confirmed unaffected, full-suite green both targets (314/314) | `MatchTimeline.kt`, `TeamRankingsSection.kt`, `StgBackButton.kt` | V1 |
+| E9 | Third visual-review pass (collapsible ranking section reusing `KickoffScreen`'s mechanism; back/page-number/forward pagination row; match-card name casing reverted to uppercase) | No branching logic introduced (visual/layout only, V1) — successful compile, no new warnings on any changed file, full-suite green both targets (314/314) | `TeamRankingsSection.kt`, `MatchTimeline.kt`, `KickoffScreen.kt`, `StgCollapsibleSubTitle.kt` | V1 |
 
 ### Technology Tests
 
