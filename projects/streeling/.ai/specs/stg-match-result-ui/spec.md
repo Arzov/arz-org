@@ -191,6 +191,14 @@ A fifth human visual pass asked for `StgColors.Primary` to read more dominant in
 
 **Test-first:** no new branching logic (a single-parameter Brush/color-stop change) — evidence is successful compile, no new warnings on the changed file, and full-suite green on both platforms (314/314).
 
+### Sixth Visual-Review Pass (2026-08-18, bug fix)
+
+The human reported that Secondary was not visible at all in the fifth pass's band gradient. Investigated and confirmed the human's own hypothesis exactly: the fifth pass's stops (`0f`/`0.65f`/`1f`) were fractions of the *full, unclipped* `Box` — a bare `Brush.linearGradient(colorStops)` defaults its `end` to `Offset.Infinite`, which resolves to the full drawing bounds at paint time, not the narrower quadrilateral `MatchCardBandDiagonalShape` actually leaves visible after clipping. That shape's widest visible point (top edge, y=0) only reaches `size.width * (0.5 + MatchCardBandDiagonalSlantRatio)` = 0.60 * `size.width` — below the 0.65 stop — so the entire 0.65→1.0 transition to Secondary fell inside the clipped-away region and never rendered; only pure Primary was ever visible on screen.
+
+**Fix:** the static `MatchCardBandGradient` brush val was replaced with a size-aware `matchCardBandGradient(size: Size)` function (a static Brush can't reference layout size, which is only known at draw time), building the Brush per-draw with an explicit `end` Offset of `Offset(size.width * (0.5 + MatchCardBandDiagonalSlantRatio), size.height)` — matching the same 0.60 * width boundary the diagonal shape actually clips to, so pure Secondary (t=1) lands exactly at the diagonal cut's widest corner instead of a point that was always clipped away. The `0.65f` stop fraction itself is unchanged; it now correctly measures against the visible span, so Primary still reads dominant while Secondary is visibly present at the cut edge.
+
+**Test-first:** bug fix on a decorative Brush construction, no new branching logic — evidence is successful compile, no new warnings on the changed file, and full-suite green on both platforms (314/314).
+
 ## 3. Evidence — PROOF
 
 | ID | Covers | Evidence method | Source/path | Validation |
@@ -206,6 +214,7 @@ A fifth human visual pass asked for `StgColors.Primary` to read more dominant in
 | E9 | Third visual-review pass (collapsible ranking section reusing `KickoffScreen`'s mechanism; back/page-number/forward pagination row; match-card name casing reverted to uppercase) | No branching logic introduced (visual/layout only, V1) — successful compile, no new warnings on any changed file, full-suite green both targets (314/314) | `TeamRankingsSection.kt`, `MatchTimeline.kt`, `KickoffScreen.kt`, `StgCollapsibleSubTitle.kt` | V1 |
 | E10 | Fourth visual-review pass (removed leftover left-side ranking page-jump row and its dead wiring incl. `jumpToRankingsPage()`; ranking default page size lowered to 10; new diagonal-line texture on match-card band's right half) | No branching logic introduced (visual/layout only, V1) — successful compile, no new warnings on any changed file, full-suite green both targets (314/314) | `TeamRankingsSection.kt`, `PlayScreen.kt`, `MainScreen.kt`, `MatchTimeline.kt` | V1 |
 | E11 | Fifth visual-review pass (match-card band left-half gradient stop shift — Primary dominant to 65% — via new local `MatchCardBandGradient`, forked from the shared `StgPrimaryAccentGradient` to keep the change scoped to this card only) | No branching logic introduced (single-parameter Brush/color-stop change, V1) — successful compile, no new warnings on the changed file, full-suite green both targets (314/314) | `MatchTimeline.kt` | V1 |
+| E12 | Sixth visual-review pass (bug fix — Secondary invisible in the fifth pass's band gradient because its stops were fractions of the full unclipped Box, not the diagonally-clipped visible region; fixed via a size-aware `matchCardBandGradient(size)` with an explicit `end` Offset matching the shape's actual 0.60 * width visible boundary) | No branching logic introduced (Brush-construction bug fix, V1) — successful compile, no new warnings on the changed file, full-suite green both targets (314/314) | `MatchTimeline.kt` | V1 |
 
 ### Technology Tests
 
