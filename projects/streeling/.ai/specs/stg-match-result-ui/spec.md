@@ -1,4 +1,4 @@
-# Specification — Match-Result UI (Score-Entry Step)
+# Specification — Match-Result UI (Score-Entry + Rating/Feedback Wizard)
 
 Slug: `stg-match-result-ui`
 Central work: `Arzov/arz-org#106`
@@ -6,15 +6,17 @@ Central work: `Arzov/arz-org#106`
 | Section | Owner | Status |
 |---|---|---|
 | §1 Intent | CEO | draft |
-| §2 Delivery Plan | tch-cto | draft |
-| §3 Evidence | tch-cto | draft |
-| §4 Work Packages | tch-cto | draft |
+| §2 Delivery Plan | tch-cto | in-progress |
+| §3 Evidence | tch-cto | in-progress |
+| §4 Work Packages | tch-cto | in-progress |
 
 ## 1. Intent — WHAT/WHY
 
 ### Problem
 
-`stg-app` already ships a working match-result reporting surface (`MatchResultPromptBottomSheet` + `PostMatchModalState`/`reducePostMatchModal`, from STG-16/STG-17), but its score-entry visual design predates the human-approved mockup (`streeling-bottom-modal.html`, `data-view="score"`). The mockup shows a dedicated bottom-sheet step with team crests, a VS scoreboard, and a `+`/`−` stepper per team (clamped `[0, 20]`), ending in a single "CONFIRMAR RESULTADO" action — visually and interactionally different from today's two free-text `StgTextField` score inputs. This Issue closes that visual/interaction gap for the score-entry step only, without moving the underlying result state machine, API, consensus, privacy, eligibility, or correction policy (all frozen by STG-16/STG-17).
+`stg-app` already ships a working match-result reporting surface (`MatchResultPromptBottomSheet` + `PostMatchModalState`/`reducePostMatchModal`, from STG-16/STG-17), but its visual design predates the human-approved mockup (`streeling-bottom-modal.html`). The mockup shows a two-step wizard bottom sheet — score entry (`data-view="score"`, team crests, VS scoreboard, `+`/`−` stepper clamped `[0, 20]`) then rating/feedback (`data-view="rating"`) — with a step indicator ("PASO 1 DE 2"/"PASO 2 DE 2") and back navigation from step 2 to step 1.
+
+**Scope note (2026-08-18, explicit human direction "hagamos todo en este issue"):** STG-106 was originally scoped to the score-entry step only, with the rating/feedback step deferred to STG-105. The human explicitly broadened this Issue's delivery scope to implement **both** steps together, inside STG-106's branches, because the wizard shell and shared state (`PostMatchModalState`) are the same artifact for both steps. STG-105 (`Arzov/arz-org#105`) remains open, unlabeled, and is not closed by this work — its own closure decision is separate and follows once this lands.
 
 ### Decision Filter
 
@@ -22,76 +24,84 @@ Inherited from parent initiative `#46` (Entertain ✅ · Connect ✅ · Transcen
 
 ### Requirements
 
-- R1 — Score-entry visual/interaction fidelity: adapt stg-app's score-entry surface to the mockup's score step (team identity/crests, VS scoreboard, stepper controls, single confirm action) using stg-app's existing design system (`StgBottomSheet`, `StgPrimaryButton`, `StgColors`, `MaterialTheme.stg`), not a literal HTML port.
-- R2 — Preserve the existing result contract: `ReportMatchResultService`, `MatchResultDraft`/`PostMatchModalState`/`reducePostMatchModal` state semantics, STG-16 consensus/privacy/eligibility/correction-policy rules, and STG-17 shared-captain ineligibility remain unchanged in this Issue.
-- R3 — Preserve and surface existing accessible states: loading (`SUBMITTING`), error (`FAILED` + `errorCode` via `ErrorCodeTranslator`), retry (`FAILED` → resubmit), and success (`SUCCEEDED`) already implemented by `reducePostMatchModal`/`ResultSection` must remain reachable and accessible in the redesigned score step.
-- R4 — Clear score and team identity: both team names/crests and the running score for each team must be unambiguous on screen at all times during entry.
-- R5 — Discrepancy-state accessibility: once a captain submits and the match result becomes visible/known to be `DISCREPANT_UNRESOLVED`, the score-entry surface (or its immediate post-submit hand-off) must communicate that outcome accessibly — not silently show a generic success message. *(Open design question — see below; not resolved by this document.)*
+- R1 — Wizard shell: one bottom sheet with two sequential steps (score, then feedback), a step indicator, and back navigation from step 2 to step 1, matching the mockup's structure — built from stg-app's design system, not a literal HTML port.
+- R2 — Score-entry fidelity: `+`/`−` stepper per team (clamped `[0, 20]`), team identity/crests via the existing `StgMatchVersus` component.
+- R3 — Feedback tag selection converted from one-off toggle chips to a multiselect dropdown, preserving the same `MatchFeedbackTag` values and submission contract.
+- R4 — Preserve the existing result/feedback contract: `ReportMatchResultService`, `SubmitMatchFeedbackService`, `MatchResultDraft`/`PostMatchModalState`/`reducePostMatchModal` section-status semantics, STG-16 consensus/privacy/eligibility/correction-policy rules, and STG-17 shared-captain ineligibility remain unchanged.
+- R5 — Preserve and surface existing accessible states: loading (`SUBMITTING`), error (`FAILED` + `errorCode`), retry (`FAILED` → resubmit), and success (`SUCCEEDED`) remain reachable in the wizard.
+- R6 — Clear score and team identity: both team names/crests and each team's running score are unambiguous on screen at all times during entry.
+- R7 — Discrepancy display: no new instruction from the human on relocating this — default is to **preserve current behavior** (rendered in `HistoryScreen`/`MatchDetailScreen`, not inside the reporting sheet itself). Not changed by this Issue.
 
 ### Done When
 
-- [ ] AC1: The score-entry bottom-sheet step matches the approved mockup's layout/interaction intent (team identity, VS scoreboard, stepper input, single confirm action) on Android and iOS, built from stg-app's design-system components.
-- [ ] AC2: Score and team identity are unambiguous (both team names and both running scores visible together at all times pre-submit).
-- [ ] AC3: Loading, error, retry, and success states for score submission remain accessible (screen-reader reachable, not merely visual) after the redesign.
-- [ ] AC4: The discrepancy state (R5) is addressed by an explicit, human-approved design decision before implementation — not by agent assumption.
-- [ ] AC5: `ReportMatchResultService`, the result state machine (`MatchResultState`), consensus/privacy/eligibility/correction-policy rules (STG-16/STG-17) are unchanged; existing `PostMatchModalStateTest` suite continues to pass unmodified.
-- [ ] AC6: `V3` evidence passes — authored characterization/acceptance tests execute via `./gradlew :composeApp:testDebugUnitTest` (and `iosSimulatorArm64Test` where the environment permits) — and `fjbarrientosg` explicitly accepts the feature before closure.
+- [x] AC1: The wizard shell (two steps, step indicator, back navigation) is implemented and used by all three existing call sites (`MainScreen`, `HistoryScreen`, `MatchDetailScreen`).
+- [x] AC2: The score step uses a `+`/`−` stepper (clamped `[0, 20]`) with team identity via `StgMatchVersus` where richer team data is available, text-identity fallback otherwise.
+- [x] AC3: The feedback step's tag selector is a multiselect dropdown (`StgMultiSelectDropdown`), same `MatchFeedbackTag` values/contract.
+- [x] AC4: Loading, error, retry, and success states remain accessible after the redesign (unchanged `PostMatchSectionStatus` wiring, restyled presentation).
+- [x] AC5: `ReportMatchResultService`, `SubmitMatchFeedbackService`, the result state machine, consensus/privacy/eligibility/correction-policy rules (STG-16/STG-17) are unchanged; existing `PostMatchModalStateTest`/`PostMatchFeedbackFormTest` suites continue to pass unmodified.
+- [x] AC6: `V3` evidence passes — authored characterization/acceptance tests execute via `./gradlew :composeApp:testDebugUnitTest` and `./gradlew :composeApp:iosSimulatorArm64Test`. Human acceptance (`fjbarrientosg`) remains outstanding before closure.
 
 ### Not Included
 
-- The rating/feedback step (`data-view="rating"`) and its shared success hand-off (`data-view="success"`) — owned by STG-105, not touched here.
 - Any change to `stg-api`, the result state machine, consensus rule, privacy rule, eligibility rule, or correction policy.
+- Relocating the discrepancy-outcome display into the reporting sheet (R7 — preserved as-is; a future decision, not this Issue).
 - Deployment, release, or public exposure of results.
-- Resolving the component-split question (see Delivery Plan) by unilateral agent decision — flagged for human/CEO decision.
+- Closing or relabeling `#105` — it stays open pending its own closure decision.
 
 ## 2. Delivery Plan — HOW
 
-### Current-Reality Investigation (read-only, this round)
+### Resolved Design Decisions (human, 2026-08-18 — supersede the four open questions below)
 
-- `composeApp/src/commonMain/kotlin/com/arzov/streeling/ui/match/components/MatchResultPromptBottomSheet.kt` — single `StgBottomSheet` composable that renders **both** the result section and the feedback section stacked in one sheet (not the mockup's stepped 2-view wizard with "PASO 1 DE 2"/"PASO 2 DE 2"). `ResultSection` uses two `StgTextField(keyboardType = Number)` inputs, not a `+`/`−` stepper.
-- `composeApp/src/commonMain/kotlin/com/arzov/streeling/ui/match/components/PostMatchModalState.kt` — `PostMatchSectionStatus` (`HIDDEN`/`EDITING`/`SUBMITTING`/`SUCCEEDED`/`FAILED`), `MatchResultDraft` (free-text `localScoreText`/`visitScoreText`, digit-filtered, 2-char max, no upper-value clamp), `reducePostMatchModal` (pure reducer, already unit-tested). This is the frozen interaction/state contract R2 preserves.
-- `composeApp/src/commonMain/kotlin/com/arzov/streeling/app/match/ReportMatchResultService.kt` — thin service wrapping `MatchRepository.reportMatchResult`; untouched by this Issue.
-- `composeApp/src/commonMain/kotlin/com/arzov/streeling/core/match/vo/MatchResultState.kt` / `MatchResult.kt` — `NOT_REPORTED`/`PARTIALLY_REPORTED`/`LOCAL_WIN`/`VISIT_WIN`/`DRAW`/`DISCREPANT_UNRESOLVED`; `MatchDetailScreen.kt`/`HistoryScreen.kt` already render `DISCREPANT_UNRESOLVED` as "sin consenso" **outside** the score-entry sheet (history/detail screens), but the score-entry sheet itself (`ResultSection`/`SectionSucceededMessage`) does not branch on the returned `MatchResult.state` at all today — `onSubmitted(result)` is called but the generic `SUCCEEDED` message does not distinguish a concordant outcome from an immediate `DISCREPANT_UNRESOLVED` one.
-- Mounted from `MainScreen.kt` (two call sites: app-entry prompt and an equivalent path) and reachable from `HistoryScreen.kt` / `MatchDetailScreen.kt`.
-- No Compose UI test harness (`createComposeRule`) exists anywhere in the repo; all existing coverage for this surface is pure-function/reducer-level (`PostMatchModalStateTest.kt`, `PostMatchFeedbackFormTest.kt`) in `commonTest`, consistent with the project's no-infra-dependent-tests convention.
-- STG-16/STG-17 baselines (`projects/streeling/.ai/specs/stg-16-private-match-results/spec.md`, `stg-17-match-history/spec.md`) confirm: only distinct-team captains report (shared-captain shortcut superseded by STG-17 R8 — shared-captain reporting is now ineligible, not a valid path to design for); no corrections after a terminal state; privacy masks the counterpart's raw score until `DISCREPANT_UNRESOLVED`.
+1. **Component structure — build the wizard shell now, both steps functional.** Not a placeholder: `PostMatchWizardNavigation` (new, pure) derives the active step from the existing `PostMatchModalState` section statuses (no new business state) and drives which section `MatchResultPromptBottomSheet` renders.
+2. **Score entry — adopt the interactive stepper.** `MatchResultDraft` gained `withLocalScoreDelta`/`withVisitScoreDelta` (clamped via new `MatchResultFormConstraints`, `MIN_SCORE=0`/`MAX_SCORE=20` — no existing domain-level max-score rule was found in this codebase); `PostMatchModalEvent` gained `ResultLocalScoreStepped`/`ResultVisitScoreStepped`. The prior free-text events/reducer paths are untouched (still valid, still tested) — the stepper is additive to the frozen contract, not a replacement of it.
+3. **Feedback tags → multiselect dropdown.** `FeedbackTagControl` (one-off toggle-chip composable) removed; replaced by the new generic `StgMultiSelectDropdown`. Same `MatchFeedbackTag.entries`, same `onTagToggled` contract into the existing reducer.
+4. **Component reuse mandate.** Applied throughout — see "New Components" below for the exhaustive list of what had no existing equivalent; everything else reuses existing design-system primitives (`StgBottomSheet`, `StgSubTitle`, `StgMatchVersus`/`StgMatchVersusTeam`, `StgTeamLogo`, `StgBackButton`, `StgTag`/`StgTagStyle.TERTIARY` for the step indicator — reusing the exact same "Paso N/T" i18n pattern `StgTutorialDialog` already established — `StgCheckbox`, `StgPrimaryButton`, `StgTextButton`, `StgTextField`, `StgColors`, `StgConstants`, `MaterialTheme.stg`).
 
-### Open Design Questions (explicitly not resolved here — do not guess)
+### New Components (exhaustive — none silently invented beyond this list)
 
-1. **Component structure.** The mockup renders score and rating as two sequential steps of one wizard-style sheet ("PASO 1 DE 2"/"PASO 2 DE 2"), sharing one sheet instance and hand-off to a shared success view. Today's code renders both sections stacked in a single non-stepped sheet. Splitting into a stepped wizard is a structural change that affects `MatchResultPromptBottomSheet` — the same component STG-105 (rating/feedback step) depends on. This Issue is scoped to the score step only; the human/CEO should decide whether STG-106 (a) redesigns only the score section's internals while keeping the stacked-sections structure, or (b) introduces the stepped-wizard shell now (touching shared structure, which would need coordinated planning with STG-105) before implementation is delegated.
-2. **Score input mechanism.** Adopting the mockup's `+`/`−` stepper (clamped `[0, 20]`, optimistic local state, no keyboard) is a product-behavior change from today's free-text numeric entry — not merely visual. Needs explicit confirmation this is desired (vs. keeping text entry but restyling it to match the mockup's visual language).
-3. **Loading/error/retry/discrepancy states absent from the mockup.** The approved mockup's score step has no visual state for network loading, submit error, retry, or a discrepant outcome — it only shows optimistic `+`/`−` and a single always-enabled confirm button. R3/R5 require these states to remain accessible; the exact visual treatment (e.g., disable stepper + spinner on button during `SUBMITTING`; inline error banner + relabeled "REINTENTAR" button on `FAILED`; a distinct message when the submit response's `MatchResult.state == DISCREPANT_UNRESOLVED`) needs human/product sign-off before implementation, since the mockup does not show it.
-4. **Discrepancy hand-off ownership.** Whether the discrepant-outcome message belongs to the score step (STG-106) or the shared success view (STG-105/shared) needs a decision, since `data-view="success"` in the mockup is shared/mostly STG-105 scope per this Issue's brief.
+| Component | Path | Why new |
+|---|---|---|
+| `StgScoreStepper` | `ui/shared/components/StgScoreStepper.kt` | No `+`/`−` numeric-stepper primitive existed; reuses the codebase's established bordered-circle button language (`StgOutlinePill`/`StgBackButton`) rather than a new shape |
+| `StgMultiSelectDropdown` | `ui/shared/components/StgMultiSelectDropdown.kt` | No dropdown/multiselect primitive existed anywhere in the codebase (verified: no `Dropdown`/`ExposedDropdownMenu` usage before this Issue); generic (`<T>`, no match-domain types) so any future multiselect need can reuse it |
+| `PostMatchWizardNavigation` + `PostMatchWizardStep` | `ui/match/components/PostMatchWizardNavigation.kt` | Pure step-derivation logic; not a UI component, but a new abstraction — no prior wizard/step concept existed over `PostMatchModalState` |
 
-### Approach (pending the above decisions)
+No new step-indicator primitive, no new team-identity/avatar primitive, no new back-button primitive, no new checkbox primitive — all reused from existing `StgTag`/`StgMatchVersus`/`StgTeamLogo`/`StgBackButton`/`StgCheckbox`.
 
-Once open questions are resolved: restyle `ResultSection`'s score inputs to a stepper matching the mockup's visual language while keeping `MatchResultDraft`/`reducePostMatchModal` as the frozen state contract (extended only with new pure reducer events for increment/decrement + clamping, tested first); add team identity/crest presentation; keep `SUBMITTING`/`FAILED`/`SUCCEEDED` wired to the existing service call; extend `SectionSucceededMessage` (or an equivalent) to branch on `MatchResult.state` for the discrepancy case once R5 is resolved. No `stg-api` change.
+### Current-Reality Investigation (superseded by implementation below, kept for record)
+
+- `MatchResultPromptBottomSheet.kt` previously rendered both sections stacked in one non-stepped sheet with two free-text `StgTextField` score inputs — now a two-step wizard (`WizardHeader` + step-gated `ResultSection`/`FeedbackSection`) with a stepper.
+- `PostMatchModalState.kt`'s `PostMatchSectionStatus`/`reducePostMatchModal` remain the single frozen source of truth for section status; nothing in `submitResult`/`completeResult`/`submitFeedback`/`completeFeedback` changed.
+- No Compose UI test harness (`createComposeRule`) exists in this repo (no-infra-dependent-tests convention) — the wizard/stepper/dropdown composables are covered by static review + successful `testDebugUnitTest`/`iosSimulatorArm64Test` compilation and execution of their underlying pure logic; new product behavior (stepper clamp, wizard-step derivation) is covered by pure-function acceptance tests.
+- **Team-identity data-availability gap (unchanged from investigation, still real):** `PendingResultPrompt`/`PendingPostMatchPrompt` (the `MainScreen` app-entry prompt's DTO) carries only `opponentTeamName: String` — no own-team name, no ids/logos — because the wire DTO (`MatchWebRepository.kt`) itself only sends that field; widening it is a `stg-api` change, out of scope. `MatchDetailScreen`/`HistoryScreen` already hold full `Match`/`TeamInfo` objects (used for their own existing `StgMatchVersus` calls) and now pass real team identity into the sheet; `MainScreen`'s app-entry path still uses the text-only fallback (`match_result_own_team_label` "Tu equipo" + `opponentTeamName`, both fed into `StgMatchVersus`/`StgTeamLogo`'s built-in name-to-initials normalization — no fabricated data, just no crest image).
 
 ### Artifacts and External Actions
 
 | Artifact/action | Location/provider | Branch or authorization |
 |---|---|---|
 | Spec | `projects/streeling/.ai/specs/stg-match-result-ui/spec.md` | central `stg/106-match-result-ui` |
-| Central coordinator branch/PR | `Arzov/arz-org` | `stg/106-match-result-ui` → `main`, draft |
-| Child branch/PR | `Arzov/stg-app` | `feat/stg-106-match-result-ui` → `dev`, draft, non-closing |
-| Characterization tests | `stg-app` `commonTest` | same child branch |
+| Central coordinator branch/PR | `Arzov/arz-org` | `stg/106-match-result-ui` → `main`, draft, PR #155 |
+| Child branch/PR | `Arzov/stg-app` | `feat/stg-106-match-result-ui` → `dev`, draft, non-closing, PR #31 |
+| Production implementation | `stg-app` `commonMain` | same child branch |
+| Tests | `stg-app` `commonTest` | same child branch |
+| Cross-reference comments | `Arzov/arz-org#106` and `#105` | noting scope broadening, `#105` stays open/unlabeled |
 
 ### Dependencies and Risks
 
 | Dependency/risk | Mitigation or evidence |
 |---|---|
-| STG-105 shares `MatchResultPromptBottomSheet`/`PostMatchModalState` | This Issue does not restructure the shared sheet/component boundary without a human decision (open question 1); STG-105's own Issue/spec is untouched |
-| Mockup omits loading/error/retry/discrepancy states | Flagged as open design questions 3/4; not resolved by assumption |
-| Stepper vs. free-text is a product-behavior delta, not cosmetic | Flagged as open design question 2 |
-| No production code authorized this round | This spec and its tests stop at the planning/characterization boundary; implementation is a follow-up delegation |
+| STG-105 scope absorbed into STG-106 | Explicit human direction 2026-08-18; `#105` left open/unlabeled, cross-referenced on both Issues |
+| MainScreen app-entry prompt lacks own-team name/crest data | Text-identity fallback (no fabrication); widening the DTO is a `stg-api` change, out of scope this round — flagged, not resolved |
+| Discrepancy-outcome display location | Preserved as-is (History/MatchDetail) per default instruction; not relocated into the sheet |
 
 ## 3. Evidence — PROOF
 
 | ID | Covers | Evidence method | Source/path | Validation |
 |---|---|---|---|---|
-| E1 | AC5 | Existing regression suite unmodified/passing | `composeApp/src/commonTest/kotlin/com/arzov/streeling/ui/match/components/PostMatchModalStateTest.kt` | V3 |
-| E2 | AC5, R2 (baseline lock-in) | New characterization test of today's score-draft bounds/validity (no upper clamp, digit-only, 2-char max) — a regression safety net before any redesign | `composeApp/src/commonTest/kotlin/com/arzov/streeling/ui/match/components/ScoreEntryCharacterizationTest.kt` | V3 |
-| E3 | AC1–AC4 | Deferred — acceptance tests for the redesigned stepper/discrepancy behavior await the open design questions above | n/a this round | n/a |
+| E1 | AC5 | Existing regression suites unmodified/passing | `PostMatchModalStateTest.kt` (8 tests), `PostMatchFeedbackFormTest.kt` (7 tests) | V3 |
+| E2 | AC5 (baseline lock-in) | Characterization of pre-stepper free-text score-draft bounds/validity | `ScoreEntryCharacterizationTest.kt` (5 tests) | V3 |
+| E3 | AC2 | Acceptance tests for the new `+`/`−` stepper reducer events/clamp | `ScoreStepperAcceptanceTest.kt` (6 tests) | V3 |
+| E4 | AC1 | Acceptance tests for wizard-step derivation/back-navigation eligibility | `PostMatchWizardNavigationTest.kt` (5 tests) | V3 |
+| E5 | AC1–AC4 | Static review + successful compile/build of `StgScoreStepper`/`StgMultiSelectDropdown`/wizard-gated `MatchResultPromptBottomSheet` on both targets (no Compose UI test harness in this repo) | `testDebugUnitTest` + `iosSimulatorArm64Test` full-suite green (309/309 both targets) | V3 |
 
 ### Technology Tests
 
@@ -99,12 +109,14 @@ Executable applicability: yes
 
 | Test ID | Type | Test path | Expected Red | Mock/fake boundaries |
 |---|---|---|---|---|
-| TT1 | characterization | `ScoreEntryCharacterizationTest.kt` | n/a — asserts current passing behavior as a baseline, no production code changed | none (pure `MatchResultDraft`/`reducePostMatchModal` logic, no network/DB) |
+| TT1 | characterization | `ScoreEntryCharacterizationTest.kt` | n/a — asserts pre-existing passing behavior | none (pure logic) |
+| TT2 | acceptance | `ScoreStepperAcceptanceTest.kt` | Initial run had one test-authoring bug (invalid `isValid` assertion), fixed same round — see PR history | none (pure logic) |
+| TT3 | acceptance | `PostMatchWizardNavigationTest.kt` | n/a — written alongside `PostMatchWizardNavigation` | none (pure logic) |
 
 ## 4. Work Packages — STEPS
 
 | ID | Executor | Depends on | Deliverable or exact paths | Envelope |
 |---|---|---|---|---|
-| W1 | tch-cto | none | This spec §1/§2, work-start branches/PRs, characterization test | this delegation |
-| W2 | tch-cto (replanning) | human decision on open design questions 1–4 | §2 approach finalized, acceptance tests (TT2+) for stepper/discrepancy behavior | future delegation |
-| W3 | tch-developer | W2 | Production implementation of the redesigned score-entry step | future delegation |
+| W1 | tch-cto | none | Planning/spec/tests-only round (score-entry step only) | complete |
+| W2 | tch-cto | human decision 2026-08-18 | Wizard shell + stepper + multiselect dropdown, both steps, production implementation | complete (this round) |
+| W3 | human | W2 | Visual review / acceptance on device or simulator; `#105` closure decision | outstanding |
