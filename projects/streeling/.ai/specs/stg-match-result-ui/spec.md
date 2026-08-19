@@ -302,6 +302,20 @@ Two items: removing the offer card's transfer icon and its now-orphaned asset, a
 
 **Test-first:** no new branching logic (icon removal, asset deletion, alpha value) — evidence is successful compile, no new warnings on either changed file, and full-suite green on both platforms (314/314).
 
+### Seventeenth Visual-Review Pass (2026-08-19)
+
+Follow-up on the sixteenth pass's glass background — human feedback: "not transparent enough, doesn't read as glossy." Still explicitly **EXPERIMENTAL** ("let's try"), not a settled decision. Applied consistently to both cards (`StgMatchCard.kt` and `TeamOfferCard`/`RequestsScreen.kt`) so they stay one glass family.
+
+1. **Lower alpha.** `StgColors.Surface`'s alpha lowered `0.85f` → `0.60f` on both cards (within the requested `0.55f`–`0.65f` range), for genuine translucency instead of a barely-softened opaque look.
+2. **Diagonal sheen highlight.** Grepped for an existing sheen/highlight/gloss primitive first — none found (`StgHighlightedText.kt` is an unrelated text-background highlighter) — so added a new local `Brush.linearGradient` (default top-left→bottom-right resolution, no custom Offset geometry needed since the default direction already matches) from `StgColors.Title` at `0.12f` alpha fading to fully transparent, layered on top of the translucent fill — the standard "light catching the top edge of glass" cue that reads as glossy rather than merely transparent.
+3. **Lighter border.** Both cards' border changed from `StgColors.Line` to `StgColors.Title` at `0.25f` alpha. On `StgMatchCard`, only the animated border's rest-state target changed — the press-state target (`StgColors.Tertiary`) is untouched, so the interactive feedback behavior is unaffected.
+
+On `StgMatchCard`, both `StgColors.Surface` layers (the card's own outer background and the inner tag-strip wash) got the same alpha + sheen treatment, same reasoning as the sixteenth pass's alpha-only change — leaving either one untreated would mask the effect in that region.
+
+**New components:** none — a values tune (alpha, new sheen brush, border color) on the same two cards touched last pass.
+
+**Test-first:** no new branching logic (Brush/color/alpha values) — evidence is successful compile, no new warnings on either changed file, and full-suite green on both platforms (314/314).
+
 ## 3. Evidence — PROOF
 
 | ID | Covers | Evidence method | Source/path | Validation |
@@ -327,6 +341,7 @@ Two items: removing the offer card's transfer icon and its now-orphaned asset, a
 | E19 | Fourteenth visual-review pass (reverted the middle diagonal's layout-measured position back to fixed `W/2`; slant ratio lowered `0.10f`→`0.08f` for both diagonals, derived from `bg_screen_triangles.xml`'s path data; team names back to `maxLines=1`+ellipsis; diagonal cut boundaries gain an explicit `StgColors.Line` stroke and the hatch texture's alpha raised `0.20f`→`0.35f`) | No branching logic introduced (geometry constant/typography/stroke/alpha tune, V1) — successful compile, no new warnings on the changed file, full-suite green both targets (314/314) | `StgMatchCard.kt` | V1 |
 | E20 | Fifteenth visual-review pass (shared band's left diagonal reverted to a plain vertical edge, confirmed unchanged public signatures across all four surfaces; offer card title `Text` removed, avatar+logo now overlap via a new `OfferAvatarLogoOverlap` adapted from `MatchChatScreen.kt`'s hard-shadow pattern, transfer icon repositioned below the pair and retinted `StgColors.Title`) | No branching logic introduced (shape/gradient revert + layout restructure + tint/position tune, V1) — successful compile, no new warnings on either changed file, full-suite green both targets (314/314) | `StgMatchCard.kt`, `RequestsScreen.kt` | V1 |
 | E21 | Sixteenth visual-review pass (offer card transfer icon + `ic_transfer.xml` removed entirely, confirmed no other call sites before deletion; **EXPERIMENTAL** `StgColors.Surface.copy(alpha = 0.85f)` glass background on the shared match-card and the offer card, `StgGlassGlow`/backdrop-blur both confirmed not to fit, plain request card deliberately left untouched) | No branching logic introduced (icon/asset removal + alpha tune, V1) — successful compile, no new warnings on either changed file, full-suite green both targets (314/314) | `RequestsScreen.kt`, `StgMatchCard.kt`, `ic_transfer.xml` (deleted) | V1 |
+| E22 | Seventeenth visual-review pass (**EXPERIMENTAL** — stronger glass treatment on both cards per human feedback: alpha lowered `0.85f`→`0.60f`, new diagonal sheen highlight brush added, borders lightened `StgColors.Line`→`StgColors.Title` at `0.25f` alpha, animated press-state target on `StgMatchCard` untouched) | No branching logic introduced (Brush/color/alpha values, V1) — successful compile, no new warnings on either changed file, full-suite green both targets (314/314) | `StgMatchCard.kt`, `RequestsScreen.kt` | V1 |
 
 ### Technology Tests
 
