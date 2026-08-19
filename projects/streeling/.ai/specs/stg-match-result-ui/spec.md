@@ -216,6 +216,19 @@ Human request (Spanish): (1) rankings "equipos" column not in i18n; (2) Matches 
 
 **Test-first / validation:** shared-component extraction (V2 compile + unit tests). `./gradlew :composeApp:compileDebugKotlinAndroid :composeApp:testDebugUnitTest` — BUILD SUCCESSFUL (rerun-tasks). iOS suite not run this pass. stg-app `6aff065`.
 
+**Ninth pass (parallel session, stg-app `3a45bb2`, no spec.md entry made at the time — noted here for the record):** `StgMatchCard`'s `bottomContent` slot had an extra pre-divider `Spacer(8.dp)` that made the tag-strip's bottom gap 20.dp vs its own 12.dp top when a chat preview/history result was present (Matches/History only, since Play never passes `bottomContent`). Removed the extra spacer so top/bottom padding match.
+
+### Tenth Visual-Review Pass (2026-08-18)
+
+Builds directly on the parallel session's eighth pass (`StgMatchCard`/`MatchSummaryCard` extraction, already wired into `HistoryScreen.kt`/`MatchesScreen.kt`) and ninth pass (tag-strip padding fix) above. The human wants visual consistency across all four match-card surfaces (Play timeline, Matches, History, Requests) — `RequestsScreen.kt`'s request card was the one remaining gap, still using the older `StgMatchVersus` component directly.
+
+1. **Extracted the band into a public `StgMatchCardBand`.** `StgMatchCard`'s private `MatchCardBand` was promoted to a public composable in the same file, gaining optional `onLocalTeamClick`/`onVisitTeamClick` params (default `null`, no click) so `StgMatchCard`'s own internal call is unaffected — Play/Matches/History keep a non-interactive band exactly as before.
+2. **`RequestsScreen.kt` swapped `StgMatchVersus` for `StgMatchCardBand`.** Inspected `StgMatchCard`'s current API first: it now owns its *full* card chrome (background/border/shape) plus its own tag-strip (time/game-mode/classification tags, positioned *after* the band) — neither fits Requests' request card, which has different tags (match-type + game-mode, positioned *before* the band), no whole-card click, and a divider + accept/reject button row instead. Wrapping the full `StgMatchCard` there would mean double chrome (Requests' own outer `Column` background/border) or fabricating tag semantics that don't apply. So only the inner band is reused — Requests' own outer `Column` chrome, tag row, and divider+accept/reject row are unchanged; only the inner `StgMatchVersus` call was replaced with `StgMatchCardBand`, passing `onLocalTeamClick`/`onVisitTeamClick` to preserve the pre-existing per-team tap-to-navigate behavior (now on the whole name+logo block rather than just the logo, since the shared band groups them as one unit). `match.localColor`/`visitColor` (`StgMatchVersus`'s per-team `colorBar`) has no equivalent on the shared band — dropped, matching the same already-established behavior on Play/Matches/History.
+
+**New components:** none — `StgMatchCardBand` is an extraction (promotion of an existing private composable, same rendering logic), not new behavior.
+
+**Test-first:** no new branching logic (a component-reuse swap plus optional click-handler passthrough) — evidence is successful compile, no new warnings on either changed file, and full-suite green on both platforms (314/314, confirmed unchanged from the parallel session's rounds via a fresh test run before this pass).
+
 ## 3. Evidence — PROOF
 
 | ID | Covers | Evidence method | Source/path | Validation |
@@ -234,6 +247,7 @@ Human request (Spanish): (1) rankings "equipos" column not in i18n; (2) Matches 
 | E12 | Sixth visual-review pass (bug fix — Secondary invisible in the fifth pass's band gradient because its stops were fractions of the full unclipped Box, not the diagonally-clipped visible region; fixed via a size-aware `matchCardBandGradient(size)` with an explicit `end` Offset matching the shape's actual 0.60 * width visible boundary) | No branching logic introduced (Brush-construction bug fix, V1) — successful compile, no new warnings on the changed file, full-suite green both targets (314/314) | `MatchTimeline.kt` | V1 |
 | E13 | Seventh visual-review pass (gradient direction constrained to a true 45° via `end = Offset(d, d)`, `d` derived from the diagonal-cut shape's farthest visible corner along the (1,1) direction) | No branching logic introduced (geometric refinement to the same Brush-construction function, V1) — successful compile, no new warnings on the changed file, full-suite green both targets (314/314) | `MatchTimeline.kt` | V1 |
 | E14 | Eighth visual-review pass (rankings team-column i18n `play_ranking_header_team`; extract Play band card to shared `StgMatchCard`; Matches/History via `MatchSummaryCard` facade) | Shared extraction + string resources — `compileDebugKotlinAndroid` + `testDebugUnitTest` BUILD SUCCESSFUL (rerun-tasks); iOS suite skipped this pass | `StgMatchCard.kt`, `MatchTimeline.kt`, `MatchSummaryCard.kt`, `TeamRankingsSection.kt`, `values*/strings.xml` | V2 |
+| E15 | Tenth visual-review pass (Requests screen adopts the shared band — `StgMatchCard`'s private band promoted to public `StgMatchCardBand` with optional per-team click params; `RequestsScreen.kt`'s `StgMatchVersus` call replaced, outer chrome/tag-row/accept-reject row unchanged) | No branching logic introduced (component-reuse swap, V1) — successful compile, no new warnings on either changed file, full-suite green both targets (314/314) | `StgMatchCard.kt`, `RequestsScreen.kt` | V1 |
 
 ### Technology Tests
 
