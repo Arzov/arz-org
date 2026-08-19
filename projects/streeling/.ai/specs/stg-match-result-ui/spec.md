@@ -229,6 +229,17 @@ Builds directly on the parallel session's eighth pass (`StgMatchCard`/`MatchSumm
 
 **Test-first:** no new branching logic (a component-reuse swap plus optional click-handler passthrough) — evidence is successful compile, no new warnings on either changed file, and full-suite green on both platforms (314/314, confirmed unchanged from the parallel session's rounds via a fresh test run before this pass).
 
+### Eleventh Visual-Review Pass (2026-08-18)
+
+Small follow-up on the tenth pass's `RequestsScreen.kt` integration. The human wants the band sandwiched between two dividers (a divider previously existed only below the band, between it and the accept/reject row) — and, rather than just inserting a new divider on top of the existing spacing untouched, to tighten the vertical spacing around the band so the card uses the minimum height needed.
+
+1. **Added a `HorizontalDivider` above the band** (between the tag row and `StgMatchCardBand`), mirroring the one that already existed below it.
+2. **Tightened the two `Spacer(Modifier.height(12.dp))` calls surrounding the band** to a single shared `RequestCardBandDividerSpacing = 6.dp`, used on every divider-adjacent edge (tag row → divider → band → divider → buttons). A divider now does part of the visual-separation work on both edges, so the previous flat 12.dp of empty space on each side was more than needed. Net: 13dp before the band (6+1+6, was 12dp with no divider) and 7dp after (6+1, was 12+1=13dp) — a net height reduction despite the added divider line. The button row's own internal padding is unchanged.
+
+**New components:** none — a spacing/divider tune on the same composable touched last pass.
+
+**Test-first:** no new branching logic (spacing values + one new divider) — evidence is successful compile, no new warnings on the changed file, and full-suite green on both platforms (314/314).
+
 ## 3. Evidence — PROOF
 
 | ID | Covers | Evidence method | Source/path | Validation |
@@ -248,6 +259,7 @@ Builds directly on the parallel session's eighth pass (`StgMatchCard`/`MatchSumm
 | E13 | Seventh visual-review pass (gradient direction constrained to a true 45° via `end = Offset(d, d)`, `d` derived from the diagonal-cut shape's farthest visible corner along the (1,1) direction) | No branching logic introduced (geometric refinement to the same Brush-construction function, V1) — successful compile, no new warnings on the changed file, full-suite green both targets (314/314) | `MatchTimeline.kt` | V1 |
 | E14 | Eighth visual-review pass (rankings team-column i18n `play_ranking_header_team`; extract Play band card to shared `StgMatchCard`; Matches/History via `MatchSummaryCard` facade) | Shared extraction + string resources — `compileDebugKotlinAndroid` + `testDebugUnitTest` BUILD SUCCESSFUL (rerun-tasks); iOS suite skipped this pass | `StgMatchCard.kt`, `MatchTimeline.kt`, `MatchSummaryCard.kt`, `TeamRankingsSection.kt`, `values*/strings.xml` | V2 |
 | E15 | Tenth visual-review pass (Requests screen adopts the shared band — `StgMatchCard`'s private band promoted to public `StgMatchCardBand` with optional per-team click params; `RequestsScreen.kt`'s `StgMatchVersus` call replaced, outer chrome/tag-row/accept-reject row unchanged) | No branching logic introduced (component-reuse swap, V1) — successful compile, no new warnings on either changed file, full-suite green both targets (314/314) | `StgMatchCard.kt`, `RequestsScreen.kt` | V1 |
+| E16 | Eleventh visual-review pass (request card band sandwiched between two dividers — new divider above, existing one below — with surrounding `Spacer` values tightened from a flat 12.dp to a shared 6.dp `RequestCardBandDividerSpacing`, net shorter card despite the added divider) | No branching logic introduced (spacing/divider tune, V1) — successful compile, no new warnings on the changed file, full-suite green both targets (314/314) | `RequestsScreen.kt` | V1 |
 
 ### Technology Tests
 
