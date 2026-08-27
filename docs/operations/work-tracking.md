@@ -46,8 +46,7 @@ The form collects simple-English goal, requirements, `Done when`, scope, plan, o
 - Reopen is human-approved, returns the open Issue to `state:todo`, and requires reassessment of scope, dependencies, validation/evidence, branch need, and Target Date before Ready.
 
 ## PR Linkage
-
-Every intermediate PR uses the exact non-closing work-item reference. Exactly one completing PR carries `work:final` and the closing reference; use a central final PR only when a central artifact changes. Work start creates immediate drafts; required release/hotfix reconciliation precedes the final PR.
+Every intermediate PR uses the non-closing work-item reference. Exactly one completing PR carries `work:final` and the closing reference. Work start creates immediate non-draft PRs; closure readies legacy drafts and attempts required reconciliation before the final PR.
 
 ## Authorization Boundary
 

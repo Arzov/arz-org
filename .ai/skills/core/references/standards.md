@@ -21,12 +21,11 @@ Canonical format contract: `.ai/skills/core/references/writing-style.md` — man
 - The veracity strings `Agent-executed commands: None`, `V2 unverified`, `V3 unverified`, and `NOT PERFORMED` are emitted verbatim.
 
 ## Operational Fluidity
-
 Bureaucracy is a cost, not a virtue — apply each rule in proportion to actual risk, not maximal ceremony.
 
 - Do not re-confirm an approved plan, work-start, or closure decision; execute everything it implies without per-sub-step re-confirmation. Do not re-investigate context already established in the same session/branch — read only what changed. Batch related mutations (`github-operations.md` → *Authority model*).
-- Approved work start = CEO/operator preflight, planned repository routes only, provider-required zero-diff kickoff when necessary, push, immediate draft PR, linkage, and receipts. For bounded low-risk work, the CEO may execute and review in one pass.
-- For actions not already covered by an exact approved decision, use the shortest confirmation appropriate to the blast radius. `--admin` is the default protected-branch path, not an escalation — GitHub itself decides whether the authenticated user may do it; it never forces a genuinely failed check, conflict, or stale state through, and it never lets an agent approve its own PR. On `--admin` denial, accept it, tell the human they lack the GitHub permission and must route through ordinary gitflow approval, and name the actual blocker — never fabricate reviews or weaken protection ad hoc.
+- Approved work start = preflight · planned routes · required zero-diff kickoff · push · open PR · linkage · receipts. Bounded low-risk work may execute and review in one pass.
+- Completed-code closure request = ready legacy drafts · dependency-ordered `gh pr merge --admin --match-head-commit` attempts · verified repair-close · cleanup. Attempt every provider-bypassable review/check rule; conflict, stale/wrong SHA/route, or denial blocks. Never preemptively require review, fabricate approval, or weaken protection.
 
 ## Runtime and Tool Authority
 

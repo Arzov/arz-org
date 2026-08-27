@@ -16,10 +16,10 @@
   },
   "agent": {
     "build": {
-      "disable": true
+      "disable": false
     },
     "plan": {
-      "disable": true
+      "disable": false
     },
     "general": {
       "disable": true

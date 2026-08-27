@@ -35,14 +35,13 @@ projects/{project}/.ai/specs/{scope-code}-{feature-slug}/spec.md
 | Closure | Declared human + authorized operator | Acceptance decision · lifecycle/GitHub receipts |
 
 ## Gates
-
 1. CEO approves §1 after clarification and decision-filter review.
 2. CEO investigates current reality before §2.
 3. §2 cannot be approved until §3 covers every acceptance criterion.
 4. §4 derives from approved §1–§3 and contains only executable packages.
 5. Implementation uses only approved package IDs and envelopes.
 6. if implementation reveals a material contract error → stop and return the Issue/spec to Planning.
-7. Human review and canonical closure complete the work; an artifact checkbox never closes an Issue.
+7. Declared-human closure and canonical receipts complete work; artifact checkboxes never close an Issue.
 
 ## Department Rules
 

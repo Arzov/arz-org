@@ -36,7 +36,7 @@ Visible work ID = `{SCOPE_CODE}-{issue}`.
 
 - Every project task uses this central route with its project scope code, even when its only central artifact is the deterministic zero-diff kickoff.
 - `dev`, `feat/*`, `fix/*`, `chore/*`, `rel/*`, `hfx/*`, and `backport/*` are invalid here.
-- A tracked project gitlink, project specification, or other versioned `arz-org` artifact belongs only on this central route. It starts from `main`, uses the affected project's scope code (for example, `stg/{issue}-{shortname}`), targets `main`, and has an immediate draft PR. Never stage, commit, or leave such a gitlink change on local `main`.
+- A tracked project gitlink, project specification, or other versioned `arz-org` artifact belongs only on this central route. It starts from `main`, uses the project's scope code, targets `main`, and has an immediate open PR. Never stage, commit, or leave it on local `main`.
 - The central PR is always the sole completing `work:final` PR for project work; child/project PRs reference the same Issue but are intermediate and non-closing.
 
 ## Child/Project Repositories
@@ -86,14 +86,14 @@ Visible work ID = `{SCOPE_CODE}-{issue}`.
 
 ## Work Start
 
-The human work-start decision authorizes preflight, branch creation/recovery, push, immediate draft PR, linkage, state synchronization, and receipts.
+The human work-start decision authorizes preflight, branch creation/recovery, push, immediate open PR, linkage, state synchronization, and receipts.
 
 1. freeze repository, worktree, work ID, source, target, branch, and PR role;
 2. verify authenticated provider identity without printing credentials;
 3. verify repository/remote/worktree and exact local/remote/provider source/target SHAs;
 4. inspect local/remote branch and every PR state;
 5. create from the verified source SHA or recover one exact idempotent route;
-6. push without force and open an immediate draft PR;
+6. push without force and open an immediate non-draft PR;
 7. apply `work:final` and the closing reference only to the planned final PR;
 8. link all routes to the central Issue and read every mutation back.
 
@@ -104,11 +104,11 @@ The human work-start decision authorizes preflight, branch creation/recovery, pu
 - Existing exact open route is idempotent; never create a suffixed duplicate.
 - Never amend, force-push, or hide product changes in an empty commit.
 
-### Draft Visibility
+### Open Visibility
 
-- Every versioned route opens as a draft before implementation.
+- Every versioned route opens as non-draft before implementation.
 - Branches with actual artifact changes do not need an empty kickoff.
-- if the provider requires head to differ from base before draft creation → the approved work start may create one zero-diff kickoff:
+- if the provider requires head to differ from base before PR creation → approved work start may create one zero-diff kickoff:
 
 ```text
 chore(gitflow): initialize <SCOPE-NUMBER> <route> coordination
@@ -116,18 +116,17 @@ chore(gitflow): initialize <SCOPE-NUMBER> <route> coordination
 
 - The kickoff has the verified source as sole parent, identical tree, empty body, and no product change.
 
-## Readiness and Review
+## Fan-In
 
-- The CEO marks a PR ready only after fan-in verifies current head, target, dependencies, required evidence, and human review state.
-- Failed/missing checks, stale head, wrong route, unresolved dependency, duplicate closing reference, or missing human decision blocks readiness/merge.
-- Readiness is evidence, not acceptance.
+- Fan-in records current head, target, dependencies, checks, and evidence gaps; it never requires an approving review.
+- Closure attempts bypassable review/check rules. Conflict, stale head, wrong route/SHA, unresolved dependency, duplicate closing reference, or missing closure decision blocks merge.
 
 ## Completed-Code Closure
 
 An explicit human completed-code closure decision authorizes one dependency-ordered sequence:
 
-1. verify fan-in, current PR heads/bases, mergeability, checks, available review evidence, and the final closing reference;
-2. merge ready intermediate PRs in dependency order;
+1. verify fan-in, heads/bases, mergeability, checks, dependencies, and final closing reference; mark participating legacy drafts ready;
+2. attempt intermediate PR merges in dependency order;
 3. materialize and merge required release/hotfix reconciliation before the final PR;
 4. merge the one `work:final` PR last;
 5. verify the final merge closed the central Issue as completed;
@@ -135,9 +134,9 @@ An explicit human completed-code closure decision authorizes one dependency-orde
 7. verify terminal receipts;
 8. delete eligible merged temporary branches remotely and locally.
 
-- `gh pr merge --admin` is permitted when GitHub grants it and the closure decision covers the merge; it never fixes a conflict, stale head, invalid route, or unaccepted failing check.
+- Attempt `gh pr merge --admin --match-head-commit` for every covered PR and provider-bypassable review/check rule; it never fixes conflict, stale/wrong SHA, or invalid route.
 - Never fabricate or self-submit an approving review.
-- Provider denial → report the exact blocker; do not weaken protection or fabricate success.
+- Provider denial → report the exact blocker; never predict missing review before the attempt.
 - Never use merge-time branch deletion; retain temporary routes until terminal Issue/Project receipts.
 
 ## Release/Hotfix Reconciliation
@@ -147,7 +146,7 @@ After a release/hotfix merge to `main`:
 1. capture its exact merge commit;
 2. require current provider `main` to equal that commit;
 3. create deterministic `backport/*-{sha7}` from that commit to `dev`;
-4. open draft, review, ready, and merge it before the final completing PR;
+4. open and merge it before the final completing PR;
 5. omit only through an explicit human-recorded exception.
 
 ## Cleanup

@@ -53,9 +53,8 @@ description: "Conventions for GitHub CLI work on Arzov repositories, Issues, lab
 - Deleting an already-merged temporary branch is routine cleanup, not a destructive operation.
 
 **Completed-code closure exception.**
-
-- The recorded human's explicit request to close the completed code is itself the exact per-operation authorization for every corresponding `gh pr merge --admin` attempt in that closure sequence.
-- Do not require a second confirmation, PR/Issue comment, or approving review merely to prove that authorization.
+- The human's explicit completed-code closure request authorizes every corresponding `gh pr ready`, `gh pr merge --admin --match-head-commit`, verified repair-close, and merged-branch cleanup operation.
+- No second confirmation, PR/Issue comment, approving review, or accepted check is required before attempting a provider-bypassable rule.
 - The request does not replace fan-in or acceptance evidence.
 - The request never authorizes an agent to approve its own PR.
 - The request never authorizes publication, deployment, unrelated mutations, or an admin bypass for other work.
@@ -63,16 +62,16 @@ description: "Conventions for GitHub CLI work on Arzov repositories, Issues, lab
 
 ## GitFlow Operations
 
-Branch grammar, bases/targets, idempotent work start, draft PRs, `work:final`, reconciliation, merge order, cancellation, and cleanup are canonical only in `.ai/skills/technology/references/gitflow-guide.md`.
+Branch grammar, bases/targets, idempotent work start, open PRs, `work:final`, reconciliation, merge order, cancellation, and cleanup are canonical only in `.ai/skills/technology/references/gitflow-guide.md`.
 
 GitHub-specific additions:
 
 - Read each mutation back; never infer success from exit code.
 - `gh pr merge --admin` is permitted only under the explicit completed-code closure decision; GitHub remains the permission authority.
-- Before merge, verify repository, head/base, current head SHA, mergeability, checks, labels/body, dependencies, and human closure.
-- `--admin` bypasses protection only; it never fixes a conflict, stale head, wrong route, failed/unaccepted check, wrong SHA, or network error.
+- Before merge, verify repository, head/base, current SHA, mergeability, checks, labels/body, dependencies, and closure; ready participating legacy drafts.
+- `--admin` attempts every GitHub-bypassable review/check rule; it never fixes conflict, stale/wrong SHA, wrong route, or network failure.
 - `--match-head-commit` is mandatory; never use merge-time branch deletion.
-- Provider denial stops that dependency path. Never retry by weakening protection or fabricating/self-submitting human approval.
+- Provider denial stops that dependency path. Report its exact response; never preemptively claim missing review or fabricate approval.
 - Cancellation never merges abandoned work; use only the human-recorded `preserve`/`delete` dispositions.
 - Fastlane Match `{project}-{dev|prd}` credential branches are permanent provider state and never ordinary cleanup targets.
 

@@ -19,17 +19,16 @@ Canonical contract: [work management](../../.ai/skills/work-management/reference
 - Planning creates no branch and performs no implementation.
 - Every task has a standalone Issue. Parent/child relationships and sub-Issues are forbidden; multiple steps for one outcome remain a checklist inside that Issue, while distinct outcomes use separate Issues connected only by dependencies.
 - Issues and operational comments use simple English.
-- Every approved executable project task creates its central branch from `main` as `{scope-code}/{issue}-{shortname}` — for example, `stg/134-visit-profiles` — and opens its draft PR to `main` alongside any required child/project routes. `arz-org` uses the project scope-code branch grammar; child repositories use their normal GitFlow grammar. Gitlinks/specifications belong only on the central route; never leave or commit a gitlink change on local `main`.
+- Every approved executable project task creates central `{scope-code}/{issue}-{shortname}` from `main` and opens a non-draft PR to `main` alongside required child/project routes. Gitlinks/specifications belong only there; never leave them on local `main`.
 
 ## II. Implementation
-
 1. **Request** — user asks to execute a `Ready` Issue; new/materially changed work returns to Planning.
 2. **Delegate** — CEO decides what to execute directly and what bounded nodes to send to `org-worker`.
-3. **Pre-execution** — CEO verifies current state/dependencies/evidence; creates branches and immediate draft PRs only where versioned artifacts change.
+3. **Pre-execution** — CEO verifies state/dependencies/evidence; creates branches and immediate open PRs only for versioned changes.
 4. **Execute** — CEO models a DAG and delegates independent path-disjoint ready packages concurrently.
-5. **Review** — CEO performs fan-in and requests explicit human review.
+5. **Review** — CEO performs fan-in; no separate approving PR review is required.
 6. **Revise** — changes return to execution; material contract changes return to Planning; blockers become `Blocked`.
-7. **Close** — after human acceptance, an authorized agent reconciles Issue/Project, completes approved merges, verifies receipts, and removes eligible temporary branches locally/remotely.
+7. **Close** — the closure request authorizes readying legacy drafts, admin merge attempts, Issue/Project reconciliation, receipts, and eligible branch cleanup.
 
 ## Tool Authority
 
@@ -72,7 +71,7 @@ Mocked tests prove code behavior only; they never prove real provider, transacti
 | Cancelled | Human supplies rationale and exact open PR/branch dispositions |
 | Reopened | Human supplies reason; full Planning reassessment follows |
 
-- Exactly one completing PR carries `work:final` and the closing reference. For project work, it is always the central `{scope-code}/{issue}-{shortname}` PR; all child/project PRs remain non-closing references to the same Issue.
+- Exactly one completing PR carries `work:final` and the closing reference; project work uses central `{scope-code}/{issue}-{shortname}`, while child PRs remain non-closing. Attempt `gh pr merge --admin --match-head-commit` across every provider-bypassable review/check rule; only actual denial, conflict, stale/wrong SHA/route, or dependency blocks.
 - Delete merged temporary branches only after verified Issue `Done`/closed and Project `Done` receipts.
 - Never delete permanent `main` or `dev`.
 - Publication, deployment, spend, outreach, and scaling require exact envelope authorization; Planning/review never implies them.

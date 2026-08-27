@@ -148,7 +148,7 @@
       "humanApprovedFinalMergeRequired": true,
       "approvedClosingReferenceRequired": true,
       "authorizedRepairClose": {
-        "separateAuthorizationRequired": true,
+        "separateAuthorizationRequired": false,
         "mergeVerificationRequired": true
       }
     },

@@ -114,17 +114,17 @@ Not included:
 
 1. **Request** — the user asks to execute a `Ready` Issue. New or materially changed work returns to Planning.
 2. **Delegate** — the CEO decides what to execute directly and what bounded nodes to send to `org-worker`; unsupported functions remain with the CEO or a named human.
-3. **Pre-execution** — the CEO verifies current state, dependencies, branch decision, evidence contract, and envelopes. Versioned work materializes its GitFlow branch/draft PR before implementation.
+3. **Pre-execution** — CEO verifies state, dependencies, branch, evidence, and envelopes. Versioned work materializes its GitFlow branch/open PR before implementation.
 4. **Execute** — the CEO models a DAG and dispatches independent path-disjoint ready packages concurrently. The CEO and workers use runtime-exposed tools inside approved boundaries.
-5. **Review** — the CEO performs fan-in and requests explicit human review.
+5. **Review** — CEO performs fan-in and presents evidence; no separate approving PR review is required.
 6. **Revise** — requested changes return to execution; a material scope/acceptance/dependency change returns to Planning; a blocker uses `state:blocked`.
-7. **Close** — after human acceptance, an authorized agent reconciles the Issue and Project, completes approved merges, verifies receipts, and removes eligible temporary branches locally/remotely.
+7. **Close** — the human closure request authorizes merges, Issue/Project reconciliation, receipts, and eligible branch cleanup.
 
 ## Branch Decision
 
 | Deliverable | Decision |
 |---|---|
-| Code, versioned configuration, versioned documentation, durable versioned artifact | Canonical branch and immediate draft PR at approved work start |
+| Code, versioned configuration, versioned documentation, durable versioned artifact | Canonical branch and immediate open PR at approved work start |
 | Issue body, comment, attachment, meeting/review, non-versioned external result | `no branch` |
 
 - Planning never creates a branch.
@@ -157,7 +157,7 @@ todo -> ready -> in-progress -> review -> done
 | `state:ready` | Planning approved; dependencies permit start |
 | `state:in-progress` | Approved execution underway |
 | `state:blocked` | Named blocker, owner, impact, and resume condition recorded |
-| `state:review` | Evidence awaits CEO/human review |
+| `state:review` | Evidence awaits fan-in or closure decision |
 | `state:done` | Human-accepted completion; Issue closed as completed |
 | `state:cancelled` | Human-approved cancellation; Issue closed as not planned |
 
@@ -196,14 +196,13 @@ todo -> ready -> in-progress -> review -> done
 3. authorized agent records acceptance, sets `state:done`, closes completed, syncs Project `Done`, and verifies.
 
 ### Code
-
-1. fan-in, tests/checks, PR identity, current head, dependencies, and human review are assessed;
+1. fan-in, tests/checks, PR identity, current head, and dependencies are assessed;
 2. human requests completed-code closure;
-3. authorized agent merges in dependency order, central final last where applicable;
+3. authorized agent readies legacy drafts and attempts admin merges in dependency order, central final last;
 4. reconcile Issue `state:done`, closed-completed, and Project `Done`;
 5. only after terminal receipts, delete eligible merged temporary branches remotely and locally.
 
-- `gh pr merge --admin` remains a permitted protected-branch path when GitHub grants it; it never overrides a real conflict, stale head, or unaccepted failing check.
+- Attempt `gh pr merge --admin --match-head-commit` across every provider-bypassable review/check rule; conflict, stale/wrong SHA/route, or provider denial blocks.
 - Never fabricate or self-submit a human review.
 
 ### Cancellation and Reopen

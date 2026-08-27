@@ -22,14 +22,13 @@ Canonical non-negotiables (GitFlow, coverage, secrets, Terraform, no hardcoding,
 - Dockerize everything for local-first development.
 
 ## GitFlow
-
 `references/gitflow-guide.md` is the canonical and only GitFlow policy and command source. This playbook never restates it.
 
 | Rule family owned by `references/gitflow-guide.md` | Contents |
 |---|---|
 | Branch grammar | Repository-role matrices, branch tokens, base/target pairs, versioned routes, `no branch`, rejected names |
-| Work start | Authorization, SHA/ref/PR idempotency, planned routes only, immediate drafts, `work:final`, linkage receipts |
-| Closure | Readiness, dependency-ordered merges with completing PR last, denial handling, terminal receipts, cleanup |
+| Work start | Authorization, route idempotency, open PRs, `work:final`, linkage receipts |
+| Closure | Fan-in, dependency-ordered admin attempts, completing PR last, denial handling, terminal receipts, cleanup |
 | Cancellation | Close abandoned PRs unmerged, then exact `preserve`/`delete` dispositions |
 | Environments and tags | The LOC/DEV/PRD boundary and the exact deployment tag mapping |
 

@@ -17,9 +17,8 @@ Visible ID: <!-- UPPERCASE scope code plus Issue number, for example ARZ-42 or S
 - Skipped checks and reason:
 
 ## Completion and safety
-
 - [ ] This PR references the standalone central Issue.
-- [ ] This PR does not auto-merge and does not bypass branch protection.
+- [ ] Auto-merge stays disabled; admin bypass requires explicit completed-code closure.
 - [ ] This PR does **not** declare or trigger a deployment.
 - [ ] Non-final PR: no closing keyword is present and the central work item remains open.
 - [ ] Final PR only: the `work:final` label is applied and one closing reference targets the same central work item.
