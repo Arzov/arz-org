@@ -73,7 +73,7 @@ Perform targeted static review without adding tools or dependencies.
 | Source manifest | Every canonical source cited by wiki synthesis has a raw manifest entry with path, stable section, SHA-256 fingerprint, scope, and sensitivity; flag changed or unverifiable fingerprints |
 | Links and indexes | Relative links resolve, and root and wiki indexes link every page expected by the corpus |
 | Logs | Append-only, and each new entry states date, source paths, affected pages, and human-review state without operational lifecycle claims |
-| Isolation | ORG/ARZ/STG isolation, company-policy precedence, and absence of another project's synthesis from a project root |
+| Isolation | ARZ/STG isolation, Arzov company-policy precedence, and absence of another project's synthesis from a project root |
 | Content rejects | Secrets, credentials, PII, environment/signing values, current Issue state, copied canonical bodies, authority claims, sensitivity downgrades |
 | Mechanism rejects | Embeddings, RAG, qmd, semantic search, MCP, plugins, external indexes, services, generated skill promotion, new dependencies |
 

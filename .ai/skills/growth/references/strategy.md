@@ -104,7 +104,7 @@ Follow `.ai/skills/work-management/references/work-management.md`.
 |---|---|
 | Routine plan | One artifact or table in the central Issue body, comments, or attachments, with `no branch` |
 | Durable beyond the Issue | One versioned Markdown or CSV file in an approved project repository |
-| Durable artifact changing a child repository | Paired `arz-org` branch `{scope-code}/{central-issue-number}-{shortname}` (for `org`, `arz`, or `stg`, based on and targeting `main`) plus that child repository's applicable documented GitFlow branch for the same central Issue |
+| Durable artifact changing a child repository | Paired `arz-org` branch `{scope-code}/{central-issue-number}-{shortname}` (for `arz` or `stg`, based on and targeting `main`) plus that child repository's applicable documented GitFlow branch for the same central Issue |
 | Central-only versioned work | The `arz-org` branch alone |
 
 - One calendar contains all post rows.

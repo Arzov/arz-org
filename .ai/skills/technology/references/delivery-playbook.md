@@ -17,7 +17,7 @@
 
 Canonical non-negotiables (GitFlow, coverage, secrets, Terraform, no hardcoding, DRY): `engineering-standards.md` → *Engineering Non-Negotiables*. Tool and executable-validation authority: `core/references/standards.md`. GitFlow, environments, and tag mapping: `gitflow-guide.md`.
 
-- Repository naming is `{scope-code}-{layer}` with scope `org` (company) or `arz`/`stg` (ordinary project); all repos live inside the Arzov GitHub org (see `github-operations`). `Arzov/arz-org` is the sole naming exception — company/ORG governance, never `Scope=ARZ`.
+- Repository naming is `{scope-code}-{layer}` with scope `arz` (Arzov company/project) or `stg` (Streeling); all repos live inside the Arzov GitHub org (see `github-operations`).
 - Never deploy to PRD without an exact approved release-candidate or final version tag (env/tag mapping in `references/gitflow-guide.md`).
 - Dockerize everything for local-first development.
 

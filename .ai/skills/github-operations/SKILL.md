@@ -93,13 +93,13 @@ gh label create '<name>' --repo Arzov/arz-org --color '<color>' --description '<
 
 ## Central Issues
 
-Operational work is tracked as Issues in `Arzov/arz-org` — the sole naming exception, company/ORG governance, never `Scope=ARZ`.
+Operational work is tracked as Issues in `Arzov/arz-org`, the central Arzov company/project workspace.
 
 | Label family | Cardinality per Issue |
 |---|---|
 | `type:*` | Exactly one |
 | `state:*` | Exactly one |
-| `scope:org\|arz\|stg` | Exactly one |
+| `scope:arz\|stg` | Exactly one |
 | `work:standalone` | Required |
 | `priority:p0\|p1\|p2\|p3` | Exactly one |
 
@@ -133,7 +133,7 @@ gh issue reopen '<n>' --repo Arzov/arz-org --comment '<reassessment>'
 
 ## Repositories
 
-New repositories follow `Arzov/{scope-code}-{layer}` with scope code `org`, `arz`, or `stg`. Secure defaults: private, Issues disabled (work is tracked centrally), wiki disabled.
+New repositories follow `Arzov/{scope-code}-{layer}` with scope code `arz` or `stg`. Secure defaults: private, Issues disabled (work is tracked centrally), wiki disabled.
 
 ```sh
 gh repo create Arzov/<scope-code>-<layer> --private --disable-issues --disable-wiki --description <description>
@@ -213,13 +213,13 @@ One private organization Project indexes central Issues as a portfolio. It is no
 | Field | Type | Values |
 |---|---|---|
 | `Status` | Native | `Todo`, `Ready`, `In Progress`, `Blocked`, `Review`, `Done`, `Cancelled` — mirrors the Issue `state:*` |
-| `Scope` | Single-select | `ORG`, `ARZ`, `STG` |
+| `Scope` | Single-select | `ARZ`, `STG` |
 | `Department` | Single-select | `ORG`, `TCH`, `GRW` |
 | `Priority` | Single-select | `P0`–`P3` |
 | `Target Date` | Date | Intended acceptance/closure date — not a start date, SLA, or trigger |
 
 - It has one table view, `Portfolio`, with columns `Title`, `Assignees`, `Status`, `Scope`, `Department`, `Priority`, `Target Date`.
-- `Scope=ORG` means company-wide ownership.
+- `Scope=ARZ` includes company-wide Arzov work and Arzov developments.
 - `Department=ORG` means the Organization department.
 - Inspect and mutate with the standard `gh project` commands: `list`, `view`, `field-list`, `item-list`, `item-add`, `item-edit`, `field-create`, `edit --visibility PRIVATE`.
 - `gh project create` cannot set visibility, so make it private in a follow-up `gh project edit`.

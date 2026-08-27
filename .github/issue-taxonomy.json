@@ -125,7 +125,7 @@
     "identityField": {
       "name": "Scope",
       "type": "SINGLE_SELECT",
-      "options": ["ORG", "ARZ", "STG"]
+      "options": ["ARZ", "STG"]
     },
     "soleView": {
       "name": "Portfolio",
@@ -185,7 +185,6 @@
     { "name": "priority:p3", "color": "C5DEF5", "description": "Low priority" },
     { "name": "work:standalone", "color": "1B7C83", "description": "Standalone Issue; internal steps use a Markdown task checklist" },
     { "name": "work:final", "color": "0E8A16", "description": "PR is the final completing change and may close its central work item" },
-    { "name": "scope:org", "color": "1F6FEB", "description": "Company-wide work (visible ID prefix ORG)" },
     { "name": "scope:arz", "color": "0052CC", "description": "Arzov project work (visible ID prefix ARZ)" },
     { "name": "scope:stg", "color": "6554C0", "description": "Streeling project work (visible ID prefix STG)" }
   ]

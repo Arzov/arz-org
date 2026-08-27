@@ -5,13 +5,13 @@ This reference defines central Issue identity, taxonomy, and portfolio-index met
 ## System of Record
 
 - All new operational work is tracked in standalone `Arzov/arz-org` Issues. Those Issues are canonical and own the body, lifecycle state, assignment and ownership, dependencies, acceptance criteria, approvals, blockers, and evidence.
-- `Arzov/arz-org` is the sole repository-naming exception: it is company/ORG governance despite its `arz-` prefix and never means `Scope=ARZ`. Artifact content belongs in Issue bodies, comments, or attachments, or in approved versioned project repositories. Specs preserve approved decisions; commits, PRs, tests, ADRs, and project folders remain supporting durable memory.
+- `Arzov/arz-org` is the central workspace for Arzov company/project governance and Issues. Its `arz-` prefix is consistent with `Scope=ARZ`. Artifact content belongs in Issue bodies, comments, or attachments, or in approved versioned project repositories. Specs preserve approved decisions; commits, PRs, tests, ADRs, and project folders remain supporting durable memory.
 - Every central operational Issue must be indexed in exactly one private organization Project, approved only as a non-canonical portfolio index. Create the canonical Issue first, then add it to the Project; indexing is mandatory but never changes lifecycle:
   - Owner: `Arzov`.
   - Title: `Arzov Work`.
   - Visibility: private.
   - Item source: only Issues from `Arzov/arz-org`; draft items and items from other repositories are forbidden.
-  - Fields: native `Status` in intended UI order `Todo`, `Ready`, `In Progress`, `Blocked`, `Review`, `Done`, and `Cancelled`; single-select `Scope` with `ORG`, `ARZ`, and `STG`; single-select `Department` with `ORG`, `TCH`, and `GRW`; single-select `Priority` with `P0`, `P1`, `P2`, and `P3`; one DATE `Target Date`. `Scope=ORG` means company-wide ownership; `Department=ORG` means the Organization department.
+  - Fields: native `Status` in intended UI order `Todo`, `Ready`, `In Progress`, `Blocked`, `Review`, `Done`, and `Cancelled`; single-select `Scope` with `ARZ` and `STG`; single-select `Department` with `ORG`, `TCH`, and `GRW`; single-select `Priority` with `P0`, `P1`, `P2`, and `P3`; one DATE `Target Date`. `Scope=ARZ` includes company-wide Arzov work and Arzov developments; `Department=ORG` means the Organization department.
   - View: exactly one table view named `Portfolio`, with visible columns exactly `Title`, `Assignees`, `Status`, `Scope`, `Department`, `Priority`, and `Target Date`. It has no required saved grouping, sort, or filter.
   - Optional temporary use: operators may group or filter by `Scope` or `Department`, or filter with `assignee:@me`, then reset or discard the change without creating another saved view. Former extra saved-view proposals are superseded and are not active requirements.
 - The Project never replaces the central Issue system. Do not copy Issue bodies, acceptance criteria, or lifecycle history into Project fields. If Project metadata conflicts with an Issue, the Issue wins and the index must be reconciled to it.
@@ -21,10 +21,10 @@ This reference defines central Issue identity, taxonomy, and portfolio-index met
 - Every new Issue is standalone. Parent Issues, child Issues, sub-Issues, nested Issues, and initiative hierarchy are forbidden.
 - When one outcome contains multiple steps or deliverables, keep them as a Markdown task checklist inside that Issue.
 - Create separate standalone Issues only for distinct outcomes. Record ordering or blocking as dependencies, never as hierarchy.
-- Every Issue has exactly one registered scope: company `ORG`, ordinary Arzov `ARZ`, or ordinary Streeling `STG`.
+- Every Issue has exactly one registered scope: Arzov company/project `ARZ` or Streeling `STG`.
 - Central Issue titles are concise, human-readable descriptions of the intended outcome. They MUST NOT be prefixed with `[SCOPE][DEPARTMENT]` (for example, `[STG][TCH]`) or otherwise duplicate Scope or Department merely for classification; classification remains in the canonical `scope:*` label and the Project `Scope` and `Department` fields.
-- Visible work ID: uppercase `{SCOPE_CODE}-{central-issue-number}`, for example `ORG-42` or `STG-142`. It is derived from canonical Scope plus the GitHub-assigned Issue number and is not a title prefix.
-- Central branch token: lowercase `{scope-code}/{central-issue-number}-{shortname}`, for example `org/42-policy-docs` or `stg/142-team-invite`. A child/project branch uses the applicable GitFlow grammar derived from the same central Issue number; see `.ai/skills/technology/references/gitflow-guide.md`.
+- Visible work ID: uppercase `{SCOPE_CODE}-{central-issue-number}`, for example `ARZ-42` or `STG-142`. It is derived from canonical Scope plus the GitHub-assigned Issue number and is not a title prefix.
+- Central branch token: lowercase `{scope-code}/{central-issue-number}-{shortname}`, for example `arz/42-policy-docs` or `stg/142-team-invite`. A child/project branch uses the applicable GitFlow grammar derived from the same central Issue number; see `.ai/skills/technology/references/gitflow-guide.md`.
 - The central Issue number is assigned by GitHub and is never invented or renumbered by an agent.
 
 ## Intended Canonical Taxonomy
@@ -34,7 +34,7 @@ Future external Issue/PR metadata uses these mutually consistent groups:
 - **Type:** `type:feature`, `type:task`, `type:bug`, `type:chore`, `type:campaign`, `type:decision`, `type:skill-candidate`.
 - **Issue shape:** `work:standalone` on every new Issue; `work:final` only on the one completing PR.
 - **State:** `state:todo`, `state:ready`, `state:in-progress`, `state:review`, `state:blocked`, `state:done`, `state:cancelled`.
-- **Scope:** one registered `scope:org`, `scope:arz`, or `scope:stg` label.
+- **Scope:** one registered `scope:arz` or `scope:stg` label.
 - **Priority:** exactly one `priority:*` label (`P0`–`P3`); default proposed `P2` when no stronger signal exists. Target Date is proposed only for time-bound work and is human-approved when set or changed.
 
 Every Issue has exactly one type, one state, one scope, the `work:standalone` label, and one priority label. Priority defaults to proposed `P2` when no stronger signal exists; `Target Date` is optional unless work is time-bound. `state:todo` means captured work whose planning gate is incomplete; `state:ready` means that gate has passed. A blocked item records its blocker and replaces its active state with `state:blocked` until the owner deliberately resumes it. `state:done` means closed as completed; `state:cancelled` means closed as not planned with a recorded rationale. Open Issues use non-terminal states only. Project `Status` uses the corresponding display values but never replaces the Issue state.
