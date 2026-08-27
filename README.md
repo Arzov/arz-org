@@ -30,7 +30,7 @@ Arzov has one accountable agent, `org-ceo`, and one optional non-delegating suba
 
 ## Durable Work
 
-- All future operational Issues live in `Arzov/arz-org` and remain canonical. Exactly one private organization Project, `Arzov Work`, may index only those Issues through exactly one table view named `Portfolio`; the visible columns are exactly Title, Assignees, Status, Scope, Department, Priority, and Target Date, and Scope options are exactly ORG, ARZ, and STG.
+- All future operational Issues live in `Arzov/arz-org` and remain canonical. Exactly one private organization Project, `Arzov Work`, may index only those Issues through exactly one table view named `Portfolio`; the visible columns are exactly Title, Assignees, Status, Scope, Department, Priority, and Target Date, and Scope options are exactly ARZ and STG.
 - Every Issue is standalone; parent/child relationships, sub-Issues, and initiative hierarchy are forbidden. Multiple steps or deliverables for one outcome stay as a checklist inside that Issue; distinct outcomes use separate standalone Issues linked only by dependencies. Exactly one `work:final` PR may close code work.
 - Issues own bodies, lifecycle, ownership, dependencies, acceptance, approvals, blockers, and evidence. The Project must not duplicate those records, and conflicts resolve to the Issue.
 - The Project has one optional DATE `Target Date` for intended acceptance verification/Issue closure. When set or changed, it is human-approved and recorded; it never changes state automatically.
@@ -40,12 +40,11 @@ Arzov has one accountable agent, `org-ceo`, and one optional non-delegating suba
 
 ## Company and Project Boundary
 
-- `ORG`/`org` identifies company-wide work that is not owned by an ordinary product project.
-- `ARZ`/`arz` identifies only the ordinary [Arzov project](projects/arzov/README.md).
+- `ARZ`/`arz` identifies the Arzov company/project context, including company-wide work and Arzov's own developments.
 - `STG`/`stg` identifies the ordinary [Streeling project](projects/streeling/README.md).
-- `ORG`, `TCH`, and `GRW` remain department codes. `ORG` is intentionally valid in both dimensions: `Scope=ORG` means company-wide ownership, while `Department=ORG` means the Organization department. Field/context distinguishes the two uses.
+- `ORG`, `TCH`, and `GRW` are department codes. `ORG` is valid only in the Department dimension and means the Organization department.
 - `projects/arzov` and `projects/streeling` are peer ordinary projects. Neither owns root company governance.
-- `Arzov/arz-org` is the sole repository-naming exception: despite its `arz-` prefix, it owns company/ORG governance and never means `Scope=ARZ`. The local folder may remain `arz-workspace`.
+- `Arzov/arz-org` is the central company/project workspace; its `arz-` prefix is consistent with `Scope=ARZ`. The local folder may remain `arz-workspace`.
 
 ## Derived Knowledge
 

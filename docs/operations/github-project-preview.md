@@ -11,13 +11,13 @@ The lifecycle and scheduling semantics are canonical in the [work-management ref
 | Role | Non-canonical portfolio index; Issues remain canonical |
 | Item source | Issues from `Arzov/arz-org` only |
 | Native `Status` | `Todo`, `Ready`, `In Progress`, `Blocked`, `Review`, `Done`, `Cancelled` |
-| `Scope` | Single-select `ORG`, `ARZ`, `STG` |
+| `Scope` | Single-select `ARZ`, `STG` |
 | `Department` | Single-select `ORG`, `TCH`, `GRW` |
 | `Priority` | Single-select `P0`, `P1`, `P2`, `P3` |
 | `Target Date` | One DATE field |
 | View | One table view `Portfolio` with columns `Title`, `Assignees`, `Status`, `Scope`, `Department`, `Priority`, `Target Date` |
 
-`Scope=ORG` means company-wide ownership; `Department=ORG` means the Organization department. `Scope` and `Department` may be grouped or filtered on demand, and `assignee:@me` used as a temporary filter, without saving another view. The Project must not duplicate Issue records; if it conflicts with an Issue, the Issue wins. No workflow may auto-change lifecycle, Target Date, or closure.
+`Scope=ARZ` includes company-wide Arzov work and Arzov developments; `Department=ORG` means the Organization department. `Scope` and `Department` may be grouped or filtered on demand, and `assignee:@me` used as a temporary filter, without saving another view. The Project must not duplicate Issue records; if it conflicts with an Issue, the Issue wins. No workflow may auto-change lifecycle, Target Date, or closure.
 
 ## Setup in the GitHub UI
 

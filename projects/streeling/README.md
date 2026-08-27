@@ -37,7 +37,7 @@ Streeling is an ordinary project and a peer of [Arzov](../arzov/README.md). This
 
 ## Scope
 
-`STG` identifies this ordinary project in central Issues and portfolio metadata. Company-wide work uses scope `ORG`. Department options are `ORG`, `TCH`, and `GRW`; field context distinguishes `Scope=ORG` from `Department=ORG`.
+`STG` identifies this ordinary project in central Issues and portfolio metadata. Arzov company/project work uses scope `ARZ`. Department options are `ORG`, `TCH`, and `GRW`; `ORG` is used only as the Organization department.
 
 ## Code
 

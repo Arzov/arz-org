@@ -42,7 +42,7 @@ Arzov uses two flows for every department: Planning and Implementation. Central 
 |---|---|
 | Goal and scope | Bounded outcome · inclusions · exclusions |
 | Ownership | Accountable CEO · human approver |
-| Identity | `ORG`, `ARZ`, or `STG` scope · `ORG`, `TCH`, or `GRW` department |
+| Identity | `ARZ` or `STG` scope · `ORG`, `TCH`, or `GRW` department |
 | Acceptance | Observable `Done when` criteria |
 | Dependencies | IDs and evidence, or `none` |
 | Work checklist | Required when the outcome contains multiple steps or deliverables; kept inside the Issue |
@@ -90,7 +90,7 @@ Not included:
 
 - Accountable agent: CEO (`org-ceo`)
 - Human approver: <name>
-- Scope: <ORG | ARZ | STG>
+- Scope: <ARZ | STG>
 - Department: <ORG | TCH | GRW>
 - Priority: <P0 | P1 | P2 | P3>
 - Target Date: <YYYY-MM-DD, or none>

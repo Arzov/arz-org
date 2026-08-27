@@ -15,7 +15,7 @@ For unrelated irreversible or wide-blast operations (delete/rename/transfer a re
 ## Scope of common operations
 
 - Create a private `Arzov/{scope-code}-{layer}` repository with Issues and wiki disabled.
-- Create and manage central Issues in `Arzov/arz-org` — the sole naming exception: company/ORG governance despite its `arz-` prefix, never `Scope=ARZ`.
+- Create and manage central Issues in `Arzov/arz-org`, the central Arzov company/project workspace.
 - Create canonical labels from [`.github/issue-taxonomy.json`](../../.github/issue-taxonomy.json).
 - Manage the single private `Arzov Work` portfolio Project (Issues from `Arzov/arz-org` only). See the [`Arzov Work` setup guide](github-project-preview.md).
 - Inspect and replace organization-level rulesets through `gh api`, only after capability/scope checks. Create and verify an active overlapping replacement before deleting the old ruleset, then verify effective organization-sourced protection on every affected repository/ref. Missing organization administration is a blocker, never a reason to weaken or substitute protection.

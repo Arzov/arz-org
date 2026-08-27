@@ -163,7 +163,7 @@ qualified reach/impression → meaningful engagement → destination visit → p
 |---|---|
 | `utm_source` | Canonical platform, such as the declared social channel |
 | `utm_medium` | Declared traffic class, such as `organic-social` or proposed `paid-social` |
-| `utm_campaign` | `<scope-code>-<central-issue-number>-<objective>-<period>`, where the registered scope code is `org`, `arz`, or `stg` |
+| `utm_campaign` | `<scope-code>-<central-issue-number>-<objective>-<period>`, where the registered scope code is `arz` or `stg` |
 | `utm_content` | `<pillar-id>-<format>-<variant>` |
 | `utm_term` | Optional audience/message test token; omit when unused |
 

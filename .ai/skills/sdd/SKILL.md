@@ -7,12 +7,11 @@ description: "Specification-Driven Delivery for any Arzov department. Use when p
 Every operational task has an approved specification before execution. The simple central Issue is the minimum SDD artifact; complex, cross-repository, durable, or high-risk work adds one persistent `spec.md`.
 
 ```text
-.ai/specs/org-{feature-slug}/spec.md
+projects/arzov/.ai/specs/arz-{feature-slug}/spec.md
 projects/{project}/.ai/specs/{scope-code}-{feature-slug}/spec.md
 ```
 
-- Company scope = `org`; ordinary projects = `arz` or `stg`.
-- Company work never defaults to `arz`.
+- Arzov company/project scope = `arz`; Streeling project scope = `stg`.
 - Legacy `projects/{project}/specs/` is not a specification root.
 - Existing folders with separate `spec.md`, `plan.md`, and `tasks.md` remain legacy contracts; do not mechanically convert historical or active work.
 

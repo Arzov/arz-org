@@ -64,10 +64,9 @@ if the user explicitly requests a change to a policy, permission, skill, agent d
 
 ## Scope Codes
 
-- `ORG`/`org` — company-wide scope code for work not owned by an ordinary product project.
-- `ARZ`/`arz` — ordinary Arzov project; `STG`/`stg` — ordinary Streeling project.
-- Scope codes are the three-letter identity for central work IDs, labels, specifications, and branch tokens. Company work never defaults to `ARZ`.
-- Department codes remain `ORG`, `TCH`, and `GRW`. `ORG` is deliberately reused across dimensions: `Scope=ORG` means company-wide scope; `Department=ORG` means the Organization department. Field/record context is mandatory and prevents conflation.
+- `ARZ`/`arz` — Arzov company/project context, including company-wide work and Arzov's own developments; `STG`/`stg` — Streeling project.
+- Scope codes are the three-letter identity for central work IDs, labels, specifications, and branch tokens. Company work uses `ARZ`.
+- Department codes are `ORG`, `TCH`, and `GRW`. `ORG` is used only in the Department dimension for the Organization department.
 
 ## Departments and Accountability
 
@@ -90,7 +89,7 @@ The CEO is accountable across all departments:
 
 ## Central Work
 - Request-to-closure workflow: `.ai/skills/work-management/references/work-management.md`. Central `Arzov/arz-org` Issues are canonical and must be indexed, after Issue creation, in exactly one private organization Project, `Arzov Work`, as non-canonical planning/portfolio metadata only through exactly one table view named `Portfolio`; Project indexing never changes lifecycle.
-- `Arzov/arz-org` is the sole repository-naming exception — company/ORG governance despite its `arz-` prefix; never `Scope=ARZ`. Identity, taxonomy, index fields, and view columns: `.ai/skills/core/references/work-tracking.md`. Creating or changing GitHub state always requires separate exact authorization and the applicable approval gates.
+- `Arzov/arz-org` is the central Arzov company/project workspace. Identity, taxonomy, index fields, and view columns: `.ai/skills/core/references/work-tracking.md`. Creating or changing GitHub state always requires separate exact authorization and the applicable approval gates.
 
 ## Repository-Role GitFlow
 

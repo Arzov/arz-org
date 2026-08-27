@@ -4,12 +4,12 @@ The complete request-to-closure contract is the canonical [work-management refer
 
 ## Intended Model
 
-- All new operational work uses Issues in `Arzov/arz-org` as the canonical record. This repository is the sole naming exception and owns company/ORG governance despite its `arz-` prefix; it never means `Scope=ARZ`.
+- All new operational work uses Issues in `Arzov/arz-org` as the canonical record. This repository is the central Arzov company/project workspace and uses `Scope=ARZ`.
 - Every Issue is standalone. Parent/child relationships, sub-Issues, nested Issues, and initiative hierarchy are forbidden.
 - Multiple steps or deliverables for one outcome stay as a Markdown task checklist inside that Issue. Distinct outcomes use separate standalone Issues and dependency links only.
 - Each Issue owns its body, lifecycle state, assignment and ownership, dependencies, acceptance criteria, approvals, blockers, and evidence. Specs preserve decisions without duplicating execution state.
-- Every Issue has one registered scope: `ORG` for company-wide work, `ARZ` for the ordinary Arzov project, or `STG` for Streeling. Department options remain `ORG`, `TCH`, and `GRW`; `Scope=ORG` and `Department=ORG` are separate dimensions distinguished by field/context.
-- Visible IDs are uppercase scope code plus central number (`ORG-17`, `ARZ-31`, `STG-142`); branch tokens use lowercase (`org-17`, `arz-31`, `stg-142`). Agents never invent the number, and company work never defaults to ARZ.
+- Every Issue has one registered scope: `ARZ` for the Arzov company/project context or `STG` for Streeling. Department options remain `ORG`, `TCH`, and `GRW`; `Department=ORG` means the Organization department.
+- Visible IDs are uppercase scope code plus central number (`ARZ-31`, `STG-142`); branch tokens use lowercase (`arz-31`, `stg-142`). Agents never invent the number.
 - The common labels are `state:todo`, `state:ready`, `state:in-progress`, `state:blocked`, `state:review`, `state:done`, and `state:cancelled`. Todo means captured with planning incomplete; Ready means the planning gate passed. Done and cancelled are terminal; labels do not automatically close or reopen Issues.
 
 ## Non-Canonical Portfolio Index
@@ -19,7 +19,7 @@ Exactly one organization Project is approved with this fixed model:
 - Owner `Arzov`; title `Arzov Work`; private visibility.
 - Items only from `Arzov/arz-org` Issues; no draft items or items from other repositories.
 - Native `Status`, in intended UI order: `Todo`, `Ready`, `In Progress`, `Blocked`, `Review`, `Done`, `Cancelled`, mirroring the canonical Issue state.
-- Target single-select `Scope`: `ORG`, `ARZ`, `STG`.
+- Target single-select `Scope`: `ARZ`, `STG`.
 - Single-select `Department`: `ORG`, `TCH`, `GRW`.
 - Single-select `Priority`: `P0`, `P1`, `P2`, `P3`.
 - DATE `Target Date`: the intended date by which acceptance should be verified and the Issue closed—not a start date, SLA, deployment date, or automatic transition.
