@@ -17,7 +17,7 @@ Canonical contract: [work management](../../.ai/skills/work-management/reference
 | Incomplete captured plan | `Todo` |
 
 - Planning creates no branch and performs no implementation.
-- Every task has an Issue; initiatives are optional aggregate parents and standalone work is allowed.
+- Every task has a standalone Issue. Parent/child relationships and sub-Issues are forbidden; multiple steps for one outcome remain a checklist inside that Issue, while distinct outcomes use separate Issues connected only by dependencies.
 - Issues and operational comments use simple English.
 - Every approved executable project task creates its central branch from `main` as `{scope-code}/{issue}-{shortname}` — for example, `stg/134-visit-profiles` — and opens its draft PR to `main` alongside any required child/project routes. `arz-org` uses the project scope-code branch grammar; child repositories use their normal GitFlow grammar. Gitlinks/specifications belong only on the central route; never leave or commit a gitlink change on local `main`.
 

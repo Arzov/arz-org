@@ -1,5 +1,5 @@
 name: Work item
-description: Plan a standalone or direct-child deliverable for any department.
+description: Plan a standalone Issue for any department.
 title: ""
 labels:
   - type:task
@@ -81,6 +81,12 @@ body:
       description: Main approach, dependencies or blockers, and expected deliverables.
     validations:
       required: true
+  - type: textarea
+    id: work_checklist
+    attributes:
+      label: Work checklist
+      description: List multiple steps or deliverables for this outcome here. Do not create child Issues or sub-Issues.
+      placeholder: "- [ ] Step or deliverable one"
   - type: dropdown
     id: artifact
     attributes:
@@ -97,12 +103,6 @@ body:
       description: Map each Done-when criterion to the required proof.
     validations:
       required: true
-  - type: input
-    id: initiative
-    attributes:
-      label: Initiative (optional)
-      description: Leave empty for standalone work.
-      placeholder: Arzov/arz-org#123 or none
   - type: dropdown
     id: priority
     attributes:

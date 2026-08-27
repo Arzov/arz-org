@@ -97,7 +97,7 @@ Metrics connect to the declared funnel rather than optimizing isolated vanity co
 Follow `.ai/skills/work-management/references/work-management.md`.
 
 - Growth agents may create or modify GitHub state when the approved envelope names the exact operation and GitHub permits it.
-- The CEO owns Growth planning-gate completeness, direct-child decomposition, evidence fan-in, and the acceptance recommendation presented to the declared human approver.
+- The CEO owns Growth planning-gate completeness, in-Issue checklist decomposition, evidence fan-in, and the acceptance recommendation presented to the declared human approver. Growth Issues are always standalone and never use parent/child or sub-Issue relationships.
 - if no central Issue is supplied → use `proposed central Issue — not created` and return the required metadata for authorized routing.
 
 | Artifact durability | Required location and branch |
@@ -110,7 +110,7 @@ Follow `.ai/skills/work-management/references/work-management.md`.
 - One calendar contains all post rows.
 - A Growth repository is justified only for a durable, reusable, reviewable, or machine-validated artifact.
 - A Growth PR is evidence and never closes non-code work.
-- Planning-only work may close after explicit human acceptance, without publication or measurement children.
+- Planning-only work may close after explicit human acceptance, without publication or measurement execution. Any additional steps remain checklist items in the same Issue unless they are distinct standalone outcomes.
 - Publication, spend, outreach, and scaling remain separately approved actions for an authorized human/operator.
 
 ## Dependency Graph and Delegation

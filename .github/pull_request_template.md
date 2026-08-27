@@ -1,6 +1,6 @@
 ## Central work item
 
-<!-- Use the exact non-closing reference to the standalone or direct-child work item. Example: Arzov/arz-org#123. -->
+<!-- Use the exact non-closing reference to the standalone central Issue. Example: Arzov/arz-org#123. -->
 Central Issue: Arzov/arz-org#
 Visible ID: <!-- UPPERCASE scope code plus Issue number, for example ORG-42 or STG-123 -->
 
@@ -18,7 +18,7 @@ Visible ID: <!-- UPPERCASE scope code plus Issue number, for example ORG-42 or S
 
 ## Completion and safety
 
-- [ ] This PR references the executable work item, not only an initiative parent.
+- [ ] This PR references the standalone central Issue.
 - [ ] This PR does not auto-merge and does not bypass branch protection.
 - [ ] This PR does **not** declare or trigger a deployment.
 - [ ] Non-final PR: no closing keyword is present and the central work item remains open.

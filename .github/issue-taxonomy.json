@@ -1,20 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "repository": "Arzov/arz-org",
-  "hierarchy": {
-    "parentType": "initiative",
-    "directChildTypes": [
-      "feature",
-      "task",
-      "bug",
-      "chore",
-      "campaign",
-      "decision",
-      "skill-candidate"
-    ],
-    "maximumChildDepth": 1,
-    "standaloneExecutableAllowed": true,
+  "issueModel": {
+    "shape": "standalone-only",
+    "parentChildRelationshipsAllowed": false,
+    "subIssuesAllowed": false,
+    "multiStepDecomposition": "markdown-task-checklist-in-issue",
+    "distinctOutcomeRelationship": "dependency-only",
     "githubProjectRequired": true
   },
   "scopeCodes": {
@@ -28,14 +21,13 @@
     "branchTokenDerivation": "lowercase(scope-code) + '-' + central-issue-number"
   },
   "workTypes": {
-    "initiative": { "label": "type:initiative", "executable": false, "hierarchyRole": "parent" },
-    "feature": { "label": "type:feature", "executable": true, "hierarchyRole": "child-or-standalone" },
-    "task": { "label": "type:task", "executable": true, "hierarchyRole": "child-or-standalone" },
-    "bug": { "label": "type:bug", "executable": true, "hierarchyRole": "child-or-standalone" },
-    "chore": { "label": "type:chore", "executable": true, "hierarchyRole": "child-or-standalone" },
-    "campaign": { "label": "type:campaign", "executable": true, "hierarchyRole": "child-or-standalone" },
-    "decision": { "label": "type:decision", "executable": true, "hierarchyRole": "child-or-standalone" },
-    "skill-candidate": { "label": "type:skill-candidate", "executable": true, "hierarchyRole": "child-or-standalone" }
+    "feature": { "label": "type:feature", "executable": true, "issueShape": "standalone" },
+    "task": { "label": "type:task", "executable": true, "issueShape": "standalone" },
+    "bug": { "label": "type:bug", "executable": true, "issueShape": "standalone" },
+    "chore": { "label": "type:chore", "executable": true, "issueShape": "standalone" },
+    "campaign": { "label": "type:campaign", "executable": true, "issueShape": "standalone" },
+    "decision": { "label": "type:decision", "executable": true, "issueShape": "standalone" },
+    "skill-candidate": { "label": "type:skill-candidate", "executable": true, "issueShape": "standalone" }
   },
   "states": [
     { "name": "state:todo", "order": 0, "terminal": false },
@@ -173,7 +165,6 @@
     { "name": "priority:p3", "rank": 3, "meaning": "Low priority" }
   ],
   "labels": [
-    { "name": "type:initiative", "color": "5319E7", "description": "Parent-only initiative; never an executable work item" },
     { "name": "type:feature", "color": "1D76DB", "description": "Executable product or platform feature" },
     { "name": "type:task", "color": "0E8A16", "description": "Executable bounded implementation task" },
     { "name": "type:bug", "color": "D73A4A", "description": "Reproducible defect or regression" },
@@ -192,9 +183,7 @@
     { "name": "priority:p1", "color": "D93F0B", "description": "High priority" },
     { "name": "priority:p2", "color": "FBCA04", "description": "Normal priority" },
     { "name": "priority:p3", "color": "C5DEF5", "description": "Low priority" },
-    { "name": "work:parent", "color": "5319E7", "description": "Initiative parent; may have direct work items only" },
-    { "name": "work:child", "color": "006B75", "description": "Direct work item of one central initiative" },
-    { "name": "work:standalone", "color": "1B7C83", "description": "Executable work item with no aggregate initiative" },
+    { "name": "work:standalone", "color": "1B7C83", "description": "Standalone Issue; internal steps use a Markdown task checklist" },
     { "name": "work:final", "color": "0E8A16", "description": "PR is the final completing change and may close its central work item" },
     { "name": "scope:org", "color": "1F6FEB", "description": "Company-wide work (visible ID prefix ORG)" },
     { "name": "scope:arz", "color": "0052CC", "description": "Arzov project work (visible ID prefix ARZ)" },

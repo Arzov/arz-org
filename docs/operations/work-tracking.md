@@ -5,8 +5,9 @@ The complete request-to-closure contract is the canonical [work-management refer
 ## Intended Model
 
 - All new operational work uses Issues in `Arzov/arz-org` as the canonical record. This repository is the sole naming exception and owns company/ORG governance despite its `arz-` prefix; it never means `Scope=ARZ`.
-- An initiative is an optional aggregate parent with one level of direct work items. Work items may instead be standalone and never have children.
-- Each Issue owns its body, lifecycle state, assignment and ownership, hierarchy, dependencies, acceptance criteria, approvals, blockers, and evidence. Specs preserve decisions without duplicating execution state.
+- Every Issue is standalone. Parent/child relationships, sub-Issues, nested Issues, and initiative hierarchy are forbidden.
+- Multiple steps or deliverables for one outcome stay as a Markdown task checklist inside that Issue. Distinct outcomes use separate standalone Issues and dependency links only.
+- Each Issue owns its body, lifecycle state, assignment and ownership, dependencies, acceptance criteria, approvals, blockers, and evidence. Specs preserve decisions without duplicating execution state.
 - Every Issue has one registered scope: `ORG` for company-wide work, `ARZ` for the ordinary Arzov project, or `STG` for Streeling. Department options remain `ORG`, `TCH`, and `GRW`; `Scope=ORG` and `Department=ORG` are separate dimensions distinguished by field/context.
 - Visible IDs are uppercase scope code plus central number (`ORG-17`, `ARZ-31`, `STG-142`); branch tokens use lowercase (`org-17`, `arz-31`, `stg-142`). Agents never invent the number, and company work never defaults to ARZ.
 - The common labels are `state:todo`, `state:ready`, `state:in-progress`, `state:blocked`, `state:review`, `state:done`, and `state:cancelled`. Todo means captured with planning incomplete; Ready means the planning gate passed. Done and cancelled are terminal; labels do not automatically close or reopen Issues.
@@ -29,11 +30,11 @@ The Project is only a planning/portfolio index. Do not duplicate Issue bodies, a
 
 ## Taxonomy and Forms
 
-Simple forms cover optional initiatives and department-agnostic work items. Issues carry exactly one `type:*`, `state:*`, `scope:*`, hierarchy (`work:parent|child|standalone`), and priority label; `work:final` belongs only on the completing PR. Priority defaults to proposed `P2`; Target Date is optional unless work is time-bound.
+One simple form covers department-agnostic standalone Issues. Issues carry exactly one `type:*`, `state:*`, `scope:*`, `work:standalone`, and priority label; `work:final` belongs only on the completing PR. Priority defaults to proposed `P2`; Target Date is optional unless work is time-bound.
 
 `.github/issue-taxonomy.json` is the source of truth for label tuples. Any authorized agent may create them via `gh`; GitHub is the permission authority and conflicting tuples are surfaced rather than silently overwritten.
 
-Forms collect simple-English goal, requirements, `Done when`, scope, plan, owner, dependencies, evidence, artifact decision, priority, optional Target Date, and human gates. Leader envelopes own technical paths, commands, and frozen contracts.
+The form collects simple-English goal, requirements, `Done when`, scope, plan, owner, dependencies, an internal work checklist when needed, evidence, artifact decision, priority, optional Target Date, and human gates. Leader envelopes own technical paths, commands, and frozen contracts.
 
 ## Planning and Terminal Gates
 

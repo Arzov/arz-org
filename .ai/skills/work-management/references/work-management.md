@@ -16,9 +16,9 @@ Arzov uses two flows for every department: Planning and Implementation. Central 
 |---|---|
 | Operational work | One central Issue in `Arzov/arz-org`; English, concise, observable |
 | Project index | Add every Issue to `Arzov Work`; Issue wins every conflict |
-| Standalone work | Allowed when no aggregate initiative outcome exists |
-| Initiative | Optional parent for a real aggregate outcome; direct work items only |
-| Work item | Executable; standalone or direct child; never has children |
+| Issue model | Every Issue is standalone; parent, child, sub-Issue, and initiative hierarchy are forbidden |
+| Internal decomposition | Keep multiple steps or deliverables for one outcome as a Markdown task checklist in that Issue |
+| Separate outcomes | Create separate standalone Issues and express ordering through dependencies, never hierarchy |
 | Spec/artifact/PR/test | Supporting contract or evidence; never a second lifecycle record |
 
 ## I. Planning
@@ -45,6 +45,7 @@ Arzov uses two flows for every department: Planning and Implementation. Central 
 | Identity | `ORG`, `ARZ`, or `STG` scope · `ORG`, `TCH`, or `GRW` department |
 | Acceptance | Observable `Done when` criteria |
 | Dependencies | IDs and evidence, or `none` |
+| Work checklist | Required when the outcome contains multiple steps or deliverables; kept inside the Issue |
 | Delivery | Main approach · deliverables · repository artifact or `no branch` |
 | Evidence | Criterion → required technical or non-technical proof |
 | Human gates | Planning · review · closure · exact external actions when applicable |
@@ -81,6 +82,10 @@ Not included:
 - Dependencies or blockers:
 - Repository artifact: <path, or no branch>
 
+# Work checklist
+
+- [ ] Step or deliverable one
+
 # Ownership
 
 - Accountable agent: CEO (`org-ceo`)
@@ -96,12 +101,13 @@ Not included:
 
 # Links
 
-- Initiative: <Issue link, or none>
 - Specification or artifact: <link, or none>
 ```
 
 - Issue title = concise outcome, no ID/type/scope/department prefix.
 - Visible ID = `{SCOPE_CODE}-{GitHub issue number}` after creation.
+- Every new Issue uses `work:standalone`. Never create or recommend parent/child links or GitHub sub-Issues.
+- Use the work checklist for several steps within one outcome. Create another standalone Issue only for a distinct outcome; link dependencies without creating hierarchy.
 - Issues and operational comments use simple English.
 
 ## II. Implementation

@@ -31,8 +31,8 @@ Arzov has one accountable agent, `org-ceo`, and one optional non-delegating suba
 ## Durable Work
 
 - All future operational Issues live in `Arzov/arz-org` and remain canonical. Exactly one private organization Project, `Arzov Work`, may index only those Issues through exactly one table view named `Portfolio`; the visible columns are exactly Title, Assignees, Status, Scope, Department, Priority, and Target Date, and Scope options are exactly ORG, ARZ, and STG.
-- An initiative is an optional aggregate parent with direct work items only; work items may be standalone. Exactly one `work:final` PR may close code work.
-- Issues own bodies, lifecycle, ownership, hierarchy, dependencies, acceptance, approvals, blockers, and evidence. The Project must not duplicate those records, and conflicts resolve to the Issue.
+- Every Issue is standalone; parent/child relationships, sub-Issues, and initiative hierarchy are forbidden. Multiple steps or deliverables for one outcome stay as a checklist inside that Issue; distinct outcomes use separate standalone Issues linked only by dependencies. Exactly one `work:final` PR may close code work.
+- Issues own bodies, lifecycle, ownership, dependencies, acceptance, approvals, blockers, and evidence. The Project must not duplicate those records, and conflicts resolve to the Issue.
 - The Project has one optional DATE `Target Date` for intended acceptance verification/Issue closure. When set or changed, it is human-approved and recorded; it never changes state automatically.
 - Done/cancelled, closure, cancellation, and reopen remain exact human gates. Routine Growth planning defaults to one central Issue artifact, table, or attachment with no branch. Durable artifacts use one versioned Markdown or CSV file in an approved project repository, with a branch only when that file changes. Neither path independently authorizes publication, spend, outreach, or scaling.
 - Every task follows Planning → Implementation. Its Issue is the minimum Specification-Driven Delivery record; complex/durable work uses one `spec.md` with Intent, Delivery Plan, Evidence, and Work Packages under the applicable `.ai/specs/` root. Legacy separate `plan.md`/`tasks.md` records remain historical contracts.
@@ -70,7 +70,7 @@ Arzov has one accountable agent, `org-ceo`, and one optional non-delegating suba
 - [Arzov way of working](docs/operations/way-of-working.md) — operator request-to-closure flow, planning checklist, human gates, and code/Growth examples.
 - [Canonical work management](.ai/skills/work-management/references/work-management.md) — complete planning, lifecycle, Target Date, evidence, branch, closure, cancellation, and reopen contract.
 - [GitHub CLI operations](docs/operations/github-cli.md) — dependency, authority model, and common operations.
-- [Central work tracking](.ai/skills/core/references/work-tracking.md) — taxonomy, hierarchy, ownership, and PR linkage.
+- [Central work tracking](.ai/skills/core/references/work-tracking.md) — flat Issue taxonomy, ownership, dependencies, and PR linkage.
 - [`Arzov Work` Project setup](docs/operations/github-project-preview.md) — target configuration and GitHub UI setup for the portfolio Project.
 - [GitFlow control plane](.ai/skills/technology/references/gitflow-guide.md) — canonical branch/operator runbook and policy.
 - [Hexagonal architecture](.ai/skills/technology/references/hexagon-architecture.md) — Technology code structure.

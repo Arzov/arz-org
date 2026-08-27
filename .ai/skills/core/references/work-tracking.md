@@ -4,7 +4,7 @@ This reference defines central Issue identity, taxonomy, and portfolio-index met
 
 ## System of Record
 
-- All new operational work is tracked in `Arzov/arz-org` Issues. Those Issues are canonical and own the body, lifecycle state, assignment and ownership, hierarchy, dependencies, acceptance criteria, approvals, blockers, and evidence.
+- All new operational work is tracked in standalone `Arzov/arz-org` Issues. Those Issues are canonical and own the body, lifecycle state, assignment and ownership, dependencies, acceptance criteria, approvals, blockers, and evidence.
 - `Arzov/arz-org` is the sole repository-naming exception: it is company/ORG governance despite its `arz-` prefix and never means `Scope=ARZ`. Artifact content belongs in Issue bodies, comments, or attachments, or in approved versioned project repositories. Specs preserve approved decisions; commits, PRs, tests, ADRs, and project folders remain supporting durable memory.
 - Every central operational Issue must be indexed in exactly one private organization Project, approved only as a non-canonical portfolio index. Create the canonical Issue first, then add it to the Project; indexing is mandatory but never changes lifecycle:
   - Owner: `Arzov`.
@@ -16,10 +16,11 @@ This reference defines central Issue identity, taxonomy, and portfolio-index met
   - Optional temporary use: operators may group or filter by `Scope` or `Department`, or filter with `assignee:@me`, then reset or discard the change without creating another saved view. Former extra saved-view proposals are superseded and are not active requirements.
 - The Project never replaces the central Issue system. Do not copy Issue bodies, acceptance criteria, or lifecycle history into Project fields. If Project metadata conflicts with an Issue, the Issue wins and the index must be reconciled to it.
 
-## Hierarchy and Identity
+## Flat Issue Model and Identity
 
-- An initiative is an optional parent for a real aggregate outcome and may have one level of direct executable work-item Issues.
-- A work item is standalone when no aggregate initiative exists, or belongs directly to one initiative. Work items cannot have children; initiatives cannot be nested.
+- Every new Issue is standalone. Parent Issues, child Issues, sub-Issues, nested Issues, and initiative hierarchy are forbidden.
+- When one outcome contains multiple steps or deliverables, keep them as a Markdown task checklist inside that Issue.
+- Create separate standalone Issues only for distinct outcomes. Record ordering or blocking as dependencies, never as hierarchy.
 - Every Issue has exactly one registered scope: company `ORG`, ordinary Arzov `ARZ`, or ordinary Streeling `STG`.
 - Central Issue titles are concise, human-readable descriptions of the intended outcome. They MUST NOT be prefixed with `[SCOPE][DEPARTMENT]` (for example, `[STG][TCH]`) or otherwise duplicate Scope or Department merely for classification; classification remains in the canonical `scope:*` label and the Project `Scope` and `Department` fields.
 - Visible work ID: uppercase `{SCOPE_CODE}-{central-issue-number}`, for example `ORG-42` or `STG-142`. It is derived from canonical Scope plus the GitHub-assigned Issue number and is not a title prefix.
@@ -30,19 +31,19 @@ This reference defines central Issue identity, taxonomy, and portfolio-index met
 
 Future external Issue/PR metadata uses these mutually consistent groups:
 
-- **Type:** `type:initiative`, `type:feature`, `type:task`, `type:bug`, `type:chore`, `type:campaign`, `type:decision`, `type:skill-candidate`.
-- **Hierarchy:** `work:parent`, `work:child`, or `work:standalone` on Issues; `work:final` only on the one completing PR.
+- **Type:** `type:feature`, `type:task`, `type:bug`, `type:chore`, `type:campaign`, `type:decision`, `type:skill-candidate`.
+- **Issue shape:** `work:standalone` on every new Issue; `work:final` only on the one completing PR.
 - **State:** `state:todo`, `state:ready`, `state:in-progress`, `state:review`, `state:blocked`, `state:done`, `state:cancelled`.
 - **Scope:** one registered `scope:org`, `scope:arz`, or `scope:stg` label.
 - **Priority:** exactly one `priority:*` label (`P0`–`P3`); default proposed `P2` when no stronger signal exists. Target Date is proposed only for time-bound work and is human-approved when set or changed.
 
-Every Issue has exactly one type, one state, one scope, one hierarchy, and one priority label. Priority defaults to proposed `P2` when no stronger signal exists; `Target Date` is optional unless work is time-bound. `state:todo` means captured work whose planning gate is incomplete; `state:ready` means that gate has passed. A blocked item records its blocker and replaces its active state with `state:blocked` until the owner deliberately resumes it. `state:done` means closed as completed; `state:cancelled` means closed as not planned with a recorded rationale. Open Issues use non-terminal states only. Project `Status` uses the corresponding display values but never replaces the Issue state.
+Every Issue has exactly one type, one state, one scope, the `work:standalone` label, and one priority label. Priority defaults to proposed `P2` when no stronger signal exists; `Target Date` is optional unless work is time-bound. `state:todo` means captured work whose planning gate is incomplete; `state:ready` means that gate has passed. A blocked item records its blocker and replaces its active state with `state:blocked` until the owner deliberately resumes it. `state:done` means closed as completed; `state:cancelled` means closed as not planned with a recorded rationale. Open Issues use non-terminal states only. Project `Status` uses the corresponding display values but never replaces the Issue state.
 
 `.github/issue-taxonomy.json` is the source of truth for label names, colors, and descriptions (including `work:final`). Any authorized agent may create labels via `gh`; exact tuples are no-ops and conflicting tuples are surfaced rather than silently overwritten. GitHub is the permission authority. Local policy does not prove external state; confirm it with a read-only receipt.
 
 ## Intended Issue Forms
 
-Forms collect simple-English planning inputs: goal, requirements, `Done when`, scope, owner, dependencies, artifact/branch decision, evidence, human gates, optional initiative/spec links, priority, and optional Target Date. Technical paths, commands, and frozen contracts belong in leader-owned envelopes, not requester-facing forms.
+The single work form collects simple-English planning inputs: goal, requirements, `Done when`, scope, owner, dependencies, an internal work checklist when needed, artifact/branch decision, evidence, human gates, optional spec links, priority, and optional Target Date. Technical paths, commands, and frozen contracts belong in leader-owned envelopes, not requester-facing forms.
 
 Local Issue Forms define intended intake; confirm deployed GitHub state with a read-only receipt. Any authorized agent may maintain forms or GitHub state inside its envelope.
 
@@ -59,7 +60,7 @@ Canonical owner: `.ai/skills/technology/references/gitflow-guide.md`.
 
 ## Mutation Boundary
 
-- Issue creation, comments, labels, forms, milestones, hierarchy links, assignments, state changes, close/reopen, Project creation/configuration/items, Target Date updates, branches, commits, pushes, PRs, and PR labels are mutations.
+- Issue creation, comments, labels, forms, milestones, dependency links, assignments, state changes, close/reopen, Project creation/configuration/items, Target Date updates, branches, commits, pushes, PRs, and PR labels are mutations.
 - The CEO or a bounded worker may execute Git/GitHub mutations when the approved envelope states the exact operation and the runtime/provider permits it. The CEO retains fan-in; every mutation receives a read-only receipt.
 - Irreversible, credential-exposing, ambiguous, or wide-blast operations require warning and exact confirmation. Completed-code closure authorizes its corresponding dependency-ordered merge sequence; cancellation authorizes only its enumerated dispositions.
 

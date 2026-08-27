@@ -100,10 +100,11 @@ Operational work is tracked as Issues in `Arzov/arz-org` — the sole naming exc
 | `type:*` | Exactly one |
 | `state:*` | Exactly one |
 | `scope:org\|arz\|stg` | Exactly one |
-| `work:parent\|child\|standalone` | Exactly one |
+| `work:standalone` | Required |
 | `priority:p0\|p1\|p2\|p3` | Exactly one |
 
 - Priority defaults to proposed `P2` when no stronger signal exists. Target Date is optional unless work is time-bound and is human-approved when set/changed.
+- Every new Issue is standalone. Never create or recommend parent/child relationships or GitHub sub-Issues; use a Markdown task checklist inside one Issue for multiple steps or deliverables.
 - Follow the lifecycle in `.ai/skills/work-management/references/work-management.md`.
 - For every new central operational Issue, create the canonical Issue first and then add that Issue to the sole private `Arzov Work` Project.
 - Project indexing is required but remains non-canonical and never changes lifecycle.
@@ -115,7 +116,7 @@ Operational work is tracked as Issues in `Arzov/arz-org` — the sole naming exc
 Common shapes:
 
 ```sh
-gh issue create --repo Arzov/arz-org --title <title> --body-file <path> --label <type> --label <state> --label <scope> --label <hierarchy> --label <priority>
+gh issue create --repo Arzov/arz-org --title <title> --body-file <path> --label <type> --label <state> --label <scope> --label work:standalone --label <priority>
 gh project item-add <project-number> --owner Arzov --url <issue-url>   # mandatory for every new central Issue — do not skip this step
 gh issue comment '<n>' --repo Arzov/arz-org --body-file <path>
 gh issue edit '<n>' --repo Arzov/arz-org --remove-label 'state:<old>' --add-label 'state:<new>'
