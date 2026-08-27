@@ -15,5 +15,5 @@ Adjacent owners (authoritative for their own concerns):
 - Central identity, taxonomy, portfolio fields: `.ai/skills/core/references/work-tracking.md`
 - Delegation envelopes: `.ai/skills/core/references/delegation-contract.md`
 - Feature artifacts: `.ai/skills/sdd/SKILL.md`
-- Branches and PRs: `.ai/skills/tch-cto-playbook/references/gitflow-guide.md`
-- Executable quality evidence: `.ai/skills/tch-quality/SKILL.md`
+- Branches and PRs: `.ai/skills/technology/references/gitflow-guide.md`
+- Executable quality evidence: `.ai/skills/engineering-quality/SKILL.md`

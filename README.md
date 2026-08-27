@@ -4,7 +4,7 @@ Arzov's workspace coordinates company strategy, Technology execution, and Growth
 
 ## Runtime
 
-Root [`opencode.json`](opencode.json) is the reproducible runtime entrypoint. It selects `org-ceo`, permits two delegation levels, disables session sharing, and protects credentials, signing material, release artifacts, `.git`, and the credentials repository. No ordinary project or project-skill path is privileged by company identity. The published schema requires an OpenCode release that supports `subagent_depth`; use OpenCode 1.18.3 or newer.
+Root [`opencode.json`](opencode.json) is the reproducible runtime entrypoint. It selects `org-ceo`, permits one non-nesting worker level, disables session sharing, and protects credentials, signing material, release artifacts, `.git`, and the credentials repository. No ordinary project or project-skill path is privileged by company identity. The published schema requires an OpenCode release that supports `subagent_depth`; use OpenCode 1.18.3 or newer.
 
 Quit and restart OpenCode and Claude after changing runtime, agent, or skill files; configuration is loaded at startup.
 
@@ -13,30 +13,20 @@ Quit and restart OpenCode and Claude after changing runtime, agent, or skill fil
 - OpenCode 1.18.3 or newer.
 - GitHub CLI (`gh`) 2.x for authorized repository, central-Issue, and Project operations. Any agent may operate inside its approved envelope; GitHub is the permission authority. Never request or print a token.
 
-GitHub mutations are not implied by installation or authentication. Any agent may execute exact operations authorized by the approved plan/envelope, following `github-operations`; the accountable leader owns fan-in and receipts.
+GitHub mutations are not implied by installation or authentication. The CEO or a bounded worker may execute exact operations authorized by the approved plan/envelope, following `github-operations`; the CEO owns fan-in and receipts.
 
 For GitHub, `gh` authenticates as the current user and GitHub enforces actual permissions. Clear bounded operations covered by an approved decision proceed without per-command confirmation and receive read-only receipts. Irreversible, credential-exposing, ambiguous, or wide-blast actions require warning and exact confirmation. See the [GitHub CLI notes](docs/operations/github-cli.md).
 
 ### Runtime Git/GitHub boundary
 
 - Permissions are declarative only — no guard code, hooks, or custom scripts. Normal operations are allowed; destructive, Python, and sensitive operations use runtime `ask`.
-- Roles define accountability, not exclusive tools. OpenCode and Claude agents may use Bash, Git/GitHub, validation, and external tools inside approved envelopes.
+- The CEO owns accountability; the CEO and bounded workers may use Bash, Git/GitHub, validation, and external tools inside approved envelopes.
 - Agents run applicable Technology tests/builds/compiles by default unless the user says to skip them. Evidence names actual executor and output.
-- The canonical description, including residual limits, is [`docs/AGENTS.md` → *Runtime enforcement*](docs/AGENTS.md#runtime-enforcement).
+- The canonical description, including residual provider limits, is [`docs/AGENTS.md`](docs/AGENTS.md).
 
-## Initial Agent Graph
+## Agent Graph
 
-There are exactly three leaders:
-
-| Leader | Department | Ownership | Direct report |
-|---|---|---|---|
-| `org-ceo` | Organization | Strategy, approved specs, cross-department fan-in | `tch-cto`, `grw-cgo` |
-| `tch-cto` | Technology | Architecture, engineering plans/tasks, technical fan-in | `tch-developer` |
-| `grw-cgo` | Growth | Audiences, channels, experiments, metrics, Growth fan-in | `grw-social-acquisition` |
-
-The two specialists are non-delegating leaves. They may use runtime-exposed tools only for exact actions in their envelopes; leaders retain fan-in.
-
-Leaders use dependency graphs, dispatch independent ready nodes concurrently, and provide complete work-package envelopes. See [`docs/AGENTS.md`](docs/AGENTS.md).
+Arzov has one accountable agent, `org-ceo`, and one optional non-delegating subagent definition, `org-worker`. The CEO owns Organization, Technology, and Growth decisions and may invoke multiple path-disjoint worker packages concurrently. See [`docs/AGENTS.md`](docs/AGENTS.md).
 
 ## Durable Work
 
@@ -69,7 +59,7 @@ Leaders use dependency graphs, dispatch independent ready nodes concurrently, an
 - Temporary prefixes: `feat`, `fix`, `chore`, `rel`, `hfx`, `backport`.
 - Environments: exactly LOC, DEV, and PRD. LOC is exclusively local execution and is never provisioned, deployed, or managed by CI/infrastructure. CI/infrastructure manages only DEV and PRD: development prereleases → DEV; release candidates and final releases → PRD.
 - Validation: `V0`/`V1` are static; `V2` is targeted README command output; `V3` is full README test/build/lint/coverage output. Evidence may be agent-, human-, or CI-executed.
-- Executable changes use CTO-authored tests before production implementation, mocked external boundaries, default agent execution of applicable tests/builds/compiles, and no dead code. Clean ≥95% configured coverage metrics require fresh agent/human/CI evidence.
+- Executable changes use CEO-authored tests before production implementation, mocked external boundaries, default agent execution of applicable tests/builds/compiles, and no dead code. Clean ≥95% configured coverage metrics require fresh agent/human/CI evidence.
 - Purely declarative Terraform/HCL, YAML/JSON manifests, declarative SQL, policy, and configuration receive no separate executable tests; Arzov uses applicable static/schema/lint/render/format/validate/dry-run/plan/provider evidence. Embedded imperative code remains test-first.
 - Code, comments, runtime configuration, and engineering evidence are English-only.
 
@@ -82,6 +72,6 @@ Leaders use dependency graphs, dispatch independent ready nodes concurrently, an
 - [GitHub CLI operations](docs/operations/github-cli.md) — dependency, authority model, and common operations.
 - [Central work tracking](.ai/skills/core/references/work-tracking.md) — taxonomy, hierarchy, ownership, and PR linkage.
 - [`Arzov Work` Project setup](docs/operations/github-project-preview.md) — target configuration and GitHub UI setup for the portfolio Project.
-- [GitFlow control plane](.ai/skills/tch-cto-playbook/references/gitflow-guide.md) — canonical branch/operator runbook and policy.
-- [Hexagonal architecture](.ai/skills/tch-cto-playbook/references/hexagon-architecture.md) — Technology code structure.
+- [GitFlow control plane](.ai/skills/technology/references/gitflow-guide.md) — canonical branch/operator runbook and policy.
+- [Hexagonal architecture](.ai/skills/technology/references/hexagon-architecture.md) — Technology code structure.
 - [Legacy configuration removal](docs/operations/legacy-config-removal.md) — evidence, impact, and rollback.

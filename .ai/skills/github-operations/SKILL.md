@@ -11,7 +11,7 @@ description: "Conventions for GitHub CLI work on Arzov repositories, Issues, lab
 | `gh pr merge --admin` authorization | What authorizes it, what it may do, what it may never do, denial handling |
 | GitHub-side procedures | Labels, central Issues, repositories, organization defaults, rulesets, the `Arzov Work` Project |
 
-- The complete Git-side route, preflight, PR, merge, and cleanup procedure is canonical in `.ai/skills/tch-cto-playbook/references/gitflow-guide.md`.
+- The complete Git-side route, preflight, PR, merge, and cleanup procedure is canonical in `.ai/skills/technology/references/gitflow-guide.md`.
 - The lifecycle, planning gate, and human terminal gates are canonical in `.ai/skills/work-management/references/work-management.md`.
 - Format contract (conciseness): `.ai/skills/core/references/writing-style.md` — not restated here.
 
@@ -63,7 +63,7 @@ description: "Conventions for GitHub CLI work on Arzov repositories, Issues, lab
 
 ## GitFlow Operations
 
-Branch grammar, bases/targets, idempotent work start, draft PRs, `work:final`, reconciliation, merge order, cancellation, and cleanup are canonical only in `.ai/skills/tch-cto-playbook/references/gitflow-guide.md`.
+Branch grammar, bases/targets, idempotent work start, draft PRs, `work:final`, reconciliation, merge order, cancellation, and cleanup are canonical only in `.ai/skills/technology/references/gitflow-guide.md`.
 
 GitHub-specific additions:
 

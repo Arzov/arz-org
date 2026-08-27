@@ -1,6 +1,6 @@
 ---
 name: project-context
-description: "Project-context bootstrap policy for any agent starting work inside a project. Triggers when work begins in a project directory (an ordinary project such as Streeling or Arzov, or the company workspace root): read that project's README for authoritative context before acting, and when required context is missing, route it so it is captured back into the README and never re-asked. Defines who reads, how a leaf reports missing context as a blocker instead of asking the user, and who is authorized to update the README."
+description: "Project-context bootstrap policy for any agent starting work inside a project. Read the applicable README before acting; the CEO asks for missing durable context and workers report blockers."
 ---
 # Project Context Bootstrap
 
@@ -26,24 +26,24 @@ description: "Project-context bootstrap policy for any agent starting work insid
 
 - No agent guesses and proceeds on an invented assumption.
 
-## Step 2 — Handle Missing Context by Role
+## Step 2 — Handle Missing Context
 
 | Role | Required response to missing context |
 |---|---|
-| Leader (`org-ceo`, `tch-cto`, `grw-cgo`) | Ask the human the specific unblocking question, capture the answer into the README, then continue or re-dispatch |
-| Leaf (`tch-developer`, `grw-social-acquisition`) | Stop and report the exact missing context to the owning leader as a blocker |
+| CEO (`org-ceo`) | Ask the human the specific unblocking question, capture the answer into the README, then continue or re-dispatch |
+| Worker (`org-worker`) | Stop and report the exact missing context to the CEO as a blocker |
 
-Leader obligations:
+CEO obligations:
 
 - Ask the human the specific question needed to unblock.
-- Capture the durable, factual part of the answer back into the applicable README, respecting that README's ownership and every normal mutation gate — directly, or by delegating it as a bounded documentation package to the leaf.
+- Capture the durable, factual part of the answer back into the applicable README, respecting that README's ownership and every normal mutation gate, directly or through a bounded worker package.
 - Continue or re-dispatch the work with the now-sufficient context.
 - Ownership of the two README kinds: an ordinary-project README is project-owned; the workspace root README is company governance; only an authorized agent updates a README, within that ownership and the normal mutation gates.
 
-Leaf restrictions:
+Worker restrictions:
 
-- A leaf never asks the human or edits outside allowed writes; Git/GitHub use requires exact field-10 authorization.
-- A leaf may edit a README only when that exact README path is in its allowed writes, and then only its content; the leader, not the leaf, asks the human and updates or delegates the update of the README.
+- A worker never asks the human or edits outside allowed writes; Git/GitHub use requires exact field-10 authorization.
+- A worker may edit a README only when that exact path is allowed; the CEO asks the human and owns the update and fan-in.
 
 ## Step 3 — Capture the Answer into the README
 

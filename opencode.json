@@ -1,7 +1,7 @@
 {
   "$schema": "https://opencode.ai/config.json",
   "default_agent": "org-ceo",
-  "subagent_depth": 2,
+  "subagent_depth": 1,
   "share": "disabled",
   "autoupdate": false,
   "instructions": [
@@ -13,6 +13,20 @@
     "paths": [
       "projects/streeling/.opencode/skills/stg-mongo-data-modeling"
     ]
+  },
+  "agent": {
+    "build": {
+      "disable": true
+    },
+    "plan": {
+      "disable": true
+    },
+    "general": {
+      "disable": true
+    },
+    "explore": {
+      "disable": true
+    }
   },
   "watcher": {
     "ignore": [
@@ -117,7 +131,10 @@
       "gh repo rename*": "ask",
       "gh repo archive*": "ask"
     },
-    "task": "allow",
+    "task": {
+      "*": "deny",
+      "org-worker": "allow"
+    },
     "external_directory": {
       "*": "allow",
       "~/.ssh/**": "ask",

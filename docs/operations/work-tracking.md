@@ -50,4 +50,4 @@ Every intermediate PR uses the exact non-closing work-item reference. Exactly on
 
 ## Authorization Boundary
 
-Any agent may execute exact Git/GitHub mutations authorized by its envelope; runtime/GitHub permissions remain authoritative and the accountable leader owns receipts. Irreversible, credential-exposing, ambiguous, or wide-blast operations require warning and confirmation. Merged refs are cleaned only after terminal Issue/Project receipts; cancellation authorizes no merge and only recorded dispositions.
+The CEO or a bounded worker may execute exact Git/GitHub mutations authorized by its envelope; runtime/GitHub permissions remain authoritative and the CEO owns receipts. Irreversible, credential-exposing, ambiguous, or wide-blast operations require warning and confirmation. Merged refs are cleaned only after terminal Issue/Project receipts; cancellation authorizes no merge and only recorded dispositions.

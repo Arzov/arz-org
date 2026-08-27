@@ -21,7 +21,7 @@ Single global commit procedure. It drafts one atomic Conventional Commit, or cre
 
 Deterministic work-start exception, in full:
 
-- The accountable leader or delegated operator may create the kickoff, only when branch head would otherwise equal PR base.
+- The CEO or delegated operator may create the kickoff, only when branch head would otherwise equal PR base.
 - Its exact subject is `chore(gitflow): initialize <SCOPE-NUMBER> <route> coordination`.
 - It has the verified start SHA as sole parent, the same tree as that parent, and an empty body; it contains no product change.
 - Every other commit requires either explicit commit language or an implementation envelope that names commits.

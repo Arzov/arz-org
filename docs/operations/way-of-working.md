@@ -5,7 +5,7 @@ Canonical contract: [work management](../../.ai/skills/work-management/reference
 ## I. Planning
 
 1. **Request** — user asks the CEO for an outcome or change.
-2. **Investigation** — CEO reads current context and may consult the responsible leader.
+2. **Investigation** — CEO reads current context directly or delegates bounded read-only investigation.
 3. **Clarification** — if material information is missing, ask one grouped set of plain-English questions and state assumptions.
 4. **Draft** — CEO prepares a simple-English Issue with goal, requirements, `Done when`, scope, plan, owner, dependencies, evidence, priority, optional Target Date, and human gates.
 5. **Human decision** — approve, request changes, reject, or capture incomplete work.
@@ -24,10 +24,10 @@ Canonical contract: [work management](../../.ai/skills/work-management/reference
 ## II. Implementation
 
 1. **Request** — user asks to execute a `Ready` Issue; new/materially changed work returns to Planning.
-2. **Delegate** — CEO routes to the responsible leader; unsupported functions stay with the CEO or a named human.
-3. **Pre-execution** — leader verifies current state/dependencies/evidence; creates branches and immediate draft PRs only where versioned artifacts change.
-4. **Execute** — leader models a DAG and delegates independent ready packages concurrently.
-5. **Review** — leader performs fan-in and requests explicit human review.
+2. **Delegate** — CEO decides what to execute directly and what bounded nodes to send to `org-worker`.
+3. **Pre-execution** — CEO verifies current state/dependencies/evidence; creates branches and immediate draft PRs only where versioned artifacts change.
+4. **Execute** — CEO models a DAG and delegates independent path-disjoint ready packages concurrently.
+5. **Review** — CEO performs fan-in and requests explicit human review.
 6. **Revise** — changes return to execution; material contract changes return to Planning; blockers become `Blocked`.
 7. **Close** — after human acceptance, an authorized agent reconciles Issue/Project, completes approved merges, verifies receipts, and removes eligible temporary branches locally/remotely.
 
@@ -42,13 +42,13 @@ Canonical contract: [work management](../../.ai/skills/work-management/reference
 
 ## Technology TDD
 
-1. CTO maps acceptance to executable behavior tests.
-2. CTO writes tests before production code.
+1. CEO maps acceptance to executable behavior tests.
+2. CEO writes tests before production code.
    - Purely declarative Terraform/HCL, YAML/JSON manifests, declarative SQL, policy, and configuration are excluded from separate executable tests; use applicable static/schema/lint/render/format/validate/dry-run/plan/provider evidence. Embedded imperative code remains test-first.
 3. Tests mock/fake databases, networks, cloud APIs, payment gateways, devices, and external services.
-4. CTO/delegate runs Red when permitted.
-5. Developer receives frozen test paths and implements the smallest Green change.
-6. Developer/leader runs applicable tests/builds/compiles by default unless the user says not to.
+4. CEO or worker runs Red when permitted.
+5. CEO or worker implements the smallest Green change against frozen test paths.
+6. CEO or worker runs applicable tests/builds/compiles by default unless the user says not to.
 7. Refactor removes duplication, dead/superseded code, unused symbols/imports, and obsolete tests; rerun evidence.
 
 Mocked tests prove code behavior only; they never prove real provider, transaction, locking, index, TTL, driver, device, or network guarantees.

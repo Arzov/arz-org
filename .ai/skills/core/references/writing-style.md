@@ -9,7 +9,7 @@ Every user-facing agent reply is one short paragraph (≤2–3 lines) followed b
 | ID | Rule | Detail |
 |---|---|---|
 | D1 | Table beats bullets | ≥3 rules sharing a subject or trigger → table; fewer → bullets |
-| D2 | Telegraphic voice | `CTO · fan-in · verify paths`, never `The CTO must verify the exact paths during fan-in` |
+| D2 | Telegraphic voice | `CEO · fan-in · verify paths`, never `The CEO must verify the exact paths during fan-in` |
 | D3 | Header carries the subject | Rows never repeat the role; unrecoverable owner = invalid |
 | D4 | One row per trigger | Shared trigger → one row, actions split by `·`; unrelated triggers never share one |
 | D5 | Delete rationale and restating examples | Keep only a why that changes the decision, ≤3 lines |
@@ -47,7 +47,7 @@ Every user-facing agent reply is one short paragraph (≤2–3 lines) followed b
 ## Skill and Agent Instruction Style
 
 - `SKILL.md` and agent instruction bodies (prose after frontmatter in `.opencode/agents/**`, `.claude/agents/**`) follow the same density rules as normative files: bullets/tables default; prose the justified exception (D5: a why that changes a decision, ≤3 lines).
-- One core idea per bullet; keywords not sentences; telegraphic voice (D2): `CTO · fan-in · verify paths`, never `The CTO must verify the exact paths during fan-in`.
+- One core idea per bullet; keywords not sentences; telegraphic voice (D2): `CEO · fan-in · verify paths`, never `The CEO must verify the exact paths during fan-in`.
 - Lowercase `if` is the Arzov telegraphic marker — preserve it, do not "fix" to `If`.
 - No prose walls: >3 consecutive prose sentences is invalid; collapse to bullets.
 - Frozen content stays verbatim (D7): frontmatter `name`/`description`, OpenCode `permission` YAML, Claude `tools:` lines, fenced code/templates, identifiers, veracity strings.
@@ -58,7 +58,7 @@ Every user-facing agent reply is one short paragraph (≤2–3 lines) followed b
 
 | String — emit exactly, never paraphrase, soften, or omit | When |
 |---|---|
-| `Agent-executed commands: None` | Agent ran no command; under the approved build/compile/test exception the CTO names it |
+| `Agent-executed commands: None` | Agent ran no command; under the approved build/compile/test exception the CEO names it |
 | `V2 unverified` | `V2` without fresh required agent/human/CI output |
 | `V3 unverified` | `V3` without complete required agent/human/CI output |
 | `NOT PERFORMED` | Any publication, deployment, spend, or outreach not independently evidenced |

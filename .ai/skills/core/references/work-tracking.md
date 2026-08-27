@@ -23,7 +23,7 @@ This reference defines central Issue identity, taxonomy, and portfolio-index met
 - Every Issue has exactly one registered scope: company `ORG`, ordinary Arzov `ARZ`, or ordinary Streeling `STG`.
 - Central Issue titles are concise, human-readable descriptions of the intended outcome. They MUST NOT be prefixed with `[SCOPE][DEPARTMENT]` (for example, `[STG][TCH]`) or otherwise duplicate Scope or Department merely for classification; classification remains in the canonical `scope:*` label and the Project `Scope` and `Department` fields.
 - Visible work ID: uppercase `{SCOPE_CODE}-{central-issue-number}`, for example `ORG-42` or `STG-142`. It is derived from canonical Scope plus the GitHub-assigned Issue number and is not a title prefix.
-- Central branch token: lowercase `{scope-code}/{central-issue-number}-{shortname}`, for example `org/42-policy-docs` or `stg/142-team-invite`. A child/project branch uses the applicable GitFlow grammar derived from the same central Issue number; see `.ai/skills/tch-cto-playbook/references/gitflow-guide.md`.
+- Central branch token: lowercase `{scope-code}/{central-issue-number}-{shortname}`, for example `org/42-policy-docs` or `stg/142-team-invite`. A child/project branch uses the applicable GitFlow grammar derived from the same central Issue number; see `.ai/skills/technology/references/gitflow-guide.md`.
 - The central Issue number is assigned by GitHub and is never invented or renumbered by an agent.
 
 ## Intended Canonical Taxonomy
@@ -52,7 +52,7 @@ Follow `.ai/skills/work-management/references/work-management.md` for Planning, 
 
 ## Cross-Repository PR Linkage
 
-Canonical owner: `.ai/skills/tch-cto-playbook/references/gitflow-guide.md`.
+Canonical owner: `.ai/skills/technology/references/gitflow-guide.md`.
 
 - Every approved executable project task creates its central `{scope-code}/{issue}-{shortname}` route in `Arzov/arz-org`, including child-only changes. Create child/project routes only where their approved versioned artifacts change.
 - Intermediate PRs cite the non-closing central work item. For project work, the central PR always carries `work:final` and the approved closing reference; child/project PRs are non-closing. Issue-only work records `no branch`; submodule pointers change only when explicitly planned on the central route.
@@ -60,7 +60,7 @@ Canonical owner: `.ai/skills/tch-cto-playbook/references/gitflow-guide.md`.
 ## Mutation Boundary
 
 - Issue creation, comments, labels, forms, milestones, hierarchy links, assignments, state changes, close/reopen, Project creation/configuration/items, Target Date updates, branches, commits, pushes, PRs, and PR labels are mutations.
-- Any agent may execute Git/GitHub mutations when the approved envelope states the exact operation and the runtime/provider permits it. The accountable leader retains fan-in; every mutation receives a read-only receipt.
+- The CEO or a bounded worker may execute Git/GitHub mutations when the approved envelope states the exact operation and the runtime/provider permits it. The CEO retains fan-in; every mutation receives a read-only receipt.
 - Irreversible, credential-exposing, ambiguous, or wide-blast operations require warning and exact confirmation. Completed-code closure authorizes its corresponding dependency-ordered merge sequence; cancellation authorizes only its enumerated dispositions.
 
 Canonical owner for all `gh` mutation authority: `.ai/skills/github-operations/SKILL.md`.

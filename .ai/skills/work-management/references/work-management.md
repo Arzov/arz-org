@@ -7,7 +7,7 @@ Arzov uses two flows for every department: Planning and Implementation. Central 
 | Identity, labels, fields | `.ai/skills/core/references/work-tracking.md` |
 | Delegation envelopes | `.ai/skills/core/references/delegation-contract.md` |
 | Specification-Driven Delivery | `.ai/skills/sdd/SKILL.md` |
-| GitFlow | `.ai/skills/tch-cto-playbook/references/gitflow-guide.md` |
+| GitFlow | `.ai/skills/technology/references/gitflow-guide.md` |
 | GitHub operations | `.ai/skills/github-operations/SKILL.md` |
 
 ## Records
@@ -24,7 +24,7 @@ Arzov uses two flows for every department: Planning and Implementation. Central 
 ## I. Planning
 
 1. **Request** — the user asks the CEO for an outcome, change, decision, campaign, fix, chore, or other work.
-2. **Investigation** — the CEO reads current context and may consult the accountable leader. Consultation creates no implementation.
+2. **Investigation** — the CEO reads current context directly or delegates bounded read-only investigation. Investigation creates no implementation.
 3. **Clarification** — if scope, outcome, constraints, owner, or acceptance is unclear → ask one grouped set of plain-English questions; label unresolved assumptions.
 4. **Draft** — the CEO prepares a simple-English Issue plan and applies the decision filter. No branch or implementation starts.
 5. **Human decision** — approve, request changes, reject, or capture incomplete work.
@@ -41,7 +41,7 @@ Arzov uses two flows for every department: Planning and Implementation. Central 
 | Field | Requirement |
 |---|---|
 | Goal and scope | Bounded outcome · inclusions · exclusions |
-| Ownership | Responsible leader · accountable human approver |
+| Ownership | Accountable CEO · human approver |
 | Identity | `ORG`, `ARZ`, or `STG` scope · `ORG`, `TCH`, or `GRW` department |
 | Acceptance | Observable `Done when` criteria |
 | Dependencies | IDs and evidence, or `none` |
@@ -83,7 +83,7 @@ Not included:
 
 # Ownership
 
-- Responsible leader: <CEO | CTO | CGO>
+- Accountable agent: CEO (`org-ceo`)
 - Human approver: <name>
 - Scope: <ORG | ARZ | STG>
 - Department: <ORG | TCH | GRW>
@@ -107,10 +107,10 @@ Not included:
 ## II. Implementation
 
 1. **Request** — the user asks to execute a `Ready` Issue. New or materially changed work returns to Planning.
-2. **Delegate** — the CEO routes the Issue to the accountable leader; unsupported functions remain with the CEO or a named human.
-3. **Pre-execution** — the leader verifies current state, dependencies, branch decision, evidence contract, and envelopes. Versioned work materializes its GitFlow branch/draft PR before implementation.
-4. **Execute** — the leader models a DAG and dispatches independent ready packages concurrently. Any agent may use runtime-exposed tools inside its envelope.
-5. **Review** — the leader performs fan-in and requests explicit human review.
+2. **Delegate** — the CEO decides what to execute directly and what bounded nodes to send to `org-worker`; unsupported functions remain with the CEO or a named human.
+3. **Pre-execution** — the CEO verifies current state, dependencies, branch decision, evidence contract, and envelopes. Versioned work materializes its GitFlow branch/draft PR before implementation.
+4. **Execute** — the CEO models a DAG and dispatches independent path-disjoint ready packages concurrently. The CEO and workers use runtime-exposed tools inside approved boundaries.
+5. **Review** — the CEO performs fan-in and requests explicit human review.
 6. **Revise** — requested changes return to execution; a material scope/acceptance/dependency change returns to Planning; a blocker uses `state:blocked`.
 7. **Close** — after human acceptance, an authorized agent reconciles the Issue and Project, completes approved merges, verifies receipts, and removes eligible temporary branches locally/remotely.
 
@@ -127,13 +127,13 @@ Not included:
 
 ## Technology Pre-Execution and TDD
 
-1. CTO maps every executable acceptance criterion to a behavior test.
-2. CTO writes executable acceptance/regression/characterization tests before production implementation.
+1. CEO maps every executable acceptance criterion to a behavior test.
+2. CEO writes executable acceptance/regression/characterization tests before production implementation.
    - Purely declarative Terraform/HCL, YAML/JSON manifests, declarative SQL, policy, and configuration are excluded from separate executable-test authoring; use applicable static/schema/lint/render/format/validate/dry-run/plan/provider evidence. Embedded imperative code remains test-first.
 3. Tests replace databases, networks, cloud APIs, payment gateways, devices, and services with mocks or in-memory fakes.
-4. CTO or a delegated agent runs the focused Red command when the runtime permits it.
-5. Production packages freeze CTO-owned test paths; a test-contract defect returns to CTO replanning.
-6. Developer implements the smallest Green change, runs applicable tests/build/compile by default, and refactors only after Green evidence; if the user says not to run → report required evidence as missing.
+4. CEO or a delegated worker runs the focused Red command when the runtime permits it.
+5. Production packages freeze CEO-owned test paths; a test-contract defect returns to CEO replanning.
+6. CEO or worker implements the smallest Green change, runs applicable tests/build/compile by default, and refactors only after Green evidence; if the user says not to run, report required evidence as missing.
 7. Mocked evidence never claims the real integration guarantee it replaces.
 
 ## Lifecycle
@@ -151,7 +151,7 @@ todo -> ready -> in-progress -> review -> done
 | `state:ready` | Planning approved; dependencies permit start |
 | `state:in-progress` | Approved execution underway |
 | `state:blocked` | Named blocker, owner, impact, and resume condition recorded |
-| `state:review` | Evidence awaits leader/human review |
+| `state:review` | Evidence awaits CEO/human review |
 | `state:done` | Human-accepted completion; Issue closed as completed |
 | `state:cancelled` | Human-approved cancellation; Issue closed as not planned |
 
@@ -163,7 +163,7 @@ todo -> ready -> in-progress -> review -> done
 
 | Gate | Requirement |
 |---|---|
-| Fan-in | Leader maps every criterion to current evidence and reports gaps truthfully |
+| Fan-in | CEO maps every criterion to current evidence and reports gaps truthfully |
 | `V0`/`V1` | Static evidence |
 | `V2`/`V3` | Fresh agent-, human-, or CI-executed output for the reported code |
 | Missing evidence | Remains unverified; waiver records omitted checks and residual risk, never a pass |
@@ -174,7 +174,7 @@ todo -> ready -> in-progress -> review -> done
 
 ## Tool and Mutation Authority
 
-- Roles own decisions and fan-in; they do not create an internal tool allowlist.
+- The CEO owns decisions and fan-in; this does not create a second tool-permission system.
 - Any agent may execute file, shell, Git, GitHub, validation, infrastructure, publication, or service operations when its approved envelope states the exact mutation and the runtime/provider permits it.
 - Clear bounded operations covered by the approved decision proceed without per-command confirmation.
 - Irreversible, credential-exposing, ambiguous, or wide-blast operations require a warning and exact human confirmation.
@@ -185,7 +185,7 @@ todo -> ready -> in-progress -> review -> done
 
 ### Non-Code
 
-1. leader maps evidence to `Done when`;
+1. CEO maps evidence to `Done when`;
 2. human accepts or requests changes;
 3. authorized agent records acceptance, sets `state:done`, closes completed, syncs Project `Done`, and verifies.
 

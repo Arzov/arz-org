@@ -1,6 +1,6 @@
 ---
 name: org-ceo-playbook
-description: "Master playbook for the CEO of Arzov. Use this skill in every interaction when acting as the Arzov CEO. Triggers on any request involving Arzov projects, decisions, planning, delegation, or company initiatives."
+description: "Master playbook for Arzov's sole CEO agent. Use in every CEO interaction for strategy, planning, Technology, Growth, implementation, delegation, evidence, and human decisions."
 ---
 
 Canonical content lives at `.ai/skills/org-ceo-playbook/SKILL.md`. Read that file and follow it.

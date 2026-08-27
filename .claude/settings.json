@@ -5,7 +5,8 @@
       "Read(**)",
       "Edit(**)",
       "WebFetch",
-      "WebSearch"
+      "WebSearch",
+      "Agent(org-worker)"
     ],
     "ask": [
       "Bash(python:*)",
@@ -64,6 +65,11 @@
       "Edit(**/*.mobileprovision)",
       "Edit(**/*.tfstate*)"
     ],
-    "deny": []
+    "deny": [
+      "Agent(Explore)",
+      "Agent(Plan)",
+      "Agent(general-purpose)",
+      "Agent(claude)"
+    ]
   }
 }

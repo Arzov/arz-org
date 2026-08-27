@@ -23,27 +23,23 @@ An active entrypoint is named exactly `SKILL.md` and has valid YAML frontmatter 
 | `sdd` | Intent → Delivery Plan → Evidence → Work Packages for durable outcomes. |
 | `work-management` | Canonical request, planning, scheduling, review, closure, cancellation, and reopen workflow for code and non-code work. |
 | `knowledge-management` | Manual source-manifest ingest, concern-routed wiki query, and provenance/frontmatter/link/scope/sensitivity lint for derived knowledge roots. |
-| `org-ceo-playbook` | CEO strategy, central Issues, department routing, ready-node orchestration, fan-in. |
-| `tch-cto-playbook` | Architecture, investigation, GitFlow, engineering plans, adversarial review, Technology fan-out/fan-in. |
-| `tch-developer-playbook` | Technology leaf implementation for Ktor and KMP/Compose. |
-| `grw-cgo-playbook` | Growth strategy, audiences, channels, experiments, metrics, and approval gates. |
-| `grw-social-acquisition-playbook` | Social research, drafts, authorized publication/campaign/outreach execution, measurement, and evidence. |
-| `tch-quality` | CTO-authored tests first, mocked external boundaries, executable validation, coverage, duplication, dead code, truthful V2/V3 reporting. |
+| `org-ceo-playbook` | Sole-agent accountability, strategy, planning, worker orchestration, fan-in, and human routing. |
+| `technology` | Architecture, GitFlow, infrastructure, backend, frontend, data, implementation, and technical review. |
+| `engineering-quality` | CEO-authored tests first, mocked external boundaries, executable validation, coverage, duplication, dead code, and truthful V2/V3 reporting. |
+| `growth` | Audiences, positioning, channels, experiments, funnels, metrics, and approval gates. |
+| `social-acquisition` | Social research, drafts, authorized publication/campaign/outreach execution, measurement, and evidence. |
 | `commit` | Conventional Commit drafting and execution authorized by user request or implementation envelope. |
-| `github-operations` | GitHub CLI conventions for authorized agents; GitHub is the permission authority and leaders own receipts. |
-| `project-context` | Read a project's authoritative README before acting inside it; when required context is missing, a leaf reports it as a blocker while a leader asks the human and captures the answer back into the README. |
+| `github-operations` | GitHub CLI conventions for authorized agents; GitHub is the permission authority and the CEO owns receipts. |
+| `project-context` | Read a project's authoritative README before acting; the CEO asks for missing durable context and workers return blockers. |
 
 `work-management` triggers when a request plans, creates, schedules/retargets, reviews, blocks/resumes, closes, cancels, or reopens operational work. Its canonical reference is [`.ai/skills/work-management/references/work-management.md`](../.ai/skills/work-management/references/work-management.md); role and project skills link to it rather than copying the full workflow.
 
-The commit skill defines commit preflight. `github-operations` supplies GitHub CLI conventions: any agent may execute exact operations authorized by its envelope; GitHub enforces actual permissions and the accountable leader owns receipts.
+The commit skill defines commit preflight. `github-operations` supplies GitHub CLI conventions: the CEO or a bounded worker may execute exact authorized operations; GitHub enforces actual permissions and the CEO owns receipts.
 
 ## Agent Mapping
 
-- `org-ceo` loads `org-ceo-playbook` and applicable approved project skills.
-- `tch-cto` loads `tch-cto-playbook` and applicable approved project skills.
-- `tch-developer` loads `tch-developer-playbook`, `tch-quality` for executable work, and applicable project skills.
-- `grw-cgo` loads `grw-cgo-playbook` and applicable approved project skills.
-- `grw-social-acquisition` loads `grw-social-acquisition-playbook` and applicable approved project skills.
+- `org-ceo` loads `org-ceo-playbook` at startup and capability/project skills on their triggers.
+- `org-worker` loads only the skills required by its complete package envelope and never delegates.
 
 Agents load skills on demand; an agent prompt stays thin. `work-management` and `knowledge-management` load only on their triggers. Project skills specialize project context; tools remain governed by the approved envelope and runtime/provider. Agents execute applicable validation/run commands when required.
 

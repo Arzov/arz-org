@@ -62,10 +62,10 @@ body:
     validations:
       required: true
   - type: input
-    id: leader
+    id: accountable_agent
     attributes:
-      label: Responsible leader
-      placeholder: CEO, CTO, or CGO
+      label: Accountable agent
+      value: CEO (org-ceo)
     validations:
       required: true
   - type: input

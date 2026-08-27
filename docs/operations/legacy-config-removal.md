@@ -13,8 +13,8 @@ The active runtime is root `opencode.json`, runtime agent/skill stubs, and canon
 | Path | Action in this revision | Evidence | Rollback |
 |---|---|---|---|
 | Legacy/dead agent-layer config | None | No demonstrably unused agent-layer runtime file required deletion after scope review. | Not applicable. |
-| Retired local portfolio application | Delete the complete application tree. | The approved removal task owns complete-tree deletion; CTO fan-in must verify the directory is absent. | Do not restore piecemeal. A future replacement would require a new approved spec, security review, maintenance owner, and full validation. |
-| Dedicated workflow, contract-test, ignore, and runtime-watcher hooks | Remove only the proven application-specific entries. | The approved removal tasks identify each dedicated hook; CTO fan-in must verify unrelated operations jobs, tests, protections, and runtime behavior remain. | Restore only with the complete reviewed application; isolated hooks would be dead or misleading configuration. |
+| Retired local portfolio application | Delete the complete application tree. | The approved removal task owns complete-tree deletion; CEO fan-in must verify the directory is absent. | Do not restore piecemeal. A future replacement would require a new approved spec, security review, maintenance owner, and full validation. |
+| Dedicated workflow, contract-test, ignore, and runtime-watcher hooks | Remove only the proven application-specific entries. | The approved removal tasks identify each dedicated hook; CEO fan-in must verify unrelated operations jobs, tests, protections, and runtime behavior remain. | Restore only with the complete reviewed application; isolated hooks would be dead or misleading configuration. |
 
 ## Future Removal Rule
 

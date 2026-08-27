@@ -29,16 +29,16 @@ projects/{project}/.ai/specs/{scope-code}-{feature-slug}/spec.md
 | Section | Owner | Content |
 |---|---|---|
 | §1 Intent — WHAT/WHY | CEO | Problem · decision filter · requirements · acceptance · exclusions |
-| §2 Delivery Plan — HOW | Accountable leader | Approach · dependencies · risks · artifacts · branch/external-action decision |
-| §3 Evidence — PROOF | Accountable leader | Criterion-to-evidence map · technical tests or non-technical review |
-| §4 Work Packages — STEPS | Accountable leader | DAG nodes · exact deliverables/paths · executor · envelope link |
-| Fan-in | Accountable leader | Scope/evidence reconciliation · human recommendation |
+| §2 Delivery Plan — HOW | CEO | Approach · dependencies · risks · artifacts · branch/external-action decision |
+| §3 Evidence — PROOF | CEO | Criterion-to-evidence map · technical tests or non-technical review |
+| §4 Work Packages — STEPS | CEO | DAG nodes · exact deliverables/paths · executor · envelope link |
+| Fan-in | CEO | Scope/evidence reconciliation · human recommendation |
 | Closure | Declared human + authorized operator | Acceptance decision · lifecycle/GitHub receipts |
 
 ## Gates
 
 1. CEO approves §1 after clarification and decision-filter review.
-2. Accountable leader investigates current reality before §2.
+2. CEO investigates current reality before §2.
 3. §2 cannot be approved until §3 covers every acceptance criterion.
 4. §4 derives from approved §1–§3 and contains only executable packages.
 5. Implementation uses only approved package IDs and envelopes.
@@ -49,7 +49,7 @@ projects/{project}/.ai/specs/{scope-code}-{feature-slug}/spec.md
 
 | Work | §3 Evidence |
 |---|---|
-| Executable Technology behavior | CTO writes executable behavior tests before production implementation; external seams use mocks/fakes |
+| Executable Technology behavior | CEO writes executable behavior tests before production implementation; external seams use mocks/fakes |
 | Purely declarative Terraform/HCL, YAML/JSON manifests, declarative SQL, policy, configuration | No separate executable tests; static/schema/lint/render/format/validate/dry-run/plan review plus authorized provider evidence; embedded imperative code remains test-first |
 | Documentation/configuration | Static review plus applicable parser/runtime validation |
 | Growth research/draft | Sources · claim classification · artifact review · approval state |
@@ -57,7 +57,7 @@ projects/{project}/.ai/specs/{scope-code}-{feature-slug}/spec.md
 | Decision/operations | Decision record · stakeholder acceptance · resulting artifact or receipt |
 
 - Do not manufacture executable tests for Markdown, policy, campaigns, copy-only changes, or non-executable artifacts.
-- Technology production packages freeze CTO-owned test paths. A test-contract defect returns to CTO replanning.
+- Technology production packages freeze CEO-owned test paths. A test-contract defect returns to CEO replanning.
 - Any agent may run required commands when its envelope and runtime permit them. Reports name actual commands/results.
 
 ## Lightweight SDD
@@ -83,9 +83,9 @@ Central work: `{Arzov/arz-org#number}`
 | Section | Owner | Status |
 |---|---|---|
 | §1 Intent | CEO | draft |
-| §2 Delivery Plan | {leader} | draft |
-| §3 Evidence | {leader} | draft |
-| §4 Work Packages | {leader} | draft |
+| §2 Delivery Plan | CEO | draft |
+| §3 Evidence | CEO | draft |
+| §4 Work Packages | CEO | draft |
 
 ## 1. Intent — WHAT/WHY
 
@@ -143,5 +143,5 @@ Executable applicability: yes/no
 ## Status
 
 - Section status: `draft` → `approved` → `in-progress` → `done`.
-- The accountable leader updates shared section/checklist state only after fan-in.
+- The CEO updates shared section/checklist state only after fan-in.
 - `spec.md` status is supporting evidence; the central Issue remains canonical.

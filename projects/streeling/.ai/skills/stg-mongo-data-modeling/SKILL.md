@@ -40,7 +40,7 @@ data class Team(... ) {
 ## Contrast: a relationship that stays normalized-only (no embedding)
 
 - `core/match/Match.kt` references teams by id only — `val localId: Id`, `val visitId: Id` — and never persists a copy of the team's data on the match document.
-- `Match.localTeam`/`visitTeam: TeamInfo` are `lateinit var`s populated at **read time** via a Mongo `$lookup` (the codebase's general "`$lookup` over N+1" performance pattern — `.ai/skills/tch-cto-playbook/references/engineering-standards.md` → Performance Patterns), never stored.
+- `Match.localTeam`/`visitTeam: TeamInfo` are `lateinit var`s populated at **read time** via a Mongo `$lookup` (the codebase's general "`$lookup` over N+1" performance pattern — `.ai/skills/technology/references/delivery-playbook.md` → Performance Patterns), never stored.
 - There is no `match_teams`-style backup collection here, and none is needed: nothing is embedded, so there is nothing to back up.
 - The rule in this skill fires only when you choose to embed — a pure foreign-key reference with a read-time `$lookup` is already normalized by construction.
 
