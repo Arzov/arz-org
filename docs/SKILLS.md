@@ -27,7 +27,8 @@ An active entrypoint is named exactly `SKILL.md` and has valid YAML frontmatter 
 | `technology` | Architecture, GitFlow, infrastructure, backend, frontend, data, implementation, and technical review. |
 | `engineering-quality` | CEO-authored tests first, mocked external boundaries, executable validation, coverage, duplication, dead code, and truthful V2/V3 reporting. |
 | `growth` | Audiences, positioning, channels, experiments, funnels, metrics, and approval gates. |
-| `social-acquisition` | Social research, drafts, authorized publication/campaign/outreach execution, measurement, and evidence. |
+| `social-acquisition` | Social listening, potential-user segments, competitive/channel scans, funnels, UTMs, authorized publication/campaign/outreach execution, and evidence. |
+| `content-planning` | Marketing context document, content pillars, editorial calendars, draft packets, hooks, post/carousel templates, platform limits, repurposing, and short-form video scripts. |
 | `commit` | Conventional Commit drafting and execution authorized by user request or implementation envelope. |
 | `github-operations` | GitHub CLI conventions for authorized agents; GitHub is the permission authority and the CEO owns receipts. |
 | `project-context` | Read a project's authoritative README before acting; the CEO asks for missing durable context and workers return blockers. |

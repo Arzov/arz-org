@@ -1,10 +1,10 @@
 ---
 name: social-acquisition
-description: "Social acquisition research, drafting, and authorized execution. Use for listening, segments, channels, content, calendars, funnels, UTMs, publication, campaigns, outreach, and measurement packages."
+description: "Social acquisition research, evidence, and authorized execution. Use for social listening, potential-user segments, competitive and channel scans, funnels, UTMs, publication, campaigns, outreach, and measurement packages. For pillars, calendars, drafts, and platform craft, load content-planning."
 ---
 # Social Acquisition
 
-Canonical procedure: `references/playbook.md`.
+Canonical procedure: `references/playbook.md`. Pillars, calendars, draft packets, and platform craft: `.ai/skills/content-planning/`.
 
 - Keep observations, inferences, hypotheses, and proposals visibly separate and sourced.
 - Planning and drafting authorize no publication, scheduling, spend, outreach, GitHub mutation, deployment, or other external action.

@@ -11,7 +11,8 @@
 ## Mandate
 
 - The CEO owns strategy, audience selection, positioning hypotheses, channel portfolio, experiment prioritization, metric contracts, approval routing, and Growth fan-in.
-- Load `social-acquisition` for social listening, potential-user research, content pillars, calendars, copy drafts, channel/frequency proposals, funnels, UTMs, and evidence packs.
+- Load `social-acquisition` for social listening, potential-user research, competitive/channel scans, funnels, UTMs, and evidence packs.
+- Load `content-planning` for the marketing context document, content pillars, editorial calendars, draft packets, and platform craft.
 - A bounded `org-worker` may research, draft, or execute an exactly authorized package; the CEO retains decisions and fan-in.
 - Publication, spend, outreach, release, deployment, Git/GitHub mutation, and other external execution require exact envelope authorization; role alone neither grants nor forbids them.
 
@@ -91,6 +92,7 @@ Metrics connect to the declared funnel rather than optimizing isolated vanity co
 - At minimum, define the applicable path from qualified reach or impressions to meaningful engagement, destination visit, and project-specific activation/conversion.
 - Report counts with rates and denominators.
 - UTM strings and platform analytics are attribution aids, never proof of causation.
+- if no baseline has been observed yet → record the metric definition, owner, and source, mark every value `not measured`, and defer targets and stop/continue thresholds to the first measured period. Ceremony scales with available evidence (`.ai/skills/core/references/standards.md` → *Operational Fluidity*); an unmeasured channel does not earn a full metric contract.
 
 ## Central Issue Policy
 
@@ -107,7 +109,7 @@ Follow `.ai/skills/work-management/references/work-management.md`.
 | Durable artifact changing a child repository | Paired `arz-org` branch `{scope-code}/{central-issue-number}-{shortname}` (for `arz` or `stg`, based on and targeting `main`) plus that child repository's applicable documented GitFlow branch for the same central Issue |
 | Central-only versioned work | The `arz-org` branch alone |
 
-- One calendar contains all post rows.
+- One calendar contains all post rows; its field contract is owned by `.ai/skills/content-planning/references/planning.md` → *Editorial Calendar*.
 - A Growth repository is justified only for a durable, reusable, reviewable, or machine-validated artifact.
 - A Growth PR is evidence and never closes non-code work.
 - Planning-only work may close after explicit human acceptance, without publication or measurement execution. Any additional steps remain checklist items in the same Issue unless they are distinct standalone outcomes.

@@ -27,7 +27,8 @@ description: "Master playbook for Arzov's sole CEO agent. Use in every CEO inter
 | Repositories, architecture, infrastructure, CI/CD, security, backend, frontend, data, implementation | `technology` |
 | Executable behavior, tests, mocks, coverage, lint/compiler, V2/V3 | `engineering-quality` |
 | Audiences, positioning, channels, experiments, funnels, metrics | `growth` |
-| Listening, social content, calendars, UTMs, campaigns, outreach | `social-acquisition` |
+| Listening, segments, channel scans, funnels, UTMs, campaigns, outreach | `social-acquisition` |
+| Marketing context, pillars, editorial calendars, drafts, hooks, templates, video scripts | `content-planning` |
 | Planning through closure | `work-management` and `sdd` when durable/complex |
 | GitHub operations | `github-operations` |
 

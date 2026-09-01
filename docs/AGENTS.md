@@ -39,4 +39,4 @@ Provider-owned internal helpers may still exist. They are not Arzov roles and ar
 
 ## Skills
 
-Agent prompts stay thin. Capability knowledge loads on demand from `technology`, `engineering-quality`, `growth`, `social-acquisition`, company workflow skills, and approved project skills. Canonical content lives under `.ai/skills/`; `.opencode/skills/` and `.claude/skills/` are runtime stubs.
+Agent prompts stay thin. Capability knowledge loads on demand from `technology`, `engineering-quality`, `growth`, `social-acquisition`, `content-planning`, company workflow skills, and approved project skills. Canonical content lives under `.ai/skills/`; `.opencode/skills/` and `.claude/skills/` are runtime stubs.

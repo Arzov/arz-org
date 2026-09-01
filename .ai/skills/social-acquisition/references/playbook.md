@@ -1,207 +1,135 @@
 # Social Acquisition Playbook
 
+Research, evidence, funnel, and UTM governance for social work. Content pillars, calendars, drafts, and platform craft are owned by `.ai/skills/content-planning/`.
+
 | Reference | Canonical file |
 |---|---|
-| Growth strategy | `.ai/skills/growth/SKILL.md` |
+| Growth strategy, channel criteria, approval gates | `.ai/skills/growth/references/strategy.md` |
+| Envelope, worker boundary, stop conditions, fan-in | `.ai/skills/core/references/delegation-contract.md` |
 | Writing style (mandatory format contract) | `.ai/skills/core/references/writing-style.md` |
-| Delegation boundary | `.ai/skills/core/references/delegation-contract.md` |
+| Pillars, calendar, draft packet, platform craft | `.ai/skills/content-planning/references/planning.md` |
 | Request-to-closure workflow | `.ai/skills/work-management/references/work-management.md` |
 | Delegated derived knowledge work | `.ai/skills/knowledge-management/SKILL.md` |
 
 ## Execution Boundary
 
-- A worker executes only a complete, bounded CEO envelope: research, analyze, propose, draft, or perform exact authorized actions.
-- A worker never delegates or creates another role.
+Envelope completeness, stop conditions, worker non-delegation, and fan-in are owned by `delegation-contract.md`. Social-specific deltas only:
 
-- Planning/drafting does not authorize publication, scheduling, paid activation, spend, outreach, Git/GitHub, release, deployment, or external mutation.
-- Field 10 may authorize an exact action, account, content, audience, timing, destination, amount, and receipt requirement. Use runtime-exposed tools only within that boundary.
-- Runtime/provider permission is authoritative. Before irreversible, credential-exposing, ambiguous, or wide-blast execution → warn and obtain exact human confirmation.
-
-## Envelope Intake and Stop Conditions
-
-- Before working, verify the envelope states: repository and working directory; task IDs, objective, and source work item; exhaustive allowed and forbidden writes; dependencies and completion evidence; frozen contracts; acceptance criteria; validation level; expected evidence; and the external-mutation boundary.
-- The external-mutation boundary is `none` for planning/drafting packages; execution packages name every permitted mutation exactly.
-
-Stop and report to the CEO when any of these holds:
-
-- A field is missing.
-- Allowed paths overlap another writer.
-- Evidence access would violate privacy or terms.
-- A requested claim cannot be substantiated.
-- Reality conflicts with a frozen contract.
-- Execution is requested but field 10 does not authorize its exact scope.
-
-- Preserve unrelated work; report completed task IDs; never edit a shared checklist unless its exact path is explicitly allowed.
+- Planning, listening, and drafting authorize no publication, scheduling, paid activation, spend, outreach, or account mutation.
+- Field 10 may authorize an exact action, account, content, audience, timing, destination, amount, and receipt requirement.
+- Runtime and provider permission is authoritative. Before irreversible, credential-exposing, ambiguous, or wide-blast execution → warn and obtain exact human confirmation.
+- Stop and report when evidence access would violate privacy or platform terms, or when a requested claim cannot be substantiated.
 
 ## Evidence Rules
 
-Keep the four classes visibly separate:
+Every material claim carries exactly one class, kept visibly separate:
 
 | Class | Definition |
 |---|---|
 | Observation | Directly supported by a cited, dated public/read-only source or supplied dataset |
 | Inference | Reasoning from named observations, with uncertainty and alternatives |
-| Hypothesis | A testable explanation or expectation that lacks outcome evidence |
-| Proposal | A recommended segment, message, cadence, target, threshold, UTM, or next action awaiting decision or approval |
+| Hypothesis | Testable explanation or expectation lacking outcome evidence |
+| Proposal | Recommended segment, message, cadence, target, threshold, UTM, or next action awaiting decision |
 
-- Never invent sources, quotations, audience attributes, baselines, engagement, conversions, costs, targets, approvals, publication, or test results.
-- Use `unknown`, `not supplied`, `not measured`, or `not performed` instead.
+- Never invent sources, quotations, audience attributes, baselines, engagement, conversions, costs, targets, approvals, publication, or test results. Use `unknown`, `not supplied`, `not measured`, or `not performed`.
 - A proposed target is not observed performance; a draft, calendar entry, or UTM string is not evidence of publication.
-- Prefer aggregate signals; minimize or redact personal data, and never build a sensitive individual profile.
+- Prefer aggregate signals; minimize or redact personal data; never build a sensitive individual profile.
+- Never present a target as a baseline, a projection as an outcome, or a correlation as causation.
 
 ## Social Listening Protocol
 
-- **Translate the objective into a query map:** potential-user need, problem language, current alternative, trigger, objection, category term, and named channel. Record inclusions, exclusions, locale, and period.
-- **Use bounded read-only evidence:** supplied data or public sources allowed by the envelope. Record source ID, URL/reference, publisher/owner when known, access date, covered date range, collection method, sample size when knowable, and access limitations.
-- **Log observable signals:** exact theme or paraphrased signal, channel/context, prevalence only when countable, sentiment with the classification rule, representative source IDs, and contrary examples.
-- **Synthesize themes:** user language, need, desired outcome, current workaround, trigger, objection, trust signal, channel behavior, and funnel implication. Label each synthesis observation, inference, or hypothesis.
-- **State gaps:** missing channels, inaccessible/private data, algorithmic bias, selection bias, bot/duplicate risk, locale limits, time-window limits, and questions requiring validation.
+1. **Query map.** Translate the objective into potential-user need, problem language, current alternative, trigger, objection, category term, and named channel. Record inclusions, exclusions, locale, period.
+2. **Bounded read-only evidence.** Supplied data or public sources allowed by the envelope. Record source ID, URL/reference, publisher when known, access date, covered range, collection method, sample size when knowable, access limitations.
+3. **Observable signals.** Exact or paraphrased signal, channel/context, prevalence only when countable, sentiment with its classification rule, representative source IDs, contrary examples.
+4. **Themes.** User language, need, desired outcome, workaround, trigger, objection, trust signal, channel behavior, funnel implication. Label each synthesis.
+5. **Gaps.** Missing channels, inaccessible data, algorithmic and selection bias, bot/duplicate risk, locale and time-window limits, questions requiring validation.
 
 - Do not infer market prevalence from a convenience sample.
 - Do not reproduce protected content beyond the minimum needed for analysis; paraphrase by default and retain traceable references.
 
 ## Potential-User Segment Research
 
-Create one segment card per bounded candidate:
+One segment card per bounded candidate:
 
 | Field | Required content |
 |---|---|
-| Segment label | Behavior/need-based working label, not a claimed census category |
-| Context and job | Situation, need/problem, desired outcome, and urgency |
+| Segment label | Behavior/need-based working label, never a claimed census category |
+| Context and job | Situation, need, desired outcome, urgency |
 | Current alternative | Existing behavior, workaround, competitor, or non-consumption |
-| Trigger and objection | Entry signal, barrier, risk, trust need, and switching friction |
-| Channel behavior | Evidence-backed discovery/conversation context and format preference; unknowns remain explicit |
-| Funnel barrier | Expected point of drop-off and why |
-| Evidence | Source IDs, covered period, sample/method, contrary evidence, and limitations |
+| Trigger and objection | Entry signal, barrier, risk, trust need, switching friction |
+| Channel behavior | Evidence-backed discovery context and format preference; unknowns stay explicit |
+| Funnel barrier | Expected drop-off point and why |
+| Evidence | Source IDs, covered period, sample/method, contrary evidence, limitations |
 | Confidence | High/medium/low with rationale, plus hypotheses to validate next |
 
-- Do not claim a segment is large, reachable, qualified, or converting without appropriate evidence.
-- Recommend exclusions when fit, safety, privacy, or evidence is inadequate.
+- Never claim a segment is large, reachable, qualified, or converting without matching evidence.
+- Recommend exclusion when fit, safety, privacy, or evidence is inadequate.
+- A broad demographic is not a validated segment.
 
 ## Competitive and Channel Scan
 
-- Compare only observable behavior: channel, audience/message hypothesis, formats, evidenced cadence during a declared window, calls to action, destination, engagement quality indicators, proof patterns, and gaps.
-- Cite each observation.
-- Do not copy protected creative, infer private spend or conversion, or treat visible engagement as business success.
-- For each proposed channel, report audience evidence, role in the funnel, suitable formats, organic/paid assumption, measurable signal, effort, proposed cost if requested, platform/privacy constraints, fatigue risk, and the reason to include, test, defer, or exclude it.
+Channel selection criteria are owned by `growth` → *Channel and Experiment Decisions*. This scan supplies its evidence.
 
-## Content Pillars
-
-| Field | Requirement |
-|---|---|
-| Pillar ID/name | Stable identifier and concise theme |
-| Segment/problem | Bounded potential-user segment and evidenced need |
-| Promise | Draft value proposition, explicitly a hypothesis when unvalidated |
-| Proof | Source-backed support or `evidence required`; never invent a claim |
-| Funnel role | Awareness, consideration, activation/conversion, or retention role with rationale |
-| Formats/channels | Proposed format and channel fit |
-| CTA/destination | One proposed action and destination; do not claim it is live |
-| Guardrails | Brand, legal, privacy, safety, localization, and fatigue constraints |
-| Learning question | What the pillar is intended to test and its metric |
-
-- Pillars are a coherent message system, not a list of topics.
-- Map every calendar item and draft back to one pillar and one funnel objective.
-
-## Day-by-Day Calendar
-
-- Cover every day in the requested period, including intentional no-post, listening, review, and decision days.
-- Never silently omit a date; a "no post" day still states its listening, analysis, review, or rest rationale and its expected evidence.
-
-Each row contains:
-
-| Field | Required content |
-|---|---|
-| Date/day/timezone | Calendar date, weekday, proposed time, and timezone; time remains a hypothesis unless evidenced |
-| Channel/account | Proposed channel and account owner; never access or change the account |
-| Segment/pillar | Segment ID, pillar ID, and supporting source IDs |
-| Objective/funnel stage | Learning or business objective and defined stage |
-| Format/draft/asset | Format plus draft ID and asset brief/reference |
-| CTA/destination | Proposed action and destination status |
-| Frequency/test | Cadence position, main test variable, comparison, and fatigue guardrail |
-| Metric | Primary metric and diagnostic/guardrail metrics with definitions |
-| Dependencies/owner | Required source, asset, review, human approver, and authorized operator |
-| Status | `DRAFT — NOT APPROVED/NOT PUBLISHED`, approval evidence if supplied, and blocker |
-
-## Draft Packet
-
-- Create platform-appropriate drafts in English unless the envelope supplies an approved locale/localization policy.
-- For every variant include draft ID, channel/format, segment, pillar, hook, body/script, CTA, proposed destination, asset brief and accessibility text, character/format check, claim-to-source map, localization/legal/privacy/brand review needs, test variable, and status.
-- Mark every item `DRAFT — NOT APPROVED/NOT PUBLISHED`.
-- Use placeholders for missing approved claims, destinations, assets, handles, prices, testimonials, or dates.
-- Do not manufacture urgency, endorsements, or social proof.
-- A supplied human approval may be recorded as `APPROVED FOR AUTHORIZED OPERATOR`; even then, a planning-only worker does not schedule or publish it.
-
-## Channel and Frequency Proposal
-
-- State the proposed channel mix, the role of each channel, the evidence, cadence by format, day/time hypothesis, content reuse rule, response expectation for the human owner, accessibility/localization constraints, capacity dependencies, and fatigue/reputation guardrails.
-- Define the main variable, comparison period, minimum duration/sample rule when supportable, and the stop/iterate condition.
-- Do not state universal "best times", guaranteed reach, or algorithm behavior as fact.
-- if the evidence cannot support a cadence → propose a small reversible test and label every threshold as a proposal.
+- Compare only observable behavior: channel, audience/message hypothesis, formats, evidenced cadence in a declared window, calls to action, destination, engagement quality indicators, proof patterns, gaps.
+- Cite every observation.
+- Never copy protected creative, infer private spend or conversion, or treat visible engagement as business success.
+- Never state a universal "best time", guaranteed reach, or algorithm behavior as fact.
 
 ## Initial Funnel and Measurement
 
-Start with the applicable path:
+Metric field contract is owned by `growth` → *Metric Contract*. Default social path:
 
 ```
 qualified reach/impression → meaningful engagement → destination visit → project-defined activation/conversion
 ```
 
 - Adapt stages only when the CEO envelope defines the project outcome.
-- For each stage specify event name, qualifying/inclusion rule, exclusions, source, accountable human owner, numerator/denominator, conversion formula, attribution window, timezone, expected data delay, privacy/consent constraint, baseline, proposed target, and data limitation.
+- Per stage: event name, qualifying and exclusion rules, source, accountable human owner, numerator/denominator, conversion formula, attribution window, timezone, expected data delay, privacy/consent constraint, baseline, proposed target, data limitation.
 - Use `not supplied` rather than inventing analytics.
-- Separate platform-reported counts from destination/product events; report counts beside rates and denominators.
-- UTM attribution can support a journey hypothesis but never proves causality or cross-device identity.
+- Separate platform-reported counts from destination and product events; report counts beside rates and denominators.
+- UTM attribution supports a journey hypothesis; it never proves causality or cross-device identity.
 
 ## UTM Proposal
 
-- Propose a UTM set; never create, shorten, publish, or test a live link.
-- Use lowercase deterministic values with ASCII letters, digits, and hyphens.
-- Apply URL encoding when an authorized operator builds the URL.
+Propose a UTM set; never create, shorten, publish, or test a live link.
+
+```
+utm_source   = canonical platform, such as the declared social channel
+utm_medium   = declared traffic class, such as organic-social or proposed paid-social
+utm_campaign = <scope-code>-<central-issue-number>-<objective>-<period>
+utm_content  = <pillar-id>-<format>-<variant>
+utm_term     = optional audience/message test token; omit when unused
+```
+
+- Registered scope code is `arz` or `stg`.
+- Lowercase deterministic values; ASCII letters, digits, hyphens. URL encoding is applied by the authorized operator building the URL.
 - Never place personal or sensitive data in a UTM value.
-
-| Parameter | Value contract |
-|---|---|
-| `utm_source` | Canonical platform, such as the declared social channel |
-| `utm_medium` | Declared traffic class, such as `organic-social` or proposed `paid-social` |
-| `utm_campaign` | `<scope-code>-<central-issue-number>-<objective>-<period>`, where the registered scope code is `arz` or `stg` |
-| `utm_content` | `<pillar-id>-<format>-<variant>` |
-| `utm_term` | Optional audience/message test token; omit when unused |
-
-- Maintain a proposal register containing UTM set ID, proposed destination, all parameter values, linked segment/pillar/draft/calendar row, owner, validation status, and `NOT LIVE` status.
+- Maintain a register: UTM set ID, proposed destination, all parameter values, linked segment/pillar/draft/calendar row, owner, validation status, and `NOT LIVE` status.
 - if a central Issue number or destination is absent → use a named placeholder and flag the blocker rather than guessing.
 
 ## Evidence Pack and Handoff
 
-Return one traceable package containing:
+Report shape is owned by `delegation-contract.md` → *Fan-In*. Social additions:
 
-- **Work item and scope** — envelope/task IDs, registered `ORG`/`ARZ`/`STG` scope, ordinary project when applicable, objective, covered channels/period, artifact paths or supplied document references, and proposed central Issue linkage.
-- **Source register** — stable source IDs, title/publisher, URL/reference, access date, covered period, method/sample, relevance, and limitations.
-- **Claim ledger** — mapping of every material observation, inference, hypothesis, and proposal to source IDs, confidence, contrary evidence, and caveats.
-- **Artifacts** — only the listening, segment, scan, pillar, calendar, draft, funnel, metric, UTM, execution, and receipt artifacts selected by the envelope.
-- **Approval register** — required review, supplied approver evidence, exact approved scope, expiry/conditions if any, and remaining blocker. Never infer approval.
-- **Execution state** — observed actions and receipts, or `NOT PERFORMED` when no external execution occurred.
-- **Next step** — recommended next experiment, proposed stop/continue/iterate/scale decision, unresolved questions, risks, and evidence needed next.
-- **Validation report** — selected level, checks/commands and exact outcomes, skipped checks with reasons, and blockers. Never fabricate validation.
+- **Source register** — stable source IDs, title/publisher, URL/reference, access date, covered period, method/sample, relevance, limitations.
+- **Claim ledger** — every material observation, inference, hypothesis, and proposal mapped to source IDs, confidence, contrary evidence, caveats.
+- **Approval register** — required review, supplied approver evidence, exact approved scope, expiry or conditions, remaining blocker. Never infer approval.
+- **Execution state** — observed actions and receipts, or `NOT PERFORMED`.
+- **Next step** — recommended next experiment, proposed stop/continue/iterate/scale decision, unresolved questions, risks, evidence needed next.
 
 ## Central Issue Linkage
 
-- Submit evidence under `.ai/skills/work-management/references/work-management.md`.
+Submit evidence under `.ai/skills/work-management/references/work-management.md`.
+
 - Cite the supplied central work item on every artifact.
 - if no central work item exists → write `proposed central Issue — not created` and return suggested metadata to the CEO.
-- Never create or mutate the Issue, its lifecycle, its hierarchy, the Project, PR linkage, or any GitHub state.
-- Report exact artifacts, acceptance mapping, review/validation results, supplied approval scope, skipped checks, and blockers.
+- A worker never creates or mutates the Issue, its lifecycle, its hierarchy, the Project, PR linkage, or any GitHub state.
 - Evidence submission never means human acceptance, closure, cancellation, reopening, publication, spend, outreach, or measurement.
 
 ## Completion Check
 
-Before returning, confirm each item:
-
-- The envelope was honored.
-- Every date in the requested period is covered.
-- Each segment, channel, pillar, draft, funnel event, metric, and UTM is traceable.
-- Unknowns and limitations are explicit.
-- Observed and proposed values are separated.
-- Approval is not inferred.
-- Execution state truthfully lists performed actions or `NOT PERFORMED`.
-- Exact modified paths and validation evidence are reported.
-- No action exceeded field 10; every external mutation has an observed receipt.
+- Envelope honored; every requested date covered; no action exceeded field 10.
+- Each segment, channel, pillar, draft, funnel event, metric, and UTM traceable to a source ID.
+- Unknowns and limitations explicit; observed and proposed values separated; approval never inferred.
+- Execution state truthfully lists performed actions or `NOT PERFORMED`; every external mutation has an observed receipt.
+- Exact modified paths and validation evidence reported.
