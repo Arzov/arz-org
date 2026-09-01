@@ -8,7 +8,7 @@ Arzov is an ordinary project and a peer of [Streeling](../streeling/README.md). 
 
 ## Scope
 
-`ARZ` identifies the Arzov company/project context in central Issues and portfolio metadata. It includes company-wide governance and Arzov's own developments. Department options are `ORG`, `TCH`, and `GRW`; `ORG` is used only as the Organization department.
+`ARZ` identifies the Arzov company/project context in central Issues and portfolio metadata. It includes company-wide governance and Arzov's own developments. Department options are `TCH` and `GRW`.
 
 ## Code
 

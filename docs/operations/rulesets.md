@@ -14,7 +14,7 @@ Future organization/repository rulesets must protect permanent `main` and `dev` 
 
 Conditional start, cleanup, and reconciliation jobs must not be required on ordinary PRs. Administrators select the exact check context emitted by a successful non-mutating validation run, not a guessed display name. Existing protections and checks remain in place unless a separately approved change explicitly strengthens them.
 
-Scope and department are separate contracts. `ARZ` and `STG` identify scope; `ORG`, `TCH`, and `GRW` identify department. `Department=ORG` means the Organization department. Missing, duplicate, unknown, or branch-mismatched scope identity fails closed.
+Scope and department are separate contracts. `ARZ` and `STG` identify scope; `TCH` and `GRW` identify department. Missing, duplicate, unknown, or branch-mismatched scope identity fails closed.
 
 ## Future Reusable Workflow and Token Policy
 

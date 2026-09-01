@@ -56,12 +56,12 @@ N1 + N2 + N3 + N4 -> N5 CTO fan-in and V3 verification
 | Central contracts | Define registered scopes `org`, `arz`, `stg`; replace `project:*` with `scope:*`; use `Scope` portfolio field. |
 | GitFlow | Preserve branch grammar while interpreting the three-letter token as scope; validate the matching `scope:*` central label. |
 | Forms | Collect `scope_code`; remove active Shared Sheet/Shared Drive guidance; preserve lifecycle and Target Date gates. |
-| Documentation | Define ORG/ARZ/STG as scopes, ORG/TCH/GRW as departments, their dimensional distinction, peer projects, and pending external UI steps. |
+| Documentation | Define ORG/ARZ/STG as scopes, TCH/GRW as departments, peer projects, and pending external UI steps. |
 
 ## Frozen Contracts
 
 - Root `.opencode` owns company agent/runtime/governance; ARZ and STG are peer ordinary projects.
-- `ORG`/`org` is company scope. `ARZ`/`arz` and `STG`/`stg` are ordinary project scopes. Department options remain `ORG`, `TCH`, and `GRW`; field/context distinguishes the repeated `ORG`.
+- `ORG`/`org` is company scope. `ARZ`/`arz` and `STG`/`stg` are ordinary project scopes. Department options are `TCH` and `GRW`.
 - Exactly three leaders and two leaves; no delegation graph expansion.
 - Exactly one `Portfolio` table view, with visible columns exactly `Title`, `Assignees`, `Status`, `Scope`, `Department`, `Priority`, `Target Date`.
 - Issues are canonical; Project metadata is non-canonical. No date, evidence, plan, merge, or Project value mutates lifecycle automatically.

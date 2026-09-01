@@ -5,7 +5,7 @@ The canonical branch/operator runbook is [`.ai/skills/technology/references/gitf
 ## Active Contract Summary
 - Arzov organization `default_repository_branch` is `main` for future repositories; each new repository still verifies its initialized `defaultBranchRef` rather than assuming inheritance.
 - Permanent branches are `main` and `dev`.
-- The three-letter identity token is always the owning lowercase scope code: `org` for company work, `arz` for the ordinary Arzov project, or `stg` for Streeling. In branch context, `org` means company scope; `Department=ORG` remains a separate field value. `tch` and `grw` are not scope identities. Company work must not use `arz` by default.
+- The three-letter identity token is always the owning lowercase scope code: `org` for company work, `arz` for the ordinary Arzov project, or `stg` for Streeling. `tch` and `grw` are not scope identities. Company work must not use `arz` by default.
 - Feature, fix, and chore branches use `feat/{scope-code}-{central-issue-number}-{shortname}`, `fix/{scope-code}-{central-issue-number}-{shortname}`, and `chore/{scope-code}-{central-issue-number}-{shortname}`.
 - Release branches use `rel/{scope-code}-{central-issue-number}-v{major}.{minor}.{patch}-{shortname}`; hotfix branches use `hfx/{scope-code}-{central-issue-number}-v{major}.{minor}.{patch}-{shortname}`. Generated reconciliation uses `backport/{scope-code}-{central-issue-number}-v{major}.{minor}.{patch}-{shortname}-{source-sha7}`.
 - Every temporary branch therefore carries the complete lowercase central Issue token and preserves the exact version/source grammar in the canonical guide.

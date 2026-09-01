@@ -42,7 +42,7 @@ Arzov has one accountable agent, `org-ceo`, and one optional non-delegating suba
 
 - `ARZ`/`arz` identifies the Arzov company/project context, including company-wide work and Arzov's own developments.
 - `STG`/`stg` identifies the ordinary [Streeling project](projects/streeling/README.md).
-- `ORG`, `TCH`, and `GRW` are department codes. `ORG` is valid only in the Department dimension and means the Organization department.
+- `TCH` and `GRW` are the department codes.
 - `projects/arzov` and `projects/streeling` are peer ordinary projects. Neither owns root company governance.
 - `Arzov/arz-org` is the central company/project workspace; its `arz-` prefix is consistent with `Scope=ARZ`. The local folder may remain `arz-workspace`.
 

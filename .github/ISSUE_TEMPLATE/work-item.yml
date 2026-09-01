@@ -55,7 +55,6 @@ body:
     attributes:
       label: Department
       options:
-        - ORG
         - TCH
         - GRW
     validations:

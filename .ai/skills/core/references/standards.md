@@ -65,7 +65,7 @@ if the user explicitly requests a change to a policy, permission, skill, agent d
 
 - `ARZ`/`arz` — Arzov company/project context, including company-wide work and Arzov's own developments; `STG`/`stg` — Streeling project.
 - Scope codes are the three-letter identity for central work IDs, labels, specifications, and branch tokens. Company work uses `ARZ`.
-- Department codes are `ORG`, `TCH`, and `GRW`. `ORG` is used only in the Department dimension for the Organization department.
+- Department codes are `TCH` and `GRW`.
 
 ## Departments and Accountability
 
@@ -73,7 +73,6 @@ The CEO is accountable across all departments:
 
 | Department | Code | Accountable agent |
 |---|---|---|
-| Organization | `org` | CEO (`org-ceo`) |
 | Technology | `tch` | CEO (`org-ceo`) |
 | Growth | `grw` | CEO (`org-ceo`) |
 

@@ -24,7 +24,7 @@ Provider-owned internal helpers may still exist. They are not Arzov roles and ar
 ## Accountability
 
 - The CEO owns every decision, work plan, skill selection, frozen contract, fan-in, and recommendation to the human approver.
-- Departments remain `ORG`, `TCH`, and `GRW` classification values; they are not agent identities.
+- Departments `TCH` and `GRW` are classification values, not agent identities.
 - The worker receives only complete envelopes and may investigate, plan, test, implement, validate, or review within them.
 - Multiple invocations of the same worker may run concurrently only when writes, external state, decisions, and dependencies are independent.
 - The worker never delegates, asks the human, changes lifecycle, accepts work, or infers permission for merge, deployment, publication, spend, outreach, or destructive cleanup.

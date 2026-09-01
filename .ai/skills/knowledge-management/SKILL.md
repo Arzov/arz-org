@@ -97,7 +97,7 @@ Perform targeted static review without adding tools or dependencies.
 - Classification never grants access or authorizes publication; minimize data and prefer reference manifests and paraphrased synthesis.
 - Never copy credentials, personal data, protected source bodies, environment values, signing material, or live operational records.
 - Project roots contain only their own scope; a project root cannot override company policy or include another project's synthesis.
-- ORG pages may describe project boundaries but route project detail to the project root; field context distinguishes this company scope from the Organization department code.
+- ORG pages may describe project boundaries but route project detail to the project root.
 
 ## Hard Boundaries
 

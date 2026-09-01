@@ -213,13 +213,12 @@ One private organization Project indexes central Issues as a portfolio. It is no
 |---|---|---|
 | `Status` | Native | `Todo`, `Ready`, `In Progress`, `Blocked`, `Review`, `Done`, `Cancelled` — mirrors the Issue `state:*` |
 | `Scope` | Single-select | `ARZ`, `STG` |
-| `Department` | Single-select | `ORG`, `TCH`, `GRW` |
+| `Department` | Single-select | `TCH`, `GRW` |
 | `Priority` | Single-select | `P0`–`P3` |
 | `Target Date` | Date | Intended acceptance/closure date — not a start date, SLA, or trigger |
 
 - It has one table view, `Portfolio`, with columns `Title`, `Assignees`, `Status`, `Scope`, `Department`, `Priority`, `Target Date`.
 - `Scope=ARZ` includes company-wide Arzov work and Arzov developments.
-- `Department=ORG` means the Organization department.
 - Inspect and mutate with the standard `gh project` commands: `list`, `view`, `field-list`, `item-list`, `item-add`, `item-edit`, `field-create`, `edit --visibility PRIVATE`.
 - `gh project create` cannot set visibility, so make it private in a follow-up `gh project edit`.
 - Add every central operational Issue, and only Issues from `Arzov/arz-org`, after its Issue creation.

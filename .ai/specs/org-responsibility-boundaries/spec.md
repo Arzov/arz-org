@@ -57,7 +57,7 @@ Entertain: indirect · Connect: ✅ · Transcend: ✅
 ### R4 — Scope Identity
 
 - Use `ORG` for company scope, `ARZ` for the ordinary Arzov project, and `STG` for Streeling.
-- Keep department options `ORG`, `TCH`, and `GRW`. Distinguish the reused `ORG` value by field/context: `Scope=ORG` is company-wide; `Department=ORG` is the Organization department.
+- Keep department options `TCH` and `GRW`; `ORG` remains company scope only.
 - Update central Issue taxonomy/forms, IDs, branches, work management, GitFlow, GitHub operations, tests, and docs from mandatory project identity to mandatory scope identity.
 - Company work must never default to `ARZ`.
 
@@ -77,7 +77,7 @@ Entertain: indirect · Connect: ✅ · Transcend: ✅
 - [x] AC5: Company-wide historical specs are available under `.opencode/specs/history/`, with legacy artifact stubs removed.
 - [x] AC6: SDD and agent permissions support root `org-*` specs and ordinary `arz-*`/`stg-*` specs under each project `.opencode/specs/` root.
 - [x] AC7: Active taxonomy, forms, work-management, GitFlow, GitHub operations, and tests consistently use `scope:org|arz|stg` and never classify company work as ARZ.
-- [x] AC8: Active documentation defines `ORG`, `ARZ`, and `STG` as scopes while explicitly distinguishing `Scope=ORG` from `Department=ORG`.
+- [x] AC8: Active documentation defines `ORG`, `ARZ`, and `STG` as scopes and only `TCH` and `GRW` as departments.
 - [x] AC9: Portfolio policy targets `Scope` (`ORG`, `ARZ`, `STG`) and exactly one `Portfolio` view; manual external steps are documented but not falsely claimed complete.
 - [x] AC10: OpenCode config, permissions, discovery, contract tests, links, protected paths, and submodule pointers validate with no product-repository or external-state mutation.
 - [x] AC11: Active CEO, SDD, CTO, commit, work-management, GitHub, README, documentation, form, and test contracts consistently use the applicable `.opencode/specs/` roots.
@@ -94,6 +94,14 @@ The user explicitly approved replacing the company-wide scope code with `ORG`/`o
 - [x] AC17: The portfolio target is exactly `Scope=ORG|ARZ|STG`, Department remains exactly `ORG|TCH|GRW`, and the sole `Portfolio` view contract is unchanged.
 - [x] AC18: Active paths and content contain no superseded company scope code except the operator guide's explicitly labeled legacy option needed for the exact manual UI migration; completed history remains preserved under `.opencode/specs/history/`.
 - [x] AC19: FAST V1 evidence covers OpenCode config/skill discovery once, targeted scans, path/link checks, JSON/YAML parsing, one targeted contract-test command, `git diff --check`, and protected submodule status.
+
+## `DEPARTMENT-ORG-REMOVAL` Amendment
+
+The user superseded the Organization department on 2026-09-01. `ORG` remains a scope; active Department options are exactly `TCH` and `GRW`.
+
+- [x] AC20: Active governance, intake, and derived boundary synthesis exclude `Department=ORG`.
+- [x] AC21: Active Issue #158 and its Project item use `Department=TCH`.
+- [x] AC22: `Arzov Work` exposes only `TCH` and `GRW`; all 117 indexed items retain a Department value.
 
 ## Out of Scope
 
