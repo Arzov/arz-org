@@ -26,6 +26,23 @@ project        → projects/{project}/.ai/growth/marketing-context.md
 | Voice | Tone, banned topics, terminology, localization policy |
 | Proof | Approved claims, figures, testimonials, and destinations available for use |
 | Constraints | Legal, brand, privacy, accessibility, and capacity limits |
+| Accounts | The account registry below |
+
+### Account Registry
+
+One row per channel the scope operates. Without it no audit, calendar row, or UTM can name a real destination.
+
+| Field | Required content |
+|---|---|
+| Platform and handle | Platform plus exact handle; `not created` when the account does not exist yet |
+| URL | Public profile URL, or `not supplied` |
+| Owner | Named human who holds the credentials and performs publication |
+| Status | `active`, `dormant`, `not created`, or `retired` |
+| Metrics source | Where its numbers come from: platform analytics export, API, or `public surface only` |
+
+- Agents never request, store, or print credentials; the registry records who holds them, never the secret.
+- An audit reads only the public surface unless the owner supplies an export or authorized API access. Separate `observed publicly` from `supplied by owner` in every finding.
+- if a channel has no row → it cannot be planned against; add the row or record the channel as out of scope.
 
 - if the document is absent → propose drafting it from repository READMEs and public assets, mark every field the repo cannot evidence as `not supplied`, and return it for human correction before content work proceeds.
 - Never invent a segment, claim, figure, testimonial, or destination to fill a section.
