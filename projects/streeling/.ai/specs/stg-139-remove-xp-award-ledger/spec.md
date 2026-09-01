@@ -25,7 +25,7 @@ Entertain: ❌ · Connect: ❌ · Transcend: ✅ — internal simplification wit
 - **R1** — `match_xp_awards` and every piece of logic that writes it are removed from `stg-api`.
 - **R2** — XP amounts and award calculation are unchanged. `core/match/MatchXpAward.kt` is retained: it is the calculator, not the ledger record.
 - **R3** — double-award prevention is not weakened. The two mechanisms that actually provide it must survive and be named explicitly in code.
-- **R4** — award composition and domain guard 1 (`rejectTerminalWrite`) remain proven by fake/unit tests. Guard 2 (Mongo write-conflict / transaction atomicity under concurrent terminal writes) is **reasoned residual risk**, not suite-proven — see §2 residual risk and the *Test Infrastructure Boundary* in `.ai/skills/tch-quality/references/quality-gates.md`.
+- **R4** — award composition and domain guard 1 (`rejectTerminalWrite`) remain proven by fake/unit tests. Guard 2 (Mongo write-conflict / transaction atomicity under concurrent terminal writes) is **reasoned residual risk**, not suite-proven — see §2 residual risk and the *Code-Only Test Boundary* in `.ai/skills/engineering-quality/references/quality-gates.md`.
 
 ### Recorded exception to `stg-mongo-data-modeling`
 
@@ -177,7 +177,7 @@ The harness reaches guard 1 through `applySharedCaptainReport` while production 
 
 This divergence changes **how** AC6 is proven, not what it requires. Scope, exclusions, and all acceptance criteria are unchanged, so it is recorded here rather than returned to planning.
 
-**D4 — Test Infrastructure Boundary retires the live-Mongo harness (2026-08-06).** Binding human decision: never write tests that require standing up databases, interactive UI drivers, or simulators/devices; prefer mocks/fakes at the port. Canonical rule: `.ai/skills/tch-quality/references/quality-gates.md` → *Test Infrastructure Boundary*. Consequences for this work:
+**D4 — Test Infrastructure Boundary retires the live-Mongo harness (2026-08-06).** Binding human decision: never write tests that require standing up databases, interactive UI drivers, or simulators/devices; prefer mocks/fakes at the port. Canonical rule: `.ai/skills/engineering-quality/references/quality-gates.md` → *Code-Only Test Boundary*. Consequences for this work:
 
 | Former case | Disposition |
 |---|---|
