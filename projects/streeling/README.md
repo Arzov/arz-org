@@ -43,6 +43,12 @@ Streeling is an ordinary project and a peer of [Arzov](../arzov/README.md). This
 
 `stg` is the lowercase scope code used in this project's repository names, work IDs, branches, and specification slugs. It does not identify company governance.
 
+## Analytics Match Lifecycle
+
+- `PENDING` matches have no `expireAt`: acceptance by the rival team has not occurred.
+- `ACCEPTED` matches create `expireAt`.
+- Analytics marts require a parseable `expireAt` only for `ACCEPTED` matches; `schedule` remains optional.
+
 ## Specifications
 
 Ordinary Streeling specifications live at `projects/streeling/.ai/specs/stg-{feature}/`; completed records stay flat in that root (`Status: done` marks completion). Company specifications live flat at root `.ai/specs/org-{feature}/`. Legacy `projects/streeling/specs/` is not a specification root.
