@@ -22,7 +22,7 @@ Entertain: yes · Connect: yes · Transcend: yes
 
 ### Requirements
 
-- R1: Prepare app and API release routes from `dev` to `main` for `v2.1.0-rc.1`.
+- R1: Prepare app, API, and infrastructure release routes from `dev` to `main` for `v2.1.0-rc.1`.
 - R2: Preserve required release controls and permanent branch history.
 - R3: Require fresh repository-owned validation before publication.
 - R4: Keep RC publication, store upload, API image publication, and infrastructure execution as separate exact gates.
@@ -39,7 +39,7 @@ Entertain: yes · Connect: yes · Transcend: yes
 ### Not Included
 
 - Terraform state migration implementation.
-- `stg-infra` branch, plan, apply, or PRD rollout.
+- Terraform plan, apply, workflow dispatch, or PRD rollout.
 - Final `v2.1.0` publication.
 - Public App Store submission or Google Play production-track rollout.
 
@@ -47,7 +47,7 @@ Entertain: yes · Connect: yes · Transcend: yes
 
 ### Approach
 
-Create parallel release routes from verified `dev` SHAs, inspect and repair release-control drift, collect human validation, then pause. After migration evidence and exact publication authorization, create `v2.1.0-rc.1` releases and observe provider results without executing infrastructure. Merge and reconcile only after human closure approval.
+Create parallel release routes from verified `dev` SHAs, including an infrastructure coordination-only route. Inspect and repair release-control drift, collect human validation, then pause. After migration evidence and exact publication authorization, create `v2.1.0-rc.1` releases and observe provider results without executing infrastructure. Merge and reconcile only after human closure approval.
 
 ### Artifacts and External Actions
 
@@ -56,6 +56,7 @@ Create parallel release routes from verified `dev` SHAs, inspect and repair rele
 | Central coordination | `Arzov/arz-org` | `stg/171-v2.1.0-release-candidate` |
 | App release candidate | `Arzov/stg-app` | `rel/stg-171-v2.1.0-release-candidate` |
 | API release candidate | `Arzov/stg-api` | `rel/stg-171-v2.1.0-release-candidate` |
+| Infrastructure release route | `Arzov/stg-infra` | `rel/stg-171-v2.1.0-release-candidate`; no Terraform execution |
 | App RC release | GitHub · Google Play internal · TestFlight | Separate exact authorization |
 | API RC release | GitHub · GHCR · deployment metadata | Separate exact authorization |
 | Infrastructure | `Arzov/stg-infra` · PRD | Forbidden until migration evidence and separate authorization |
@@ -98,7 +99,8 @@ Executable applicability: existing executable behavior only; no production behav
 | W1 | CEO | none | Issue, spec, central route, final PR | Approved work start |
 | W2 | CEO | W1 | App release route and intermediate PR | Git/GitHub only; no release |
 | W3 | CEO | W1 | API release route and intermediate PR | Git/GitHub only; no release |
-| W4 | CEO or worker | W2, W3 | Release diff and control-drift review | Read-only until replanned writes |
+| W3a | CEO | W1 | Infrastructure release route and intermediate PR | Git/GitHub only; no Terraform command |
+| W4 | CEO or worker | W2, W3, W3a | Release diff and control-drift review | Read-only until replanned writes |
 | W5 | Human | W4 | Fresh app/API validation output | README-owned commands |
 | W6 | Human/approved operator | none | MongoDB Terraform state migration evidence | Separate work; no implied infra deployment |
 | W7 | CEO | W5, W6, exact authorization | App/API `v2.1.0-rc.1` releases | No `stg-infra` execution |
