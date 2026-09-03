@@ -215,7 +215,7 @@ One private organization Project indexes central Issues as a portfolio. It is no
 | `Scope` | Single-select | `ARZ`, `STG` |
 | `Department` | Single-select | `TCH`, `GRW` |
 | `Priority` | Single-select | `P0`–`P3` |
-| `Target Date` | Date | Intended acceptance/closure date — not a start date, SLA, or trigger |
+| `Target Date` | Date | For `type:campaign`, human-approved proposed publication date; otherwise intended acceptance/closure date — never a publication authorization, SLA, or trigger |
 
 - It has one table view, `Portfolio`, with columns `Title`, `Assignees`, `Status`, `Scope`, `Department`, `Priority`, `Target Date`.
 - `Scope=ARZ` includes company-wide Arzov work and Arzov developments.

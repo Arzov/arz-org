@@ -50,7 +50,7 @@ Arzov uses two flows for every department: Planning and Implementation. Central 
 | Evidence | Criterion → required technical or non-technical proof |
 | Human gates | Planning · review · closure · exact external actions when applicable |
 | Priority | `P0`–`P3`; default proposal `P2` when the user supplies no stronger signal |
-| Target Date | Optional; required only for time-bound work; human-approved when set or changed |
+| Target Date | Optional; for `type:campaign`, human-approved proposed publication date; otherwise required only for time-bound work as acceptance/closure planning |
 
 ### Simple Issue Body
 
