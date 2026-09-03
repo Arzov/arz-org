@@ -108,8 +108,8 @@
     "targetDate": {
       "fieldName": "Target Date",
       "fieldType": "DATE",
-      "meaning": "intended date for acceptance verification and Issue closure",
-      "notPurpose": ["start-date", "sla", "deployment-date"],
+      "meaning": "for type:campaign, the human-approved proposed publication date; otherwise, the intended date for acceptance verification and Issue closure",
+      "notPurpose": ["start-date", "sla", "deployment-date", "publication authorization"],
       "synchronizeToProject": true,
       "projectDependencyForExecution": false,
       "requiredForTimeBoundWorkOnly": true,
