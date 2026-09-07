@@ -15,6 +15,10 @@
     {
       "name": "stg-infra",
       "path": "projects/streeling/stg-infra"
+    },
+    {
+      "name": "arz-credentials",
+      "path": "projects/arzov/arz-credentials"
     }
   ],
   "extensions": {
