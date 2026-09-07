@@ -67,6 +67,10 @@ KPIs use `<=`. The human operator performs the initial `mart_kpi_daily`
 truncate before repopulation; this specification does not authorize that
 provider/data mutation.
 
+Temporary `tmp_*` staging tables use a one-day BigQuery table TTL as a cleanup
+fallback. Successful runs still drop them explicitly after the mart pipeline;
+the TTL covers failed or abandoned runs.
+
 ### Done When
 
 - [x] AC1: Human approved the analytics data contract and SDD.
