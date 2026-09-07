@@ -46,6 +46,27 @@ Entertain: no · Connect: yes · Transcend: yes
 | Match evolution | `matches.createdAt`, `matches.schedule` | Group creation and scheduled-match series separately by UTC date. |
 | Feedback evolution | `match_votes.createdAt` | Group feedback submissions by UTC date. |
 
+### STG-214 KPI Revision
+
+The approved STG-214 contract supersedes the KPI catalog above for the
+`mart_kpi_daily` output. The retained catalog is:
+
+`created_users`, `total_users`, `created_teams`, `total_teams`,
+`created_matches`, `pending_matches`, `active_matches`, `played_matches`,
+`result_matches`, `discrepant_matches`, `partial_matches`, `created_offers`,
+`pending_offers`.
+
+`scheduled_matches`, `matches_with_substitutes`, and `matches_with_feedback`
+are removed. `matches_with_result` is replaced by `result_matches`.
+
+The daily pipeline uses the previous UTC day's closing boundary as
+`snapshot_date`. For match state classification, `schedule` is authoritative
+when present and non-null; otherwise `expireAt` is selected. `active_matches`
+uses a strict `>` comparison, while `played_matches` and its result-derived
+KPIs use `<=`. The human operator performs the initial `mart_kpi_daily`
+truncate before repopulation; this specification does not authorize that
+provider/data mutation.
+
 ### Done When
 
 - [x] AC1: Human approved the analytics data contract and SDD.
