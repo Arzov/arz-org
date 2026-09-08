@@ -29,7 +29,7 @@ Transcend: assumption-based — a transparent reputation history may improve lon
 - R3: Render five stars with full, partial, and empty visual states derived from the average.
 - R4: Show submitted team opinions as cards with author identity, awarded stars, comment, date, and existing feedback tags.
 - R5: Load opinions for both owner and visitor team profiles without exposing match identifiers, participation evidence, prompt-only records, or unrelated private data.
-- R6: Paginate opinions in fixed pages of ten, newest first, with explicit previous/next navigation.
+- R6: Paginate opinions in fixed pages of five, newest first, with explicit previous/next navigation.
 - R7: Localize all user-facing strings and accessibility descriptions in the existing base, Spanish, and English resource files.
 - R8: Preserve the existing feedback submission and aggregate reputation contracts.
 
@@ -38,7 +38,7 @@ Transcend: assumption-based — a transparent reputation history may improve lon
 - [ ] AC1: An authenticated team-profile viewer sees the localized Opinions section below the roster.
 - [ ] AC2: The section shows the average, vote count, and five-star visualization; no-vote teams show five empty stars and the localized empty state.
 - [ ] AC3: Each visible opinion shows the resolved author, stars, optional comment, date, and tags without leaking match or participation data.
-- [ ] AC4: Exactly ten opinions are requested/rendered per page when more than ten exist; previous/next navigation preserves ordering and page state.
+- [ ] AC4: Exactly five opinions are requested/rendered per page when more than five exist; previous/next navigation preserves ordering and page state.
 - [ ] AC5: Owner and visitor profile flows use the same presentation contract and handle loading, error, refresh, and empty states.
 - [ ] AC6: API and app tests cover authorization, filtering, pagination, empty data, author resolution, star rendering, and i18n contracts.
 
@@ -54,7 +54,7 @@ Transcend: assumption-based — a transparent reputation history may improve lon
 
 ### Approach
 
-Extend the existing feedback read boundary with a team-scoped, authenticated query. Project each submitted `match_votes` target into a team opinion and resolve authors in a bounded batch. Reuse the existing `(targets.teamId, createdAt)` index and aggregate reputation fields. Add a paginated app repository call and a shared profile section. Use cursor-backed API pagination with a fixed app page size of ten and an app-side cursor history for previous/next navigation.
+Extend the existing feedback read boundary with a team-scoped, authenticated query. Project each submitted `match_votes` target into a team opinion and resolve authors in a bounded batch. Reuse the existing `(targets.teamId, createdAt)` index and aggregate reputation fields. Add a paginated app repository call and a shared profile section. Use cursor-backed API pagination with a fixed app page size of five and an app-side cursor history for previous/next navigation.
 
 The API must exclude prompt-only records and return only safe public author fields. The app must render fractional star fill without changing the persisted average.
 
