@@ -30,24 +30,26 @@ Transcend: assumption-based — durable player reputation may improve long-term 
 - R4: Preserve backward compatibility: older apps may continue submitting team-only ballots, and historical targets without a type remain team targets.
 - R5: Store typed `TEAM` and `USER` targets in the existing `match_votes` document keyed by match and voter; do not create a new feedback collection.
 - R6: Allow the voter to select any subset of authorized non-self participants across teammates, opponents, and substitutes.
-- R7: Each selected user target requires 1–5 stars and may include optional skill endorsements and an optional bounded comment.
+- R7: For each selected user target, skill endorsements remain independently optional; comments require a 1–5 star rating, and both player and team comments are limited to 200 Unicode code points.
 - R8: Skill endorsements are binary votes over the existing player-skill taxonomy and never alter progression skill values.
 - R9: Show aggregate player stars, vote count, skill endorsement counts, and paginated player opinions on owner and visitor profiles, matching team-opinion interaction patterns.
 - R10: Emit privacy-safe silent player-reputation invalidations after successful persistence so visible/cached profiles refresh reactively.
 - R11: MVP selection and a global player leaderboard are excluded.
+- R12: Make the post-match wizard legible and recoverable: show its two- or three-step progress, provide a standard skip action for optional feedback, validate incomplete drafts at their source, progressively disclose team and player forms in avatar-led cards, and confirm discard of unsent local input.
 
 ### Done When
 
 - [ ] AC1: Eligible participants can complete result, optional team feedback, optional player feedback, and one final feedback submission without an intermediate feedback write.
 - [ ] AC2: Empty feedback closes locally through `Skip feedback` and remains available from History.
 - [ ] AC3: The API accepts old team-only clients, classifies historical untyped targets as `TEAM`, and stores new typed team/user targets in `match_votes`.
-- [ ] AC4: The API rejects outsiders, self-ratings, duplicate targets/skills, invalid stars/comments, unauthorized targets, and changed repeat submissions.
+- [ ] AC4: The API accepts star-only, skill-only, or combined player feedback; it requires stars whenever a player comment is present and rejects empty player targets, outsiders, self-feedback, duplicate targets/skills, comments over 200 Unicode code points, invalid provided stars, unauthorized targets, and changed repeat submissions.
 - [ ] AC5: One transaction inserts the ballot and updates all affected team/player aggregates without partial writes; exact retries are idempotent.
-- [ ] AC6: Player endorsements increment counts independently from 1–99 progression skills.
-- [ ] AC7: Owner and visitor player profiles show average stars, count, ordered skill endorsements, and five-opinion cursor pages with author, stars, skills, comment, and friendly timestamp.
+- [ ] AC6: Player endorsements increment independently from 1–99 progression skills and from star aggregates; skill-only feedback never increments star vote count or total.
+- [ ] AC7: Owner and visitor player profiles show average stars, star-vote count, ordered skill endorsements, and five-opinion cursor pages for star or comment feedback with author, optional stars, optional comment, and friendly timestamp; skill-only feedback contributes only to endorsement aggregates.
 - [ ] AC8: Player opinions never expose match IDs, participation evidence, prompt metadata, or unrelated private fields.
 - [ ] AC9: A successful player rating emits a silent privacy-safe invalidation; delivery failure never rolls back feedback.
 - [ ] AC10: API and app tests cover compatibility, wizard flow, validation, persistence, aggregation, privacy, pagination, i18n, accessibility, and invalidation.
+- [ ] AC11: Captains see Result → Team feedback → Player feedback as three steps; other participants see the two feedback steps. Team and player targets use expandable avatar-led cards, team cards show the team alias, team tags use inline multiselect chips, optional star ratings can be cleared, incomplete feedback remains visible with its validation message, and leaving an unsent draft requires confirmation.
 
 ### Not Included
 
@@ -92,7 +94,7 @@ The player profile exposes aggregate reputation and a safe opinion projection. O
 |---|---|---|---|---|
 | E1 | AC3–AC6 | API domain/service/repository/transaction tests | `stg-api/src/test/kotlin/com/arzov/streeling/{core,app,infra}` | V2/V3 human-run per README |
 | E2 | AC3–AC5, AC8 | API route/DTO/privacy tests | `stg-api/src/test/kotlin/com/arzov/streeling/ui` | V2/V3 human-run per README |
-| E3 | AC1–AC2, AC7, AC10 | App wizard/repository/presentation tests | `stg-app/composeApp/src/commonTest` | V2/V3 human-run per README |
+| E3 | AC1–AC2, AC7, AC10–AC11 | App wizard/repository/presentation tests | `stg-app/composeApp/src/commonTest` | V2/V3 human-run per README |
 | E4 | AC9 | API/app notification mapping tests | API/app notification test paths | V2/V3 human-run per README |
 | E5 | AC10 | Static resource and schema review | i18n files, Mongo index declarations | V1 |
 
