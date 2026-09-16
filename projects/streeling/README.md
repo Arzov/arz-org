@@ -65,7 +65,7 @@ Ordinary Streeling specifications live at `projects/streeling/.ai/specs/stg-{fea
 
 | Artifact | GitHub location |
 |---|---|
-| Canonical work, decisions, and evidence | [`Arzov/arz-org` Issues](https://github.com/Arzov/arz-org/issues) bodies, comments, or attachments |
+| Canonical work and terminal resolution | [`Arzov/arz-org` Issues](https://github.com/Arzov/arz-org/issues): Objective and Tasks in the body, one Resolution comment at closure, and attachments when needed |
 | Product code, configuration, and versioned documentation | The relevant approved Streeling project repository listed above |
 | Durable STG artifacts | An approved Streeling project repository recorded in the canonical Issue, as one versioned Markdown or CSV file |
 

@@ -7,7 +7,7 @@ The complete request-to-closure contract is the canonical [work-management refer
 - All new operational work uses Issues in `Arzov/arz-org` as the canonical record. This repository is the central Arzov company/project workspace and uses `Scope=ARZ`.
 - Every Issue is standalone. Parent/child relationships, sub-Issues, nested Issues, and initiative hierarchy are forbidden.
 - Multiple steps or deliverables for one outcome stay as a Markdown task checklist inside that Issue. Distinct outcomes use separate standalone Issues and dependency links only.
-- Each Issue owns its body, lifecycle state, assignment and ownership, dependencies, acceptance criteria, approvals, blockers, and evidence. Specs preserve decisions without duplicating execution state.
+- Each Issue body contains only a concise Objective and actionable Tasks. Labels and Project fields carry metadata; specs, artifacts, PRs, provider records, and the terminal Resolution comment preserve supporting decisions and evidence.
 - Every Issue has one registered scope: `ARZ` for the Arzov company/project context or `STG` for Streeling. Department options are `TCH` and `GRW`.
 - Visible IDs are uppercase scope code plus central number (`ARZ-31`, `STG-142`); branch tokens use lowercase (`arz-31`, `stg-142`). Agents never invent the number.
 - The common labels are `state:todo`, `state:ready`, `state:in-progress`, `state:blocked`, `state:review`, `state:done`, and `state:cancelled`. Todo means captured with planning incomplete; Ready means the planning gate passed. Done and cancelled are terminal; labels do not automatically close or reopen Issues.
@@ -34,7 +34,7 @@ One simple form covers department-agnostic standalone Issues. Issues carry exact
 
 `.github/issue-taxonomy.json` is the source of truth for label tuples. Any authorized agent may create them via `gh`; GitHub is the permission authority and conflicting tuples are surfaced rather than silently overwritten.
 
-The form collects simple-English goal, requirements, `Done when`, scope, plan, owner, dependencies, an internal work checklist when needed, evidence, artifact decision, priority, optional Target Date, and human gates. Leader envelopes own technical paths, commands, and frozen contracts.
+The template collects only a simple-English Objective and Markdown Tasks checklist. Leader envelopes and applicable specs own planning detail, dependencies, evidence, technical paths, commands, and frozen contracts.
 
 ## Planning and Terminal Gates
 
@@ -44,6 +44,7 @@ The form collects simple-English goal, requirements, `Done when`, scope, plan, o
 - Code closes through a human-approved final PR merge carrying `work:final` and the approved close reference, or through an explicitly authorized repair close after that merge is verified.
 - Cancellation records a human-approved rationale, uses `state:cancelled`, and closes as not planned.
 - Reopen is human-approved, returns the open Issue to `state:todo`, and requires reassessment of scope, dependencies, validation/evidence, branch need, and Target Date before Ready.
+- No manual Issue comments are added before closure or cancellation. A single terminal Resolution comment records the outcome, completed work, validation, references, omissions, and residual risk.
 
 ## PR Linkage
 Every intermediate PR uses the non-closing work-item reference. Exactly one completing PR carries `work:final` and the closing reference. Work start creates immediate non-draft PRs; closure readies legacy drafts and attempts required reconciliation before the final PR.

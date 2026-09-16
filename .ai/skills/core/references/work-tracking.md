@@ -4,8 +4,8 @@ This reference defines central Issue identity, taxonomy, and portfolio-index met
 
 ## System of Record
 
-- All new operational work is tracked in standalone `Arzov/arz-org` Issues. Those Issues are canonical and own the body, lifecycle state, assignment and ownership, dependencies, acceptance criteria, approvals, blockers, and evidence.
-- `Arzov/arz-org` is the central workspace for Arzov company/project governance and Issues. Its `arz-` prefix is consistent with `Scope=ARZ`. Artifact content belongs in Issue bodies, comments, or attachments, or in approved versioned project repositories. Specs preserve approved decisions; commits, PRs, tests, ADRs, and project folders remain supporting durable memory.
+- All new operational work is tracked in standalone `Arzov/arz-org` Issues. Each body contains only a concise `Objective` and actionable `Tasks`; labels, Project fields, specs, artifacts, PRs, and provider records carry the supporting metadata and detail.
+- `Arzov/arz-org` is the central workspace for Arzov company/project governance and Issues. Its `arz-` prefix is consistent with `Scope=ARZ`. No manual Issue comment is added before closure. The single terminal `Resolution` comment summarizes completed work, validation, references, omissions, and residual risk. Specs preserve approved decisions; commits, PRs, tests, ADRs, attachments, and project folders remain supporting durable memory.
 - Every central operational Issue must be indexed in exactly one private organization Project, approved only as a non-canonical portfolio index. Create the canonical Issue first, then add it to the Project; indexing is mandatory but never changes lifecycle:
   - Owner: `Arzov`.
   - Title: `Arzov Work`.
@@ -43,7 +43,7 @@ Every Issue has exactly one type, one state, one scope, the `work:standalone` la
 
 ## Intended Issue Forms
 
-The single work form collects simple-English planning inputs: goal, requirements, `Done when`, scope, owner, dependencies, an internal work checklist when needed, artifact/branch decision, evidence, human gates, optional spec links, priority, and optional Target Date. Technical paths, commands, and frozen contracts belong in leader-owned envelopes, not requester-facing forms.
+The single work template collects only a simple-English objective and Markdown task checklist. Labels and `Arzov Work` carry classification and portfolio metadata. Detailed plans, dependencies, evidence contracts, technical paths, commands, and frozen contracts belong in leader-owned envelopes or an applicable `spec.md`, not the Issue body.
 
 Local Issue Forms define intended intake; confirm deployed GitHub state with a read-only receipt. Any authorized agent may maintain forms or GitHub state inside its envelope.
 

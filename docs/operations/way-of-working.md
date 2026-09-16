@@ -7,7 +7,7 @@ Canonical contract: [work management](../../.ai/skills/work-management/reference
 1. **Request** — user asks the CEO for an outcome or change.
 2. **Investigation** — CEO reads current context directly or delegates bounded read-only investigation.
 3. **Clarification** — if material information is missing, ask one grouped set of plain-English questions and state assumptions.
-4. **Draft** — CEO prepares a simple-English Issue with goal, requirements, `Done when`, scope, plan, owner, dependencies, evidence, priority, optional Target Date, and human gates.
+4. **Draft** — CEO prepares a simple-English Issue containing only a concise Objective and actionable Tasks; detailed contracts remain in an applicable spec or execution envelope.
 5. **Human decision** — approve, request changes, reject, or capture incomplete work.
 6. **Materialize** — an authorized agent creates the `Arzov/arz-org` Issue, indexes it in `Arzov Work`, sets metadata, and verifies receipts.
 
@@ -19,6 +19,7 @@ Canonical contract: [work management](../../.ai/skills/work-management/reference
 - Planning creates no branch and performs no implementation.
 - Every task has a standalone Issue. Parent/child relationships and sub-Issues are forbidden; multiple steps for one outcome remain a checklist inside that Issue, while distinct outcomes use separate Issues connected only by dependencies.
 - Issues and operational comments use simple English.
+- No manual Issue comment is posted before closure or cancellation. The one terminal Resolution comment summarizes completed work, validation, references, omissions, and residual risk.
 - Every approved executable project task creates central `{scope-code}/{issue}-{shortname}` from `main` and opens a non-draft PR to `main` alongside required child/project routes. Gitlinks/specifications belong only there; never leave them on local `main`.
 
 ## II. Implementation
@@ -75,6 +76,7 @@ Mocked tests prove code behavior only; they never prove real provider, transacti
 - Delete merged temporary branches only after verified Issue `Done`/closed and Project `Done` receipts.
 - Never delete permanent `main` or `dev`.
 - Publication, deployment, spend, outreach, and scaling require exact envelope authorization; Planning/review never implies them.
+- At closure, update the Issue task checkboxes and add one Resolution comment after the terminal result is known. Reopen adds no comment; a later closure adds a new Resolution without rewriting history.
 
 ## Governance Changes
 

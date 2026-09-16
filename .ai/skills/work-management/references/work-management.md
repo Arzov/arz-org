@@ -15,6 +15,8 @@ Arzov uses two flows for every department: Planning and Implementation. Central 
 | Record | Rule |
 |---|---|
 | Operational work | One central Issue in `Arzov/arz-org`; English, concise, observable |
+| Issue body | Exactly `Objective` plus a Markdown `Tasks` checklist |
+| Manual comments | None before closure; one `Resolution` comment when closing or cancelling |
 | Project index | Add every Issue to `Arzov Work`; Issue wins every conflict |
 | Issue model | Every Issue is standalone; parent, child, sub-Issue, and initiative hierarchy are forbidden |
 | Internal decomposition | Keep multiple steps or deliverables for one outcome as a Markdown task checklist in that Issue |
@@ -26,7 +28,7 @@ Arzov uses two flows for every department: Planning and Implementation. Central 
 1. **Request** — the user asks the CEO for an outcome, change, decision, campaign, fix, chore, or other work.
 2. **Investigation** — the CEO reads current context directly or delegates bounded read-only investigation. Investigation creates no implementation.
 3. **Clarification** — if scope, outcome, constraints, owner, or acceptance is unclear → ask one grouped set of plain-English questions; label unresolved assumptions.
-4. **Draft** — the CEO prepares a simple-English Issue plan and applies the decision filter. No branch or implementation starts.
+4. **Draft** — the CEO prepares the simple-English objective and task checklist, retains detailed planning in the applicable spec/envelope, and applies the decision filter. No branch or implementation starts.
 5. **Human decision** — approve, request changes, reject, or capture incomplete work.
 6. **Materialize** — an authorized agent creates the Issue, adds it to `Arzov Work`, sets metadata, and reads it back.
 
@@ -52,56 +54,17 @@ Arzov uses two flows for every department: Planning and Implementation. Central 
 | Priority | `P0`–`P3`; default proposal `P2` when the user supplies no stronger signal |
 | Target Date | Optional; for `type:campaign`, human-approved proposed publication date; otherwise required only for time-bound work as acceptance/closure planning |
 
-### Simple Issue Body
+### Issue Body
 
 ```markdown
-# Goal
+## Objective
 
-What should change, who benefits, and why it matters.
+One concise outcome and why it matters.
 
-# Requirements
+## Tasks
 
-- Requirement one
-
-# Done when
-
-- [ ] Observable result one
-
-# Scope
-
-Included:
-- ...
-
-Not included:
-- ...
-
-# Plan
-
-- Main approach:
-- Deliverables:
-- Dependencies or blockers:
-- Repository artifact: <path, or no branch>
-
-# Work checklist
-
-- [ ] Step or deliverable one
-
-# Ownership
-
-- Accountable agent: CEO (`org-ceo`)
-- Human approver: <name>
-- Scope: <ARZ | STG>
-- Department: <TCH | GRW>
-- Priority: <P0 | P1 | P2 | P3>
-- Target Date: <YYYY-MM-DD, or none>
-
-# Evidence
-
-- <criterion> -> <required evidence>
-
-# Links
-
-- Specification or artifact: <link, or none>
+- [ ] Concrete deliverable or action
+- [ ] Verify the observable outcome
 ```
 
 - Issue title = concise outcome, no ID/type/scope/department prefix.
@@ -109,6 +72,9 @@ Not included:
 - Every new Issue uses `work:standalone`. Never create or recommend parent/child links or GitHub sub-Issues.
 - Use the work checklist for several steps within one outcome. Create another standalone Issue only for a distinct outcome; link dependencies without creating hierarchy.
 - Issues and operational comments use simple English.
+- Labels and `Arzov Work` own type, lifecycle, scope, department, priority, assignee, and Target Date metadata; do not duplicate them in the body.
+- Detailed requirements, scope boundaries, dependencies, risks, evidence contracts, and human gates remain in an approved `spec.md`, leader envelope, or provider record when needed. Translate only actionable deliverables and verification into `Tasks`.
+- Do not add manual Issue comments during planning, implementation, review, blocking, or reopen. Automatic GitHub timeline events and linked PRs are not manual comments. Record a blocker by updating an applicable unchecked task and lifecycle metadata.
 
 ## II. Implementation
 
@@ -193,22 +159,44 @@ todo -> ready -> in-progress -> review -> done
 
 1. CEO maps evidence to `Done when`;
 2. human accepts or requests changes;
-3. authorized agent records acceptance, sets `state:done`, closes completed, syncs Project `Done`, and verifies.
+3. authorized agent updates the task checkboxes, closes completed, adds the single `Resolution` comment, sets `state:done`, syncs Project `Done`, and verifies.
 
 ### Code
 1. fan-in, tests/checks, PR identity, current head, and dependencies are assessed;
 2. human requests completed-code closure;
 3. authorized agent readies legacy drafts and attempts admin merges in dependency order, central final last;
-4. reconcile Issue `state:done`, closed-completed, and Project `Done`;
-5. only after terminal receipts, delete eligible merged temporary branches remotely and locally.
+4. update the task checkboxes and add the single `Resolution` comment after the final merge/closure result is known;
+5. reconcile Issue `state:done`, closed-completed, and Project `Done`;
+6. only after terminal receipts, delete eligible merged temporary branches remotely and locally.
 
 - Attempt `gh pr merge --admin --match-head-commit` across every provider-bypassable review/check rule; conflict, stale/wrong SHA/route, or provider denial blocks.
 - Never fabricate or self-submit a human review.
 
 ### Cancellation and Reopen
 
-- Cancellation: explicit human rationale · close abandoned PRs without merge · exact `preserve`/`delete` per unmerged temporary branch · `state:cancelled` · close not planned · Project `Cancelled` · receipts.
-- Reopen: explicit human reason · open Issue · `state:todo` · Project `Todo` · full planning reassessment before `Ready`.
+- Cancellation: explicit human rationale · close abandoned PRs without merge · exact `preserve`/`delete` per unmerged temporary branch · update task checkboxes · close not planned · add one `Resolution — Cancelled` comment · `state:cancelled` · Project `Cancelled` · receipts.
+- Reopen: explicit human reason · open Issue without a manual comment · `state:todo` · Project `Todo` · full planning reassessment before `Ready`. A later terminal outcome adds a new resolution comment and preserves the earlier one.
+
+### Resolution Comment
+
+The human closure or cancellation request is the only authorization for a manual Issue comment. Use one concise terminal comment:
+
+```markdown
+## Resolution
+
+Brief outcome summary.
+
+### Completed
+- Change or deliverable completed.
+
+### Validation
+- Command/evidence and result, including omitted checks and residual risk.
+
+### References
+- PR, release, artifact, or provider receipt.
+```
+
+Use `## Resolution — Cancelled` for cancellation. Never post planning, progress, handoff, review, blocker, evidence-only, or reopen comments before a terminal decision.
 
 ## Growth and External Execution
 

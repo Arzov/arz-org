@@ -117,17 +117,18 @@ Common shapes:
 ```sh
 gh issue create --repo Arzov/arz-org --title <title> --body-file <path> --label <type> --label <state> --label <scope> --label work:standalone --label <priority>
 gh project item-add <project-number> --owner Arzov --url <issue-url>   # mandatory for every new central Issue — do not skip this step
-gh issue comment '<n>' --repo Arzov/arz-org --body-file <path>
 gh issue edit '<n>' --repo Arzov/arz-org --remove-label 'state:<old>' --add-label 'state:<new>'
-gh issue close '<n>' --repo Arzov/arz-org --reason completed --comment '<receipt>'
-gh issue close '<n>' --repo Arzov/arz-org --reason 'not planned' --comment '<rationale>'
-gh issue reopen '<n>' --repo Arzov/arz-org --comment '<reassessment>'
+gh issue close '<n>' --repo Arzov/arz-org --reason completed
+gh issue comment '<n>' --repo Arzov/arz-org --body-file <resolution-path>   # closure/cancellation only
+gh issue close '<n>' --repo Arzov/arz-org --reason 'not planned'
+gh issue reopen '<n>' --repo Arzov/arz-org
 ```
 
 - `gh project list --owner Arzov` gives `<project-number>` (currently `6`, title `Arzov Work`) if not already cached.
 - After `item-add`, set `Status`, `Scope`, `Department`, and when applicable `Priority` with `gh project item-edit`, using the field/option IDs from `gh project field-list <project-number> --owner Arzov` and matching the Issue's labels — see *Organization Project* below.
 - State transitions, completion, cancellation, and reopen are human decisions recorded in the Issue timeline.
 - They never happen automatically from a merge, a Target Date, or a Project value.
+- Manual Issue comments are forbidden before a human terminal decision. At closure or cancellation, update task checkboxes and add exactly one concise `Resolution` comment after the actual terminal result is known. A merge-closing PR may close first; add the resolution immediately afterward. Reopen adds no comment, and a later terminal cycle adds a new resolution without editing the old one.
 - Verify open/closed status and the resulting `state:*` label with `gh issue view` afterward.
 
 ## Repositories

@@ -60,7 +60,7 @@ projects/{project}/.ai/specs/{scope-code}-{feature-slug}/spec.md
 
 ## Lightweight SDD
 
-A bounded, low-risk work item may keep all four sections in the simple central Issue body. It never skips Planning; it only skips a separate `spec.md`.
+A bounded, low-risk work item may use only the central Issue Objective and Tasks without a separate `spec.md`. It never skips Planning; the CEO still resolves the delivery and evidence contract before execution. Any detail that must remain durable beyond those two sections requires a separate `spec.md` or approved artifact.
 
 Use a separate `spec.md` when any applies:
 

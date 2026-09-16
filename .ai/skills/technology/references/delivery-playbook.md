@@ -65,7 +65,7 @@ Claude Code and OpenCode share the `.ai/` skill content and nothing else. Sessio
 | Conversation memory and in-session task state | No |
 
 - Do not rely on conversation memory to carry mid-work state across a runtime switch.
-- At every natural pause point in multi-round Technology work — not only work start and closure — before a session risks ending, post or update one status comment on the central Issue.
+- Do not post manual Issue comments during planning, execution, review, blocking, handoff, or reopen. Keep the body limited to Objective and Tasks; add the single Resolution comment only after a human closure or cancellation decision and the actual terminal result.
 - That comment states what is done, what is mid-flight with exact branch/commit/PR references rather than descriptions, and the next step.
 - A cold start in either runtime must resume purely by reading that Issue, `spec.md`, and `git log`/`gh pr view` output.
 
