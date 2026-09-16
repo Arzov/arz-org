@@ -11,7 +11,8 @@
   ],
   "skills": {
     "paths": [
-      "projects/streeling/.opencode/skills/stg-mongo-data-modeling"
+      "projects/streeling/.opencode/skills/stg-mongo-data-modeling",
+      "projects/streeling/.opencode/skills/stg-deployment"
     ]
   },
   "agent": {

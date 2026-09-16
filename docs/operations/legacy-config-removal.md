@@ -6,7 +6,7 @@ Date: 2026-07-18 · Revision: `global-work-project`
 
 The earlier `agent-layer-only` revision truthfully removed no legacy agent/runtime file and treated the then-existing local portfolio application as out of scope. The approved `global-work-project` revision supersedes only that disposition: the duplicate local portfolio application and its dedicated root hooks are retired, while mixed files retain unrelated operations behavior.
 
-The active runtime is root `opencode.json`, runtime agent/skill stubs, and canonical `.ai/skills/**`. Approved project skills are registered by exact folder; `stg-mongo-data-modeling` is currently registered. The retired application is not an active runtime component or portfolio fallback.
+The active runtime is root `opencode.json`, runtime agent/skill stubs, and canonical `.ai/skills/**`. Approved project skills are registered by exact folder; `stg-mongo-data-modeling` and `stg-deployment` are currently registered. The retired application is not an active runtime component or portfolio fallback.
 
 ## Removal Register
 
