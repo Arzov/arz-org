@@ -28,6 +28,7 @@ Entertain: yes · Connect: yes · Transcend: no
 - R4: A team with no members is deleted, not persisted; no empty-team classification exists.
 - R5: Existing member genders remain binary `MALE` or `FEMALE`. Non-binary or other member values are out of scope until separately designed.
 - R6: This work does not expose team gender in challenge or other API responses. A later planned task decides the presentation and authorization contract.
+- R7: On API startup, idempotently scan non-empty historical team rosters and persist their derived `gender`. The backfill may change only that field, skips malformed or empty rosters, and never deletes a team.
 
 ### Done When
 
@@ -36,11 +37,11 @@ Entertain: yes · Connect: yes · Transcend: no
 - [ ] AC3: Removing or leaving recomputes and persists the remaining single-gender classification.
 - [ ] AC4: Team document round trips the persisted gender without changing roster behavior.
 - [ ] AC5: No response DTO, route, or challenge display contract changes.
+- [ ] AC6: Startup backfill corrects a missing or stale gender for valid non-empty historical rosters and is a no-op on repeat execution.
 
 ### Not Included
 
 - Non-binary or missing member gender support.
-- Backfilling historical team documents.
 - Exposing team gender in challenge, search, profile, or any client response.
 - Changing team deletion semantics for an empty roster.
 
@@ -48,7 +49,7 @@ Entertain: yes · Connect: yes · Transcend: no
 
 ### Approach
 
-Add a domain `TeamGender` value with a single roster-derived calculation. Store it in `Team` and `TeamDocument`. Invoke the calculation at creation and immediately before the existing repository update after add, drop, and leave mutations. The existing empty-team deletion path remains unchanged.
+Add a domain `TeamGender` value with a single roster-derived calculation. Store it in `Team` and `TeamDocument`. Invoke the calculation at creation and immediately before the existing repository update after add, drop, and leave mutations. At startup, use raw BSON documents to conditionally set only `gender` for valid non-empty historical rosters; the filter includes the scanned roster to avoid overwriting a concurrent roster update. The existing empty-team deletion path remains unchanged.
 
 ### Artifacts and External Actions
 
@@ -56,13 +57,15 @@ Add a domain `TeamGender` value with a single roster-derived calculation. Store 
 |---|---|---|
 | Technical specification | `projects/streeling/.ai/specs/stg-team-gender/spec.md` | central `stg/207-team-gender` |
 | Backend behavior and tests | `Arzov/stg-api` | `feat/stg-207-team-gender` |
-| External actions | none | none |
+| Startup Mongo backfill | `teams` collection | explicitly authorized by the human; no agent-run production startup |
 
 ### Dependencies and Risks
 
 | Dependency/risk | Mitigation or evidence |
 |---|---|
-| Existing documents lack the new field | Keep a read-time compatible default derived from the stored roster; do not backfill in this task. |
+| Existing documents lack the new field | Keep a read-time compatible default and conditionally backfill valid non-empty rosters at startup. |
+| Startup encounters malformed/empty historical roster data | Skip it, record counts, and do not alter or delete the document. |
+| Concurrent roster update overlaps startup | Update only when the stored roster still matches the scanned roster; otherwise leave it for the next startup or normal roster update. |
 | Empty roster reaches a calculation | Prevent persistence by retaining the existing deletion path; make the domain calculation fail fast if invoked without members. |
 | A future member gender category is introduced | Return to Planning and extend the value contract before accepting it in roster data. |
 
@@ -73,6 +76,7 @@ Add a domain `TeamGender` value with a single roster-derived calculation. Store 
 | E1 | AC1–AC3 | Unit/service behavior tests with in-memory repositories | `stg-api/src/test/kotlin/**/team/` | V3 |
 | E2 | AC4 | Mongo document mapping test | `stg-api/src/test/kotlin/**/infra/team/mongo/TeamDocumentTest.kt` | V3 |
 | E3 | AC5 | Static diff and response-contract review | child PR #45 | V1 |
+| E4 | AC6 | Pure BSON migration tests and startup-hook static review | `TeamGenderMigrationMongoTest.kt`, `RoutingPlugin.kt` | V3/V1 |
 
 ### Technology Tests
 
@@ -83,6 +87,7 @@ Executable applicability: yes
 | TT1 | acceptance | `core/team/TeamGenderTest.kt` | No `TeamGender` calculation or persisted field exists. | none |
 | TT2 | regression | `app/team/CreateTeamServiceTest.kt`, `AddMemberServiceTest.kt`, `DropMemberServiceTest.kt`, `LeaveTeamServiceTest.kt` | Persisted teams retain stale/default gender after roster mutation. | Team, user, membership, device, match, and notification repositories/notifiers |
 | TT3 | mapping | `infra/team/mongo/TeamDocumentTest.kt` | Team document cannot map the new team gender. | BSON codec only |
+| TT4 | migration | `infra/team/mongo/TeamGenderMigrationMongoTest.kt` | No raw BSON derivation/backfill exists. | raw BSON documents; no live MongoDB |
 
 ## 4. Work Packages — STEPS
 
@@ -93,3 +98,4 @@ Executable applicability: yes
 | W3 | CEO | W2 | Red behavior/mapping tests | child route; test paths frozen before production |
 | W4 | CEO or org-worker | W3 | Minimal domain, service, and Mongo implementation | child route; excludes frozen test paths |
 | W5 | CEO | W4 | V3 validation and PR fan-in | central and child routes |
+| W6 | CEO or org-worker | W5 | Authorized startup backfill after CEO-authored migration test | child route; no live database execution |
