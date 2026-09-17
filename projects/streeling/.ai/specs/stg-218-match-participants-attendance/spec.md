@@ -5,10 +5,10 @@ Central work: `Arzov/arz-org#218`
 
 | Section | Owner | Status |
 |---|---|---|
-| §1 Intent | CEO | draft |
-| §2 Delivery Plan | CEO | draft |
-| §3 Evidence | CEO | draft |
-| §4 Work Packages | CEO | draft |
+| §1 Intent | CEO | approved |
+| §2 Delivery Plan | CEO | approved |
+| §3 Evidence | CEO | approved |
+| §4 Work Packages | CEO | approved |
 
 ## 1. Intent — WHAT/WHY
 
@@ -19,22 +19,18 @@ Match Info (`MatchDetailScreen`) shows substitutes but has no unified view of wh
 Entertain: yes (reduces coordination friction and match-day surprises) · Connect: yes (participants get a shared, authoritative view of who is coming) · Transcend: no (informational/coordination feature, not a differentiator)
 
 ### Requirements
-- R1: The API projects the current participant roster for a match: local-team members, visiting-team members, and substitutes recorded in `matches.substitutes`, each with public identity (name/username/avatar), team (`LOCAL`/`VISIT`/none for a substitute not on either roster), roster status, and current attendance state.
-- R2: A new participant (a roster member at match-participant-list read time, or a substitute upon `ACCEPTED` cover) starts at attendance `PENDING`.
+- R1: The API projects the current participant roster for a match: local-team members, visiting-team members, and substitutes recorded in `matches.substitutes` with status `ACCEPTED`, each with public identity (name/username/avatar), team (`LOCAL`/`VISIT`/none for a substitute), roster status, and current attendance state.
+- R2: A new participant (a roster member at match-participant-list read time, or a substitute upon becoming `ACCEPTED`) starts at attendance `PENDING`. Attendance states are exactly `PENDING`, `CONFIRMED`, `DECLINED`.
 - R3: The participant list reflects roster/substitute joins and leaves before match start; a user who leaves a team or a substitute who is expelled/leaves no longer appears and their attendance record is discarded.
 - R4: Only current match participants may read the participant/attendance list or attendance state for that match; outsiders are rejected.
-- R5: A participant may set only their own attendance; the API rejects a participant trying to set another user's attendance.
+- R5: A participant may set only their own attendance, choosing `CONFIRMED` or `DECLINED`; the API rejects a participant trying to set another user's attendance. A `DECLINED` attendance has no automatic side effect (no auto-invite, no roster/substitute change); it is informational only.
 - R6: Attendance changes are accepted only until match start (`schedule`); once `schedule <= now`, further attendance changes are rejected. A match with no `schedule` set permits attendance changes.
 - R7: Attendance is persisted server-side and returned on every Match Info load/refresh; it is not device-local state.
-- R8: When a participant changes their attendance, every other current participant (excluding the actor) is notified.
+- R8: When a participant changes their attendance, every other current participant (excluding the actor) receives a push notification, following the existing `PushNotifier` port pattern used by `SubstituteLeftNotification`/`SubstituteExpelledNotification`.
 - R9: Match Info and its API handle loading, empty (no participants beyond the roster), conflict (attendance change after match start / stale write), and error states with localized, accessible UI and messages.
 - R10: API and app tests cover authorization (only participants read/write), roster projection (local/visit/substitute correctness), state transitions, persistence across reload, notification fan-out excluding the actor, localization, and accessibility.
 
-### Open Questions (assumption-based until answered)
-- Q1: Exact attendance state set beyond `PENDING` — assumed `PENDING` / `CONFIRMED` / `DECLINED`.
-- Q2: Notification channel — assumed reuse of the existing `PushNotifier` port (push notification), matching `SubstituteLeftNotification`/`SubstituteExpelledNotification` conventions.
-- Q3: Whether a `DECLINED` attendance has any side effect (e.g., freeing a substitute slot) — assumed no automatic side effect; purely informational.
-- Q4: Whether pending (not yet `ACCEPTED`) substitutes are included as participants — assumed no, only accepted substitutes.
+Resolved with the human: attendance states are Pending/Confirmed/Declined; notifications are push via the existing `PushNotifier` port; substitutes have no invitation flow yet, so any substitute present in `matches.substitutes` is already `ACCEPTED` and is the only substitute participation to project; Declined has no automatic side effect.
 
 ### Done When
 - [ ] AC1: Given a match with a local roster, visiting roster, and accepted substitutes, when any current participant requests the participant list, then it returns every current participant with identity, team, roster status, and attendance state, and no other user can read it.
@@ -55,7 +51,11 @@ Entertain: yes (reduces coordination friction and match-day surprises) · Connec
 ## 2. Delivery Plan — HOW
 
 ### Approach
-_Pending clarification and investigation; to be completed before Planning approval._
+API: add an `AttendanceStatus` value object (`PENDING`/`CONFIRMED`/`DECLINED`) and an `attendance: Map<Id, AttendanceStatus>` (or equivalent per-participant record) on `Match`, keyed by userId, defaulting new keys to `PENDING`. Add a `MatchParticipantsService`/route that projects local roster + visiting roster + accepted substitutes into one participant list with identity, team, roster status, and attendance, using the same current-membership resolution pattern as `classifyFeedbackParticipation`. Add a `SetAttendanceService` that authorizes the actor is a current participant and the target of the change, rejects after `schedule`, persists the change, and notifies every other current participant through `PushNotifier` (new `AttendanceChangedNotification`, following `SubstituteLeftNotification`'s shape). No `participantSnapshot`-style copy: attendance/participation stay derived from current membership plus `matches.substitutes`, consistent with STG-18's R12 precedent.
+
+App: extend `MatchDetailScreen` (or a new participants section within it) to render the participant list with attendance state and a control for the current user's own attendance, backed by the new API. Handle loading/empty/conflict/error states with existing localization/accessibility patterns.
+
+Sequencing: API (W1) ships first since the app depends on its contract; app work (W2) can start once the API contract (DTOs/routes) is fixed, even before the API PR merges, by coding against the agreed shape.
 
 ### Artifacts and External Actions
 | Artifact/action | Location/provider | Branch or authorization |
@@ -90,8 +90,7 @@ Executable applicability: yes
 
 ## 4. Work Packages — STEPS
 
-_To be finalized after Planning approval._
-
 | ID | Executor | Depends on | Deliverable or exact paths | Envelope |
 |---|---|---|---|---|
-| W1 | TBD | none | TBD | TBD |
+| W1 | org-worker | none | `stg-api`: `AttendanceStatus` VO, `Match` attendance map, participant-projection service/route, `SetAttendanceService`, `AttendanceChangedNotification`, Mongo persistence, behavior tests (TT1) on `feat/stg-218-match-participants-attendance` in the `stg-api` worktree at `.ai/.worktrees/STG-218-match-participants-attendance/stg-api` | Test-first; mock `PushNotifier`, fake Mongo repository; PR `Arzov/stg-api#46` |
+| W2 | org-worker | W1 (contract) | `stg-app`: Match Info participant/attendance UI, API client calls, loading/empty/conflict/error states, behavior tests (TT2) on `feat/stg-218-match-participants-attendance` in the `stg-app` worktree at `.ai/.worktrees/STG-218-match-participants-attendance/stg-app` | Test-first; fake API client; PR `Arzov/stg-app#40` |
