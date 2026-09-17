@@ -28,6 +28,7 @@ Canonical non-negotiables (GitFlow, coverage, secrets, Terraform, no hardcoding,
 |---|---|
 | Branch grammar | Repository-role matrices, branch tokens, base/target pairs, versioned routes, `no branch`, rejected names |
 | Work start | Authorization, route idempotency, open PRs, `work:final`, linkage receipts |
+| Execution mode | Universal versioned-Issue workspaces, multi-Issue parallelism assessment, route leases, Cloud clone equivalence |
 | Closure | Fan-in, dependency-ordered admin attempts, completing PR last, denial handling, terminal receipts, cleanup |
 | Cancellation | Close abandoned PRs unmerged, then exact `preserve`/`delete` dispositions |
 | Environments and tags | The LOC/DEV/PRD boundary and the exact deployment tag mapping |
@@ -39,6 +40,7 @@ Canonical non-negotiables (GitFlow, coverage, secrets, Terraform, no hardcoding,
 Follow `.ai/skills/work-management/references/work-management.md` without duplicating its lifecycle.
 
 - For Technology work, the CEO owns investigation, planning-gate completeness, dependency graph, branch/no-branch decision, validation level, bounded delegation, evidence fan-in, and the recommendation presented to the declared human approver.
+- Every versioned Issue uses the canonical isolated GitFlow workspace, whether execution is single, sequential, or parallel. For multiple Issues without an execution order, the CEO assesses safe parallel waves and offers parallel `org-worker` execution when viable; it never assumes immediate sequential execution.
 - SDD artifacts support the central work item and never replace its lifecycle or closure record.
 
 GitHub control plane:

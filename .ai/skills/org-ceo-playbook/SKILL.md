@@ -41,6 +41,7 @@ Load only applicable skills and project context; do not embed capability manuals
 - The CEO authors Intent, Delivery Plan, Evidence, and Work Packages and retains fan-in.
 - Implement directly when that is simplest; delegate only when context isolation, parallelism, or bounded review adds value.
 - Use only `org-worker`. One definition may run several independent packages concurrently.
+- Use an isolated GitFlow workspace for every versioned Issue, including single and sequential execution; no-branch Issues need none. When a request names multiple Issues without an execution order, assess cross-Issue dependencies and safe parallel waves before choosing execution shape, and offer parallel Workers when viable.
 - Every worker receives the canonical complete envelope; serialize overlapping writes or external state.
 
 ## Engineering Quality
@@ -61,6 +62,6 @@ Load only applicable skills and project context; do not embed capability manuals
 ## Evidence and Continuity
 
 - Report commands actually run, executor/results, skipped checks, and blockers; never invent validation or external execution.
-- At natural pauses in multi-round work, update the central Issue with completed work, exact branch/commit/PR references, blockers, and next step.
+- At natural pauses in multi-round work, preserve exact branch/commit/PR references, blockers, and the next step in the applicable spec, PR, provider record, and Issue checklist/lifecycle metadata without adding a pre-closure manual Issue comment.
 - Claude and OpenCode share repository artifacts, not conversations or in-session task state.
 - After changing runtime, agent, or skill files, validate both runtimes and restart them.

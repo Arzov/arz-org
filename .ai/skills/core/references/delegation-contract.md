@@ -14,6 +14,8 @@ Canonical contract for every CEO-to-worker package.
 - The CEO models work as a directed acyclic graph; a node is ready only when every declared dependency has completion evidence.
 - Dispatch independent ready nodes concurrently only when allowed writes, external state, frozen decisions, and approvals are disjoint.
 - Serialize overlapping work and reconcile every shared artifact once in CEO fan-in.
+- When a request names multiple Issues without saying sequential or parallel, the CEO evaluates cross-Issue dependencies, repository/path overlap, target-branch interactions, shared external state, and available independent workers before choosing execution shape. if safe parallel waves exist, the CEO offers them to the human instead of defaulting immediately to sequential execution.
+- Every versioned Issue uses the GitFlow isolated-workspace contract regardless of whether execution is single, sequential, or parallel. Explicit human parallel intent controls concurrent Worker dispatch, not workspace creation. No-branch Issues need no repository workspace.
 
 ## Complete Envelope
 
@@ -29,6 +31,20 @@ Every delegated package states all fields; "same as above" is incomplete.
 8. **Validation level** — `V0`, `V1`, `V2`, or `V3`; required checks and README commands.
 9. **Expected evidence** — changed paths, static findings, exact commands, executor/results, coverage when measured, skipped checks, risks, and blockers.
 10. **Mutation boundary** — exact local and external mutations authorized; omission means no external mutation.
+
+For every versioned-Issue workspace package, whether CEO-direct or delegated and whether single, sequential, or parallel, the execution contract additionally freezes:
+
+- absolute local worktree or provider-clone path;
+- repository identity as `{owner}/{repository}` and route lease as `{owner}/{repository}::{branch}`;
+- base SHA and expected remote head SHA, or `ABSENT` when the route does not yet exist;
+- assigned runtime/session;
+- target-merge key as `{owner}/{repository}::{target-branch}`;
+- external-state keys; and
+- handoff state: `allocated`, `active`, `returned`, `blocked`, or `released`.
+
+Only the CEO changes lease or handoff state after read-only reconciliation. An unproven, abandoned, or stale lease stays `blocked` until repository identity, local/remote head, worktree or clone path, dirty state, PR state, and prior runtime absence are reconciled. A worker never creates, moves, removes, repairs, prunes, or reassigns a worktree or provider clone unless the envelope authorizes that exact operation.
+
+CEO-owned handoff transitions are `allocated` after workspace/route verification, `active` when the assigned CEO or worker starts writing, `returned` when that executor stops writing and records complete evidence, and `released` only after both accepted fan-in or explicit terminal disposition and verified local removal or provider disposal. Uncertainty, a failed invariant, or any retained or unverified local worktree/provider clone moves a non-released lease to `blocked`; read-only reconciliation may restore it to `active` for the proven owner or move it to `released` only after the complete release conditions hold.
 
 ## Lightweight Envelope
 

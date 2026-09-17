@@ -28,6 +28,8 @@ For GitHub, `gh` authenticates as the current user and GitHub enforces actual pe
 
 Arzov has one accountable agent, `org-ceo`, and one optional non-delegating subagent definition, `org-worker`. The CEO owns Organization, Technology, and Growth decisions and may invoke multiple path-disjoint worker packages concurrently. See [`docs/AGENTS.md`](docs/AGENTS.md).
 
+Every versioned Issue uses an isolated workspace: ignored local worktrees under `.ai/.worktrees/` or isolated provider clones in Cloud. Primary checkouts stay on permanent branches; no-branch Issues need no repository workspace. When a request names multiple Issues without choosing an execution order, the CEO evaluates safe parallel waves and offers parallel worker execution instead of assuming sequential work. Branch grammar, PR roles, release flow, and serialized fan-in remain unchanged.
+
 ## Durable Work
 
 - All future operational Issues live in `Arzov/arz-org` and remain canonical. Exactly one private organization Project, `Arzov Work`, may index only those Issues through exactly one table view named `Portfolio`; the visible columns are exactly Title, Assignees, Status, Scope, Department, Priority, and Target Date, and Scope options are exactly ARZ and STG.

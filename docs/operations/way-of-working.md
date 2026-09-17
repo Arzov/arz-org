@@ -25,11 +25,14 @@ Canonical contract: [work management](../../.ai/skills/work-management/reference
 ## II. Implementation
 1. **Request** — user asks to execute a `Ready` Issue; new/materially changed work returns to Planning.
 2. **Delegate** — CEO decides what to execute directly and what bounded nodes to send to `org-worker`.
-3. **Pre-execution** — CEO verifies state/dependencies/evidence; creates branches and immediate open PRs only for versioned changes.
-4. **Execute** — CEO models a DAG and delegates independent path-disjoint ready packages concurrently.
-5. **Review** — CEO performs fan-in; no separate approving PR review is required.
-6. **Revise** — changes return to execution; material contract changes return to Planning; blockers become `Blocked`.
-7. **Close** — the closure request authorizes readying legacy drafts, admin merge attempts, Issue/Project reconciliation, receipts, and eligible branch cleanup.
+3. **Execution mode** — every versioned Issue uses an isolated workspace. For multiple requested Issues, CEO evaluates dependencies, repository/path overlap, target branches, shared external state, and worker capacity. if safe parallel waves exist and the user did not already choose, CEO asks whether to execute them in parallel; it never defaults immediately to sequential execution.
+4. **Pre-execution** — CEO verifies state/dependencies/evidence; creates worktrees or isolated provider clones, branches, and immediate open PRs only for versioned changes.
+5. **Execute** — local versioned routes use worktrees under `.ai/.worktrees/`; Cloud routes use isolated provider clones. This layout is identical for single, sequential, and parallel work, with one writer per repository branch. No-branch Issues require no repository workspace.
+6. **Review** — CEO performs serialized fan-in; no separate approving PR review is required.
+7. **Revise** — changes return to execution; material contract changes return to Planning; blockers become `Blocked`.
+8. **Close** — the closure request authorizes readying legacy drafts, admin merge attempts, Issue/Project reconciliation, receipts, and eligible branch/worktree cleanup.
+
+Parallel execution is chosen independently from workspace allocation. A direct parallel request or affirmative response to the CEO's concrete parallel-wave offer is sufficient concurrent-dispatch authority; all versioned Issues already use the same isolated workspace structure.
 
 ## Tool Authority
 

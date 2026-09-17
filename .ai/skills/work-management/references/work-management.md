@@ -80,11 +80,12 @@ One concise outcome and why it matters.
 
 1. **Request** — the user asks to execute a `Ready` Issue. New or materially changed work returns to Planning.
 2. **Delegate** — the CEO decides what to execute directly and what bounded nodes to send to `org-worker`; unsupported functions remain with the CEO or a named human.
-3. **Pre-execution** — CEO verifies state, dependencies, branch, evidence, and envelopes. Versioned work materializes its GitFlow branch/open PR before implementation.
-4. **Execute** — the CEO models a DAG and dispatches independent path-disjoint ready packages concurrently. The CEO and workers use runtime-exposed tools inside approved boundaries.
-5. **Review** — CEO performs fan-in and presents evidence; no separate approving PR review is required.
-6. **Revise** — requested changes return to execution; a material scope/acceptance/dependency change returns to Planning; a blocker uses `state:blocked`.
-7. **Close** — the human closure request authorizes merges, Issue/Project reconciliation, receipts, and eligible branch cleanup.
+3. **Execution mode** — every versioned Issue uses an isolated GitFlow workspace; no-branch Issues use none. For unordered multi-Issue requests, the CEO assesses safe parallel waves and asks whether to use parallel Workers when viable. A direct parallel request or affirmative response to that concrete offer is sufficient concurrent-dispatch authority without another confirmation.
+4. **Pre-execution** — CEO verifies state, dependencies, branch, evidence, envelopes, and workspace routes. Approved work start allocates or recovers each isolated workspace, materializes every versioned GitFlow branch/open PR, and reads the resulting workspace and provider state back before implementation.
+5. **Execute** — the CEO models a DAG and dispatches independent path-disjoint ready packages concurrently when authorized. Local versioned routes use worktrees under `.ai/.worktrees/`; Cloud routes use isolated provider clones. Sequential execution uses the same workspace layout, while no-branch Issues require no repository workspace.
+6. **Review** — CEO performs serialized fan-in and presents evidence; no separate approving PR review is required.
+7. **Revise** — requested changes return to execution; a material scope/acceptance/dependency change returns to Planning; a blocker uses `state:blocked`.
+8. **Close** — the human closure request authorizes merges, Issue/Project reconciliation, receipts, and eligible branch/worktree cleanup.
 
 ## Branch Decision
 
@@ -167,14 +168,14 @@ todo -> ready -> in-progress -> review -> done
 3. authorized agent readies legacy drafts and attempts admin merges in dependency order, central final last;
 4. update the task checkboxes and add the single `Resolution` comment after the final merge/closure result is known;
 5. reconcile Issue `state:done`, closed-completed, and Project `Done`;
-6. only after terminal receipts, delete eligible merged temporary branches remotely and locally.
+6. only after terminal receipts, disposition eligible isolated workspaces and delete eligible merged temporary branches remotely and locally under the GitFlow cleanup contract.
 
 - Attempt `gh pr merge --admin --match-head-commit` across every provider-bypassable review/check rule; conflict, stale/wrong SHA/route, or provider denial blocks.
 - Never fabricate or self-submit a human review.
 
 ### Cancellation and Reopen
 
-- Cancellation: explicit human rationale · close abandoned PRs without merge · exact `preserve`/`delete` per unmerged temporary branch · update task checkboxes · close not planned · add one `Resolution — Cancelled` comment · `state:cancelled` · Project `Cancelled` · receipts.
+- Cancellation: explicit human rationale · close abandoned PRs without merge · exact `preserve`/`delete` per unmerged temporary branch, active isolated workspace, and partial artifact · update task checkboxes · close not planned · add one `Resolution — Cancelled` comment · `state:cancelled` · Project `Cancelled` · receipts · eligible local-worktree or provider-clone disposition before branch deletion.
 - Reopen: explicit human reason · open Issue without a manual comment · `state:todo` · Project `Todo` · full planning reassessment before `Ready`. A later terminal outcome adds a new resolution comment and preserves the earlier one.
 
 ### Resolution Comment
