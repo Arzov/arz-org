@@ -4,7 +4,7 @@ description: "Specification-Driven Delivery for any Arzov department. Use when p
 ---
 # Specification-Driven Delivery (SDD)
 
-Every operational task has an approved specification before execution. The simple central Issue is the minimum SDD artifact; complex, cross-repository, durable, or high-risk work adds one persistent `spec.md`.
+Every operational task gets its central route before clarification and an approved specification before production execution. The Issue is minimum SDD; complex, cross-repository, durable, or high-risk work adds one `spec.md`.
 
 ```text
 projects/arzov/.ai/specs/arz-{feature-slug}/spec.md
@@ -19,9 +19,9 @@ projects/{project}/.ai/specs/{scope-code}-{feature-slug}/spec.md
 
 | Record | Owns |
 |---|---|
-| Central Issue | Goal · lifecycle · owner · dependencies · acceptance · approvals · blockers · evidence · priority · Target Date |
+| Central Issue | Objective · Tasks · timeline · open/closed state · Resolution |
 | `spec.md` | Durable approved intent · delivery design · evidence contract · work packages |
-| Project index | Portfolio metadata only |
+| `Arzov Work` | `Status` · `Scope` · `Department` · `Priority` · `Target Date` |
 
 ## Sections
 
@@ -33,10 +33,9 @@ projects/{project}/.ai/specs/{scope-code}-{feature-slug}/spec.md
 | §4 Work Packages — STEPS | CEO | DAG nodes · exact deliverables/paths · executor · envelope link |
 | Fan-in | CEO | Scope/evidence reconciliation · human recommendation |
 | Closure | Declared human + authorized operator | Acceptance decision · lifecycle/GitHub receipts |
-
 ## Gates
-1. CEO approves §1 after clarification and decision-filter review.
-2. CEO investigates current reality before §2.
+1. Task-start kickoff creates the Issue/workspace/routes before clarification.
+2. CEO clarifies §1 and investigates current reality inside those routes.
 3. §2 cannot be approved until §3 covers every acceptance criterion.
 4. §4 derives from approved §1–§3 and contains only executable packages.
 5. Implementation uses only approved package IDs and envelopes.
@@ -60,7 +59,7 @@ projects/{project}/.ai/specs/{scope-code}-{feature-slug}/spec.md
 
 ## Lightweight SDD
 
-A bounded, low-risk work item may use only the central Issue Objective and Tasks without a separate `spec.md`. It never skips Planning; the CEO still resolves the delivery and evidence contract before execution. Any detail that must remain durable beyond those two sections requires a separate `spec.md` or approved artifact.
+A bounded, low-risk item may use only Issue Objective and Tasks. Planning still resolves delivery/evidence before production work; durable detail uses `spec.md` or an approved artifact.
 
 Use a separate `spec.md` when any applies:
 

@@ -9,7 +9,7 @@ Future organization/repository rulesets must protect permanent `main` and `dev` 
 - deletion and non-fast-forward denial;
 - reviewed pull requests;
 - applicable repository build, lint, test, and clean coverage checks;
-- the future exact GitFlow/central-child validation check, including a complete branch scope code (`arz` or `stg`) and exactly one matching central `scope:arz|stg` label; and
+- future GitFlow validation comparing the complete branch scope code (`arz` or `stg`) with central Project `Scope`; and
 - no automation bypass added merely to make cleanup or reconciliation succeed.
 
 Conditional start, cleanup, and reconciliation jobs must not be required on ordinary PRs. Administrators select the exact check context emitted by a successful non-mutating validation run, not a guessed display name. Existing protections and checks remain in place unless a separately approved change explicitly strengthens them.

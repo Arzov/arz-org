@@ -1,38 +1,38 @@
 # Arzov Way of Working
 
-Canonical contract: [work management](../../.ai/skills/work-management/references/work-management.md). Central Issues are authoritative; `Arzov Work` is an index.
+Canonical contract: [work management](../../.ai/skills/work-management/references/work-management.md). Issues own content/history; `Arzov Work` owns metadata.
 
 ## I. Planning
 
-1. **Request** — user asks the CEO for an outcome or change.
-2. **Investigation** — CEO reads current context directly or delegates bounded read-only investigation.
-3. **Clarification** — if material information is missing, ask one grouped set of plain-English questions and state assumptions.
-4. **Draft** — CEO prepares a simple-English Issue containing only a concise Objective and actionable Tasks; detailed contracts remain in an applicable spec or execution envelope.
-5. **Human decision** — approve, request changes, reject, or capture incomplete work.
-6. **Materialize** — an authorized agent creates the `Arzov/arz-org` Issue, indexes it in `Arzov Work`, sets metadata, and verifies receipts.
+1. **Request** — `start`/`create` task(s), including localized equivalents, authorizes kickoff; consultation-only wording does not.
+2. **Parallelism** — assess full-flow dependencies, paths, targets, external state, and safe waves without asking first.
+3. **Kickoff** — create minimal Issue/Project records, central worktrees/routes and known child routes, push/open PRs, link, and verify.
+4. **Clarification** — after receipts, ask grouped questions and capture answers in the Issue, README, and branch-owned spec/artifact.
+5. **Plan** — investigate, finalize acceptance/evidence/packages, and add child routes discovered inside the task.
+6. **Decision** — approve, revise, cancel, or retain incomplete work; production waits for this Planning Gate.
 
 | Result | State |
 |---|---|
-| Approved complete plan | `Ready` |
-| Incomplete captured plan | `Todo` |
+| Approved complete plan | `Todo` |
+| Incomplete captured plan | `Backlog` |
 
-- Planning creates no branch and performs no implementation.
+- Kickoff creates routes, not production implementation; incomplete work stays `Backlog`.
 - Every task has a standalone Issue. Parent/child relationships and sub-Issues are forbidden; multiple steps for one outcome remain a checklist inside that Issue, while distinct outcomes use separate Issues connected only by dependencies.
 - Issues and operational comments use simple English.
 - No manual Issue comment is posted before closure or cancellation. The one terminal Resolution comment summarizes completed work, validation, references, omissions, and residual risk.
 - Every approved executable project task creates central `{scope-code}/{issue}-{shortname}` from `main` and opens a non-draft PR to `main` alongside required child/project routes. Gitlinks/specifications belong only there; never leave them on local `main`.
 
 ## II. Implementation
-1. **Request** — user asks to execute a `Ready` Issue; new/materially changed work returns to Planning.
+1. **Request** — a started task executes after `Todo`; changed work returns to in-route Planning.
 2. **Delegate** — CEO decides what to execute directly and what bounded nodes to send to `org-worker`.
-3. **Execution mode** — every versioned Issue uses an isolated workspace. For multiple requested Issues, CEO evaluates dependencies, repository/path overlap, target branches, shared external state, and worker capacity. if safe parallel waves exist and the user did not already choose, CEO asks whether to execute them in parallel; it never defaults immediately to sequential execution.
-4. **Pre-execution** — CEO verifies state/dependencies/evidence; creates worktrees or isolated provider clones, branches, and immediate open PRs only for versioned changes.
-5. **Execute** — local versioned routes use worktrees under `.ai/.worktrees/`; Cloud routes use isolated provider clones. This layout is identical for single, sequential, and parallel work, with one writer per repository branch. No-branch Issues require no repository workspace.
+3. **Execution mode** — use the kickoff DAG; run safe path-disjoint waves and serialize overlapping/shared-state packages.
+4. **Pre-execution** — verify `Todo`, dependencies, evidence, envelopes, existing routes, and child routes added during Planning.
+5. **Execute** — use `.ai/.worktrees/` locally or isolated Cloud clones, with one writer per route.
 6. **Review** — CEO performs serialized fan-in; no separate approving PR review is required.
-7. **Revise** — changes return to execution; material contract changes return to Planning; blockers become `Blocked`.
+7. **Revise** — changes return to execution; material contract changes return to `Backlog`; blockers stay at the current status and update an Issue task.
 8. **Close** — the closure request authorizes readying legacy drafts, admin merge attempts, Issue/Project reconciliation, receipts, and eligible branch/worktree cleanup.
 
-Parallel execution is chosen independently from workspace allocation. A direct parallel request or affirmative response to the CEO's concrete parallel-wave offer is sufficient concurrent-dispatch authority; all versioned Issues already use the same isolated workspace structure.
+Task-start intent authorizes safe parallel dispatch; workspace creation never authorizes unsafe concurrency.
 
 ## Tool Authority
 
@@ -62,8 +62,8 @@ Mocked tests prove code behavior only; they never prove real provider, transacti
 |---|---|
 | Accept | Closure |
 | Changes required | `In Progress` |
-| Material plan change | `Todo` / Planning |
-| Blocked | `Blocked` with owner and resume condition |
+| Material plan change | `Backlog` / Planning |
+| Blocked | Keep status; record owner and resume condition in a task |
 | Cancel | Cancellation procedure |
 
 ## Closure
@@ -75,7 +75,7 @@ Mocked tests prove code behavior only; they never prove real provider, transacti
 | Cancelled | Human supplies rationale and exact open PR/branch dispositions |
 | Reopened | Human supplies reason; full Planning reassessment follows |
 
-- Exactly one completing PR carries `work:final` and the closing reference; project work uses central `{scope-code}/{issue}-{shortname}`, while child PRs remain non-closing. Attempt `gh pr merge --admin --match-head-commit` across every provider-bypassable review/check rule; only actual denial, conflict, stale/wrong SHA/route, or dependency blocks.
+- Exactly one completing central PR carries the closing reference; child PRs remain non-closing. Attempt `gh pr merge --admin --match-head-commit` across every provider-bypassable rule; actual denial, conflict, stale/wrong SHA/route, or dependency blocks.
 - Delete merged temporary branches only after verified Issue `Done`/closed and Project `Done` receipts.
 - Never delete permanent `main` or `dev`.
 - Publication, deployment, spend, outreach, and scaling require exact envelope authorization; Planning/review never implies them.

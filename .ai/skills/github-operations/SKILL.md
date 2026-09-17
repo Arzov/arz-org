@@ -16,8 +16,7 @@ description: "Conventions for GitHub CLI work on Arzov repositories, Issues, lab
 - Format contract (conciseness): `.ai/skills/core/references/writing-style.md` — not restated here.
 
 ## Authority model
-
-- Approval lives in the plan, not in the command: a human approves plan, work start, or closure *once* up front; then execute every `gh` operation it implies — reads and mutations alike — without a per-command confirmation ceremony.
+- Task-start intent authorizes minimal Issue/Project records, routes/PRs, linkage, and receipts before clarification; plan approval gates production. Task-start, plan, or closure approval executes implied bounded `gh` operations without per-command confirmation.
 - `gh` authenticates the current user; GitHub enforces server-side exactly what that user may do (repository access, branch protections, organization role, every other right).
 - The agent layer keeps no per-command allowlist; it only adds what GitHub does not — secret hygiene, batching, and receipts.
 
@@ -30,7 +29,7 @@ description: "Conventions for GitHub CLI work on Arzov repositories, Issues, lab
 
 **Batch repetitive mutations.**
 
-- if the same mutation repeats across multiple targets (move several Issues to one `state:*`, label a list of Issues) → one shell invocation (`for`/`xargs` or a multi-target `gh` command), report the batch result once.
+- if one mutation repeats across targets (set one Project option, label several Issues) → one shell invocation or multi-target `gh` command; report once.
 - Never issue N single-target `gh` calls for one logical batch operation.
 
 **Mutation receipts.**
@@ -62,7 +61,7 @@ description: "Conventions for GitHub CLI work on Arzov repositories, Issues, lab
 
 ## GitFlow Operations
 
-Branch grammar, bases/targets, idempotent work start, open PRs, `work:final`, reconciliation, merge order, cancellation, and cleanup are canonical only in `.ai/skills/technology/references/gitflow-guide.md`.
+Branch grammar, bases/targets, work start, PR roles, reconciliation, merge order, cancellation, and cleanup are canonical only in `.ai/skills/technology/references/gitflow-guide.md`.
 
 GitHub-specific additions:
 
@@ -77,7 +76,7 @@ GitHub-specific additions:
 
 ## Labels
 
-`.github/issue-taxonomy.json` is the source of truth for label names, colors, and descriptions. Any authorized agent may create a label by copying the tuple from that file:
+`.github/issue-taxonomy.json` is the source of truth. New Issues use exactly one `type:*` label; `state:*`, `scope:*`, `priority:*`, and `work:*` labels are forbidden.
 
 ```sh
 gh label list --repo Arzov/arz-org --limit 100 --json name,color,description   # inspect first
@@ -94,30 +93,22 @@ gh label create '<name>' --repo Arzov/arz-org --color '<color>' --description '<
 
 Operational work is tracked as Issues in `Arzov/arz-org`, the central Arzov company/project workspace.
 
-| Label family | Cardinality per Issue |
-|---|---|
-| `type:*` | Exactly one |
-| `state:*` | Exactly one |
-| `scope:arz\|stg` | Exactly one |
-| `work:standalone` | Required |
-| `priority:p0\|p1\|p2\|p3` | Exactly one |
-
-- Priority defaults to proposed `P2` when no stronger signal exists. Target Date is optional unless work is time-bound and is human-approved when set/changed.
+- Every Issue has exactly one `type:*` label. `type:initiative` is legacy-only and forbidden on new Issues.
+- Project fields own `Status`, `Scope`, `Department`, `Priority`, and `Target Date`; default proposed Priority is `Medium`.
 - Every new Issue is standalone. Never create or recommend parent/child relationships or GitHub sub-Issues; use a Markdown task checklist inside one Issue for multiple steps or deliverables.
 - Follow the lifecycle in `.ai/skills/work-management/references/work-management.md`.
 - For every new central operational Issue, create the canonical Issue first and then add that Issue to the sole private `Arzov Work` Project.
-- Project indexing is required but remains non-canonical and never changes lifecycle.
+- Project indexing is required because its metadata fields are canonical by concern.
 - Use a concise, human-readable descriptive title when creating a central Issue.
 - The title MUST NOT begin with `[SCOPE][DEPARTMENT]` — for example, `[STG][TCH]` — or otherwise duplicate Scope or Department merely for classification.
-- Use the canonical `scope:*` label and the Project `Scope` and `Department` fields for that metadata.
+- Use Project `Scope` and `Department` for classification.
 - The visible `{SCOPE}-{issue-number}` work ID is derived after creation and is not a title prefix.
 
 Common shapes:
 
 ```sh
-gh issue create --repo Arzov/arz-org --title <title> --body-file <path> --label <type> --label <state> --label <scope> --label work:standalone --label <priority>
+gh issue create --repo Arzov/arz-org --title <title> --body-file <path> --label <type>
 gh project item-add <project-number> --owner Arzov --url <issue-url>   # mandatory for every new central Issue — do not skip this step
-gh issue edit '<n>' --repo Arzov/arz-org --remove-label 'state:<old>' --add-label 'state:<new>'
 gh issue close '<n>' --repo Arzov/arz-org --reason completed
 gh issue comment '<n>' --repo Arzov/arz-org --body-file <resolution-path>   # closure/cancellation only
 gh issue close '<n>' --repo Arzov/arz-org --reason 'not planned'
@@ -125,11 +116,11 @@ gh issue reopen '<n>' --repo Arzov/arz-org
 ```
 
 - `gh project list --owner Arzov` gives `<project-number>` (currently `6`, title `Arzov Work`) if not already cached.
-- After `item-add`, set `Status`, `Scope`, `Department`, and when applicable `Priority` with `gh project item-edit`, using the field/option IDs from `gh project field-list <project-number> --owner Arzov` and matching the Issue's labels — see *Organization Project* below.
-- State transitions, completion, cancellation, and reopen are human decisions recorded in the Issue timeline.
-- They never happen automatically from a merge, a Target Date, or a Project value.
+- After `item-add`, set `Status`, `Scope`, `Department`, and `Priority` with `gh project item-edit`; use current field/option IDs from `gh project field-list`.
+- Status transitions, completion, cancellation, and reopen are human decisions.
+- They never happen automatically from a merge or Target Date.
 - Manual Issue comments are forbidden before a human terminal decision. At closure or cancellation, update task checkboxes and add exactly one concise `Resolution` comment after the actual terminal result is known. A merge-closing PR may close first; add the resolution immediately afterward. Reopen adds no comment, and a later terminal cycle adds a new resolution without editing the old one.
-- Verify open/closed status and the resulting `state:*` label with `gh issue view` afterward.
+- Verify Issue open/closed state and Project fields afterward.
 
 ## Repositories
 
@@ -208,14 +199,14 @@ For a true replacement, protections must overlap:
 
 ## Organization Project — `Arzov Work`
 
-One private organization Project indexes central Issues as a portfolio. It is non-canonical; the Issue always wins on conflict.
+One private organization Project indexes central Issues and owns portfolio metadata. Issues retain work content and terminal history.
 
 | Field | Type | Values |
 |---|---|---|
-| `Status` | Native | `Todo`, `Ready`, `In Progress`, `Blocked`, `Review`, `Done`, `Cancelled` — mirrors the Issue `state:*` |
+| `Status` | Native | `Backlog`, `Todo`, `In Progress`, `Review`, `Done`, `Cancelled` |
 | `Scope` | Single-select | `ARZ`, `STG` |
 | `Department` | Single-select | `TCH`, `GRW` |
-| `Priority` | Single-select | `P0`–`P3` |
+| `Priority` | Single-select | `Urgent`, `High`, `Medium`, `Low` |
 | `Target Date` | Date | For `type:campaign`, human-approved proposed publication date; otherwise intended acceptance/closure date — never a publication authorization, SLA, or trigger |
 
 - It has one table view, `Portfolio`, with columns `Title`, `Assignees`, `Status`, `Scope`, `Department`, `Priority`, `Target Date`.
@@ -223,7 +214,7 @@ One private organization Project indexes central Issues as a portfolio. It is no
 - Inspect and mutate with the standard `gh project` commands: `list`, `view`, `field-list`, `item-list`, `item-add`, `item-edit`, `field-create`, `edit --visibility PRIVATE`.
 - `gh project create` cannot set visibility, so make it private in a follow-up `gh project edit`.
 - Add every central operational Issue, and only Issues from `Arzov/arz-org`, after its Issue creation.
-- The Issue remains canonical.
+- Authority is concern-specific: Issue content/history; Project portfolio fields.
 - The CLI cannot create views, prove a field's DATE subtype, or prove the exact `Portfolio` column layout — do those in the GitHub UI and treat UI state as user-supplied evidence.
 
 ## Receipt

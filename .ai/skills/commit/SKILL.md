@@ -10,17 +10,15 @@ Single global commit procedure. It drafts one atomic Conventional Commit, or cre
 - Commit drafting or execution never authorizes an Issue comment, a state transition, a close, a cancellation, a reopen, a Target Date update, a PR action, or any other lifecycle mutation.
 
 ## Trigger and Authorization
-
 | Trigger | What it authorizes |
 |---|---|
 | Request for a commit message, message review, or message suggestion | Drafting only — never stage, never commit |
 | User's explicit request to commit the current bounded changes | One new commit attempt after preflight |
 | Approved implementation envelope explicitly including commits | Atomic commits for that bounded package after each preflight |
-| Approved work start | Its one deterministic empty GitFlow kickoff when required |
+| Task-start intent | Its deterministic empty GitFlow kickoff when required |
 | Anything else | Draft only; never infer authorization from validation or completion |
 
-Deterministic work-start exception, in full:
-
+Deterministic task-start exception:
 - The CEO or delegated operator may create the kickoff, only when branch head would otherwise equal PR base.
 - Its exact subject is `chore(gitflow): initialize <SCOPE-NUMBER> <route> coordination`.
 - It has the verified start SHA as sole parent, the same tree as that parent, and an empty body; it contains no product change.

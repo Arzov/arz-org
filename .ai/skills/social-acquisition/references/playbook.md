@@ -120,9 +120,8 @@ Report shape is owned by `delegation-contract.md` → *Fan-In*. Social additions
 ## Central Issue Linkage
 
 Submit evidence under `.ai/skills/work-management/references/work-management.md`.
-
 - Cite the supplied central work item on every artifact.
-- if no central work item exists → write `proposed central Issue — not created` and return suggested metadata to the CEO.
+- if no Issue: CEO task-start authority → route-first kickoff; otherwise return `proposed central Issue — not created` metadata.
 - A worker never creates or mutates the Issue, its lifecycle, its hierarchy, the Project, PR linkage, or any GitHub state.
 - Evidence submission never means human acceptance, closure, cancellation, reopening, publication, spend, outreach, or measurement.
 

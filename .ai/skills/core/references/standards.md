@@ -23,8 +23,8 @@ Canonical format contract: `.ai/skills/core/references/writing-style.md` — man
 ## Operational Fluidity
 Bureaucracy is a cost, not a virtue — apply each rule in proportion to actual risk, not maximal ceremony.
 
-- Do not re-confirm an approved plan, work-start, or closure decision; execute everything it implies without per-sub-step re-confirmation. Do not re-investigate context already established in the same session/branch — read only what changed. Batch related mutations (`github-operations.md` → *Authority model*).
-- Approved work start = preflight · planned routes · required zero-diff kickoff · push · open PR · linkage · receipts. Bounded low-risk work may execute and review in one pass.
+- Do not re-confirm task start, plan, or closure; execute implied bounded steps and read only changed context. Batch mutations (`github-operations.md` → *Authority model*).
+- Task-start intent = parallelism assessment · minimal Issue/Project record · isolated central route plus known child routes · kickoff · push · open PR · linkage · receipts; clarification follows inside the routes.
 - Completed-code closure request = ready legacy drafts · dependency-ordered `gh pr merge --admin --match-head-commit` attempts · verified repair-close · cleanup. Attempt every provider-bypassable review/check rule; conflict, stale/wrong SHA/route, or denial blocks. Never preemptively require review, fabricate approval, or weaken protection.
 
 ## Runtime and Tool Authority
@@ -62,9 +62,8 @@ if the user explicitly requests a change to a policy, permission, skill, agent d
 - Every report names the commands actually executed, their attributed output, skipped checks, and blockers. Never claim a result or coverage that was not observed for the reported code.
 
 ## Scope Codes
-
 - `ARZ`/`arz` — Arzov company/project context, including company-wide work and Arzov's own developments; `STG`/`stg` — Streeling project.
-- Scope codes are the three-letter identity for central work IDs, labels, specifications, and branch tokens. Company work uses `ARZ`.
+- Scope codes identify central work IDs, Project metadata, specifications, and branch tokens. Company work uses `ARZ`.
 - Department codes are `TCH` and `GRW`.
 
 ## Departments and Accountability
@@ -77,23 +76,22 @@ The CEO is accountable across all departments:
 | Growth | `grw` | CEO (`org-ceo`) |
 
 `org-worker` may execute bounded packages in any department but owns no department, decision, or fan-in. Functions requiring human expertise remain with the CEO or a named human owner.
-
 ## Specification-Driven Delivery
-- Every task follows Planning and Implementation; its Issue is the minimum SDD record and complex/durable work adds one `spec.md`: `.ai/skills/sdd/SKILL.md`.
+- Every task follows Kickoff → Planning → Implementation; its Issue is minimum SDD and complex/durable work adds one `spec.md`: `.ai/skills/sdd/SKILL.md`.
 - Company specs live under `.ai/specs/`; ordinary project specs under `projects/{project}/.ai/specs/`. Legacy `projects/{project}/specs/` is not a specification root.
 
 ## Delegation
 - The CEO uses dependency graphs and complete work-package envelopes for `org-worker`. Canonical contract: `.ai/skills/core/references/delegation-contract.md`.
 
 ## Central Work
-- Request-to-closure workflow: `.ai/skills/work-management/references/work-management.md`. Central `Arzov/arz-org` Issues are canonical and must be indexed, after Issue creation, in exactly one private organization Project, `Arzov Work`, as non-canonical planning/portfolio metadata only through exactly one table view named `Portfolio`; Project indexing never changes lifecycle.
-- `Arzov/arz-org` is the central Arzov company/project workspace. Identity, taxonomy, index fields, and view columns: `.ai/skills/core/references/work-tracking.md`. Creating or changing GitHub state always requires separate exact authorization and the applicable approval gates.
+- Request-to-closure workflow: `.ai/skills/work-management/references/work-management.md`; Issues own work/history and `Arzov Work` owns portfolio metadata.
+- `Arzov/arz-org` is the central workspace. Identity/taxonomy/fields: `.ai/skills/core/references/work-tracking.md`. Task-start intent is exact kickoff-mutation authorization; other GitHub changes require their applicable gate.
 
 ## Repository-Role GitFlow
 
 Canonical owner: `.ai/skills/technology/references/gitflow-guide.md`.
 
-- `Arzov/arz-org` has permanent `main` only; every approved executable project task creates its temporary `{scope-code}/{central-issue-number}-{shortname}` route from `main` to `main`, even without a central artifact change. Planning-only artifacts/operator context use `main`. Child/project repositories retain permanent `main`/`dev` and exact `feat|fix|chore|rel|hfx|backport` grammar.
+- `Arzov/arz-org` has permanent `main` only; every started task creates `{scope-code}/{central-issue-number}-{shortname}` from `main` to `main` before clarification. Known child artifacts use exact `feat|fix|chore|rel|hfx|backport` grammar.
 - Fastlane Match credentials are the repository-role exception: `Arzov/arz-credentials` keeps administrative `main` plus persistent `{project}-{dev|prd}` branches selected by Match. These branches are environment state, not temporary work, and are excluded from ordinary PR cleanup. LOC has no credentials branch.
 
 ## Derived Knowledge

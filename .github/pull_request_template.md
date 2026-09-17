@@ -21,6 +21,6 @@ Visible ID: <!-- UPPERCASE scope code plus Issue number, for example ARZ-42 or S
 - [ ] Auto-merge stays disabled; admin bypass requires explicit completed-code closure.
 - [ ] This PR does **not** declare or trigger a deployment.
 - [ ] Non-final PR: no closing keyword is present and the central work item remains open.
-- [ ] Final PR only: the `work:final` label is applied and one closing reference targets the same central work item.
+- [ ] Final PR only: one closing reference targets the same central work item.
 
-<!-- A closing keyword is forbidden unless work:final is applied. The final PR may live in any participating repository; use a central final PR only when a central artifact changes. -->
+<!-- A closing keyword is forbidden on intermediate PRs. The mandatory central PR is final for project work. -->

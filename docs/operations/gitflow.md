@@ -5,17 +5,17 @@ The canonical branch/operator runbook is [`.ai/skills/technology/references/gitf
 ## Active Contract Summary
 - Arzov organization `default_repository_branch` is `main` for future repositories; each new repository still verifies its initialized `defaultBranchRef` rather than assuming inheritance.
 - Permanent branches are `main` and `dev`.
-- The three-letter identity token is always the owning lowercase scope code: `org` for company work, `arz` for the ordinary Arzov project, or `stg` for Streeling. `tch` and `grw` are not scope identities. Company work must not use `arz` by default.
+- The identity token is the lowercase Project scope: `arz` for company/Arzov work or `stg` for Streeling. `tch` and `grw` are departments, not scopes.
 - Feature, fix, and chore branches use `feat/{scope-code}-{central-issue-number}-{shortname}`, `fix/{scope-code}-{central-issue-number}-{shortname}`, and `chore/{scope-code}-{central-issue-number}-{shortname}`.
 - Release branches use `rel/{scope-code}-{central-issue-number}-v{major}.{minor}.{patch}-{shortname}`; hotfix branches use `hfx/{scope-code}-{central-issue-number}-v{major}.{minor}.{patch}-{shortname}`. Generated reconciliation uses `backport/{scope-code}-{central-issue-number}-v{major}.{minor}.{patch}-{shortname}-{source-sha7}`.
 - Every temporary branch therefore carries the complete lowercase central Issue token and preserves the exact version/source grammar in the canonical guide.
-- The central work item has exactly one matching `scope:arz|stg` label, and validation compares that label with the branch scope code before accepting the branch/PR linkage.
+- Validation compares the branch scope code with the central Issue's Project `Scope` before accepting linkage.
 - Child feature/fix/chore and backport PRs target `dev`; release/hotfix and central PRs target `main`.
 - `Arzov/arz-credentials` is the Fastlane Match exception: permanent administrative `main` plus persistent `{project}-{dev|prd}` signing branches, currently `streeling-dev`/`streeling-prd`. Match branches are not task routes and never enter ordinary cleanup; LOC has no credentials branch.
-- At approved work start the CEO or operator verifies repository/refs, creates only planned routes, pushes, opens immediate non-draft PRs, links them, and reads receipts. A required kickoff contains no product change.
+- Task start creates the central route and known child routes before clarification, pushes, opens PRs, links them, and reads receipts; kickoff commits contain no product change.
 - Release starts from `dev`; hotfix starts from `main`. Each planned start includes its open PR.
 - After a release/hotfix merges to `main`, an authorized operator creates deterministic reconciliation from that exact SHA to `dev`; it merges before the completing PR unless a human exception applies.
-- Completed-code closure readies legacy drafts, attempts admin merges across every bypassable review/check rule in dependency order, merges `work:final` last, repairs closure if needed, then cleans branches after terminal receipts.
+- Completed-code closure readies legacy drafts, attempts dependency-ordered admin merges, merges the completing central PR last, repairs closure if needed, then cleans branches after terminal receipts.
 - Cancellation merges nothing: every abandoned PR closes unmerged, and every temporary branch is preserved or deleted exactly according to the human record.
 - All operations fail closed on missing, duplicate, unknown, stale, mismatched, or permission-denied state and return read-only receipts.
 - Deployment remains separate from this control plane.

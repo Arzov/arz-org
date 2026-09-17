@@ -1,52 +1,46 @@
 ---
 name: project-context
-description: "Project-context bootstrap policy for any agent starting work inside a project. Read the applicable README before acting; the CEO asks for missing durable context and workers report blockers."
+description: "Route-first project bootstrap. Read the README during kickoff; ask missing-context questions only after routes exist."
 ---
 # Project Context Bootstrap
 
-- Every project's `README.md` is its authoritative context entrypoint; an agent obtains context from that README before acting and closes any gap by capturing the answer back into the README so no one has to ask again.
-- This file does not broaden an envelope, bypass human gates, or move fan-in ownership; runtime-exposed tools remain available for exact authorized actions.
+- Every project `README.md` is its context entrypoint. Read it during task kickoff; missing context never delays minimal route materialization.
+- This skill never broadens an envelope or bypasses human gates.
 
 ## When It Applies
 
-- The agent starts work, resumes work, or lacks the functional, structural, or boundary context to act correctly — scoped to a project.
+- Project work starts/resumes or lacks functional, structural, or boundary context.
 
 | Scope of the work | Authoritative README |
 |---|---|
 | Ordinary project (`STG` Streeling, `ARZ` Arzov) | `projects/{project}/README.md` |
-| Company / `ORG` workspace-level context | Workspace root `README.md` |
+| Company workspace context | Workspace root `README.md` |
 
 - The README stays authoritative; the derived knowledge layer (`knowledge-management`) is non-authoritative synthesis and never replaces the README, the code and tests, or the central Issue, and is updated separately under its own skill.
 
-## Step 1 — Read the Project README First
+## Step 1 — Kickoff Context
 
-1. Before investigating code, planning, or delegating, read the applicable README end to end.
-2. Treat its context — what the project is, how it works, boundaries, scope/code, repositories, specification roots, artifacts — as the baseline.
-3. Escalate to code, tests, or the central Issue only for authoritative state the README explicitly defers to them.
-
-- No agent guesses and proceeds on an invented assumption.
+1. Read the applicable README before selecting known child routes.
+2. Use it plus the request to derive scope/repositories; absent facts become explicit task assumptions.
+3. Materialize known child routes with the central route before questions; add only newly discovered routes during Planning.
 
 ## Step 2 — Handle Missing Context
 
 | Role | Required response to missing context |
 |---|---|
-| CEO (`org-ceo`) | Ask the human the specific unblocking question, capture the answer into the README, then continue or re-dispatch |
-| Worker (`org-worker`) | Stop and report the exact missing context to the CEO as a blocker |
+| CEO (`org-ceo`) | After kickoff, ask one grouped question set; capture durable answers; continue/re-dispatch |
+| Worker (`org-worker`) | Report gaps to the CEO; stop only the affected package |
 
 CEO obligations:
 
-- Ask the human the specific question needed to unblock.
-- Capture the durable, factual part of the answer back into the applicable README, respecting that README's ownership and every normal mutation gate, directly or through a bounded worker package.
-- Continue or re-dispatch the work with the now-sufficient context.
-- Ownership of the two README kinds: an ordinary-project README is project-owned; the workspace root README is company governance; only an authorized agent updates a README, within that ownership and the normal mutation gates.
+- Ask after route receipts; capture durable facts in the owning README and task-specific facts in the Issue/spec.
+- Continue or re-dispatch within the existing routes; create newly identified child routes through GitFlow.
 
 Worker restrictions:
 
-- A worker never asks the human or edits outside allowed writes; Git/GitHub use requires exact field-10 authorization.
-- A worker may edit a README only when that exact path is allowed; the CEO asks the human and owns the update and fan-in.
+- A worker never asks the human or edits outside allowed writes; the CEO owns questions and fan-in.
 
 ## Step 3 — Capture the Answer into the README
 
-- Keep the captured content durable and factual (what the project is or how it works); keep transient task state out of the README — it stays in the central Issue.
-- Add or extend the relevant section only; preserve native product names and existing structure and match the README's existing style and language.
-- Treat the capture itself as a documentation edit; commit/push/PR or other external mutation occurs only when the envelope names it exactly.
+- Keep durable project facts in the README and transient state in the Issue/spec; preserve structure and language.
+- README edits use an authorized task route.

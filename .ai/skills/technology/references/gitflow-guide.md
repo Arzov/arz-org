@@ -4,15 +4,15 @@ Canonical branch grammar and operator procedure. Roles own route correctness and
 
 ## Branch Decision
 
-| Change | Route |
+| Trigger | Route |
 |---|---|
-| No versioned repository artifact | `no branch` |
-| Versioned artifact | One branch in each repository whose content changes |
-| Central governance/artifact changes | Central repository route |
-| Child/project code or artifact changes | Child/project route |
+| Task-start intent | Central branch/workspace/PR always |
+| Known versioned child artifact | Child branch/workspace/PR at kickoff |
+| Child artifact discovered later | Add during in-task Planning |
+| Explicit consultation/review only | No task route |
 
-- Every approved executable project task creates a central coordinator branch in `Arzov/arz-org` before implementation, even when no central artifact changes.
-- Planning creates no branch. Approved work start materializes every planned versioned route before implementation.
+- Task start materializes the central route before clarification, even without a central artifact change; known child routes start with it.
+- Missing details use assumptions and `Backlog`; never delay kickoff for a planning question.
 - Every route references the same central work item.
 
 ## Tokens
@@ -25,7 +25,7 @@ Canonical branch grammar and operator procedure. Roles own route correctness and
 | `{version}` | `v{major}.{minor}.{patch}` |
 | `{sha7}` | Seven lowercase hexadecimal characters |
 
-Visible work ID = `{SCOPE_CODE}-{issue}`.
+Visible ID = `{SCOPE_CODE}-{issue}`; `{scope-code}` = lowercase Project `Scope`; missing/mismatch blocks.
 
 ## Central Repository — `Arzov/arz-org`
 
@@ -34,10 +34,10 @@ Visible work ID = `{SCOPE_CODE}-{issue}`.
 | Permanent | `main` | — | — |
 | Temporary | `{scope-code}/{issue}-{shortname}` | `main` | `main` |
 
-- Every project task uses this central route with its project scope code, even when its only central artifact is the deterministic zero-diff kickoff.
+- Every task uses this central route with its scope code, even when only the zero-diff kickoff changes.
 - `dev`, `feat/*`, `fix/*`, `chore/*`, `rel/*`, `hfx/*`, and `backport/*` are invalid here.
 - A tracked project gitlink, project specification, or other versioned `arz-org` artifact belongs only on this central route. It starts from `main`, uses the project's scope code, targets `main`, and has an immediate open PR. Never stage, commit, or leave it on local `main`.
-- The central PR is always the sole completing `work:final` PR for project work; child/project PRs reference the same Issue but are intermediate and non-closing.
+- The central PR is always the sole completing PR for project work; child/project PRs reference the same Issue but are intermediate and non-closing.
 
 ## Child/Project Repositories
 
@@ -75,26 +75,23 @@ Visible work ID = `{SCOPE_CODE}-{issue}`.
 
 ## PR Contract
 
-| PR | Reference | `work:final` | Closing keyword |
-|---|---|---|---|
-| Intermediate/dependency | Non-closing `Arzov/arz-org#<issue>` | No | No |
-| Final completing PR | Same central Issue | Yes | Approved closing reference |
+| PR | Reference | Closing keyword |
+|---|---|---|
+| Intermediate/dependency | Non-closing `Arzov/arz-org#<issue>` | No |
+| Final central PR | Same central Issue | Approved closing reference |
 
 - Exactly one participating PR is final. For project work, the mandatory central PR is final; child/project PRs are merged first.
-- Non-code/no-branch work closes through Issue evidence, not a PR.
+- Central-only work closes through Issue evidence and its completing central PR.
 - PRs never deploy, publish, spend, or release unless the envelope separately authorizes that action.
 
-## Work Start
-
-The human work-start decision authorizes preflight, isolated-workspace allocation or recovery, branch creation/recovery, push, immediate open PR, linkage, state synchronization, and read-back receipts.
+## Task Start
+`start`/`create` task(s), including localized equivalents, authorizes preflight, minimal Issue/Project records, workspace/route creation, kickoff commits, push, open PRs, linkage, Status sync, and receipts before clarification.
 
 ### Execution Mode Decision
 
-- Every approved versioned Issue route uses an isolated workspace from work start through terminal or preserved disposition: a linked worktree under `.ai/.worktrees/` locally or an isolated provider clone in Cloud. Primary checkouts remain on their verified permanent branches and never host temporary Issue routes.
-- A no-branch Issue creates no repository workspace, whether it runs alone, sequentially, or in parallel.
-- A request naming multiple Issues without a sequencing decision never defaults immediately to sequential execution. The CEO first maps cross-Issue dependencies, repository/path overlap, target-branch interactions, shared external state, lifecycle readiness, and available independent workers.
-- if all or part of the request is parallel-safe, the CEO proposes the safe parallel waves and asks whether the human wants parallel `org-worker` execution unless the request already made that decision explicitly.
-- Explicit parallel intent means either a direct request to run named Issues in parallel or an affirmative response to the CEO's concrete parallel-wave offer. That decision authorizes concurrent Worker dispatch without another confirmation; it does not change workspace allocation. Dependency-bound, overlapping, or shared-state work stays serialized; user preference never overrides a safety dependency.
+- Every started task uses an isolated central workspace through terminal disposition: `.ai/.worktrees/` locally or an isolated provider clone in Cloud. Primary checkouts remain on permanent branches.
+- Before route creation, map cross-task dependencies, path/target overlap, shared external state, and worker capacity from available context.
+- Task start authorizes parallel routes and safe kickoff/planning/test waves without another question. Production waits for the Planning Gate; unsafe implementation serializes.
 - Multiple repositories or packages inside one Issue use sibling worktrees but do not imply concurrent execution. The CEO still dispatches only dependency-ready, path-disjoint packages.
 - A legacy active Issue route already hosted in a primary checkout migrates only at a clean committed checkpoint: return the primary checkout to its verified permanent branch, prove the Issue route is unattached, and then attach that existing route to its worktree. Never stash, force, or copy uncommitted files between workspaces.
 
@@ -109,7 +106,7 @@ Local linked worktrees live only under the ignored central-workspace root:
 ```
 
 - The root ignore rule is exactly `/.ai/.worktrees/`; nothing below it is a versioned artifact.
-- Each versioned Issue receives one central worktree and only the child-repository worktrees its approved routes require. A no-branch Issue receives no repository worktree. All repositories in one versioned Issue bundle are sibling directories; never nest child worktrees inside the linked `arz-org` worktree.
+- Each task receives one central worktree and only required child worktrees. Repositories in one bundle are siblings; never nest child worktrees inside `arz-org`.
 - The primary `arz-org` checkout remains on `main`; primary child checkouts remain on their verified permanent branch during Issue execution.
 - One `{repository identity}::{branch}` route has one active writer and one worktree. Two runtimes never share a mutating worktree, and the same branch is never attached to a second local worktree.
 - The CEO exclusively owns central coordinator worktrees and gitlink fan-in. Workers receive exact child worktree paths and run every command from that repository root after verifying `git rev-parse --show-toplevel`.
@@ -117,7 +114,7 @@ Local linked worktrees live only under the ignored central-workspace root:
 - Cloud or other hosts use provider-managed isolated clones because local worktrees cannot cross filesystems. The same route lease, expected remote SHA, single-writer, normal-push, and fan-in rules apply.
 - Ignore rules are not deletion protection. `git clean -x`, `git clean -X`, broad recursive cleanup under `.ai`, filesystem deletion of `.ai/.worktrees`, force-removal, and moving an active worktree are prohibited.
 
-Workspace allocation uses the complete versioned-Issue workspace contract and freezes, for every route: Issue, repository identity, local worktree or provider-clone path, route-lease key, branch, source/target, base SHA, expected remote head or `ABSENT`, PR role, assigned package/runtime, target-merge key, allowed writes, external-state keys, and handoff state. Shared target merges, fetch/prune, configuration, gitlink updates, and cleanup remain serialized CEO operations.
+Workspace allocation freezes per route: Issue, repository, path, lease, branch, source/target, base SHA, expected remote head or `ABSENT`, PR role, executor, merge key, writes, external-state keys, and handoff. Shared merges, fetch/prune, configuration, gitlinks, and cleanup remain serialized CEO operations.
 
 1. freeze repository, worktree, work ID, source, target, branch, and PR role;
 2. verify authenticated provider identity without printing credentials;
@@ -125,7 +122,7 @@ Workspace allocation uses the complete versioned-Issue workspace contract and fr
 4. inspect local/remote branch and every PR state;
 5. create from the verified source SHA or recover one exact idempotent route;
 6. push without force and open an immediate non-draft PR;
-7. apply `work:final` and the closing reference only to the planned final PR;
+7. apply the closing reference only to the planned final central PR;
 8. link all routes to the central Issue and read every mutation back.
 
 ### Preflight Invariants
@@ -140,7 +137,7 @@ Workspace allocation uses the complete versioned-Issue workspace contract and fr
 
 - Every versioned route opens as non-draft before implementation.
 - Branches with actual artifact changes do not need an empty kickoff.
-- if the provider requires head to differ from base before PR creation → approved work start may create one zero-diff kickoff:
+- if the provider requires head to differ from base before PR creation → task start may create one zero-diff kickoff:
 
 ```text
 chore(gitflow): initialize <SCOPE-NUMBER> <route> coordination
@@ -173,9 +170,9 @@ An explicit human completed-code closure decision authorizes one dependency-orde
 1. verify fan-in, heads/bases, mergeability, checks, dependencies, and final closing reference; mark participating legacy drafts ready;
 2. attempt intermediate PR merges in dependency order;
 3. materialize and merge required release/hotfix reconciliation before the final PR;
-4. merge the one `work:final` PR last;
+4. merge the one completing central PR last;
 5. verify the final merge closed the central Issue as completed;
-6. reconcile exactly `state:done` and Project `Done`;
+6. reconcile Issue closed-completed and Project `Done`;
 7. verify terminal receipts;
 8. disposition eligible isolated workspaces under the inventory/receipt contract, then delete eligible merged temporary branches remotely and locally.
 
@@ -197,7 +194,7 @@ After a release/hotfix merge to `main`:
 ## Cleanup
 
 - Delete only merged temporary branches whose current SHA equals the merged PR head.
-- Delete remote and local refs only after final Issue `done`/closed and Project `Done` receipts.
+- Delete remote and local refs only after Issue closed and Project `Done` receipts.
 - Exclude permanent `main`/`dev`, Fastlane Match `{project}-{dev|prd}`, unmerged/changed/fork/unrelated refs, and branches outside the closure.
 - Missing refs are idempotent no-ops; deletion denial is a cleanup blocker.
 - Final workspace: every uncommitted path attributed/dispositioned, no stale planned gitlink, no expired temporary branch, Issue/Project synchronized.
@@ -211,13 +208,13 @@ Cancellation never merges abandoned work.
 1. human records rationale, partial artifacts, dependencies, and each open PR/branch;
 2. each unmerged temporary branch and active isolated workspace receives exact `preserve` or `delete` disposition, including every dirty, untracked, ignored, or partial artifact;
 3. close abandoned PRs unmerged and verify;
-4. set `state:cancelled`, close as not planned, sync Project `Cancelled`, and verify terminal receipts;
+4. close as not planned, set Project `Cancelled`, and verify terminal receipts;
 5. disposition eligible local worktrees and provider clones under the cleanup inventory/receipt contract;
 6. preserve recorded SHAs or compare-and-delete only unchanged enumerated refs.
 
 ## Reopen
 
-- Reopen returns to `state:todo` and full Planning.
+- Reopen returns Project `Status` to `Backlog` and full Planning.
 - Reassess whether a versioned artifact still needs a branch and use the current verified base.
 - Never automatically reuse or recreate an old route.
 

@@ -33,10 +33,9 @@ Every material claim carries exactly one classification:
 - Minimize personal data; use aggregate, public, or explicitly supplied evidence.
 
 ## Growth Strategy Brief
-
 Each initiative gets only the decision-ready parts required by its approved objective:
 
-- **Work context** — central work ID or proposed linkage, registered `ORG`/`ARZ`/`STG` scope, ordinary project when applicable, business outcome, mission alignment, owner, constraints, dependencies, and decision deadline if supplied.
+- **Work context** — central work ID or proposed linkage, registered `ARZ`/`STG` scope, project when applicable, outcome, mission alignment, owner, constraints, dependencies, and decision deadline if supplied.
 - **Audience** — bounded potential-user segments, evidence-backed problem or need, current alternative, trigger, objections, channel behavior, and unresolved assumptions.
 - **Positioning** — value proposition and message hypothesis per chosen segment, including the proof required for every material claim.
 - **Channel portfolio** — channel role, audience evidence, expected funnel stage, format fit, controllability, cost or effort, learning value, risks, and exclusion rationale.
@@ -100,11 +99,10 @@ Follow `.ai/skills/work-management/references/work-management.md`.
 
 - Growth agents may create or modify GitHub state when the approved envelope names the exact operation and GitHub permits it.
 - The CEO owns Growth planning-gate completeness, in-Issue checklist decomposition, evidence fan-in, and the acceptance recommendation presented to the declared human approver. Growth Issues are always standalone and never use parent/child or sub-Issue relationships.
-- if no central Issue is supplied → use `proposed central Issue — not created` and return the required metadata for authorized routing.
-
+- if no Issue and no task-start authority → return `proposed central Issue — not created`; otherwise use route-first kickoff.
 | Artifact durability | Required location and branch |
 |---|---|
-| Routine plan | Objective and Tasks in the central Issue plus, when needed, one attachment or approved artifact with `no branch`; no manual comments before closure |
+| Routine plan | Central kickoff route plus Objective/Tasks and, when needed, one attachment; no manual comments before closure |
 | Durable beyond the Issue | One versioned Markdown or CSV file in an approved project repository |
 | Durable artifact changing a child repository | Paired `arz-org` branch `{scope-code}/{central-issue-number}-{shortname}` (for `arz` or `stg`, based on and targeting `main`) plus that child repository's applicable documented GitFlow branch for the same central Issue |
 | Central-only versioned work | The `arz-org` branch alone |

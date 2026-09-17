@@ -23,30 +23,28 @@ Canonical non-negotiables (GitFlow, coverage, secrets, Terraform, no hardcoding,
 
 ## GitFlow
 `references/gitflow-guide.md` is the canonical and only GitFlow policy and command source. This playbook never restates it.
-
 | Rule family owned by `references/gitflow-guide.md` | Contents |
 |---|---|
-| Branch grammar | Repository-role matrices, branch tokens, base/target pairs, versioned routes, `no branch`, rejected names |
-| Work start | Authorization, route idempotency, open PRs, `work:final`, linkage receipts |
-| Execution mode | Universal versioned-Issue workspaces, multi-Issue parallelism assessment, route leases, Cloud clone equivalence |
+| Branch grammar | Repository roles, tokens, base/target pairs, routes, rejected names |
+| Task start | Route-first authorization, idempotency, PR roles, receipts |
+| Execution mode | Universal central workspaces, automatic safe waves, route leases, Cloud equivalence |
 | Closure | Fan-in, dependency-ordered admin attempts, completing PR last, denial handling, terminal receipts, cleanup |
 | Cancellation | Close abandoned PRs unmerged, then exact `preserve`/`delete` dispositions |
 | Environments and tags | The LOC/DEV/PRD boundary and the exact deployment tag mapping |
 
-- At approved work start, closure, or cancellation, the CEO or delegated operator executes the runbook end to end; the CEO owns technical route correctness.
+- At task start, closure, or cancellation, the CEO/operator executes the runbook; the CEO owns route correctness.
 
 ## Technology Work Management
-
 Follow `.ai/skills/work-management/references/work-management.md` without duplicating its lifecycle.
 
-- For Technology work, the CEO owns investigation, planning-gate completeness, dependency graph, branch/no-branch decision, validation level, bounded delegation, evidence fan-in, and the recommendation presented to the declared human approver.
-- Every versioned Issue uses the canonical isolated GitFlow workspace, whether execution is single, sequential, or parallel. For multiple Issues without an execution order, the CEO assesses safe parallel waves and offers parallel `org-worker` execution when viable; it never assumes immediate sequential execution.
+- The CEO owns investigation, Planning Gate, DAG, route decisions, validation, delegation, fan-in, and recommendation.
+- Every started task gets a central workspace before clarification; launch safe kickoff/planning/test waves automatically and gate production on Planning.
 - SDD artifacts support the central work item and never replace its lifecycle or closure record.
 
 GitHub control plane:
 
 - Any authorized agent performs exact GitHub Issue/Project/label/Target Date, repository, or administration operations via `gh` following `github-operations`; GitHub is the permission authority.
-- Once the human approves the plan, work start, or closure decision, implied bounded operations execute without per-command confirmation.
+- Task start, plan, or closure approval executes implied bounded operations without per-command confirmation.
 - Verify every mutation with a read-only receipt.
 - Irreversible or wide-blast operations — delete/rename/transfer, `--force`, ruleset replacement, bulk edits — get explicit confirmation first.
 - A passing build, a commit, a PR, or CEO fan-in never by itself closes, cancels, or reopens an Issue; that stays a human-recorded decision.

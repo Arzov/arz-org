@@ -2,7 +2,7 @@
 name: Work item
 about: Capture one standalone outcome and its task checklist.
 title: ''
-labels: 'type:task, work:standalone, state:todo, priority:medium'
+labels: 'type:task'
 assignees: ''
 ---
 

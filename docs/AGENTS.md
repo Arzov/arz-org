@@ -27,7 +27,7 @@ Provider-owned internal helpers may still exist. They are not Arzov roles and ar
 - Departments `TCH` and `GRW` are classification values, not agent identities.
 - The worker receives only complete envelopes and may investigate, plan, test, implement, validate, or review within them.
 - Multiple invocations of the same worker may run concurrently only when writes, external state, decisions, and dependencies are independent.
-- Every versioned Issue uses an isolated workspace: `.ai/.worktrees/` locally or an isolated provider clone in Cloud under the same route-lease contract. No-branch Issues need no repository workspace. For multiple requested Issues without an explicit execution order, the CEO evaluates safe parallel waves and offers parallel worker execution instead of defaulting immediately to sequential work.
+- Task start creates minimal Issue/Project items and central/known-child routes before clarification. Safe kickoff/planning/test waves start automatically; production waits for the Planning Gate and overlapping implementation serializes.
 - The worker never delegates, asks the human, changes lifecycle, accepts work, or infers permission for merge, deployment, publication, spend, outreach, or destructive cleanup.
 
 ## Quality

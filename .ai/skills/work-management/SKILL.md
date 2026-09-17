@@ -3,10 +3,9 @@ name: work-management
 description: "Standalone-Issue work planning and human-gated lifecycle policy. Use when a request plans, creates, executes, reviews, closes, cancels, or reopens work across any department."
 ---
 # Work Management
-
 Canonical request-to-closure workflow: `.ai/skills/work-management/references/work-management.md`.
 
-- Applies to Planning and Implementation across every department: intake, clarification, Issue materialization, execution, review, evidence, closure, cancellation, and reopen.
+- Applies across departments: intake, route-first materialization, clarification, implementation, evidence, closure, cancellation, and reopen.
 - Any agent may use runtime-exposed tools inside an approved envelope; exact publication, deployment, spend, outreach, destructive, or wide-blast actions retain their human gates.
 
 Adjacent owners (authoritative for their own concerns):

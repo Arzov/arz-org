@@ -1,6 +1,6 @@
 # Canonical Work Management
 
-Arzov uses two flows for every department: Planning and Implementation. Central `Arzov/arz-org` Issues are canonical; the private `Arzov Work` Project is a non-canonical portfolio index.
+Arzov uses Kickoff, Planning, and Implementation. Issues own work/history; `Arzov Work` owns portfolio metadata.
 
 | Owner | Canonical file |
 |---|---|
@@ -11,35 +11,35 @@ Arzov uses two flows for every department: Planning and Implementation. Central 
 | GitHub operations | `.ai/skills/github-operations/SKILL.md` |
 
 ## Records
-
 | Record | Rule |
 |---|---|
 | Operational work | One central Issue in `Arzov/arz-org`; English, concise, observable |
 | Issue body | Exactly `Objective` plus a Markdown `Tasks` checklist |
 | Manual comments | None before closure; one `Resolution` comment when closing or cancelling |
-| Project index | Add every Issue to `Arzov Work`; Issue wins every conflict |
+| Project metadata | Add every Issue; owns `Status`, `Scope`, `Department`, `Priority`, `Target Date` |
 | Issue model | Every Issue is standalone; parent, child, sub-Issue, and initiative hierarchy are forbidden |
 | Internal decomposition | Keep multiple steps or deliverables for one outcome as a Markdown task checklist in that Issue |
 | Separate outcomes | Create separate standalone Issues and express ordering through dependencies, never hierarchy |
 | Spec/artifact/PR/test | Supporting contract or evidence; never a second lifecycle record |
 
 ## I. Planning
+1. **Request** — `start`/`create` task(s), including localized equivalents, is task-start intent; explicit consultation/review-only wording is not.
+2. **Parallelism** — before questions, assess dependencies, repository/path overlap, targets, external state, and safe waves from supplied/current context; unresolved facts become assumptions, not pre-route questions.
+3. **Kickoff** — create each minimal Issue and Project item, allocate its isolated central workspace, create/push the central route and known child routes, open PRs, link, and read receipts.
+4. **Clarification** — only after kickoff receipts, ask one grouped question set; capture answers in the Issue, README, and branch-owned spec/artifact by concern.
+5. **Plan** — investigate, apply the decision filter, finalize acceptance/evidence/packages, and add newly identified child routes inside the task.
+6. **Decision** — approve, revise, reject/cancel, or retain incomplete work; task-start already authorizes later implementation once the Planning Gate passes.
 
-1. **Request** — the user asks the CEO for an outcome, change, decision, campaign, fix, chore, or other work.
-2. **Investigation** — the CEO reads current context directly or delegates bounded read-only investigation. Investigation creates no implementation.
-3. **Clarification** — if scope, outcome, constraints, owner, or acceptance is unclear → ask one grouped set of plain-English questions; label unresolved assumptions.
-4. **Draft** — the CEO prepares the simple-English objective and task checklist, retains detailed planning in the applicable spec/envelope, and applies the decision filter. No branch or implementation starts.
-5. **Human decision** — approve, request changes, reject, or capture incomplete work.
-6. **Materialize** — an authorized agent creates the Issue, adds it to `Arzov Work`, sets metadata, and reads it back.
+- Kickoff defaults: current-project scope or `ARZ` · `type:task` · `Medium` · `Backlog` · stable outcome shortname · no Target Date · central-only until a child repository is known.
+- Missing detail never blocks kickoff. Provider/auth denial, route collision, credential exposure, or destructive/wide-blast ambiguity still blocks the affected path.
 
 | Planning result | Initial state |
 |---|---|
-| Complete and human-approved | `state:ready` / Project `Ready` |
-| Capture requested but planning incomplete | `state:todo` / Project `Todo` |
-| Rejected | No Issue unless the user requests a decision record |
+| Complete and human-approved | Project `Todo` |
+| Capture requested but planning incomplete | Project `Backlog` |
+| Rejected after kickoff | Cancel through the terminal procedure |
 
-### Ready Gate
-
+### Planning Gate
 | Field | Requirement |
 |---|---|
 | Goal and scope | Bounded outcome · inclusions · exclusions |
@@ -48,10 +48,10 @@ Arzov uses two flows for every department: Planning and Implementation. Central 
 | Acceptance | Observable `Done when` criteria |
 | Dependencies | IDs and evidence, or `none` |
 | Work checklist | Required when the outcome contains multiple steps or deliverables; kept inside the Issue |
-| Delivery | Main approach · deliverables · repository artifact or `no branch` |
+| Delivery | Central route · known/possible child routes · deliverables |
 | Evidence | Criterion → required technical or non-technical proof |
 | Human gates | Planning · review · closure · exact external actions when applicable |
-| Priority | `P0`–`P3`; default proposal `P2` when the user supplies no stronger signal |
+| Priority | `Urgent`, `High`, `Medium`, or `Low`; default proposal `Medium` |
 | Target Date | Optional; for `type:campaign`, human-approved proposed publication date; otherwise required only for time-bound work as acceptance/closure planning |
 
 ### Issue Body
@@ -69,32 +69,31 @@ One concise outcome and why it matters.
 
 - Issue title = concise outcome, no ID/type/scope/department prefix.
 - Visible ID = `{SCOPE_CODE}-{GitHub issue number}` after creation.
-- Every new Issue uses `work:standalone`. Never create or recommend parent/child links or GitHub sub-Issues.
+- Every new Issue is standalone. Never create or recommend parent/child links or GitHub sub-Issues.
 - Use the work checklist for several steps within one outcome. Create another standalone Issue only for a distinct outcome; link dependencies without creating hierarchy.
 - Issues and operational comments use simple English.
-- Labels and `Arzov Work` own type, lifecycle, scope, department, priority, assignee, and Target Date metadata; do not duplicate them in the body.
+- One `type:*` label owns type; `Arzov Work` owns lifecycle, scope, department, priority, and Target Date. Do not duplicate them in the body.
 - Detailed requirements, scope boundaries, dependencies, risks, evidence contracts, and human gates remain in an approved `spec.md`, leader envelope, or provider record when needed. Translate only actionable deliverables and verification into `Tasks`.
 - Do not add manual Issue comments during planning, implementation, review, blocking, or reopen. Automatic GitHub timeline events and linked PRs are not manual comments. Record a blocker by updating an applicable unchecked task and lifecycle metadata.
 
 ## II. Implementation
-
-1. **Request** — the user asks to execute a `Ready` Issue. New or materially changed work returns to Planning.
+1. **Request** — a started task executes after reaching `Todo`; new or materially changed work returns to in-route Planning.
 2. **Delegate** — the CEO decides what to execute directly and what bounded nodes to send to `org-worker`; unsupported functions remain with the CEO or a named human.
-3. **Execution mode** — every versioned Issue uses an isolated GitFlow workspace; no-branch Issues use none. For unordered multi-Issue requests, the CEO assesses safe parallel waves and asks whether to use parallel Workers when viable. A direct parallel request or affirmative response to that concrete offer is sufficient concurrent-dispatch authority without another confirmation.
-4. **Pre-execution** — CEO verifies state, dependencies, branch, evidence, envelopes, and workspace routes. Approved work start allocates or recovers each isolated workspace, materializes every versioned GitFlow branch/open PR, and reads the resulting workspace and provider state back before implementation.
-5. **Execute** — the CEO models a DAG and dispatches independent path-disjoint ready packages concurrently when authorized. Local versioned routes use worktrees under `.ai/.worktrees/`; Cloud routes use isolated provider clones. Sequential execution uses the same workspace layout, while no-branch Issues require no repository workspace.
+3. **Execution mode** — use the kickoff parallelism decision; dispatch safe path-disjoint waves automatically and serialize dependency-bound or shared-state packages.
+4. **Pre-execution** — verify `Todo`, dependencies, evidence, envelopes, route receipts, and any child routes added during clarification.
+5. **Execute** — use `.ai/.worktrees/` locally or isolated provider clones in Cloud; one writer per route.
 6. **Review** — CEO performs serialized fan-in and presents evidence; no separate approving PR review is required.
-7. **Revise** — requested changes return to execution; a material scope/acceptance/dependency change returns to Planning; a blocker uses `state:blocked`.
+7. **Revise** — requested changes return to execution; a material scope/acceptance/dependency change returns to `Backlog`; a blocker is recorded in an unchecked Issue task without changing `Status`.
 8. **Close** — the human closure request authorizes merges, Issue/Project reconciliation, receipts, and eligible branch/worktree cleanup.
 
-## Branch Decision
-
-| Deliverable | Decision |
+## Route Decision
+| Trigger | Route |
 |---|---|
-| Code, versioned configuration, versioned documentation, durable versioned artifact | Canonical branch and immediate open PR at approved work start |
-| Issue body, comment, attachment, meeting/review, non-versioned external result | `no branch` |
+| Task-start intent | Central workspace, branch, kickoff, push, and open PR before clarification |
+| Known versioned child artifact | Child workspace/branch/PR at kickoff |
+| Child artifact discovered later | Add its route during in-task Planning |
+| Explicit consultation/review only | No Issue or route |
 
-- Planning never creates a branch.
 - `main` and `dev` are permanent and never cleanup targets.
 - Exact routes, bases, targets, merge order, and cleanup: GitFlow guide.
 
@@ -112,25 +111,24 @@ One concise outcome and why it matters.
 ## Lifecycle
 
 ```text
-todo -> ready -> in-progress -> review -> done
-                   |             |
-                   v             v
-                blocked <---- changes required
+Backlog -> Todo -> In Progress -> Review -> Done
+                       ^            |
+                       +------------+
 ```
 
-| State | Meaning |
+| Project `Status` | Meaning |
 |---|---|
-| `state:todo` | Captured; planning incomplete or materially reassessed |
-| `state:ready` | Planning approved; dependencies permit start |
-| `state:in-progress` | Approved execution underway |
-| `state:blocked` | Named blocker, owner, impact, and resume condition recorded |
-| `state:review` | Evidence awaits fan-in or closure decision |
-| `state:done` | Human-accepted completion; Issue closed as completed |
-| `state:cancelled` | Human-approved cancellation; Issue closed as not planned |
+| `Backlog` | Captured; planning incomplete or materially reassessed |
+| `Todo` | Planning approved; dependencies permit start |
+| `In Progress` | Approved execution underway |
+| `Review` | Evidence awaits fan-in or closure decision |
+| `Done` | Human-accepted completion; Issue closed as completed |
+| `Cancelled` | Human-approved cancellation; Issue closed as not planned |
 
 - No automatic state/date transition.
-- Open Issues use non-terminal states; closed Issues use exactly `done` or `cancelled`.
-- Reopen requires explicit human approval, returns to `todo`, and reassesses the complete plan.
+- A blocker records owner, impact, and resume condition in an unchecked Issue task; `Status` stays at the current lifecycle stage.
+- Open Issues use non-terminal statuses; closed Issues use `Done` or `Cancelled`.
+- Reopen requires explicit human approval, returns to `Backlog`, and reassesses the complete plan.
 
 ## Evidence and Human Gates
 
@@ -160,14 +158,14 @@ todo -> ready -> in-progress -> review -> done
 
 1. CEO maps evidence to `Done when`;
 2. human accepts or requests changes;
-3. authorized agent updates the task checkboxes, closes completed, adds the single `Resolution` comment, sets `state:done`, syncs Project `Done`, and verifies.
+3. authorized agent updates task checkboxes, closes completed, adds the single `Resolution` comment, sets Project `Done`, and verifies.
 
 ### Code
 1. fan-in, tests/checks, PR identity, current head, and dependencies are assessed;
 2. human requests completed-code closure;
 3. authorized agent readies legacy drafts and attempts admin merges in dependency order, central final last;
 4. update the task checkboxes and add the single `Resolution` comment after the final merge/closure result is known;
-5. reconcile Issue `state:done`, closed-completed, and Project `Done`;
+5. reconcile Issue closed-completed and Project `Done`;
 6. only after terminal receipts, disposition eligible isolated workspaces and delete eligible merged temporary branches remotely and locally under the GitFlow cleanup contract.
 
 - Attempt `gh pr merge --admin --match-head-commit` across every provider-bypassable review/check rule; conflict, stale/wrong SHA/route, or provider denial blocks.
@@ -175,8 +173,8 @@ todo -> ready -> in-progress -> review -> done
 
 ### Cancellation and Reopen
 
-- Cancellation: explicit human rationale · close abandoned PRs without merge · exact `preserve`/`delete` per unmerged temporary branch, active isolated workspace, and partial artifact · update task checkboxes · close not planned · add one `Resolution — Cancelled` comment · `state:cancelled` · Project `Cancelled` · receipts · eligible local-worktree or provider-clone disposition before branch deletion.
-- Reopen: explicit human reason · open Issue without a manual comment · `state:todo` · Project `Todo` · full planning reassessment before `Ready`. A later terminal outcome adds a new resolution comment and preserves the earlier one.
+- Cancellation: explicit human rationale · close abandoned PRs without merge · exact `preserve`/`delete` per unmerged temporary branch, workspace, and partial artifact · update tasks · close not planned · one `Resolution — Cancelled` comment · Project `Cancelled` · receipts · eligible workspace disposition before branch deletion.
+- Reopen: explicit human reason · open Issue without a manual comment · Project `Backlog` · full Planning reassessment before `Todo`. A later terminal outcome adds a new resolution and preserves the earlier one.
 
 ### Resolution Comment
 

@@ -32,7 +32,7 @@ An active entrypoint is named exactly `SKILL.md` and has valid YAML frontmatter 
 | `commit` | Conventional Commit drafting and execution authorized by user request or implementation envelope. |
 | `github-operations` | GitHub CLI conventions for authorized agents; GitHub is the permission authority and the CEO owns receipts. |
 | `repository-provisioning` | New repository initialization with standard `dev`/`prd` environments and deployment branch policies. |
-| `project-context` | Read a project's authoritative README before acting; the CEO asks for missing durable context and workers return blockers. |
+| `project-context` | Read project context during kickoff; ask missing-context questions only after routes exist. |
 
 `work-management` triggers when a request plans, creates, schedules/retargets, reviews, blocks/resumes, closes, cancels, or reopens operational work. Its canonical reference is [`.ai/skills/work-management/references/work-management.md`](../.ai/skills/work-management/references/work-management.md); role and project skills link to it rather than copying the full workflow.
 

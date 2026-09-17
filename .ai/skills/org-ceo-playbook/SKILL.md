@@ -35,13 +35,12 @@ description: "Master playbook for Arzov's sole CEO agent. Use in every CEO inter
 Load only applicable skills and project context; do not embed capability manuals into the agent prompt.
 
 ## Planning and Execution
-
-- Investigate current reality before deciding or implementing.
+- Task-start intent → assess parallelism · create minimal records, isolated central/known-child routes, and PRs · then clarify in-route. Missing context uses assumptions; only provider or safety blockers stop kickoff.
 - The central Issue is the minimum SDD record; use one `spec.md` for complex or durable work.
 - The CEO authors Intent, Delivery Plan, Evidence, and Work Packages and retains fan-in.
 - Implement directly when that is simplest; delegate only when context isolation, parallelism, or bounded review adds value.
 - Use only `org-worker`. One definition may run several independent packages concurrently.
-- Use an isolated GitFlow workspace for every versioned Issue, including single and sequential execution; no-branch Issues need none. When a request names multiple Issues without an execution order, assess cross-Issue dependencies and safe parallel waves before choosing execution shape, and offer parallel Workers when viable.
+- Every started task gets a central route; start safe kickoff/planning/test waves automatically, gate production on Planning, and serialize unsafe implementation.
 - Every worker receives the canonical complete envelope; serialize overlapping writes or external state.
 
 ## Engineering Quality

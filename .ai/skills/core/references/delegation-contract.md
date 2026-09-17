@@ -10,12 +10,11 @@ Canonical contract for every CEO-to-worker package.
 - Provider-owned internal helpers are not Arzov roles and receive no company work.
 
 ## Dependency Graph
-
 - The CEO models work as a directed acyclic graph; a node is ready only when every declared dependency has completion evidence.
 - Dispatch independent ready nodes concurrently only when allowed writes, external state, frozen decisions, and approvals are disjoint.
 - Serialize overlapping work and reconcile every shared artifact once in CEO fan-in.
-- When a request names multiple Issues without saying sequential or parallel, the CEO evaluates cross-Issue dependencies, repository/path overlap, target-branch interactions, shared external state, and available independent workers before choosing execution shape. if safe parallel waves exist, the CEO offers them to the human instead of defaulting immediately to sequential execution.
-- Every versioned Issue uses the GitFlow isolated-workspace contract regardless of whether execution is single, sequential, or parallel. Explicit human parallel intent controls concurrent Worker dispatch, not workspace creation. No-branch Issues need no repository workspace.
+- Task start requires full-flow dependency/path/target/external-state analysis before routes. Create all central routes and dispatch safe kickoff/planning/test waves automatically; production waits for the Planning Gate and uncertain implementation serializes.
+- Concurrent dispatch never relaxes disjoint-write, frozen-decision, approval, or shared-state constraints.
 
 ## Complete Envelope
 
@@ -32,7 +31,7 @@ Every delegated package states all fields; "same as above" is incomplete.
 9. **Expected evidence** — changed paths, static findings, exact commands, executor/results, coverage when measured, skipped checks, risks, and blockers.
 10. **Mutation boundary** — exact local and external mutations authorized; omission means no external mutation.
 
-For every versioned-Issue workspace package, whether CEO-direct or delegated and whether single, sequential, or parallel, the execution contract additionally freezes:
+Every task workspace package also freezes:
 
 - absolute local worktree or provider-clone path;
 - repository identity as `{owner}/{repository}` and route lease as `{owner}/{repository}::{branch}`;

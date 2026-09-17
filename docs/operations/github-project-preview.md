@@ -8,16 +8,16 @@ The lifecycle and scheduling semantics are canonical in the [work-management ref
 |---|---|
 | Owner | Organization `Arzov` |
 | Project | `Arzov Work`, private |
-| Role | Non-canonical portfolio index; Issues remain canonical |
+| Role | Canonical portfolio metadata; Issues own content/history |
 | Item source | Issues from `Arzov/arz-org` only |
-| Native `Status` | `Todo`, `Ready`, `In Progress`, `Blocked`, `Review`, `Done`, `Cancelled` |
+| Native `Status` | `Backlog`, `Todo`, `In Progress`, `Review`, `Done`, `Cancelled` |
 | `Scope` | Single-select `ARZ`, `STG` |
 | `Department` | Single-select `TCH`, `GRW` |
-| `Priority` | Single-select `P0`, `P1`, `P2`, `P3` |
+| `Priority` | Single-select `Urgent`, `High`, `Medium`, `Low` |
 | `Target Date` | One DATE field |
 | View | One table view `Portfolio` with columns `Title`, `Assignees`, `Status`, `Scope`, `Department`, `Priority`, `Target Date` |
 
-`Scope=ARZ` includes company-wide Arzov work and Arzov developments. `Scope` and `Department` may be grouped or filtered on demand, and `assignee:@me` used as a temporary filter, without saving another view. The Project must not duplicate Issue records; if it conflicts with an Issue, the Issue wins. No workflow may auto-change lifecycle, Target Date, or closure.
+`Scope=ARZ` includes company-wide and Arzov-project work. Project fields own portfolio metadata; Issues own content/history. No workflow may auto-change lifecycle, Target Date, or closure.
 
 ## Setup in the GitHub UI
 

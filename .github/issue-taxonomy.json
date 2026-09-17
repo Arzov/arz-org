@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "repository": "Arzov/arz-org",
   "issueModel": {
     "shape": "standalone-only",
@@ -13,7 +13,6 @@
   "scopeCodes": {
     "pattern": "^[a-z][a-z0-9]{2}$",
     "registered": {
-      "org": "Company-wide work",
       "arz": "Arzov",
       "stg": "Streeling"
     },
@@ -29,35 +28,31 @@
     "decision": { "label": "type:decision", "executable": true, "issueShape": "standalone" },
     "skill-candidate": { "label": "type:skill-candidate", "executable": true, "issueShape": "standalone" }
   },
-  "states": [
-    { "name": "state:todo", "order": 0, "terminal": false },
-    { "name": "state:ready", "order": 1, "terminal": false },
-    { "name": "state:in-progress", "order": 2, "terminal": false },
-    { "name": "state:blocked", "order": 3, "terminal": false },
-    { "name": "state:review", "order": 4, "terminal": false },
-    { "name": "state:done", "order": 5, "terminal": true },
-    { "name": "state:cancelled", "order": 6, "terminal": true }
-  ],
   "lifecycle": {
-    "initialState": "state:todo",
+    "field": "Status",
+    "canonicalRecord": "project",
+    "initialStatus": "Backlog",
     "nonTerminalIssueStatus": "open",
     "automaticTransitions": false,
     "allowedTransitions": {
-      "state:todo": ["state:ready", "state:blocked", "state:cancelled"],
-      "state:ready": ["state:in-progress", "state:blocked", "state:cancelled"],
-      "state:in-progress": ["state:blocked", "state:review", "state:cancelled"],
-      "state:blocked": ["state:todo", "state:ready", "state:in-progress", "state:cancelled"],
-      "state:review": ["state:in-progress", "state:blocked", "state:done", "state:cancelled"],
-      "state:done": [],
-      "state:cancelled": []
+      "Backlog": ["Todo", "Cancelled"],
+      "Todo": ["Backlog", "In Progress", "Cancelled"],
+      "In Progress": ["Backlog", "Review", "Cancelled"],
+      "Review": ["Backlog", "In Progress", "Done", "Cancelled"],
+      "Done": [],
+      "Cancelled": []
+    },
+    "blocker": {
+      "statusUnchanged": true,
+      "recordInIssueTask": true
     },
     "terminalStates": {
-      "state:done": {
+      "Done": {
         "issueStatus": "closed",
         "stateReason": "completed",
         "humanGate": "verified-acceptance-or-human-approved-final-merge"
       },
-      "state:cancelled": {
+      "Cancelled": {
         "issueStatus": "closed",
         "stateReason": "not_planned",
         "humanGate": "explicit-human-approval",
@@ -67,27 +62,29 @@
     "reopen": {
       "humanApprovalRequired": true,
       "issueStatus": "open",
-      "targetState": "state:todo",
+      "targetStatus": "Backlog",
       "reassess": ["scope", "dependencies", "validation", "branch", "targetDate"]
     },
     "projectStatus": {
       "fieldName": "Status",
-      "canonicalRecord": "issue",
-      "values": {
-        "state:todo": "Todo",
-        "state:ready": "Ready",
-        "state:in-progress": "In Progress",
-        "state:review": "Review",
-        "state:done": "Done",
-        "state:blocked": "Blocked",
-        "state:cancelled": "Cancelled"
-      }
+      "canonicalRecord": "project",
+      "values": ["Backlog", "Todo", "In Progress", "Review", "Done", "Cancelled"]
     }
   },
   "planning": {
-    "canonicalRecord": "issue",
-    "projectRole": "portfolio-and-planning-metadata-only",
-    "readyGate": {
+    "canonicalRecord": "split-by-concern",
+    "projectRole": "canonical-portfolio-metadata",
+    "taskStart": {
+      "semanticTriggerExamples": ["start task", "start tasks", "create task", "create tasks", "iniciar una tarea", "iniciar las tareas", "crear una tarea", "crear las tareas"],
+      "semanticEquivalentsIncluded": true,
+      "parallelAssessmentBeforeRoutes": true,
+      "humanQuestionsBeforeRoutes": false,
+      "centralRouteRequired": true,
+      "knownChildRoutesRequired": true,
+      "clarificationAfterRouteReceipts": true,
+      "incompleteStatus": "Backlog"
+    },
+    "planningGate": {
       "required": [
         "accountableOwner",
         "scope",
@@ -101,27 +98,26 @@
     },
     "branchDecision": {
       "required": true,
-      "branchOnlyForVersionedArtifact": true,
-      "noBranchStorage": ["issue"],
-      "routineGrowthNoBranch": true
+      "centralRouteForEveryStartedTask": true,
+      "childRouteForKnownVersionedArtifact": true,
+      "consultationOnlyCreatesNoRoute": true
     },
     "targetDate": {
       "fieldName": "Target Date",
       "fieldType": "DATE",
+      "canonicalRecord": "project",
       "meaning": "for type:campaign, the human-approved proposed publication date; otherwise, the intended date for acceptance verification and Issue closure",
       "notPurpose": ["start-date", "sla", "deployment-date", "publication authorization"],
-      "synchronizeToProject": true,
       "projectDependencyForExecution": false,
       "requiredForTimeBoundWorkOnly": true,
       "humanApprovalRequiredWhenSet": true,
-      "issueTimelineRecordRequired": true,
       "automaticTransition": false
     }
   },
   "portfolio": {
     "title": "Arzov Work",
-    "canonicalRecord": "issue",
-    "metadataOnly": true,
+    "canonicalMetadataFields": ["Status", "Scope", "Department", "Priority", "Target Date"],
+    "issueCanonicalConcerns": ["objective", "tasks", "timeline", "open-closed-state", "resolution"],
     "identityField": {
       "name": "Scope",
       "type": "SINGLE_SELECT",
@@ -159,10 +155,10 @@
     }
   },
   "priorities": [
-    { "name": "priority:p0", "rank": 0, "meaning": "Critical and urgent" },
-    { "name": "priority:p1", "rank": 1, "meaning": "High priority" },
-    { "name": "priority:p2", "rank": 2, "meaning": "Normal priority" },
-    { "name": "priority:p3", "rank": 3, "meaning": "Low priority" }
+    { "name": "Urgent", "rank": 0 },
+    { "name": "High", "rank": 1 },
+    { "name": "Medium", "rank": 2 },
+    { "name": "Low", "rank": 3 }
   ],
   "labels": [
     { "name": "type:feature", "color": "1D76DB", "description": "Executable product or platform feature" },
@@ -171,21 +167,9 @@
     { "name": "type:chore", "color": "C5DEF5", "description": "Bounded maintenance or documentation work" },
     { "name": "type:campaign", "color": "FBCA04", "description": "Growth campaign requiring human publication and spend approval" },
     { "name": "type:decision", "color": "BFDADC", "description": "Durable decision with options and consequences" },
-    { "name": "type:skill-candidate", "color": "7057FF", "description": "Reusable practice proposed for human review" },
-    { "name": "state:todo", "color": "D4C5F9", "description": "Captured work with planning incomplete" },
-    { "name": "state:ready", "color": "C2E0C6", "description": "Ready to execute with contracts and dependencies resolved" },
-    { "name": "state:in-progress", "color": "0075CA", "description": "Actively being executed" },
-    { "name": "state:blocked", "color": "B60205", "description": "Blocked with the blocker recorded" },
-    { "name": "state:review", "color": "D876E3", "description": "Implementation or evidence is under review" },
-    { "name": "state:done", "color": "0E8A16", "description": "Verified and complete" },
-    { "name": "state:cancelled", "color": "6E7781", "description": "Human-approved cancellation closed as not planned with rationale" },
-    { "name": "priority:p0", "color": "B60205", "description": "Critical and urgent" },
-    { "name": "priority:p1", "color": "D93F0B", "description": "High priority" },
-    { "name": "priority:p2", "color": "FBCA04", "description": "Normal priority" },
-    { "name": "priority:p3", "color": "C5DEF5", "description": "Low priority" },
-    { "name": "work:standalone", "color": "1B7C83", "description": "Standalone Issue; internal steps use a Markdown task checklist" },
-    { "name": "work:final", "color": "0E8A16", "description": "PR is the final completing change and may close its central work item" },
-    { "name": "scope:arz", "color": "0052CC", "description": "Arzov project work (visible ID prefix ARZ)" },
-    { "name": "scope:stg", "color": "6554C0", "description": "Streeling project work (visible ID prefix STG)" }
+    { "name": "type:skill-candidate", "color": "7057FF", "description": "Quarantined candidate awaiting promotion review" }
+  ],
+  "legacyLabels": [
+    { "name": "type:initiative", "color": "5319E7", "description": "Legacy classification; do not apply to new Issues", "newIssuesAllowed": false }
   ]
 }
