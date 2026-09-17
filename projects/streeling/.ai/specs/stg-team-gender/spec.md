@@ -25,6 +25,7 @@ Entertain: yes · Connect: yes · Transcend: no
 - R1: Persist `gender` on every team as one of `MALE`, `FEMALE`, or `MIXED`.
 - R2: Derive team gender from all current roster members: all male is `MALE`; all female is `FEMALE`; both is `MIXED`.
 - R3: Set the derived value when a team is created and recalculate it before every persisted team update caused by member addition, member removal, or member departure.
+- R3a: A profile update synchronizes the user’s embedded `firstName`, `lastName`, and `gender` member snapshot across every team containing that user, then recalculates and persists each affected team’s gender atomically.
 - R4: A team with no members is deleted, not persisted; no empty-team classification exists.
 - R5: Existing member genders remain binary `MALE` or `FEMALE`. Non-binary or other member values are out of scope until separately designed.
 - R6: This work does not expose team gender in challenge or other API responses. A later planned task decides the presentation and authorization contract.
@@ -38,6 +39,7 @@ Entertain: yes · Connect: yes · Transcend: no
 - [ ] AC4: Team document round trips the persisted gender without changing roster behavior.
 - [ ] AC5: No response DTO, route, or challenge display contract changes.
 - [ ] AC6: Startup backfill corrects a missing or stale gender for valid non-empty historical rosters and is a no-op on repeat execution.
+- [ ] AC7: A successful profile gender update synchronizes all affected team member snapshots and their derived team gender; rejected profile updates cause no team mutation.
 
 ### Not Included
 
@@ -49,7 +51,7 @@ Entertain: yes · Connect: yes · Transcend: no
 
 ### Approach
 
-Add a domain `TeamGender` value with a single roster-derived calculation. Store it in `Team` and `TeamDocument`. Invoke the calculation at creation and immediately before the existing repository update after add, drop, and leave mutations. At startup, use raw BSON documents to conditionally set only `gender` for valid non-empty historical rosters; the filter includes the scanned roster to avoid overwriting a concurrent roster update. The existing empty-team deletion path remains unchanged.
+Add a domain `TeamGender` value with a single roster-derived calculation. Store it in `Team` and `TeamDocument`. Invoke the calculation at creation and immediately before the existing repository update after add, drop, and leave mutations. On a profile update, use a Mongo update pipeline to replace only the matching embedded member’s profile snapshot and derive the affected team gender from that post-update roster atomically. At startup, use raw BSON documents to conditionally set only `gender` for valid non-empty historical rosters; the filter includes the scanned roster to avoid overwriting a concurrent roster update. The existing empty-team deletion path remains unchanged.
 
 ### Artifacts and External Actions
 
@@ -66,6 +68,7 @@ Add a domain `TeamGender` value with a single roster-derived calculation. Store 
 | Existing documents lack the new field | Keep a read-time compatible default and conditionally backfill valid non-empty rosters at startup. |
 | Startup encounters malformed/empty historical roster data | Skip it, record counts, and do not alter or delete the document. |
 | Concurrent roster update overlaps startup | Update only when the stored roster still matches the scanned roster; otherwise leave it for the next startup or normal roster update. |
+| Profile update overlaps roster change | Use one document-local Mongo update pipeline so the member snapshot and team gender derive from the same post-update roster. |
 | Empty roster reaches a calculation | Prevent persistence by retaining the existing deletion path; make the domain calculation fail fast if invoked without members. |
 | A future member gender category is introduced | Return to Planning and extend the value contract before accepting it in roster data. |
 
@@ -77,6 +80,7 @@ Add a domain `TeamGender` value with a single roster-derived calculation. Store 
 | E2 | AC4 | Mongo document mapping test | `stg-api/src/test/kotlin/**/infra/team/mongo/TeamDocumentTest.kt` | V3 |
 | E3 | AC5 | Static diff and response-contract review | child PR #45 | V1 |
 | E4 | AC6 | Pure BSON migration tests and startup-hook static review | `TeamGenderMigrationMongoTest.kt`, `RoutingPlugin.kt` | V3/V1 |
+| E5 | AC7 | Update-user service fake repository test and Mongo update-pipeline static review | `UpdateUserServiceTest.kt`, `TeamRepositoryMongo.kt` | V3/V1 |
 
 ### Technology Tests
 
@@ -88,6 +92,7 @@ Executable applicability: yes
 | TT2 | regression | `app/team/CreateTeamServiceTest.kt`, `AddMemberServiceTest.kt`, `DropMemberServiceTest.kt`, `LeaveTeamServiceTest.kt` | Persisted teams retain stale/default gender after roster mutation. | Team, user, membership, device, match, and notification repositories/notifiers |
 | TT3 | mapping | `infra/team/mongo/TeamDocumentTest.kt` | Team document cannot map the new team gender. | BSON codec only |
 | TT4 | migration | `infra/team/mongo/TeamGenderMigrationMongoTest.kt` | No raw BSON derivation/backfill exists. | raw BSON documents; no live MongoDB |
+| TT5 | regression | `app/user/UpdateUserServiceTest.kt` | Profile updates do not request team snapshot synchronization. | User and team repository fakes |
 
 ## 4. Work Packages — STEPS
 
