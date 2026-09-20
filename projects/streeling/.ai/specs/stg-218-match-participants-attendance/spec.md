@@ -20,21 +20,21 @@ Entertain: yes (reduces coordination friction and match-day surprises) · Connec
 
 ### Requirements
 - R1: The API projects the current participant roster for a match: local-team members, visiting-team members, and substitutes recorded in `matches.substitutes` with status `ACCEPTED`, each with public identity (name/username/avatar), team (`LOCAL`/`VISIT`/none for a substitute), roster status, and current attendance state.
-- R2: A new participant (a roster member at match-participant-list read time, or a substitute upon becoming `ACCEPTED`) starts at attendance `PENDING`. Attendance states are exactly `PENDING`, `CONFIRMED`, `DECLINED`.
+- R2: A new participant (a roster member at match-participant-list read time, or a substitute upon becoming `ACCEPTED`) starts at attendance `NOT_CONFIRMED`. Attendance states are exactly `NOT_CONFIRMED`, `CONFIRMED` — `NOT_CONFIRMED` is both the implicit default and a valid explicit write (the app exposes this as a two-state switch).
 - R3: The participant list reflects roster/substitute joins and leaves before match start; a user who leaves a team or a substitute who is expelled/leaves no longer appears and their attendance record is discarded.
 - R4: Only current match participants may read the participant/attendance list or attendance state for that match; outsiders are rejected.
-- R5: A participant may set only their own attendance, choosing `CONFIRMED` or `DECLINED`; the API rejects a participant trying to set another user's attendance. A `DECLINED` attendance has no automatic side effect (no auto-invite, no roster/substitute change); it is informational only.
+- R5: A participant may set only their own attendance, toggling between `CONFIRMED` and `NOT_CONFIRMED` (a switch in the app); the API rejects a participant trying to set another user's attendance. Neither value has an automatic side effect (no auto-invite, no roster/substitute change); it is informational only.
 - R6: Attendance changes are accepted only until match start (`schedule`); once `schedule <= now`, further attendance changes are rejected. A match with no `schedule` set permits attendance changes.
 - R7: Attendance is persisted server-side and returned on every Match Info load/refresh; it is not device-local state.
 - R8: When a participant changes their attendance, every other current participant (excluding the actor) receives a push notification, following the existing `PushNotifier` port pattern used by `SubstituteLeftNotification`/`SubstituteExpelledNotification`.
 - R9: Match Info and its API handle loading, empty (no participants beyond the roster), conflict (attendance change after match start / stale write), and error states with localized, accessible UI and messages.
 - R10: API and app tests cover authorization (only participants read/write), roster projection (local/visit/substitute correctness), state transitions, persistence across reload, notification fan-out excluding the actor, localization, and accessibility.
 
-Resolved with the human: attendance states are Pending/Confirmed/Declined; notifications are push via the existing `PushNotifier` port; substitutes have no invitation flow yet, so any substitute present in `matches.substitutes` is already `ACCEPTED` and is the only substitute participation to project; Declined has no automatic side effect.
+Resolved with the human: attendance is a two-state switch, `NOT_CONFIRMED`/`CONFIRMED` (an earlier three-state `PENDING`/`CONFIRMED`/`DECLINED` design was simplified after initial implementation, before human review of the UI); notifications are push via the existing `PushNotifier` port; substitutes have no invitation flow yet, so any substitute present in `matches.substitutes` is already `ACCEPTED` and is the only substitute participation to project.
 
 ### Done When
 - [ ] AC1: Given a match with a local roster, visiting roster, and accepted substitutes, when any current participant requests the participant list, then it returns every current participant with identity, team, roster status, and attendance state, and no other user can read it.
-- [ ] AC2: Given a user newly appearing as a roster member or accepted substitute, when the participant list is read, then that user's attendance is `PENDING` until they change it.
+- [ ] AC2: Given a user newly appearing as a roster member or accepted substitute, when the participant list is read, then that user's attendance is `NOT_CONFIRMED` until they change it.
 - [ ] AC3: Given a participant who leaves their team or a substitute who is expelled/leaves before match start, when the participant list is read afterward, then that user no longer appears and their attendance record is gone.
 - [ ] AC4: Given a participant, when they change their own attendance before `schedule`, then the change persists and is returned on next read; after `schedule`, the change is rejected.
 - [ ] AC5: Given a participant attempting to change another user's attendance, when the request is made, then the API rejects it.
@@ -43,7 +43,7 @@ Resolved with the human: attendance states are Pending/Confirmed/Declined; notif
 - [ ] AC8: Given STG-218 completion evidence, when CEO fan-in runs, then API/app authorization, roster projection, transitions, persistence, notification, localization, and accessibility checks are mapped truthfully, with any unexecuted validation explicitly disclosed before human closure.
 
 ### Not Included
-- Automatic consequences of `DECLINED` attendance (e.g., auto-inviting a substitute, auto-cancelling the match).
+- Automatic consequences of `NOT_CONFIRMED` attendance (e.g., auto-inviting a substitute, auto-cancelling the match).
 - Changes to substitute invitation/acceptance flow (STG-198) beyond exposing accepted substitutes as participants.
 - Historical attendance analytics, reputation, or XP effects.
 - Deployment, release promotion, publication, spend, or outreach.
@@ -51,9 +51,9 @@ Resolved with the human: attendance states are Pending/Confirmed/Declined; notif
 ## 2. Delivery Plan — HOW
 
 ### Approach
-API: add an `AttendanceStatus` value object (`PENDING`/`CONFIRMED`/`DECLINED`) and an `attendance: Map<Id, AttendanceStatus>` (or equivalent per-participant record) on `Match`, keyed by userId, defaulting new keys to `PENDING`. Add a `MatchParticipantsService`/route that projects local roster + visiting roster + accepted substitutes into one participant list with identity, team, roster status, and attendance, using the same current-membership resolution pattern as `classifyFeedbackParticipation`. Add a `SetAttendanceService` that authorizes the actor is a current participant and the target of the change, rejects after `schedule`, persists the change, and notifies every other current participant through `PushNotifier` (new `AttendanceChangedNotification`, following `SubstituteLeftNotification`'s shape). No `participantSnapshot`-style copy: attendance/participation stay derived from current membership plus `matches.substitutes`, consistent with STG-18's R12 precedent.
+API: add an `AttendanceStatus` value object (`NOT_CONFIRMED`/`CONFIRMED`) and an `attendance: Map<Id, AttendanceStatus>` (or equivalent per-participant record) on `Match`, keyed by userId, defaulting new keys to `NOT_CONFIRMED`. Add a `MatchParticipantsService`/route that projects local roster + visiting roster + accepted substitutes into one participant list with identity, team, roster status, and attendance, using the same current-membership resolution pattern as `classifyFeedbackParticipation`. Add a `SetAttendanceService` that authorizes the actor is a current participant and the target of the change, rejects after `schedule`, persists the change, and notifies every other current participant through `PushNotifier` (new `AttendanceChangedNotification`, following `SubstituteLeftNotification`'s shape). No `participantSnapshot`-style copy: attendance/participation stay derived from current membership plus `matches.substitutes`, consistent with STG-18's R12 precedent.
 
-App: extend `MatchDetailScreen` (or a new participants section within it) to render the participant list with attendance state and a control for the current user's own attendance, backed by the new API. Handle loading/empty/conflict/error states with existing localization/accessibility patterns.
+App: extend `MatchDetailScreen` (or a new participants section within it) to render the participant list with attendance state and a two-state switch control for the current user's own attendance, with a read-only status tag below the switch, backed by the new API. Handle loading/empty/conflict/error states with existing localization/accessibility patterns.
 
 Sequencing: API (W1) ships first since the app depends on its contract; app work (W2) can start once the API contract (DTOs/routes) is fixed, even before the API PR merges, by coding against the agreed shape.
 
@@ -68,7 +68,7 @@ Sequencing: API (W1) ships first since the app depends on its contract; app work
 | Dependency/risk | Mitigation or evidence |
 |---|---|
 | STG-198 (invite/search substitutes from Match Info) is open and touches the same screen/roster surface | Sequence or coordinate to avoid merge conflicts; confirm with human before either starts if both are active |
-| No existing "attendance" concept in `stg-api`/`stg-app` | New domain type, Mongo field(s), and DTOs; additive migration, default `PENDING` for existing in-flight matches |
+| No existing "attendance" concept in `stg-api`/`stg-app` | New domain type, Mongo field(s), and DTOs; additive migration, default `NOT_CONFIRMED` for existing in-flight matches |
 
 ## 3. Evidence — PROOF
 
