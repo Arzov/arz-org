@@ -27,6 +27,7 @@ Entertain: yes (media enriches football coordination) · Connect: yes (teams and
 - R3: Images render a preview; audio has inline playback; PDFs open or download through the platform.
 - R4: Attachments remain private in storage. Only current team members or current match participants may upload or obtain a signed download URL.
 - R5: Attachment objects use the current 90-day chat-message retention policy. The storage lifecycle applies only to the `chat-attachments/` prefix and never to avatar or logo objects in the shared bucket.
+- R5a: LOC mock storage deletes `chat-attachments/` objects older than 90 days and preserves other mock-storage paths.
 - R6: The API rejects unsupported MIME types, files above the relevant limit, and messages with more than one attachment. The initial release does not scan content for malware.
 - R7: Upload, authorization, unsupported-file, oversize, and download failures have visible, actionable app states.
 
@@ -92,6 +93,7 @@ Executable applicability: yes
 | TT2 | authorization | `stg-api/src/test/kotlin/com/arzov/streeling/core/shared/ChatAttachmentAccessPolicyTest.kt` | Access policy and membership enforcement do not exist | No external boundary |
 | TT3 | acceptance | `stg-app/composeApp/src/commonTest/kotlin/com/arzov/streeling/core/shared/ChatAttachmentMappingTest.kt` | Attachment mapping and presentation state do not exist | No external boundary |
 | TT4 | regression | `stg-api/src/test/kotlin/com/arzov/streeling/infra/shared/mongo/ChatAttachmentDocumentTest.kt` | Attachment persistence mapping does not exist | No external boundary |
+| TT5 | regression | `stg-api/src/test/kotlin/com/arzov/streeling/infra/shared/storage/MockStorageTest.kt` | LOC attachment cleanup does not exist | Temporary local directory and fixed clock |
 
 ## 4. Work Packages — STEPS
 
