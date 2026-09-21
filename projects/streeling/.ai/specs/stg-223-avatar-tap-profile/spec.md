@@ -67,13 +67,13 @@ Audited call sites and their target behavior:
 | `StgChatReactionDetailModal.kt` (~112) | reactor avatar | No action | Wire to open user profile |
 | `TeamsScreen.kt` (~177) | team logo (list item leading) | Row opens chat; logo has no own click | Logo opens team profile, overriding row (R3) |
 | `StgMatchCard.kt` (~587, ~619) | team logo in match card | Card opens match detail; logo has no own click | Logo opens team profile, overriding card (R3) |
-| `StgMatchVersus.kt` (~161) | team logo | `onClick` param already exists, plumb callers | Ensure callers pass team-profile navigation |
-| `SubstituteBottomSheet.kt` (~198) | team logo | No action | Wire to open team profile |
+| `StgMatchVersus.kt` (~161) | team logo | `onClick` param already exists | Confirmed dead code — no live callers anywhere in `commonMain` (`HistoryScreen.kt` even comments its former usage as removed); nothing to wire |
+| `SubstituteBottomSheet.kt` (~198) | team logo | No action | Wired with an `onOpenTeam` param defaulting to a no-op — confirmed this composable also has no live callers yet; ready for whoever adds the first caller to pass `openVisitorTeam` |
 | `MatchDetailScreen.kt` (~1401, substitute-options sheet) | user avatar | No-op `onClick = {}` | Wire to open user profile (R5) |
 | `MatchDetailScreen.kt` (~1601, participant card) | user avatar | No action (built in STG-218) | Wire to open user profile |
 | `MatchDetailScreen.kt` (~1685, removable substitute slot) | user avatar | `onRemove` | Exception — keep as-is (R4) |
-| `KickoffScreen.kt` (~339) | team logo (game-mode/summary display) | No action | Wire to open team profile (not the selector — see next row) |
-| `KickoffScreen.kt` (~461, team selector) | team logo | `onTeamClick` (selects team) | Exception — keep as-is (R4) |
+| `KickoffScreen.kt` (~339, team-to-challenge selector) | team logo | Selects the team (click lives on the surrounding `Column`, not the logo) | Exception — keep as-is (R4); corrected from the original table, which had this row and the next one swapped |
+| `KickoffScreen.kt` (~461, rival-team search results) | team logo | Already opens team profile via `onTeamClick` → `openVisitorTeam` | Already correct, no change needed |
 | `MatchChatScreen.kt` (~839, ~856) | header team logos | No action | Exception — keep as-is (R4) |
 | `MatchResultPromptBottomSheet.kt` (~847, ~991, ~1155) | feedback target logo/avatar | No action | Exception — keep as-is (R6) |
 | `UserProfileContent.kt` (~87) | own avatar | Edit-gated | No change (owner's own screen) |
