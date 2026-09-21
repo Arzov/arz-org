@@ -1,0 +1,99 @@
+# Specification — Multimedia in Team and Match Chats
+
+Slug: `stg-205-multimedia-chats`
+Central work: `Arzov/arz-org#205`
+
+| Section | Owner | Status |
+|---|---|---|
+| §1 Intent | CEO | approved |
+| §2 Delivery Plan | CEO | approved |
+| §3 Evidence | CEO | approved |
+| §4 Work Packages | CEO | approved |
+
+## 1. Intent — WHAT/WHY
+
+### Problem
+
+Team and match chat supports text only. Players cannot share a photo, a voice note, or a document while coordinating their team or match.
+
+### Decision Filter
+
+Entertain: yes (media enriches football coordination) · Connect: yes (teams and match participants share context in their common chat) · Transcend: no (bounded coordination feature)
+
+### Requirements
+
+- R1: Team and match chat supports one attachment per message: `JPG`, `PNG`, `WebP`, `MP3`, `M4A`, or `PDF`.
+- R2: Maximum sizes are 10 MB for images, 25 MB for audio, and 20 MB for PDFs. Video is excluded.
+- R3: Images render a preview; audio has inline playback; PDFs open or download through the platform.
+- R4: Attachments remain private in storage. Only current team members or current match participants may upload or obtain a signed download URL.
+- R5: Attachment objects use the current 90-day chat-message retention policy.
+- R6: The API rejects unsupported MIME types, files above the relevant limit, and messages with more than one attachment. The initial release does not scan content for malware.
+- R7: Upload, authorization, unsupported-file, oversize, and download failures have visible, actionable app states.
+
+### Done When
+
+- [ ] AC1: An authorized current member can send one valid image, audio file, or PDF in a team or match chat, and recipients see the attachment in history and real-time updates.
+- [ ] AC2: An unauthorized user cannot upload, send, list, or download an attachment for a team or match chat.
+- [ ] AC3: The API rejects unsupported MIME types, oversize files, and more than one attachment with a client-visible error.
+- [ ] AC4: Images preview, audio plays inline, and PDFs open or download through the supported platform behavior.
+- [ ] AC5: Attachment objects are private, use signed access, and expire with the 90-day chat retention policy.
+- [ ] AC6: API and app behavior tests cover accepted attachments, authorization, policy failures, mapping, reconciliation, and presentation states.
+
+### Not Included
+
+- Video upload, playback, encoding, thumbnails, or transcoding.
+- Malware scanning, content moderation automation, reporting workflow, or a multi-attachment message.
+- Public attachment URLs, attachment sharing outside chat membership, deployment, release, or publication.
+
+## 2. Delivery Plan — HOW
+
+### Approach
+
+API: add an attachment value object and `FILE` message type; provide authorized signed-upload and signed-download endpoints through the existing `BaseStorage` port. Persist attachment metadata with each team or match message and expose it in REST history and WebSocket frames. Enforce membership or participation at upload, send, history, and download boundaries. Store only private object keys and metadata; clients never receive a permanent object URL.
+
+App: extend shared chat models and REST/WebSocket mapping for attachment metadata. Add a common attachment composer and bubble renderer used by team and match chat: image preview, inline audio control, and PDF open/download action. Preserve existing optimistic `clientMessageId` reconciliation and show upload, failure, and retry states.
+
+### Artifacts and External Actions
+
+| Artifact/action | Location/provider | Branch or authorization |
+|---|---|---|
+| API attachment contract, policy, storage, authorization, persistence, tests | `Arzov/stg-api` | `feat/stg-205-multimedia-chats` → `dev` |
+| App attachment composer, mapping, rendering, tests | `Arzov/stg-app` | `feat/stg-205-multimedia-chats` → `dev` |
+| Approved specification and coordinator fan-in | `Arzov/arz-org` | `stg/205-multimedia-chats` → `main` |
+
+### Dependencies and Risks
+
+| Dependency/risk | Mitigation or evidence |
+|---|---|
+| Existing chat send and history paths lack membership checks | Add API authorization tests before production implementation |
+| Object lifecycle is independent from Mongo TTL | Use the existing storage lifecycle mechanism or add a documented equivalent before production completion |
+| Team and match screens duplicate composer code | Extract a shared attachment boundary before adding media behavior |
+| No malware scanning in initial release | Strict MIME, size, and count policy; record residual risk for human acceptance |
+
+## 3. Evidence — PROOF
+
+| ID | Covers | Evidence method | Source/path | Validation |
+|---|---|---|---|---|
+| E1 | AC1-AC3, AC5 | API behavior tests with fake storage and repositories | `Arzov/stg-api/src/test/**` | V2 |
+| E2 | AC2 | API route authorization tests | `Arzov/stg-api/src/test/**` | V2 |
+| E3 | AC1, AC3-AC4, AC6 | App common behavior tests with fake API/platform seams | `Arzov/stg-app/composeApp/src/commonTest/**` | V2 |
+| E4 | AC1-AC6 | Human-run repository suites | `stg-api` and `stg-app` README commands | V3 |
+
+### Technology Tests
+
+Executable applicability: yes
+
+| Test ID | Type | Test path | Expected Red | Mock/fake boundaries |
+|---|---|---|---|---|
+| TT1 | acceptance | `stg-api/src/test/**/ChatAttachmentPolicyTest.kt` | Attachment policy and file type do not exist | Fake storage and message repositories |
+| TT2 | authorization | `stg-api/src/test/**/ChatAttachmentRoutesTest.kt` | Upload/download routes and membership enforcement do not exist | Fake storage, auth, membership/participant repositories |
+| TT3 | acceptance | `stg-app/composeApp/src/commonTest/**/ChatAttachmentMappingTest.kt` | Attachment mapping and presentation state do not exist | Fake API and URL opener/player |
+
+## 4. Work Packages — STEPS
+
+| ID | Executor | Depends on | Deliverable or exact paths | Envelope |
+|---|---|---|---|---|
+| W1 | CEO | none | Write `TT1`-`TT3` in the API and app worktrees | Test paths frozen before production |
+| W2 | org-worker | W1 | API attachment policy, storage authorization, persistence, DTO/WS mapping | No external storage mutation; tests frozen |
+| W3 | org-worker | W1, W2 contract | App composer, picker, upload state, mapping, bubble rendering | No deployment; tests frozen |
+| W4 | CEO | W2, W3 | Serialized central fan-in, evidence, review recommendation | Central route only |
