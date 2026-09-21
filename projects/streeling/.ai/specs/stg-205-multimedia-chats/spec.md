@@ -91,6 +91,7 @@ Executable applicability: yes
 | TT1 | acceptance | `stg-api/src/test/kotlin/com/arzov/streeling/core/shared/ChatAttachmentPolicyTest.kt` | Attachment policy and file type do not exist | No external boundary |
 | TT2 | authorization | `stg-api/src/test/kotlin/com/arzov/streeling/core/shared/ChatAttachmentAccessPolicyTest.kt` | Access policy and membership enforcement do not exist | No external boundary |
 | TT3 | acceptance | `stg-app/composeApp/src/commonTest/kotlin/com/arzov/streeling/core/shared/ChatAttachmentMappingTest.kt` | Attachment mapping and presentation state do not exist | No external boundary |
+| TT4 | regression | `stg-api/src/test/kotlin/com/arzov/streeling/infra/shared/mongo/ChatAttachmentDocumentTest.kt` | Attachment persistence mapping does not exist | No external boundary |
 
 ## 4. Work Packages — STEPS
 
