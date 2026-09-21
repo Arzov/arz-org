@@ -23,10 +23,10 @@ Entertain: yes (media enriches football coordination) · Connect: yes (teams and
 ### Requirements
 
 - R1: Team and match chat supports one attachment per message: `JPG`, `PNG`, `WebP`, `MP3`, `M4A`, or `PDF`.
-- R2: Maximum sizes are 10 MB for images, 25 MB for audio, and 20 MB for PDFs. Video is excluded.
+- R2: Maximum sizes are 10 MB for images, 25 MB and 5 minutes for audio, and 20 MB for PDFs. Video is excluded.
 - R3: Images render a preview; audio has inline playback; PDFs open or download through the platform.
 - R4: Attachments remain private in storage. Only current team members or current match participants may upload or obtain a signed download URL.
-- R5: Attachment objects use the current 90-day chat-message retention policy.
+- R5: Attachment objects use the current 90-day chat-message retention policy. The storage lifecycle applies only to the `chat-attachments/` prefix and never to avatar or logo objects in the shared bucket.
 - R6: The API rejects unsupported MIME types, files above the relevant limit, and messages with more than one attachment. The initial release does not scan content for malware.
 - R7: Upload, authorization, unsupported-file, oversize, and download failures have visible, actionable app states.
 
@@ -49,7 +49,9 @@ Entertain: yes (media enriches football coordination) · Connect: yes (teams and
 
 ### Approach
 
-API: add an attachment value object and `FILE` message type; provide authorized signed-upload and signed-download endpoints through the existing `BaseStorage` port. Persist attachment metadata with each team or match message and expose it in REST history and WebSocket frames. Enforce membership or participation at upload, send, history, and download boundaries. Store only private object keys and metadata; clients never receive a permanent object URL.
+API: add an attachment value object and `FILE` message type; provide authorized signed-upload and signed-download endpoints through the existing `BaseStorage` port. Persist attachment metadata with each team or match message and expose it in REST history and WebSocket frames. Enforce membership or participation at upload, send, history, and download boundaries. Store only private object keys and metadata; clients never receive a permanent object URL. Object keys are `chat-attachments/{team|match}/{chatId}/{attachmentId}/{sanitizedFileName}` and do not contain user identifiers.
+
+Retention: existing Mongo TTL indexes delete `team_messages` and `match_messages` 90 days after `createdAt`. Add a GCS lifecycle rule scoped to `chat-attachments/` that deletes objects at age 90 days. Direct uploads are signed for 15 minutes, so an accepted message and its object have effectively the same retention window; abandoned uploads expire under the same prefix rule.
 
 App: extend shared chat models and REST/WebSocket mapping for attachment metadata. Add a common attachment composer and bubble renderer used by team and match chat: image preview, inline audio control, and PDF open/download action. Preserve existing optimistic `clientMessageId` reconciliation and show upload, failure, and retry states.
 
@@ -59,6 +61,7 @@ App: extend shared chat models and REST/WebSocket mapping for attachment metadat
 |---|---|---|
 | API attachment contract, policy, storage, authorization, persistence, tests | `Arzov/stg-api` | `feat/stg-205-multimedia-chats` → `dev` |
 | App attachment composer, mapping, rendering, tests | `Arzov/stg-app` | `feat/stg-205-multimedia-chats` → `dev` |
+| GCS lifecycle rule for `chat-attachments/` | `Arzov/stg-infra` | `feat/stg-205-chat-attachment-retention` → `dev` |
 | Approved specification and coordinator fan-in | `Arzov/arz-org` | `stg/205-multimedia-chats` → `main` |
 
 ### Dependencies and Risks
@@ -96,4 +99,5 @@ Executable applicability: yes
 | W1 | CEO | none | Write `TT1`-`TT3` in the API and app worktrees | Test paths frozen before production |
 | W2 | org-worker | W1 | API attachment policy, storage authorization, persistence, DTO/WS mapping | No external storage mutation; tests frozen |
 | W3 | org-worker | W1, W2 contract | App composer, picker, upload state, mapping, bubble rendering | No deployment; tests frozen |
-| W4 | CEO | W2, W3 | Serialized central fan-in, evidence, review recommendation | Central route only |
+| W4 | org-worker | W2 API contract | `stg-infra`: GCS lifecycle rule scoped to `chat-attachments/` | No infrastructure apply; PR `Arzov/stg-infra#19` |
+| W5 | CEO | W2, W3, W4 | Serialized central fan-in, evidence, review recommendation | Central route only |
