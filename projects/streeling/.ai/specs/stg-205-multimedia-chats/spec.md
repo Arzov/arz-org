@@ -22,9 +22,9 @@ Entertain: yes (media enriches football coordination) · Connect: yes (teams and
 
 ### Requirements
 
-- R1: Team and match chat supports one attachment per message: `JPG`, `PNG`, `WebP`, `MP3`, `M4A`, or `PDF`.
+- R1: Team and match chat supports one attachment per message: `JPG`, `PNG`, `WebP`, a recorded `M4A` voice note, or `PDF`.
 - R2: Maximum sizes are 10 MB for images, 25 MB and 5 minutes for audio, and 20 MB for PDFs. Video is excluded.
-- R3: Images render a preview; audio has inline playback; PDFs open or download through the platform.
+- R3: The chat composer records voice notes through a dedicated microphone control: tap to start, tap to stop, and cancel before send. Images and PDFs use the attachment menu. Images render a preview; voice notes have inline playback; PDFs open or download through the platform.
 - R4: Attachments remain private in storage. Only current team members or current match participants may upload or obtain a signed download URL.
 - R5: Attachment objects use the current 90-day chat-message retention policy. The storage lifecycle applies only to the `chat-attachments/` prefix and never to avatar or logo objects in the shared bucket.
 - R5a: LOC mock storage deletes `chat-attachments/` objects older than 90 days and preserves other mock-storage paths.
@@ -54,7 +54,7 @@ API: add an attachment value object and `FILE` message type; provide authorized 
 
 Retention: existing Mongo TTL indexes delete `team_messages` and `match_messages` 90 days after `createdAt`. Add a GCS lifecycle rule scoped to `chat-attachments/` that deletes objects at age 90 days. Direct uploads are signed for 15 minutes, so an accepted message and its object have effectively the same retention window; abandoned uploads expire under the same prefix rule.
 
-App: extend shared chat models and REST/WebSocket mapping for attachment metadata. Add a common attachment composer and bubble renderer used by team and match chat: image preview, inline audio control, and PDF open/download action. Preserve existing optimistic `clientMessageId` reconciliation and show upload, failure, and retry states.
+App: extend shared chat models and REST/WebSocket mapping for attachment metadata. Add a common attachment composer and bubble renderer used by team and match chat: a clip opens image/PDF selection; a microphone records one voice note through platform recorder adapters; image preview, inline audio control, and PDF open/download action are rendered in bubbles. Preserve existing optimistic `clientMessageId` reconciliation and show upload, recording, failure, cancellation, and retry states.
 
 ### Artifacts and External Actions
 
