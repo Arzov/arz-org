@@ -85,9 +85,9 @@ Executable applicability: yes
 
 | Test ID | Type | Test path | Expected Red | Mock/fake boundaries |
 |---|---|---|---|---|
-| TT1 | acceptance | `stg-api/src/test/**/ChatAttachmentPolicyTest.kt` | Attachment policy and file type do not exist | Fake storage and message repositories |
-| TT2 | authorization | `stg-api/src/test/**/ChatAttachmentRoutesTest.kt` | Upload/download routes and membership enforcement do not exist | Fake storage, auth, membership/participant repositories |
-| TT3 | acceptance | `stg-app/composeApp/src/commonTest/**/ChatAttachmentMappingTest.kt` | Attachment mapping and presentation state do not exist | Fake API and URL opener/player |
+| TT1 | acceptance | `stg-api/src/test/kotlin/com/arzov/streeling/core/shared/ChatAttachmentPolicyTest.kt` | Attachment policy and file type do not exist | No external boundary |
+| TT2 | authorization | `stg-api/src/test/kotlin/com/arzov/streeling/core/shared/ChatAttachmentAccessPolicyTest.kt` | Access policy and membership enforcement do not exist | No external boundary |
+| TT3 | acceptance | `stg-app/composeApp/src/commonTest/kotlin/com/arzov/streeling/core/shared/ChatAttachmentMappingTest.kt` | Attachment mapping and presentation state do not exist | No external boundary |
 
 ## 4. Work Packages — STEPS
 
