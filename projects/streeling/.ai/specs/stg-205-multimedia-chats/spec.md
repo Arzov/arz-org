@@ -30,6 +30,9 @@ Entertain: yes (media enriches football coordination) · Connect: yes (teams and
 - R5a: LOC mock storage deletes `chat-attachments/` objects older than 90 days and preserves other mock-storage paths.
 - R6: The API rejects unsupported MIME types, files above the relevant limit, and messages with more than one attachment. The initial release does not scan content for malware.
 - R7: Upload, authorization, unsupported-file, oversize, and download failures have visible, actionable app states.
+- R8: Image and PDF attachments open in a branded in-app viewer using Streeling colors, typography, shapes, loading, retry, close, zoom, and PDF page-navigation states on Android and iOS.
+- R9: While recording, the message input transforms into a dedicated recording bar with microphone state, decorative vertical activity bars, elapsed `mm:ss`, separate stop, and cancel controls. The timer starts only after native recording begins.
+- R10: Sent voice notes show play/pause, deterministic decorative waveform bars, and truthful elapsed/total playback progress. Waveform geometry is not represented as measured audio amplitude, and only one voice note plays per chat at a time.
 
 ### Done When
 
@@ -39,12 +42,14 @@ Entertain: yes (media enriches football coordination) · Connect: yes (teams and
 - [ ] AC4: Images preview, audio plays inline, and PDFs open or download through the supported platform behavior.
 - [ ] AC5: Attachment objects are private, use signed access, and expire with the 90-day chat retention policy.
 - [ ] AC6: API and app behavior tests cover accepted attachments, authorization, policy failures, mapping, reconciliation, and presentation states.
+- [ ] AC7: Image/PDF viewers, recording states, generated waveform geometry, and voice-note playback progress follow the shared Streeling UI contract and expose accessible 48 dp controls.
 
 ### Not Included
 
 - Video upload, playback, encoding, thumbnails, or transcoding.
 - Malware scanning, content moderation automation, reporting workflow, or a multi-attachment message.
 - Public attachment URLs, attachment sharing outside chat membership, deployment, release, or publication.
+- Persisted audio-amplitude samples or server-backed true waveform metadata.
 
 ## 2. Delivery Plan — HOW
 
@@ -54,7 +59,7 @@ API: add an attachment value object and `FILE` message type; provide authorized 
 
 Retention: existing Mongo TTL indexes delete `team_messages` and `match_messages` 90 days after `createdAt`. Add a GCS lifecycle rule scoped to `chat-attachments/` that deletes objects at age 90 days. Direct uploads are signed for 15 minutes, so an accepted message and its object have effectively the same retention window; abandoned uploads expire under the same prefix rule.
 
-App: extend shared chat models and REST/WebSocket mapping for attachment metadata. Add a common attachment composer and bubble renderer used by team and match chat: a clip opens image/PDF selection; a microphone records one voice note through platform recorder adapters; image preview, inline audio control, and PDF open/download action are rendered in bubbles. Preserve existing optimistic `clientMessageId` reconciliation and show upload, recording, failure, cancellation, and retry states.
+App: extend shared chat models and REST/WebSocket mapping for attachment metadata. Add a common attachment composer and bubble renderer used by team and match chat: a clip opens image/PDF selection; a microphone records one voice note through platform recorder adapters; image preview, inline audio control, and native in-app PDF viewing are rendered in bubbles. The composer transforms into a recording bar after native recording starts. Voice messages use deterministic decorative waveform geometry and native playback position for truthful progress; playback is coordinated per chat. Preserve existing optimistic `clientMessageId` reconciliation and show upload, recording, viewing, failure, cancellation, and retry states.
 
 ### Artifacts and External Actions
 
@@ -72,6 +77,8 @@ App: extend shared chat models and REST/WebSocket mapping for attachment metadat
 | Existing chat send and history paths lack membership checks | Add API authorization tests before production implementation |
 | Object lifecycle is independent from Mongo TTL | Use the existing storage lifecycle mechanism or add a documented equivalent before production completion |
 | Team and match screens duplicate composer code | Extract a shared attachment boundary before adding media behavior |
+| No amplitude samples exist in app/API metadata | Use deterministic decorative bars; do not describe them as measured voice levels |
+| Native PDF and playback behavior differs by platform | Keep shared state/presentation contracts and validate Android/iOS adapters separately |
 | No malware scanning in initial release | Strict MIME, size, and count policy; record residual risk for human acceptance |
 
 ## 3. Evidence — PROOF
@@ -96,6 +103,10 @@ Executable applicability: yes
 | TT5 | regression | `stg-api/src/test/kotlin/com/arzov/streeling/infra/shared/storage/MockStorageTest.kt` | LOC attachment cleanup does not exist | Temporary local directory and fixed clock |
 | TT6 | acceptance | `stg-app/composeApp/src/commonTest/kotlin/com/arzov/streeling/core/shared/ChatAttachmentDraftsTest.kt` | Voice-note and selected-file draft validation does not exist | No external boundary |
 | TT7 | regression | `stg-api/src/test/kotlin/com/arzov/streeling/core/shared/vo/ChatAttachmentMessageContentTest.kt` | Attachment-only message content is rejected by the text value object | No external boundary |
+| TT8 | acceptance | `stg-app/composeApp/src/commonTest/kotlin/com/arzov/streeling/ui/shared/media/AttachmentViewerStateTest.kt` | Viewer loading, retry, zoom, paging, and dismissal states are not modeled | No external boundary |
+| TT9 | acceptance | `stg-app/composeApp/src/commonTest/kotlin/com/arzov/streeling/ui/shared/components/VoiceRecordingStateTest.kt` | Recording permission, elapsed time, stop, cancel, and finalizing states are not modeled | No external boundary |
+| TT10 | acceptance | `stg-app/composeApp/src/commonTest/kotlin/com/arzov/streeling/ui/shared/components/VoiceNoteUiContractTest.kt` | Waveform geometry, duration formatting, and progress bars are not defined | No external boundary |
+| TT11 | acceptance | `stg-app/composeApp/src/commonTest/kotlin/com/arzov/streeling/ui/shared/components/VoiceNotePlaybackStateTest.kt` | Playback position, completion, failure, and single-active-note behavior are not modeled | Fake player boundary |
 
 ## 4. Work Packages — STEPS
 
