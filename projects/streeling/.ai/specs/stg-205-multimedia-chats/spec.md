@@ -94,6 +94,7 @@ Executable applicability: yes
 | TT3 | acceptance | `stg-app/composeApp/src/commonTest/kotlin/com/arzov/streeling/core/shared/ChatAttachmentMappingTest.kt` | Attachment mapping and presentation state do not exist | No external boundary |
 | TT4 | regression | `stg-api/src/test/kotlin/com/arzov/streeling/infra/shared/mongo/ChatAttachmentDocumentTest.kt` | Attachment persistence mapping does not exist | No external boundary |
 | TT5 | regression | `stg-api/src/test/kotlin/com/arzov/streeling/infra/shared/storage/MockStorageTest.kt` | LOC attachment cleanup does not exist | Temporary local directory and fixed clock |
+| TT6 | acceptance | `stg-app/composeApp/src/commonTest/kotlin/com/arzov/streeling/core/shared/ChatAttachmentDraftsTest.kt` | Voice-note and selected-file draft validation does not exist | No external boundary |
 
 ## 4. Work Packages — STEPS
 
