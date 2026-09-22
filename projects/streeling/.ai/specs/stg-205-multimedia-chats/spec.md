@@ -31,7 +31,7 @@ Entertain: yes (media enriches football coordination) · Connect: yes (teams and
 - R6: The API rejects unsupported MIME types, files above the relevant limit, and messages with more than one attachment. The initial release does not scan content for malware.
 - R7: Upload, authorization, unsupported-file, oversize, and download failures have visible, actionable app states.
 - R8: Image and PDF attachments open in a branded in-app viewer using Streeling colors, typography, shapes, loading, retry, close, zoom, and PDF page-navigation states on Android and iOS.
-- R9: While recording, the message input transforms into a dedicated recording bar with microphone state, decorative vertical activity bars, elapsed `mm:ss`, separate stop, and cancel controls. The timer starts only after native recording begins.
+- R9: While recording, the message input transforms into a dedicated recording bar with stop on the left, microphone-responsive vertical bars in the middle, and elapsed `mm:ss` on the right. The timer starts only after native recording begins and auto-stops at five minutes. After stop, a cancellable voice draft appears above the restored message input until send.
 - R10: Sent voice notes show play/pause, deterministic decorative waveform bars, and truthful elapsed/total playback progress. Waveform geometry is not represented as measured audio amplitude, and only one voice note plays per chat at a time.
 
 ### Done When
@@ -77,7 +77,7 @@ App: extend shared chat models and REST/WebSocket mapping for attachment metadat
 | Existing chat send and history paths lack membership checks | Add API authorization tests before production implementation |
 | Object lifecycle is independent from Mongo TTL | Use the existing storage lifecycle mechanism or add a documented equivalent before production completion |
 | Team and match screens duplicate composer code | Extract a shared attachment boundary before adding media behavior |
-| No amplitude samples exist in app/API metadata | Use deterministic decorative bars; do not describe them as measured voice levels |
+| No persisted amplitude samples exist in API metadata | Use live native metering only while recording; sent-note waveform geometry remains deterministic and is not described as measured voice levels |
 | Native PDF and playback behavior differs by platform | Keep shared state/presentation contracts and validate Android/iOS adapters separately |
 | No malware scanning in initial release | Strict MIME, size, and count policy; record residual risk for human acceptance |
 
