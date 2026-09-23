@@ -46,6 +46,10 @@ Entertain: yes (media enriches football coordination) · Connect: yes (teams and
 - R20: Voice-note waveforms are interactive: tapping a vertical bar seeks playback to its proportional position, allowing forward and backward navigation for both sent voice notes and local voice drafts on supported platforms.
 - R21: Reply audio and PDF icons use a compact 24 dp visual size. A waveform position selected before playback remains selected when Play is pressed, including before native audio preparation completes.
 - R22: Tapping a sent-message reply quote in Team or Match chat scrolls to the referenced original message when it is present in the loaded chat history.
+- R23: iOS LOC builds do not require, bundle, or initialize Firebase configuration and do not register for remote notifications; DEV and PRD builds require and bundle their local `GoogleService-Info.plist` configuration.
+- R24: On iOS, photo, camera, and PDF actions present after the attachment menu dismisses; sent signed voice notes use bounded temporary local playback and remain replayable; PDF close, save, and page controls remain visible and usable within safe areas.
+- R25: The iOS PDF header uses the same close/download semantics as the image viewer, including a Primary pressed close state and matching download symbol. Sent iOS voice notes reject non-audio HTTP error responses and enter playback only after the native player item is ready.
+- R26: Sent iOS voice notes use the system download task to materialize a bounded temporary audio file before local playback. The shared control remains idle while download is pending, enters playing when the local native player receives the playback request, and exposes failure when playback makes no progress.
 
 ### Done When
 
