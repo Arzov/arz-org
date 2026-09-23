@@ -7,11 +7,13 @@ description: "Specification-Driven Delivery for any Arzov department. Use when p
 Every operational task gets its central route before clarification and an approved specification before production execution. The Issue is minimum SDD; complex, cross-repository, durable, or high-risk work adds one `spec.md`.
 
 ```text
+.ai/specs/org-{feature-slug}/spec.md
 projects/arzov/.ai/specs/arz-{feature-slug}/spec.md
 projects/{project}/.ai/specs/{scope-code}-{feature-slug}/spec.md
 ```
 
-- Arzov company/project scope = `arz`; Streeling project scope = `stg`.
+- Company work = `org`, flat at the workspace root; company work never defaults to `arz`.
+- Arzov project scope = `arz`; Streeling project scope = `stg`.
 - Legacy `projects/{project}/specs/` is not a specification root.
 - Existing folders with separate `spec.md`, `plan.md`, and `tasks.md` remain legacy contracts; do not mechanically convert historical or active work.
 
