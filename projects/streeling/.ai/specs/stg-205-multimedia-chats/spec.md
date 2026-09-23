@@ -26,12 +26,13 @@ Entertain: yes (media enriches football coordination) · Connect: yes (teams and
 - R2: Maximum sizes are 10 MB for images, 25 MB and 5 minutes for audio, and 20 MB for PDFs. Video is excluded.
 - R3: The chat composer records voice notes through a dedicated microphone control: tap to start, tap to stop, and cancel before send. Images and PDFs use the attachment menu. Images render a preview; voice notes have inline playback; PDFs open or download through the platform.
 - R4: Attachments remain private in storage. Only current team members or current match participants may upload or obtain a signed download URL.
+- R4a: LOC mock storage uses process-bound, expiring signed upload and download URLs for `chat-attachments/`; unsigned or altered chat attachment paths are rejected. Non-chat LOC storage behavior remains compatible with existing avatar and logo flows.
 - R5: Attachment objects use the current 90-day chat-message retention policy. The storage lifecycle applies only to the `chat-attachments/` prefix and never to avatar or logo objects in the shared bucket.
 - R5a: LOC mock storage deletes `chat-attachments/` objects older than 90 days and preserves other mock-storage paths.
 - R6: The API rejects unsupported MIME types, files above the relevant limit, and messages with more than one attachment. The initial release does not scan content for malware.
 - R7: Upload, authorization, unsupported-file, oversize, and download failures have visible, actionable app states.
 - R8: Image and PDF attachments open in a branded in-app viewer using Streeling colors, typography, shapes, loading, retry, close, zoom, and PDF page-navigation states on Android and iOS.
-- R9: While recording, the message input transforms into a dedicated recording bar with stop on the left, microphone-responsive vertical bars in the middle, and elapsed `mm:ss` on the right. The timer starts only after native recording begins and auto-stops at five minutes. After stop, a cancellable voice draft appears above the restored message input until send.
+- R9: While recording, the message input transforms into a dedicated recording bar with stop on the left, microphone-responsive vertical bars in the middle, and elapsed `mm:ss` on the right. The timer starts only after native recording begins and auto-stops at five minutes. After stop, a locally playable and cancellable voice draft appears above the restored message input until send; temporary playback files are deleted on completion, replacement, failure, or disposal.
 - R10: Sent voice notes show play/pause, deterministic decorative waveform bars, and truthful elapsed/total playback progress. Waveform geometry is not represented as measured audio amplitude, and only one voice note plays per chat at a time.
 
 ### Done When
@@ -117,3 +118,10 @@ Executable applicability: yes
 | W3 | org-worker | W1, W2 contract | App composer, picker, upload state, mapping, bubble rendering | No deployment; tests frozen |
 | W4 | org-worker | W2 API contract | `stg-infra`: GCS lifecycle rule scoped to `chat-attachments/` | No infrastructure apply; PR `Arzov/stg-infra#19` |
 | W5 | CEO | W2, W3, W4 | Serialized central fan-in, evidence, review recommendation | Central route only |
+
+## Current Fan-in — 2026-09-22
+
+- App package: V1 static review found the image-refresh retry, recording cancellation, 48 dp media controls, and iOS PDF safe-area layout repaired. Android/iOS builds, tests, and device checks remain unverified.
+- API package: V1 static review found LOC chat URL signing, path containment, uploaded MIME metadata, cleanup, identifier validation, and the one-attachment contract repaired. Kotlin tests and runtime route checks remain unverified.
+- Infrastructure package: V1 static review found the Google provider floor raised to `>= 4.31.0` while preserving the 90-day `chat-attachments/` lifecycle rule. Terraform validation and provider plan remain unverified.
+- Human evidence gate: `V2 unverified` and `V3 unverified`; no merge, deploy, apply, release, or publication has been performed.
