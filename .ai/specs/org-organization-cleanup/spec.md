@@ -35,9 +35,9 @@ Entertain: no · Connect: yes · Transcend: yes
 ### Done When
 
 - [ ] AC1: Every removed code or resource candidate has recorded reachability evidence and the required compile, test, static, or provider proof.
-- [ ] AC2: Active documentation has no confirmed nonexistent path, obsolete branch name, stale operational command, or duplicate canonical policy identified by P1–P4.
-- [ ] AC3: Central skill and knowledge changes preserve canonical ownership, runtime mirrors, historical records, provenance, and discovery.
-- [ ] AC4: `stg-api`, `stg-app`, and `stg-infra` cleanup is independently reviewable and linked to ARZ-228.
+- [x] AC2: Active documentation has no confirmed nonexistent path, obsolete branch name, stale operational command, or duplicate canonical policy identified by P1–P4.
+- [x] AC3: Central skill and knowledge changes preserve canonical ownership, runtime mirrors, historical records, provenance, and discovery.
+- [x] AC4: `stg-api`, `stg-app`, and `stg-infra` cleanup is independently reviewable and linked to ARZ-228.
 - [ ] AC5: Wiki disposition is explicit per repository; no recent-activity absence is represented as proof of non-use.
 - [ ] AC6: No credential, signing, deployment, release, publication, Terraform apply, or destructive provider action occurs.
 - [ ] AC7: Final evidence maps every accepted deletion or consolidation to current validation and names every skipped check.
@@ -147,11 +147,43 @@ README contracts classify TT1–TT4 as human-run. Agent execution is not authori
 | P5 | worker | kickoff | GitHub metadata/wiki audit; complete |
 | W1 | CEO | D1–D5 | approved scope, evidence matrix, frozen deletion groups |
 | W2 | CEO | W1 | central docs/knowledge/skill cleanup; serialized governance fan-in; knowledge/wiki/growth removal complete, C1 governance drift in progress, D7 pending |
-| W3 | worker | W1 | API confirmed candidates and docs |
-| W4 | worker | W1 | app confirmed candidates and docs |
-| W5 | worker | W1 | infrastructure confirmed static candidates and docs |
-| W6 | CEO | W2–W5 | test/provider evidence fan-in and central reconciliation |
+| W3 | worker | W1 | API confirmed candidates and docs; complete at `2e057bf` |
+| W4 | worker | W1 | app confirmed candidates and docs; complete at `c2367b0` |
+| W5 | worker | W1 | infrastructure confirmed static candidates and docs; complete at `0237b09` |
+| W6 | CEO | W2–W5 | test/provider evidence fan-in and central reconciliation; static fan-in verified, human Gradle and Terraform evidence outstanding |
 | W7 | authorized operator | D2, W6 | optional exact wiki settings mutation and receipt |
 | W8 | CEO | W6, optional W7 | closure recommendation; no merge without human request |
 
 Production packages W2–W5 remain blocked until §1–§3 and D1–D5 are approved. Every delegated package receives the canonical 10-field envelope and frozen paths at dispatch.
+
+## 5. Fan-In — VERIFIED
+
+CEO-verified at the route heads below. Every deletion wave produced a deletion-only diff; no package inserted production code.
+
+| Package | Route head | Diff | CEO verification |
+|---|---|---|---|
+| W2 | `Arzov/arz-org` `1e5a162` | 5 commits | `opencode debug config` exit 0 · `opencode debug skill` exit 0 · 25 skills discovered, none missing · `knowledge-management` absent |
+| W3 | `Arzov/stg-api` `2e057bf` | 29 files, −318/+0 | 17 deleted symbols swept repository-wide → 0 references · live provider-auth path intact · `core.shared.port` retains `BaseStorage` |
+| W4 | `Arzov/stg-app` `c2367b0` | 49 files, −1639/+0 | 21 deleted symbols → 0 references · every `Res.drawable/font/string` and generated import resolves → 0 dangling · locale parity 632/632/632 · 23 `notificationStringKeys` resolve · no `play-services-location` residue · sole dynamic lookup `Res.getUri("drawable/pin.png")` retained |
+| W5 | `Arzov/stg-infra` `0237b09` | 3 files, −68/+22 | `workflow_service_account_name` and `collection_started_at` → 0 references · README free of `rp.main`, `actions/rp`, `develop` |
+
+Child README path references resolve; `cd.main.yml`, `Platform.kt`, and `deployment-metadata.json` are prose or CI-artifact names, not repository paths.
+
+### Outstanding Evidence
+
+| Item | Owner | State |
+|---|---|---|
+| `stg-api`: `./gradlew test`, `./gradlew build` | human | `V2 unverified` · `V3 unverified` |
+| `stg-app`: `:composeApp:testDebugUnitTest`, `:composeApp:iosSimulatorArm64Test`, platform builds | human | `V2 unverified` · `V3 unverified` |
+| `stg-infra`: README Terraform validation for `infra/stg-api/workflows` | human | `V2 unverified` · `V3 unverified` |
+| C5 wiki disposition per repository | CEO · human | not started; D2 retains settings until an exact decision |
+
+### Carried Findings
+
+| Finding | Disposition |
+|---|---|
+| `type:skill-candidate` GitHub label still reads `Quarantined candidate awaiting promotion review` | `.github/issue-taxonomy.json` corrected; the label edit needs separate authorization, and conflicting tuples are surfaced, not overwritten |
+| `terraform fmt -check` fails on `infra/stg-api/workflows/main.tf` | Pre-existing at base `cb8ee12`, file untouched by this task; blocks the README human validation until separately fixed |
+| `stg-api` `PLAYER_PROGRESSION_SKILL_PATHS` unreferenced | Retained under R3; migration-contract module needs separate approval |
+| `stg-app` port methods orphaned by service-slice removal | Retained under R3; backend contract surface, removal cascades into live test fakes |
+| `stg-infra` five unreferenced outputs and seven undocumented server variables | Retained under R3; need provider or state evidence |
