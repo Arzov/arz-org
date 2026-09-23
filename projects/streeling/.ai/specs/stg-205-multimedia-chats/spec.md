@@ -43,6 +43,7 @@ Entertain: yes (media enriches football coordination) · Connect: yes (teams and
 - R17: When camera capture is available, the attachment menu offers `Tomar foto`; the captured JPEG follows the same pending-attachment/send flow as a selected image. Camera, image, and PDF menu icons use `Title` color; unavailable cameras do not show the camera option.
 - R18: Team and Match list rows render the latest chat attachment with the shared reply labels/icons: image uses the image icon instead of a remote thumbnail, audio uses microphone plus duration, and PDF uses the document icon plus label. Text-only messages retain the sender and text preview.
 - R19: Latest-message previews use Body typography with the sender name visible before `:` and the message/attachment preview continuing from the left after it. Team timestamps align with the team title; Match timestamps retain their existing placement.
+- R20: Voice-note waveforms are interactive: tapping a vertical bar seeks playback to its proportional position, allowing forward and backward navigation for both sent voice notes and local voice drafts on supported platforms.
 
 ### Done When
 
