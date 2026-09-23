@@ -44,6 +44,7 @@ Entertain: yes (media enriches football coordination) · Connect: yes (teams and
 - R18: Team and Match list rows render the latest chat attachment with the shared reply labels/icons: image uses the image icon instead of a remote thumbnail, audio uses microphone plus duration, and PDF uses the document icon plus label. Text-only messages retain the sender and text preview.
 - R19: Latest-message previews use Body typography with the sender name visible before `:` and the message/attachment preview continuing from the left after it. Team timestamps align with the team title; Match timestamps retain their existing placement.
 - R20: Voice-note waveforms are interactive: tapping a vertical bar seeks playback to its proportional position, allowing forward and backward navigation for both sent voice notes and local voice drafts on supported platforms.
+- R21: Reply audio and PDF icons use a compact 24 dp visual size. A waveform position selected before playback remains selected when Play is pressed, including before native audio preparation completes.
 
 ### Done When
 
