@@ -50,8 +50,7 @@ Task-start intent first triggers full-flow parallelism assessment, then minimal 
 
 ## Derived Knowledge
 
-- [Company knowledge](.ai/knowledge/index.md), [ARZ knowledge](projects/arzov/.ai/knowledge/index.md), and [STG knowledge](projects/streeling/.ai/knowledge/index.md) provide small, scoped, non-authoritative synthesis layers.
-- [`knowledge-management`](.ai/skills/knowledge-management/SKILL.md) defines manual ingest, query, and lint; canonical Issues, skills, approved specs/ADRs, code, and tests remain authoritative by concern.
+- Canonical Issues, skills, approved specs/ADRs, code, and tests remain authoritative by concern.
 
 ## Canonical Terminology
 

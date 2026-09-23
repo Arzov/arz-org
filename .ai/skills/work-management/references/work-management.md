@@ -30,7 +30,7 @@ Arzov uses Kickoff, Planning, and Implementation. Issues own work/history; `Arzo
 5. **Plan** — investigate, apply the decision filter, finalize acceptance/evidence/packages, and add newly identified child routes inside the task.
 6. **Decision** — approve, revise, reject/cancel, or retain incomplete work; task-start already authorizes later implementation once the Planning Gate passes.
 
-- Kickoff defaults: current-project scope or `ARZ` · `type:task` · `Medium` · `Backlog` · stable outcome shortname · no Target Date · central-only until a child repository is known.
+- Kickoff defaults: current-project scope or `ARZ` · `type:task` · `Medium` · `In Progress` · stable outcome shortname · no Target Date · central-only until a child repository is known. Task-start intent means work has begun; `Backlog` is reserved for captured, not-started work or material replanning.
 - Missing detail never blocks kickoff. Provider/auth denial, route collision, credential exposure, or destructive/wide-blast ambiguity still blocks the affected path.
 
 | Planning result | Initial state |

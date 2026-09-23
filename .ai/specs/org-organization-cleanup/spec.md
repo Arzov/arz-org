@@ -5,10 +5,10 @@ Central work: `Arzov/arz-org#228`
 
 | Section | Owner | Status |
 |---|---|---|
-| §1 Intent | CEO | draft |
-| §2 Delivery Plan | CEO | draft |
-| §3 Evidence | CEO | draft |
-| §4 Work Packages | CEO | draft |
+| §1 Intent | CEO | approved |
+| §2 Delivery Plan | CEO | approved |
+| §3 Evidence | CEO | approved |
+| §4 Work Packages | CEO | in-progress |
 
 ## 1. Intent — WHAT/WHY
 
@@ -16,7 +16,7 @@ Central work: `Arzov/arz-org#228`
 
 The active Arzov repositories contain confirmed dead code, stale or duplicated documentation, disconnected declarative inputs, and drifted agent knowledge. Unbounded deletion would risk product behavior, infrastructure state, signing material, and historical evidence.
 
-Decision basis: **assumption-based** until human usage, provider state, and required validation evidence are available.
+Decision basis: **assumption-based** for hypotheses that lack human usage, provider state, or required validation evidence. The human approved: current-repository documentation removal; `.ai` wiki removal; exclusion of `arz-credentials`; removal of `projects/streeling/.ai/growth`; and immediate `In Progress` status at task start.
 
 ### Decision Filter
 
@@ -53,11 +53,11 @@ Entertain: no · Connect: yes · Transcend: yes
 
 | ID | Decision | Safe default |
 |---|---|---|
-| D1 | Documentation direction | Consolidate in current repositories; create no documentation repository |
-| D2 | GitHub wiki disposition for five repositories | Retain enabled; report usage as unknown |
-| D3 | `arz-credentials` participation | Metadata only; no content branch, clone, or cleanup |
+| D1 | Documentation direction | Approved: delete `docs/` from child repositories; future documentation repositories are separate work |
+| D2 | GitHub wiki disposition for five repositories | Approved: remove `.ai` wiki artifacts; retain GitHub wiki settings until a separate exact decision |
+| D3 | `arz-credentials` participation | Approved: excluded entirely; no content or metadata cleanup |
 | D4 | Validation owner for README-defined human-only commands | Human supplies fresh output before affected code closes |
-| D5 | Delivery breadth | Staged evidence-backed cleanup; defer hypotheses and security behavior |
+| D5 | Delivery breadth | Approved: staged evidence-backed cleanup; defer hypotheses and security behavior |
 
 ## 2. Delivery Plan — HOW
 

@@ -14,7 +14,7 @@ Central identity, labels, and Project metadata. Lifecycle: `.ai/skills/work-mana
   - View: exactly one table view named `Portfolio`, with visible columns exactly `Title`, `Assignees`, `Status`, `Scope`, `Department`, `Priority`, and `Target Date`. It has no required saved grouping, sort, or filter.
   - Optional temporary use: operators may group or filter by `Scope` or `Department`, or filter with `assignee:@me`, then reset or discard the change without creating another saved view. Former extra saved-view proposals are superseded and are not active requirements.
 - Authority is concern-specific: Issue = Objective, Tasks, timeline, open/closed state, Resolution; Project = `Status`, `Scope`, `Department`, `Priority`, `Target Date`. Do not duplicate Issue content in Project fields; reconcile each conflict to its owning record.
-- Task start creates minimal records and a `Backlog` central route before questions; assumptions stay in-route; complete work may start `Todo`.
+- Task start creates minimal records and an `In Progress` central route before questions; assumptions stay in-route. `Backlog` is reserved for captured, not-started work or material replanning.
 
 ## Flat Issue Model and Identity
 
