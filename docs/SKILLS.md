@@ -22,7 +22,6 @@ An active entrypoint is named exactly `SKILL.md` and has valid YAML frontmatter 
 | `core` | Shared mission, terminology, leadership, language, and delegation references. |
 | `sdd` | Intent → Delivery Plan → Evidence → Work Packages for durable outcomes. |
 | `work-management` | Canonical request, planning, scheduling, review, closure, cancellation, and reopen workflow for code and non-code work. |
-| `knowledge-management` | Manual source-manifest ingest, concern-routed wiki query, and provenance/frontmatter/link/scope/sensitivity lint for derived knowledge roots. |
 | `org-ceo-playbook` | Sole-agent accountability, strategy, planning, worker orchestration, fan-in, and human routing. |
 | `technology` | Architecture, GitFlow, infrastructure, backend, frontend, data, implementation, and technical review. |
 | `engineering-quality` | CEO-authored tests first, mocked external boundaries, executable validation, coverage, duplication, dead code, and truthful V2/V3 reporting. |
@@ -43,7 +42,7 @@ The commit skill defines commit preflight. `github-operations` supplies GitHub C
 - `org-ceo` loads `org-ceo-playbook` at startup and capability/project skills on their triggers.
 - `org-worker` loads only the skills required by its complete package envelope and never delegates.
 
-Agents load skills on demand; an agent prompt stays thin. `work-management` and `knowledge-management` load only on their triggers. Project skills specialize project context; tools remain governed by the approved envelope and runtime/provider. Agents execute applicable validation/run commands when required.
+Agents load skills on demand; an agent prompt stays thin. `work-management` loads only on its trigger. Project skills specialize project context; tools remain governed by the approved envelope and runtime/provider. Agents execute applicable validation/run commands when required.
 
 ## Sensing and Adding Skills
 

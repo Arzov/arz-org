@@ -16,7 +16,7 @@ description: "Route-first project bootstrap. Read the README during kickoff; ask
 | Ordinary project (`STG` Streeling, `ARZ` Arzov) | `projects/{project}/README.md` |
 | Company workspace context | Workspace root `README.md` |
 
-- The README stays authoritative; the derived knowledge layer (`knowledge-management`) is non-authoritative synthesis and never replaces the README, the code and tests, or the central Issue, and is updated separately under its own skill.
+- The README stays authoritative; it never replaces the code and tests or the central Issue.
 
 ## Step 1 — Kickoff Context
 

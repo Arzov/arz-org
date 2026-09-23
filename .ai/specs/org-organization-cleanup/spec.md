@@ -27,7 +27,7 @@ Entertain: no · Connect: yes · Transcend: yes
 - R1: Remove only candidates supported by reachability, ownership, history, provider, or validation evidence.
 - R2: Consolidate active documentation under one canonical owner per concern; preserve historical specifications and terminal evidence.
 - R3: Retain indirect framework, platform, migration, provider, and external-consumer paths until stronger evidence proves safe removal.
-- R4: Review central skills and derived knowledge with canonical/runtime mirrors updated together.
+- R4: Review central skills with canonical/runtime mirrors updated together.
 - R5: Exclude credential contents and signing branches; `arz-credentials` receives no content route without a separately approved sensitive envelope.
 - R6: Treat wiki settings as provider mutations; no disablement occurs without exact repository-level approval.
 - R7: Keep product and infrastructure cleanup in repository-specific commits and intermediate PRs; central PR `#229` remains the sole completing PR.

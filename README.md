@@ -48,8 +48,6 @@ Task-start intent first triggers full-flow parallelism assessment, then minimal 
 - `projects/arzov` and `projects/streeling` are peer ordinary projects. Neither owns root company governance.
 - `Arzov/arz-org` is the central company/project workspace; its `arz-` prefix is consistent with `Scope=ARZ`. The local folder may remain `arz-workspace`.
 
-## Derived Knowledge
-
 - Canonical Issues, skills, approved specs/ADRs, code, and tests remain authoritative by concern.
 
 ## Canonical Terminology

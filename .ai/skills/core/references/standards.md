@@ -94,9 +94,6 @@ Canonical owner: `.ai/skills/technology/references/gitflow-guide.md`.
 - `Arzov/arz-org` has permanent `main` only; every started task creates `{scope-code}/{central-issue-number}-{shortname}` from `main` to `main` before clarification. Known child artifacts use exact `feat|fix|chore|rel|hfx|backport` grammar.
 - Fastlane Match credentials are the repository-role exception: `Arzov/arz-credentials` keeps administrative `main` plus persistent `{project}-{dev|prd}` branches selected by Match. These branches are environment state, not temporary work, and are excluded from ordinary PR cleanup. LOC has no credentials branch.
 
-## Derived Knowledge
-- Company and project knowledge roots are a non-authoritative synthesis layer. Load `.ai/skills/knowledge-management/SKILL.md` for manual ingest, query, or lint; route action to the canonical source for the concern.
-
 ## Environments
 - Arzov has exactly three environments: LOC, DEV, and PRD.
 - LOC is exclusively local execution; never provisioned, deployed, or managed by CI/infrastructure. CI and infrastructure manage only DEV and PRD.

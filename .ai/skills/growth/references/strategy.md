@@ -6,7 +6,6 @@
 | Writing style (mandatory format contract) | `.ai/skills/core/references/writing-style.md` |
 | Delegation contract | `.ai/skills/core/references/delegation-contract.md` |
 | Request-to-closure workflow | `.ai/skills/work-management/references/work-management.md` |
-| Derived knowledge ingest, query, and lint | `.ai/skills/knowledge-management/SKILL.md` |
 
 ## Mandate
 

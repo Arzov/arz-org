@@ -11,7 +11,6 @@
 | Delegation and fan-in | `.ai/skills/core/references/delegation-contract.md` |
 | Central work | `.ai/skills/core/references/work-tracking.md` |
 | Request-to-closure workflow | `.ai/skills/work-management/references/work-management.md` |
-| Derived knowledge ingest, query, and lint | `.ai/skills/knowledge-management/SKILL.md` |
 
 ## Constraints (Never Break)
 

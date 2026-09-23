@@ -8,7 +8,6 @@
 | Writing style (mandatory format contract) | `.ai/skills/core/references/writing-style.md` |
 | Delegation boundary | `.ai/skills/core/references/delegation-contract.md` |
 | Request-to-closure workflow | `.ai/skills/work-management/references/work-management.md` |
-| Delegated derived knowledge work | `.ai/skills/knowledge-management/SKILL.md` |
 | SDD artifact | `.ai/skills/sdd/SKILL.md` |
 
 - Bounded Technology work, backend (Ktor) and frontend (KMP/Compose); load the applicable implementation section.
