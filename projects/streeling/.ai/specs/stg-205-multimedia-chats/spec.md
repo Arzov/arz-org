@@ -31,9 +31,9 @@ Entertain: yes (media enriches football coordination) · Connect: yes (teams and
 - R5a: LOC mock storage deletes `chat-attachments/` objects older than 90 days and preserves other mock-storage paths.
 - R6: The API rejects unsupported MIME types, files above the relevant limit, and messages with more than one attachment. The initial release does not scan content for malware.
 - R7: Upload, authorization, unsupported-file, oversize, and download failures have visible, actionable app states.
-- R8: Image and PDF attachments open in a branded in-app viewer using Streeling colors, typography, shapes, loading, retry, close, zoom, and PDF page-navigation states on Android and iOS.
+- R8: Image and PDF attachments open in a branded in-app viewer using Streeling colors, typography, shapes, loading, retry, close, zoom, and PDF page-navigation states on Android and iOS. The header and bottom controls remain fixed on `Background`; image/PDF viewport content uses the full available width and is also `Background`.
 - R9: While recording, the message input transforms into a dedicated recording bar with stop on the left, microphone-responsive vertical bars in the middle, and elapsed `mm:ss` on the right. The timer starts only after native recording begins and auto-stops at five minutes. After stop, a locally playable and cancellable voice draft appears above the restored message input until send; temporary playback files are deleted on completion, replacement, failure, or disposal.
-- R10: Sent voice notes show play/pause, deterministic decorative waveform bars, and truthful elapsed/total playback progress. Waveform geometry is not represented as measured audio amplitude, and only one voice note plays per chat at a time.
+- R10: Sent voice notes show play/pause, deterministic decorative waveform bars, and truthful elapsed/total playback progress. Waveform geometry is not represented as measured audio amplitude, and only one voice note plays per chat at a time. A sender's own played waveform progress is `Tertiary`; other messages use `Secondary`.
 
 ### Done When
 
