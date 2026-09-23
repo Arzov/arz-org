@@ -1,6 +1,6 @@
 # Arzov Workspace
 
-Arzov's workspace coordinates company strategy, Technology execution, and Growth acquisition through [OpenCode](https://opencode.ai) and Specification-Driven Delivery (SDD). Root `opencode.json`, `.opencode/**`, `.github/**`, this README, and `docs/**` own company runtime and governance; project directories own only their ordinary project context.
+Arzov's workspace coordinates company strategy, Technology execution, and Growth acquisition through [OpenCode](https://opencode.ai), [Claude Code](https://claude.com/claude-code), and Specification-Driven Delivery (SDD). Canonical governance lives in `.ai/**`; `opencode.json`, `.opencode/**`, `CLAUDE.md`, `.claude/**`, `.github/**`, this README, and `docs/**` own company runtime and the operator surface. Project directories own only their ordinary project context.
 
 ## Runtime
 
@@ -15,7 +15,7 @@ Quit and restart OpenCode and Claude after changing runtime, agent, or skill fil
 
 GitHub mutations are not implied by installation or authentication. The CEO or a bounded worker may execute exact operations authorized by the approved plan/envelope, following `github-operations`; the CEO owns fan-in and receipts.
 
-For GitHub, `gh` authenticates as the current user and GitHub enforces actual permissions. Clear bounded operations covered by an approved decision proceed without per-command confirmation and receive read-only receipts. Irreversible, credential-exposing, ambiguous, or wide-blast actions require warning and exact confirmation. See the [GitHub CLI notes](docs/operations/github-cli.md).
+For GitHub, `gh` authenticates as the current user and GitHub enforces actual permissions. Clear bounded operations covered by an approved decision proceed without per-command confirmation and receive read-only receipts. Irreversible, credential-exposing, ambiguous, or wide-blast actions require warning and exact confirmation. See [`github-operations`](.ai/skills/github-operations/SKILL.md).
 
 ### Runtime Git/GitHub boundary
 
@@ -46,7 +46,7 @@ Task-start intent first triggers full-flow parallelism assessment, then minimal 
 - `STG`/`stg` identifies the ordinary [Streeling project](projects/streeling/README.md).
 - `TCH` and `GRW` are the department codes.
 - `projects/arzov` and `projects/streeling` are peer ordinary projects. Neither owns root company governance.
-- `Arzov/arz-org` is the central company/project workspace; its `arz-` prefix is consistent with `Scope=ARZ`. The local folder may remain `arz-workspace`.
+- `Arzov/arz-org` is the central company/project workspace; its `arz-` prefix is consistent with `Scope=ARZ`. The local folder is `arz-org`.
 
 - Canonical Issues, skills, approved specs/ADRs, code, and tests remain authoritative by concern.
 
@@ -67,7 +67,7 @@ Task-start intent first triggers full-flow parallelism assessment, then minimal 
 - [`docs/SKILLS.md`](docs/SKILLS.md) — global and project skill discovery, and sensing/adding skills.
 - [Arzov way of working](docs/operations/way-of-working.md) — operator request-to-closure flow, planning checklist, human gates, and code/Growth examples.
 - [Canonical work management](.ai/skills/work-management/references/work-management.md) — complete planning, lifecycle, Target Date, evidence, branch, closure, cancellation, and reopen contract.
-- [GitHub CLI operations](docs/operations/github-cli.md) — dependency, authority model, and common operations.
+- [GitHub operations](.ai/skills/github-operations/SKILL.md) — CLI conventions, authority model, and common operations.
 - [Central work tracking](.ai/skills/core/references/work-tracking.md) — flat Issue taxonomy, ownership, dependencies, and PR linkage.
 - [`Arzov Work` Project setup](docs/operations/github-project-preview.md) — target configuration and GitHub UI setup for the portfolio Project.
 - [GitFlow control plane](.ai/skills/technology/references/gitflow-guide.md) — canonical branch/operator runbook and policy.
