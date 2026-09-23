@@ -167,7 +167,7 @@
     { "name": "type:chore", "color": "C5DEF5", "description": "Bounded maintenance or documentation work" },
     { "name": "type:campaign", "color": "FBCA04", "description": "Growth campaign requiring human publication and spend approval" },
     { "name": "type:decision", "color": "BFDADC", "description": "Durable decision with options and consequences" },
-    { "name": "type:skill-candidate", "color": "7057FF", "description": "Quarantined candidate awaiting promotion review" }
+    { "name": "type:skill-candidate", "color": "7057FF", "description": "Proposed reusable pattern awaiting human agreement before a skill is authored" }
   ],
   "legacyLabels": [
     { "name": "type:initiative", "color": "5319E7", "description": "Legacy classification; do not apply to new Issues", "newIssuesAllowed": false }
