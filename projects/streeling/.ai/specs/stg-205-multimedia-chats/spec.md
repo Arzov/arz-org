@@ -124,5 +124,5 @@ Executable applicability: yes
 - App package: V1 static review found the image-refresh retry, recording cancellation, 48 dp media controls, and iOS PDF safe-area layout repaired. PR `Arzov/stg-app#43`, HEAD `fc695b56cfb587deb1dac54bd6cf30b46ee1e4b6`. Android/iOS builds, tests, and device checks remain unverified.
 - API package: V1 static review found LOC chat URL signing, path containment, uploaded MIME metadata, cleanup, identifier validation, and the one-attachment contract repaired. PR `Arzov/stg-api#47`, HEAD `4426c3cc24ff9e0dd8d0f1acee0d18dae5f12457`. Kotlin tests and runtime route checks remain unverified.
 - Infrastructure package: V1 static review found the Google provider floor raised to `>= 4.31.0` while preserving the 90-day `chat-attachments/` lifecycle rule. PR `Arzov/stg-infra#19`, HEAD `88cb3b2e40502dfc7370c089821338e389bcfc3e`. Terraform validation and provider plan remain unverified.
-- Central coordination: PR `Arzov/arz-org#227`, HEAD `57ca44e28f1214c8345275c5859e8e5aa7b2fe22`.
+- Central coordination: PR `Arzov/arz-org#227`; prior fan-in receipt HEAD `57ca44e28f1214c8345275c5859e8e5aa7b2fe22` is followed by this specification receipt commit.
 - Human evidence gate: `V2 unverified` and `V3 unverified`; no merge, deploy, apply, release, or publication has been performed.
