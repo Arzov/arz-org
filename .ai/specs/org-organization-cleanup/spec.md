@@ -58,6 +58,9 @@ Entertain: no · Connect: yes · Transcend: yes
 | D3 | `arz-credentials` participation | Approved: excluded entirely; no content or metadata cleanup |
 | D4 | Validation owner for README-defined human-only commands | Human supplies fresh output before affected code closes |
 | D5 | Delivery breadth | Approved: staged evidence-backed cleanup; defer hypotheses and security behavior |
+| D6 | Repo-level architecture/domain/environment declaration after `docs/` removal | Approved: each repository's `README.md` is the single canonical document; `technology` repointed |
+| D7 | Company specification root | Approved: `.ai/specs/org-{slug}/` stands per the user-approved 2026-08-06 option A; `sdd` and `commit` document it. Specs are not moved |
+| D8 | Duplicated operator policy under `docs/operations/` | Approved: delete `work-tracking.md`, `gitflow.md`, `github-cli.md`; canonical skills own the policy |
 
 ## 2. Delivery Plan — HOW
 
@@ -143,7 +146,7 @@ README contracts classify TT1–TT4 as human-run. Agent execution is not authori
 | P4 | worker | kickoff | `stg-infra` static audit; complete |
 | P5 | worker | kickoff | GitHub metadata/wiki audit; complete |
 | W1 | CEO | D1–D5 | approved scope, evidence matrix, frozen deletion groups |
-| W2 | worker/CEO | W1 | central docs/knowledge/skill cleanup; serialized governance fan-in |
+| W2 | CEO | W1 | central docs/knowledge/skill cleanup; serialized governance fan-in; knowledge/wiki/growth removal complete, C1 governance drift in progress, D7 pending |
 | W3 | worker | W1 | API confirmed candidates and docs |
 | W4 | worker | W1 | app confirmed candidates and docs |
 | W5 | worker | W1 | infrastructure confirmed static candidates and docs |
