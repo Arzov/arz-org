@@ -1,0 +1,154 @@
+# Specification — Organization Repository Cleanup
+
+Slug: `org-organization-cleanup`
+Central work: `Arzov/arz-org#228`
+
+| Section | Owner | Status |
+|---|---|---|
+| §1 Intent | CEO | draft |
+| §2 Delivery Plan | CEO | draft |
+| §3 Evidence | CEO | draft |
+| §4 Work Packages | CEO | draft |
+
+## 1. Intent — WHAT/WHY
+
+### Problem
+
+The active Arzov repositories contain confirmed dead code, stale or duplicated documentation, disconnected declarative inputs, and drifted agent knowledge. Unbounded deletion would risk product behavior, infrastructure state, signing material, and historical evidence.
+
+Decision basis: **assumption-based** until human usage, provider state, and required validation evidence are available.
+
+### Decision Filter
+
+Entertain: no · Connect: yes · Transcend: yes
+
+### Requirements
+
+- R1: Remove only candidates supported by reachability, ownership, history, provider, or validation evidence.
+- R2: Consolidate active documentation under one canonical owner per concern; preserve historical specifications and terminal evidence.
+- R3: Retain indirect framework, platform, migration, provider, and external-consumer paths until stronger evidence proves safe removal.
+- R4: Review central skills and derived knowledge with canonical/runtime mirrors updated together.
+- R5: Exclude credential contents and signing branches; `arz-credentials` receives no content route without a separately approved sensitive envelope.
+- R6: Treat wiki settings as provider mutations; no disablement occurs without exact repository-level approval.
+- R7: Keep product and infrastructure cleanup in repository-specific commits and intermediate PRs; central PR `#229` remains the sole completing PR.
+
+### Done When
+
+- [ ] AC1: Every removed code or resource candidate has recorded reachability evidence and the required compile, test, static, or provider proof.
+- [ ] AC2: Active documentation has no confirmed nonexistent path, obsolete branch name, stale operational command, or duplicate canonical policy identified by P1–P4.
+- [ ] AC3: Central skill and knowledge changes preserve canonical ownership, runtime mirrors, historical records, provenance, and discovery.
+- [ ] AC4: `stg-api`, `stg-app`, and `stg-infra` cleanup is independently reviewable and linked to ARZ-228.
+- [ ] AC5: Wiki disposition is explicit per repository; no recent-activity absence is represented as proof of non-use.
+- [ ] AC6: No credential, signing, deployment, release, publication, Terraform apply, or destructive provider action occurs.
+- [ ] AC7: Final evidence maps every accepted deletion or consolidation to current validation and names every skipped check.
+
+### Not Included
+
+- New documentation repositories or migrations into repositories that do not yet exist.
+- Product feature changes, API redesign, authorization fixes, cloud-resource destruction, secret-version cleanup, deployment, release, or publication.
+- Rewriting historical specifications, resolution records, generated Fastlane documentation, or Match-generated credential content.
+- Treating hypotheses as approved deletions.
+
+### Planning Decisions Needed
+
+| ID | Decision | Safe default |
+|---|---|---|
+| D1 | Documentation direction | Consolidate in current repositories; create no documentation repository |
+| D2 | GitHub wiki disposition for five repositories | Retain enabled; report usage as unknown |
+| D3 | `arz-credentials` participation | Metadata only; no content branch, clone, or cleanup |
+| D4 | Validation owner for README-defined human-only commands | Human supplies fresh output before affected code closes |
+| D5 | Delivery breadth | Staged evidence-backed cleanup; defer hypotheses and security behavior |
+
+## 2. Delivery Plan — HOW
+
+### Approach
+
+1. Reconcile P1–P5 planning evidence into confirmed candidates, hypotheses, and exclusions.
+2. Resolve D1–D5; approve acceptance, evidence, and package boundaries before production edits.
+3. Update executable/static contracts before each deletion wave; serialize shared central governance changes.
+4. Execute path-disjoint repository waves; keep provider settings and sensitive repositories separate.
+5. Fan in child evidence, reconcile central documentation/spec state, and request human closure only after all accepted packages complete.
+
+### Artifacts and External Actions
+
+| Artifact/action | Location/provider | Route or authorization |
+|---|---|---|
+| Central spec/governance/docs | `Arzov/arz-org` | `arz/228-organization-cleanup` → `main`; PR `#229` |
+| API cleanup | `Arzov/stg-api` | `chore/arz-228-organization-cleanup` → `dev`; PR `#48` |
+| App cleanup | `Arzov/stg-app` | `chore/arz-228-organization-cleanup` → `dev`; PR `#44` |
+| Infrastructure cleanup | `Arzov/stg-infra` | `chore/arz-228-organization-cleanup` → `dev`; PR `#20` |
+| Wiki settings | GitHub repositories | Not authorized; exact human decision required |
+| Credentials content | `Arzov/arz-credentials` | No route; sensitive content excluded |
+
+### Confirmed Candidate Groups
+
+| Group | Repository | Included planning evidence | Risk control |
+|---|---|---|---|
+| C1 | `arz-org` | stale knowledge provenance/scope · contradictory spec routing · stale GitHub guidance · taxonomy drift · duplicate runtime stubs/docs | governance warning · mirror updates · runtime validation/restart |
+| C2 | `stg-api` | obsolete repository ports/social-auth types/scaffolding · disconnected facade · stale docs | exact-symbol searches · human Gradle evidence |
+| C3 | `stg-app` | stale docs · placeholders/build code/dependency · disconnected service slices · unreferenced UI/resources | indirect-resource review · Android/iOS human evidence |
+| C4 | `stg-infra` | dead Workflow parameters/output · removed RP docs · duplicated README | declarative review · human Terraform/provider evidence where applicable |
+| C5 | GitHub | all wikis enabled · usage unknown · provider documentation links use nonexistent `master` | exact settings decision · read-only receipts |
+
+### Deferred Findings
+
+- API logo authorization gap → security behavior outcome, not dead-code cleanup.
+- API captain backfill and app secure-token migration → retain until migration evidence exists.
+- App manifest/privacy/device-capability hypotheses → retain until platform validation exists.
+- Infrastructure secrets, bootstrap repository, regions, and externally consumed outputs → retain until provider/state evidence exists.
+- Workspace credential-indexing risk → no change without explicit sensitive-scope decision.
+
+### Dependencies and Risks
+
+| Dependency/risk | Mitigation or evidence |
+|---|---|
+| Human-only repository commands | Human output required; otherwise `V2 unverified` or `V3 unverified` |
+| Indirect framework/resource use | Exact searches plus compile/build/platform evidence before deletion |
+| External Terraform consumers/state | No output/resource deletion without provider/state receipt and no-op plan |
+| Governance drift | Canonical owner and every runtime mirror change atomically |
+| Cross-repository overlap | Path-disjoint workers; CEO serializes shared decisions and fan-in |
+| Broad scope | Small dependency-ordered commits; hypotheses stay out of implementation |
+
+## 3. Evidence — PROOF
+
+| ID | Covers | Evidence method | Source/path | Level |
+|---|---|---|---|---|
+| E1 | AC1, AC2 | static reachability, history, ownership, diff review | P1–P4 reports and repository diffs | V1 |
+| E2 | AC1, AC4 | human Gradle suites and affected platform builds | `stg-api`/`stg-app` READMEs | V3 |
+| E3 | AC1, AC4 | format/init/validate and authorized no-op/provider evidence | `stg-infra` README and affected stacks | V1–V3 |
+| E4 | AC3 | JSON/YAML/Markdown validation and runtime discovery | central changed paths | V1–V2 |
+| E5 | AC5 | repository metadata, exact authorization, post-mutation receipt | GitHub API/UI | V1 |
+| E6 | AC6, AC7 | diff/route/provider fan-in and skipped-check ledger | all PRs and central spec | V1–V3 |
+
+### Technology Tests
+
+Executable applicability: yes for product-code deletions; no separate executable tests for copy-only and purely declarative changes.
+
+| Test ID | Type | Test path or command | Expected Red | Boundary |
+|---|---|---|---|---|
+| TT1 | existing regression | `stg-api`: `./gradlew test` | not applicable; dead-code removal must preserve Green | database/network/provider boundaries remain mocked or local fakes |
+| TT2 | existing regression | `stg-app`: `./gradlew :composeApp:testDebugUnitTest` | not applicable; removal must preserve Green | no devices or external services |
+| TT3 | existing regression | `stg-app`: `./gradlew :composeApp:iosSimulatorArm64Test` | not applicable; removal must preserve Green | no devices or external services |
+| TT4 | static/declarative | affected Terraform format/init/validate and authorized plan | not applicable | no apply; providers require separate authorization |
+
+README contracts classify TT1–TT4 as human-run. Agent execution is not authorized by those repository instructions.
+
+## 4. Work Packages — STEPS
+
+| ID | Executor | Depends on | Deliverable or exact paths |
+|---|---|---|---|
+| P1 | worker | kickoff | central static audit; complete |
+| P2 | worker | kickoff | `stg-api` static audit; complete |
+| P3 | worker | kickoff | `stg-app` static audit; complete |
+| P4 | worker | kickoff | `stg-infra` static audit; complete |
+| P5 | worker | kickoff | GitHub metadata/wiki audit; complete |
+| W1 | CEO | D1–D5 | approved scope, evidence matrix, frozen deletion groups |
+| W2 | worker/CEO | W1 | central docs/knowledge/skill cleanup; serialized governance fan-in |
+| W3 | worker | W1 | API confirmed candidates and docs |
+| W4 | worker | W1 | app confirmed candidates and docs |
+| W5 | worker | W1 | infrastructure confirmed static candidates and docs |
+| W6 | CEO | W2–W5 | test/provider evidence fan-in and central reconciliation |
+| W7 | authorized operator | D2, W6 | optional exact wiki settings mutation and receipt |
+| W8 | CEO | W6, optional W7 | closure recommendation; no merge without human request |
+
+Production packages W2–W5 remain blocked until §1–§3 and D1–D5 are approved. Every delegated package receives the canonical 10-field envelope and frozen paths at dispatch.
