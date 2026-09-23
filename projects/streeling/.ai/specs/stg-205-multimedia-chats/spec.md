@@ -35,6 +35,8 @@ Entertain: yes (media enriches football coordination) · Connect: yes (teams and
 - R9: While recording, the message input transforms into a dedicated recording bar with stop on the left, microphone-responsive vertical bars in the middle, and elapsed `mm:ss` on the right. The timer starts only after native recording begins and auto-stops at five minutes. After stop, a locally playable and cancellable voice draft appears above the restored message input until send; temporary playback files are deleted on completion, replacement, failure, or disposal.
 - R10: Sent voice notes show play/pause, deterministic decorative waveform bars, and truthful elapsed/total playback progress. Waveform geometry is not represented as measured audio amplitude, and only one voice note plays per chat at a time. A sender's own played waveform progress is `Tertiary`; other messages use `Secondary`.
 - R11: The enabled chat attachment clip uses `Tertiary`; disabled state uses `Placeholder`. Its image/PDF picker menu uses `Surface`.
+- R12: Image and PDF viewers expose an accessible device-save action. Android saves to public Downloads on API 29+ without broad storage permission; iOS exports through Files. Save failures remain visible and signed URLs are not persisted.
+- R13: The composer reply preview identifies a replied attachment: image thumbnail with image fallback and `Foto`; Body microphone plus `Mensaje de voz (mm:ss)` for audio; and Body document icon plus `Documento PDF` for PDFs.
 
 ### Done When
 
