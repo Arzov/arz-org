@@ -40,6 +40,7 @@ Entertain: yes (media enriches football coordination) · Connect: yes (teams and
 - R14: A sent message's reply quote resolves the referenced message from the active chat list and renders the same attachment preview as the composer; when the source is unavailable, it retains the text fallback supplied by `ReplyTo`.
 - R15: Team and Match composers align to the screen horizontal padding. A recorded-audio draft has bottom spacing before the input; the enabled focused input uses the back-button tertiary glow.
 - R16: Team and Match composers retain the standard 24 dp screen horizontal inset, while the input's internal outlined-field padding is compacted to 4 dp; microphone artwork is offset 6 dp toward the attachment clip while its touch target remains unchanged.
+- R17: When camera capture is available, the attachment menu offers `Tomar foto`; the captured JPEG follows the same pending-attachment/send flow as a selected image. Camera, image, and PDF menu icons use `Title` color; unavailable cameras do not show the camera option.
 
 ### Done When
 
