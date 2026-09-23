@@ -38,6 +38,7 @@ Entertain: yes (media enriches football coordination) · Connect: yes (teams and
 - R12: Image and PDF viewers expose an accessible device-save action. Android saves to public Downloads on API 29+ without broad storage permission; iOS exports through Files. Save failures remain visible and signed URLs are not persisted.
 - R13: The composer reply preview identifies a replied attachment: image thumbnail with image fallback and `Foto`; Body microphone plus `Mensaje de voz (mm:ss)` for audio; and Body document icon plus `Documento PDF` for PDFs.
 - R14: A sent message's reply quote resolves the referenced message from the active chat list and renders the same attachment preview as the composer; when the source is unavailable, it retains the text fallback supplied by `ReplyTo`.
+- R15: Team and Match composers align to the screen horizontal padding. A recorded-audio draft has bottom spacing before the input; the enabled focused input uses the back-button tertiary glow.
 
 ### Done When
 
