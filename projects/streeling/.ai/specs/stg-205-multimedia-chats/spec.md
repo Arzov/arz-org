@@ -45,6 +45,7 @@ Entertain: yes (media enriches football coordination) · Connect: yes (teams and
 - R19: Latest-message previews use Body typography with the sender name visible before `:` and the message/attachment preview continuing from the left after it. Team timestamps align with the team title; Match timestamps retain their existing placement.
 - R20: Voice-note waveforms are interactive: tapping a vertical bar seeks playback to its proportional position, allowing forward and backward navigation for both sent voice notes and local voice drafts on supported platforms.
 - R21: Reply audio and PDF icons use a compact 24 dp visual size. A waveform position selected before playback remains selected when Play is pressed, including before native audio preparation completes.
+- R22: Tapping a sent-message reply quote in Team or Match chat scrolls to the referenced original message when it is present in the loaded chat history.
 
 ### Done When
 
