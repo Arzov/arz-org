@@ -20,7 +20,7 @@ Every project (backend and frontend) follows hexagonal/DDD architecture; the cor
 - The set of entities is fixed per project.
 - Once defined, those entities are the only allowed top-level folders inside `core/`, `app/`, `infra/`, and `ui/` in the backend.
 - Adding a new entity is an architectural decision, never a per-PR choice.
-- Each project declares its concrete entity and view sets in its repo's `docs/architecture.md`.
+- Each project declares its concrete entity and view sets in its repo's `README.md` → *Architecture*.
 
 ### FLAT structure inside each entity
 
