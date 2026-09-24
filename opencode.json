@@ -6,7 +6,7 @@
   "autoupdate": false,
   "instructions": [
     "README.md",
-    "docs/AGENTS.md",
+    "AGENTS.md",
     ".ai/skills/core/references/standards.md"
   ],
   "skills": {

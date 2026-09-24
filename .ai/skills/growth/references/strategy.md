@@ -169,4 +169,4 @@ These actions require explicit human approval covering the exact action, channel
 
 ## Skill Sensing
 
-Full procedure: `docs/SKILLS.md` → *Sensing and Adding Skills*. Watch for reusable Growth patterns instead of running any generator; nothing is auto-generated or auto-promoted; once a human agrees, author a plain `SKILL.md` and review it as normal work.
+Full procedure: `SKILLS.md` → *Sensing and Adding Skills*. Watch for reusable Growth patterns instead of running any generator; nothing is auto-generated or auto-promoted; once a human agrees, author a plain `SKILL.md` and review it as normal work.

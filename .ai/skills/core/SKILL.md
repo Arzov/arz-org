@@ -26,4 +26,4 @@ Every skill and agent cites these files by canonical path:
 .ai/skills/core/references/work-tracking.md
 ```
 
-- Cross-capability workflows (request → human-gated closure, SDD `spec.md`) and technical references (engineering standards, architecture, GitFlow, code examples) are owned by `work-management`, `sdd`, and `technology`; see those skills and `docs/SKILLS.md` for the full map.
+- Cross-capability workflows (request → human-gated closure, SDD `spec.md`) and technical references (engineering standards, architecture, GitFlow, code examples) are owned by `work-management`, `sdd`, and `technology`; see those skills and `SKILLS.md` for the full map.

@@ -374,4 +374,4 @@ Only DEV and PRD have CI/deployment tag intent.
 
 - Watch for reusable engineering patterns instead of running any generator.
 - If the same non-trivial procedure recurs across several independent tasks → propose capturing it as a skill (global or `{scope-code}-{capability}` project skill), naming its triggers and non-triggers; if the repetition is really policy, a playbook rule, or reference material → update that durable destination instead.
-- Once a human agrees, author a plain `SKILL.md` and review it as normal work; nothing is auto-generated or auto-promoted. Full procedure: `docs/SKILLS.md` → *Sensing and Adding Skills*.
+- Once a human agrees, author a plain `SKILL.md` and review it as normal work; nothing is auto-generated or auto-promoted. Full procedure: `SKILLS.md` → *Sensing and Adding Skills*.

@@ -1,6 +1,6 @@
 # Arzov Workspace
 
-Arzov's workspace coordinates company strategy, Technology execution, and Growth acquisition through [OpenCode](https://opencode.ai), [Claude Code](https://claude.com/claude-code), and Specification-Driven Delivery (SDD). Canonical governance lives in `.ai/**`; `opencode.json`, `.opencode/**`, `CLAUDE.md`, `.claude/**`, `.github/**`, this README, and `docs/**` own company runtime and the operator surface. Project directories own only their ordinary project context.
+Arzov's workspace coordinates company strategy, Technology execution, and Growth acquisition through [OpenCode](https://opencode.ai), [Claude Code](https://claude.com/claude-code), and Specification-Driven Delivery (SDD). Canonical governance lives in `.ai/**`; `opencode.json`, `.opencode/**`, `CLAUDE.md`, `.claude/**`, `.github/**`, and the root `README.md`, `AGENTS.md`, and `SKILLS.md` own company runtime and the operator surface. Project directories own only their ordinary project context.
 
 ## Runtime
 
@@ -22,11 +22,11 @@ For GitHub, `gh` authenticates as the current user and GitHub enforces actual pe
 - Permissions are declarative only — no guard code, hooks, or custom scripts. Normal operations are allowed; destructive, Python, and sensitive operations use runtime `ask`.
 - The CEO owns accountability; the CEO and bounded workers may use Bash, Git/GitHub, validation, and external tools inside approved envelopes.
 - Agents run applicable Technology tests/builds/compiles by default unless the user says to skip them. Evidence names actual executor and output.
-- The canonical description, including residual provider limits, is [`docs/AGENTS.md`](docs/AGENTS.md).
+- The canonical description, including residual provider limits, is [`AGENTS.md`](AGENTS.md).
 
 ## Agent Graph
 
-Arzov has one accountable agent, `org-ceo`, and one optional non-delegating subagent definition, `org-worker`. The CEO owns Organization, Technology, and Growth decisions and may invoke multiple path-disjoint worker packages concurrently. See [`docs/AGENTS.md`](docs/AGENTS.md).
+Arzov has one accountable agent, `org-ceo`, and one optional non-delegating subagent definition, `org-worker`. The CEO owns Organization, Technology, and Growth decisions and may invoke multiple path-disjoint worker packages concurrently. See [`AGENTS.md`](AGENTS.md).
 
 Task-start intent first triggers full-flow parallelism assessment, then minimal Issue/Project creation, isolated central worktrees/routes, known child routes, push, and open PRs. Clarification follows in-route; safe kickoff/planning/test waves start automatically, while production waits for the Planning Gate.
 
@@ -64,13 +64,11 @@ Task-start intent first triggers full-flow parallelism assessment, then minimal 
 
 ## Documentation
 
-- [`docs/AGENTS.md`](docs/AGENTS.md) — exact graph, permissions, envelopes, and fan-in.
-- [`docs/SKILLS.md`](docs/SKILLS.md) — global and project skill discovery, and sensing/adding skills.
-- [Arzov way of working](docs/operations/way-of-working.md) — operator request-to-closure flow, planning checklist, human gates, and code/Growth examples.
+- [`AGENTS.md`](AGENTS.md) — exact graph, permissions, envelopes, and fan-in.
+- [`SKILLS.md`](SKILLS.md) — global and project skill discovery, and sensing/adding skills.
 - [Canonical work management](.ai/skills/work-management/references/work-management.md) — complete planning, lifecycle, Target Date, evidence, branch, closure, cancellation, and reopen contract.
 - [GitHub operations](.ai/skills/github-operations/SKILL.md) — CLI conventions, authority model, and common operations.
 - [Central work tracking](.ai/skills/core/references/work-tracking.md) — flat Issue taxonomy, ownership, dependencies, and PR linkage.
-- [`Arzov Work` Project setup](docs/operations/github-project-preview.md) — target configuration and GitHub UI setup for the portfolio Project.
 - [GitFlow control plane](.ai/skills/technology/references/gitflow-guide.md) — canonical branch/operator runbook and policy.
 - [Hexagonal architecture](.ai/skills/technology/references/hexagon-architecture.md) — Technology code structure.
-- [Legacy configuration removal](docs/operations/legacy-config-removal.md) — evidence, impact, and rollback.
+- [GitHub operations](.ai/skills/github-operations/SKILL.md) — rulesets, required protection, and the `Arzov Work` Project.
