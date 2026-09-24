@@ -13,7 +13,7 @@ Skills are instruction entrypoints discovered by OpenCode. A skill is just a `SK
 
 Root runtime discovery does not privilege ORG, ARZ, STG, or any other project-skill path. When an approved project skill exists, register its exact `projects/{project}/.opencode/skills/{scope-code}-{capability}/` folder in root `opencode.json` — this path deliberately keeps the `.opencode/` name (unlike project `specs/`/`knowledge/`, which moved to `.ai/`) because OpenCode's own skill auto-discovery only recognizes the literal `.opencode/skills/`/`.claude/skills/`/`.agents/skills/` directory names, at any nesting level, not a custom name. Runtime discovery must never recursively scan a parent project skill root, project root, submodule, completed company specs under `.ai/specs/org-*`, or ordinary `projects/{project}/.ai/specs/` directory. Specification placement and skill discovery are independent. Project skill folders and frontmatter names use exactly one scope-code prefix, such as `arz-{capability}` or `stg-{capability}`, never a company or department prefix.
 
-An active entrypoint is named exactly `SKILL.md` and has valid YAML frontmatter whose lowercase hyphenated `name` matches its folder and whose `description` states what the skill does and when it triggers. A project skill applies only to genuine project context. User-directed governance changes follow `standards.md`; no project skill silently overrides company policy.
+An active entrypoint is named exactly `SKILL.md` and has valid YAML frontmatter whose lowercase hyphenated `name` matches its folder and whose `description` states what the skill does and when it triggers. A project skill applies only to genuine project context. User-directed governance changes follow `.ai/skills/core/references/standards.md`; no project skill silently overrides company policy.
 
 ## Global Skills
 
@@ -51,7 +51,7 @@ Agents watch for reusable patterns instead of running a generator:
 1. **Sense.** When the same non-trivial instruction or procedure recurs across several independent tasks, a leader proposes capturing it — naming the pattern, its triggers and non-triggers, and whether it is company-wide (global skill) or project-specific (`{scope-code}-{capability}` project skill).
 2. **Route it to the right home first.** If the repetition is really policy, a playbook rule, or reference material, update that durable destination instead of creating a skill. A skill is for genuine contextual know-how that triggers on demand.
 3. **Write it.** Once a human agrees, author the `SKILL.md` directly at the correct location with matching name/frontmatter. For a project skill, register its exact folder in root `opencode.json`.
-4. **Review as normal work.** Warn about behavior/security/permission effects; a clear user-directed governance change proceeds under `standards.md`. Nothing is auto-generated or auto-promoted.
+4. **Review as normal work.** Warn about behavior/security/permission effects; a clear user-directed governance change proceeds under `.ai/skills/core/references/standards.md`. Nothing is auto-generated or auto-promoted.
 
 ## Discovery Validation
 

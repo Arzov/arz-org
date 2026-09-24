@@ -39,7 +39,7 @@ Cross-cutting policies apply to every task. Full definitions live in `delivery-p
 | WebSocket paths | `/{entity}/{channel}/{id}`, never `/{entity}/ws/{channel}/{id}`; the `ws/` folder is code organization only | `delivery-playbook.md` → *WebSocket Standards* |
 | Exceptions | Per-domain files in `app/{entity}/{Entity}Exceptions.kt`; cross-cutting `AppException`, `NotAuthorizedException`, `NetworkException` in `core/shared/` | `delivery-playbook.md` → *Exception Organization* |
 | Tech debt | Inline `TODO(category):` comments only, never separate files; categories `i18n`, `deprecated-sdk`, `beta-api`, `refactor`, `perf`, `test` | `delivery-playbook.md` → *Technical Debt Documentation* |
-| Validation | Validation Ladder; `V2`/`V3` use fresh agent-, human-, or CI-executed README command output | `references/engineering-standards.md` |
+| Validation | Validation Ladder; `V2`/`V3` use fresh agent-, human-, or CI-executed README command output | `.ai/skills/technology/references/engineering-standards.md` |
 
 Test and code-quality standards:
 

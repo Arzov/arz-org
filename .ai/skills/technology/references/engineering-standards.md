@@ -19,7 +19,7 @@ The active and only policy source is `.ai/skills/technology/references/gitflow-g
 
 ## Validation Ladder
 
-Agent execution authority, the Red-Green-Refactor procedure, and the executable-validation boundary are canonical in `.ai/skills/engineering-quality/references/quality-gates.md` and `core/references/standards.md` → *Agent Executable-Validation Boundary*.
+Agent execution authority, the Red-Green-Refactor procedure, and the executable-validation boundary are canonical in `.ai/skills/engineering-quality/references/quality-gates.md` and `.ai/skills/core/references/standards.md` → *Agent Executable-Validation Boundary*.
 
 | Level | Use when | Required evidence |
 |---|---|---|

@@ -12,7 +12,7 @@ Research, evidence, funnel, and UTM governance for social work. Content pillars,
 
 ## Execution Boundary
 
-Envelope completeness, stop conditions, worker non-delegation, and fan-in are owned by `delegation-contract.md`. Social-specific deltas only:
+Envelope completeness, stop conditions, worker non-delegation, and fan-in are owned by `.ai/skills/core/references/delegation-contract.md`. Social-specific deltas only:
 
 - Planning, listening, and drafting authorize no publication, scheduling, paid activation, spend, outreach, or account mutation.
 - Field 10 may authorize an exact action, account, content, audience, timing, destination, amount, and receipt requirement.
@@ -108,7 +108,7 @@ utm_term     = optional audience/message test token; omit when unused
 
 ## Evidence Pack and Handoff
 
-Report shape is owned by `delegation-contract.md` → *Fan-In*. Social additions:
+Report shape is owned by `.ai/skills/core/references/delegation-contract.md` → *Fan-In*. Social additions:
 
 - **Source register** — stable source IDs, title/publisher, URL/reference, access date, covered period, method/sample, relevance, limitations.
 - **Claim ledger** — every material observation, inference, hypothesis, and proposal mapped to source IDs, confidence, contrary evidence, caveats.

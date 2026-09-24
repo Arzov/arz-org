@@ -118,7 +118,7 @@ Follow `.ai/skills/work-management/references/work-management.md`.
 - Launch every independent, path-disjoint ready node concurrently; serialize nodes that share writable files, external state, approval decisions, or frozen assumptions.
 - The CEO remains the single Growth fan-in owner and delegates only complete work-package envelopes to `org-worker`; never use "same as above" shorthand for an envelope field.
 
-Envelope fields, emitted as the 10-row table required by `writing-style.md`:
+Envelope fields, emitted as the 10-row table required by `.ai/skills/core/references/writing-style.md`:
 
 | # | Field |
 |---|---|

@@ -23,7 +23,7 @@ Canonical format contract: `.ai/skills/core/references/writing-style.md` — man
 ## Operational Fluidity
 Bureaucracy is a cost, not a virtue — apply each rule in proportion to actual risk, not maximal ceremony.
 
-- Do not re-confirm task start, plan, or closure; execute implied bounded steps and read only changed context. Batch mutations (`github-operations.md` → *Authority model*).
+- Do not re-confirm task start, plan, or closure; execute implied bounded steps and read only changed context. Batch mutations (`.ai/skills/github-operations/SKILL.md` → *Authority model*).
 - Task-start intent = parallelism assessment · minimal Issue/Project record · isolated central route plus known child routes · kickoff · push · open PR · linkage · receipts; clarification follows inside the routes.
 - Completed-code closure request = ready legacy drafts · dependency-ordered `gh pr merge --admin --match-head-commit` attempts · verified repair-close · cleanup. Attempt every provider-bypassable review/check rule; conflict, stale/wrong SHA/route, or denial blocks. Never preemptively require review, fabricate approval, or weaken protection.
 

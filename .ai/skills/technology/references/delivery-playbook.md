@@ -14,15 +14,15 @@
 
 ## Constraints (Never Break)
 
-Canonical non-negotiables (GitFlow, coverage, secrets, Terraform, no hardcoding, DRY): `engineering-standards.md` → *Engineering Non-Negotiables*. Tool and executable-validation authority: `core/references/standards.md`. GitFlow, environments, and tag mapping: `gitflow-guide.md`.
+Canonical non-negotiables (GitFlow, coverage, secrets, Terraform, no hardcoding, DRY): `engineering-standards.md` → *Engineering Non-Negotiables*. Tool and executable-validation authority: `.ai/skills/core/references/standards.md`. GitFlow, environments, and tag mapping: `gitflow-guide.md`.
 
 - Repository naming is `{scope-code}-{layer}` with scope `arz` (Arzov project) or `stg` (Streeling); all repos live inside the Arzov GitHub org (see `github-operations`). `ORG` is a work scope only and names no repository; `Arzov/arz-org` keeps its name as the documented one-off exception.
-- Never deploy to PRD without an exact approved release-candidate or final version tag (env/tag mapping in `references/gitflow-guide.md`).
+- Never deploy to PRD without an exact approved release-candidate or final version tag (env/tag mapping in `.ai/skills/technology/references/gitflow-guide.md`).
 - Dockerize everything for local-first development.
 
 ## GitFlow
-`references/gitflow-guide.md` is the canonical and only GitFlow policy and command source. This playbook never restates it.
-| Rule family owned by `references/gitflow-guide.md` | Contents |
+`.ai/skills/technology/references/gitflow-guide.md` is the canonical and only GitFlow policy and command source. This playbook never restates it.
+| Rule family owned by `.ai/skills/technology/references/gitflow-guide.md` | Contents |
 |---|---|
 | Branch grammar | Repository roles, tokens, base/target pairs, routes, rejected names |
 | Task start | Route-first authorization, idempotency, PR roles, receipts |
@@ -70,7 +70,7 @@ Claude Code and OpenCode share the `.ai/` skill content and nothing else. Sessio
 
 ## Validation Policy
 
-Use `references/engineering-standards.md` → *Validation Ladder*.
+Use `.ai/skills/technology/references/engineering-standards.md` → *Validation Ladder*.
 
 - The CEO selects the level and writes executable behavior tests before production implementation.
 - Purely declarative Terraform/HCL, YAML/JSON manifests, declarative SQL, policy, and configuration are excluded from separate executable-test authoring; use applicable static/schema/lint/render/format/validate/dry-run/plan/provider evidence. Embedded imperative code remains test-first.
@@ -95,7 +95,7 @@ Use `references/engineering-standards.md` → *Validation Ladder*.
 
 ## Domain Entity Organization
 
-Canonical structure, templates, and entity-folder rules: `references/hexagon-architecture.md` (entity set per project plus a `shared` entity, FLAT entity folders with adapter subdirs only — `port`/`web`/`ws`/`mongo` — backend organized by entity in all 4 layers, FE mirrors for `core`/`app`/`infra` while `ui` is organized by view).
+Canonical structure, templates, and entity-folder rules: `.ai/skills/technology/references/hexagon-architecture.md` (entity set per project plus a `shared` entity, FLAT entity folders with adapter subdirs only — `port`/`web`/`ws`/`mongo` — backend organized by entity in all 4 layers, FE mirrors for `core`/`app`/`infra` while `ui` is organized by view).
 
 - Each project's concrete entity set lives in its repo's `README.md` → *Architecture*.
 
