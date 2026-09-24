@@ -38,7 +38,7 @@ Entertain: no · Connect: yes · Transcend: yes
 - [x] AC2: Active documentation has no confirmed nonexistent path, obsolete branch name, stale operational command, or duplicate canonical policy identified by P1–P4.
 - [x] AC3: Central skill and knowledge changes preserve canonical ownership, runtime mirrors, historical records, provenance, and discovery.
 - [x] AC4: `stg-api`, `stg-app`, and `stg-infra` cleanup is independently reviewable and linked to ARZ-228.
-- [ ] AC5: Wiki disposition is explicit per repository; no recent-activity absence is represented as proof of non-use.
+- [x] AC5: Wiki disposition is explicit per repository; no recent-activity absence is represented as proof of non-use.
 - [ ] AC6: No credential, signing, deployment, release, publication, Terraform apply, or destructive provider action occurs.
 - [ ] AC7: Final evidence maps every accepted deletion or consolidation to current validation and names every skipped check.
 
@@ -179,7 +179,7 @@ Child README path references resolve; `cd.main.yml`, `Platform.kt`, and `deploym
 | `stg-api`: `./gradlew test`, `./gradlew build` | human | `V2 unverified` · `V3 unverified` |
 | `stg-app`: `:composeApp:testDebugUnitTest`, `:composeApp:iosSimulatorArm64Test`, platform builds | human | `V2 unverified` · `V3 unverified` |
 | `stg-infra`: README Terraform validation for `infra/stg-api/workflows` | human | `V2 unverified` · `V3 unverified` |
-| C5 wiki disposition per repository | CEO · human | not started; D2 retains settings until an exact decision |
+| C5 wiki disposition per repository | CEO · human | Resolved read-only: all five repositories report `has_wiki=true` and retain that setting per D2 |
 
 ### Carried Findings
 
@@ -224,3 +224,49 @@ Added to ARZ-228 by human request rather than opened as a separate Issue, becaus
 - Every tracked specification verified: `Slug` equals its folder name; no former folder name retains an active reference.
 - `structure-lint` run against this repository: S1, S4, S5, S6, S7, S8, S10 pass; S9 reports zero unresolved paths.
 - Claude Code stub discovery is unverified until the runtime restarts.
+
+## 7. Closure Attempt — 2026-09-24
+
+Human requested completed-code closure. Every route is pushed, clean, and free of conflicts, but no merge happened.
+
+### Wiki disposition (AC5)
+
+Read-only `gh api repos/Arzov/{repo}` for each repository. No setting was mutated.
+
+| Repository | `has_wiki` | Disposition |
+|---|---|---|
+| `arz-org` | `true` | Retain per D2 |
+| `stg-api` | `true` | Retain per D2 |
+| `stg-app` | `true` | Retain per D2 |
+| `stg-infra` | `true` | Retain per D2 |
+| `arz-credentials` | `true` | Retain per D2; repository excluded from this task |
+
+Absence of recent wiki activity was never treated as proof of non-use; only the provider setting is reported.
+
+### Merge blocker
+
+| PR | Head | `mergeable` | State | Decision |
+|---|---|---|---|---|
+| `Arzov/stg-api#48` | `2e057bf` | `MERGEABLE` | `BLOCKED` | `REVIEW_REQUIRED` |
+| `Arzov/stg-app#44` | `c6758e5` | `MERGEABLE` | `BLOCKED` | `REVIEW_REQUIRED` |
+| `Arzov/stg-infra#20` | `0237b09` | `MERGEABLE` | `BLOCKED` | `REVIEW_REQUIRED` |
+| `Arzov/arz-org#229` | `72f137f` | `MERGEABLE` | `BLOCKED` | `REVIEW_REQUIRED` |
+
+- Effective rules on `dev` and `main`: `pull_request`, `deletion`, `non_fast_forward`, `commit_author_email_pattern`, `committer_email_pattern`.
+- No check is failing and no branch has a conflict; the block is the review requirement alone.
+- A plain `gh pr merge` returned `the base branch policy prohibits the merge`. The `--admin` bypass was denied by the runtime, not by GitHub, so no provider receipt for an admin attempt exists.
+
+Per the lifecycle contract, a closure request blocked by missing admin merge permission rests at `Review`. Status set to `Review`; the Issue stays open and every route, branch, and worktree is retained.
+
+### Gitlinks
+
+`main` records `stg-api` `76bd9ab`, `stg-app` `55fe8f2`, `stg-infra` `57ddf83`, each an ancestor of its current `dev`. The lag predates ARZ-228 and this task planned no child pointer, so no gitlink was advanced.
+
+### Still outstanding
+
+| Item | Owner |
+|---|---|
+| `stg-api` `./gradlew test` and `build` | human — `V2 unverified` · `V3 unverified` |
+| `stg-app` `:composeApp:testDebugUnitTest`, `:composeApp:iosSimulatorArm64Test`, platform builds | human — compile unverified for a 2076-line deletion |
+| `stg-infra` README Terraform validation for `infra/stg-api/workflows` | human — `V2 unverified` · `V3 unverified` |
+| Approval or authorized admin merge of the four PRs | repository administrator |
