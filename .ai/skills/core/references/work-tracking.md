@@ -10,7 +10,7 @@ Central identity, labels, and Project metadata. Lifecycle: `.ai/skills/work-mana
   - Title: `Arzov Work`.
   - Visibility: private.
   - Item source: only Issues from `Arzov/arz-org`; draft items and items from other repositories are forbidden.
-  - Fields: native `Status` in UI order `Backlog`, `Todo`, `In Progress`, `Review`, `Done`, `Cancelled`; `Scope` = `ARZ` or `STG`; `Department` = `TCH` or `GRW`; `Priority` = `Urgent`, `High`, `Medium`, or `Low`; one DATE `Target Date`. `Scope=ARZ` includes company-wide Arzov work and Arzov developments.
+  - Fields: native `Status` in UI order `Backlog`, `Todo`, `In Progress`, `Review`, `Done`, `Cancelled`; `Scope` = `ARZ`, `STG`, or `ORG`; `Department` = `TCH` or `GRW`; `Priority` = `Urgent`, `High`, `Medium`, or `Low`; one DATE `Target Date`. `Scope=ORG` covers governance, agents, and skills; `Scope=ARZ` covers the Arzov project.
   - View: exactly one table view named `Portfolio`, with visible columns exactly `Title`, `Assignees`, `Status`, `Scope`, `Department`, `Priority`, and `Target Date`. It has no required saved grouping, sort, or filter.
   - Optional temporary use: operators may group or filter by `Scope` or `Department`, or filter with `assignee:@me`, then reset or discard the change without creating another saved view. Former extra saved-view proposals are superseded and are not active requirements.
 - Authority is concern-specific: Issue = Objective, Tasks, timeline, open/closed state, Resolution; Project = `Status`, `Scope`, `Department`, `Priority`, `Target Date`. Do not duplicate Issue content in Project fields; reconcile each conflict to its owning record.
@@ -21,10 +21,10 @@ Central identity, labels, and Project metadata. Lifecycle: `.ai/skills/work-mana
 - Every new Issue is standalone. Parent Issues, child Issues, sub-Issues, nested Issues, and initiative hierarchy are forbidden.
 - When one outcome contains multiple steps or deliverables, keep them as a Markdown task checklist inside that Issue.
 - Create separate standalone Issues only for distinct outcomes. Record ordering or blocking as dependencies, never as hierarchy.
-- Every Issue has exactly one Project `Scope`: Arzov company/project `ARZ` or Streeling `STG`.
+- Every Issue has exactly one Project `Scope`: organization `ORG`, Arzov project `ARZ`, or Streeling `STG`.
 - Central Issue titles are concise outcome descriptions. They MUST NOT prefix or duplicate `Scope` or `Department`; those values live only in `Arzov Work`.
-- Visible work ID: uppercase `{SCOPE_CODE}-{central-issue-number}`, for example `ARZ-42` or `STG-142`. It is derived from canonical Scope plus the GitHub-assigned Issue number and is not a title prefix.
-- Central branch token: lowercase `{scope-code}/{central-issue-number}-{shortname}`, for example `arz/42-policy-docs` or `stg/142-team-invite`. A child/project branch uses the applicable GitFlow grammar derived from the same central Issue number; see `.ai/skills/technology/references/gitflow-guide.md`.
+- Visible work ID: uppercase `{SCOPE_CODE}-{central-issue-number}`, for example `ORG-230`, `ARZ-42`, or `STG-142`. It is derived from canonical Scope plus the GitHub-assigned Issue number and is not a title prefix.
+- Central branch token: lowercase `{scope-code}/{central-issue-number}-{shortname}`, for example `org/230-structure-standard`, `arz/42-policy-docs`, or `stg/142-team-invite`. A child/project branch uses the applicable GitFlow grammar derived from the same central Issue number; see `.ai/skills/technology/references/gitflow-guide.md`.
 - The central Issue number is assigned by GitHub and is never invented or renumbered by an agent.
 
 ## Label Taxonomy

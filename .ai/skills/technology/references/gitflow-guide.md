@@ -19,7 +19,7 @@ Canonical branch grammar and operator procedure. Roles own route correctness and
 
 | Token | Contract |
 |---|---|
-| `{scope-code}` | `arz` or `stg` |
+| `{scope-code}` | `org`, `arz`, or `stg` |
 | `{issue}` | GitHub-assigned central Issue number |
 | `{shortname}` | Lowercase kebab-case |
 | `{version}` | `v{major}.{minor}.{patch}` |

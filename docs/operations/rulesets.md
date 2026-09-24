@@ -9,12 +9,12 @@ Future organization/repository rulesets must protect permanent `main` and `dev` 
 - deletion and non-fast-forward denial;
 - reviewed pull requests;
 - applicable repository build, lint, test, and clean coverage checks;
-- future GitFlow validation comparing the complete branch scope code (`arz` or `stg`) with central Project `Scope`; and
+- future GitFlow validation comparing the complete branch scope code (`org`, `arz`, or `stg`) with central Project `Scope`; and
 - no automation bypass added merely to make cleanup or reconciliation succeed.
 
 Conditional start, cleanup, and reconciliation jobs must not be required on ordinary PRs. Administrators select the exact check context emitted by a successful non-mutating validation run, not a guessed display name. Existing protections and checks remain in place unless a separately approved change explicitly strengthens them.
 
-Scope and department are separate contracts. `ARZ` and `STG` identify scope; `TCH` and `GRW` identify department. Missing, duplicate, unknown, or branch-mismatched scope identity fails closed.
+Scope and department are separate contracts. `ORG`, `ARZ`, and `STG` identify scope; `TCH` and `GRW` identify department. Missing, duplicate, unknown, or branch-mismatched scope identity fails closed.
 
 ## Future Reusable Workflow and Token Policy
 

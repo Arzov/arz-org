@@ -34,7 +34,7 @@ Every material claim carries exactly one classification:
 ## Growth Strategy Brief
 Each initiative gets only the decision-ready parts required by its approved objective:
 
-- **Work context** — central work ID or proposed linkage, registered `ARZ`/`STG` scope, project when applicable, outcome, mission alignment, owner, constraints, dependencies, and decision deadline if supplied.
+- **Work context** — central work ID or proposed linkage, registered `ORG`/`ARZ`/`STG` scope, project when applicable, outcome, mission alignment, owner, constraints, dependencies, and decision deadline if supplied.
 - **Audience** — bounded potential-user segments, evidence-backed problem or need, current alternative, trigger, objections, channel behavior, and unresolved assumptions.
 - **Positioning** — value proposition and message hypothesis per chosen segment, including the proof required for every material claim.
 - **Channel portfolio** — channel role, audience evidence, expected funnel stage, format fit, controllability, cost or effort, learning value, risks, and exclusion rationale.
@@ -103,7 +103,7 @@ Follow `.ai/skills/work-management/references/work-management.md`.
 |---|---|
 | Routine plan | Central kickoff route plus Objective/Tasks and, when needed, one attachment; no manual comments before closure |
 | Durable beyond the Issue | One versioned Markdown or CSV file in an approved project repository |
-| Durable artifact changing a child repository | Paired `arz-org` branch `{scope-code}/{central-issue-number}-{shortname}` (for `arz` or `stg`, based on and targeting `main`) plus that child repository's applicable documented GitFlow branch for the same central Issue |
+| Durable artifact changing a child repository | Paired `arz-org` branch `{scope-code}/{central-issue-number}-{shortname}` (for `org`, `arz`, or `stg`, based on and targeting `main`) plus that child repository's applicable documented GitFlow branch for the same central Issue |
 | Central-only versioned work | The `arz-org` branch alone |
 
 - One calendar contains all post rows; its field contract is owned by `.ai/skills/content-planning/references/planning.md` → *Editorial Calendar*.

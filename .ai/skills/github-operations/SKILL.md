@@ -124,7 +124,7 @@ gh issue reopen '<n>' --repo Arzov/arz-org
 
 ## Repositories
 
-New repositories follow `Arzov/{scope-code}-{layer}` with scope code `arz` or `stg`. Secure defaults: private, Issues disabled (work is tracked centrally), wiki disabled.
+New repositories follow `Arzov/{scope-code}-{layer}` with scope code `arz` or `stg`; `org` is a work scope and names no repository. Secure defaults: private, Issues disabled (work is tracked centrally), wiki disabled.
 
 ```sh
 gh repo create Arzov/<scope-code>-<layer> --private --disable-issues --disable-wiki --description <description>
@@ -204,7 +204,7 @@ One private organization Project indexes central Issues and owns portfolio metad
 | Field | Type | Values |
 |---|---|---|
 | `Status` | Native | `Backlog`, `Todo`, `In Progress`, `Review`, `Done`, `Cancelled` |
-| `Scope` | Single-select | `ARZ`, `STG` |
+| `Scope` | Single-select | `ARZ`, `STG`, `ORG` |
 | `Department` | Single-select | `TCH`, `GRW` |
 | `Priority` | Single-select | `Urgent`, `High`, `Medium`, `Low` |
 | `Target Date` | Date | For `type:campaign`, human-approved proposed publication date; otherwise intended acceptance/closure date — never a publication authorization, SLA, or trigger |

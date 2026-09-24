@@ -100,7 +100,7 @@ utm_content  = <pillar-id>-<format>-<variant>
 utm_term     = optional audience/message test token; omit when unused
 ```
 
-- Registered scope code is `arz` or `stg`.
+- Registered scope code is `org`, `arz`, or `stg`.
 - Lowercase deterministic values; ASCII letters, digits, hyphens. URL encoding is applied by the authorized operator building the URL.
 - Never place personal or sensitive data in a UTM value.
 - Maintain a register: UTM set ID, proposed destination, all parameter values, linked segment/pillar/draft/calendar row, owner, validation status, and `NOT LIVE` status.

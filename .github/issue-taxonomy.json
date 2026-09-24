@@ -13,7 +13,8 @@
   "scopeCodes": {
     "pattern": "^[a-z][a-z0-9]{2}$",
     "registered": {
-      "arz": "Arzov",
+      "org": "Arzov organization",
+      "arz": "Arzov project",
       "stg": "Streeling"
     },
     "visibleIdDerivation": "uppercase(scope-code) + '-' + central-issue-number",
@@ -121,7 +122,7 @@
     "identityField": {
       "name": "Scope",
       "type": "SINGLE_SELECT",
-      "options": ["ARZ", "STG"]
+      "options": ["ARZ", "STG", "ORG"]
     },
     "soleView": {
       "name": "Portfolio",

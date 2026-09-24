@@ -62,8 +62,11 @@ if the user explicitly requests a change to a policy, permission, skill, agent d
 - Every report names the commands actually executed, their attributed output, skipped checks, and blockers. Never claim a result or coverage that was not observed for the reported code.
 
 ## Scope Codes
-- `ARZ`/`arz` — Arzov company/project context, including company-wide work and Arzov's own developments; `STG`/`stg` — Streeling project.
-- Scope codes identify central work IDs, Project metadata, specifications, and branch tokens. Company work uses `ARZ`.
+- `ORG`/`org` — Arzov organization: governance, agents, skills, and workspace-level work.
+- `ARZ`/`arz` — Arzov project context under `projects/arzov`.
+- `STG`/`stg` — Streeling project.
+- Scope codes identify central work IDs, Project metadata, specifications, and branch tokens. Organization work uses `ORG`; it never defaults to `ARZ`.
+- Issues created before `ORG` was reinstated keep their assigned scope; the rule applies to new work.
 - Department codes are `TCH` and `GRW`.
 
 ## Departments and Accountability

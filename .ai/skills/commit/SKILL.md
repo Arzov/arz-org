@@ -73,7 +73,7 @@ Validation:
 | Type | One of `feat`, `fix`, `chore`, `refactor`, `test`, `docs`, `build`, `ci`, `perf`, `style`, `revert` |
 | Optional sections | Add `Decisions`, `Impact`, `Issue`, or `Spec` only when applicable and known |
 | Central reference | Exact form such as `Arzov/arz-org#123`, with no invented closing keyword |
-| Spec path | `.ai/specs/org-{feature}/spec.md` for company work, `projects/arzov/.ai/specs/arz-{feature}/spec.md` for Arzov project work, `projects/{project}/.ai/specs/{scope-code}-{feature}/spec.md` for other project work |
+| Spec path | `.ai/specs/org-{issue}-{feature}/spec.md` for organization work, `projects/arzov/.ai/specs/arz-{issue}-{feature}/spec.md` for Arzov project work, `projects/{project}/.ai/specs/{scope-code}-{issue}-{feature}/spec.md` for other project work; prefix follows the domain, number follows the central Issue |
 | Legacy path | `projects/{project}/specs/` is never a specification source |
 | Validation line | `Not run — <truthful reason>` when validation did not run; never imply success |
 

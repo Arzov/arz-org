@@ -42,7 +42,8 @@ Task-start intent first triggers full-flow parallelism assessment, then minimal 
 
 ## Company and Project Boundary
 
-- `ARZ`/`arz` identifies the Arzov company/project context, including company-wide work and Arzov's own developments.
+- `ORG`/`org` identifies the Arzov organization: governance, agents, skills, and workspace-level work.
+- `ARZ`/`arz` identifies the Arzov project context under `projects/arzov`.
 - `STG`/`stg` identifies the ordinary [Streeling project](projects/streeling/README.md).
 - `TCH` and `GRW` are the department codes.
 - `projects/arzov` and `projects/streeling` are peer ordinary projects. Neither owns root company governance.

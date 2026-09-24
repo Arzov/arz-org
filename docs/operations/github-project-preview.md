@@ -11,7 +11,7 @@ The lifecycle and scheduling semantics are canonical in the [work-management ref
 | Role | Canonical portfolio metadata; Issues own content/history |
 | Item source | Issues from `Arzov/arz-org` only |
 | Native `Status` | `Backlog`, `Todo`, `In Progress`, `Review`, `Done`, `Cancelled` |
-| `Scope` | Single-select `ARZ`, `STG` |
+| `Scope` | Single-select `ARZ`, `STG`, `ORG` |
 | `Department` | Single-select `TCH`, `GRW` |
 | `Priority` | Single-select `Urgent`, `High`, `Medium`, `Low` |
 | `Target Date` | One DATE field |
