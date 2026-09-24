@@ -106,6 +106,22 @@ Local linked worktrees live only under the ignored central-workspace root:
 ```
 
 - The root ignore rule is exactly `/.ai/.worktrees/`; nothing below it is a versioned artifact.
+
+#### Local configuration
+
+A fresh worktree carries no ignored file, so a repository that needs local configuration cannot build or run in it.
+
+| Rule | Detail |
+|---|---|
+| Copy | Only `.env`, from the primary checkout of that same repository, when the source exists |
+| Scope | LOC execution only |
+| Everything else | Not copied: signing material, keystores, provider service-account files, `local.properties`, platform configuration |
+| DEV or PRD work | The human places the required files in that worktree |
+| Removal | The copy is removed with its worktree at terminal disposition |
+
+- Verify the destination path is ignored by that repository before copying, and never print the file's contents.
+- A missing `.env` is not a blocker; report it and continue.
+
 - Each task receives one central worktree and only required child worktrees. Repositories in one bundle are siblings; never nest child worktrees inside `arz-org`.
 - The primary `arz-org` checkout remains on `main`; primary child checkouts remain on their verified permanent branch during Issue execution.
 - One `{repository identity}::{branch}` route has one active writer and one worktree. Two runtimes never share a mutating worktree, and the same branch is never attached to a second local worktree.

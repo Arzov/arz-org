@@ -125,6 +125,18 @@ Backlog -> Todo -> In Progress -> Review -> Done
 | `Done` | Human-accepted completion; Issue closed as completed |
 | `Cancelled` | Human-approved cancellation; Issue closed as not planned |
 
+### Request to Status
+
+| Human request | Agent action | Resulting `Status` |
+|---|---|---|
+| Plan a task | Capture the Issue and its plan; create no route | `Backlog` |
+| Start a task | Create worktrees, branches, and PRs | `In Progress` |
+| Close a task | Merge every PR, then delete merged branches and remove worktrees | `Done`, Issue closed as completed |
+| Close a task without admin merge permission | Stop at the denial, keep the routes, and report that an administrator must approve the merge | `Review` |
+| Cancel a task | Merge nothing; close every PR unmerged, then delete branches and remove worktrees | `Cancelled`, Issue closed as not planned |
+
+- The human owns every `Status` transition unless the request names it. `Todo` is the human's own marker for work that may start.
+- A start request for an Issue still in `Backlog` proceeds to `In Progress`; missing `Todo` never blocks the start.
 - No automatic state/date transition.
 - A blocker records owner, impact, and resume condition in an unchecked Issue task; `Status` stays at the current lifecycle stage.
 - Open Issues use non-terminal statuses; closed Issues use `Done` or `Cancelled`.
