@@ -61,6 +61,9 @@ Entertain: no · Connect: yes · Transcend: yes
 | D6 | Repo-level architecture/domain/environment declaration after `docs/` removal | Approved: each repository's `README.md` is the single canonical document; `technology` repointed |
 | D7 | Company specification root | Approved: `.ai/specs/org-{slug}/` stands per the user-approved 2026-08-06 option A; `sdd` and `commit` document it. Specs are not moved |
 | D8 | Duplicated operator policy under `docs/operations/` | Approved: delete `work-tracking.md`, `gitflow.md`, `github-cli.md`; canonical skills own the policy |
+| D9 | `AGENTS.md` and `SKILLS.md` location | Approved: both at the repository root beside `CLAUDE.md`; `docs/` dissolved entirely |
+| D10 | Worktree local configuration | Approved: seed `.env` only, for LOC execution; DEV and PRD files stay with the human |
+| D11 | `ORG` identity | Approved: third canonical Scope, not a department. Issue `#160`, which removed it, was cancelled; historical Issues are not reprocessed |
 
 ## 2. Delivery Plan — HOW
 
@@ -187,3 +190,37 @@ Child README path references resolve; `cd.main.yml`, `Platform.kt`, and `deploym
 | `stg-api` `PLAYER_PROGRESSION_SKILL_PATHS` unreferenced | Retained under R3; migration-contract module needs separate approval |
 | `stg-app` port methods orphaned by service-slice removal | Retained under R3; backend contract surface, removal cascades into live test fakes |
 | `stg-infra` five unreferenced outputs and seven undocumented server variables | Retained under R3; need provider or state evidence |
+
+## 6. Structure Standard — WAVES
+
+Added to ARZ-228 by human request rather than opened as a separate Issue, because every wave edits the same central governance files this specification already owns.
+
+| Wave | Outcome | Commit |
+|---|---|---|
+| 1 | `ORG` reinstated as a canonical Scope across governance, skills, templates, and documentation | `1366eb7` |
+| 2 | Specification grammar carries the central Issue number; prefix follows the domain | `1366eb7` |
+| 3 | 15 specification folders renamed; slugs aligned; `org-000` exception recorded | `194795c` |
+| 4 | `AGENTS.md` and `SKILLS.md` at the root; `docs/` dissolved into owning skills | `94710eb` |
+| 5 | Request-to-status lifecycle table; worktree `.env` seeding | `ba2861b` |
+| 6 | Every cross-reference normalized to a workspace-root path | `8bf7822` |
+| 7 | `structure-lint` skill with eleven rules and its known exceptions | `aab364f` |
+
+### Standard
+
+| Concern | Rule |
+|---|---|
+| Scope | `ORG` governance, agents, skills · `ARZ` Arzov project · `STG` Streeling |
+| Department | `TCH` · `GRW`, unchanged |
+| Specification | `{prefix}-{central-issue-number}-{slug}`; prefix follows the domain, number follows the Issue |
+| Specification root | `org-*` flat at `.ai/specs/`; project prefixes under `projects/{project}/.ai/specs/` |
+| Root Markdown | `README.md` · `CLAUDE.md` · `AGENTS.md` · `SKILLS.md`, and nothing else |
+| Skills | Canonical in `.ai/skills/`; stubs in both runtimes; project skills prefixed and registered |
+| Worktrees | One per route, seeded with `.env` only, removed at terminal disposition |
+
+### Wave Evidence
+
+- `opencode debug config` exit 0 and `opencode debug skill` after waves 4 and 7: every expected skill discovered, none missing, `structure-lint` present.
+- Reference audit across tracked Markdown and JSON outside historical specifications: six unresolved paths before wave 6, zero after.
+- Every tracked specification verified: `Slug` equals its folder name; no former folder name retains an active reference.
+- `structure-lint` run against this repository: S1, S4, S5, S6, S7, S8, S10 pass; S9 reports zero unresolved paths.
+- Claude Code stub discovery is unverified until the runtime restarts.
