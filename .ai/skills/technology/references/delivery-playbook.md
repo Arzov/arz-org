@@ -11,19 +11,18 @@
 | Delegation and fan-in | `.ai/skills/core/references/delegation-contract.md` |
 | Central work | `.ai/skills/core/references/work-tracking.md` |
 | Request-to-closure workflow | `.ai/skills/work-management/references/work-management.md` |
-| Derived knowledge ingest, query, and lint | `.ai/skills/knowledge-management/SKILL.md` |
 
 ## Constraints (Never Break)
 
-Canonical non-negotiables (GitFlow, coverage, secrets, Terraform, no hardcoding, DRY): `engineering-standards.md` → *Engineering Non-Negotiables*. Tool and executable-validation authority: `core/references/standards.md`. GitFlow, environments, and tag mapping: `gitflow-guide.md`.
+Canonical non-negotiables (GitFlow, coverage, secrets, Terraform, no hardcoding, DRY): `engineering-standards.md` → *Engineering Non-Negotiables*. Tool and executable-validation authority: `.ai/skills/core/references/standards.md`. GitFlow, environments, and tag mapping: `gitflow-guide.md`.
 
-- Repository naming is `{scope-code}-{layer}` with scope `arz` (Arzov company/project) or `stg` (Streeling); all repos live inside the Arzov GitHub org (see `github-operations`).
-- Never deploy to PRD without an exact approved release-candidate or final version tag (env/tag mapping in `references/gitflow-guide.md`).
+- Repository naming is `{scope-code}-{layer}` with scope `arz` (Arzov project) or `stg` (Streeling); all repos live inside the Arzov GitHub org (see `github-operations`). `ORG` is a work scope only and names no repository; `Arzov/arz-org` keeps its name as the documented one-off exception.
+- Never deploy to PRD without an exact approved release-candidate or final version tag (env/tag mapping in `.ai/skills/technology/references/gitflow-guide.md`).
 - Dockerize everything for local-first development.
 
 ## GitFlow
-`references/gitflow-guide.md` is the canonical and only GitFlow policy and command source. This playbook never restates it.
-| Rule family owned by `references/gitflow-guide.md` | Contents |
+`.ai/skills/technology/references/gitflow-guide.md` is the canonical and only GitFlow policy and command source. This playbook never restates it.
+| Rule family owned by `.ai/skills/technology/references/gitflow-guide.md` | Contents |
 |---|---|
 | Branch grammar | Repository roles, tokens, base/target pairs, routes, rejected names |
 | Task start | Route-first authorization, idempotency, PR roles, receipts |
@@ -71,7 +70,7 @@ Claude Code and OpenCode share the `.ai/` skill content and nothing else. Sessio
 
 ## Validation Policy
 
-Use `references/engineering-standards.md` → *Validation Ladder*.
+Use `.ai/skills/technology/references/engineering-standards.md` → *Validation Ladder*.
 
 - The CEO selects the level and writes executable behavior tests before production implementation.
 - Purely declarative Terraform/HCL, YAML/JSON manifests, declarative SQL, policy, and configuration are excluded from separate executable-test authoring; use applicable static/schema/lint/render/format/validate/dry-run/plan/provider evidence. Embedded imperative code remains test-first.
@@ -96,9 +95,9 @@ Use `references/engineering-standards.md` → *Validation Ladder*.
 
 ## Domain Entity Organization
 
-Canonical structure, templates, and entity-folder rules: `references/hexagon-architecture.md` (entity set per project plus a `shared` entity, FLAT entity folders with adapter subdirs only — `port`/`web`/`ws`/`mongo` — backend organized by entity in all 4 layers, FE mirrors for `core`/`app`/`infra` while `ui` is organized by view).
+Canonical structure, templates, and entity-folder rules: `.ai/skills/technology/references/hexagon-architecture.md` (entity set per project plus a `shared` entity, FLAT entity folders with adapter subdirs only — `port`/`web`/`ws`/`mongo` — backend organized by entity in all 4 layers, FE mirrors for `core`/`app`/`infra` while `ui` is organized by view).
 
-- Each project's concrete entity set lives in its repo's `docs/architecture.md`.
+- Each project's concrete entity set lives in its repo's `README.md` → *Architecture*.
 
 ## API Routing Standards
 
@@ -202,7 +201,7 @@ composeApp/src/commonMain/composeResources/
 
 ### Locale policy
 
-- Each project declares its **brand (primary) language** and its **supported secondary languages** in `docs/architecture.md`; the brand language lives in `values-{primary}/` AND in `values/` (fallback for unsupported locales).
+- Each project declares its **brand (primary) language** and its **supported secondary languages** in its repo's `README.md` → *Architecture*; the brand language lives in `values-{primary}/` AND in `values/` (fallback for unsupported locales).
 - Locale resolution is automatic from the system locale, with no manual setting in v1: a device in `{lang}-*` resolves to `values-{lang}/`; any other locale falls back to `values/` (the brand language).
 - A human may use the Android per-app locale without changing system settings; agents never run these commands. New languages add `values-{lang}/strings.xml` with the exact same keys; missing keys fall back to `values/` (the brand language).
 
@@ -319,7 +318,7 @@ The CEO dispatches complete envelopes and owns the plan, frozen contracts, decis
 1. Verify the Arzov organization setting `default_repository_branch` is `main`; changing it is a separately approved organization-administration operation under `github-operations` and affects future repositories only.
 2. Create the repository on GitHub under the Arzov org as `{scope-code}-{layer}`; do not reuse the one-off `arz-org` exception for another repository.
 3. Initialize permanent `main` and `dev` branches under the canonical GitFlow contract for the new child/project repository, then read `defaultBranchRef` and require `main`; never infer the repository result from the organization default.
-4. Notify the CEO to register the repository as a git submodule in `arz-workspace`.
+4. Notify the CEO to register the repository as a git submodule in `arz-org`.
 
 ## Repository Documentation
 
@@ -339,16 +338,23 @@ cp .env.example .env && {prerequisites}
 {exact setup and app/server/service commands}
 
 ## Architecture
-See docs/architecture.md
+{stack, project structure, key decisions, entity and view sets}
+
+## Domain
+{value objects, entities with rules}
 ```
 
 - Agents use these README sections when executing or requesting evidence.
 
-| File | Content |
+| README section | Content |
 |---|---|
-| `docs/architecture.md` | Stack, project structure, key decisions |
-| `docs/environment.md` | Env variables, local setup commands |
-| `docs/domain.md` | Value objects, entities with rules |
+| `## Setup` | Env variables, local setup commands |
+| `## Validation` | Exact test, build, lint, and coverage commands |
+| `## Run` | Exact setup and app/server/service commands |
+| `## Architecture` | Stack, project structure, key decisions, entity and view sets |
+| `## Domain` | Value objects, entities with rules |
+
+`README.md` is the single canonical repository document. Child repositories carry no `docs/` tree.
 
 ## CI/CD Tags
 
@@ -368,4 +374,4 @@ Only DEV and PRD have CI/deployment tag intent.
 
 - Watch for reusable engineering patterns instead of running any generator.
 - If the same non-trivial procedure recurs across several independent tasks → propose capturing it as a skill (global or `{scope-code}-{capability}` project skill), naming its triggers and non-triggers; if the repetition is really policy, a playbook rule, or reference material → update that durable destination instead.
-- Once a human agrees, author a plain `SKILL.md` and review it as normal work; nothing is auto-generated or auto-promoted. Full procedure: `docs/SKILLS.md` → *Sensing and Adding Skills*.
+- Once a human agrees, author a plain `SKILL.md` and review it as normal work; nothing is auto-generated or auto-promoted. Full procedure: `SKILLS.md` → *Sensing and Adding Skills*.

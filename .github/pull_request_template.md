@@ -2,7 +2,7 @@
 
 <!-- Use the exact non-closing reference to the standalone central Issue. Example: Arzov/arz-org#123. -->
 Central Issue: Arzov/arz-org#
-Visible ID: <!-- UPPERCASE scope code plus Issue number, for example ARZ-42 or STG-123 -->
+Visible ID: <!-- UPPERCASE scope code plus Issue number, for example ORG-230, ARZ-42 or STG-123 -->
 
 ## Change
 

@@ -23,7 +23,7 @@ Canonical format contract: `.ai/skills/core/references/writing-style.md` — man
 ## Operational Fluidity
 Bureaucracy is a cost, not a virtue — apply each rule in proportion to actual risk, not maximal ceremony.
 
-- Do not re-confirm task start, plan, or closure; execute implied bounded steps and read only changed context. Batch mutations (`github-operations.md` → *Authority model*).
+- Do not re-confirm task start, plan, or closure; execute implied bounded steps and read only changed context. Batch mutations (`.ai/skills/github-operations/SKILL.md` → *Authority model*).
 - Task-start intent = parallelism assessment · minimal Issue/Project record · isolated central route plus known child routes · kickoff · push · open PR · linkage · receipts; clarification follows inside the routes.
 - Completed-code closure request = ready legacy drafts · dependency-ordered `gh pr merge --admin --match-head-commit` attempts · verified repair-close · cleanup. Attempt every provider-bypassable review/check rule; conflict, stale/wrong SHA/route, or denial blocks. Never preemptively require review, fabricate approval, or weaken protection.
 
@@ -62,8 +62,11 @@ if the user explicitly requests a change to a policy, permission, skill, agent d
 - Every report names the commands actually executed, their attributed output, skipped checks, and blockers. Never claim a result or coverage that was not observed for the reported code.
 
 ## Scope Codes
-- `ARZ`/`arz` — Arzov company/project context, including company-wide work and Arzov's own developments; `STG`/`stg` — Streeling project.
-- Scope codes identify central work IDs, Project metadata, specifications, and branch tokens. Company work uses `ARZ`.
+- `ORG`/`org` — Arzov organization: governance, agents, skills, and workspace-level work.
+- `ARZ`/`arz` — Arzov project context under `projects/arzov`.
+- `STG`/`stg` — Streeling project.
+- Scope codes identify central work IDs, Project metadata, specifications, and branch tokens. Organization work uses `ORG`; it never defaults to `ARZ`.
+- Issues created before `ORG` was reinstated keep their assigned scope; the rule applies to new work.
 - Department codes are `TCH` and `GRW`.
 
 ## Departments and Accountability
@@ -93,9 +96,6 @@ Canonical owner: `.ai/skills/technology/references/gitflow-guide.md`.
 
 - `Arzov/arz-org` has permanent `main` only; every started task creates `{scope-code}/{central-issue-number}-{shortname}` from `main` to `main` before clarification. Known child artifacts use exact `feat|fix|chore|rel|hfx|backport` grammar.
 - Fastlane Match credentials are the repository-role exception: `Arzov/arz-credentials` keeps administrative `main` plus persistent `{project}-{dev|prd}` branches selected by Match. These branches are environment state, not temporary work, and are excluded from ordinary PR cleanup. LOC has no credentials branch.
-
-## Derived Knowledge
-- Company and project knowledge roots are a non-authoritative synthesis layer. Load `.ai/skills/knowledge-management/SKILL.md` for manual ingest, query, or lint; route action to the canonical source for the concern.
 
 ## Environments
 - Arzov has exactly three environments: LOC, DEV, and PRD.

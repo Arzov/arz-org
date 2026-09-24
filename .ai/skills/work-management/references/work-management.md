@@ -30,7 +30,7 @@ Arzov uses Kickoff, Planning, and Implementation. Issues own work/history; `Arzo
 5. **Plan** — investigate, apply the decision filter, finalize acceptance/evidence/packages, and add newly identified child routes inside the task.
 6. **Decision** — approve, revise, reject/cancel, or retain incomplete work; task-start already authorizes later implementation once the Planning Gate passes.
 
-- Kickoff defaults: current-project scope or `ARZ` · `type:task` · `Medium` · `Backlog` · stable outcome shortname · no Target Date · central-only until a child repository is known.
+- Kickoff defaults: current-project scope, or `ORG` for governance, agent, and skill work · `type:task` · `Medium` · `In Progress` · stable outcome shortname · no Target Date · central-only until a child repository is known. Task-start intent means work has begun; `Backlog` is reserved for captured, not-started work or material replanning.
 - Missing detail never blocks kickoff. Provider/auth denial, route collision, credential exposure, or destructive/wide-blast ambiguity still blocks the affected path.
 
 | Planning result | Initial state |
@@ -44,7 +44,7 @@ Arzov uses Kickoff, Planning, and Implementation. Issues own work/history; `Arzo
 |---|---|
 | Goal and scope | Bounded outcome · inclusions · exclusions |
 | Ownership | Accountable CEO · human approver |
-| Identity | `ARZ` or `STG` scope · `TCH` or `GRW` department |
+| Identity | `ORG`, `ARZ`, or `STG` scope · `TCH` or `GRW` department |
 | Acceptance | Observable `Done when` criteria |
 | Dependencies | IDs and evidence, or `none` |
 | Work checklist | Required when the outcome contains multiple steps or deliverables; kept inside the Issue |
@@ -125,6 +125,18 @@ Backlog -> Todo -> In Progress -> Review -> Done
 | `Done` | Human-accepted completion; Issue closed as completed |
 | `Cancelled` | Human-approved cancellation; Issue closed as not planned |
 
+### Request to Status
+
+| Human request | Agent action | Resulting `Status` |
+|---|---|---|
+| Plan a task | Capture the Issue and its plan; create no route | `Backlog` |
+| Start a task | Create worktrees, branches, and PRs | `In Progress` |
+| Close a task | Merge every PR, then delete merged branches and remove worktrees | `Done`, Issue closed as completed |
+| Close a task without admin merge permission | Stop at the denial, keep the routes, and report that an administrator must approve the merge | `Review` |
+| Cancel a task | Merge nothing; close every PR unmerged, then delete branches and remove worktrees | `Cancelled`, Issue closed as not planned |
+
+- The human owns every `Status` transition unless the request names it. `Todo` is the human's own marker for work that may start.
+- A start request for an Issue still in `Backlog` proceeds to `In Progress`; missing `Todo` never blocks the start.
 - No automatic state/date transition.
 - A blocker records owner, impact, and resume condition in an unchecked Issue task; `Status` stays at the current lifecycle stage.
 - Open Issues use non-terminal statuses; closed Issues use `Done` or `Cancelled`.

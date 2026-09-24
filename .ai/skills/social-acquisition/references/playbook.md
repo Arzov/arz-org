@@ -9,11 +9,10 @@ Research, evidence, funnel, and UTM governance for social work. Content pillars,
 | Writing style (mandatory format contract) | `.ai/skills/core/references/writing-style.md` |
 | Pillars, calendar, draft packet, platform craft | `.ai/skills/content-planning/references/planning.md` |
 | Request-to-closure workflow | `.ai/skills/work-management/references/work-management.md` |
-| Delegated derived knowledge work | `.ai/skills/knowledge-management/SKILL.md` |
 
 ## Execution Boundary
 
-Envelope completeness, stop conditions, worker non-delegation, and fan-in are owned by `delegation-contract.md`. Social-specific deltas only:
+Envelope completeness, stop conditions, worker non-delegation, and fan-in are owned by `.ai/skills/core/references/delegation-contract.md`. Social-specific deltas only:
 
 - Planning, listening, and drafting authorize no publication, scheduling, paid activation, spend, outreach, or account mutation.
 - Field 10 may authorize an exact action, account, content, audience, timing, destination, amount, and receipt requirement.
@@ -101,7 +100,7 @@ utm_content  = <pillar-id>-<format>-<variant>
 utm_term     = optional audience/message test token; omit when unused
 ```
 
-- Registered scope code is `arz` or `stg`.
+- Registered scope code is `org`, `arz`, or `stg`.
 - Lowercase deterministic values; ASCII letters, digits, hyphens. URL encoding is applied by the authorized operator building the URL.
 - Never place personal or sensitive data in a UTM value.
 - Maintain a register: UTM set ID, proposed destination, all parameter values, linked segment/pillar/draft/calendar row, owner, validation status, and `NOT LIVE` status.
@@ -109,7 +108,7 @@ utm_term     = optional audience/message test token; omit when unused
 
 ## Evidence Pack and Handoff
 
-Report shape is owned by `delegation-contract.md` → *Fan-In*. Social additions:
+Report shape is owned by `.ai/skills/core/references/delegation-contract.md` → *Fan-In*. Social additions:
 
 - **Source register** — stable source IDs, title/publisher, URL/reference, access date, covered period, method/sample, relevance, limitations.
 - **Claim ledger** — every material observation, inference, hypothesis, and proposal mapped to source IDs, confidence, contrary evidence, caveats.

@@ -11,11 +11,10 @@ Craft reference: `craft.md`. Adapted from `coreyhaines31/marketingskills` (MIT),
 
 ## Marketing Context
 
-One durable document per brand scope. Every content task reads it before questioning the human, and asks only for what it does not cover.
+One approved task artifact per brand scope. Every content task reads it before questioning the human, and asks only for what it does not cover.
 
 ```
-company (ARZ) → .ai/growth/marketing-context.md
-project        → projects/{project}/.ai/growth/marketing-context.md
+company or project → applicable approved `spec.md` or task artifact
 ```
 
 | Section | Content |

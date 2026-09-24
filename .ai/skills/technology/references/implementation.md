@@ -8,7 +8,6 @@
 | Writing style (mandatory format contract) | `.ai/skills/core/references/writing-style.md` |
 | Delegation boundary | `.ai/skills/core/references/delegation-contract.md` |
 | Request-to-closure workflow | `.ai/skills/work-management/references/work-management.md` |
-| Delegated derived knowledge work | `.ai/skills/knowledge-management/SKILL.md` |
 | SDD artifact | `.ai/skills/sdd/SKILL.md` |
 
 - Bounded Technology work, backend (Ktor) and frontend (KMP/Compose); load the applicable implementation section.
@@ -33,14 +32,14 @@ Cross-cutting policies apply to every task. Full definitions live in `delivery-p
 
 | Policy | Rule | Canonical section |
 |---|---|---|
-| Domain entities | Project-defined and fixed per project, plus a `shared` entity; the list lives in the repo's `docs/architecture.md` | `delivery-playbook.md` → *Domain Entity Organization* |
+| Domain entities | Project-defined and fixed per project, plus a `shared` entity; the list lives in the repo's `README.md` → *Architecture* | `delivery-playbook.md` → *Domain Entity Organization* |
 | Entity structure | FLAT inside each entity — no `vo/`, `validation/`, `member/`, or `temp/` | `delivery-playbook.md` → *Domain Entity Organization* |
 | API routes | Start with the owning entity, verb-based kebab-case `/{entity}/{action-verb}` | `delivery-playbook.md` → *API Routing Standards* |
 | API routes | The `user` entity, when present, is the conventional exception with `/auth/*` (public) and `/user/*` (authenticated) | `delivery-playbook.md` → *API Routing Standards* |
 | WebSocket paths | `/{entity}/{channel}/{id}`, never `/{entity}/ws/{channel}/{id}`; the `ws/` folder is code organization only | `delivery-playbook.md` → *WebSocket Standards* |
 | Exceptions | Per-domain files in `app/{entity}/{Entity}Exceptions.kt`; cross-cutting `AppException`, `NotAuthorizedException`, `NetworkException` in `core/shared/` | `delivery-playbook.md` → *Exception Organization* |
 | Tech debt | Inline `TODO(category):` comments only, never separate files; categories `i18n`, `deprecated-sdk`, `beta-api`, `refactor`, `perf`, `test` | `delivery-playbook.md` → *Technical Debt Documentation* |
-| Validation | Validation Ladder; `V2`/`V3` use fresh agent-, human-, or CI-executed README command output | `references/engineering-standards.md` |
+| Validation | Validation Ladder; `V2`/`V3` use fresh agent-, human-, or CI-executed README command output | `.ai/skills/technology/references/engineering-standards.md` |
 
 Test and code-quality standards:
 
@@ -87,7 +86,7 @@ Response format: Summary; exact files; validation level; commands/executor/resul
 
 Canonical structure and layer tables: `.ai/skills/technology/references/hexagon-architecture.md` → *Backend Structure*.
 
-- All 4 layers organized by ENTITY, set declared in the repo's `docs/architecture.md`; each entity folder is FLAT.
+- All 4 layers organized by ENTITY, set declared in the repo's `README.md` → *Architecture*; each entity folder is FLAT.
 - Mongo plugins and serializers in `infra/shared/mongo/`; Ktor plugins in `ui/shared/web/`; cross-cutting exceptions in `core/shared/`.
 
 ### Ktor Standards
@@ -169,7 +168,7 @@ Response format: Summary; exact files; validation level; commands/executor/resul
 
 Canonical structure and layer tables: `.ai/skills/technology/references/hexagon-architecture.md` → *Frontend Structure*.
 
-- `core/`, `app/`, and `infra/` mirror the backend's entities; only `ui/` is organized by VIEW, set declared in the repo's `docs/architecture.md`.
+- `core/`, `app/`, and `infra/` mirror the backend's entities; only `ui/` is organized by VIEW, set declared in the repo's `README.md` → *Architecture*.
 - Cross-view screens and components live in `ui/shared/`; the error translator lives at `ui/shared/error/ErrorCodeTranslator.kt`.
 
 ### State Management

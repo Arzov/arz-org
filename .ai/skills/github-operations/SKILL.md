@@ -124,7 +124,7 @@ gh issue reopen '<n>' --repo Arzov/arz-org
 
 ## Repositories
 
-New repositories follow `Arzov/{scope-code}-{layer}` with scope code `arz` or `stg`. Secure defaults: private, Issues disabled (work is tracked centrally), wiki disabled.
+New repositories follow `Arzov/{scope-code}-{layer}` with scope code `arz` or `stg`; `org` is a work scope and names no repository. Secure defaults: private, Issues disabled (work is tracked centrally), wiki disabled.
 
 ```sh
 gh repo create Arzov/<scope-code>-<layer> --private --disable-issues --disable-wiki --description <description>
@@ -160,6 +160,26 @@ gh api orgs/Arzov --jq '{login,default_repository_branch}'   # before, and again
 
 - Organization-level rulesets may be inspected and, under a separately approved organization-administration operation, replaced through `gh api`.
 - Organization ruleset administration is wide-blast: confirm the exact organization, old ruleset, replacement payload, affected repositories/refs, and rollback before mutation.
+
+### Required protection
+
+Permanent `main` and `dev` in every repository must be protected by:
+
+- deletion and non-fast-forward denial;
+- reviewed pull requests;
+- applicable repository build, lint, test, and clean coverage checks;
+- GitFlow validation comparing the complete branch scope code (`org`, `arz`, or `stg`) with the central Project `Scope`; and
+- no automation bypass added merely to make cleanup or reconciliation succeed.
+
+- Conditional start, cleanup, and reconciliation jobs are never required on ordinary pull requests.
+- Select the exact check context emitted by a successful non-mutating validation run, never a guessed display name.
+- Existing protections stay in place unless a separately approved change explicitly strengthens them.
+- Missing, duplicate, unknown, or branch-mismatched scope identity fails closed.
+
+### Reusable workflow and token policy
+
+- A central reusable workflow restricts private access to the exact Arzov repositories that need it; callers pin an approved immutable revision.
+- A dedicated fine-grained central token receives only the minimum Issues and Contents read permissions for `Arzov/arz-org`, is stored as a restricted Actions secret, and never appears in inputs, logs, variables, repository files, caches, artifacts, or tests.
 
 ### Capability and scope preflight
 
@@ -204,13 +224,13 @@ One private organization Project indexes central Issues and owns portfolio metad
 | Field | Type | Values |
 |---|---|---|
 | `Status` | Native | `Backlog`, `Todo`, `In Progress`, `Review`, `Done`, `Cancelled` |
-| `Scope` | Single-select | `ARZ`, `STG` |
+| `Scope` | Single-select | `ARZ`, `STG`, `ORG` |
 | `Department` | Single-select | `TCH`, `GRW` |
 | `Priority` | Single-select | `Urgent`, `High`, `Medium`, `Low` |
 | `Target Date` | Date | For `type:campaign`, human-approved proposed publication date; otherwise intended acceptance/closure date — never a publication authorization, SLA, or trigger |
 
 - It has one table view, `Portfolio`, with columns `Title`, `Assignees`, `Status`, `Scope`, `Department`, `Priority`, `Target Date`.
-- `Scope=ARZ` includes company-wide Arzov work and Arzov developments.
+- `Scope=ORG` covers governance, agents, and skills; `Scope=ARZ` covers the Arzov project.
 - Inspect and mutate with the standard `gh project` commands: `list`, `view`, `field-list`, `item-list`, `item-add`, `item-edit`, `field-create`, `edit --visibility PRIVATE`.
 - `gh project create` cannot set visibility, so make it private in a follow-up `gh project edit`.
 - Add every central operational Issue, and only Issues from `Arzov/arz-org`, after its Issue creation.
