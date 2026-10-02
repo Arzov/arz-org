@@ -32,7 +32,7 @@ Applies to `stg-api` (repo `Arzov/stg-api`, submoduled at `projects/streeling/st
 
 `Team.members` is embedded for team access, and `User.teams` supports user-team reads. The former `TeamMember` aggregate and `team_members` collection were a write-only relational backup with no functional read port or application read path, so they are not a pattern to replicate.
 
-STG-240 removes that code and its `raw_team_members` analytics ingestion. MongoDB and BigQuery data deletion are manual, separately authorized operator actions. Code and infrastructure changes must first stop future writes and ingestion.
+STG-240 removes that code and its `raw_team_members` analytics ingestion. Its authorized idempotent API startup migration drops the retired MongoDB collection after future writes stop. BigQuery state and table deletion remain separate manual operator actions after ingestion stops.
 
 ## Checklist for New or Changed Aggregates
 
