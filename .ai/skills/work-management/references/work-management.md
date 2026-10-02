@@ -23,7 +23,7 @@ Arzov uses Kickoff, Planning, and Implementation. Issues own work/history; `Arzo
 | Spec/artifact/PR/test | Supporting contract or evidence; never a second lifecycle record |
 
 ## I. Planning
-1. **Request** — `start`/`create` task(s), including localized equivalents, is task-start intent; explicit consultation/review-only wording is not.
+1. **Request** — Explicit `start`/`create`/`execute` task wording, including localized equivalents, is task-start intent. `planificar`, `plan`, or `planificación` without one of those explicit directives is conversation-only planning: create no Issue, Project item, branch, PR, or worktree.
 2. **Parallelism** — before questions, assess dependencies, repository/path overlap, targets, external state, and safe waves from supplied/current context; unresolved facts become assumptions, not pre-route questions.
 3. **Kickoff** — create each minimal Issue and Project item, allocate its isolated central workspace, create/push the central route and known child routes, open PRs, link, and read receipts.
 4. **Clarification** — only after kickoff receipts, ask one grouped question set; capture answers in the Issue, README, and branch-owned spec/artifact by concern.
@@ -129,7 +129,7 @@ Backlog -> Todo -> In Progress -> Review -> Done
 
 | Human request | Agent action | Resulting `Status` |
 |---|---|---|
-| Plan a task | Capture the Issue and its plan; create no route | `Backlog` |
+| Conversation-only planning | Discuss and draft a non-durable plan; create no GitHub or Git route | none |
 | Start a task | Create worktrees, branches, and PRs | `In Progress` |
 | Close a task | Merge every PR, then delete merged branches and remove worktrees | `Done`, Issue closed as completed |
 | Close a task without admin merge permission | Stop at the denial, keep the routes, and report that an administrator must approve the merge | `Review` |
