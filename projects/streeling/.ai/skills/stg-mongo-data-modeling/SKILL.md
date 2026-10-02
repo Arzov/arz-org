@@ -1,70 +1,43 @@
 ---
 name: stg-mongo-data-modeling
-description: "Streeling MongoDB embedding and normalized-backup convention. Use when designing or reviewing collections or embedded entity data in stg-api."
+description: "Streeling MongoDB embedding and functional-source-of-truth convention. Use when designing or reviewing collections or embedded entity data in stg-api."
 ---
 
-# Streeling — MongoDB Data Modeling: Embed for Convenience, Always Keep a Normalized Backup
+# Streeling — MongoDB Data Modeling: Embed for Functional Reads
 
-CEO-approved convention (`fjbarrientosg`), captured as a durable rule rather than a one-off decision. Applies to `stg-api` (repo `Arzov/stg-api`, submoduled at `projects/streeling/stg-api` in this workspace).
+Applies to `stg-api` (repo `Arzov/stg-api`, submoduled at `projects/streeling/stg-api` in this workspace).
 
-## The rule
+## The Rule
 
 - It is fine — often correct — to **nest/embed** another entity's data inside a document for app-level convenience or read performance.
-- Whenever that embedding happens, **also maintain a collection that represents the normalized relational model of the same relationship**, keyed by the foreign-key pair.
-- That normalized collection is a durable, standalone source of truth for the relationship — it must exist and be kept correct even if, today, no functional app read path queries it.
-- It is a **relational backup, not a functional feature**: its value is recoverability, future relational queries, and not having the embedded copy be the *only* record of the relationship.
-- Deliberate, scoped exception to the general "don't duplicate data" instinct — the duplication is intentional, and its cost (multiple writes per mutation, no cross-document transaction) must be made explicit at design time, not discovered as an accident later.
+- Every relationship must retain a functional source of truth. A plain foreign-key reference is normalized by construction; an embedded relationship's owning aggregate is its source of truth when application behavior reads and maintains it.
+- Do **not** create or retain a write-only collection solely as a normalized relational backup for a hypothetical future relational migration. That duplication adds write paths, indexes, failure modes, and drift risk without current product value.
+- A future relational migration is a separately approved data-migration project. It must define the export/backfill, validation, cutover, and rollback evidence that it needs at that time.
+- A separate collection is justified only when a current functional read, authorization, analytics, retention, audit, or integration requirement consumes it. Its requirements, consumers, and consistency model must be explicit at design time.
 
-## Reference example already in the codebase: `team_members`
+## Embed When
 
-`core/team/Team.kt` embeds membership directly on the aggregate for one-read team access:
+- The joined data is read together with its parent on a hot path, and a `$lookup` on every read would be wasteful.
+- The embedded collection is bounded; unbounded arrays are a red flag for embedding.
+- The embedded copy can tolerate being a point-in-time snapshot rather than always-live.
 
-```kotlin
-data class Team(... ) {
-    val members: MutableList<MemberInfo> = mutableListOf()
-    data class MemberInfo(val id: Id, var firstName: Name, ..., var role: Role, ...)
-}
-```
+## Use a Plain Foreign-Key Reference When
 
-- `infra/team/mongo/TeamDocument.kt` persists `members: List<MemberInfoDocument>` inline in the same `teams` document — a full team read (roster, names, avatars, roles) costs one document fetch, no `$lookup`.
-- Alongside it, `core/team/TeamMember.kt` is a separate, minimal aggregate — `TeamMember(teamId, userId, role)` — persisted by `infra/team/mongo/TeamMemberRepositoryMongo.kt` into its own **`team_members`** collection.
-  - Unique compound index on `(userId, teamId)` plus a single-field index on `teamId` (`ensureIndexes()`).
-  - Port `core/team/port/TeamMemberWriteRepository.kt` is **write-only** — `save`, `delete`, `deleteByUserId`. There is no `TeamMemberReadRepository` and no read use case anywhere in `stg-api` that queries `team_members` (verified: `grep -rn "team_members"` across `src/main/kotlin` returns only the one `getCollection<TeamMemberDocument>("team_members")` call site inside `TeamMemberRepositoryMongo`).
-- Every membership mutation still writes to it in lockstep with the embedded copy — `CreateTeamService`, `AddMemberService`, `DropMemberService`, `LeaveTeamService`, `SetRoleService`, `AcceptOfferService`, `DeleteAccountService` all call both `teams.update(team)` (embedded `Team.members` write) and `teamMembers.save(...)`/`delete(...)` (normalized `team_members` write) for the same logical change.
-- `AddMemberService.execute()` (`app/team/AddMemberService.kt`) is the clearest single example — one membership addition performs **three** separate, sequential (non-transactional) writes:
-  1. `teams.update(team)` — embedded `Team.members` (forward direction: team → its members).
-  2. `teamMembers.save(TeamMember(teamId, userId, role))` — normalized `team_members` backup (the relational source of truth, functionally unused today).
-  3. `users.update(userToAdd)` — embedded `User.teams: List<TeamInfo>` (reverse direction: user → their teams, a second, independent denormalized copy of the same relationship, read back by `GetUserTeamsService.execute()` returning `user.teams` directly — never `team_members`).
-- This is the pattern to replicate: embed in **both** directions you actually read from (team → members, user → teams), and **still** keep the normalized join-table-shaped collection even though, right now, nothing reads it back.
+- The joined data is read less often than the owning document, or only in specific detail views.
+- A read-time `$lookup` keeps the relationship normalized without dual-write drift.
 
-## Contrast: a relationship that stays normalized-only (no embedding)
+`Match.localId`/`visitId` illustrate this approach: they are references to teams and are resolved at read time. No `match_teams` collection is required.
 
-- `core/match/Match.kt` references teams by id only — `val localId: Id`, `val visitId: Id` — and never persists a copy of the team's data on the match document.
-- `Match.localTeam`/`visitTeam: TeamInfo` are `lateinit var`s populated at **read time** via a Mongo `$lookup` (the codebase's general "`$lookup` over N+1" performance pattern — `.ai/skills/technology/references/delivery-playbook.md` → Performance Patterns), never stored.
-- There is no `match_teams`-style backup collection here, and none is needed: nothing is embedded, so there is nothing to back up.
-- The rule in this skill fires only when you choose to embed — a pure foreign-key reference with a read-time `$lookup` is already normalized by construction.
+## Retired Pattern: `team_members`
 
-## When to embed
+`Team.members` is embedded for team access, and `User.teams` supports user-team reads. The former `TeamMember` aggregate and `team_members` collection were a write-only relational backup with no functional read port or application read path, so they are not a pattern to replicate.
 
-- The joined data is read together with its parent on a hot path, and a `$lookup` on every read would be wasteful (`Team.members` — every team screen needs the roster).
-- The embedded collection is bounded (`Team.members` is capped at `MAX_MEMBERS = 30` — unbounded arrays are a red flag for embedding).
-- The embedded copy can tolerate being a point-in-time snapshot rather than always-live (e.g. `User.teams: List<TeamInfo>` holds team name/logo/acronym at time of last sync, refreshed on the same write paths that touch membership — not a strict consistency guarantee).
+STG-240 removes that code and its `raw_team_members` analytics ingestion. MongoDB and BigQuery data deletion are manual, separately authorized operator actions. Code and infrastructure changes must first stop future writes and ingestion.
 
-## When a plain foreign-key reference + `$lookup` is enough (no embedding, no backup needed)
+## Checklist for New or Changed Aggregates
 
-- The joined data is read less often than the owning document, or only in specific detail views (`Match.localId`/`visitId` → `Team` via `$lookup`).
-- Keeping the reference normalized avoids staleness entirely — no dual-write, no drift between an embedded copy and its source.
-
-## Applying this to future features
-
-A new aggregate is not automatically exempt just because it is new. Check whether it embeds another entity's data for convenience; if it does, add the normalized backup in the same change, not as a follow-up.
-
-- **`#16` (private match result reporting, `core/match/MatchResult.kt`, legacy `plan.md`/`tasks.md` at `projects/streeling/.ai/specs/stg-16-private-match-results/`) is the negative/control case, not an example of the backup rule firing.**
-  - `MatchResult.TeamReport.reportedBy: Id` is a plain foreign-key reference to the reporting captain — no user data (name, avatar, etc.) is embedded inside `MatchResult`.
-  - Because nothing is embedded there, `MatchResult` itself needs no additional normalized-backup collection; it already **is** the normalized source of truth for match-result data, one document per `matchId`, keyed by the `Match` foreign key.
-  - If a later change to `#16`'s design ever embeds, say, a snapshot of each captain's display name directly inside `TeamReport` for a read-time convenience, that change must add or reuse a normalized backup for that specific embedded relationship at the same time — it does not get to skip this rule just because `MatchResult` is a new aggregate.
-- **General checklist for a new/changed aggregate:**
-  1. Does this document embed another entity's fields for read convenience?
-  2. If yes, does a normalized collection keyed by the same foreign-key pair already exist (e.g. `team_members` for team↔user)?
-  3. If not, create one in the same change — write-only is acceptable if there is no current read need, mirroring `TeamMemberWriteRepository`.
-  4. Update every write path that touches the embedded copy to also write the normalized collection in the same operation, accepting sequential (non-transactional) writes as this codebase already does elsewhere — do not block on adding Mongo multi-document transactions to satisfy this rule.
+1. Does this document embed another entity's fields for a current read path?
+2. Which aggregate/document is the functional source of truth, and which current behavior reads it?
+3. Does a separate collection have a named current consumer? If not, do not create it.
+4. If it does, define every writer, reader, index, retention rule, and consistency boundary. Do not add a multi-document transaction merely because copies exist.
+5. If the goal is a future relational migration, create a separate migration plan when that project is approved; do not retain an unused backup indefinitely.
