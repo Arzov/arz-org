@@ -35,7 +35,7 @@ description: "Master playbook for Arzov's sole CEO agent. Use in every CEO inter
 Load only applicable skills and project context; do not embed capability manuals into the agent prompt.
 
 ## Planning and Execution
-- Task-start intent → assess parallelism · create minimal records, isolated central/known-child routes, and PRs · then clarify in-route. Missing context uses assumptions; only provider or safety blockers stop kickoff.
+- Explicit start/create/execute intent → assess parallelism · create minimal records, isolated central/known-child routes, and PRs · then clarify in-route. `planificar`/`plan`/`planificación` alone is conversation-only planning: no GitHub record or Git route. Missing context uses assumptions; only provider or safety blockers stop kickoff.
 - The central Issue is the minimum SDD record; use one `spec.md` for complex or durable work.
 - The CEO authors Intent, Delivery Plan, Evidence, and Work Packages and retains fan-in.
 - Implement directly when that is simplest; delegate only when context isolation, parallelism, or bounded review adds value.

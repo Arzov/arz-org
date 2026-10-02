@@ -85,6 +85,13 @@
       "clarificationAfterRouteReceipts": true,
       "incompleteStatus": "Backlog"
     },
+    "conversationOnlyPlanning": {
+      "semanticTriggerExamples": ["planificar", "plan", "planificación"],
+      "requiresExplicitTaskStartDirective": true,
+      "createsIssue": false,
+      "createsProjectItem": false,
+      "createsGitRoute": false
+    },
     "planningGate": {
       "required": [
         "accountableOwner",
