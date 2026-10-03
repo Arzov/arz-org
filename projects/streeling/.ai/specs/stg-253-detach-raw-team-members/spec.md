@@ -29,9 +29,9 @@ Entertain: no · Connect: yes · Transcend: yes
 
 ### Done When
 
-- [ ] AC1: Terraform accepts the keyed `moved` declaration followed by a resource-level `removed` declaration with `destroy = false`.
-- [ ] AC2: The DEV plan contains a state-only removal for `raw_team_members` and no table destroy or replacement.
-- [ ] AC3: DEV apply succeeds and state no longer contains the retired table address.
+- [x] AC1: Terraform accepts the keyed `moved` declaration followed by a resource-level `removed` declaration with `destroy = false`.
+- [x] AC2: The DEV plan contains a state-only removal for `raw_team_members` and no table destroy or replacement.
+- [x] AC3: DEV apply succeeds and state no longer contains the retired table address.
 - [ ] AC4: The BigQuery table remains available for the human's manual deletion.
 
 ### Not Included
@@ -72,6 +72,13 @@ Map the exact keyed table instance to a dedicated retirement address with `moved
 | E1 | AC1 | `terraform fmt -check -recursive`, `terraform init -backend=false`, `terraform validate` | `infra/stg-api/bigquery` | V2 |
 | E2 | AC2 | Authorized DEV saved plan review | GitHub Actions | Provider plan |
 | E3 | AC3, AC4 | Apply receipt, state listing, and BigQuery existence check | GitHub Actions + Google Cloud DEV | Provider receipt |
+
+### Observed Results
+
+- E1 passed before merge: `terraform fmt -check -recursive`, `terraform init -backend=false`, and `terraform validate` completed successfully for `infra/stg-api/bigquery`.
+- E2 passed in [`Arzov/stg-infra` run 37132556177, job 111230404050](https://github.com/Arzov/stg-infra/actions/runs/37132556177/job/111230404050). The saved plan reported that `google_bigquery_table.raw_team_members_retired`, moved from `google_bigquery_table.raw["raw_team_members"]`, would no longer be managed and would not be destroyed. Plan result: `0 to add, 0 to change, 0 to destroy`.
+- E3 state detachment passed in the same job. Apply result: `0 added, 0 changed, 0 destroyed`; the resulting `raw_table_ids` output excludes `raw_team_members`.
+- E3 live table existence remains unverified. On 2026-10-03, `bq show --format=prettyjson streeling-dev-478002:stg_api.raw_team_members` could not refresh the active user's expired Google Cloud credentials in the non-interactive runtime. The plan refreshed the table immediately before apply and the apply destroyed no resources, but a fresh post-apply provider read is still required before handoff.
 
 ### Technology Tests
 
