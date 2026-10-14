@@ -2,6 +2,23 @@
 
 Canonical branch grammar and operator procedure. Roles own route correctness and fan-in; any agent may execute an authorized route when the runtime/GitHub permit it.
 
+## Untracked Local Work
+
+- Resolve [tracking mode](../../work-management/references/work-management.md#tracking-mode--before-kickoff) first. Explicit user opt-out exempts untracked work from the Issue/Project/numbered-branch/PR requirements below; tracked grammar and provider automation stay unchanged.
+- Bounded untracked repository edits: isolated detached-HEAD worktree from a verified source revision; primary checkout remains unchanged. Do not create an Issue, numbered spec, temporary branch, kickoff commit, push, or PR automatically.
+
+```text
+.ai/.worktrees/ad-hoc-{yyyy-mm-dd}-{slug}/arz-org/
+```
+
+- Allocate only a verified unused path; collision → stop, never overwrite. Child worktrees, if required, are isolated siblings with separately frozen repository/source/path; do not initialize submodules inside the central worktree.
+- Detached lease: repository identity + absolute path + assigned session; freeze source SHA, expected HEAD, allowed writes, external-state keys and handoff. Branch/remote-head/PR/Issue fields are `not applicable`, never invented. Single writer, inventory, safety and serialized fan-in remain mandatory.
+- Acceptance records evidence without a GitHub lifecycle mutation. Retain the workspace and disclose uncommitted changes until the human explicitly disposes them; no automatic destructive cleanup. Later commit/branch/PR/merge requests require a separate compatible route plan; never bypass Issue-required checks or create an Issue against the opt-out.
+
+## Tracked Route Contract
+
+The remaining numbered-route, kickoff, closure, and cancellation rules apply to tracked work; shared integrity/authentication/secret protections also govern detached work.
+
 ## Branch Decision
 
 | Trigger | Route |

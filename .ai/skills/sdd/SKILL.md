@@ -4,6 +4,7 @@ description: "Specification-Driven Delivery for any Arzov department. Use when p
 ---
 # Specification-Driven Delivery (SDD)
 
+- Resolve `.ai/skills/work-management/references/work-management.md` → *Tracking Mode — Before Kickoff*. Issue, numbered spec, route and lifecycle requirements below apply to tracked work. Explicitly untracked tasks retain Intent → Delivery → Evidence → Packages in conversation or an authorized deliverable; never fabricate a number, reuse `org-000`, or create tracking merely because detail becomes durable.
 Every operational task gets its central route before clarification and an approved specification before production execution. The Issue is minimum SDD; complex, cross-repository, durable, or high-risk work adds one `spec.md`.
 
 ```text

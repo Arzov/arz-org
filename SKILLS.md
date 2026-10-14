@@ -40,6 +40,9 @@ An active entrypoint is named exactly `SKILL.md` and has valid YAML frontmatter 
 
 `work-management` triggers when a request plans, creates, schedules/retargets, reviews, blocks/resumes, closes, cancels, or reopens operational work. Its canonical reference is [`.ai/skills/work-management/references/work-management.md`](.ai/skills/work-management/references/work-management.md); role and project skills link to it rather than copying the full workflow.
 
+- Resolve its tracking-mode decision before kickoff: concrete starts tracked by default; conversation and explicit user opt-out create no Issue/Project/numbered route. App changes never reset the user's choice.
+- Corporate Drive naming, environment separation, explicit installation and manual secret guidance: [Google Drive](.ai/skills/core/references/google-drive.md); no new active skill or permission grant implied.
+
 The commit skill defines commit preflight. `github-operations` supplies GitHub CLI conventions: the CEO or a bounded worker may execute exact authorized operations; GitHub enforces actual permissions and the CEO owns receipts.
 
 ## Agent Mapping

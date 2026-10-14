@@ -1,6 +1,6 @@
 # Desktop Workspaces
 
-Local `arz-org` · canonical CEO guidance · approved skills · no MCP dependency. Manual user setup only; this guide does not authorize an agent to install applications, connect accounts, change global settings, or write workspace files during bootstrap.
+Local `arz-org` · canonical CEO guidance · approved skills · no MCP dependency. Application/account setup remains user-only; read-only bootstrap and explicit framework install are separate intents. Neither authorizes local application installation, account connection, global changes, or arbitrary workspace writes.
 
 ## Owners
 
@@ -13,6 +13,7 @@ Local `arz-org` · canonical CEO guidance · approved skills · no MCP dependenc
 | Permissions and Google Cloud authentication | [Standards](standards.md#runtime-and-tool-authority) |
 | Durable work and route lifecycle | [Work management](../../work-management/references/work-management.md) |
 | External tools and artifacts | [Official tools](official-tools.md) |
+| Corporate Drive installation and secret-storage guidance | [Google Drive](google-drive.md) |
 
 ## Client Capability Contract
 
@@ -33,7 +34,7 @@ Local `arz-org` · canonical CEO guidance · approved skills · no MCP dependenc
 1. Choose the exact existing local `arz-org` checkout or assigned task worktree; record absolute path, branch, HEAD revision, and dirty state. Do not create a second route merely to open a client.
 2. Confirm root `CLAUDE.md`, `AGENTS.md`, `SKILLS.md`, and canonical `.ai/skills/` are accessible. If selecting a task worktree, select that root, not its parent or a child project.
 3. Record client version, OS, mode, and visible permission controls; check current official availability before relying on screenshots or old menu names.
-4. Complete the client-specific steps; run the read-only bootstrap before any task. Missing access or conflicting instructions → report the gap, not guessed context.
+4. Complete the client-specific steps; run the read-only bootstrap before any task. Missing access or conflicting instructions → report the gap, not guessed context. To install the framework, use the separate [INSTALL procedure](#explicit-framework-install).
 
 ### Codex · Local
 
@@ -81,6 +82,34 @@ This is read-only bootstrap: no file writes, installs, plugins, MCP, account con
 Report readiness and gaps; do not start an operational task from this setup prompt.
 ```
 
+## Explicit Framework Install
+
+`install framework` is a separate user authorization, not a synonym for read-only bootstrap. Declarative procedure only; no installer script, MCP, automatic application install, account connection, or credential processing.
+
+1. Complete the bootstrap; verify canonical core standards, CEO playbook, approved skill sources/runtime discovery, loaded agents and actual permissions. Missing worker → direct CEO, not a substitute agent; missing files → partial installation, no invented readiness.
+2. Follow [work-management owner](../../work-management/references/work-management.md) for started work versus conversation and explicit tracking opt-out; reuse an existing assigned route. This procedure does not grant arbitrary local file edits or runtime repairs.
+3. Read [Corporate Google Drive](google-drive.md); use only EXISTING connected Drive tools. Verify effective corporate requester, organization, shared-drive IDs, visibility, administrative capability and parent write permissions; no silent account/identity switch.
+4. Apply [idempotent scaffold sequence](google-drive.md#idempotent-scaffold-sequence): exact safe DEV missing scaffolding may proceed under install authorization; before any missing PRD unit/folder creation, notify the user and obtain exact explicit action/target authorization. No automatic PRD content or permissions.
+5. Report local verification, reused/created non-secret scaffold metadata and readback, blocked targets and missing capabilities. No Drive tools → partial local installation / pending Drive, never claim corporate Drive is installed or accessible. Secret storage guidance remains [manual and access-conditional](google-drive.md#manual-secret-storage).
+
+### Copyable INSTALL Prompt
+
+Use in a verified local-folder session; detached uploads permit snapshot guidance only, not installation execution.
+
+```text
+INSTALL the Arzov framework in this existing arz-org local workspace.
+First run the read-only bootstrap from .ai/skills/core/references/desktop-workspaces.md.
+Verify core standards, approved skills, effective agents, root/revision and actual permissions; report missing local context as partial, not ready.
+Read .ai/skills/core/references/google-drive.md and follow its exact identity, visibility, admin, naming, layout and secret-storage rules.
+Use only EXISTING connected Drive tools; verify the effective @arzov.com corporate organization and shared drive IDs, never My Drive/personal fallback or a silent identity change.
+Under this install authorization, inspect scaffold metadata and create only exact safe missing DEV scaffolding after verified administrative capability, proven absence and provider permission.
+Before creating any missing PRD shared drive or folder, notify me of the exact action and target and obtain my exact explicit authorization; never infer it from INSTALL.
+Do not change sharing, membership or security settings, create PRD content, install applications/MCP, connect accounts, write arbitrary local files or process credentials.
+No secret-content read, search, index, upload, download, export or sync during setup; manual secret placement recommendations only, conditional when PRD access is unverified.
+Follow work-management for tracking choice; reuse an existing assigned task route, honor explicit opt-out, never fabricate Issues or work IDs or create empty work folders per chat.
+Read back created scaffold IDs and report verification, reused/created targets, limitations and pending actions; absent Drive tools means partial local installation with Drive pending, not a full-install guarantee.
+```
+
 ## Verification and Troubleshooting
 
 | Trigger | Check / response |
@@ -93,6 +122,7 @@ Report readiness and gaps; do not start an operational task from this setup prom
 | Changed entrypoint, skill, or runtime files | Reload/new session or quit and restart the relevant client; verify again; record tested version rather than assume hot reload |
 | Unsupported OS, mode, or menu | Recheck linked official docs and installed version; choose an available verified local mode or report limitation; no automatic workaround |
 | Inaccessible folder or link target | Report exact inaccessible path and permission boundary; do not widen access silently |
+| Install cannot verify Drive identity/admin/absence | Follow [Drive gates](google-drive.md#identity-and-authority); no creation or personal fallback; report partial local installation / pending Drive |
 | Detached exports stale | Compare manifest against current authorized source; user refreshes approved context after changes; no automatic folder synchronization |
 
 ## Cross-Client Continuity
@@ -101,7 +131,7 @@ Report readiness and gaps; do not start an operational task from this setup prom
 |---|---|
 | Local task execution | One mutating client session per task worktree; bounded path-disjoint workers only through CEO-owned envelopes; no independent competing client writers |
 | Resume in another client | Stop the previous mutating session; reopen the same authorized route; reverify root, revision, dirty state, skills, and permissions |
-| Handoff | Durable Issue/PR/spec links, exact route and HEAD, pending decisions, observed commands/results, blockers; chat memory is not the authoritative record |
+| Handoff | Tracked: durable Issue/PR/spec links, exact route/HEAD and pending decisions/evidence/blockers. Untracked: explicit opt-out, authorized objective/deliverable, detached path/HEAD if applicable, evidence/blockers; Issue/PR fields `not applicable`; preserve the authorized context rather than assuming another client shares chat memory |
 | External artifact | Preserve provider link and metadata through [Official tools](official-tools.md#artifact-continuity); no implied upload, sharing, or synchronization |
 
 ## Official Compatibility Sources

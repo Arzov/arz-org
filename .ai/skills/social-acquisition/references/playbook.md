@@ -120,7 +120,7 @@ Report shape is owned by `.ai/skills/core/references/delegation-contract.md` →
 
 Submit evidence under `.ai/skills/work-management/references/work-management.md`.
 - Cite the supplied central work item on every artifact.
-- if no Issue: CEO task-start authority → route-first kickoff; otherwise return `proposed central Issue — not created` metadata.
+- Resolve `.ai/skills/work-management/references/work-management.md` → *Tracking Mode — Before Kickoff* first: explicit user opt-out → untracked deliverable, no Issue; otherwise no Issue with CEO task-start authority → route-first kickoff; no start authority → `proposed central Issue — not created` metadata.
 - A worker never creates or mutates the Issue, its lifecycle, its hierarchy, the Project, PR linkage, or any GitHub state.
 - Evidence submission never means human acceptance, closure, cancellation, reopening, publication, spend, outreach, or measurement.
 

@@ -99,3 +99,45 @@ Central work: `Arzov/arz-org#255`
 - `V1` static evidence only; `V2 unverified`; `V3 unverified`. No executable installer/test suite applies; desktop and provider integration evidence remains missing.
 - Provider connections, local application installation, GCP/Drive operations, publication, deployment, spend, outreach: `NOT PERFORMED`.
 - PR: `https://github.com/Arzov/arz-org/pull/256`; central Issue remains open. Human acceptance/merge/closure pending; no terminal lifecycle transition authorized.
+
+## Follow-Up — Corporate Drive and Tracking Choice
+
+| Contract | User-approved amendment |
+|---|---|
+| Outcome | Extend this open framework task; reuse Issue `255` and PR `256`, no duplicate route |
+| Drive | Corporate `@arzov.com` identity; enterprise shared drives `arzov-dev` and `arzov-prd`; no personal fallback |
+| Structure | `org/` and `projects/{project}/`, department `tch` or `grw`, reusable references and Issue-linked work folders; ad-hoc folders only when needed |
+| Secrets | User may manually upload secrets with appropriate environment access; recommend non-secret destination/name, never request values or process files during setup; PRD access verified for PRD secret guidance |
+| Installation | Separate read-only bootstrap from explicit install; verify agents/skills and existing connected Drive identity/admin capability, inspect/create missing scaffolding only under bounded provider/PRD gates |
+| Tracking | Concrete started tasks use central Issues and Project; questions/planning do not; explicit user opt-out precedes mandatory kickoff rules |
+| Untracked repository edits | Isolated detached workspace, no fabricated Issue/numbered spec, no automatic branch/commit/push/PR; later route-dependent actions require a separate compatible plan |
+| Exclusions | Actual Drive operations/connection/admin changes, secret access/upload, executable installers, MCP, CI rule changes, merge and closure |
+
+### Follow-Up Delivery and Evidence Gate
+
+- Requesting user approves the policy amendments; concrete secret-exposure risks warned before editing. CEO retains decisions and shared fan-in.
+- Existing clean local route and live remote verified at `bfa2a4b51ef1a6c1250cb4afba9809d266455de1`; primary checkout/submodule changes preserved.
+- Parallelism: read-only conflict research → independent Drive reference package and CEO lifecycle/entrypoint package → serialized static review/fan-in.
+- Worker writes only `.ai/skills/core/references/google-drive.md`, `.ai/skills/core/references/desktop-workspaces.md`, `.ai/skills/core/references/official-tools.md`; CEO owns every other changed path.
+- Acceptance F1: Drive structure/naming, identity/admin/ID verification, idempotent missing-scaffold plan, exact PRD gate and no personal fallback documented.
+- Acceptance F2: Manual secret destination/name examples contain no values; no setup content reads, uploads or secret copies; access uncertainty reported.
+- Acceptance F3: Explicit tracking opt-out honored across canonical policies, runtime mirrors and declarative taxonomy; default tracked automation unchanged.
+- Acceptance F4: Explicit install versus bootstrap clear; static JSON/diff/discovery checks and fresh review; no claim of desktop/Drive execution.
+- Evidence F1/F2: reference and source review; F3: active-instruction conflict review and JSON parsing; F4: actual native validation outputs and skipped UI/provider checks. All `V1`; no executable tests required for declarative-only amendments.
+
+### Follow-Up Fan-In
+
+| Criterion | Evidence / result |
+|---|---|
+| F1 | New `google-drive.md`: corporate/admin/ID checks, complete listing and retry safety, exact unit names, project/department layout and stable naming; official Google source review by Drive worker |
+| F2 | User-manual secret storage expressly allowed; non-secret generic destinations and hypothetical names; PRD access/write distinction; no setup content access, inventories or credential activation |
+| F3 | Tracking-mode owner precedes active route requirements; detached untracked contract, scope guards across capabilities/project entrypoints, taxonomy version `4`; tracked workflows/runtime permissions unchanged |
+| F4 | CEO `git diff --check`, `jq empty` and `jq -e` assertions passed; OpenCode `1.18.34` discovery still lists 16 Arzov skills plus one provider built-in; Claude Code `2.1.296` agent listing remains `[]` |
+| Fresh review | Read-only worker found no blocker; CEO corrected tracked-only Growth table and untracked handoff wording; relative links and taxonomy consumers statically reviewed |
+
+- Rule amendments approved by requesting user: manual Drive secrets allowed with appropriate access; explicit install may inspect/create bounded scaffolding rather than being read-only; explicit no-Issue overrides automatic kickoff; all unchanged safety/authentication/permission gates retained. No claim of compression or strict-shrink conservation pass.
+- Rule mapping: former all-task routes → tracked-only plus explicit detached opt-out; former user-only setup → user-only application/account setup plus bounded explicit framework install; ordinary provider artifact continuity → retained with restricted secret-metadata exception; identity availability → corporate organization/admin/ID verification; formerly unnamed Drive artifacts → environment/project/department/task naming.
+- Worker reference-package baseline counts: new Drive owner `0/0` lines/words; desktop guide `118/1425`; official tools `39/452`. Additions and amendments intentionally extend policy; no normative rule silently dropped. Fresh static review confirms precedence rather than historical-spec rewrites.
+- CEO final `wc -lw`: Drive owner `112/1183` (delta `+112/+1183`), desktop guide `148/1936` (`+30/+511`), official tools `41/514` (`+2/+62`); explicit scope amendments, not a shrink pass.
+- Actual Drive identity/admin queries, unit/folder creation, PRD mutation, secret read/upload/download, account connection, desktop UI install, publication, deployment, spend and outreach: `NOT PERFORMED`. No Drive capability is claimed from local documentation.
+- Remaining checks: actual app/Drive execution and detached-mode provider integration untested; `V2 unverified`; `V3 unverified`. Issue/PR stay open pending human acceptance/closure; primary Streeling changes remain untouched.

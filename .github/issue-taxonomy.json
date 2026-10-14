@@ -1,8 +1,9 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "schemaVersion": 3,
+  "schemaVersion": 4,
   "repository": "Arzov/arz-org",
   "issueModel": {
+    "appliesTo": "tracked-work",
     "shape": "standalone-only",
     "parentChildRelationshipsAllowed": false,
     "subIssuesAllowed": false,
@@ -30,6 +31,7 @@
     "skill-candidate": { "label": "type:skill-candidate", "executable": true, "issueShape": "standalone" }
   },
   "lifecycle": {
+    "appliesTo": "tracked-work",
     "field": "Status",
     "canonicalRecord": "project",
     "initialStatus": "Backlog",
@@ -76,6 +78,7 @@
     "canonicalRecord": "split-by-concern",
     "projectRole": "canonical-portfolio-metadata",
     "taskStart": {
+      "appliesTo": "tracked-work-without-explicit-user-opt-out",
       "semanticTriggerExamples": ["start task", "start tasks", "create task", "create tasks", "iniciar una tarea", "iniciar las tareas", "crear una tarea", "crear las tareas"],
       "semanticEquivalentsIncluded": true,
       "parallelAssessmentBeforeRoutes": true,
@@ -92,6 +95,17 @@
       "createsProjectItem": false,
       "createsGitRoute": false
     },
+    "explicitTrackingOptOut": {
+      "precedence": "before-task-start-records-and-routes",
+      "createsIssue": false,
+      "createsProjectItem": false,
+      "createsNumberedSpec": false,
+      "createsGitRoute": false,
+      "createsCommitAutomatically": false,
+      "repositoryEdits": "isolated-detached-worktree",
+      "laterRouteDependentActions": "separately-agreed-compatible-plan",
+      "safetyAndEvidenceRequired": true
+    },
     "planningGate": {
       "required": [
         "accountableOwner",
@@ -106,7 +120,8 @@
     },
     "branchDecision": {
       "required": true,
-      "centralRouteForEveryStartedTask": true,
+      "centralRouteForEveryTrackedTask": true,
+      "explicitOptOutUsesDetachedWorkspace": true,
       "childRouteForKnownVersionedArtifact": true,
       "consultationOnlyCreatesNoRoute": true
     },
@@ -142,6 +157,7 @@
     }
   },
   "closure": {
+    "appliesTo": "tracked-work",
     "automaticClosure": false,
     "agentLifecycleMutationRequiresExactEnvelope": true,
     "nonCode": {

@@ -2,6 +2,8 @@
 
 Canonical contract for every CEO-to-worker package.
 
+- Resolve tracking mode under `.ai/skills/work-management/references/work-management.md` → *Tracking Mode — Before Kickoff*. Untracked envelopes identify the explicit user request and authorized deliverable instead of inventing an Issue/spec; detached lease fields follow `.ai/skills/technology/references/gitflow-guide.md` → *Untracked Local Work*. Issue/branch/remote/PR fields are `not applicable`; all other envelope, safety, single-writer and evidence rules remain unchanged.
+
 ## Topology
 
 - `org-ceo` is the sole accountable agent and the only fan-in owner.

@@ -98,8 +98,10 @@ Follow `.ai/skills/work-management/references/work-management.md`.
 
 - Growth agents may create or modify GitHub state when the approved envelope names the exact operation and GitHub permits it.
 - The CEO owns Growth planning-gate completeness, in-Issue checklist decomposition, evidence fan-in, and the acceptance recommendation presented to the declared human approver. Growth Issues are always standalone and never use parent/child or sub-Issue relationships.
-- if no Issue and no task-start authority → return `proposed central Issue — not created`; otherwise use route-first kickoff.
-| Artifact durability | Required location and branch |
+- First resolve `.ai/skills/work-management/references/work-management.md` → *Tracking Mode — Before Kickoff*: explicit opt-out → untracked deliverable, no Issue; otherwise no Issue and no task-start authority → `proposed central Issue — not created`; tracked start → route-first kickoff.
+The table and Issue-based lifecycle/envelope references below apply to tracked work. Untracked repository artifacts follow `.ai/skills/technology/references/gitflow-guide.md` → *Untracked Local Work*; external artifacts follow the authorized provider action; no forced branch or Issue.
+
+| Tracked artifact durability | Required location and branch |
 |---|---|
 | Routine plan | Central kickoff route plus Objective/Tasks and, when needed, one attachment; no manual comments before closure |
 | Durable beyond the Issue | One versioned Markdown or CSV file in an approved project repository |

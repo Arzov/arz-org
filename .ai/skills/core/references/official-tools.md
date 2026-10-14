@@ -1,6 +1,6 @@
 # Official Tools
 
-Arzov framework official tools: GitHub, Google Cloud Platform (GCP), Google Drive. Availability or authentication is not authorization; optional connections remain user-controlled and are not part of workspace setup.
+Arzov framework official tools: GitHub, Google Cloud Platform (GCP), Google Drive. Availability/authentication is not authorization; new connections remain user-controlled. Explicit framework install uses existing connected Drive tools under [Drive policy](google-drive.md), separate from read-only bootstrap.
 
 ## Tool Map
 
@@ -8,7 +8,7 @@ Arzov framework official tools: GitHub, Google Cloud Platform (GCP), Google Driv
 |---|---|---|---|
 | GitHub | Repositories, Issues, PRs, portfolio | Existing user `gh` session · [GitHub CLI manual](https://cli.github.com/manual/) | [github-operations](../../github-operations/SKILL.md) · [work tracking](work-tracking.md) |
 | GCP | Authorized cloud investigation and bounded operations | Active user's native `gcloud` authentication · [gcloud authentication](https://cloud.google.com/sdk/docs/authorizing) | [Standards → Google Cloud Operator Authentication](standards.md#google-cloud-operator-authentication) |
-| Google Drive | Linked documents and external deliverables | User-approved existing provider access · [Drive file metadata](https://developers.google.com/workspace/drive/api/reference/rest/v3/files) | [Artifact continuity](#artifact-continuity) · [work management](../../work-management/references/work-management.md#records) |
+| Google Drive | Corporate shared-drive framework, documents and deliverables | Existing connected corporate user access · [Drive file metadata](https://developers.google.com/workspace/drive/api/reference/rest/v3/files) | [Drive identity/scaffolding/secrets](google-drive.md) · [Artifact continuity](#artifact-continuity) |
 
 ## Access Boundaries
 
@@ -21,11 +21,13 @@ Arzov framework official tools: GitHub, Google Cloud Platform (GCP), Google Driv
 | GCP PRD mutation | Exact human notification/authorization and provider permission under the [PRD owner](standards.md#google-cloud-operator-authentication); tool availability never replaces this gate |
 | GitHub mutation | Approved bounded operation under [GitHub authority](../../github-operations/SKILL.md); lifecycle gates remain [work management](../../work-management/references/work-management.md#lifecycle) |
 | Drive artifact operation | Exact authorized artifact/action and visibility; no unrequested upload, download, sharing, export, or folder synchronization |
+| Explicit framework install | [Drive scaffold gates](google-drive.md#bootstrap-and-install) and [INSTALL procedure](desktop-workspaces.md#explicit-framework-install); missing connection/admin verification → partial/pending, never personal fallback |
+| Drive secret-storage advice | User-manual upload allowed with appropriate access; [manual-secret owner](google-drive.md#manual-secret-storage); no setup content processing, broad secret inventory, or secret copies |
 | Additional tool, plugin, or skill discovered | Record useful evidence in the relevant internal skill reference within authorized work; [candidate procedure](../../technology/references/tool-candidates.md); no automatic adoption |
 
 ## Artifact Continuity
 
-Provider record remains authoritative for the external artifact; repository work records retain supporting links/metadata, not an unrequested synchronized copy.
+Provider record remains authoritative; repository records retain authorized supporting links/metadata, not an unrequested synchronized copy. Secret files use only [minimal restricted non-secret references](google-drive.md#manual-secret-storage), never the general metadata inventory below.
 
 | Metadata | Record when authorized and available |
 |---|---|

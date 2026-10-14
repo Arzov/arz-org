@@ -1,5 +1,6 @@
 # Technology Delivery Playbook
 
+- Resolve `.ai/skills/work-management/references/work-management.md` → *Tracking Mode — Before Kickoff* first. Issue/Project/numbered-route and Issue-based delegation requirements below govern tracked work only; explicit user opt-out uses the authorized deliverable and detached workspace without automatic tracking.
 | Reference | Canonical file |
 |---|---|
 | Mission, vision, decision filter, communication | `.ai/skills/core/references/standards.md` |

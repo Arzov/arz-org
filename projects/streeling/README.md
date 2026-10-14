@@ -69,4 +69,4 @@ Ordinary Streeling specifications live at `projects/streeling/.ai/specs/stg-{fea
 | Product code, configuration, and versioned documentation | The relevant approved Streeling project repository listed above |
 | Durable STG artifacts | An approved Streeling project repository recorded in the canonical Issue, as one versioned Markdown or CSV file |
 
-Every started STG task gets a central `arz-org` route before clarification; add Streeling child routes for known versioned artifacts.
+Tracked STG tasks get a central `arz-org` route before clarification; add Streeling child routes for known versioned artifacts. Conversation and explicit user tracking opt-out follow `.ai/skills/work-management/references/work-management.md` → *Tracking Mode — Before Kickoff* at the workspace root; create no tracking against that choice.

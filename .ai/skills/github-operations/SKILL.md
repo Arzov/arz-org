@@ -16,6 +16,7 @@ description: "Conventions for GitHub CLI work on Arzov repositories, Issues, lab
 - Format contract (conciseness): `.ai/skills/core/references/writing-style.md` — not restated here.
 
 ## Authority model
+- Resolve `.ai/skills/work-management/references/work-management.md` → *Tracking Mode — Before Kickoff* before automatic mutations: conversation and explicit user opt-out create no Issue, replacement Project item, numbered branch, or PR. All task-start/record/numbered-route requirements below are tracked-only; no Issue-dependent automation bypass.
 - Explicit task-start intent authorizes minimal Issue/Project records, routes/PRs, linkage, and receipts before clarification; an approved delivery plan gates production. Conversation-only `planificar`/`plan`/`planificación` authorizes no `gh` operation. Task-start, approved delivery-plan, or closure approval executes implied bounded `gh` operations without per-command confirmation.
 - `gh` authenticates the current user; GitHub enforces server-side exactly what that user may do (repository access, branch protections, organization role, every other right).
 - The agent layer keeps no per-command allowlist; it only adds what GitHub does not — secret hygiene, batching, and receipts.

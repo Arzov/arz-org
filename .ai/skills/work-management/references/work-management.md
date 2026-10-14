@@ -2,6 +2,19 @@
 
 Arzov uses Kickoff, Planning, and Implementation. Issues own work/history; `Arzov Work` owns portfolio metadata.
 
+## Tracking Mode — Before Kickoff
+
+| Request | Mode / action |
+|---|---|
+| Question, conversation, exploratory definition or planning without execution | Conversation · no Issue, Project item, branch, PR, worktree, or automatic Drive task folder |
+| Concrete start/create/execute directive | Tracked by default · reuse the applicable open Issue/route; otherwise create central Issue then add it to `Arzov Work` |
+| Explicit request not to create an Issue | Untracked · takes precedence over automatic kickoff; create no Issue, replacement Project/draft item, numbered spec, or fabricated work ID; reference an existing Issue only when explicitly in scope |
+
+- Issue, Project, numbered-route, and terminal lifecycle requirements below apply to tracked work. Untracked work retains planning, acceptance/evidence, safety, permission, and external-action gates; no hidden tracking mutation.
+- For untracked work, CEO records the bounded objective, allowed paths/actions, dependencies, validation, and approvals in the conversation or authorized non-secret deliverable. Durable external artifacts use `ad-hoc` naming under [Google Drive](../../core/references/google-drive.md); no folder for conversation alone.
+- Untracked repository edits use the [detached workspace contract](../../technology/references/gitflow-guide.md#untracked-local-work); no automatic commit, push, PR, or merge. Later route-dependent requests require a separate compatible plan; report Issue-dependent automation limits without creating an Issue against the request.
+- The opt-out persists for the stated task across clients; do not reopen tracking merely because the work becomes durable or a different app resumes it. A later explicit tracking request may create/link the record without renumbering prior artifacts silently.
+
 | Owner | Canonical file |
 |---|---|
 | Identity, labels, fields | `.ai/skills/core/references/work-tracking.md` |

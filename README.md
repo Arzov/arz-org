@@ -15,8 +15,19 @@ Arzov's local-workspace framework coordinates strategy, Technology, and Growth t
 | Knowledge | Decisions/context/evidence remain in durable Arzov records; external artifacts retain provider ownership and version references |
 | Security | Instructions guide behavior; native client/provider permissions enforce access; no MCP, automatic connection, or universal enforcement parity |
 
-- Setup is declarative: no executable installer, plugin, hook, global settings, or credential change.
+- Setup is declarative: no executable installer, plugin, hook, global settings, or credential change. Read-only bootstrap and [explicit framework install](.ai/skills/core/references/desktop-workspaces.md#explicit-framework-install) are distinct; install may verify corporate Drive and create missing scaffolding only under the documented gates.
 - Use one mutating session per task route; consult [runtime mapping](AGENTS.md#runtime-mapping) before delegation.
+
+### Corporate Google Drive
+
+| Concern | Framework contract |
+|---|---|
+| Identity / destination | Verified corporate `@arzov.com` connection; organization-owned shared drives `arzov-dev` and `arzov-prd`; no personal fallback |
+| Layout | `org/{tch,grw}` and `projects/{project}/{tch,grw}`; references, real Issue-linked work and optional dated ad-hoc artifacts |
+| Secrets | Manual upload by an appropriately authorized user; agent recommends destination/name, never processes secrets during installation |
+| Installation | Inspect existing units; verified admin/provider capability before create-if-absent; exact explicit authorization before PRD scaffold mutation |
+
+- Canonical structure, naming, permissions and secret guidance: [Corporate Google Drive](.ai/skills/core/references/google-drive.md).
 
 ## Runtime
 
@@ -44,7 +55,7 @@ For GitHub, `gh` authenticates as the current user and GitHub enforces actual pe
 
 Arzov has one accountable agent, `org-ceo`, and one optional non-delegating subagent definition, `org-worker`. The CEO owns Organization, Technology, and Growth decisions and may invoke multiple path-disjoint worker packages concurrently. See [`AGENTS.md`](AGENTS.md).
 
-Task-start intent first triggers full-flow parallelism assessment, then minimal Issue/Project creation, isolated central worktrees/routes, known child routes, push, and open PRs. Clarification follows in-route; safe kickoff/planning/test waves start automatically, while production waits for the Planning Gate.
+Resolve [tracking mode](.ai/skills/work-management/references/work-management.md#tracking-mode--before-kickoff) first: concrete started tasks are tracked by default; conversation and explicit user opt-out create no records/routes. Tracked task-start triggers parallelism assessment, minimal Issue/Project creation, isolated central/known-child routes, push and PRs before clarification; production waits for Planning. Untracked repository edits use an isolated detached workspace, not a fabricated Issue.
 
 ## Durable Work
 
@@ -52,8 +63,8 @@ Task-start intent first triggers full-flow parallelism assessment, then minimal 
 - Every Issue is standalone; parent/child relationships, sub-Issues, and initiative hierarchy are forbidden. Multiple steps or deliverables for one outcome stay as a checklist inside that Issue; distinct outcomes use separate standalone Issues linked only by dependencies. Exactly one completing PR may close code work.
 - Issue bodies contain only Objective and Tasks. Exactly one `type:*` label classifies each Issue; specs, artifacts, PRs, provider records, and the terminal Resolution comment carry supporting detail and evidence. No manual Issue comment is added before closure or cancellation.
 - The Project has one optional DATE `Target Date`. For `type:campaign`, it is the human-approved proposed publication date; otherwise it is the intended acceptance verification/Issue closure date. It never authorizes publication or changes state automatically.
-- Done/cancelled, closure, cancellation, and reopen remain exact human gates. Every started task has a central route; durable Growth artifacts add an approved child-repository route. Neither route authorizes publication, spend, outreach, or scaling.
-- Every task follows Kickoff → Planning → Implementation. Its Issue is minimum SDD; complex/durable work uses one `spec.md` under the applicable `.ai/specs/` root. Legacy `plan.md`/`tasks.md` remain historical.
+- Done/cancelled, closure, cancellation, and reopen remain exact human gates. Tracked tasks have a central route; durable tracked Growth artifacts add an approved child-repository route. Neither route authorizes publication, spend, outreach, or scaling.
+- Every task follows Kickoff → Planning → Implementation. Tracked work uses its Issue as minimum SDD and a numbered `spec.md` when complex/durable; untracked work preserves intent, plan and evidence in conversation or an authorized deliverable. Legacy `plan.md`/`tasks.md` remain historical.
 - A project skill may live at `projects/{project}/.opencode/skills/{scope-code}-{capability}/` only for genuine project context — this path intentionally keeps the `.opencode/` name even though project `specs/`/`knowledge/` moved to `.ai/`, because OpenCode discovers literal runtime skill directories. Each approved stable skill folder is registered explicitly; canonical project content may live under that project's `.ai/skills/` root and runtime stubs point to it. Nothing is auto-generated or auto-promoted.
 
 ## Company and Project Boundary

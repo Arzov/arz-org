@@ -23,6 +23,7 @@ Canonical format contract: `.ai/skills/core/references/writing-style.md` — man
 ## Operational Fluidity
 Bureaucracy is a cost, not a virtue — apply each rule in proportion to actual risk, not maximal ceremony.
 
+- First resolve `.ai/skills/work-management/references/work-management.md` → *Tracking Mode — Before Kickoff*. Automatic Issue/Project/numbered-route requirements here and in linked policies apply to tracked tasks; explicit user opt-out takes precedence. Safety, permissions, and evidence remain applicable.
 - Do not re-confirm task start, plan, or closure; execute implied bounded steps and read only changed context. Batch mutations (`.ai/skills/github-operations/SKILL.md` → *Authority model*).
 - Task-start intent = explicit start/create/execute directive · parallelism assessment · minimal Issue/Project record · isolated central route plus known child routes · kickoff · push · open PR · linkage · receipts; clarification follows inside the routes.
 - `planificar`, `plan`, or `planificación` without an explicit start/create/execute directive = conversation only · no Issue, Project item, branch, PR, or worktree.
@@ -31,6 +32,7 @@ Bureaucracy is a cost, not a virtue — apply each rule in proportion to actual 
 ## Runtime and Tool Authority
 
 - Official framework tools, user-controlled connections, candidate discovery, and external artifacts: `.ai/skills/core/references/official-tools.md`; local desktop setup without MCP: `.ai/skills/core/references/desktop-workspaces.md`.
+- Corporate Drive identity, `arzov-dev`/`arzov-prd`, explicit installation, layout, and user-manual secret placement: `.ai/skills/core/references/google-drive.md`. Drive permission never authorizes credential activation or replaces Google Cloud authentication rules.
 - The CEO and bounded workers may use runtime-exposed tools inside the approved envelope. The CEO retains accountability and fan-in.
 - The runtime, operating system, GitHub, and each external service decide whether an operation is technically permitted. Report an external denial as a provider limitation, never as Arzov policy.
 - Before an irreversible, credential-exposing, ambiguous, or wide-blast action → warn the human and obtain exact confirmation. For a clear bounded action already approved in the plan or envelope → proceed without per-command confirmation.

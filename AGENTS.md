@@ -33,6 +33,7 @@ Provider-owned internal helpers may still exist. They are not Arzov roles and ar
 
 ## Accountability
 
+- Resolve tracking mode before task-start automation: `.ai/skills/work-management/references/work-management.md` → *Tracking Mode — Before Kickoff*. Explicit user opt-out creates no Issue/Project/numbered route; tracked-only requirements below do not override it.
 - The CEO owns every decision, work plan, skill selection, frozen contract, fan-in, and recommendation to the human approver.
 - Departments `TCH` and `GRW` are classification values, not agent identities.
 - The worker receives only complete envelopes and may investigate, plan, test, implement, validate, or review within them.
@@ -53,6 +54,10 @@ Provider-owned internal helpers may still exist. They are not Arzov roles and ar
 - Use the active working user's native `gcloud` authentication for investigation. A service account is allowed only for a user-identified bounded test; never expose or persist its credentials.
 - DEV is the normal working environment. PRD reads use authorized user permissions; notify the human and obtain exact explicit authorization before a PRD mutation, then execute the bounded authorized action if Google Cloud permits it.
 - The canonical policy is `.ai/skills/core/references/standards.md` → *Google Cloud Operator Authentication*.
+
+## Corporate Drive and Installation
+
+- `.ai/skills/core/references/google-drive.md` owns corporate identity, shared-drive layout, explicit install/admin/PRD gates and manual secret placement. Read-only bootstrap never creates scaffolding; installation never reads or uploads secret contents. User connections remain user-controlled; no MCP.
 
 ## Skills
 

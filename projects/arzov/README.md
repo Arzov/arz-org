@@ -33,4 +33,4 @@ Ordinary Arzov specifications live at `projects/arzov/.ai/specs/arz-{feature}/`;
 | Canonical work and terminal resolution | [`Arzov/arz-org` Issues](https://github.com/Arzov/arz-org/issues): Objective and Tasks in the body, one Resolution comment at closure, and attachments when needed |
 | Durable ARZ artifacts | An approved Arzov project repository recorded in the canonical Issue, as one versioned Markdown or CSV file |
 
-Every started ARZ task gets a central `arz-org` route before clarification; add an Arzov child route only for a versioned child artifact.
+Tracked ARZ tasks get a central `arz-org` route before clarification; add an Arzov child route only for a versioned child artifact. Conversation and explicit user tracking opt-out follow `.ai/skills/work-management/references/work-management.md` → *Tracking Mode — Before Kickoff* at the workspace root; create no tracking against that choice.
