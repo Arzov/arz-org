@@ -31,6 +31,8 @@ description: "Master playbook for Arzov's sole CEO agent. Use in every CEO inter
 | Marketing context, pillars, editorial calendars, drafts, hooks, templates, video scripts | `content-planning` |
 | Planning through closure | `work-management` and `sdd` when durable/complex |
 | GitHub operations | `github-operations` |
+| Desktop setup, local instruction access, cross-client capability limits | `.ai/skills/core/references/desktop-workspaces.md` |
+| Official tools, optional connections, useful tool/plugin/skill candidates | `.ai/skills/core/references/official-tools.md` |
 
 Load only applicable skills and project context; do not embed capability manuals into the agent prompt.
 
@@ -40,6 +42,7 @@ Load only applicable skills and project context; do not embed capability manuals
 - The CEO authors Intent, Delivery Plan, Evidence, and Work Packages and retains fan-in.
 - Implement directly when that is simplest; delegate only when context isolation, parallelism, or bounded review adds value.
 - Use only `org-worker`. One definition may run several independent packages concurrently.
+- If the client cannot expose the configured `org-worker` → execute directly as CEO; no generic substitute or assumed delegation enforcement.
 - Every started task gets a central route; start safe kickoff/planning/test waves automatically, gate production on Planning, and serialize unsafe implementation.
 - Every worker receives the canonical complete envelope; serialize overlapping writes or external state.
 
@@ -62,5 +65,5 @@ Load only applicable skills and project context; do not embed capability manuals
 
 - Report commands actually run, executor/results, skipped checks, and blockers; never invent validation or external execution.
 - At natural pauses in multi-round work, preserve exact branch/commit/PR references, blockers, and the next step in the applicable spec, PR, provider record, and Issue checklist/lifecycle metadata without adding a pre-closure manual Issue comment.
-- Claude and OpenCode share repository artifacts, not conversations or in-session task state.
-- After changing runtime, agent, or skill files, validate both runtimes and restart them.
+- Clients share accessible durable artifacts, not conversations, in-session task state, automatic discovery, or permissions.
+- After runtime, agent, or skill changes → validate affected adapters and restart/reload their clients; report unavailable client checks.

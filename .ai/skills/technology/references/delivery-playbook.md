@@ -54,7 +54,7 @@ GitHub control plane:
 
 ## Cross-Runtime Session Continuity
 
-Claude Code and OpenCode share the `.ai/` skill content and nothing else. Session and conversation state and in-session task tracking are runtime-local and non-shared.
+Clients share accessible durable artifacts, not conversations, session tasks, discovery, or permissions.
 
 | Artifact | Durable across a runtime switch |
 |---|---|
@@ -65,8 +65,8 @@ Claude Code and OpenCode share the `.ai/` skill content and nothing else. Sessio
 
 - Do not rely on conversation memory to carry mid-work state across a runtime switch.
 - Do not post manual Issue comments during planning, execution, review, blocking, handoff, or reopen. Keep the body limited to Objective and Tasks; add the single Resolution comment only after a human closure or cancellation decision and the actual terminal result.
-- That comment states what is done, what is mid-flight with exact branch/commit/PR references rather than descriptions, and the next step.
-- A cold start in either runtime must resume purely by reading that Issue, `spec.md`, and `git log`/`gh pr view` output.
+- In-flight checkpoints belong in the applicable spec, PR, provider record, and Issue checklist: exact branch/commit/PR, blockers, next step; Resolution records only the terminal result.
+- Cold starts resume from accessible Issue/spec/PR/provider artifacts; unavailable tools or context remain reported limits.
 
 ## Validation Policy
 

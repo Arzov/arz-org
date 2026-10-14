@@ -1,6 +1,12 @@
 # Agent Runtime
 
-Arzov uses one accountable agent and one optional non-delegating worker definition in both OpenCode and Claude.
+Arzov uses one accountable agent and one optional non-delegating worker role across supported clients.
+
+## Local Desktop Entrypoint
+
+- Act as `org-ceo`; read `CLAUDE.md`, `.ai/skills/org-ceo-playbook/SKILL.md`, `.ai/skills/core/references/standards.md`, and `.ai/skills/core/references/writing-style.md` at startup. Use `SKILLS.md` for triggered capability routing; no skill tool is required to read canonical files.
+- Setup and compatibility: `.ai/skills/core/references/desktop-workspaces.md`; official tools: `.ai/skills/core/references/official-tools.md`.
+- Missing canonical-file access → report the missing path; do not claim the framework is loaded or execute operational work from partial instructions.
 
 ```text
 org-ceo
@@ -17,7 +23,11 @@ org-ceo
 | Runtime | Primary definition | Worker definition | Enforcement |
 |---|---|---|---|
 | OpenCode | `.opencode/agents/org-ceo.md` | `.opencode/agents/org-worker.md` | `subagent_depth: 1`; task allowlist contains only `org-worker`; worker task denied |
-| Claude | `CLAUDE.md` | `.claude/agents/org-worker.md` | project settings allow `Agent(org-worker)` and deny general built-ins; worker has no `Agent` tool |
+| Claude Code, including Desktop Code Local | `CLAUDE.md` | `.claude/agents/org-worker.md` | project settings allow `Agent(org-worker)` and deny general built-ins; worker has no `Agent` tool |
+| Codex desktop local project | `AGENTS.md` → `CLAUDE.md` | Not configured by this adapter | Instructions only; native client/provider permissions; CEO executes directly |
+| Claude Cowork local folder | Explicit folder bootstrap → `CLAUDE.md` | Not configured by this adapter | Folder instructions only; native client/provider permissions; CEO executes directly |
+
+- Delegate only when this client exposes the configured non-delegating `org-worker`; otherwise execute directly as CEO. Never substitute a generic helper or invent enforcement parity.
 
 Provider-owned internal helpers may still exist. They are not Arzov roles and are not authorized as destinations for company work.
 
@@ -46,4 +56,4 @@ Provider-owned internal helpers may still exist. They are not Arzov roles and ar
 
 ## Skills
 
-Agent prompts stay thin. Capability knowledge loads on demand from `technology`, `engineering-quality`, `growth`, `social-acquisition`, `content-planning`, company workflow skills, and approved project skills. Canonical content lives under `.ai/skills/`; `.opencode/skills/` and `.claude/skills/` are runtime stubs.
+Agent prompts stay thin. Capability knowledge loads on demand from `technology`, `engineering-quality`, `growth`, `social-acquisition`, `content-planning`, company workflow skills, and approved project skills. Canonical content lives under `.ai/skills/`; `.opencode/skills/`, `.claude/skills/`, and `.agents/skills/` are runtime stubs.

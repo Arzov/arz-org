@@ -1,12 +1,28 @@
 # Arzov Workspace
 
-Arzov's workspace coordinates company strategy, Technology execution, and Growth acquisition through [OpenCode](https://opencode.ai), [Claude Code](https://claude.com/claude-code), and Specification-Driven Delivery (SDD). Canonical governance lives in `.ai/**`; `opencode.json`, `.opencode/**`, `CLAUDE.md`, `.claude/**`, `.github/**`, and the root `README.md`, `AGENTS.md`, and `SKILLS.md` own company runtime and the operator surface. Project directories own only their ordinary project context.
+Arzov's local-workspace framework coordinates strategy, Technology, and Growth through OpenCode, compatible Codex/Claude desktop modes, and Specification-Driven Delivery (SDD). Canonical governance lives in `.ai/**`; `opencode.json`, `.opencode/**`, `CLAUDE.md`, `.claude/**`, `.agents/**`, `.github/**`, and root operator documents expose it to clients. Project directories own ordinary project context.
+
+## Desktop Setup — No MCP
+
+1. Open the local `arz-org` folder in Codex or Claude Code Local; for Cowork, select the folder and use explicit folder instructions.
+2. Follow [desktop installation and verification](.ai/skills/core/references/desktop-workspaces.md); Codex uses `AGENTS.md` plus `.agents/skills/`, Claude Code uses `CLAUDE.md` plus `.claude/skills/`.
+3. Verify canonical-file access, revision, skill routing, and actual permissions before starting work. Ordinary Claude Chat is uploaded context, not a verified local-folder runtime.
+
+| Framework boundary | Contract |
+|---|---|
+| Official tools | GitHub, GCP, Google Drive; [purposes and authorization](.ai/skills/core/references/official-tools.md) |
+| Optional capabilities | User-controlled connections; [candidate tools/plugins/skills](.ai/skills/technology/references/tool-candidates.md) documented, never auto-installed or adopted |
+| Knowledge | Decisions/context/evidence remain in durable Arzov records; external artifacts retain provider ownership and version references |
+| Security | Instructions guide behavior; native client/provider permissions enforce access; no MCP, automatic connection, or universal enforcement parity |
+
+- Setup is declarative: no executable installer, plugin, hook, global settings, or credential change.
+- Use one mutating session per task route; consult [runtime mapping](AGENTS.md#runtime-mapping) before delegation.
 
 ## Runtime
 
 Root [`opencode.json`](opencode.json) is the reproducible runtime entrypoint. It selects `org-ceo`, permits one non-nesting worker level, disables session sharing, and protects credentials, signing material, release artifacts, `.git`, and the credentials repository. No ordinary project or project-skill path is privileged by company identity. The published schema requires an OpenCode release that supports `subagent_depth`; use OpenCode 1.18.3 or newer.
 
-Quit and restart OpenCode and Claude after changing runtime, agent, or skill files; configuration is loaded at startup.
+After runtime, agent, or skill changes, restart/reload affected clients and verify loading; see [desktop verification](.ai/skills/core/references/desktop-workspaces.md#verification-and-troubleshooting). OpenCode configuration loads at startup: quit and restart it.
 
 ### Operator Dependencies
 
