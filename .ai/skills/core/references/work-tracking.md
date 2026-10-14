@@ -3,7 +3,8 @@
 Central identity, labels, and Project metadata. Lifecycle: `.ai/skills/work-management/references/work-management.md`; CLI: `.ai/skills/github-operations/SKILL.md`. Confirm provider state with `gh`.
 
 ## System of Record
-- All new operational work is tracked in standalone `Arzov/arz-org` Issues. Each body contains only a concise `Objective` and actionable `Tasks`; labels, Project fields, specs, artifacts, PRs, and provider records carry the supporting metadata and detail.
+- Resolve [tracking mode](../../work-management/references/work-management.md#tracking-mode--before-kickoff) before automatic records/routes: concrete started work is tracked by default; conversation and explicit user opt-out create none. Issue/Project/numbered-route rules in this contract apply only to tracked work.
+- Tracked operational work uses standalone `Arzov/arz-org` Issues. Each body contains only a concise `Objective` and actionable `Tasks`; labels, Project fields, specs, artifacts, PRs, and provider records carry the supporting metadata and detail.
 - `Arzov/arz-org` is the central workspace for Arzov company/project governance and Issues. Its `arz-` prefix is consistent with `Scope=ARZ`. No manual Issue comment is added before closure. The single terminal `Resolution` comment summarizes completed work, validation, references, omissions, and residual risk. Specs preserve approved decisions; commits, PRs, tests, ADRs, attachments, and project folders remain supporting durable memory.
 - Every central operational Issue must be indexed in exactly one private organization Project. Create the Issue first, then add it:
   - Owner: `Arzov`.

@@ -2,6 +2,8 @@
 
 Canonical contract for every CEO-to-worker package.
 
+- Resolve tracking mode under `.ai/skills/work-management/references/work-management.md` → *Tracking Mode — Before Kickoff*. Untracked envelopes identify the explicit user request and authorized deliverable instead of inventing an Issue/spec; detached lease fields follow `.ai/skills/technology/references/gitflow-guide.md` → *Untracked Local Work*. Issue/branch/remote/PR fields are `not applicable`; all other envelope, safety, single-writer and evidence rules remain unchanged.
+
 ## Topology
 
 - `org-ceo` is the sole accountable agent and the only fan-in owner.
@@ -63,4 +65,4 @@ A single-concern `V0`/`V1` chore with no executable behavior, contract, dependen
 - Reports include exact created/modified/deleted paths, validation level, commands and executor/results, static findings, coverage when measured, missing/skipped checks, risks, and blockers.
 - The CEO verifies paths, overlap, frozen contracts, acceptance, and evidence before reconciling shared state.
 - Missing required output keeps `V2`/`V3` unverified unless a human records a closure waiver and residual risk.
-- Durable fan-in evidence lives on the central Issue, not only in conversation memory.
+- The central Issue anchors durable fan-in: linked spec/PR/provider evidence during work; Resolution after authorized closure. Never rely only on conversation memory.

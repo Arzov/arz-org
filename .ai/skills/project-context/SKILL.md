@@ -4,6 +4,7 @@ description: "Route-first project bootstrap. Read the README during kickoff; ask
 ---
 # Project Context Bootstrap
 
+- Resolve `.ai/skills/work-management/references/work-management.md` → *Tracking Mode — Before Kickoff*. Route/Issue/spec requirements below are tracked-only; untracked context uses the authorized deliverable and detached workspace, without inventing records. Missing-context questions follow bounded kickoff/context inspection rather than nonexistent route receipts.
 - Every project `README.md` is its context entrypoint. Read it during task kickoff; missing context never delays minimal route materialization.
 - This skill never broadens an envelope or bypasses human gates.
 

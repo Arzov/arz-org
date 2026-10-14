@@ -17,7 +17,7 @@ Run every check with native tools — `git ls-files`, `git grep`, `find`, `ls`. 
 | S3 | Specification declares its central Issue and the number matches the folder | auto |
 | S4 | `org-*` is flat at `.ai/specs/`; project prefixes live under `projects/{project}/.ai/specs/` | auto |
 | S5 | Canonical skill at `.ai/skills/{name}/SKILL.md` with frontmatter `name` equal to its folder | auto |
-| S6 | Every canonical skill has an `.opencode/skills/` and a `.claude/skills/` stub pointing at the canonical path | auto |
+| S6 | Every canonical skill has `.opencode/skills/`, `.claude/skills/`, and `.agents/skills/` stubs pointing at the canonical path | auto |
 | S7 | Project skill carries its scope-code prefix, is canonical under `projects/{project}/.ai/skills/`, and its stub folder is registered in `opencode.json` | auto |
 | S8 | Markdown at the repository root is exactly `README.md`, `CLAUDE.md`, `AGENTS.md`, `SKILLS.md` | auto |
 | S9 | Every backticked path reference resolves from the workspace root | auto |
@@ -44,7 +44,7 @@ Run every check with native tools — `git ls-files`, `git grep`, `find`, `ls`. 
 | S1, S4 | `ls .ai/specs` and `ls projects/*/.ai/specs` against the grammar |
 | S2, S3 | `git grep -n '^Slug:'` and `git grep -n 'Central work:'`, compared with each folder name |
 | S5 | `ls .ai/skills` against each `SKILL.md` frontmatter `name` |
-| S6 | Compare `ls .ai/skills`, `ls .opencode/skills`, and `ls .claude/skills` |
+| S6 | Compare `ls .ai/skills`, `ls .opencode/skills`, `ls .claude/skills`, and `ls .agents/skills` |
 | S7 | Compare `projects/*/.ai/skills` with the `skills.paths` array in `opencode.json` |
 | S8 | `ls *.md` |
 | S9 | For each backticked path in tracked Markdown and JSON outside historical specifications, test existence from the workspace root |

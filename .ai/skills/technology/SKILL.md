@@ -14,6 +14,7 @@ Load the minimum applicable references:
 | Hexagonal architecture | `references/hexagon-architecture.md` |
 | GitFlow | `references/gitflow-guide.md` |
 | Code examples | `examples/` |
+| Optional tools, plugins, skills, design/3D candidates | `references/tool-candidates.md` |
 
 - The CEO owns technical investigation, architecture, planning, decisions, test contracts, fan-in, and the recommendation to the human approver.
 - Load `engineering-quality` for executable behavior, tests, coverage, or `V2`/`V3` validation.

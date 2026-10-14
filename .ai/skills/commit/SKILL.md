@@ -4,6 +4,7 @@ description: "Conventional Commit drafting and authorized execution. Use when th
 ---
 # Detailed Commit Contract
 
+- Resolve tracking mode first: `.ai/skills/work-management/references/work-management.md` → *Tracking Mode — Before Kickoff*. Task-start kickoff authorization below is tracked-only; explicit opt-out authorizes no automatic commit, branch, push, or PR. Later route-dependent actions require a separately agreed compatible plan.
 Single global commit procedure. It drafts one atomic Conventional Commit, or creates it where the current agent is permitted. Loading this skill grants no authorization and broadens no permission.
 
 - A commit and its validation text are evidence under `.ai/skills/work-management/references/work-management.md`.

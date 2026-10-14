@@ -1,6 +1,6 @@
 # Arzov Skills
 
-Skills are instruction entrypoints discovered by OpenCode. A skill is just a `SKILL.md` file with valid frontmatter — there is no generation pipeline, quarantine, or CLI. To add one, write the file; to change one, edit it.
+Skills are instruction entrypoints with valid `SKILL.md` frontmatter. `.ai/` owns canonical content; client adapters provide discovery, not additional authority. New active skills require the agreement described below; no generation pipeline or automatic promotion.
 
 ## Active Discovery Boundaries
 
@@ -8,12 +8,16 @@ Skills are instruction entrypoints discovered by OpenCode. A skill is just a `SK
 |---|---|---|
 | Canonical company skills | `.ai/skills/{name}/SKILL.md` | Source of truth; runtime stubs link here |
 | OpenCode stubs | `.opencode/skills/{name}/SKILL.md` | Project discovery |
-| Claude stubs | `.claude/skills/{name}/SKILL.md` | Claude discovery; OpenCode-compatible mirror |
+| Claude Code stubs | `.claude/skills/{name}/SKILL.md` | Claude Code discovery, including Desktop Code Local |
+| Codex stubs | `.agents/skills/{name}/SKILL.md` | Codex local-project discovery |
 | Approved project skills | `projects/{project}/.opencode/skills/{scope-code}-{capability}/SKILL.md` | Registered explicitly in root `opencode.json`; Claude root stub links to project canonical content |
 
 Root runtime discovery does not privilege ORG, ARZ, STG, or any other project-skill path. When an approved project skill exists, register its exact `projects/{project}/.opencode/skills/{scope-code}-{capability}/` folder in root `opencode.json` — this path deliberately keeps the `.opencode/` name (unlike project `specs/`/`knowledge/`, which moved to `.ai/`) because OpenCode's own skill auto-discovery only recognizes the literal `.opencode/skills/`/`.claude/skills/`/`.agents/skills/` directory names, at any nesting level, not a custom name. Runtime discovery must never recursively scan a parent project skill root, project root, submodule, completed company specs under `.ai/specs/org-*`, or ordinary `projects/{project}/.ai/specs/` directory. Specification placement and skill discovery are independent. Project skill folders and frontmatter names use exactly one scope-code prefix, such as `arz-{capability}` or `stg-{capability}`, never a company or department prefix.
 
 An active entrypoint is named exactly `SKILL.md` and has valid YAML frontmatter whose lowercase hyphenated `name` matches its folder and whose `description` states what the skill does and when it triggers. A project skill applies only to genuine project context. User-directed governance changes follow `.ai/skills/core/references/standards.md`; no project skill silently overrides company policy.
+
+- Mirror each approved company/project skill in `.claude/skills/` and `.agents/skills/`; keep name, description, and canonical target aligned. OpenCode project folders remain explicitly registered as above.
+- Cowork uses explicit local-file bootstrap, not assumed discovery of these folders; ordinary Chat does not imply repository access. Setup: [desktop workspaces](.ai/skills/core/references/desktop-workspaces.md).
 
 ## Global Skills
 
@@ -36,6 +40,9 @@ An active entrypoint is named exactly `SKILL.md` and has valid YAML frontmatter 
 
 `work-management` triggers when a request plans, creates, schedules/retargets, reviews, blocks/resumes, closes, cancels, or reopens operational work. Its canonical reference is [`.ai/skills/work-management/references/work-management.md`](.ai/skills/work-management/references/work-management.md); role and project skills link to it rather than copying the full workflow.
 
+- Resolve its tracking-mode decision before kickoff: concrete starts tracked by default; conversation and explicit user opt-out create no Issue/Project/numbered route. App changes never reset the user's choice.
+- Corporate Drive naming, environment separation, explicit installation and manual secret guidance: [Google Drive](.ai/skills/core/references/google-drive.md); no new active skill or permission grant implied.
+
 The commit skill defines commit preflight. `github-operations` supplies GitHub CLI conventions: the CEO or a bounded worker may execute exact authorized operations; GitHub enforces actual permissions and the CEO owns receipts.
 
 ## Agent Mapping
@@ -49,6 +56,9 @@ Agents load skills on demand; an agent prompt stays thin. `work-management` load
 
 Agents watch for reusable patterns instead of running a generator:
 
+- Useful external tools, plugins, or skills need not recur before documentation: record candidates in the relevant internal skill reference during authorized work; otherwise propose them conversationally. Schema and initial Blender candidate: [tool candidates](.ai/skills/technology/references/tool-candidates.md).
+- Candidate documentation authorizes no installation, connection, new active skill, or adoption; official tools: [GitHub, GCP, Google Drive](.ai/skills/core/references/official-tools.md).
+
 1. **Sense.** When the same non-trivial instruction or procedure recurs across several independent tasks, a leader proposes capturing it — naming the pattern, its triggers and non-triggers, and whether it is company-wide (global skill) or project-specific (`{scope-code}-{capability}` project skill).
 2. **Route it to the right home first.** If the repetition is really policy, a playbook rule, or reference material, update that durable destination instead of creating a skill. A skill is for genuine contextual know-how that triggers on demand.
 3. **Write it.** Once a human agrees, author the `SKILL.md` directly at the correct location with matching name/frontmatter. For a project skill, register its exact folder in root `opencode.json`.
@@ -56,4 +66,4 @@ Agents watch for reusable patterns instead of running a generator:
 
 ## Discovery Validation
 
-After changing an active skill, frontmatter, or registered paths, restart OpenCode and Claude. An authorized agent or human may run `opencode debug skill` from the workspace root; verify expected global/project names and folder alignment. Discovery proves loading only, not approval.
+After active skill, frontmatter, or path changes → restart/reload affected clients. Run available native discovery and compare global/project names, frontmatter, and canonical targets; `opencode debug skill` is OpenCode's optional command. Desktop checks: [setup verification](.ai/skills/core/references/desktop-workspaces.md#verification-and-troubleshooting). Discovery proves loading only, not approval; report missing runtime evidence.
