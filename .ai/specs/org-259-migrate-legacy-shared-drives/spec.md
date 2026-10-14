@@ -5,10 +5,10 @@ Central work: `Arzov/arz-org#259`
 
 | Section | Owner | Status |
 |---|---|---|
-| §1 Intent | CEO | approved |
-| §2 Delivery Plan | CEO | approved |
-| §3 Evidence | CEO | approved |
-| §4 Work Packages | CEO | in-progress |
+| §1 Intent | CEO | done |
+| §2 Delivery Plan | CEO | done |
+| §3 Evidence | CEO | done |
+| §4 Work Packages | CEO | done |
 
 ## 1. Intent — WHAT/WHY
 
@@ -31,12 +31,12 @@ Entertain: no · Connect: yes · Transcend: yes
 
 ### Done When
 
-- [ ] AC1: Destination inventory contains 761 verified DEV copies and 18 verified PRD copies.
-- [ ] AC2: All 26 authorized sensitive files are present only in their approved environment and path.
-- [ ] AC3: Every destination path matches the approved structure and naming rule.
-- [ ] AC4: MIME type and real extension are preserved for every copied file.
-- [ ] AC5: Source metadata proves every original remains at its original ID and parent.
-- [ ] AC6: No destination file was overwritten; collisions and unresolved mappings are recorded without mutation.
+- [x] AC1: Destination inventory contains 761 verified DEV copies and 18 verified PRD copies.
+- [x] AC2: All 26 authorized sensitive files are present only in their approved environment and path.
+- [x] AC3: Every destination path matches the approved structure and naming rule.
+- [x] AC4: MIME type and real extension are preserved for every copied file.
+- [x] AC5: Source metadata proves every original remains at its original ID and parent.
+- [x] AC6: No destination file was overwritten; collisions and unresolved mappings are recorded without mutation.
 
 ### Not Included
 
@@ -96,3 +96,22 @@ Provider metadata and readback are the required evidence. No custom script or fi
 | W2 | CEO | W1 | Complete source inventory and destination folder-ID map | Read-only metadata; 779 unique files |
 | W3 | CEO | W2 | 761 DEV and 18 PRD provider-native copies | Copy only; no source mutation or overwrite |
 | W4 | CEO | W3 | Count, path, name, format, sensitivity, and source-preservation receipts | Non-secret evidence and blockers |
+
+
+## 5. Fan-In Evidence
+
+Observed on `2026-10-14` through Google Drive provider metadata and copy receipts. Sensitive file names and contents were not recorded.
+
+| Check | Result |
+|---|---|
+| Connected identity | Corporate `@arzov.com` requester verified |
+| Source inventory | 779 unique files · 761 DEV · 18 PRD · no pagination gaps |
+| Destination folders | 74 relative folders · 72 created · 2 safely reused · zero conflicts |
+| Copy receipts | 779 unique source IDs · 779 unique destination IDs · zero unresolved errors |
+| Environment split | `arzov-dev`: 761 migration copies · `arzov-prd`: 18 migration copies |
+| Authorized sensitive subset | Included because every source ID in the complete 779-file inventory was copied; names and contents withheld |
+| Destination mapping | Zero missing files · zero path mismatches · zero name mismatches |
+| Format preservation | Zero MIME mismatches · zero extension mismatches |
+| Source preservation | 779 source IDs re-read with unchanged name, MIME type, drive, and parent |
+| Existing destination content | One pre-existing DEV file retained unchanged and excluded from migration counts |
+| Forbidden mutations | No source move, overwrite, rename, trash, deletion, permission change, or content inspection performed |
