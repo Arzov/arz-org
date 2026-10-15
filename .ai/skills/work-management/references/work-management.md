@@ -94,7 +94,7 @@ One concise outcome and why it matters.
 2. **Delegate** — the CEO decides what to execute directly and what bounded nodes to send to `org-worker`; unsupported functions remain with the CEO or a named human.
 3. **Execution mode** — use the kickoff parallelism decision; dispatch safe path-disjoint waves automatically and serialize dependency-bound or shared-state packages.
 4. **Pre-execution** — verify `Todo`, dependencies, evidence, envelopes, route receipts, and any child routes added during clarification.
-5. **Execute** — use `.ai/.worktrees/` locally or isolated provider clones in Cloud; one writer per route.
+5. **Execute** — each repository's ignored `.ai/.worktrees/{SCOPE}-{issue}-{slug}/` or isolated Cloud clone; one writer per route, no central bundle/gitlinks.
 6. **Review** — CEO performs serialized fan-in and presents evidence; no separate approving PR review is required.
 7. **Revise** — requested changes return to execution; a material scope/acceptance/dependency change returns to `Backlog`; a blocker is recorded in an unchecked Issue task without changing `Status`.
 8. **Close** — the human closure request authorizes merges, Issue/Project reconciliation, receipts, and eligible branch/worktree cleanup.
@@ -107,8 +107,7 @@ One concise outcome and why it matters.
 | Child artifact discovered later | Add its route during in-task Planning |
 | Explicit consultation/review only | No Issue or route |
 
-- `main` and `dev` are permanent and never cleanup targets.
-- Exact routes, bases, targets, merge order, and cleanup: GitFlow guide.
+- GitFlow guide owns routes/bases/targets/cleanup: permanent `main`/`dev` never deleted; unified grammar, independent children merge first, sole completing central PR; normal `dev` closure never implies release.
 
 ## Technology Pre-Execution and TDD
 
@@ -144,14 +143,13 @@ Backlog -> Todo -> In Progress -> Review -> Done
 |---|---|---|
 | Conversation-only planning | Discuss and draft a non-durable plan; create no GitHub or Git route | none |
 | Start a task | Create worktrees, branches, and PRs | `In Progress` |
-| Close a task | Merge every PR, then delete merged branches and remove worktrees | `Done`, Issue closed as completed |
+| Close a task | Dependency-ordered merges · verified Issue close · terminal receipts · eligible worktrees then branches | `Done`, Issue closed as completed |
 | Close a task without admin merge permission | Stop at the denial, keep the routes, and report that an administrator must approve the merge | `Review` |
-| Cancel a task | Merge nothing; close every PR unmerged, then delete branches and remove worktrees | `Cancelled`, Issue closed as not planned |
+| Cancel a task | No merges · close PRs unmerged · terminal receipts · disposition worktrees then branches | `Cancelled`, Issue closed as not planned |
 
-- The human owns every `Status` transition unless the request names it. `Todo` is the human's own marker for work that may start.
-- A start request for an Issue still in `Backlog` proceeds to `In Progress`; missing `Todo` never blocks the start.
+- Human owns `Status` transitions; `Todo` marks permitted start. Explicit start from `Backlog` proceeds to `In Progress`; missing `Todo` never blocks kickoff.
 - No automatic state/date transition.
-- A blocker records owner, impact, and resume condition in an unchecked Issue task; `Status` stays at the current lifecycle stage.
+- Blocker: unchecked Issue task with owner, impact, resume condition; retain `Status`.
 - Open Issues use non-terminal statuses; closed Issues use `Done` or `Cancelled`.
 - Reopen requires explicit human approval, returns to `Backlog`, and reassesses the complete plan.
 
@@ -188,10 +186,10 @@ Backlog -> Todo -> In Progress -> Review -> Done
 ### Code
 1. fan-in, tests/checks, PR identity, current head, and dependencies are assessed;
 2. human requests completed-code closure;
-3. authorized agent readies legacy drafts and attempts admin merges in dependency order, central final last;
+3. ready legacy drafts; attempt admin merges dependency-first, central last; verify final merge and explicitly close completed if still open (`dev` does not autoclose);
 4. update the task checkboxes and add the single `Resolution` comment after the final merge/closure result is known;
 5. reconcile Issue closed-completed and Project `Done`;
-6. only after terminal receipts, disposition eligible isolated workspaces and delete eligible merged temporary branches remotely and locally under the GitFlow cleanup contract.
+6. after accepted terminal receipts, owning repos non-force remove eligible worktrees then delete eligible merged branches; preserve dirty/unaccounted artifacts under GitFlow cleanup.
 
 - Attempt `gh pr merge --admin --match-head-commit` across every provider-bypassable review/check rule; conflict, stale/wrong SHA/route, or provider denial blocks.
 - Never fabricate or self-submit a human review.

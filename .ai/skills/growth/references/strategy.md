@@ -105,7 +105,7 @@ The table and Issue-based lifecycle/envelope references below apply to tracked w
 |---|---|
 | Routine plan | Central kickoff route plus Objective/Tasks and, when needed, one attachment; no manual comments before closure |
 | Durable beyond the Issue | One versioned Markdown or CSV file in an approved project repository |
-| Durable artifact changing a child repository | Paired `arz-org` branch `{scope-code}/{central-issue-number}-{shortname}` (for `org`, `arz`, or `stg`, based on and targeting `main`) plus that child repository's applicable documented GitFlow branch for the same central Issue |
+| Durable artifact changing a child repository | Central and independent child routes for the same Issue under unified `.ai/skills/technology/references/gitflow-guide.md`; repository-owned worktrees, no bundle/gitlinks |
 | Central-only versioned work | The `arz-org` branch alone |
 
 - One calendar contains all post rows; its field contract is owned by `.ai/skills/content-planning/references/planning.md` → *Editorial Calendar*.
@@ -120,20 +120,8 @@ The table and Issue-based lifecycle/envelope references below apply to tracked w
 - Launch every independent, path-disjoint ready node concurrently; serialize nodes that share writable files, external state, approval decisions, or frozen assumptions.
 - The CEO remains the single Growth fan-in owner and delegates only complete work-package envelopes to `org-worker`; never use "same as above" shorthand for an envelope field.
 
-Envelope fields, emitted as the 10-row table required by `.ai/skills/core/references/writing-style.md`:
-
-| # | Field |
-|---|---|
-| 1 | Repository and exact working directory |
-| 2 | Task IDs, bounded objective, and source central Issue/spec |
-| 3 | Exhaustive allowed writes |
-| 4 | Forbidden writes, including unrelated changes, credentials, generated/release artifacts, `.git`, GitHub state, and submodule pointers |
-| 5 | Dependencies and predecessor completion evidence, or `none` |
-| 6 | Frozen contracts, terminology, assumptions, and decisions the worker cannot change |
-| 7 | Observable acceptance criteria |
-| 8 | Validation level and required checks |
-| 9 | Expected evidence: exact paths/artifacts, source register, command/check results, skipped checks with reasons, approval state, and blockers |
-| 10 | Exact external-mutation boundary; `none` when planning/drafting only |
+Complete 10-row envelope: `.ai/skills/core/references/delegation-contract.md` → *Complete Envelope*; format `.ai/skills/core/references/writing-style.md`. Registry/preflight: `project-context`; expected remote/Git identity before repository reads/mutations, active user's permissions, no blanket external access. Project knowledge/specs/skills in `.ai/projects/{project}/`, scopes follow governed content (ORG internal/corporate, ARZ public/external development).
+- Growth evidence additionally includes source register, skipped-check reasons and approval state; planning/drafting external mutation boundary `none`.
 
 - Do not delegate an incomplete or overlapping envelope.
 - The worker cannot delegate; exact human approval may authorize execution through field 10 without moving fan-in ownership.

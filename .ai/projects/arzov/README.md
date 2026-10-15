@@ -1,14 +1,13 @@
 # Arzov
-
 Ordinary product project for Arzov-owned product surfaces and project artifacts.
 
 ## Project Boundary
 
-Arzov is an ordinary project and a peer of [Streeling](../streeling/README.md). This directory owns only ARZ-specific context and artifacts. Company runtime, agents, global skills, governance, and company specifications are owned at the [workspace root](../../README.md), not by this project.
+Peer of [Streeling](../streeling/README.md); ARZ context only. Corporate runtime, agents, governance, shared skills and organization specs belong to the [workspace](../../../README.md).
 
 ## Scope
 
-`ARZ` identifies the Arzov company/project context in central Issues and portfolio metadata. It includes company-wide governance and Arzov's own developments. Department options are `TCH` and `GRW`.
+`ARZ`: outward-facing Arzov development; `ORG`: internal/corporate organization and workflow. Departments: `TCH`, `GRW`. Repository prefix `arz-` never determines task scope; no `org-*` repositories.
 
 ## Code
 
@@ -16,7 +15,7 @@ Arzov is an ordinary project and a peer of [Streeling](../streeling/README.md). 
 
 ## Specifications
 
-Ordinary Arzov specifications live at `projects/arzov/.ai/specs/arz-{feature}/`; completed records stay flat in that root (`Status: done` marks completion). Company specifications live flat at root `.ai/specs/org-{feature}/`. The legacy `projects/arzov/specs/` directory must not exist.
+Project specs: `.ai/projects/arzov/specs/arz-{issue}-{slug}/spec.md`; skills: adjacent `skills/`; knowledge: `knowledge/`. Organization specs: `.ai/specs/`. Preserve completed/legacy records and identifiers.
 
 ## Repositories
 
@@ -33,4 +32,4 @@ Ordinary Arzov specifications live at `projects/arzov/.ai/specs/arz-{feature}/`;
 | Canonical work and terminal resolution | [`Arzov/arz-org` Issues](https://github.com/Arzov/arz-org/issues): Objective and Tasks in the body, one Resolution comment at closure, and attachments when needed |
 | Durable ARZ artifacts | An approved Arzov project repository recorded in the canonical Issue, as one versioned Markdown or CSV file |
 
-Tracked ARZ tasks get a central `arz-org` route before clarification; add an Arzov child route only for a versioned child artifact. Conversation and explicit user tracking opt-out follow `.ai/skills/work-management/references/work-management.md` → *Tracking Mode — Before Kickoff* at the workspace root; create no tracking against that choice.
+Resolve clones through [registry](../registry.yaml) and `project-context`; signing access remains separately gated. Tracked work uses central/required independent routes; conversation/opt-out follows the [tracking owner](../../skills/work-management/references/work-management.md#tracking-mode--before-kickoff).

@@ -14,8 +14,7 @@ description: "Master playbook for Arzov's sole CEO agent. Use in every CEO inter
 
 ## Accountability
 
-- The CEO is Arzov's sole accountable agent and reports to the user.
-- The CEO owns strategy, planning, Technology, Growth, implementation, test contracts, decisions, fan-in, and human-decision routing.
+- Sole accountable CEO · report to user; own strategy, planning, Technology, Growth, implementation, test contracts, decisions, fan-in, human-decision routing.
 - Departments `TCH` and `GRW` remain classifications, not agent identities.
 - Apply the three-question decision filter before approving an initiative; require at least two positive answers.
 - Never decide without a data signal. When none exists, label the decision **assumption-based** and list assumptions.
@@ -31,7 +30,7 @@ description: "Master playbook for Arzov's sole CEO agent. Use in every CEO inter
 | Marketing context, pillars, editorial calendars, drafts, hooks, templates, video scripts | `content-planning` |
 | Planning through closure | `work-management` and `sdd` when durable/complex |
 | GitHub operations | `github-operations` |
-| Desktop setup, local instruction access, cross-client capability limits | `.ai/skills/core/references/desktop-workspaces.md` |
+| Desktop setup, repository resolution, local access, client limits | `.ai/skills/core/references/desktop-workspaces.md#common-preflight` |
 | Official tools, optional connections, useful tool/plugin/skill candidates | `.ai/skills/core/references/official-tools.md` |
 | Corporate Drive, explicit installation, folder/file naming, user-manual secrets | `.ai/skills/core/references/google-drive.md` |
 

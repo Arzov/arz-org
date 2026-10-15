@@ -1,6 +1,6 @@
 # Arzov Workspace
 
-Arzov's local-workspace framework coordinates strategy, Technology, and Growth through OpenCode, compatible Codex/Claude desktop modes, and Specification-Driven Delivery (SDD). Canonical governance lives in `.ai/**`; `opencode.json`, `.opencode/**`, `CLAUDE.md`, `.claude/**`, `.agents/**`, `.github/**`, and root operator documents expose it to clients. Project directories own ordinary project context.
+Strategy, Technology and Growth through OpenCode, Codex/Claude desktop and SDD. Canonical governance: `.ai/**`; adapters: `opencode.json`, `.opencode/**`, `CLAUDE.md`, `.claude/**`, `.agents/**`, `.github/**` and root operator documents. Project context: `.ai/projects/`; code: independent sibling clones.
 
 ## Desktop Setup — No MCP
 
@@ -31,18 +31,15 @@ Arzov's local-workspace framework coordinates strategy, Technology, and Growth t
 
 ## Runtime
 
-Root [`opencode.json`](opencode.json) is the reproducible runtime entrypoint. It selects `org-ceo`, permits one non-nesting worker level, disables session sharing, and protects credentials, signing material, release artifacts, `.git`, and the credentials repository. No ordinary project or project-skill path is privileged by company identity. The published schema requires an OpenCode release that supports `subagent_depth`; use OpenCode 1.18.3 or newer.
+Root [`opencode.json`](opencode.json): reproducible entrypoint, `org-ceo`, one non-nesting worker level, no session sharing; credential/signing/release/`.git` and credentials-repository protections. Project paths confer no privilege. OpenCode ≥1.18.3 supports required `subagent_depth`.
 
 After runtime, agent, or skill changes, restart/reload affected clients and verify loading; see [desktop verification](.ai/skills/core/references/desktop-workspaces.md#verification-and-troubleshooting). OpenCode configuration loads at startup: quit and restart it.
 
 ### Operator Dependencies
 
-- OpenCode 1.18.3 or newer.
 - GitHub CLI (`gh`) 2.x for authorized repository, central-Issue, and Project operations. Any agent may operate inside its approved envelope; GitHub is the permission authority. Never request or print a token.
 
-GitHub mutations are not implied by installation or authentication. The CEO or a bounded worker may execute exact operations authorized by the approved plan/envelope, following `github-operations`; the CEO owns fan-in and receipts.
-
-For GitHub, `gh` authenticates as the current user and GitHub enforces actual permissions. Clear bounded operations covered by an approved decision proceed without per-command confirmation and receive read-only receipts. Irreversible, credential-exposing, ambiguous, or wide-blast actions require warning and exact confirmation. See [`github-operations`](.ai/skills/github-operations/SKILL.md).
+GitHub: active user's `gh` authentication/provider permissions; installation/authentication grants no mutation authority. Approved bounded CEO/worker operations proceed without repeated confirmation, with read-back receipts; CEO owns fan-in. Irreversible, credential-exposing, ambiguous or wide-blast actions require warning/exact confirmation: [`github-operations`](.ai/skills/github-operations/SKILL.md).
 
 ### Runtime Git/GitHub boundary
 
@@ -65,22 +62,25 @@ Resolve [tracking mode](.ai/skills/work-management/references/work-management.md
 - The Project has one optional DATE `Target Date`. For `type:campaign`, it is the human-approved proposed publication date; otherwise it is the intended acceptance verification/Issue closure date. It never authorizes publication or changes state automatically.
 - Done/cancelled, closure, cancellation, and reopen remain exact human gates. Tracked tasks have a central route; durable tracked Growth artifacts add an approved child-repository route. Neither route authorizes publication, spend, outreach, or scaling.
 - Every task follows Kickoff → Planning → Implementation. Tracked work uses its Issue as minimum SDD and a numbered `spec.md` when complex/durable; untracked work preserves intent, plan and evidence in conversation or an authorized deliverable. Legacy `plan.md`/`tasks.md` remain historical.
-- A project skill may live at `projects/{project}/.opencode/skills/{scope-code}-{capability}/` only for genuine project context — this path intentionally keeps the `.opencode/` name even though project `specs/`/`knowledge/` moved to `.ai/`, because OpenCode discovers literal runtime skill directories. Each approved stable skill folder is registered explicitly; canonical project content may live under that project's `.ai/skills/` root and runtime stubs point to it. Nothing is auto-generated or auto-promoted.
+- Genuine approved project skills: `.ai/projects/{project}/skills/{scope}-{capability}/SKILL.md`; matching root runtime stubs, explicit stable discovery. No auto-generation/promotion, empty skill scaffolding or recursive spec discovery.
 
 ## Company and Project Boundary
 
-- `ORG`/`org` identifies the Arzov organization: governance, agents, skills, and workspace-level work.
-- `ARZ`/`arz` identifies the Arzov project context under `projects/arzov`.
-- `STG`/`stg` identifies the ordinary [Streeling project](projects/streeling/README.md).
-- `TCH` and `GRW` are the department codes.
-- `projects/arzov` and `projects/streeling` are peer ordinary projects. Neither owns root company governance.
-- `Arzov/arz-org` is the central company/project workspace; its `arz-` prefix is consistent with `Scope=ARZ`. The local folder is `arz-org`.
-
-- Canonical Issues, skills, approved specs/ADRs, code, and tests remain authoritative by concern.
+| Concern | Contract |
+|---|---|
+| Scope | ORG internal/corporate organization work; ARZ public/external Arzov development; STG [Streeling](.ai/projects/streeling/README.md); skills follow governed content |
+| Departments | `TCH`, `GRW`; neither an agent identity |
+| Repository naming | `Arzov/arz-org`, local `arz-org`; prefix `arz` independent of work scope, never renamed `org` |
+| Registry | `.ai/projects/registry.yaml`, `schema_version: 1`; portable repository directory/name/GitHub identifiers; relative `workspace.clone_root` default `..` from primary `arz-org` |
+| Discovery | CEO resolves registry; expected remote/Git identity verified before reads/mutations; missing clone: exact registered GitHub repository at verified unused target using active user's permissions |
+| Safety | Preserve unrelated/dirty work; no wrong-directory overwrite, eager recursive clone, submodules/gitlinks or `arzov.code-workspace`; credentials repository separately gated, no secret processing; no blanket external permissions |
+| Project context | Peer `.ai/projects/{project}/README.md`, `knowledge/`, `skills/`, `specs/{scope}-{issue}-{slug}/spec.md`; no project owns company governance |
+| Organization context | `.ai/skills/`, `.ai/specs/`; Issues, skills, approved specs/ADRs, code and tests authoritative by concern |
+| Workspaces | Each repository's ignored `.ai/.worktrees/{SCOPE}-{issue}-{slug}/`; no central bundle; human closure cleanup per repository, permanent `main`/`dev` and Match signing branches excluded |
 
 ## Canonical Terminology
 
-- Permanent product branches: `main`, `dev`.
+- Unified permanent branches: `main`, `dev`, including `arz-org`; normal task prefixes below. ORG-261's existing legacy branch/PR to `main` is the sole bootstrap exception.
 - Arzov organization `default_repository_branch`: `main` for future repositories; every created repository still verifies its own `defaultBranchRef`.
 - Temporary prefixes: `feat`, `fix`, `chore`, `rel`, `hfx`, `backport`.
 - Environments: exactly LOC, DEV, and PRD. LOC is exclusively local execution and is never provisioned, deployed, or managed by CI/infrastructure. CI/infrastructure manages only DEV and PRD: development prereleases → DEV; release candidates and final releases → PRD.
@@ -98,4 +98,3 @@ Resolve [tracking mode](.ai/skills/work-management/references/work-management.md
 - [Central work tracking](.ai/skills/core/references/work-tracking.md) — flat Issue taxonomy, ownership, dependencies, and PR linkage.
 - [GitFlow control plane](.ai/skills/technology/references/gitflow-guide.md) — canonical branch/operator runbook and policy.
 - [Hexagonal architecture](.ai/skills/technology/references/hexagon-architecture.md) — Technology code structure.
-- [GitHub operations](.ai/skills/github-operations/SKILL.md) — rulesets, required protection, and the `Arzov Work` Project.

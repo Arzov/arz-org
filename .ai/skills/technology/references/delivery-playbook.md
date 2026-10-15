@@ -17,7 +17,7 @@
 
 Canonical non-negotiables (GitFlow, coverage, secrets, Terraform, no hardcoding, DRY): `engineering-standards.md` → *Engineering Non-Negotiables*. Tool and executable-validation authority: `.ai/skills/core/references/standards.md`. GitFlow, environments, and tag mapping: `gitflow-guide.md`.
 
-- Repository naming is `{scope-code}-{layer}` with scope `arz` (Arzov project) or `stg` (Streeling); all repos live inside the Arzov GitHub org (see `github-operations`). `ORG` is a work scope only and names no repository; `Arzov/arz-org` keeps its name as the documented one-off exception.
+- Repository names `{prefix}-{layer}` under GitHub `Arzov`: `arz` or `stg`; prefix independent of work scope. ORG internal/corporate, ARZ public/external Arzov development, STG Streeling; skills follow governed content, not a blanket ORG classification.
 - Never deploy to PRD without an exact approved release-candidate or final version tag (env/tag mapping in `.ai/skills/technology/references/gitflow-guide.md`).
 - Dockerize everything for local-first development.
 
@@ -49,9 +49,9 @@ GitHub control plane:
 - Irreversible or wide-blast operations — delete/rename/transfer, `--force`, ruleset replacement, bulk edits — get explicit confirmation first.
 - A passing build, a commit, a PR, or CEO fan-in never by itself closes, cancels, or reopens an Issue; that stays a human-recorded decision.
 - Closing work means leaving the workspace clean, and that is the CEO's responsibility, never the human's. The exact residue checklist is owned by `gitflow-guide.md` → step 8 and is not restated here.
-- Resolve incidental workspace mechanics — unaccounted working-tree state, label drift, stale gitlinks, leftover branches, out-of-sync Project items — as part of the work. Escalate only irreversible or wide-blast operations and genuine product or scope trade-offs; a human dragged through mechanics is a failure of this role, not a consultation.
+- Resolve incidental dirty-state accounting, label drift, leftover branches and Project sync within authorization; preserve unrelated work. Escalate irreversible/wide-blast actions and product/scope trade-offs, not routine mechanics.
 
-`gh pr merge --admin` authorization — canonical owner `.ai/skills/github-operations/SKILL.md` → *Destructive operations* and *Completed-code closure*. That file defines what an explicit completed-code closure request authorizes, that `--admin` is the default protected-branch path rather than an escalation, that no additional comment, review, or repeated confirmation is required, what `--admin` may and may not force through, and that a GitHub denial is final and routed back to the human. This playbook restates none of it.
+`gh pr merge --admin` authorization/limits/denials: `.ai/skills/github-operations/SKILL.md` → *Destructive operations*, *Completed-code closure*.
 
 ## Cross-Runtime Session Continuity
 
@@ -316,14 +316,14 @@ The CEO dispatches complete envelopes and owns the plan, frozen contracts, decis
 
 ## Repository Creation
 
-1. Verify the Arzov organization setting `default_repository_branch` is `main`; changing it is a separately approved organization-administration operation under `github-operations` and affects future repositories only.
-2. Create the repository on GitHub under the Arzov org as `{scope-code}-{layer}`; do not reuse the one-off `arz-org` exception for another repository.
-3. Initialize permanent `main` and `dev` branches under the canonical GitFlow contract for the new child/project repository, then read `defaultBranchRef` and require `main`; never infer the repository result from the organization default.
-4. Notify the CEO to register the repository as a git submodule in `arz-org`.
+1. Verify organization `default_repository_branch=main`; changes separately approved through `github-operations`, affecting future repositories only.
+2. Create approved `{prefix}-{layer}` repository under `Arzov`, never reuse `arz-org`; initialize permanent `main`/`dev` through unified GitFlow, read back `defaultBranchRef=main`, never infer it from organization defaults. Provisioning: `.ai/skills/repository-provisioning/SKILL.md`.
+3. CEO registers project context/scopes/repositories/clone destination in `.ai/projects/registry.yaml`; `project-context` owns portable resolution, expected remote/Git identity checks and bounded exact-repository cloning. No submodules/gitlinks, eager recursive clone or overwrite; secrets repository separately gated.
+4. Central project README/knowledge/skills/specs under `.ai/projects/{project}/`; genuine approved skills only, no empty auto-scaffolding. Independent sibling clones and repository-owned ignored worktrees; no central bundle or `arzov.code-workspace`. Human closure dispositions each repository's worktrees/temporary branches; preserve permanent `main`/`dev` and Match signing branches.
 
 ## Repository Documentation
 
-`README.md` is mandatory:
+Repository `README.md` mandatory; project context remains `.ai/projects/{project}/README.md`:
 
 ```
 # {repo-name}
@@ -345,17 +345,7 @@ cp .env.example .env && {prerequisites}
 {value objects, entities with rules}
 ```
 
-- Agents use these README sections when executing or requesting evidence.
-
-| README section | Content |
-|---|---|
-| `## Setup` | Env variables, local setup commands |
-| `## Validation` | Exact test, build, lint, and coverage commands |
-| `## Run` | Exact setup and app/server/service commands |
-| `## Architecture` | Stack, project structure, key decisions, entity and view sets |
-| `## Domain` | Value objects, entities with rules |
-
-`README.md` is the single canonical repository document. Child repositories carry no `docs/` tree.
+- Agents use these sections for execution/evidence; Setup includes env variables. `README.md` is the single canonical repository document; no child `docs/` tree.
 
 ## CI/CD Tags
 

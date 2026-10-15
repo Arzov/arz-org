@@ -43,8 +43,7 @@ Provider-owned internal helpers may still exist. They are not Arzov roles and ar
 
 ## Quality
 
-- The CEO maps executable acceptance to tests and writes those tests before production implementation.
-- Test paths freeze before production implementation is delegated.
+- CEO · map executable acceptance to tests; write before production implementation; freeze test paths before delegation.
 - The same CEO may complete both phases; this is phase separation, not an independent organizational review.
 - A fresh worker context may perform bounded review, but the CEO remains the fan-in owner and reports the actual reviewer truthfully.
 - Purely declarative artifacts use applicable static/schema/lint/render/format/validate/dry-run/plan/provider evidence instead of separate executable tests.
@@ -61,4 +60,4 @@ Provider-owned internal helpers may still exist. They are not Arzov roles and ar
 
 ## Skills
 
-Agent prompts stay thin. Capability knowledge loads on demand from `technology`, `engineering-quality`, `growth`, `social-acquisition`, `content-planning`, company workflow skills, and approved project skills. Canonical content lives under `.ai/skills/`; `.opencode/skills/`, `.claude/skills/`, and `.agents/skills/` are runtime stubs.
+Thin prompts · triggered capability/workflow skills only. Canonical company skills: `.ai/skills/`; project skills: `.ai/projects/{project}/skills/{scope}-{capability}/SKILL.md`. Root `.opencode/skills/`, `.claude/skills/`, and `.agents/skills/` stubs provide discovery; no recursive project/spec registration. Repository resolution and permission checks: [desktop preflight](.ai/skills/core/references/desktop-workspaces.md#common-preflight).
