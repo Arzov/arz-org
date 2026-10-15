@@ -3,7 +3,6 @@
 Local `arz-org` · canonical CEO guidance · approved skills · no MCP dependency. Application/account setup remains user-only; read-only bootstrap and explicit framework install are separate intents. Neither authorizes local application installation, account connection, global changes, or arbitrary workspace writes.
 
 ## Owners
-
 | Concern | Authority |
 |---|---|
 | Roles and configured workers | [AGENTS.md](../../../../AGENTS.md) |
@@ -16,7 +15,6 @@ Local `arz-org` · canonical CEO guidance · approved skills · no MCP dependenc
 | Corporate Drive installation and secret-storage guidance | [Google Drive](google-drive.md) |
 
 ## Client Capability Contract
-
 | Client / mode | Instruction loading | Skill access | Boundary |
 |---|---|---|---|
 | Codex · local repository | Automatic `AGENTS.md` discovery; effective chain may include overrides | Repository `.agents/skills/*/SKILL.md` stubs → canonical sources | Verify actual root and loaded guidance; no universal `org-worker` configuration |
@@ -30,39 +28,40 @@ Local `arz-org` · canonical CEO guidance · approved skills · no MCP dependenc
 ## Manual Setup by Client
 
 ### Common Preflight
-
-1. Choose the exact existing local `arz-org` checkout or assigned task worktree; record absolute path, branch, HEAD revision, and dirty state. Do not create a second route merely to open a client.
-2. Confirm root `CLAUDE.md`, `AGENTS.md`, `SKILLS.md`, and canonical `.ai/skills/` are accessible. If selecting a task worktree, select that root, not its parent or a child project.
+1. Select the assigned `arz-org` checkout/worktree; record path, branch, HEAD, dirty state. No duplicate route for client setup.
+2. Verify root `CLAUDE.md`, `AGENTS.md`, `SKILLS.md`, `.ai/skills/`, and required `.ai/projects/` context. Select the route root, not its parent or a sibling clone.
 3. Record client version, OS, mode, and visible permission controls; check current official availability before relying on screenshots or old menu names.
 4. Complete the client-specific steps; run the read-only bootstrap before any task. Missing access or conflicting instructions → report the gap, not guessed context. To install the framework, use the separate [INSTALL procedure](#explicit-framework-install).
 
-### Codex · Local
+| Repository resolution | CEO action |
+|---|---|
+| Project context | Read `.ai/projects/registry.yaml` and `.ai/projects/{project}/README.md`; skills under `skills/`, specs under `specs/`, knowledge under `knowledge/` |
+| Local code | Default independent clones: siblings of primary `arz-org`; verify repository root, remote, branch, HEAD and dirty state before use; clone on demand only within task authorization |
+| Task routes | Each repository owns `.ai/.worktrees/{SCOPE}-{issue}-{slug}/`; central knowledge stays in `arz-org`, not clones |
+| External access | Native client/OS permissions authoritative; no blanket external grants or automatic additional-directory registration; unavailable access → report boundary |
+| Skill discovery | Root stubs → canonical `.ai/skills/` or `.ai/projects/{project}/skills/`; never recursively register project/spec roots |
 
-1. User-only application setup: follow the current official [Codex app guide](https://developers.openai.com/codex/app/) for the supported OS; if unavailable, stop this desktop route rather than install a workaround.
-2. Open the existing local `arz-org` root as the project; select the intended local checkout/worktree, not a remote/cloud copy.
-3. Confirm automatic root `AGENTS.md` loading and repository `.agents/skills` visibility using the client's available skills UI; do not run a skill installer or create global instructions.
-4. Send the bootstrap below; verify the reported absolute root, revision, instruction chain, and permissions before starting work.
+### Codex · Local
+1. User-only setup · current official [Codex app guide](https://developers.openai.com/codex/app/), supported OS; unavailable → stop, no workaround. Open intended existing local `arz-org` checkout/worktree root, not remote/cloud copy.
+2. Verify automatic root `AGENTS.md` loading and repository `.agents/skills` in native skills UI; no skill installer or global instructions.
+3. Send bootstrap; verify absolute root, revision, instruction chain, permissions before work.
 
 ### Claude Desktop · Code · Local
-
-1. User-only application setup: use the download/update route in the official [Desktop documentation](https://code.claude.com/docs/en/desktop); check OS and account eligibility there.
-2. Open **Code**; choose **Local**; select the existing `arz-org` root or assigned task worktree. Do not choose Cloud or SSH for this local setup.
-3. Inspect the session's permission mode without changing global settings; confirm project `CLAUDE.md` and `.claude/skills` discovery. Use the available skills menu or `/` selector to inspect expected names.
-4. Send the bootstrap below; verify configured `org-worker` availability separately from skill discovery. No task mutations during setup.
+1. User-only download/update · official [Desktop documentation](https://code.claude.com/docs/en/desktop); verify OS/account eligibility. Open **Code** → **Local** → existing `arz-org` root/assigned worktree; no Cloud/SSH.
+2. Inspect session permission mode, no global changes; verify project `CLAUDE.md` and expected `.claude/skills` names via skills menu or `/` selector.
+3. Send bootstrap; separately verify configured `org-worker`, not just skills. No task mutations during setup.
 
 ### Claude Desktop · Cowork · Folder
 
-1. User-only application setup: follow [Get started with Cowork](https://support.claude.com/en/articles/13345190-get-started-with-cowork); confirm the current desktop local-file capability and plan/OS eligibility.
-2. Select only the intended existing `arz-org` folder with the client's folder-access control; do not grant broad home-folder access or add service connections.
-3. User-only folder instruction setup: paste the bootstrap below into that folder's instructions; also send it as the initial session prompt. Do not assume `CLAUDE.md` autoload or `.claude/skills` registration.
-4. Confirm the accessible folder mapping and original local root. If Git metadata or linked skill targets are inaccessible, record revision/access as unverified and stop local mutation work until verified in a capable client.
+1. User-only setup · [Get started with Cowork](https://support.claude.com/en/articles/13345190-get-started-with-cowork); verify current local-file capability, plan/OS eligibility. Select only intended existing `arz-org` via folder-access control; no broad home access or service connections.
+2. User-only folder instructions · paste bootstrap there and send as initial prompt; no assumed `CLAUDE.md` autoload or `.claude/skills` registration.
+3. Verify accessible folder mapping/original local root; inaccessible Git metadata/skill targets → revision/access unverified; stop local mutation until verified in a capable client.
 
 ### Claude Desktop · Chat · Uploaded Context
 
-1. User-only application setup: follow the official [Claude download](https://claude.com/download) and [Projects guide](https://support.claude.com/en/articles/9517075-what-are-projects).
-2. User-only context preparation: attach approved root instructions, the CEO playbook, standards, writing style, and only task-relevant skill/reference files; preserve source paths. Do not upload credentials or unrelated private data.
-3. Include a manifest: repository, source branch, source HEAD, export date, included paths, and known dirty changes. Place the bootstrap in project instructions or the first message; state explicitly that context is uploaded, not a live checkout.
-4. Use for conversation, planning, or review against the supplied snapshot. Local execution/mutation claims require a verified local-capable session; uploaded context does not prove current root, permissions, or revision.
+1. User-only setup · official [Claude download](https://claude.com/download), [Projects guide](https://support.claude.com/en/articles/9517075-what-are-projects). User-only attachments · approved root instructions, CEO playbook, standards, writing style, task-relevant skills/references only; preserve paths; no credentials/unrelated private data.
+2. Manifest · repository, source branch/HEAD, export date, included paths, known dirty changes. Bootstrap in project instructions/first message; explicitly uploaded, not live checkout.
+3. Snapshot conversation/planning/review only; local execution/mutation claims require verified local-capable session. Uploads prove no current root, permissions, or revision.
 
 ## Copyable Folder Bootstrap
 

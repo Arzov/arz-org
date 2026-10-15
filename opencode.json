@@ -9,12 +9,6 @@
     "AGENTS.md",
     ".ai/skills/core/references/standards.md"
   ],
-  "skills": {
-    "paths": [
-      "projects/streeling/.opencode/skills/stg-mongo-data-modeling",
-      "projects/streeling/.opencode/skills/stg-deployment"
-    ]
-  },
   "agent": {
     "build": {
       "disable": false
@@ -52,8 +46,8 @@
   "permission": {
     "read": {
       "*": "allow",
-      ".git/**": "ask",
-      "projects/arzov/arz-credentials/**": "ask",
+      "**/.git/**": "ask",
+      "**/arz-credentials/**": "ask",
       "**/.env": "ask",
       "**/.env.*": "ask",
       "**/*credential*/**": "ask",
@@ -82,8 +76,8 @@
     },
     "edit": {
       "*": "allow",
-      ".git/**": "ask",
-      "projects/arzov/arz-credentials/**": "ask",
+      "**/.git/**": "ask",
+      "**/arz-credentials/**": "ask",
       "**/.env": "ask",
       "**/.env.*": "ask",
       "**/*credential*/**": "ask",
@@ -137,7 +131,7 @@
       "org-worker": "allow"
     },
     "external_directory": {
-      "*": "allow",
+      "*": "ask",
       "~/.ssh/**": "ask",
       "~/.gnupg/**": "ask",
       "~/.aws/**": "ask",

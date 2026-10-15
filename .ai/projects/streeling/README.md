@@ -1,5 +1,4 @@
 # Streeling
-
 Football social network for organizing matches, managing teams, and connecting players in their local community.
 
 ## How Streeling Works
@@ -33,11 +32,11 @@ The key pattern across **Teams** and **Matches** is the same: you always land in
 
 ## Project Boundary
 
-Streeling is an ordinary project and a peer of [Arzov](../arzov/README.md). This directory owns only STG-specific context and artifacts. Company runtime, agents, global skills, governance, and company specifications are owned at the [workspace root](../../README.md), not by this project.
+Peer of [Arzov](../arzov/README.md); STG context only. Corporate runtime, agents, governance, shared skills and organization specs belong to the [workspace](../../../README.md).
 
 ## Scope
 
-`STG` identifies this ordinary project in central Issues and portfolio metadata. Arzov company/project work uses scope `ARZ`. Department options are `TCH` and `GRW`.
+`STG`: Streeling; `ARZ`: outward-facing Arzov development; `ORG`: internal/corporate organization. Departments: `TCH`, `GRW`; repository prefixes never determine task scope.
 
 ## Code
 
@@ -51,7 +50,7 @@ Streeling is an ordinary project and a peer of [Arzov](../arzov/README.md). This
 
 ## Specifications
 
-Ordinary Streeling specifications live at `projects/streeling/.ai/specs/stg-{feature}/`; completed records stay flat in that root (`Status: done` marks completion). Company specifications live flat at root `.ai/specs/org-{feature}/`. Legacy `projects/streeling/specs/` is not a specification root.
+Project specs: `.ai/projects/streeling/specs/stg-{issue}-{slug}/spec.md`; skills: adjacent `skills/`; knowledge: `knowledge/`. Organization specs: `.ai/specs/`. Preserve completed/legacy records and identifiers.
 
 ## Repositories
 
@@ -59,7 +58,7 @@ Ordinary Streeling specifications live at `projects/streeling/.ai/specs/stg-{fea
 |---|---|---|
 | [stg-api](https://github.com/Arzov/stg-api) | Backend API | Ktor REST API — auth, users, teams, matches |
 | [stg-app](https://github.com/Arzov/stg-app) | Mobile app | Kotlin Multiplatform app (Android + iOS) |
-| stg-infra | Infrastructure | Terraform infrastructure scaffold for DEV and PRD; excludes local-only LOC |
+| [stg-infra](https://github.com/Arzov/stg-infra) | Infrastructure | Terraform for DEV/PRD; excludes local-only LOC |
 
 ## GitHub Artifacts
 
@@ -69,4 +68,4 @@ Ordinary Streeling specifications live at `projects/streeling/.ai/specs/stg-{fea
 | Product code, configuration, and versioned documentation | The relevant approved Streeling project repository listed above |
 | Durable STG artifacts | An approved Streeling project repository recorded in the canonical Issue, as one versioned Markdown or CSV file |
 
-Tracked STG tasks get a central `arz-org` route before clarification; add Streeling child routes for known versioned artifacts. Conversation and explicit user tracking opt-out follow `.ai/skills/work-management/references/work-management.md` → *Tracking Mode — Before Kickoff* at the workspace root; create no tracking against that choice.
+Resolve independent clones through [registry](../registry.yaml) and `project-context`. Tracked work uses central/required independent routes; conversation/opt-out follows the [tracking owner](../../skills/work-management/references/work-management.md#tracking-mode--before-kickoff).

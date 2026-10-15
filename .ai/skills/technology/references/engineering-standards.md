@@ -1,9 +1,8 @@
 # Arzov Engineering Standards
-
 Technical standards enforced by the CEO; all engineering work must comply with these non-negotiable rules.
 
 ## Engineering Non-Negotiables
-- **Repository-role GitFlow only:** tracked work uses `Arzov/arz-org` permanent `main` and central `{scope-code}/{central-issue-number}-{shortname}` branches; child/project repositories retain permanent `main`/`dev` and `feat/`, `fix/`, `chore/`, `rel/`, `hfx/`, and generated `backport/` branches. Explicit user tracking opt-out uses `gitflow-guide.md` → *Untracked Local Work*, not an invented Issue or branch.
+- **Unified GitFlow:** `gitflow-guide.md` → *Unified Repository Routes* governs `arz-org` and independent code repositories; *Untracked Local Work* governs explicit tracking opt-out, never invented Issues/branches.
 - **Clean coverage:** require fresh agent-, human-, or CI-supplied evidence from a clean full relevant suite showing ≥95% for every repository-configured line, branch, and function metric with no regression before merge/deploy, unless closure explicitly waives named evidence and records residual risk.
 - **Secrets:** `.env` file (never committed) + `.env.example` committed with placeholders
 - **Infrastructure:** CI/infrastructure manages DEV and PRD only, using Terraform on GCP; manual cloud changes are forbidden. LOC is exclusively local execution and must never be provisioned, deployed, or managed by CI/infrastructure.

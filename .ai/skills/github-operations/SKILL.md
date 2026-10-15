@@ -55,8 +55,7 @@ description: "Conventions for GitHub CLI work on Arzov repositories, Issues, lab
 **Completed-code closure exception.**
 - The human's explicit completed-code closure request authorizes every corresponding `gh pr ready`, `gh pr merge --admin --match-head-commit`, verified repair-close, and merged-branch cleanup operation.
 - No second confirmation, PR/Issue comment, approving review, or accepted check is required before attempting a provider-bypassable rule.
-- The request does not replace fan-in or acceptance evidence.
-- The request never authorizes an agent to approve its own PR.
+- Fan-in/acceptance evidence remain required; never approve your own PR.
 - The request never authorizes publication, deployment, unrelated mutations, or an admin bypass for other work.
 - Other irreversible or wide-blast operations still require explicit intent under the rule above.
 
@@ -66,7 +65,7 @@ Branch grammar, bases/targets, work start, PR roles, reconciliation, merge order
 
 GitHub-specific additions:
 
-- Read each mutation back; never infer success from exit code.
+- Read mutations back, never trust exit code; human-authorized central `dev` closure: verify merge, explicitly close completed if open, verify Issue/Project state.
 - `gh pr merge --admin` is permitted only under the explicit completed-code closure decision; GitHub remains the permission authority.
 - Before merge, verify repository, head/base, current SHA, mergeability, checks, labels/body, dependencies, and closure; ready participating legacy drafts.
 - `--admin` attempts every GitHub-bypassable review/check rule; it never fixes conflict, stale/wrong SHA, wrong route, or network failure.
@@ -125,11 +124,11 @@ gh issue reopen '<n>' --repo Arzov/arz-org
 
 ## Repositories
 
-New repositories follow `Arzov/{scope-code}-{layer}` with scope code `arz` or `stg`; `org` is a work scope and names no repository. Secure defaults: private, Issues disabled (work is tracked centrally), wiki disabled.
+Repository naming uses `Arzov/{repository-prefix}-{layer}`, prefix `arz` or `stg`, independent of work Scope; never `org-`. Defaults: private, Issues disabled (central work), wiki disabled.
 
 ```sh
-gh repo create Arzov/<scope-code>-<layer> --private --disable-issues --disable-wiki --description <description>
-gh repo view Arzov/<scope-code>-<layer> --json nameWithOwner,url,visibility,isPrivate,hasIssuesEnabled,hasWikiEnabled,defaultBranchRef
+gh repo create Arzov/<repository-prefix>-<layer> --private --disable-issues --disable-wiki --description <description>
+gh repo view Arzov/<repository-prefix>-<layer> --json nameWithOwner,url,visibility,isPrivate,hasIssuesEnabled,hasWikiEnabled,defaultBranchRef
 ```
 
 ### Organization default branch
@@ -231,7 +230,7 @@ One private organization Project indexes central Issues and owns portfolio metad
 | `Target Date` | Date | For `type:campaign`, human-approved proposed publication date; otherwise intended acceptance/closure date — never a publication authorization, SLA, or trigger |
 
 - It has one table view, `Portfolio`, with columns `Title`, `Assignees`, `Status`, `Scope`, `Department`, `Priority`, `Target Date`.
-- `Scope=ORG` covers governance, agents, and skills; `Scope=ARZ` covers the Arzov project.
+- Scope domains: `.ai/skills/core/references/work-tracking.md#flat-issue-model-and-identity`.
 - Inspect and mutate with the standard `gh project` commands: `list`, `view`, `field-list`, `item-list`, `item-add`, `item-edit`, `field-create`, `edit --visibility PRIVATE`.
 - `gh project create` cannot set visibility, so make it private in a follow-up `gh project edit`.
 - Add every central operational Issue, and only Issues from `Arzov/arz-org`, after its Issue creation.

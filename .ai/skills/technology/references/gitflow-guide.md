@@ -8,10 +8,10 @@ Canonical branch grammar and operator procedure. Roles own route correctness and
 - Bounded untracked repository edits: isolated detached-HEAD worktree from a verified source revision; primary checkout remains unchanged. Do not create an Issue, numbered spec, temporary branch, kickoff commit, push, or PR automatically.
 
 ```text
-.ai/.worktrees/ad-hoc-{yyyy-mm-dd}-{slug}/arz-org/
+.ai/.worktrees/ad-hoc-{yyyy-mm-dd}-{slug}/
 ```
 
-- Allocate only a verified unused path; collision → stop, never overwrite. Child worktrees, if required, are isolated siblings with separately frozen repository/source/path; do not initialize submodules inside the central worktree.
+- Allocate a verified unused path in each owning repository; collision → stop, never overwrite. Freeze each participating repository/source/path separately; no central bundle or submodule initialization.
 - Detached lease: repository identity + absolute path + assigned session; freeze source SHA, expected HEAD, allowed writes, external-state keys and handoff. Branch/remote-head/PR/Issue fields are `not applicable`, never invented. Single writer, inventory, safety and serialized fan-in remain mandatory.
 - Acceptance records evidence without a GitHub lifecycle mutation. Retain the workspace and disclose uncommitted changes until the human explicitly disposes them; no automatic destructive cleanup. Later commit/branch/PR/merge requests require a separate compatible route plan; never bypass Issue-required checks or create an Issue against the opt-out.
 
@@ -44,19 +44,9 @@ The remaining numbered-route, kickoff, closure, and cancellation rules apply to 
 
 Visible ID = `{SCOPE_CODE}-{issue}`; `{scope-code}` = lowercase Project `Scope`; missing/mismatch blocks.
 
-## Central Repository — `Arzov/arz-org`
+## Unified Repository Routes
 
-| Kind | Branch | Base | PR target |
-|---|---|---|---|
-| Permanent | `main` | — | — |
-| Temporary | `{scope-code}/{issue}-{shortname}` | `main` | `main` |
-
-- Every task uses this central route with its scope code, even when only the zero-diff kickoff changes.
-- `dev`, `feat/*`, `fix/*`, `chore/*`, `rel/*`, `hfx/*`, and `backport/*` are invalid here.
-- A tracked project gitlink, project specification, or other versioned `arz-org` artifact belongs only on this central route. It starts from `main`, uses the project's scope code, targets `main`, and has an immediate open PR. Never stage, commit, or leave it on local `main`.
-- The central PR is always the sole completing PR for project work; child/project PRs reference the same Issue but are intermediate and non-closing.
-
-## Child/Project Repositories
+`Arzov/arz-org` and independent project repositories share this grammar; repository prefixes never determine work scope.
 
 | Kind | Branch | Base | PR target |
 |---|---|---|---|
@@ -70,7 +60,9 @@ Visible ID = `{SCOPE_CODE}-{issue}`; `{scope-code}` = lowercase Project `Scope`;
 | Reconciliation | `backport/{scope-code}-{issue}-{version}-{shortname}-{sha7}` | merged `main` SHA | `dev` |
 
 - Reject uppercase tokens, underscores, aliases, unknown prefixes, malformed versions, local IDs, and wrong base/target pairs.
-- A submodule pointer changes only when the approved plan names that versioned artifact; it is committed only on the mandatory central `{scope-code}/{issue}-{shortname}` route.
+- Every task retains a central route, including zero-diff coordination. Versioned central artifacts use that route, never a permanent checkout; independent children have no gitlinks.
+- ORG-261 bootstrap only: retain legacy `org/261-independent-project-repositories` → `main`; under human closure merge children then central PR, capture accepted `main` SHA, create `chore/org-261-bootstrap-dev` from that SHA → `dev`, and verify migration parity before Project `Done`/cleanup or new task routes. This reconciliation is non-closing and exempt from normal base grammar/final-PR ordering; no invented release version.
+- Subsequent tasks use the table; normal closure to `dev` never implies release to `main`.
 
 ## Fastlane Match Credentials Repository
 
@@ -98,7 +90,7 @@ Visible ID = `{SCOPE_CODE}-{issue}`; `{scope-code}` = lowercase Project `Scope`;
 | Final central PR | Same central Issue | Approved closing reference |
 
 - Exactly one participating PR is final. For project work, the mandatory central PR is final; child/project PRs are merged first.
-- Central-only work closes through Issue evidence and its completing central PR.
+- Central-only work completes through Issue evidence and its central PR. GitHub closing keywords do not autoclose a PR to non-default `dev`; verify and explicitly close the Issue only under human closure.
 - PRs never deploy, publish, spend, or release unless the envelope separately authorizes that action.
 
 ## Task Start
@@ -109,17 +101,15 @@ Visible ID = `{SCOPE_CODE}-{issue}`; `{scope-code}` = lowercase Project `Scope`;
 - Every started task uses an isolated central workspace through terminal disposition: `.ai/.worktrees/` locally or an isolated provider clone in Cloud. Primary checkouts remain on permanent branches.
 - Before route creation, map cross-task dependencies, path/target overlap, shared external state, and worker capacity from available context.
 - Task start authorizes parallel routes and safe kickoff/planning/test waves without another question. Production waits for the Planning Gate; unsafe implementation serializes.
-- Multiple repositories or packages inside one Issue use sibling worktrees but do not imply concurrent execution. The CEO still dispatches only dependency-ready, path-disjoint packages.
+- Multiple repositories use repository-owned worktrees, not a central bundle; dispatch only dependency-ready, path-disjoint packages. Multiple packages never imply concurrency.
 - A legacy active Issue route already hosted in a primary checkout migrates only at a clean committed checkpoint: return the primary checkout to its verified permanent branch, prove the Issue route is unattached, and then attach that existing route to its worktree. Never stash, force, or copy uncommitted files between workspaces.
 
 ### Issue Workspaces
 
-Local linked worktrees live only under the ignored central-workspace root:
+Local linked worktrees live under each owning repository's ignored root:
 
 ```text
 .ai/.worktrees/{SCOPE_CODE}-{issue}-{shortname}/
-  arz-org/
-  {participating-child-repository}/
 ```
 
 - The root ignore rule is exactly `/.ai/.worktrees/`; nothing below it is a versioned artifact.
@@ -139,15 +129,15 @@ A fresh worktree carries no ignored file, so a repository that needs local confi
 - Verify the destination path is ignored by that repository before copying, and never print the file's contents.
 - A missing `.env` is not a blocker; report it and continue.
 
-- Each task receives one central worktree and only required child worktrees. Repositories in one bundle are siblings; never nest child worktrees inside `arz-org`.
-- The primary `arz-org` checkout remains on `main`; primary child checkouts remain on their verified permanent branch during Issue execution.
+- Each task receives one central worktree and only required child worktrees, each in its owning repository; no sibling bundle or nested child worktree in `arz-org`.
+- Every primary checkout remains on its verified permanent `main` or `dev` during Issue execution.
 - One `{repository identity}::{branch}` route has one active writer and one worktree. Two runtimes never share a mutating worktree, and the same branch is never attached to a second local worktree.
-- The CEO exclusively owns central coordinator worktrees and gitlink fan-in. Workers receive exact child worktree paths and run every command from that repository root after verifying `git rev-parse --show-toplevel`.
-- Do not initialize or recursively update submodules inside a linked central worktree. Central commands that could inherit recursion use command-local `-c submodule.recurse=false`; never change shared Git configuration for a batch.
+- The CEO owns fan-in/shared Git state; workers receive exact leased central or child paths and verify `git rev-parse --show-toplevel` before commands.
+- Do not initialize submodules or add gitlinks; never change shared Git configuration for a batch.
 - Cloud or other hosts use provider-managed isolated clones because local worktrees cannot cross filesystems. The same route lease, expected remote SHA, single-writer, normal-push, and fan-in rules apply.
 - Ignore rules are not deletion protection. `git clean -x`, `git clean -X`, broad recursive cleanup under `.ai`, filesystem deletion of `.ai/.worktrees`, force-removal, and moving an active worktree are prohibited.
 
-Workspace allocation freezes per route: Issue, repository, path, lease, branch, source/target, base SHA, expected remote head or `ABSENT`, PR role, executor, merge key, writes, external-state keys, and handoff. Shared merges, fetch/prune, configuration, gitlinks, and cleanup remain serialized CEO operations.
+Workspace allocation freezes per route: Issue, repository, path, lease, branch, source/target, base SHA, expected remote head or `ABSENT`, PR role, executor, merge key, writes, external-state keys, and handoff. Shared merges, fetch/prune, configuration, and cleanup remain serialized CEO operations.
 
 1. freeze repository, worktree, work ID, source, target, branch, and PR role;
 2. verify authenticated provider identity without printing credentials;
@@ -182,19 +172,7 @@ chore(gitflow): initialize <SCOPE-NUMBER> <route> coordination
 
 - Fan-in records current head, target, dependencies, checks, and evidence gaps; it never requires an approving review.
 - Closure attempts bypassable review/check rules. Conflict, stale head, wrong route/SHA, unresolved dependency, duplicate closing reference, or missing closure decision blocks merge.
-- Parallel implementation never implies parallel fan-in. Serialize merges into each shared target and require every central gitlink to stay equal to or advance from the commit already recorded; a pointer regression blocks the completing PR.
-
-### Index-Only Gitlink Fan-In
-
-Linked central worktrees keep submodules uninitialized. For each planned child pointer after its intermediate PR is merged:
-
-1. verify the exact accepted child commit from the provider and fetch it through the owned child repository without prune;
-2. read the current central gitlink SHA and prove it is equal to or an ancestor of the accepted child commit in that child repository;
-3. from the central coordinator root, stage only the exact pointer with `git -c submodule.recurse=false update-index --cacheinfo 160000,<accepted-sha>,<gitlink-path>`;
-4. inspect `git -c submodule.recurse=false diff --cached --submodule=short -- <gitlink-path>` and `git ls-files --stage -- <gitlink-path>`;
-5. require the staged SHA to equal the verified accepted child commit and reject any unexpected path, missing ancestry, or pointer regression before commit or push.
-
-`projects/arzov/arz-credentials` is excluded from this procedure unless a separate credential-sensitive envelope authorizes its exact gitlink change.
+- Parallel implementation never implies parallel fan-in. Serialize shared-target merges; verify accepted child merge SHAs and dependency receipts before the completing central PR. No central pointer update.
 
 ## Completed-Code Closure
 
@@ -204,7 +182,7 @@ An explicit human completed-code closure decision authorizes one dependency-orde
 2. attempt intermediate PR merges in dependency order;
 3. materialize and merge required release/hotfix reconciliation before the final PR;
 4. merge the one completing central PR last;
-5. verify the final merge closed the central Issue as completed;
+5. verify the final merge; if the central Issue remains open (including a `dev` target), explicitly close as completed under this human decision and read back its state;
 6. reconcile Issue closed-completed and Project `Done`;
 7. verify terminal receipts;
 8. disposition eligible isolated workspaces under the inventory/receipt contract, then delete eligible merged temporary branches remotely and locally.
@@ -230,8 +208,8 @@ After a release/hotfix merge to `main`:
 - Delete remote and local refs only after Issue closed and Project `Done` receipts.
 - Exclude permanent `main`/`dev`, Fastlane Match `{project}-{dev|prd}`, unmerged/changed/fork/unrelated refs, and branches outside the closure.
 - Missing refs are idempotent no-ops; deletion denial is a cleanup blocker.
-- Final workspace: every uncommitted path attributed/dispositioned, no stale planned gitlink, no expired temporary branch, Issue/Project synchronized.
-- Every isolated workspace receives an exact terminal `remove`, `retain`, or provider-managed disposition before its route lease is released. For local routes, remove child worktrees before the central worktree through each owning repository's `git worktree remove`; never use filesystem deletion or forced removal. Before each removal, verify the owning repository, registered path, branch, HEAD, tracked changes, untracked files, and ignored files, and disposition every non-generated local artifact. After non-forced removal, verify both registration and path are absent. Worktree removal does not authorize branch deletion; use non-recursive `rmdir` only for an exact verified-empty Issue bundle directory.
+- Final workspace: every uncommitted path attributed/dispositioned, no expired temporary branch, Issue/Project synchronized.
+- After accepted terminal receipts, assign every workspace exact `remove`, `retain`, or provider-managed disposition before lease release. Remove local child worktrees before central through each owning repository's non-forced `git worktree remove`, never filesystem deletion. Verify owner, registration, path, branch, HEAD, tracked/untracked/ignored files and non-generated artifact disposition first; dirty or unaccounted artifacts block removal and stay preserved. Verify registration/path absence afterward, then separately delete eligible branches; no central bundle cleanup.
 - For Cloud routes, use provider-supported clone cleanup only when the envelope and provider authorize it. Otherwise record the provider's observed automatic disposal or exact retained clone/session identity; never claim deletion without a provider receipt. A retained or unverified provider clone keeps its lease `blocked`, not `released`.
 
 ## Cancellation

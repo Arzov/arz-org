@@ -4,45 +4,25 @@ description: "Route-first project bootstrap. Read the README during kickoff; ask
 ---
 # Project Context Bootstrap
 
-- Resolve `.ai/skills/work-management/references/work-management.md` → *Tracking Mode — Before Kickoff*. Route/Issue/spec requirements below are tracked-only; untracked context uses the authorized deliverable and detached workspace, without inventing records. Missing-context questions follow bounded kickoff/context inspection rather than nonexistent route receipts.
-- Every project `README.md` is its context entrypoint. Read it during task kickoff; missing context never delays minimal route materialization.
-- This skill never broadens an envelope or bypasses human gates.
+- Tracking: `.ai/skills/work-management/references/work-management.md` → *Tracking Mode — Before Kickoff*. Tracked routes precede questions; untracked work uses authorized deliverables/detached workspaces, never invented records.
+- Trigger: project start/resume or missing functional, structural, boundary context. No envelope expansion or gate bypass.
 
-## When It Applies
+## Discovery and Kickoff
 
-- Project work starts/resumes or lacks functional, structural, or boundary context.
-
-| Scope of the work | Authoritative README |
+| Context | Entrypoint |
 |---|---|
-| Ordinary project (`STG` Streeling, `ARZ` Arzov) | `projects/{project}/README.md` |
-| Organization (`ORG` governance, agents, skills) | root `README.md` |
-| Company workspace context | Workspace root `README.md` |
+| Organization/workspace | Root `README.md`; ORG internal/corporate work |
+| Project | `.ai/projects/{project}/README.md`; registered scope, ARZ public/external Arzov development, STG Streeling |
+| Repository | Resolved clone's `README.md`; code, tests and execution commands |
 
-- The README stays authoritative; it never replaces the code and tests or the central Issue.
+1. CEO resolves `.ai/projects/registry.yaml` (`schema_version: 1`); portable repository directory/name and GitHub identifiers, `workspace.clone_root` relative to primary `arz-org`, default `..`.
+2. Before repository reads/mutations, verify expected remote and local Git identity; missing clone → exact registered GitHub repository at verified unused target using active user's permissions. Wrong/dirty target → stop/preserve; no overwrite, eager recursive clone, submodule, gitlink or identity change. Credentials repository remains separately gated; no secret processing. See `.ai/skills/core/references/desktop-workspaces.md` → *Common Preflight*.
+3. Read applicable context before selecting child routes; request + README determine scope/repositories, missing facts become assumptions. README never replaces code/tests or central Issue.
+4. Materialize central/known child routes before questions; newly discovered routes join during Planning. Missing context never delays bounded kickoff.
 
-## Step 1 — Kickoff Context
+## Missing Context and Capture
 
-1. Read the applicable README before selecting known child routes.
-2. Use it plus the request to derive scope/repositories; absent facts become explicit task assumptions.
-3. Materialize known child routes with the central route before questions; add only newly discovered routes during Planning.
-
-## Step 2 — Handle Missing Context
-
-| Role | Required response to missing context |
+| Role | Action |
 |---|---|
-| CEO (`org-ceo`) | After kickoff, ask one grouped question set; capture durable answers; continue/re-dispatch |
-| Worker (`org-worker`) | Report gaps to the CEO; stop only the affected package |
-
-CEO obligations:
-
-- Ask after route receipts; capture durable facts in the owning README and task-specific facts in the Issue/spec.
-- Continue or re-dispatch within the existing routes; create newly identified child routes through GitFlow.
-
-Worker restrictions:
-
-- A worker never asks the human or edits outside allowed writes; the CEO owns questions and fan-in.
-
-## Step 3 — Capture the Answer into the README
-
-- Keep durable project facts in the README and transient state in the Issue/spec; preserve structure and language.
-- README edits use an authorized task route.
+| CEO | Group questions after kickoff receipts/context inspection; durable answers in owning README, transient facts in Issue/spec or untracked deliverable; preserve structure/language; authorized route edits; continue/re-dispatch, new routes through GitFlow |
+| Worker | Report gaps to CEO; stop affected package only; never ask human, exceed allowed writes or own fan-in |
