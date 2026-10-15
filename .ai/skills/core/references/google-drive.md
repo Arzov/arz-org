@@ -38,8 +38,8 @@ Canonical Drive framework · existing connected tools only · no MCP or executab
 Expand braces only to the listed known projects/departments. All folder segments and document slugs use lowercase kebab-case; file extensions preserve the actual format.
 
 ```text
-{arzov-dev,arzov-prd}/org/{tch,grw}/
-{arzov-dev,arzov-prd}/projects/{arzov,streeling}/{tch,grw}/
+{arzov-dev,arzov-prd}/org/{tch,grw,dsn,lgl,fin,str}/
+{arzov-dev,arzov-prd}/projects/{arzov,streeling}/{tch,grw,dsn,lgl,fin,str}/
 {department-root}/reference/
 {department-root}/work/{lowercase-scope}-{github-issue}-{slug}/drafts/
 {department-root}/work/{lowercase-scope}-{github-issue}-{slug}/deliverables/
@@ -49,7 +49,7 @@ Expand braces only to the listed known projects/departments. All folder segments
 
 | Trigger | Placement / creation |
 |---|---|
-| Framework installation | Necessary `org`, known project, and `tch`/`grw` department skeleton only; no invented projects/departments or speculative work/ad-hoc folders |
+| Framework installation | Necessary `org`, known project, and listed department skeleton only; no invented projects/departments or speculative work/ad-hoc folders |
 | Reusable approved material | Department `reference/`; create only when needed, subject to environment gate |
 | Concrete tracked work | Central Issue in `Arzov/arz-org`, then `Arzov Work` under [work-management owner](../../work-management/references/work-management.md); real Issue number before Issue-linked folder, no fabricated Issue |
 | Conversation or planning only | No Issue and no empty work folder per chat; no automatic artifacts |

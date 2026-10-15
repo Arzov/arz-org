@@ -7,7 +7,7 @@ Peer of [Streeling](../streeling/README.md); ARZ context only. Corporate runtime
 
 ## Scope
 
-`ARZ`: outward-facing Arzov development; `ORG`: internal/corporate organization and workflow. Departments: `TCH`, `GRW`. Repository prefix `arz-` never determines task scope; no `org-*` repositories.
+`ARZ`: outward-facing Arzov development; `ORG`: internal/corporate organization and workflow. [Departments](../../skills/core/references/standards.md#departments-and-accountability). Repository prefix `arz-` never determines task scope; no `org-*` repositories.
 
 ## Code
 

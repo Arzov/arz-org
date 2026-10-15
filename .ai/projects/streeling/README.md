@@ -36,7 +36,7 @@ Peer of [Arzov](../arzov/README.md); STG context only. Corporate runtime, agents
 
 ## Scope
 
-`STG`: Streeling; `ARZ`: outward-facing Arzov development; `ORG`: internal/corporate organization. Departments: `TCH`, `GRW`; repository prefixes never determine task scope.
+`STG`: Streeling; `ARZ`: outward-facing Arzov development; `ORG`: internal/corporate organization. [Departments](../../skills/core/references/standards.md#departments-and-accountability); repository prefixes never determine task scope.
 
 ## Code
 

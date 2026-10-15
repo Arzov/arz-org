@@ -35,7 +35,7 @@ Provider-owned internal helpers may still exist. They are not Arzov roles and ar
 
 - Resolve tracking mode before task-start automation: `.ai/skills/work-management/references/work-management.md` → *Tracking Mode — Before Kickoff*. Explicit user opt-out creates no Issue/Project/numbered route; tracked-only requirements below do not override it.
 - The CEO owns every decision, work plan, skill selection, frozen contract, fan-in, and recommendation to the human approver.
-- Departments `TCH` and `GRW` are classification values, not agent identities.
+- [Departments](.ai/skills/core/references/standards.md#departments-and-accountability) classify work, not agents.
 - The worker receives only complete envelopes and may investigate, plan, test, implement, validate, or review within them.
 - Multiple invocations of the same worker may run concurrently only when writes, external state, decisions, and dependencies are independent.
 - Task start creates minimal Issue/Project items and central/known-child routes before clarification. Safe kickoff/planning/test waves start automatically; production waits for the Planning Gate and overlapping implementation serializes.

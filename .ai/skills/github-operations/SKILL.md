@@ -225,7 +225,7 @@ One private organization Project indexes central Issues and owns portfolio metad
 |---|---|---|
 | `Status` | Native | `Backlog`, `Todo`, `In Progress`, `Review`, `Done`, `Cancelled` |
 | `Scope` | Single-select | `ARZ`, `STG`, `ORG` |
-| `Department` | Single-select | `TCH`, `GRW` |
+| `Department` | Single-select | `TCH`, `GRW`, `DSN`, `LGL`, `FIN`, `STR` |
 | `Priority` | Single-select | `Urgent`, `High`, `Medium`, `Low` |
 | `Target Date` | Date | For `type:campaign`, human-approved proposed publication date; otherwise intended acceptance/closure date — never a publication authorization, SLA, or trigger |
 
