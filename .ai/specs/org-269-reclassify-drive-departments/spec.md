@@ -54,3 +54,22 @@ Executable applicability: no. This is a provider-native metadata and file-parent
 | F1 | CEO | P1 | Root cleanup, full provider readback and PR/Issue fan-in |
 
 External Drive state is shared and order-dependent; all folder and file mutations are serialized by the CEO.
+
+## 5. Fan-In Evidence
+
+Observed on `2026-10-15` through Google Drive metadata and provider-native move receipts. File contents, secret values, and sensitive filenames were not inspected or recorded.
+
+| Check | Result |
+|---|---|
+| Preflight scope | New corporate drives only: `arzov-dev` and `arzov-prd`; no legacy-drive mutation was requested or issued |
+| Manifest | 779 unique migrated IDs: 761 DEV and 18 PRD; one pre-existing DEV HTML file excluded |
+| Skeleton | Created 8 missing department folders in DEV and 8 in PRD; both projects now expose `tch`, `grw`, `dsn`, `lgl`, `fin`, and `str` |
+| DEV moves | 9 deterministic folder moves and 1 individual file move; all 761 migrated DEV IDs read back at their approved paths |
+| PRD moves | 6 individual file moves; 2 remained TCH, 2 were correctly reclassified as LGL, and 2 as FIN; the remaining 12 were already correctly under Streeling TCH |
+| Final department allocation | TCH 309 · GRW 178 · DSN 275 · LGL 2 · FIN 2 · STR 13 = 779 migrated files |
+| Parent structure | Both new-drive roots contain only `projects`; no residual `org` folder or child folder remains |
+| Identity and format | Zero missing IDs, duplicate IDs, path mismatches, name mismatches, or MIME mismatches; preserved names also preserve actual extensions |
+| Excluded existing file | `streeling-mockup.html` retained its original ID, parent, and `text/html` MIME type |
+| Forbidden actions | No legacy-drive move/copy/delete, file-content inspection, rename, overwrite, permission change, or format conversion performed |
+
+Validation: V2 provider metadata readback passed. V3 unverified.
