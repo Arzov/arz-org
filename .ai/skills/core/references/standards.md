@@ -78,16 +78,20 @@ if the user explicitly requests a change to a policy, permission, skill, agent d
 - `ARZ`/`arz` — Outward-facing Arzov development; context `.ai/projects/arzov/`.
 - `STG`/`stg` — Streeling; context `.ai/projects/streeling/`.
 - Scope identifies work IDs, Project metadata, specs, branch tokens, not repository prefixes; never `org-` repositories. Internal organization work uses `ORG`, never defaults to `ARZ`.
-- Pre-reinstatement Issues retain assigned scope; new work uses this rule. Departments: `TCH`, `GRW`.
+- Pre-reinstatement Issues retain assigned scope; new work uses this rule. Department catalog below.
 
 ## Departments and Accountability
 
 The CEO is accountable across all departments:
 
-| Department | Code | Accountable agent |
-|---|---|---|
-| Technology | `tch` | CEO (`org-ceo`) |
-| Growth | `grw` | CEO (`org-ceo`) |
+| Department | Project code | Folder segment | Accountable agent |
+|---|---|---|---|
+| Technology | `TCH` | `tch` | CEO (`org-ceo`) |
+| Growth | `GRW` | `grw` | CEO (`org-ceo`) |
+| Design | `DSN` | `dsn` | CEO (`org-ceo`) |
+| Legal | `LGL` | `lgl` | CEO (`org-ceo`) |
+| Finance | `FIN` | `fin` | CEO (`org-ceo`) |
+| Strategy | `STR` | `str` | CEO (`org-ceo`) |
 
 `org-worker` may execute bounded packages in any department but owns no department, decision, or fan-in. Functions requiring human expertise remain with the CEO or a named human owner.
 ## Specification-Driven Delivery

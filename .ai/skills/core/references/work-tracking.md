@@ -11,7 +11,7 @@ Central identity, labels, and Project metadata. Lifecycle: `.ai/skills/work-mana
   - Title: `Arzov Work`.
   - Visibility: private.
   - Item source: only Issues from `Arzov/arz-org`; draft items and items from other repositories are forbidden.
-  - Fields: native `Status` in UI order `Backlog`, `Todo`, `In Progress`, `Review`, `Done`, `Cancelled`; `Scope` = `ARZ`, `STG`, or `ORG`; `Department` = `TCH` or `GRW`; `Priority` = `Urgent`, `High`, `Medium`, or `Low`; one DATE `Target Date`. Scope domains below.
+  - Fields: native `Status` in UI order `Backlog`, `Todo`, `In Progress`, `Review`, `Done`, `Cancelled`; `Scope` = `ARZ`, `STG`, or `ORG`; `Department` = [catalog Project codes](standards.md#departments-and-accountability); `Priority` = `Urgent`, `High`, `Medium`, or `Low`; one DATE `Target Date`. Scope domains below.
   - View: exactly one table view named `Portfolio`, with visible columns exactly `Title`, `Assignees`, `Status`, `Scope`, `Department`, `Priority`, and `Target Date`. It has no required saved grouping, sort, or filter.
   - Optional temporary use: operators may group or filter by `Scope` or `Department`, or filter with `assignee:@me`, then reset or discard the change without creating another saved view. Former extra saved-view proposals are superseded and are not active requirements.
 - Authority is concern-specific: Issue = Objective, Tasks, timeline, open/closed state, Resolution; Project = `Status`, `Scope`, `Department`, `Priority`, `Target Date`. Do not duplicate Issue content in Project fields; reconcile each conflict to its owning record.

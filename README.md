@@ -23,7 +23,7 @@ Strategy, Technology and Growth through OpenCode, Codex/Claude desktop and SDD. 
 | Concern | Framework contract |
 |---|---|
 | Identity / destination | Verified corporate `@arzov.com` connection; organization-owned shared drives `arzov-dev` and `arzov-prd`; no personal fallback |
-| Layout | `org/{tch,grw}` and `projects/{project}/{tch,grw}`; references, real Issue-linked work and optional dated ad-hoc artifacts |
+| Layout | [Canonical department layout](.ai/skills/core/references/google-drive.md#layout); references, real Issue-linked work and optional dated ad-hoc artifacts |
 | Secrets | Manual upload by an appropriately authorized user; agent recommends destination/name, never processes secrets during installation |
 | Installation | Inspect existing units; verified admin/provider capability before create-if-absent; exact explicit authorization before PRD scaffold mutation |
 
@@ -69,7 +69,7 @@ Resolve [tracking mode](.ai/skills/work-management/references/work-management.md
 | Concern | Contract |
 |---|---|
 | Scope | ORG internal/corporate organization work; ARZ public/external Arzov development; STG [Streeling](.ai/projects/streeling/README.md); skills follow governed content |
-| Departments | `TCH`, `GRW`; neither an agent identity |
+| Departments | [Catalog](.ai/skills/core/references/standards.md#departments-and-accountability); classifications, not agents |
 | Repository naming | `Arzov/arz-org`, local `arz-org`; prefix `arz` independent of work scope, never renamed `org` |
 | Registry | `.ai/projects/registry.yaml`, `schema_version: 1`; portable repository directory/name/GitHub identifiers; relative `workspace.clone_root` default `..` from primary `arz-org` |
 | Discovery | CEO resolves registry; expected remote/Git identity verified before reads/mutations; missing clone: exact registered GitHub repository at verified unused target using active user's permissions |
