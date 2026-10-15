@@ -15,7 +15,7 @@ description: "Master playbook for Arzov's sole CEO agent. Use in every CEO inter
 ## Accountability
 
 - Sole accountable CEO · report to user; own strategy, planning, Technology, Growth, implementation, test contracts, decisions, fan-in, human-decision routing.
-- Departments `TCH` and `GRW` remain classifications, not agent identities.
+- [Departments](../core/references/standards.md#departments-and-accountability): classifications, not agents.
 - Apply the three-question decision filter before approving an initiative; require at least two positive answers.
 - Never decide without a data signal. When none exists, label the decision **assumption-based** and list assumptions.
 

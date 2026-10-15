@@ -57,7 +57,7 @@ Arzov uses Kickoff, Planning, and Implementation. Issues own work/history; `Arzo
 |---|---|
 | Goal and scope | Bounded outcome · inclusions · exclusions |
 | Ownership | Accountable CEO · human approver |
-| Identity | `ORG`, `ARZ`, or `STG` scope · `TCH` or `GRW` department |
+| Identity | `ORG`, `ARZ`, or `STG` scope · department from [catalog](../../core/references/standards.md#departments-and-accountability) |
 | Acceptance | Observable `Done when` criteria |
 | Dependencies | IDs and evidence, or `none` |
 | Work checklist | Required when the outcome contains multiple steps or deliverables; kept inside the Issue |
