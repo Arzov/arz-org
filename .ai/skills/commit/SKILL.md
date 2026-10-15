@@ -4,11 +4,8 @@ description: "Conventional Commit drafting and authorized execution. Use when th
 ---
 # Detailed Commit Contract
 
-- Resolve tracking mode first: `.ai/skills/work-management/references/work-management.md` → *Tracking Mode — Before Kickoff*. Task-start kickoff authorization below is tracked-only; explicit opt-out authorizes no automatic commit, branch, push, or PR. Later route-dependent actions require a separately agreed compatible plan.
-Single global commit procedure. It drafts one atomic Conventional Commit, or creates it where the current agent is permitted. Loading this skill grants no authorization and broadens no permission.
-
-- A commit and its validation text are evidence under `.ai/skills/work-management/references/work-management.md`.
-- Commit drafting or execution never authorizes an Issue comment, a state transition, a close, a cancellation, a reopen, a Target Date update, a PR action, or any other lifecycle mutation.
+- Tracking: `.ai/skills/work-management/references/work-management.md` → *Tracking Mode — Before Kickoff*. Kickoff tracked-only; opt-out grants no automatic commit/branch/push/PR; later route actions need a compatible plan.
+- Global atomic Conventional Commit procedure; skill loading grants no permission. Commit/validation are evidence, never Issue comments, state/Target Date changes, PR actions, closure/cancellation/reopen or other lifecycle authorization.
 
 ## Trigger and Authorization
 | Trigger | What it authorizes |
@@ -27,13 +24,13 @@ Deterministic task-start exception:
 
 Boundaries that explicit commit authorization never crosses:
 
-- It does not authorize amend, push, tag, branch creation/switch/deletion, PR creation/merge, release, deploy, publication, hook bypass, unrelated staging, destructive cleanup, or submodule-pointer changes.
+- No amend, push, tag, branch creation/switch/deletion, PR creation/merge, release, deploy, publication, hook bypass, unrelated staging or destructive cleanup; no submodules/gitlinks.
 - Any agent may stage/commit when its envelope authorizes it and runtime permissions allow it; provider denial is reported as external.
 - Commit authorization or a successful commit never implies work acceptance or closure.
 
 ## Preflight
 
-1. Inspect status, the intended diff, any already-staged changes, and the recent message style.
+1. Resolve registered repository via `project-context`; verify expected remote/Git identity before reads/mutations. Inspect status, intended/staged diffs and recent message style.
 2. Verify every intended path sits inside the work envelope.
 3. Verify the diff forms one coherent change.
 4. Run the corporate-email check below.
@@ -48,7 +45,7 @@ Boundaries that explicit commit authorization never crosses:
 
 ### Stop conditions
 
-- Stop without staging or committing when the candidate set is unrelated, logically separable, secret-bearing, generated release output, outside scope, or includes an unreviewed submodule-pointer change.
+- Stop without staging/committing: unrelated, separable, secret-bearing, generated release output, out-of-scope changes or gitlinks.
 - On any stop condition, propose an atomic split and wait for the user to select the intended unit.
 - Never use broad staging, `--amend`, `--no-verify`, hook modification, or destructive cleanup.
 
@@ -74,8 +71,8 @@ Validation:
 | Type | One of `feat`, `fix`, `chore`, `refactor`, `test`, `docs`, `build`, `ci`, `perf`, `style`, `revert` |
 | Optional sections | Add `Decisions`, `Impact`, `Issue`, or `Spec` only when applicable and known |
 | Central reference | Exact form such as `Arzov/arz-org#123`, with no invented closing keyword |
-| Spec path | `.ai/specs/org-{issue}-{feature}/spec.md` for organization work, `projects/arzov/.ai/specs/arz-{issue}-{feature}/spec.md` for Arzov project work, `projects/{project}/.ai/specs/{scope-code}-{issue}-{feature}/spec.md` for other project work; prefix follows the domain, number follows the central Issue |
-| Legacy path | `projects/{project}/specs/` is never a specification source |
+| Spec path | Organization: `.ai/specs/{scope}-{issue}-{slug}/spec.md`; project: `.ai/projects/{project}/specs/{scope}-{issue}-{slug}/spec.md`; scope follows governed content, number the central Issue |
+| Legacy path | Historical records preserved, never active specification sources |
 | Validation line | `Not run — <truthful reason>` when validation did not run; never imply success |
 
 - Never invent validation, coverage, references, decisions, impact, co-authors, issue numbers, spec paths, or outcomes.

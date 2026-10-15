@@ -9,22 +9,21 @@ Every operational task gets its central route before clarification and an approv
 
 ```text
 .ai/specs/org-{central-issue-number}-{feature-slug}/spec.md
-projects/arzov/.ai/specs/arz-{central-issue-number}-{feature-slug}/spec.md
-projects/{project}/.ai/specs/{scope-code}-{central-issue-number}-{feature-slug}/spec.md
+.ai/projects/{project}/specs/{scope-code}-{central-issue-number}-{feature-slug}/spec.md
 ```
 
 ### Prefix and Number
 
 | Part | Derived from | Rule |
 |---|---|---|
-| Prefix | The domain the specification governs | `org` for governance, agents, and skills; `arz` or `stg` for that project's own work |
+| Prefix | Governed domain, not repository prefix | `org`: internal corporate organization/workflow/governance; `arz`: outward-facing Arzov development; `stg`: Streeling |
 | Number | The central Issue | Always the GitHub-assigned number, never invented or renumbered |
-| Root | The prefix | `org-*` is flat at the workspace root; project prefixes live under that project's `.ai/specs/` |
+| Root | Domain | All specs in `arz-org`: organization `.ai/specs/`; projects `.ai/projects/{project}/specs/` |
 
 - Prefix follows the work, not the Issue's `Scope`. An `STG` Issue numbered `123` whose work changes skills produces `.ai/specs/org-123-{feature-slug}/spec.md`.
 - One Issue may therefore own specifications under more than one prefix; every one of them carries that same number.
 - Historical exception: organization records that predate the Issue-per-specification model use `org-000-{feature-slug}` and are never renumbered.
-- Legacy `projects/{project}/specs/` is not a specification root.
+- Old `projects/{project}/specs/` and `projects/{project}/.ai/specs/` are not active roots; project skills use `.ai/projects/{project}/skills/`.
 - Existing folders with separate `spec.md`, `plan.md`, and `tasks.md` remain legacy contracts; do not mechanically convert historical or active work.
 
 ## Issue and Spec Boundary

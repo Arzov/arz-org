@@ -2,10 +2,9 @@
 name: stg-mongo-data-modeling
 description: "Streeling MongoDB embedding and functional-source-of-truth convention. Use when designing or reviewing collections or embedded entity data in stg-api."
 ---
-
 # Streeling — MongoDB Data Modeling: Embed for Functional Reads
 
-Applies to `stg-api` (repo `Arzov/stg-api`, submoduled at `projects/streeling/stg-api` in this workspace).
+Independent `Arzov/stg-api`; resolve via `.ai/projects/registry.yaml` and `project-context`.
 
 ## The Rule
 

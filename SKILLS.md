@@ -10,13 +10,13 @@ Skills are instruction entrypoints with valid `SKILL.md` frontmatter. `.ai/` own
 | OpenCode stubs | `.opencode/skills/{name}/SKILL.md` | Project discovery |
 | Claude Code stubs | `.claude/skills/{name}/SKILL.md` | Claude Code discovery, including Desktop Code Local |
 | Codex stubs | `.agents/skills/{name}/SKILL.md` | Codex local-project discovery |
-| Approved project skills | `projects/{project}/.opencode/skills/{scope-code}-{capability}/SKILL.md` | Registered explicitly in root `opencode.json`; Claude root stub links to project canonical content |
+| Canonical project skills | `.ai/projects/{project}/skills/{scope-code}-{capability}/SKILL.md` | Root stubs in all three adapters link here |
 
-Root runtime discovery does not privilege ORG, ARZ, STG, or any other project-skill path. When an approved project skill exists, register its exact `projects/{project}/.opencode/skills/{scope-code}-{capability}/` folder in root `opencode.json` — this path deliberately keeps the `.opencode/` name (unlike project `specs/`/`knowledge/`, which moved to `.ai/`) because OpenCode's own skill auto-discovery only recognizes the literal `.opencode/skills/`/`.claude/skills/`/`.agents/skills/` directory names, at any nesting level, not a custom name. Runtime discovery must never recursively scan a parent project skill root, project root, submodule, completed company specs under `.ai/specs/org-*`, or ordinary `projects/{project}/.ai/specs/` directory. Specification placement and skill discovery are independent. Project skill folders and frontmatter names use exactly one scope-code prefix, such as `arz-{capability}` or `stg-{capability}`, never a company or department prefix.
+Root discovery treats every scope equally. Approved project skills use normally discovered root stubs, not `skills.paths`. Never recursively register project, repository, canonical-skill, or specification roots; specs and discovery are independent. Project skill folders/frontmatter use exactly one scope-code prefix, such as `arz-{capability}` or `stg-{capability}`, never a company or department prefix.
 
 An active entrypoint is named exactly `SKILL.md` and has valid YAML frontmatter whose lowercase hyphenated `name` matches its folder and whose `description` states what the skill does and when it triggers. A project skill applies only to genuine project context. User-directed governance changes follow `.ai/skills/core/references/standards.md`; no project skill silently overrides company policy.
 
-- Mirror each approved company/project skill in `.claude/skills/` and `.agents/skills/`; keep name, description, and canonical target aligned. OpenCode project folders remain explicitly registered as above.
+- Mirror approved company/project skills in `.opencode/skills/`, `.claude/skills/`, and `.agents/skills/`; align name, description, and canonical target.
 - Cowork uses explicit local-file bootstrap, not assumed discovery of these folders; ordinary Chat does not imply repository access. Setup: [desktop workspaces](.ai/skills/core/references/desktop-workspaces.md).
 
 ## Global Skills
@@ -54,14 +54,12 @@ Agents load skills on demand; an agent prompt stays thin. `work-management` load
 
 ## Sensing and Adding Skills
 
-Agents watch for reusable patterns instead of running a generator:
-
 - Useful external tools, plugins, or skills need not recur before documentation: record candidates in the relevant internal skill reference during authorized work; otherwise propose them conversationally. Schema and initial Blender candidate: [tool candidates](.ai/skills/technology/references/tool-candidates.md).
 - Candidate documentation authorizes no installation, connection, new active skill, or adoption; official tools: [GitHub, GCP, Google Drive](.ai/skills/core/references/official-tools.md).
 
 1. **Sense.** When the same non-trivial instruction or procedure recurs across several independent tasks, a leader proposes capturing it — naming the pattern, its triggers and non-triggers, and whether it is company-wide (global skill) or project-specific (`{scope-code}-{capability}` project skill).
 2. **Route it to the right home first.** If the repetition is really policy, a playbook rule, or reference material, update that durable destination instead of creating a skill. A skill is for genuine contextual know-how that triggers on demand.
-3. **Write it.** Once a human agrees, author the `SKILL.md` directly at the correct location with matching name/frontmatter. For a project skill, register its exact folder in root `opencode.json`.
+3. **Write it.** After human agreement, author canonical `SKILL.md` with matching name/frontmatter; add all three root discovery stubs.
 4. **Review as normal work.** Warn about behavior/security/permission effects; a clear user-directed governance change proceeds under `.ai/skills/core/references/standards.md`. Nothing is auto-generated or auto-promoted.
 
 ## Discovery Validation

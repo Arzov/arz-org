@@ -18,8 +18,8 @@ Central work: `Arzov/arz-org#261`
 1. Inventory local state without reading secret contents; preserve existing changes and repository history.
 2. Register projects in `.ai/projects/registry.yaml`; migrate README, knowledge, skills and specs into `.ai/projects/{project}/`.
 3. Update canonical governance and runtime adapters together; project skill stubs resolve centralized canonical sources.
-4. Create `dev` from verified `main`; this existing `org/261-independent-project-repositories` to `main` PR is the one-time legacy bootstrap exception. New tasks use standard GitFlow after adoption.
-5. Make submodule checkouts independent only after state-preserving verification; remove tracked gitlinks and obsolete containers after migration evidence.
+4. Create `dev` from verified `main`; existing `org/261-independent-project-repositories` → `main` is the legacy bootstrap. Under human closure merge child PRs, then PR #262, capture accepted `main` SHA, create non-closing `chore/org-261-bootstrap-dev` from that SHA → `dev`, merge and verify migration parity before Project `Done`, cleanup or new routes. This sole bootstrap reconciliation bypasses normal base/final-PR ordering, never protection.
+5. Clone independent siblings; prove old HEAD ancestry and preserve original ignored configuration. Remove tracked gitlinks/containers in this route; retain originals in primary until closure and exact artifact disposition. Signing checkout is excluded from physical migration pending exact credential-sensitive authorization.
 6. Validate static references, runtime discovery, independent Git storage and cleanup rules; retain this task route until explicit human closure.
 
 | Location | Contract |
@@ -57,3 +57,39 @@ Declarative migration: static/schema/runtime validation, no artificial executabl
 - Initial primary HEAD: `68aa0e3f0c038d4dde49a534cbeb65d47c3cfdf2`; primary main fast-forwarded without tree changes.
 - Existing unstaged gitlink differences: stg-api `44a7650075eaae28ea77240ac0b50b762f0e1b02`; stg-infra `4a35ed5a0533eb399463059ec3fd839fb8b7e0a5`. They are user state, not migration edits.
 - Closure, merge and task-worktree cleanup: pending human acceptance.
+
+### Route and Preservation Inventory
+
+| Repository | Route / state |
+|---|---|
+| `Arzov/arz-org` | PR #262 → `main`; remote `dev` created at base `68aa0e3`, provider reports protected; post-main bootstrap reconciliation pending closure |
+| `Arzov/stg-api` | Independent sibling `stg-api`; PR #51 `chore/org-261-repository-worktrees` → `dev`; old HEAD ancestor of new `dev` |
+| `Arzov/stg-app` | Independent sibling `stg-app`; PR #46 same branch/target; old HEAD ancestor of new `dev` |
+| `Arzov/stg-infra` | Independent sibling `stg-infra`; PR #24 same branch/target; old HEAD ancestor of new `dev` |
+| `Arzov/arz-credentials` | Registered only; original signing checkout/storage untouched, no secret inspection/copy; exact physical disposition remains blocked |
+
+- Child worktrees: each owning clone `.ai/.worktrees/ORG-261-repository-worktrees/`; this central task retains its already allocated legacy bundle path until closure, no active-worktree move.
+- Ignore-rule bootstrap: child primary clones do not ignore the new worktree root until their PRs integrate; primary `.ai/` is accounted local migration state. No broad add/clean there.
+- Original API ignored state: `.env`, `.gradle/`, `.kotlin/`, `build/`; App: `.env`, `.gradle/`, `build/`, `composeApp/build/`, `iosApp/Configuration/Config.local.xcconfig`, `local.properties`. Contents not read/copied. Original Infra ignored inventory empty.
+- Original primary `projects/` and workspace file remain on old `main` until authorized integration; physical removal waits for preservation/disposition, never force deletion.
+- Historical specs moved without body changes; old paths inside records remain historical, current roots/registry govern resume. Knowledge/skill directories without content are not scaffolded.
+- Review: fresh read-only worker found stale engineering GitFlow and missing dev bootstrap reconciliation; CEO corrected both before final validation.
+
+### Validation Receipts
+
+| Executor / command | Observed result |
+|---|---|
+| CEO and workers: `git diff HEAD --check` | Passed; declarative changes only |
+| CEO and runtime worker: `jq -e . opencode.json .claude/settings.json` | Both JSON files parse |
+| CEO and runtime worker: `opencode debug skill --pure` | OpenCode 1.19.0 discovers 16 root stubs, including both migrated STG skills |
+| CEO: `git ls-files -- projects`; indexed project modes | No tracked old project paths or gitlinks; moved historical specs retain identical Git blob IDs |
+| CEO: owning-clone `git rev-parse --show-toplevel --absolute-git-dir`; `git merge-base --is-ancestor <old-head> HEAD` | Three independent `.git` directories; all old STG HEADs preserved in new dev ancestry |
+| CEO: child `git diff --check`; `git check-ignore .ai/.worktrees/probe` | Passed in all three child routes; PR diffs contain only `.gitignore` |
+| CEO: `gh api repos/Arzov/arz-org/branches/dev`; effective rules | Protected dev at verified base; deletion/non-fast-forward denial, squash PR review and corporate author/committer requirements; no ruleset mutation |
+| Fresh review worker: exact-fix diff and whitespace review | Both P1 governance/bootstrap findings resolved; not independent execution of physical migration |
+
+- Registry YAML: reviewed statically against its documented contract; no installed YAML/schema CLI was available. No custom script or tool installation introduced.
+- Claude/Codex native UI discovery and effective permission semantics: not tested; restart/reload required after integration. OpenCode external directories now request native authorization rather than blanket access; signing-path protections follow independent clones.
+- Full product builds/tests/coverage omitted: ignore-only child changes and declarative central policy/config; no executable product behavior changed. `V2 unverified`; `V3 unverified`.
+- Conservation: worker baseline/final line/word counts strictly decrease for rewritten existing policy files; changed rules mapped by package. No exhaustive numbered normative-sentence census was completed, so exact rule-count parity is unverified. Approved amendments: paths, GitFlow, worktree ownership, scope semantics and portable protections; historical bodies preserved.
+- Merge, bootstrap reconciliation, Issue closure, branch/worktree cleanup, release, deployment, publication, spend and outreach: `NOT PERFORMED`.

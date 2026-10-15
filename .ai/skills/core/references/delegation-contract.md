@@ -1,15 +1,12 @@
 # Delegation Contract
 
-Canonical contract for every CEO-to-worker package.
-
 - Resolve tracking mode under `.ai/skills/work-management/references/work-management.md` → *Tracking Mode — Before Kickoff*. Untracked envelopes identify the explicit user request and authorized deliverable instead of inventing an Issue/spec; detached lease fields follow `.ai/skills/technology/references/gitflow-guide.md` → *Untracked Local Work*. Issue/branch/remote/PR fields are `not applicable`; all other envelope, safety, single-writer and evidence rules remain unchanged.
 
 ## Topology
 
-- `org-ceo` is the sole accountable agent and the only fan-in owner.
-- `org-worker` is the sole Arzov subagent definition; it is non-delegating.
-- One worker definition may be invoked multiple times concurrently.
-- Provider-owned internal helpers are not Arzov roles and receive no company work.
+- `org-ceo`: sole accountable agent/fan-in owner.
+- `org-worker`: sole non-delegating subagent; concurrent invocations permitted.
+- Provider internal helpers: not Arzov roles; no company work.
 
 ## Dependency Graph
 - The CEO models work as a directed acyclic graph; a node is ready only when every declared dependency has completion evidence.
@@ -22,10 +19,10 @@ Canonical contract for every CEO-to-worker package.
 
 Every delegated package states all fields; "same as above" is incomplete.
 
-1. **Repository and working directory** — exact repository and base path.
+1. **Repository and working directory** — exact registry-resolved repository/leased path; expected remote/Git identity before reads/mutations, `project-context` preflight.
 2. **Task IDs and objective** — bounded outcome and source Issue/spec.
 3. **Allowed writes** — exhaustive paths or precise globs.
-4. **Forbidden writes** — unrelated work, shared fan-in files, sensitive data, generated artifacts, `.git`, GitHub state, infrastructure, publication, and submodule pointers unless field 10 authorizes them exactly.
+4. **Forbidden writes** — unrelated/shared fan-in files, sensitive data, generated artifacts, `.git`, GitHub state, infrastructure/publication unless field 10 authorizes exactly; no submodules/gitlinks.
 5. **Dependencies** — predecessor IDs and completion evidence, or `none`.
 6. **Frozen contracts** — interfaces, names, tests, policies, assumptions, and decisions the worker cannot change.
 7. **Acceptance criteria** — observable conditions owned by the package.
@@ -35,15 +32,17 @@ Every delegated package states all fields; "same as above" is incomplete.
 
 Every task workspace package also freezes:
 
-- absolute local worktree or provider-clone path;
-- repository identity as `{owner}/{repository}` and route lease as `{owner}/{repository}::{branch}`;
-- base SHA and expected remote head SHA, or `ABSENT` when the route does not yet exist;
-- assigned runtime/session;
-- target-merge key as `{owner}/{repository}::{target-branch}`;
-- external-state keys; and
-- handoff state: `allocated`, `active`, `returned`, `blocked`, or `released`.
+| Lease field | Frozen value |
+|---|---|
+| Path | Absolute workspace path: provider clone or owning repository's ignored `.ai/.worktrees/{SCOPE}-{issue}-{slug}/`; no central bundle |
+| Identity | `{owner}/{repository}`; route `{owner}/{repository}::{branch}` |
+| Revisions | Base SHA; expected remote head SHA or `ABSENT` |
+| Executor | Assigned runtime/session |
+| Merge | `{owner}/{repository}::{target-branch}` |
+| External state | Exact keys |
+| Handoff | `allocated`, `active`, `returned`, `blocked`, `released` |
 
-Only the CEO changes lease or handoff state after read-only reconciliation. An unproven, abandoned, or stale lease stays `blocked` until repository identity, local/remote head, worktree or clone path, dirty state, PR state, and prior runtime absence are reconciled. A worker never creates, moves, removes, repairs, prunes, or reassigns a worktree or provider clone unless the envelope authorizes that exact operation.
+CEO-only lease/handoff changes after read-only reconciliation. Unproven/abandoned/stale lease stays `blocked` until repository identity, local/remote head, workspace path, dirty/PR state and prior runtime absence reconcile. Worker creation/move/removal/repair/prune/reassignment of worktree/provider clone requires exact envelope authorization.
 
 CEO-owned handoff transitions are `allocated` after workspace/route verification, `active` when the assigned CEO or worker starts writing, `returned` when that executor stops writing and records complete evidence, and `released` only after both accepted fan-in or explicit terminal disposition and verified local removal or provider disposal. Uncertainty, a failed invariant, or any retained or unverified local worktree/provider clone moves a non-released lease to `blocked`; read-only reconciliation may restore it to `active` for the proven owner or move it to `released` only after the complete release conditions hold.
 

@@ -74,12 +74,11 @@ if the user explicitly requests a change to a policy, permission, skill, agent d
 - Every report names the commands actually executed, their attributed output, skipped checks, and blockers. Never claim a result or coverage that was not observed for the reported code.
 
 ## Scope Codes
-- `ORG`/`org` — Arzov organization: governance, agents, skills, and workspace-level work.
-- `ARZ`/`arz` — Arzov project context under `projects/arzov`.
-- `STG`/`stg` — Streeling project.
-- Scope codes identify central work IDs, Project metadata, specifications, and branch tokens. Organization work uses `ORG`; it never defaults to `ARZ`.
-- Issues created before `ORG` was reinstated keep their assigned scope; the rule applies to new work.
-- Department codes are `TCH` and `GRW`.
+- `ORG`/`org` — Internal corporate organization/workflow/governance, agents and skills.
+- `ARZ`/`arz` — Outward-facing Arzov development; context `.ai/projects/arzov/`.
+- `STG`/`stg` — Streeling; context `.ai/projects/streeling/`.
+- Scope identifies work IDs, Project metadata, specs, branch tokens, not repository prefixes; never `org-` repositories. Internal organization work uses `ORG`, never defaults to `ARZ`.
+- Pre-reinstatement Issues retain assigned scope; new work uses this rule. Departments: `TCH`, `GRW`.
 
 ## Departments and Accountability
 
@@ -93,7 +92,7 @@ The CEO is accountable across all departments:
 `org-worker` may execute bounded packages in any department but owns no department, decision, or fan-in. Functions requiring human expertise remain with the CEO or a named human owner.
 ## Specification-Driven Delivery
 - Every task follows Kickoff → Planning → Implementation; its Issue is minimum SDD and complex/durable work adds one `spec.md`: `.ai/skills/sdd/SKILL.md`.
-- Company specs live under `.ai/specs/`; ordinary project specs under `projects/{project}/.ai/specs/`. Legacy `projects/{project}/specs/` is not a specification root.
+- In `arz-org`: organization specs `.ai/specs/`; project specs `.ai/projects/{project}/specs/`; project skills `.ai/projects/{project}/skills/`. Old `projects/` spec roots are inactive.
 
 ## Delegation
 - The CEO uses dependency graphs and complete work-package envelopes for `org-worker`. Canonical contract: `.ai/skills/core/references/delegation-contract.md`.
@@ -106,7 +105,7 @@ The CEO is accountable across all departments:
 
 Canonical owner: `.ai/skills/technology/references/gitflow-guide.md`.
 
-- `Arzov/arz-org` has permanent `main` only; every started task creates `{scope-code}/{central-issue-number}-{shortname}` from `main` to `main` before clarification. Known child artifacts use exact `feat|fix|chore|rel|hfx|backport` grammar.
+- Code repositories, including `arz-org`: `main`/`dev`, unified GitFlow, own ignored `.ai/.worktrees/{SCOPE}-{issue}-{slug}/`; no bundles/gitlinks. ORG-261 bootstrap/reconciliation exception: canonical guide.
 - Fastlane Match credentials are the repository-role exception: `Arzov/arz-credentials` keeps administrative `main` plus persistent `{project}-{dev|prd}` branches selected by Match. These branches are environment state, not temporary work, and are excluded from ordinary PR cleanup. LOC has no credentials branch.
 
 ## Environments
