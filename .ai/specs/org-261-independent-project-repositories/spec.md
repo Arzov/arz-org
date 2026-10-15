@@ -11,7 +11,7 @@ Central work: `Arzov/arz-org#261`
 | Scope | ORG / TCH; repository names remain independent of work scope |
 | Alignment | Connect: shared project knowledge; Transcend: scalable independent repository operation |
 | Outcome | Independent sibling repositories; centralized project knowledge; unified GitFlow; repository-owned worktrees |
-| Exclusions | No merge, release, deployment, publication, secret processing or credential-state mutation |
+| Exclusions | Initial no-merge gate superseded by explicit human closure below; no release, deployment, publication, secret inspection/decryption or signing-state mutation |
 
 ## 2. Delivery Plan
 
@@ -109,3 +109,20 @@ Arzov/
 - Full product builds/tests/coverage omitted: ignore-only child changes and declarative central policy/config; no executable product behavior changed. `V2 unverified`; `V3 unverified`.
 - Conservation: worker baseline/final line/word counts strictly decrease for rewritten existing policy files; changed rules mapped by package. No exhaustive numbered normative-sentence census was completed, so exact rule-count parity is unverified. Approved amendments: paths, GitFlow, worktree ownership, scope semantics and portable protections; historical bodies preserved.
 - Merge, bootstrap reconciliation, Issue closure, branch/worktree cleanup, release, deployment, publication, spend and outreach: `NOT PERFORMED`.
+
+## Human Closure and Preservation
+
+- Human explicitly requested task closure; dependency-ordered admin merges, bootstrap reconciliation, terminal record updates and eligible route cleanup are authorized. No publication/deployment/spend/outreach authority.
+- Read-only worker inventoried source refs, reflogs, local/ignored paths and registrations before any retirement. Seven historical Infra commits were absent from fresh sibling reachability; other repositories had no missing commits.
+- CEO imported original heads, remotes, tags and checkout HEAD into each sibling's local `refs/archive/org-261/pre-migration/` namespace using native `git fetch --no-tags --no-write-fetch-head <original-source> <explicit-refspecs>`. No remote branch, ordinary local branch or Git configuration was overwritten. All four source-to-sibling reachable-history comparisons, including reflogs, then reported zero missing commits.
+- Original directories moved intact, without overwrite or content inspection, into private `/home/franco/Documentos/Arzov/.preserved-ORG-261/` (`0700`). API/App ignored inventory remains unchanged; explicit original `--git-dir` plus preserved `--work-tree` status checks are clean for all four snapshots. Original module storage is retained; snapshots' old relative `.git` pointers are historical, not active repositories.
+- Config/caches remain recoverable in private snapshots rather than copied/activated in fresh sibling clones; local recovery README records paths and restrictions. This preserves all data while allowing the obsolete `projects/` container to disappear on primary integration.
+
+| Intermediate PR | Verified accepted merge SHA |
+|---|---|
+| `Arzov/stg-api#51` | `38ea0fad079c60ef44476d8d8e52e302b00058ff` |
+| `Arzov/stg-app#46` | `f9c212f4ed9a8dd29db2bca6bd0dbc4d719b70f7` |
+| `Arzov/stg-infra#24` | `ea974bd6505ba316bac6314be7f932db07bad104` |
+
+- All three merge attempts used `--squash --admin --match-head-commit <verified-head>`; provider receipts report `MERGED`. Sibling primary `dev` checkouts fast-forwarded; `.ai/.worktrees/` is now ignored by each owning primary.
+- Remaining ordered closure evidence belongs in the final central PR/bootstrap PR and the single terminal Issue Resolution: central accepted SHA, dev tree parity, lifecycle reconciliation, exact route cleanup and preservation location. Earlier `NOT PERFORMED` entries describe pre-closure checkpoints, not the final outcome.
