@@ -6,7 +6,7 @@ Central work: `Arzov/arz-org#261`
 
 | Field | Contract |
 |---|---|
-| Approval | User approved the plan and requested implementation, including project-local skills and specs under `.ai/projects/` |
+| Approval | User approved implementation and `.ai/projects/` layout; follow-up confirmed all former project repositories beside primary `arz-org`, allowing obsolete containers/workspace removal after preservation |
 | Owner | CEO; human retains closure and destructive-action gates |
 | Scope | ORG / TCH; repository names remain independent of work scope |
 | Alignment | Connect: shared project knowledge; Transcend: scalable independent repository operation |
@@ -19,7 +19,7 @@ Central work: `Arzov/arz-org#261`
 2. Register projects in `.ai/projects/registry.yaml`; migrate README, knowledge, skills and specs into `.ai/projects/{project}/`.
 3. Update canonical governance and runtime adapters together; project skill stubs resolve centralized canonical sources.
 4. Create `dev` from verified `main`; existing `org/261-independent-project-repositories` → `main` is the legacy bootstrap. Under human closure merge child PRs, then PR #262, capture accepted `main` SHA, create non-closing `chore/org-261-bootstrap-dev` from that SHA → `dev`, merge and verify migration parity before Project `Done`, cleanup or new routes. This sole bootstrap reconciliation bypasses normal base/final-PR ordering, never protection.
-5. Clone independent siblings; prove old HEAD ancestry and preserve original ignored configuration. Remove tracked gitlinks/containers in this route; retain originals in primary until closure and exact artifact disposition. Signing checkout is excluded from physical migration pending exact credential-sensitive authorization.
+5. Clone independent siblings; prove old HEAD ancestry and preserve original ignored configuration. User follow-up authorizes native `arz-credentials` clone at the same level, without secret inspection, decryption, rotation, Match execution or signing-branch mutation. Remove tracked gitlinks/containers in this route; retain originals until integration and safe artifact disposition.
 6. Validate static references, runtime discovery, independent Git storage and cleanup rules; retain this task route until explicit human closure.
 
 | Location | Contract |
@@ -66,7 +66,7 @@ Declarative migration: static/schema/runtime validation, no artificial executabl
 | `Arzov/stg-api` | Independent sibling `stg-api`; PR #51 `chore/org-261-repository-worktrees` → `dev`; old HEAD ancestor of new `dev` |
 | `Arzov/stg-app` | Independent sibling `stg-app`; PR #46 same branch/target; old HEAD ancestor of new `dev` |
 | `Arzov/stg-infra` | Independent sibling `stg-infra`; PR #24 same branch/target; old HEAD ancestor of new `dev` |
-| `Arzov/arz-credentials` | Registered only; original signing checkout/storage untouched, no secret inspection/copy; exact physical disposition remains blocked |
+| `Arzov/arz-credentials` | Independent sibling `arz-credentials` cloned on administrative `main`; original and new HEAD `75940cea397c16c60f02de84201616a1fa98d5c9`; original untouched, no signing operations |
 
 - Child worktrees: each owning clone `.ai/.worktrees/ORG-261-repository-worktrees/`; this central task retains its already allocated legacy bundle path until closure, no active-worktree move.
 - Ignore-rule bootstrap: child primary clones do not ignore the new worktree root until their PRs integrate; primary `.ai/` is accounted local migration state. No broad add/clean there.
@@ -74,6 +74,22 @@ Declarative migration: static/schema/runtime validation, no artificial executabl
 - Original primary `projects/` and workspace file remain on old `main` until authorized integration; physical removal waits for preservation/disposition, never force deletion.
 - Historical specs moved without body changes; old paths inside records remain historical, current roots/registry govern resume. Knowledge/skill directories without content are not scaffolded.
 - Review: fresh read-only worker found stale engineering GitFlow and missing dev bootstrap reconciliation; CEO corrected both before final validation.
+
+### Confirmed Sibling Layout
+
+```text
+Arzov/
+  arz-org/
+  arz-credentials/
+  stg-api/
+  stg-app/
+  stg-infra/
+```
+
+- User approved this location explicitly in follow-up; registry `workspace.clone_root: ..` already encodes it relative to primary `arz-org`, never the task worktree.
+- CEO executed `git clone --branch main https://github.com/Arzov/arz-credentials.git /home/franco/Documentos/Arzov/arz-credentials` after verifying the destination parent and absence; native Git transferred repository objects, not a manual secret-file export. No secret contents inspected, printed or decrypted; remote signing branches were not mutated.
+- CEO verified the signing clone's root, private `.git`, clean status, exact old HEAD ancestry and sole administrative `main` worktree; originals remain preserved until integration/cleanup, not evidence of a missing independent clone.
+- Physical deletion of primary `projects/` remains pending integration plus preservation/disposition of original ignored configuration. The approved obsolete workspace removal is already committed in PR #262, not yet applied to primary `main`.
 
 ### Validation Receipts
 
