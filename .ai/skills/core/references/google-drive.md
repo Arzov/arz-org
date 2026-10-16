@@ -1,6 +1,6 @@
 # Corporate Google Drive
 
-Canonical Drive framework · existing connected tools only · no MCP or executable installer. Setup inspects identity, capabilities, and scaffold metadata, never file contents.
+Canonical Drive framework · existing connected tools only · no MCP. Authorized Drive operations inspect identity, capabilities, and scaffold metadata, never file contents.
 
 ## Identity and Authority
 
@@ -11,22 +11,21 @@ Canonical Drive framework · existing connected tools only · no MCP or executab
 | Name match | Names are not unique; resolve organization ownership and stable `driveId`, read back by ID; duplicates or ambiguous ownership → stop, report candidates without choosing by name |
 | Identity verified | Membership or corporate identity is not administrator authority; verify applicable administrative capability and provider creation permissions before create-if-absent |
 | Admin verification unavailable | No creation; report provider/user limitation and pending exact operation, never invent a capability or silently change identity |
-| Connection absent or insufficient | Partial local framework installation; Drive pending with missing capability/denied operation; no account connection, credential request, automatic tool installation, or readiness guarantee |
-| Sharing, membership, security settings | Separate exact authorization; installation never silently changes permissions, restrictions, membership, or security posture |
+| Connection absent or insufficient | Drive operation pending with missing capability/denied operation; no account connection, credential request, automatic tool installation, or readiness guarantee |
+| Sharing, membership, security settings | Separate exact authorization; scaffolding never silently changes permissions, restrictions, membership, or security posture |
 
-## Bootstrap and Install
+## Drive Scaffolding
 
 | Intent | Boundary |
 |---|---|
-| Read-only bootstrap | [Desktop bootstrap](desktop-workspaces.md#copyable-folder-bootstrap); load local framework and report readiness, no Drive mutation |
-| Explicit `install framework` | [Desktop install](desktop-workspaces.md#explicit-framework-install); verify agents/skills and existing Drive connection; bounded metadata inspection and safe missing scaffolding under the sequence below |
-| Missing DEV unit/folders | if install authorized, corporate organization/admin capability verified, absence proven, and provider permits → create only exact necessary DEV scaffold |
-| Missing PRD unit/folders | Notify user of exact create action and target (existing `driveId`/parent IDs, or organization and proposed new unit); obtain exact explicit authorization before creation; generic install is insufficient |
+| Metadata inspection | Exact authorized Drive scope · existing connection · no local agent/skill verification implied |
+| Missing DEV unit/folders | if scaffolding authorized, corporate organization/admin capability verified, absence proven, and provider permits → create only exact necessary DEV scaffold |
+| Missing PRD unit/folders | Notify user of exact create action and target (existing `driveId`/parent IDs, or organization and proposed new unit); obtain exact explicit authorization before creation |
 | PRD content or permissions | No automatic creation/upload or permission change; scaffold authorization does not authorize content or security changes |
 
 ### Idempotent Scaffold Sequence
 
-1. Verify local framework, connected identity, corporate organization, administrative capability, and available shared-drive operations. Do not activate stored keys or impersonate another identity.
+1. Verify connected identity, corporate organization, administrative capability, and available shared-drive operations. Do not activate stored keys or impersonate another identity.
 2. List shared-drive metadata through every `nextPageToken`; verify appropriate organization-wide visibility with proven administrator privilege. `useDomainAdminAccess=true` is not a privilege grant. Hidden/inaccessible drives, incomplete listing, denied admin enumeration, or unsupported tools → absence unverified, not missing; no creation.
 3. Resolve each official name to its corporate `driveId`; read back metadata, ownership/organization evidence and permissions/capabilities. No result from membership-only visibility or a not-found response does not prove nonexistence.
 4. Inspect only necessary folder metadata under the verified drive and parent IDs; include shared-drive support, folder MIME type, non-trashed state, and complete pagination. Verify write capability on each parent; same-name duplicate, wrong parent, inaccessible folder, or incomplete result → stop that target, never create a substitute.
@@ -48,7 +47,7 @@ Expand braces only to the listed known projects/departments. All folder segments
 
 | Trigger | Placement / creation |
 |---|---|
-| Framework installation | Necessary known-project and listed-department skeleton only; organization-level artifacts belong to the applicable Arzov department, with no separate root `org` tree; no invented projects/departments or speculative work/ad-hoc folders |
+| Authorized scaffolding | Necessary known-project and listed-department skeleton only; organization-level artifacts belong to the applicable Arzov department, with no separate root `org` tree; no invented projects/departments or speculative work/ad-hoc folders |
 | Reusable approved material | Department `reference/`; create only when needed, subject to environment gate |
 | Concrete tracked work | Central Issue in `Arzov/arz-org`, then `Arzov Work` under [work-management owner](../../work-management/references/work-management.md); real Issue number before Issue-linked folder, no fabricated Issue |
 | Conversation or planning only | No Issue and no empty work folder per chat; no automatic artifacts |
@@ -71,11 +70,11 @@ ad-hoc-export = {yyyy-mm-dd}-{slug}-{artifact}-{description}-v{NN}.{ext}
 | Native document | Stable name and provider ID/URL; revisions remain provider-native, no date/version rename per edit |
 | Export | Explicit authorized detached copy; date and zero-padded version such as `v01`; real extension, never a renamed incompatible format |
 | Hypothetical examples only | Folder `org-123-framework-review`; files `org-123-decision-summary`, `org-123-decision-summary-2026-10-13-v01.pdf`, `2026-10-13-team-notes-summary` — not real Issues/artifacts |
-| Handoff | [Official tools metadata](official-tools.md#artifact-continuity) and [desktop continuity](desktop-workspaces.md#cross-client-continuity); local work mode versus detached uploads explicit, no unrequested copy or synchronization |
+| Handoff | [Official tools metadata](official-tools.md#artifact-continuity) and [runtime continuity](desktop-workspaces.md#runtime-continuity); local work mode versus detached uploads explicit, no unrequested copy or synchronization |
 
 ## Manual Secret Storage
 
-User permits Drive secret storage with appropriate access, including PRD. User-manual upload is the default; a dedicated vault is recommended, not required. Setup never processes secret files.
+User permits Drive secret storage with appropriate access, including PRD. User-manual upload is the default; a dedicated vault is recommended, not required. Scaffolding never processes secret files.
 
 | Trigger | Guidance / boundary |
 |---|---|
@@ -83,7 +82,7 @@ User permits Drive secret storage with appropriate access, including PRD. User-m
 | Environment | PRD secrets only in authorized PRD storage; DEV holds DEV secrets only, never PRD credentials |
 | Before manual upload | User checks actual sharing, inherited membership/permissions, link access, external recipients, and download/copy risks; `access` or `security` directory labels do not enforce access control |
 | Sharing unsafe or unverified | Report uncertainty; user verifies/restricts access under separate authorization before upload, no silent permission repair |
-| Setup | No secret-content read/search/index/upload/download/export/sync; folder/identity/capability metadata only, no browsing secret-file inventory |
+| Scaffolding | No secret-content read/search/index/upload/download/export/sync; folder/identity/capability metadata only, no browsing secret-file inventory |
 | Agent input or evidence | Never request secret values, contents, or actual credential filenames identifying sensitive IDs; never copy secrets into Git, chat, logs, or evidence |
 | Secret-file metadata | Minimal non-secret purpose/environment and restricted reference only when authorized; no broad index, public inventory, or general continuity table containing sensitive identifiers |
 | Stored GCP keys | Storage is not activation authority; [native-user authentication owner](standards.md#google-cloud-operator-authentication) unchanged; service account only for user-identified bounded test |

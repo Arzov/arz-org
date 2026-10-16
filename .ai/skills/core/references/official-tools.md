@@ -1,6 +1,6 @@
 # Official Tools
 
-Arzov framework official tools: GitHub, Google Cloud Platform (GCP), Google Drive. Availability/authentication is not authorization; new connections remain user-controlled. Explicit framework install uses existing connected Drive tools under [Drive policy](google-drive.md), separate from read-only bootstrap.
+Arzov framework official tools: GitHub, Google Cloud Platform (GCP), Google Drive. Availability/authentication is not authorization; new connections remain user-controlled. Drive scaffolding is a separately authorized provider operation under [Drive policy](google-drive.md).
 
 ## Tool Map
 
@@ -21,7 +21,7 @@ Arzov framework official tools: GitHub, Google Cloud Platform (GCP), Google Driv
 | GCP PRD mutation | Exact human notification/authorization and provider permission under the [PRD owner](standards.md#google-cloud-operator-authentication); tool availability never replaces this gate |
 | GitHub mutation | Approved bounded operation under [GitHub authority](../../github-operations/SKILL.md); lifecycle gates remain [work management](../../work-management/references/work-management.md#lifecycle) |
 | Drive artifact operation | Exact authorized artifact/action and visibility; no unrequested upload, download, sharing, export, or folder synchronization |
-| Explicit framework install | [Drive scaffold gates](google-drive.md#bootstrap-and-install) and [INSTALL procedure](desktop-workspaces.md#explicit-framework-install); missing connection/admin verification → partial/pending, never personal fallback |
+| Drive scaffold operation | [Drive scaffold gates](google-drive.md#drive-scaffolding); missing connection/admin verification → pending, never personal fallback |
 | Drive secret-storage advice | User-manual upload allowed with appropriate access; [manual-secret owner](google-drive.md#manual-secret-storage); no setup content processing, broad secret inventory, or secret copies |
 | Additional tool, plugin, or skill discovered | Record useful evidence in the relevant internal skill reference within authorized work; [candidate procedure](../../technology/references/tool-candidates.md); no automatic adoption |
 
@@ -38,4 +38,4 @@ Provider record remains authoritative; repository records retain authorized supp
 | Disposition | Provider-native artifact or explicitly authorized detached export; canonical owner, approved next action, unresolved access/freshness gaps |
 
 - if provider metadata or permission is unavailable → retain only authorized known facts and report the limitation; never invent access, revision, or synchronization guarantees.
-- Session continuity: [Desktop workspaces](desktop-workspaces.md#cross-client-continuity); publication and external execution: [work-management owner](../../work-management/references/work-management.md#growth-and-external-execution).
+- Runtime continuity: [Repository workspace preflight](desktop-workspaces.md#runtime-continuity); publication and external execution: [work-management owner](../../work-management/references/work-management.md#growth-and-external-execution).

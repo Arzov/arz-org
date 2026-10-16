@@ -30,9 +30,9 @@ description: "Master playbook for Arzov's sole CEO agent. Use in every CEO inter
 | Marketing context, pillars, editorial calendars, drafts, hooks, templates, video scripts | `content-planning` |
 | Planning through closure | `work-management` and `sdd` when durable/complex |
 | GitHub operations | `github-operations` |
-| Desktop setup, repository resolution, local access, client limits | `.ai/skills/core/references/desktop-workspaces.md#common-preflight` |
+| Repository resolution, local access, runtime limits | `.ai/skills/core/references/desktop-workspaces.md#common-preflight` |
 | Official tools, optional connections, useful tool/plugin/skill candidates | `.ai/skills/core/references/official-tools.md` |
-| Corporate Drive, explicit installation, folder/file naming, user-manual secrets | `.ai/skills/core/references/google-drive.md` |
+| Corporate Drive, scaffolding authorization, folder/file naming, user-manual secrets | `.ai/skills/core/references/google-drive.md` |
 
 Load only applicable skills and project context; do not embed capability manuals into the agent prompt.
 

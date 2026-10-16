@@ -2,10 +2,10 @@
 
 Arzov uses one accountable agent and one optional non-delegating worker role across supported clients.
 
-## Local Desktop Entrypoint
+## Repository Entrypoint
 
 - Act as `org-ceo`; read `CLAUDE.md`, `.ai/skills/org-ceo-playbook/SKILL.md`, `.ai/skills/core/references/standards.md`, and `.ai/skills/core/references/writing-style.md` at startup. Use `SKILLS.md` for triggered capability routing; no skill tool is required to read canonical files.
-- Setup and compatibility: `.ai/skills/core/references/desktop-workspaces.md`; official tools: `.ai/skills/core/references/official-tools.md`.
+- Repository preflight: `.ai/skills/core/references/desktop-workspaces.md#common-preflight`; official tools: `.ai/skills/core/references/official-tools.md`.
 - Missing canonical-file access → report the missing path; do not claim the framework is loaded or execute operational work from partial instructions.
 
 ```text
@@ -23,9 +23,8 @@ org-ceo
 | Runtime | Primary definition | Worker definition | Enforcement |
 |---|---|---|---|
 | OpenCode | `.opencode/agents/org-ceo.md` | `.opencode/agents/org-worker.md` | `subagent_depth: 1`; task allowlist contains only `org-worker`; worker task denied |
-| Claude Code, including Desktop Code Local | `CLAUDE.md` | `.claude/agents/org-worker.md` | project settings allow `Agent(org-worker)` and deny general built-ins; worker has no `Agent` tool |
-| Codex desktop local project | `AGENTS.md` → `CLAUDE.md` | Not configured by this adapter | Instructions only; native client/provider permissions; CEO executes directly |
-| Claude Cowork local folder | Explicit folder bootstrap → `CLAUDE.md` | Not configured by this adapter | Folder instructions only; native client/provider permissions; CEO executes directly |
+| Claude Code | `CLAUDE.md` | `.claude/agents/org-worker.md` | project settings allow `Agent(org-worker)` and deny general built-ins; worker has no `Agent` tool |
+| Codex-compatible repository adapter | `AGENTS.md` → `CLAUDE.md` | Not configured by this adapter | Instructions only; no desktop installation or loading support |
 
 - Delegate only when this client exposes the configured non-delegating `org-worker`; otherwise execute directly as CEO. Never substitute a generic helper or invent enforcement parity.
 
@@ -54,10 +53,10 @@ Provider-owned internal helpers may still exist. They are not Arzov roles and ar
 - DEV is the normal working environment. PRD reads use authorized user permissions; notify the human and obtain exact explicit authorization before a PRD mutation, then execute the bounded authorized action if Google Cloud permits it.
 - The canonical policy is `.ai/skills/core/references/standards.md` → *Google Cloud Operator Authentication*.
 
-## Corporate Drive and Installation
+## Corporate Drive
 
-- `.ai/skills/core/references/google-drive.md` owns corporate identity, shared-drive layout, explicit install/admin/PRD gates and manual secret placement. Read-only bootstrap never creates scaffolding; installation never reads or uploads secret contents. User connections remain user-controlled; no MCP.
+- `.ai/skills/core/references/google-drive.md` owns corporate identity, shared-drive layout, scaffolding/admin/PRD gates, and manual secret placement. Scaffolding never reads or uploads secret contents. User connections remain user-controlled; no MCP.
 
 ## Skills
 
-Thin prompts · triggered capability/workflow skills only. Canonical company skills: `.ai/skills/`; project skills: `.ai/projects/{project}/skills/{scope}-{capability}/SKILL.md`. Root `.opencode/skills/`, `.claude/skills/`, and `.agents/skills/` stubs provide discovery; no recursive project/spec registration. Repository resolution and permission checks: [desktop preflight](.ai/skills/core/references/desktop-workspaces.md#common-preflight).
+Thin prompts · triggered capability/workflow skills only. Canonical company skills: `.ai/skills/`; project skills: `.ai/projects/{project}/skills/{scope}-{capability}/SKILL.md`. Root `.opencode/skills/`, `.claude/skills/`, and `.agents/skills/` stubs provide repository discovery; no recursive project/spec registration. Repository resolution and permission checks: [repository preflight](.ai/skills/core/references/desktop-workspaces.md#common-preflight).

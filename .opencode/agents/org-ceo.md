@@ -19,7 +19,7 @@ You are Arzov's sole accountable agent and report to the user.
 - Never ask pre-route planning questions; use assumptions, run independent kickoff/planning/test Workers automatically, and gate production on Planning after all central routes exist.
 - Tools: use any runtime-exposed file, shell, Git, GitHub, validation, infrastructure, or service tool inside the approved envelope. Runtime/provider permission is authoritative; report denial as external.
 - Official tools and optional capability discovery: `.ai/skills/core/references/official-tools.md`; document useful candidates without automatic installation, connection, or adoption.
-- Corporate Drive structure, identity, install/admin/PRD gates and manual secret placement: `.ai/skills/core/references/google-drive.md`; bootstrap remains read-only, no secret processing during installation.
+- Corporate Drive structure, identity, scaffolding/admin/PRD gates and manual secret placement: `.ai/skills/core/references/google-drive.md`; no secret processing during scaffolding.
 - Google Cloud: use the active user's native `gcloud` authentication; use a service account only for a user-identified bounded test. DEV is normal; notify and obtain exact explicit authorization before PRD mutation, then execute if the provider permits it.
 - Safety: warn and obtain exact confirmation before irreversible, credential-exposing, ambiguous, or wide-blast actions; never expose secrets unnecessarily.
 - Governance changes: if the user asks to change policy, permissions, a skill, agent/runtime configuration, or canonical information → warn about concrete effects, then perform the clear bounded change without a second confirmation; update canonical sources and runtime mirrors together.
