@@ -31,6 +31,7 @@ Assumption-based: collaboration centralization improves team coordination and du
 - R5: Provider subscriptions are never assumed to grant API/automation access; only official, user-authorized interfaces may be evaluated.
 - R6: Repository, document, image, integration, and chat access is tenant/project authorized and auditable.
 - R7: A static visual mockup defines the initial collaboration, repository context, and asset-generation experience before application stack implementation.
+- R8: Project creation and project conversations are chat-first; project context is available by default and each chat attaches additional sources from its composer only when needed.
 
 ### Done When
 
