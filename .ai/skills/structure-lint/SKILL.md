@@ -19,7 +19,7 @@ Layout only; no content judgment, merge, historical deletion or provider authori
 | S7 | Project skill at `.ai/projects/{project}/skills/{scope}-{capability}/SKILL.md`; matching frontmatter/root runtime stubs; explicit stable discovery, no recursive specs registration or empty automatic skills | auto |
 | S8 | Markdown at the repository root is exactly `README.md`, `CLAUDE.md`, `AGENTS.md`, `SKILLS.md` | auto |
 | S9 | Concrete backticked paths resolve from documented roots; portable `.ai/projects/registry.yaml`, no personal absolute paths | auto |
-| S10 | No empty/orphan directories, submodules/gitlinks or `arzov.code-workspace`; independent clones, ignored per-repository `.ai/.worktrees/{SCOPE}-{issue}-{slug}/`, no central bundle | auto |
+| S10 | No empty/orphan directories, submodules/gitlinks or `arzov.code-workspace`; independent clones, ignored per-repository `.ai/.worktrees/{SCOPE}-{issue}-{slug}/`, no central bundle; approved `arz-org` workbench source/prototype exception | auto |
 | S11 | No two skills claim the same trigger | **report only** |
 
 - S11: report pair/trigger/recommendation; human decides merge/rename/delete. Historical rewrite → stop/report. `auto` repairs remain envelope-bounded; preserve unrelated work.
@@ -33,6 +33,7 @@ Layout only; no content judgment, merge, historical deletion or provider authori
 | `.opencode/specs/` mentions inside historical specifications | Past locations, preserved as evidence |
 | Repository prefix `arz` | Naming independent of ORG internal/corporate and ARZ public/external development scopes |
 | Fastlane Match signing repository | Separate credential gate; permanent signing branches excluded from ordinary cleanup |
+| Arzov collaboration workbench | Approved product source and prototypes live in `arz-org`; other product code remains in independent clones |
 
 ## Checks
 

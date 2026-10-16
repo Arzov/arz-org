@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Arzov Workbench — Mockup</title>
+    <style>
+      :root { --bg:#0b1020; --panel:#121a30; --line:#24304d; --text:#edf2ff; --muted:#97a4c3; --accent:#7c6cff; --mint:#4de2b1; --warning:#ffbc5c; }
+      * { box-sizing:border-box; } body { margin:0; color:var(--text); background:radial-gradient(circle at 85% -10%,#28336b 0,transparent 30%),var(--bg); font:14px/1.45 Inter,ui-sans-serif,system-ui,sans-serif; }
+      button { border:0; color:inherit; cursor:pointer; font:inherit; } .app { display:grid; grid-template-columns:250px minmax(480px,1fr) 310px; min-height:100vh; }
+      aside, main { border-right:1px solid var(--line); } .left { padding:18px 14px; background:#0d1427; } .brand { display:flex; gap:10px; align-items:center; font-weight:800; font-size:17px; padding:4px 7px 22px; } .mark { display:grid; place-items:center; width:28px; height:28px; border-radius:9px; background:linear-gradient(135deg,var(--accent),#aa7cff); }
+      .workspace { border:1px solid var(--line); border-radius:10px; padding:10px; display:flex; justify-content:space-between; color:var(--muted); } .new { width:100%; margin:16px 0; padding:10px; border-radius:9px; background:var(--accent); font-weight:700; }
+      .label { color:var(--muted); font-size:11px; font-weight:700; letter-spacing:.08em; margin:18px 8px 7px; text-transform:uppercase; } .nav { padding:9px 8px; border-radius:8px; color:var(--muted); } .nav.active { background:#202b50; color:#fff; } .dot { display:inline-block; width:7px; height:7px; margin-right:9px; border-radius:50%; background:var(--mint); } .bottom { position:absolute; bottom:20px; color:var(--muted); padding:8px; }
+      main { min-width:0; } .top { height:68px; padding:0 24px; display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line); } .crumb { color:var(--muted); } .crumb b { color:#fff; } .status { padding:6px 10px; border-radius:20px; background:#173d38; color:var(--mint); font-size:12px; }
+      .content { max-width:920px; margin:auto; padding:30px 40px; } h1 { margin:0; font-size:26px; } .subtitle { color:var(--muted); margin:6px 0 28px; } .ideas { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-bottom:22px; } .idea { min-height:98px; padding:14px; text-align:left; border:1px solid var(--line); border-radius:12px; background:linear-gradient(145deg,#17213d,#111a31); } .idea strong { display:block; margin:8px 0 2px; } .idea span { color:var(--muted); font-size:12px; }
+      .conversation { border:1px solid var(--line); border-radius:14px; background:rgba(14,21,42,.8); overflow:hidden; } .chat-head { padding:14px 18px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; } .message { display:flex; gap:12px; padding:18px; } .avatar { width:30px; height:30px; border-radius:9px; background:#31416e; display:grid; place-items:center; font-size:12px; font-weight:800; } .assistant .avatar { background:var(--accent); } .message p { margin:2px 0; color:#dbe3fa; } .message small { color:var(--muted); } .artifact { margin:0 18px 18px 60px; padding:12px; border:1px solid #46588a; border-radius:10px; background:#14213b; display:flex; gap:12px; align-items:center; } .preview { width:46px; height:46px; border-radius:7px; background:linear-gradient(135deg,#ffcb76,#8d70ff 55%,#1cc5a4); } .composer { display:flex; gap:10px; padding:14px; border-top:1px solid var(--line); } .composer input { flex:1; border:1px solid var(--line); border-radius:9px; padding:11px; background:#0c1327; color:#fff; } .send { padding:0 15px; border-radius:9px; background:var(--accent); }
+      .right { padding:20px 16px; background:#0d1427; } .card { padding:14px; margin-bottom:13px; border:1px solid var(--line); border-radius:12px; background:#111a30; } .card h2 { margin:0 0 12px; font-size:13px; } .row { display:flex; justify-content:space-between; padding:7px 0; color:var(--muted); border-bottom:1px solid #202a44; } .row:last-child { border:0; } .tag { color:var(--mint); font-size:12px; } .connect { padding:9px; width:100%; border-radius:8px; color:#c9c1ff; background:#25204c; } .muted { color:var(--muted); font-size:12px; }
+      @media (max-width:900px) { .app { grid-template-columns:220px 1fr; } .right { display:none; } } @media (max-width:650px) { .app { display:block; } .left { display:none; } .content { padding:22px 16px; } .ideas { grid-template-columns:1fr; } }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <aside class="left">
+        <div class="brand"><span class="mark">A</span> Arzov Workbench</div>
+        <div class="workspace">Arzov <span>⌄</span></div>
+        <button class="new">＋ New project</button>
+        <div class="label">Projects</div>
+        <div class="nav active"><span class="dot"></span>Collaboration Workbench</div>
+        <div class="nav">Streeling</div><div class="nav">Company Operations</div>
+        <div class="label">Views</div><div class="nav">⌂ Home</div><div class="nav">▣ Artifacts</div><div class="nav">⌘ Runs</div>
+        <div class="bottom">● Signed in as Franco</div>
+      </aside>
+      <main>
+        <header class="top"><div><b>Collaboration Workbench</b><span class="crumb"> / Product discovery</span></div><span class="status">● Local prototype</span></header>
+        <section class="content">
+          <h1>What should we build today?</h1><p class="subtitle">A shared workspace for code, documents, images and AI-assisted work.</p>
+          <div class="ideas"><button class="idea">✦<strong>Generate an image</strong><span>Campaign, interface or product concept</span></button><button class="idea">▤<strong>Create a document</strong><span>Brief, proposal or technical plan</span></button><button class="idea">&lt;/&gt;<strong>Explore a repository</strong><span>Ask questions about selected code</span></button></div>
+          <div class="conversation"><div class="chat-head"><b>Launch visual direction</b><span class="muted">3 context sources</span></div>
+            <div class="message"><div class="avatar">FB</div><div><small>You</small><p>Create a visual concept for the first collaboration-workbench dashboard. It should feel focused, trustworthy and creative.</p></div></div>
+            <div class="message assistant"><div class="avatar">AI</div><div><small>Arzov assistant · mock provider</small><p>I can create a visual direction from the selected product brief and repository context. The real model connection remains disabled in this prototype.</p></div></div>
+            <div class="artifact"><div class="preview"></div><div><b>dashboard-direction.png</b><br><span class="muted">Generated artifact · mock preview · project-scoped</span></div></div>
+            <div class="composer"><input aria-label="Message" placeholder="Ask, create, or attach context…" /><button class="send">Send ↑</button></div>
+          </div>
+        </section>
+      </main>
+      <aside class="right"><div class="card"><h2>Project context</h2><div class="row"><span>Repository</span><span class="tag">arz-org</span></div><div class="row"><span>Branch</span><span>feat/org-278…</span></div><div class="row"><span>Access</span><span class="tag">Read-only</span></div></div>
+        <div class="card"><h2>Attached context</h2><div class="row"><span>Product brief</span><span>PDF</span></div><div class="row"><span>App architecture</span><span>MD</span></div><div class="row"><span>Mockup reference</span><span>PNG</span></div></div>
+        <div class="card"><h2>Integrations</h2><p class="muted">Connections are intentionally disabled in the mockup.</p><button class="connect">Review connection policy</button></div>
+      </aside>
+    </div>
+  </body>
+</html>

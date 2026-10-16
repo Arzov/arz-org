@@ -110,6 +110,7 @@ The CEO is accountable across all departments:
 Canonical owner: `.ai/skills/technology/references/gitflow-guide.md`.
 
 - Code repositories, including `arz-org`: `main`/`dev`, unified GitFlow, own ignored `.ai/.worktrees/{SCOPE}-{issue}-{slug}/`; no bundles/gitlinks. ORG-261 bootstrap/reconciliation exception: canonical guide.
+- Product code normally uses independent sibling clones. The Arzov collaboration workbench is the explicit `arz-org` exception; its application source, Docker topology, and prototypes are versioned in this repository under its approved delivery plan.
 - Fastlane Match credentials are the repository-role exception: `Arzov/arz-credentials` keeps administrative `main` plus persistent `{project}-{dev|prd}` branches selected by Match. These branches are environment state, not temporary work, and are excluded from ordinary PR cleanup. LOC has no credentials branch.
 
 ## Environments

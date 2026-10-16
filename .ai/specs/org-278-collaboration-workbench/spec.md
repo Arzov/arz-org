@@ -30,6 +30,7 @@ Assumption-based: collaboration centralization improves team coordination and du
 - R4: Optional local companion owns local filesystem/repository access; default v1 access is read-only and disabled.
 - R5: Provider subscriptions are never assumed to grant API/automation access; only official, user-authorized interfaces may be evaluated.
 - R6: Repository, document, image, integration, and chat access is tenant/project authorized and auditable.
+- R7: A static visual mockup defines the initial collaboration, repository context, and asset-generation experience before application stack implementation.
 
 ### Done When
 
@@ -64,6 +65,7 @@ Use `ModelProviderPort` and `ToolProviderPort`; start with deterministic fakes. 
 | Artifact/action | Location/provider | Branch or authorization |
 |---|---|---|
 | Architecture and security specification | `.ai/specs/org-278-collaboration-workbench/spec.md` | Central `feat/org-278-build-collaboration-workbench` → `dev` |
+| Visual mockup | `prototypes/collaboration-workbench/index.html` | Central `feat/org-278-build-collaboration-workbench` → `dev` |
 | Product source | `Arzov/arz-org` | Existing central route; application layout pending architecture decision |
 | Docker topology | `arz-org` | Planned collaboration-core package |
 | Provider/MCP/local companion evaluation | Official provider interfaces / user machine | Separate human-approved integration package per provider/tool |
@@ -132,9 +134,10 @@ Executable applicability: yes — after the application layout and stack are app
 |---|---|---|---|---|
 | W1 | CEO + worker | none | Architecture investigation and repository strategy | Completed V1 research |
 | W2 | CEO + worker | none | Threat model, trust boundaries, and human decisions | Completed V1 research |
-| W3 | CEO | W1, W2 | Approve this specification and resolve human decisions | Human planning gate |
-| W4 | CEO | W3 | Define approved `arz-org` application layout, stack, and Docker boundaries | Architecture decision record |
-| W5 | CEO | W4 | Author TT1–TT5 and Docker/readme contract before production code | V3 test-contract envelope |
-| W6 | CEO/worker | W5 | Collaboration core: projects, chats, attachments, context, authorization, audit, fake provider | Path-disjoint implementation envelopes |
-| W7 | CEO/worker | W6 | Repository snapshot port and Dockerized local development | Path-disjoint implementation envelopes |
-| W8 | CEO | W7 | Per-provider/MCP/companion evaluation and authorization decision | Separate integration packages |
+| W3 | CEO | W1, W2 | Create and review the static visual mockup | V1 prototype review |
+| W4 | CEO | W3 | Approve this specification and resolve human decisions | Human planning gate |
+| W5 | CEO | W4 | Define approved `arz-org` application layout, stack, and Docker boundaries | Architecture decision record |
+| W6 | CEO | W5 | Author TT1–TT5 and Docker/readme contract before production code | V3 test-contract envelope |
+| W7 | CEO/worker | W6 | Collaboration core: projects, chats, attachments, context, authorization, audit, fake provider | Path-disjoint implementation envelopes |
+| W8 | CEO/worker | W7 | Repository snapshot port and Dockerized local development | Path-disjoint implementation envelopes |
+| W9 | CEO | W8 | Per-provider/MCP/companion evaluation and authorization decision | Separate integration packages |

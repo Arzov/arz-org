@@ -1,6 +1,6 @@
 # Arzov Workspace
 
-Strategy, Technology, Growth, and SDD. Canonical governance: `.ai/**`; repository adapters: `opencode.json`, `.opencode/**`, `CLAUDE.md`, `.claude/**`, `.agents/**`, `.github/**`, and root operator documents. Project context: `.ai/projects/`; code: independent sibling clones.
+Strategy, Technology, Growth, and SDD. Canonical governance: `.ai/**`; repository adapters: `opencode.json`, `.opencode/**`, `CLAUDE.md`, `.claude/**`, `.agents/**`, `.github/**`, and root operator documents. Project context: `.ai/projects/`; the collaboration workbench is the governed product-code exception inside this repository.
 
 ## Repository Runtime Boundary
 
@@ -74,6 +74,8 @@ Resolve [tracking mode](.ai/skills/work-management/references/work-management.md
 | Project context | Peer `.ai/projects/{project}/README.md`, `knowledge/`, `skills/`, `specs/{scope}-{issue}-{slug}/spec.md`; no project owns company governance |
 | Organization context | `.ai/skills/`, `.ai/specs/`; Issues, skills, approved specs/ADRs, code and tests authoritative by concern |
 | Workspaces | Each repository's ignored `.ai/.worktrees/{SCOPE}-{issue}-{slug}/`; no central bundle; human closure cleanup per repository, permanent `main`/`dev` and Match signing branches excluded |
+
+- Product code normally lives in independent sibling clones. The Arzov collaboration workbench is the explicit exception: its application source, Docker topology, and prototype artifacts live in `arz-org`; no submodule, gitlink, or sibling repository is created for it.
 
 ## Canonical Terminology
 
