@@ -31,8 +31,8 @@ Bureaucracy is a cost, not a virtue — apply each rule in proportion to actual 
 
 ## Runtime and Tool Authority
 
-- Official framework tools, user-controlled connections, candidate discovery, and external artifacts: `.ai/skills/core/references/official-tools.md`; local desktop setup without MCP: `.ai/skills/core/references/desktop-workspaces.md`.
-- Corporate Drive identity, `arzov-dev`/`arzov-prd`, explicit installation, layout, and user-manual secret placement: `.ai/skills/core/references/google-drive.md`. Drive permission never authorizes credential activation or replaces Google Cloud authentication rules.
+- Official framework tools, user-controlled connections, candidate discovery, and external artifacts: `.ai/skills/core/references/official-tools.md`; repository preflight: `.ai/skills/core/references/desktop-workspaces.md#common-preflight`.
+- Corporate Drive identity, `arzov-dev`/`arzov-prd`, scaffolding authorization, layout, and user-manual secret placement: `.ai/skills/core/references/google-drive.md`. Drive permission never authorizes credential activation or replaces Google Cloud authentication rules.
 - The CEO and bounded workers may use runtime-exposed tools inside the approved envelope. The CEO retains accountability and fan-in.
 - The runtime, operating system, GitHub, and each external service decide whether an operation is technically permitted. Report an external denial as a provider limitation, never as Arzov policy.
 - Before an irreversible, credential-exposing, ambiguous, or wide-blast action → warn the human and obtain exact confirmation. For a clear bounded action already approved in the plan or envelope → proceed without per-command confirmation.

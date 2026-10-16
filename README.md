@@ -1,12 +1,10 @@
 # Arzov Workspace
 
-Strategy, Technology and Growth through OpenCode, Codex/Claude desktop and SDD. Canonical governance: `.ai/**`; adapters: `opencode.json`, `.opencode/**`, `CLAUDE.md`, `.claude/**`, `.agents/**`, `.github/**` and root operator documents. Project context: `.ai/projects/`; code: independent sibling clones.
+Strategy, Technology, Growth, and SDD. Canonical governance: `.ai/**`; repository adapters: `opencode.json`, `.opencode/**`, `CLAUDE.md`, `.claude/**`, `.agents/**`, `.github/**`, and root operator documents. Project context: `.ai/projects/`; code: independent sibling clones.
 
-## Desktop Setup — No MCP
+## Repository Runtime Boundary
 
-1. Open the local `arz-org` folder in Codex or Claude Code Local; for Cowork, select the folder and use explicit folder instructions.
-2. Follow [desktop installation and verification](.ai/skills/core/references/desktop-workspaces.md); Codex uses `AGENTS.md` plus `.agents/skills/`, Claude Code uses `CLAUDE.md` plus `.claude/skills/`.
-3. Verify canonical-file access, revision, skill routing, and actual permissions before starting work. Ordinary Claude Chat is uploaded context, not a verified local-folder runtime.
+Arzov does not provide instructions to install or load all repository skills or agents in Claude Desktop or Codex Desktop. The checked-in adapters remain repository-local entrypoints; use the [repository preflight](.ai/skills/core/references/desktop-workspaces.md#common-preflight) only after a runtime has opened the repository successfully.
 
 | Framework boundary | Contract |
 |---|---|
@@ -15,7 +13,6 @@ Strategy, Technology and Growth through OpenCode, Codex/Claude desktop and SDD. 
 | Knowledge | Decisions/context/evidence remain in durable Arzov records; external artifacts retain provider ownership and version references |
 | Security | Instructions guide behavior; native client/provider permissions enforce access; no MCP, automatic connection, or universal enforcement parity |
 
-- Setup is declarative: no executable installer, plugin, hook, global settings, or credential change. Read-only bootstrap and [explicit framework install](.ai/skills/core/references/desktop-workspaces.md#explicit-framework-install) are distinct; install may verify corporate Drive and create missing scaffolding only under the documented gates.
 - Use one mutating session per task route; consult [runtime mapping](AGENTS.md#runtime-mapping) before delegation.
 
 ### Corporate Google Drive
@@ -24,8 +21,8 @@ Strategy, Technology and Growth through OpenCode, Codex/Claude desktop and SDD. 
 |---|---|
 | Identity / destination | Verified corporate `@arzov.com` connection; organization-owned shared drives `arzov-dev` and `arzov-prd`; no personal fallback |
 | Layout | [Canonical department layout](.ai/skills/core/references/google-drive.md#layout); references, real Issue-linked work and optional dated ad-hoc artifacts |
-| Secrets | Manual upload by an appropriately authorized user; agent recommends destination/name, never processes secrets during installation |
-| Installation | Inspect existing units; verified admin/provider capability before create-if-absent; exact explicit authorization before PRD scaffold mutation |
+| Secrets | Manual upload by an appropriately authorized user; agent recommends destination/name, never processes secret contents during scaffolding |
+| Scaffolding | Inspect existing units; verified admin/provider capability before create-if-absent; exact explicit authorization before PRD mutation |
 
 - Canonical structure, naming, permissions and secret guidance: [Corporate Google Drive](.ai/skills/core/references/google-drive.md).
 
@@ -33,7 +30,7 @@ Strategy, Technology and Growth through OpenCode, Codex/Claude desktop and SDD. 
 
 Root [`opencode.json`](opencode.json): reproducible entrypoint, `org-ceo`, one non-nesting worker level, no session sharing; credential/signing/release/`.git` and credentials-repository protections. Project paths confer no privilege. OpenCode ≥1.18.3 supports required `subagent_depth`.
 
-After runtime, agent, or skill changes, restart/reload affected clients and verify loading; see [desktop verification](.ai/skills/core/references/desktop-workspaces.md#verification-and-troubleshooting). OpenCode configuration loads at startup: quit and restart it.
+After runtime, agent, or skill changes, reload the applicable runtime and verify repository adapter discovery. OpenCode configuration loads at startup: quit and restart it.
 
 ### Operator Dependencies
 
