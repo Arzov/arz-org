@@ -25,7 +25,7 @@ Assumption-based: collaboration centralization improves team coordination and du
 ### Requirements
 
 - R1: Projects, memberships, conversations, messages, document/image attachments, immutable context versions, and task runs.
-- R2: Dockerized local-first topology; no host repository mounts or Docker socket in central containers.
+- R2: Implement in `arz-org` with a Dockerized local-first topology; no host repository mounts or Docker socket in central containers.
 - R3: Provider and MCP integrations behind explicit ports, scoped grants, consent, audit, and revocation.
 - R4: Optional local companion owns local filesystem/repository access; default v1 access is read-only and disabled.
 - R5: Provider subscriptions are never assumed to grant API/automation access; only official, user-authorized interfaces may be evaluated.
@@ -33,7 +33,7 @@ Assumption-based: collaboration centralization improves team coordination and du
 
 ### Done When
 
-- [ ] AC1: A provisioned `Arzov/arz-workbench` repository has Dockerized collaboration-core code, README-owned validation, and an initial `main`/`dev` route.
+- [ ] AC1: `arz-org` has Dockerized collaboration-core code, README-owned validation, and the existing `main`/`dev` route.
 - [ ] AC2: Authorized collaborators can create a project and isolated conversations; messages and attachments have project-scoped authorization and immutable context references.
 - [ ] AC3: The collaboration core can execute a deterministic fake provider run, stream normalized state, cancel it, and persist an audit event without a real provider connection.
 - [ ] AC4: Repository-aware v1 supports selected read-only snapshots through a workspace port; no central container accesses a host filesystem, host Git credentials, or Docker socket.
@@ -53,7 +53,7 @@ Assumption-based: collaboration centralization improves team coordination and du
 
 ### Approach
 
-Create `Arzov/arz-workbench` as a Dockerized modular monolith: browser `web`, authenticated `api`, background `worker`, PostgreSQL metadata, and S3-compatible object storage. Use public/internal Docker networks; central containers have no host mounts or Docker socket.
+Implement the workbench in `arz-org` as a Dockerized modular monolith: browser `web`, authenticated `api`, background `worker`, PostgreSQL metadata, and S3-compatible object storage. Use public/internal Docker networks; central containers have no host mounts or Docker socket.
 
 The `api` owns authorization, project/conversation state, context manifests, capability grants, provider/MCP ports, and append-only audit events. The `worker` dispatches only normalized, explicitly selected context bundles. A separately installed local companion, excluded from v1, is the exclusive future boundary for local repository/filesystem/CLI access and binds to loopback or OS-protected IPC.
 
@@ -64,8 +64,8 @@ Use `ModelProviderPort` and `ToolProviderPort`; start with deterministic fakes. 
 | Artifact/action | Location/provider | Branch or authorization |
 |---|---|---|
 | Architecture and security specification | `.ai/specs/org-278-collaboration-workbench/spec.md` | Central `feat/org-278-build-collaboration-workbench` → `dev` |
-| Product source repository | Proposed `Arzov/arz-workbench` | Separate repository-provisioning approval and child route |
-| Docker topology | Proposed `arz-workbench` | Planned collaboration-core package |
+| Product source | `Arzov/arz-org` | Existing central route; application layout pending architecture decision |
+| Docker topology | `arz-org` | Planned collaboration-core package |
 | Provider/MCP/local companion evaluation | Official provider interfaces / user machine | Separate human-approved integration package per provider/tool |
 | GitHub/Google Drive connection | Provider accounts | Separate exact consent, scopes, and connection authorization |
 
@@ -91,7 +91,7 @@ Use `ModelProviderPort` and `ToolProviderPort`; start with deterministic fakes. 
 | Credential leakage | Dedicated secret manager decision; OAuth PKCE where supported; encryption/rotation/revocation; redaction |
 | Untrusted files/images | Type/size quotas, malware-safe processing design, sandboxed previews, data classification before AI submission |
 | Collaboration race/revocation | Ordered/idempotent events, cancellation semantics, membership recheck, immediate grant/session revocation |
-| New repository and deployment topology | Repository provisioning and DEV environment are separate packages; PRD remains an exact human gate |
+| Central repository and deployment topology | Application layout must preserve governed artifacts; DEV environment is a separate package; PRD remains an exact human gate |
 
 ### Human Decisions
 
@@ -108,15 +108,15 @@ Use `ModelProviderPort` and `ToolProviderPort`; start with deterministic fakes. 
 | ID | Covers | Evidence method | Source/path | Validation |
 |---|---|---|---|---|
 | E1 | Architecture and exclusions | CEO + adversarial worker review | This specification | V1 |
-| E2 | Repository provisioning | GitHub readback, route receipts, README and Docker validation | Proposed `Arzov/arz-workbench` | V2 |
-| E3 | Collaboration authorization/audit | CEO-authored unit/acceptance tests with fakes | Proposed `arz-workbench` test paths | V3 |
-| E4 | Docker topology | Compose config/static validation and README command output | Proposed `arz-workbench` Docker files | V2 |
-| E5 | Provider port/fake run | CEO-authored contract tests; no real provider claim | Proposed `arz-workbench` test paths | V3 |
+| E2 | Application layout | Repository static review, route receipts, README and Docker validation | `Arzov/arz-org` application paths | V2 |
+| E3 | Collaboration authorization/audit | CEO-authored unit/acceptance tests with fakes | `arz-org` application test paths | V3 |
+| E4 | Docker topology | Compose config/static validation and README command output | `arz-org` Docker files | V2 |
+| E5 | Provider port/fake run | CEO-authored contract tests; no real provider claim | `arz-org` application test paths | V3 |
 | E6 | External integration | Exact authorization, official-interface evidence, provider receipt | Provider record + source repository | V3 / human gate |
 
 ### Technology Tests
 
-Executable applicability: yes — after the product repository is provisioned.
+Executable applicability: yes — after the application layout and stack are approved.
 
 | Test ID | Type | Test path | Expected Red | Mock/fake boundaries |
 |---|---|---|---|---|
@@ -133,7 +133,7 @@ Executable applicability: yes — after the product repository is provisioned.
 | W1 | CEO + worker | none | Architecture investigation and repository strategy | Completed V1 research |
 | W2 | CEO + worker | none | Threat model, trust boundaries, and human decisions | Completed V1 research |
 | W3 | CEO | W1, W2 | Approve this specification and resolve human decisions | Human planning gate |
-| W4 | CEO | W3 | Provision `Arzov/arz-workbench`; register repository/project context; create child route | Separate repository-provisioning envelope |
+| W4 | CEO | W3 | Define approved `arz-org` application layout, stack, and Docker boundaries | Architecture decision record |
 | W5 | CEO | W4 | Author TT1–TT5 and Docker/readme contract before production code | V3 test-contract envelope |
 | W6 | CEO/worker | W5 | Collaboration core: projects, chats, attachments, context, authorization, audit, fake provider | Path-disjoint implementation envelopes |
 | W7 | CEO/worker | W6 | Repository snapshot port and Dockerized local development | Path-disjoint implementation envelopes |
