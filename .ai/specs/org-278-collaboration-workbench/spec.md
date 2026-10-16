@@ -134,7 +134,7 @@ Executable applicability: yes — after the application layout and stack are app
 |---|---|---|---|---|
 | W1 | CEO + worker | none | Architecture investigation and repository strategy | Completed V1 research |
 | W2 | CEO + worker | none | Threat model, trust boundaries, and human decisions | Completed V1 research |
-| W3 | CEO | W1, W2 | Create and review the static visual mockup | V1 prototype review |
+| W3 | CEO | W1, W2 | Create and review the static visual mockup | Completed V1 prototype review |
 | W4 | CEO | W3 | Approve this specification and resolve human decisions | Human planning gate |
 | W5 | CEO | W4 | Define approved `arz-org` application layout, stack, and Docker boundaries | Architecture decision record |
 | W6 | CEO | W5 | Author TT1–TT5 and Docker/readme contract before production code | V3 test-contract envelope |
