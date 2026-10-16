@@ -32,6 +32,7 @@ Assumption-based: collaboration centralization improves team coordination and du
 - R6: Repository, document, image, integration, and chat access is tenant/project authorized and auditable.
 - R7: A static visual mockup defines the initial collaboration, repository context, and asset-generation experience before application stack implementation.
 - R8: Project creation and project conversations are chat-first; project context is available by default and each chat attaches additional sources from its composer only when needed.
+- R9: Providers, model catalogs, GitHub, Google Drive, MCP servers, credentials, and integration policy are application-global; projects receive explicit grants and chats select a permitted global model.
 
 ### Done When
 
@@ -76,6 +77,7 @@ Use `ModelProviderPort` and `ToolProviderPort`; start with deterministic fakes. 
 
 | Zone | Boundary |
 |---|---|
+| Application configuration | Organization-owned provider profiles, connector credentials, model catalog, MCP allowlist, global policy, and audit configuration |
 | Browser | Untrusted input/content; never authorizes tenant, project, tool, or provider scope |
 | API/control plane | Server-side identity, project authorization, grants, policy, audit, and revocation |
 | Project data | Per-tenant/project rows and storage prefixes; DB stores object IDs/hashes/metadata, not duplicate attachment blobs |
