@@ -5,10 +5,10 @@ Central work: `Arzov/arz-org#278`
 
 | Section | Owner | Status |
 |---|---|---|
-| §1 Intent | CEO | draft |
-| §2 Delivery Plan | CEO | draft |
-| §3 Evidence | CEO | draft |
-| §4 Work Packages | CEO | draft |
+| §1 Intent | CEO | approved |
+| §2 Delivery Plan | CEO | approved |
+| §3 Evidence | CEO | in-progress |
+| §4 Work Packages | CEO | in-progress |
 
 ## 1. Intent — WHAT/WHY
 
@@ -124,12 +124,12 @@ Use `ModelProviderPort` and `ToolProviderPort`; start with deterministic fakes. 
 
 ### Technology Tests
 
-Executable applicability: yes — after the application layout and stack are approved.
+Executable applicability: yes — TypeScript with `pnpm`, Vitest, strict TypeScript compilation, and in-memory external-boundary fakes.
 
 | Test ID | Type | Test path | Expected Red | Mock/fake boundaries |
 |---|---|---|---|---|
-| TT1 | acceptance | `apps/api/test/project-conversation-authorization.*` | Cross-project conversation/attachment access denied | Database, identity, object store |
-| TT2 | acceptance | `apps/api/test/context-grant-audit.*` | Missing/revoked grant blocks provider/context dispatch and emits audit decision | Provider, queue, audit sink |
+| TT1 | acceptance | `apps/api/test/project-conversation-authorization.test.ts` | Cross-project conversation/attachment access denied | Database, identity, object store |
+| TT2 | acceptance | `apps/api/test/context-grant-audit.test.ts` | Missing/revoked grant blocks provider/context dispatch and emits audit decision | Provider, queue, audit sink |
 | TT3 | contract | `apps/worker/test/model-provider-port.*` | Fake streamed run cannot normalize/cancel/persist state | AI provider |
 | TT4 | integration boundary | `apps/api/test/repository-snapshot-port.*` | Unapproved path/context cannot be selected; server has no host-path adapter | Local companion, filesystem, Git |
 | TT5 | configuration | Docker Compose validation and README commands | Required containers/networks/secret boundaries absent | Docker engine/object store/PostgreSQL |
@@ -141,9 +141,9 @@ Executable applicability: yes — after the application layout and stack are app
 | W1 | CEO + worker | none | Architecture investigation and repository strategy | Completed V1 research |
 | W2 | CEO + worker | none | Threat model, trust boundaries, and human decisions | Completed V1 research |
 | W3 | CEO | W1, W2 | Create and review the static visual mockup | Completed V1 prototype review |
-| W4 | CEO | W3 | Approve this specification and resolve human decisions | Human planning gate |
-| W5 | CEO | W4 | Define approved `arz-org` application layout, stack, and Docker boundaries | Architecture decision record |
-| W6 | CEO | W5 | Author TT1–TT5 and Docker/readme contract before production code | V3 test-contract envelope |
-| W7 | CEO/worker | W6 | Collaboration core: projects, chats, attachments, context, authorization, audit, fake provider | Path-disjoint implementation envelopes |
+| W4 | CEO | W3 | Approve this specification and resolve human decisions | Completed human planning gate |
+| W5 | CEO | W4 | TypeScript + `pnpm` baseline; API entity boundaries under `apps/api`; no host CLI in central containers | Completed architecture decision |
+| W6 | CEO | W5 | Author TT1–TT2 and README test contract before production code | Completed V3 test-contract envelope |
+| W7 | CEO/worker | W6 | Collaboration core: membership authorization, context grant denial/audit, and in-memory fakes | In progress |
 | W8 | CEO/worker | W7 | Repository snapshot port and Dockerized local development | Path-disjoint implementation envelopes |
 | W9 | CEO | W8 | Per-provider/MCP/companion evaluation and authorization decision | Separate integration packages |

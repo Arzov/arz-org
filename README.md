@@ -49,6 +49,19 @@ GitHub: active user's `gh` authentication/provider permissions; installation/aut
 
 Arzov has one accountable agent, `org-ceo`, and one optional non-delegating subagent definition, `org-worker`. The CEO owns Organization, Technology, and Growth decisions and may invoke multiple path-disjoint worker packages concurrently. See [`AGENTS.md`](AGENTS.md).
 
+## Collaboration Workbench Development
+
+The Workbench application baseline is TypeScript and uses `pnpm`. Its current API core is deliberately local and in-memory: it proves project membership denial and revoked-context audit behavior without a live provider, CLI, database, filesystem, GitHub, Drive, or cloud call. Production adapters, Docker services, and the opt-in local companion remain separate planned packages.
+
+```sh
+pnpm test
+pnpm lint
+pnpm build
+pnpm test:coverage
+```
+
+The API uses entity-aligned hexagonal boundaries under `apps/api/src/{app,infra}/`. External seams are injected ports and test fakes; browser and central containers never execute a host CLI directly.
+
 Resolve [tracking mode](.ai/skills/work-management/references/work-management.md#tracking-mode--before-kickoff) first: concrete started tasks are tracked by default; conversation and explicit user opt-out create no records/routes. Tracked task-start triggers parallelism assessment, minimal Issue/Project creation, isolated central/known-child routes, push and PRs before clarification; production waits for Planning. Untracked repository edits use an isolated detached workspace, not a fabricated Issue.
 
 ## Durable Work

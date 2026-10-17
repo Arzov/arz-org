@@ -57,6 +57,7 @@ Thumbs.db
 # Temporary
 tmp/
 temp/
+coverage/
 
 # Local Issue worktrees
 /.ai/.worktrees/
