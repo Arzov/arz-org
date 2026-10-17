@@ -33,6 +33,7 @@ Assumption-based: collaboration centralization improves team coordination and du
 - R7: A static visual mockup defines the initial collaboration, repository context, and asset-generation experience before application stack implementation.
 - R8: Project creation and project conversations are chat-first; project context is available by default and each chat attaches additional sources from its composer only when needed.
 - R9: Providers, model catalogs, GitHub, Google Drive, MCP servers, credentials, and integration policy are application-global; projects receive explicit grants and chats select a permitted global model.
+- R10: An opt-in local companion may discover supported user-installed CLIs (initially OpenCode, Claude Code, and Codex) and their non-secret readiness state. The companion alone may dispatch a user-approved chat request to an enabled CLI under the same OS account; it never reads, imports, displays, forwards, or stores CLI subscription credentials.
 
 ### Done When
 
@@ -43,6 +44,7 @@ Assumption-based: collaboration centralization improves team coordination and du
 - [ ] AC5: Docker Compose starts `web`, `api`, `worker`, PostgreSQL, and local object storage with no production secret values committed or logged.
 - [ ] AC6: Every high-risk action has server-side tenant/project authorization, short-lived scoped grant, append-only audit event, and revocation behavior.
 - [ ] AC7: MCP, GitHub, Google Drive, local companion, and real provider connections remain disabled until each has an approved integration package, supported interface evidence, and explicit user authorization.
+- [ ] AC8: The local companion reports only allowlisted CLI presence/version/readiness over loopback or OS-protected IPC; chat dispatch requires explicit per-provider enablement, permitted project/model policy, bounded context, and an audit event.
 
 ### Not Included
 
@@ -60,7 +62,7 @@ Implement the workbench in `arz-org` as a Dockerized modular monolith: browser `
 
 The `api` owns authorization, project/conversation state, context manifests, capability grants, provider/MCP ports, and append-only audit events. The `worker` dispatches only normalized, explicitly selected context bundles. A separately installed local companion, excluded from v1, is the exclusive future boundary for local repository/filesystem/CLI access and binds to loopback or OS-protected IPC.
 
-Use `ModelProviderPort` and `ToolProviderPort`; start with deterministic fakes. A provider adapter can be added only after official interface, terms, data policy, billing model, connection ownership, and credential-storage approval. An MCP server can be added only through version-pinned allowlisting and per-tool consent.
+Use `ModelProviderPort` and `ToolProviderPort`; start with deterministic fakes. The local companion can provide a `CliRuntimePort` for an allowlisted CLI executable only after its supported interface, terms, data policy, billing model, connection ownership, and explicit user enablement are approved. The browser and central containers never probe a host executable or access its authentication material. An MCP server can be added only through version-pinned allowlisting and per-tool consent.
 
 ### Artifacts and External Actions
 
@@ -81,7 +83,7 @@ Use `ModelProviderPort` and `ToolProviderPort`; start with deterministic fakes. 
 | Browser | Untrusted input/content; never authorizes tenant, project, tool, or provider scope |
 | API/control plane | Server-side identity, project authorization, grants, policy, audit, and revocation |
 | Project data | Per-tenant/project rows and storage prefixes; DB stores object IDs/hashes/metadata, not duplicate attachment blobs |
-| Local companion | Opt-in, loopback/IPC-only, selected canonical roots, read-only baseline; no central host access |
+| Local companion | Opt-in, loopback/IPC-only, selected canonical roots and allowlisted CLI discovery; read-only baseline; no central host access, credential access, or arbitrary shell execution |
 | External provider/tool | Untrusted capability; receives only logged, task-scoped context and ephemeral least-privilege credentials |
 | Secrets system | Separate from database/logs/prompts; encrypted per tenant/connection and never exposed in UI, artifacts, or telemetry |
 
@@ -90,6 +92,7 @@ Use `ModelProviderPort` and `ToolProviderPort`; start with deterministic fakes. 
 | Dependency/risk | Mitigation or evidence |
 |---|---|
 | Provider subscriptions may not expose supported automation interfaces | Treat each as unverified; fake provider first; evaluate official interface only under an approved package |
+| Local CLI may be installed but not authenticated, supported, or permitted for automation | Report presence/readiness without secrets; keep disabled until the user enables that provider and the supported-interface package is approved |
 | Prompt/tool injection | Default-deny grants; MCP allowlist; explicit per-tool consent; no autonomous writes; untrusted tool output |
 | Cross-project disclosure | Server-side project authorization; tenant/project scoped data; authorization recheck on background jobs |
 | Local host compromise | No central mounts/socket; companion excluded from v1; selected roots and read-only baseline for later evaluation |
