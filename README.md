@@ -36,7 +36,7 @@ After runtime, agent, or skill changes, reload the applicable runtime and verify
 
 - GitHub CLI (`gh`) 2.x for authorized repository, central-Issue, and Project operations. Any agent may operate inside its approved envelope; GitHub is the permission authority. Never request or print a token.
 
-GitHub: active user's `gh` authentication/provider permissions; installation/authentication grants no mutation authority. Approved bounded CEO/worker operations proceed without repeated confirmation, with read-back receipts; CEO owns fan-in. Irreversible, credential-exposing, ambiguous or wide-blast actions require warning/exact confirmation: [`github-operations`](.ai/skills/github-operations/SKILL.md).
+GitHub: active user's `gh` authentication/provider permissions; installation/authentication grants no mutation authority. Approved bounded CEO/worker operations proceed without repeated confirmation, with read-back receipts; CEO owns fan-in. Irreversible, credential-exposing, ambiguous or wide-blast actions require warning/exact confirmation; this warning is not an additional prohibition after authorization when GitHub permits the bounded action: [`github-operations`](.ai/skills/github-operations/SKILL.md).
 
 ### Runtime Git/GitHub boundary
 

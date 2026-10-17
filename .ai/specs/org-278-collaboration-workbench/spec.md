@@ -33,7 +33,7 @@ Assumption-based: collaboration centralization improves team coordination and du
 - R7: A static visual mockup defines the initial collaboration, repository context, and asset-generation experience before application stack implementation.
 - R8: Project creation and project conversations are chat-first; project context is available by default and each chat attaches additional sources from its composer only when needed.
 - R9: Providers, model catalogs, GitHub, Google Drive, MCP servers, credentials, and integration policy are application-global; projects receive explicit grants and chats select a permitted global model.
-- R10: An opt-in local companion may discover supported user-installed CLIs (initially OpenCode, Claude Code, and Codex) and their non-secret readiness state. The companion alone may dispatch a user-approved chat request to an enabled CLI under the same OS account; it never reads, imports, displays, forwards, or stores CLI subscription credentials.
+- R10: An opt-in local companion may discover supported user-installed CLIs (initially OpenCode, Claude Code, Codex, `gh`, and `gcloud`) and their non-secret readiness state. The companion alone may dispatch a user-approved request to an enabled CLI under the same OS account; it never reads, imports, displays, forwards, or stores CLI subscription credentials. Bounded mutations are warned and authorized, then executed when the active user's provider permissions allow them; the companion does not impose a separate policy prohibition.
 
 ### Done When
 

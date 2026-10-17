@@ -35,7 +35,7 @@ Bureaucracy is a cost, not a virtue — apply each rule in proportion to actual 
 - Corporate Drive identity, `arzov-dev`/`arzov-prd`, scaffolding authorization, layout, and user-manual secret placement: `.ai/skills/core/references/google-drive.md`. Drive permission never authorizes credential activation or replaces Google Cloud authentication rules.
 - The CEO and bounded workers may use runtime-exposed tools inside the approved envelope. The CEO retains accountability and fan-in.
 - The runtime, operating system, GitHub, and each external service decide whether an operation is technically permitted. Report an external denial as a provider limitation, never as Arzov policy.
-- Before an irreversible, credential-exposing, ambiguous, or wide-blast action → warn the human and obtain exact confirmation. For a clear bounded action already approved in the plan or envelope → proceed without per-command confirmation.
+- Before an irreversible, credential-exposing, ambiguous, or wide-blast action → warn the human and obtain exact confirmation. For a clear bounded action already approved in the plan or envelope → proceed without per-command confirmation. Warning and authorization scope protect the user; they do not add an Arzov prohibition when the active user is authorized and the provider permits the requested bounded action.
 - Sensitive data may be accessed only when required by the envelope and permitted by the provider; never print, copy, persist, or expose a secret unnecessarily.
 - Python and custom executable scripts are not used for tasks, skills, guards, or validation. if no reasonable tool-native alternative exists → explain the need and obtain explicit human approval before using or creating one.
 
