@@ -6,7 +6,7 @@ Central work: `Arzov/arz-org#278`
 | Section | Owner | Status |
 |---|---|---|
 | §1 Intent | CEO | approved |
-| §2 Delivery Plan | CEO | approved |
+| §2 Delivery Plan | CEO | in-progress |
 | §3 Evidence | CEO | in-progress |
 | §4 Work Packages | CEO | in-progress |
 
@@ -14,7 +14,7 @@ Central work: `Arzov/arz-org#278`
 
 ### Problem
 
-Arzov needs one internal web workspace for projects, conversations, repository-aware development, document/image context, and controlled AI/tool integrations. Current tools and repository contexts are fragmented.
+Arzov needs a local single-operator chat workspace that uses already installed AI CLIs without copying their credentials. Projects, user accounts, repository context, Drive, and MCP would delay the first useful validation.
 
 ### Decision Filter
 
@@ -24,16 +24,11 @@ Assumption-based: collaboration centralization improves team coordination and du
 
 ### Requirements
 
-- R1: Projects, memberships, conversations, messages, document/image attachments, immutable context versions, and task runs.
-- R2: Implement in `arz-org` with a Dockerized local-first topology; no host repository mounts or Docker socket in central containers.
-- R3: Provider and MCP integrations behind explicit ports, scoped grants, consent, audit, and revocation.
-- R4: Optional local companion owns local filesystem/repository access; default v1 access is read-only and disabled.
-- R5: Provider subscriptions are never assumed to grant API/automation access; only official, user-authorized interfaces may be evaluated.
-- R6: Repository, document, image, integration, and chat access is tenant/project authorized and auditable.
-- R7: A static visual mockup defines the initial collaboration, repository context, and asset-generation experience before application stack implementation.
-- R8: Project creation and project conversations are chat-first; project context is available by default and each chat attaches additional sources from its composer only when needed.
-- R9: Providers, model catalogs, GitHub, Google Drive, MCP servers, credentials, and integration policy are application-global; projects receive explicit grants and chats select a permitted global model.
-- R10: An opt-in local companion may discover supported user-installed CLIs (initially OpenCode, Claude Code, Codex, `gh`, and `gcloud`) and their non-secret readiness state. The companion alone may dispatch a user-approved request to an enabled CLI under the same OS account; it never reads, imports, displays, forwards, or stores CLI subscription credentials. Bounded mutations are warned and authorized, then executed when the active user's provider permissions allow them; the companion does not impose a separate policy prohibition.
+- R1: A local chat screen detects installed OpenCode, Claude Code, and Codex CLIs, displays only detected providers, and offers their supported MVP model choices.
+- R2: A single operator can select a detected provider and model, send a text message, and receive the normalized CLI response in the chat timeline.
+- R3: The local runtime uses only documented noninteractive CLI interfaces; it never reads, imports, displays, forwards, or stores CLI subscription credentials.
+- R4: CLI discovery and dispatch are injected process ports with deterministic fakes in automated tests; tests never invoke a real model or local CLI.
+- R5: The MVP has no users, login, projects, memberships, repository/filesystem context, Drive, GitHub, GCP, MCP, attachments, or background worker.
 
 ### Done When
 
