@@ -36,6 +36,8 @@ Entertain: yes · Connect: yes · Transcend: no
 - R5: Render app-authored interface copy in uppercase, including headings, labels, buttons, placeholders, helper/error messages, and footer text. Preserve the original case of user-entered input and user-authored comments/content; apply casing only at presentation boundaries, never to stored values or API payloads.
 - R6: Action-button typography uses Montserrat ExtraBold. Terms exit modal: destructive confirmation uses the danger color; text-only Cancel uses Title and dismisses without logging out.
 - R7: Email registration displays 1/3 → 2/3 → 3/3; social registration displays Required Attributes 1/2 → Terms 2/2. Carry the explicit registration origin to Terms; restored sessions, ordinary login without a known registration origin, and read-only Terms show no fabricated registration progress.
+- R8: Preserve auth logic; add versioned contracts beside unversioned routes. Teams have no V3 location; approved persisted state names are `progression`, `statistics`, `reputation`. Venue coordinates are independent of mutable zones.
+- R9: Future intentions are matches with `PENDING`, local team and null visitor. Challenge assigns visitor and transitions the same match to accepted without automatic schedule; consumes the challenger's pending intention. Any member may publish/challenge, and teams may publish again after matching. Explicit pending-data cleanup and temporal-policy approval precede those later packages.
 
 ### Done When
 
@@ -216,3 +218,155 @@ Human scope: remaining authentication screens through Terms, excluding Inicio. D
 | Excluded | Ignored `.env`, generated build output, unrelated worktrees, API repository, and Inicio implementation. |
 | Residual risk | Earlier full-suite failures, iOS test-linkage blocker, and rendered/live-flow evidence gaps remain; `V3 unverified`. |
 | External actions | Push, merge, deployment and release: NOT PERFORMED. Earlier no-commit statements above are historical slice snapshots, superseded by this checkpoint. |
+
+## Home Slice — 2026-10-18
+
+| Concern | Contract / delivery |
+|---|---|
+| Human request | Continue with Inicio using `MInicio`; existing STG-272 routes retained. |
+| Boundary | Home content, Home-local header and timeline presentation; no backend mutation or global tab reorganization. Current lower navigation retained as a disclosed assumption, not a claim of full prototype parity. |
+| Header / hero | Real profile/avatar/level, Requests indicator from `tabBadges.requests`, original username casing; V3 polygon, greeting and heading. Requests callback synchronizes tab and navigation state. |
+| Main CTA | Actual embedded stadium/shard artwork; reveals existing Individual/Desafío cards without changing eligibility. Tutorial activation keeps both anchors available. |
+| Quick cards | Ranking preview uses up to three actual current-page entries sorted by real rank; explicit loading/error/empty states. Preview opens existing paginated section. Jugar hoy opens existing Individual flow without a fabricated nearby count. |
+| Timeline | V3 day chips and match cards, original selection/date/pagination/refresh behavior and undated slot; match-to-chat and independent team-profile callbacks retained. |
+| Package execution | Read-only planning worker; two concurrent production workers with non-overlapping Home/timeline paths; CEO wrote tests, wired MainScreen and serialized integration. |
+
+### Paths
+
+All app paths below are relative to `composeApp/src/`.
+
+| Path | Change |
+|---|---|
+| `commonMain/kotlin/com/arzov/streeling/ui/play/screen/PlayScreen.kt` | Home composition, optional Requests/tutorial parameters, local mode/ranking visibility. |
+| `commonMain/kotlin/com/arzov/streeling/ui/play/screen/HomeV3Presentation.kt` | Real-rank preview and tutorial visibility policy. |
+| `commonMain/kotlin/com/arzov/streeling/ui/play/screen/HomeV3Visuals.kt` | Background, header, CTA, quick cards and interaction presentation. |
+| `commonMain/kotlin/com/arzov/streeling/ui/play/components/MatchTimeline.kt` | Local visual wiring; date/selection/load-more behavior unchanged. |
+| `commonMain/kotlin/com/arzov/streeling/ui/play/components/HomeTimelineV3Visuals.kt` | Day picker and match/team visuals. |
+| `commonMain/kotlin/com/arzov/streeling/ui/shared/screen/MainScreen.kt` | Six-line Requests badge/navigation and tutorial wiring only. |
+| `commonMain/composeResources/values{,-es,-en}/home_v3.xml` | Localized Home interface copy. |
+| `commonMain/composeResources/drawable/home_v3_{logo,shards,stadium}.webp` | Actual embedded reference assets. |
+| `commonTest/kotlin/com/arzov/streeling/ui/play/screen/HomeV3PresentationTest.kt` | CEO-authored tests; frozen before production delegation. |
+
+### Evidence and Limitations
+
+| Executor / command | Observed result |
+|---|---|
+| CEO · `shasum -a 256` on both supplied HTML references | Both hashes still match the reference baseline. |
+| CEO · focused Home test before production | Compilation failed on unresolved `homeRankingPreview` / `homeModesVisible`; not an observed assertion failure. |
+| Workers · native `grep`/`jq` source extraction and `base64` asset extraction | Full `MInicio` inspected; embedded scripts not executed; assets identified as WebP. |
+| Workers · `git diff --check`, new-file whitespace checks and `xmllint --noout` for all Home locales | Passed. |
+| CEO · `./gradlew :composeApp:testDebugUnitTest --tests '*HomeV3PresentationTest' --tests '*PlayTutorialControllerTest' --tests '*TeamRankingsSectionTest' --tests '*MainNavStateTest' --tests '*SystemNavigationInsetContractTest' :composeApp:assembleDebug :composeApp:compileKotlinIosSimulatorArm64 --console=plain --quiet -Pkotlin.suppressWarnings=true` | Exit 0: focused tests, Android APK and iOS simulator main compilation passed. |
+| CEO · `./gradlew :composeApp:testDebugUnitTest --console=plain --quiet -Pkotlin.suppressWarnings=true` | 539 tests completed, 3 failed: `SetMatchAttendanceServiceTest`, `PostMatchFeedbackFormTest`, `PositionChipColorsTest`; same failure identities as previous slices. |
+| CEO · `git diff --check` and MainScreen diff review | Passed; no global-tab or API changes. |
+
+- Exact nearby total is unavailable in Home and absent from the paginated API response; no illustrative `3` rendered. Requests has a Boolean notification indicator, not an invented numeric count.
+- Venue/commune text unavailable from coordinate-only match location; no invented address. Match cards are taller than 68dp to retain team-logo/profile targets of at least 48dp.
+- Global mockup tabs, separate mode/ranking destinations, and full visual-parity/device/accessibility review remain outside this bounded implementation. No claim of live refresh/navigation integration from unit tests.
+- Full iOS tests not rerun due to the known attendance test-linkage blocker; compiler output retains warnings elsewhere. `V3 unverified`.
+- This Home slice remains uncommitted; prior auth commits retained. Push, merge, deployment, release: NOT PERFORMED.
+
+### Home Review Corrections
+
+| Request | Change / evidence |
+|---|---|
+| Empty selected day | Replace legacy info message with the reference's dashed Line box, uppercase `SIN PARTIDOS ESTE DÍA` and green no-ripple `CREAR UNO`; undated slot uses `SIN PARTIDOS`. Link opens the existing mode selector, preserving eligibility. |
+| Upcoming heading | Explicit Montserrat ExtraBold `15sp`, `0.6sp` tracking, Title color, uppercase; no shared subtitle-token change. |
+| CEO validation | `./gradlew :composeApp:testDebugUnitTest --tests '*HomeV3PresentationTest' --tests '*PlayTutorialControllerTest' :composeApp:assembleDebug --console=plain --quiet -Pkotlin.suppressWarnings=true`, `git diff --check`, and `xmllint --noout` for all three `home_v3.xml` locales passed. Rendered comparison remains pending. |
+| Requests press | Home-local Requests border animates Line → Tertiary on press/focus and returns on release; shared interaction source drives border and glow. |
+| Initials and level | Shared avatar/logo fallback uses explicit Montserrat ExtraBold with `FontStyle.Normal`; Home profile level is centered in a fixed 18dp Background circle over the 38dp avatar corner, not a variable-width pill. |
+| CEO header validation | `./gradlew :composeApp:testDebugUnitTest --tests '*HomeV3PresentationTest' --tests '*StgFallbackVisualResolverTest' --tests '*StreelingTextStylesTest' :composeApp:assembleDebug --console=plain --quiet -Pkotlin.suppressWarnings=true` and `git diff --check` passed. Rendered/device confirmation pending. |
+
+## Functional V3 — First Implementation Cut
+
+| Gate | Approved boundary |
+|---|---|
+| Human start | Start phased API/app implementation; first cut is versioned route foundation plus location-free team create/update/read. |
+| Central route | Existing central worktree and PR #273; existing dirty Home/spec changes preserved. |
+| App route | Existing worktree and PR Arzov/stg-app#47; existing auth commit and dirty Home changes preserved. |
+| API route | `/Users/franco.barrientos/Documents/Arzov/stg-api/.ai/.worktrees/STG-272-streeling-v3-screen-by-screen`; `feat/stg-272-streeling-v3-screen-by-screen` from `38ea0fad079c60ef44476d8d8e52e302b00058ff`; kickoff `8e986a4c446a6d5526c9df4e791c4f53104336fe`; open non-draft PR https://github.com/Arzov/stg-api/pull/52 → `dev`, non-closing central reference. |
+| Acceptance | New V3 team create/update needs no coordinates; no synthetic (0,0); real legacy locations remain decodable; member/captain, limits, alias validation and logo operations retained. V3 team detail uses progression/statistics/reputation. |
+| Compatibility | Legacy route registration and required legacy create request remain. No fabricated legacy location: unsupported location-dependent legacy reads of V3-only teams must fail explicitly rather than invent data. Full mixed-client semantic compatibility remains an explicit rollout limitation. |
+| Auth / route scope | Same services/handlers for V3 auth aliases; bootstrap exclusions work for V3 app aliases. No new pending/challenge/patch business behavior in this cut. |
+| Migrations | Prepare reviewed commands/impact procedure only; no database startup, field removal, pending deletion, cloud mutation or PRD execution. Bulk nested-state conversion belongs to a later tested cut. |
+| Mobile | Team create/edit no GPS/maps; team adapter uses V3 team routes and tolerates missing team location; stop implicit team-coordinate fallback. Logo storage remains existing validated flow. |
+| Evidence | CEO-authored API tests before production: CreateTeamServiceTest additions, LocationFreeTeamDocumentTest, TeamV3RequestTest, ApiVersionRoutesTest. Initial command exposed both missing new symbols and pre-existing test-fixture compilation drift; no passing/expected-assertion Red claim. |
+| Parallelism | Independent API namespace files, API team/domain files, mobile files and mechanical API test-fixture repair; frozen test contracts and shared builds/fan-in remain CEO-owned/serialized. |
+
+### First-Cut Fan-In — 2026-10-19
+
+| Repository / paths | Actual implementation |
+|---|---|
+| API · `ui/shared/web/{ApiVersionRoutes,RoutingPlugin,AppVersionGatePlugin,AppMaintenancePlugin}.kt` | Shared route registration mounts app/user/auth/team/offer/visitor/opinions under legacy and `/v3`; same services; startup/index initialization and match/WS/mock-storage registration remain once. Prefix-aware bootstrap exclusions; missing-version behavior unchanged. |
+| API · `core/team/Team.kt`, `app/team/{CreateTeamService,GetVisitorTeamProfileService,SearchTeamService,SearchUserService}.kt`, `infra/team/mongo/TeamDocument.kt` | Optional legacy coordinate bridge; coordinate-free creation and creator projection; native BSON omits absent location; real legacy coordinates preserved. V3 recruitment uses authenticated caller coordinates rather than team coordinates. |
+| API · `ui/team/web/{TeamDtos,TeamRoutes}.kt`, scoped `ui/match/web/MatchRoutes.kt` correction | V3 create/update/detail/my/visitor transport without location; team detail uses progression/statistics/reputation. Legacy location-dependent reads/search fail explicitly with 409 `TEAM_REQUIRES_V3` for V3-only data, not invented coordinates. |
+| App · `app/team/{CreateTeamService,UpdateTeamService,port/TeamRepository}.kt`, `infra/team/web/{TeamWebRepository,TeamWithMetaDtos}.kt`, nullable team models | Services send identity-only V3 create/update requests; team CRUD/metadata/logo adapters use `/v3/team`; old DTO field aliases still decode. Transitional old repository overloads retained for existing doubles; production uses coordinate-free overloads. |
+| App · `ui/team/screen/{CreateTeamScreen,EditTeamScreen,SearchUserScreen}.kt`, `ui/shared/screen/MainScreen.kt` | Create/edit no longer request GPS or render map/location inputs; recruitment distance uses actual caller location. Existing dirty Home changes preserved. |
+| App · `core/visitor/VisitorProfile.kt`, `infra/visitor/web/VisitorProfileWebRepository.kt`, `infra/match/web/MatchDtos.kt`, `ui/play/screen/KickoffScreen.kt`, `ui/match/screen/MatchDetailScreen.kt` | Nullable team-coordinate propagation; visitor reads V3 aliases; no zero fallback; legacy distance hidden when either point unknown; actual match location no longer falls back to team location. |
+| API · `README.md` | Reviewed impact-preview and separately authorized native Mongo `$unset` procedure for `teams.location` and active `users.teams[].location`; not a startup migration and not executed. |
+
+### Test Contracts and Prerequisite Repair
+
+| Owner / paths | Evidence |
+|---|---|
+| CEO · API `CreateTeamServiceTest.kt`, `LocationFreeTeamDocumentTest.kt`, `TeamV3RequestTest.kt`, `ApiVersionRoutesTest.kt` | Authored before production; initial run failed compilation on missing new symbols and pre-existing fixtures, not an observed assertion failure. Subsequent tests verify creator/captain, absence of fake coordinates, real legacy coordinates, native BSON omission, DTOs and version-prefix boundaries. |
+| CEO · API `VisitorTeamProfileRoutesTest.kt` | V3 and legacy retain JWT requirement; authenticated location-free visitor returns statistics/reputation without location; legacy returns controlled conflict. |
+| Worker · 34 pre-existing API test files; CEO · two frozen CreateTeamService fake signatures | Synchronized stale gender parameters/storage helper arguments and missing near-match dependency. Subsequent seven failures traced to missing user/gender fixture setup in AcceptCover/SendMatch tests; repaired fixture data without changing expected assertions or production auth logic. |
+| CEO · App `TeamV3WireContractTest.kt` | Authored before mobile production; initial compilation failed on new DTO symbols. Tests decode new groups and absent location, and serialize coordinate-free requests. |
+| CEO · App `TeamV3RepositoryTest.kt`, test-only `ktor-client-mock` dependency in version catalog/module | Injected Ktor MockEngine observes actual service→adapter requests, `/v3/team` URLs, bearer propagation, exact original name, coordinate-free bodies and null coordinates in created summary. No real network/DB called. |
+
+### Agent-Executed Validation
+
+| Executor / exact command | Result |
+|---|---|
+| CEO · API `./gradlew test --tests '*ApiVersionRoutesTest' --tests '*CreateTeamServiceTest' --tests '*LocationFreeTeamDocumentTest' --tests '*TeamV3RequestTest' --tests '*VisitorTeamProfileRoutesTest' --console=plain --quiet` | Passed after fan-in; includes native BSON and in-memory Ktor routing tests, not live Mongo. |
+| CEO · API `./gradlew test --console=plain --quiet` | Latest run: 637 tests completed, 1 failure in unchanged own-feedback response contract (`MatchOwnFeedbackRoutesTest`, unexpected serialized null `userId`). Initial suite could not compile before prerequisite fixture repair. |
+| CEO · App `./gradlew :composeApp:testDebugUnitTest --tests '*TeamV3WireContractTest' --tests '*TeamV3RepositoryTest' :composeApp:assembleDebug --console=plain -Pkotlin.suppressWarnings=true` | BUILD SUCCESSFUL. Earlier quiet attempt timed out at 120 seconds with no result; retried at 240-second limit and completed in 15 seconds. |
+| CEO · App `./gradlew :composeApp:testDebugUnitTest --console=plain --quiet -Pkotlin.suppressWarnings=true` | 542 tests completed, 3 failures: unchanged attendance initialization, feedback validation, position-chip alpha precision. |
+| CEO · App `./gradlew :composeApp:compileKotlinIosSimulatorArm64 --console=plain --quiet -Pkotlin.suppressWarnings=true` | Exit 0; production iOS simulator compilation passed, with existing warnings. Not a linked/running iOS app or passing full native test suite. |
+| CEO · `git diff --check` in API/app | Passed. |
+| CEO · path-scoped `git diff --exit-code` for API user/auth services/domain/UserRoutes/AuthPlugin and app auth/user/HttpClientConfig | Passed; authentication implementation unchanged. |
+| Fresh worker · bounded read-only integration review | No actionable P1/P2 source findings; not an independent test execution or commit-diff audit. |
+| CEO · ignored LOC configuration copy to API worktree and `cmp -s` | Existing primary API `.env` copied without printing content; exact-match receipt; ignored and uncommitted. No service started. |
+
+### Remaining Work and Explicit Limits
+
+- First-cut implementation is local and uncommitted, apart from the authorized pushed empty API kickoff. API PR #52 currently contains that kickoff only; app/central PRs retained. No merge or closure.
+- No database mutation, migration execution, server startup, real mobile/API round-trip, provider sign-up, or deployment. `V3 unverified`; coverage not configured/measured.
+- Existing logo upload/edit remains available; a logo picker/upload orchestration inside initial team creation is not implemented in this cut.
+- Mongo progression/statistics/reputation restructuring is not implemented; new team wire names do not claim migrated storage or V3 user schema completion.
+- Physical legacy location removal must wait for preview/backup, exact authorization and legacy-consumer cutover. New teams omit location already. Old clients encountering location-free data receive an explicit conflict; preserving URLs is not full mixed-client compatibility.
+- Intentions, pending-match cleanup, zones/venues, new challenge/scheduling/patch logic and notifications remain later vertical slices. Temporal-policy ambiguity remains outside this cut.
+
+## Team Creation / Logo Slice — 2026-10-19
+
+| Gate | Bounded contract |
+|---|---|
+| Human continuation | Continue implementation while following the mockup in app. Close the remaining team-creation/logo gap before geography. |
+| Visual reference | `MCrearEquipo`, current My Teams entry variant: purple backplate/badge, 30sp Montserrat ExtraBold two-line heading, Barlow fields, acronym preview, green→lime CTA with press and disabled tokens. Exclude prototype flow toggles and fictitious Friendly navigation. |
+| Product addition | Gallery logo selection with existing square-JPEG preprocessing and API upload/save validation; optional initial logo preserves existing create contract. App copy uppercase, original user input casing unchanged. |
+| Recovery contract | Create once per live flow; remember persisted team before logo upload. A failed/cancelled logo upload retries against the same ID; concurrent submissions serialize; completed submissions return cached result. Identity inputs lock after persistence; leaving after partial success returns the real created team. Process-death/unknown network commit recovery is not claimed. |
+| API boundary | Existing JWT/login logic and legacy logo routes unchanged. V3 logo URL/save/delete require a current captain/admin, preventing authenticated outsiders from mutating another team's logo. MIME/size validation unchanged. |
+| CEO tests frozen before production | App `app/team/CreateTeamFlowTest.kt`; API `app/team/TeamLogoAccessPolicyTest.kt`. Initial focused commands fail compilation on missing production symbols; initial API fixture role typo corrected from MEMBER to actual PLAYER before freeze. No assertion-failure Red claim. |
+| Execution DAG | Parallel app flow helper, app visual files, API V3 logo policy/routes. CEO owns MainScreen dependency wiring, tests and serialized shared build/fan-in. |
+| Not authorized | Database mutation/migration, scraping, cloud/service startup, auth changes, product commit/push/merge, or deployment. Existing routes and dirty Home/first-cut source preserved. |
+
+### Team Creation / Logo Fan-In — 2026-10-19
+
+| Paths | Delivered behavior |
+|---|---|
+| App · `app/team/CreateTeamFlow.kt`, `ui/team/screen/{CreateTeamScreen,CreateTeamV3Visuals}.kt`, localized `team_creation_v3.xml` | Real `MCrearEquipo` layout without GPS/map; optional image picker/preview using existing cross-platform picker and JPEG preprocessing. Create→upload/save is serialized; creation identity persists before upload; failed/cancelled upload retains the same team for retry; changed identity is blocked; no input/payload case conversion. |
+| App · `ui/shared/screen/MainScreen.kt` | Creates a flow per team repository/logo service and routes the created persisted summary into existing store/Teams navigation. |
+| API · `app/team/TeamLogoAccessPolicy.kt`, `ui/team/web/TeamRoutes.kt` | V3 logo signed-upload, save and delete require a current captain/admin before the service/storage call; member/outsider/former-admin receive existing 403 contract. Legacy endpoint behavior remains unchanged. |
+| Tests | CEO authored app `CreateTeamFlowTest.kt` with create-once, logo upload, failure/cancel retry, identity lock, optional-logo completion and concurrency cases. CEO authored API `TeamLogoAccessPolicyTest.kt` for captain/admin/current-membership policy. |
+
+| Executor / command | Result |
+|---|---|
+| CEO · app focused `./gradlew :composeApp:testDebugUnitTest --tests '*CreateTeamFlowTest' --tests '*TeamV3RepositoryTest' --tests '*TeamV3WireContractTest' :composeApp:assembleDebug --console=plain --quiet -Pkotlin.suppressWarnings=true` | Passed. |
+| CEO · API focused `./gradlew test --tests '*TeamLogoAccessPolicyTest' --tests '*ApiVersionRoutesTest' --tests '*CreateTeamServiceTest' --tests '*LocationFreeTeamDocumentTest' --tests '*TeamV3RequestTest' --tests '*VisitorTeamProfileRoutesTest' --console=plain --quiet` | Passed. |
+| CEO · app full `./gradlew :composeApp:testDebugUnitTest --console=plain --quiet -Pkotlin.suppressWarnings=true` | 550 tests completed, 3 existing failures: attendance initialization, feedback validation, position-chip alpha. |
+| CEO · API full `./gradlew test --console=plain --quiet` | 640 tests completed, 1 existing own-feedback response serialization failure. |
+| CEO · static | App/API `git diff --check` passed; team-creation resources parsed through `xmllint --noout`. |
+
+- Initial logo is optional in this cut because the existing validated signed-upload/save contract requires a persisted team ID. The app prevents duplicate creation when a selected-logo upload fails and offers retry; API-level required-logo finalization/process-death recovery is a separate contract, not claimed.
+- Full app iOS compile was not rerun after this UI slice because the full Android test command stopped on pre-existing failures; earlier first-cut iOS main compilation remains evidence only. Rendered device comparison and real GCS/API LOC round trip remain unverified; `V3 unverified`.
+- Team flow and V3 logo policy are local/uncommitted. No migration, API startup, actual provider upload, push, merge or deployment: NOT PERFORMED.
