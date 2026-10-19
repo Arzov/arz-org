@@ -8,9 +8,9 @@ Marketing context · pillars · calendar · repurposing: `references/planning.md
 
 | Concern | Canonical owner |
 |---|---|
-| Strategy, channel portfolio, experiments, prioritization | `.ai/skills/growth/references/strategy.md` |
-| Listening, segments, funnel, UTM, evidence pack | `.ai/skills/social-acquisition/references/playbook.md` |
-| Approval gates for publication, spend, outreach | `.ai/skills/growth/references/strategy.md` → *Human Approval and Execution Gates* |
+| Strategy, channel portfolio, experiments, prioritization | `.ai/skills/grw-growth/references/strategy.md` |
+| Listening, segments, funnel, UTM, evidence pack | `.ai/skills/grw-social-acquisition/references/playbook.md` |
+| Approval gates for publication, spend, outreach | `.ai/skills/grw-growth/references/strategy.md` → *Human Approval and Execution Gates* |
 | Format contract | `.ai/skills/core/references/writing-style.md` |
 
 - Read the applicable marketing context before asking the human anything: `references/planning.md` → *Marketing Context*.

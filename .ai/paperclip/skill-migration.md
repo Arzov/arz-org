@@ -10,7 +10,7 @@ All future company skills use `{department-prefix}-{capability}`. The prefix exp
 | `github-operations` | `tch-github-operations` | Technology |
 | `growth` | `grw-growth` | Growth |
 | `org-ceo-playbook` | `str-ceo-playbook` | Strategy |
-| `project-context` | `str-project-context` | Strategy |
+| `project-context` | `core-project-context` | Core |
 | `repository-provisioning` | `tch-repository-provisioning` | Technology |
 | `sdd` | `str-sdd` | Strategy |
 | `social-acquisition` | `grw-social-acquisition` | Growth |

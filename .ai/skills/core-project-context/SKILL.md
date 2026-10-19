@@ -4,7 +4,7 @@ description: "Route-first project bootstrap. Read the README during kickoff; ask
 ---
 # Project Context Bootstrap
 
-- Tracking: `.ai/skills/work-management/references/work-management.md` → *Tracking Mode — Before Kickoff*. Tracked routes precede questions; untracked work uses authorized deliverables/detached workspaces, never invented records.
+- Task policy: `.ai/paperclip/task-policy.md`. Paperclip Tasks precede repository work; conversation uses Ask mode and no worktree.
 - Trigger: project start/resume or missing functional, structural, boundary context. No envelope expansion or gate bypass.
 
 ## Discovery and Kickoff

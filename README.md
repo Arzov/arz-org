@@ -9,7 +9,7 @@ Paperclip is the sole Arzov orchestrator and executor. It selects the configured
 | Framework boundary | Contract |
 |---|---|
 | Official tools | GitHub, GCP, Google Drive; [purposes and authorization](.ai/skills/core/references/official-tools.md) |
-| Optional capabilities | User-controlled connections; [candidate tools/plugins/skills](.ai/skills/technology/references/tool-candidates.md) documented, never auto-installed or adopted |
+| Optional capabilities | User-controlled connections; [candidate tools/plugins/skills](.ai/skills/tch-technology/references/tool-candidates.md) documented, never auto-installed or adopted |
 | Knowledge | Decisions/context/evidence remain in durable Arzov records; external artifacts retain provider ownership and version references |
 | Security | Instructions guide behavior; native client/provider permissions enforce access; no MCP, automatic connection, or universal enforcement parity |
 
@@ -34,7 +34,7 @@ Paperclip loads repository-backed agent bundles and skills from `.ai/`. Secrets,
 
 - GitHub CLI (`gh`) 2.x for authorized repository, central-Issue, and Project operations. Any agent may operate inside its approved envelope; GitHub is the permission authority. Never request or print a token.
 
-GitHub: active user's `gh` authentication/provider permissions; installation/authentication grants no mutation authority. Approved bounded CEO/worker operations proceed without repeated confirmation, with read-back receipts; CEO owns fan-in. Irreversible, credential-exposing, ambiguous or wide-blast actions require warning/exact confirmation: [`github-operations`](.ai/skills/github-operations/SKILL.md).
+GitHub: active user's `gh` authentication/provider permissions; installation/authentication grants no mutation authority. Approved bounded CEO/worker operations proceed without repeated confirmation, with read-back receipts; CEO owns fan-in. Irreversible, credential-exposing, ambiguous or wide-blast actions require warning/exact confirmation: [`tch-github-operations`](.ai/skills/tch-github-operations/SKILL.md).
 
 ### Runtime Git/GitHub boundary
 
@@ -47,7 +47,7 @@ GitHub: active user's `gh` authentication/provider permissions; installation/aut
 
 Arzov has one persistent accountable agent, `ceo`, and one optional non-delegating parallel executor, `worker`. Skills—not departments—supply specialist capability. See [`AGENTS.md`](AGENTS.md).
 
-Resolve [tracking mode](.ai/skills/work-management/references/work-management.md#tracking-mode--before-kickoff) first: concrete started tasks are tracked by default; conversation and explicit user opt-out create no records/routes. Tracked task-start triggers parallelism assessment, minimal Issue/Project creation, isolated central/known-child routes, push and PRs before clarification; production waits for Planning. Untracked repository edits use an isolated detached workspace, not a fabricated Issue.
+Use [Paperclip Task policy](.ai/paperclip/task-policy.md): Ask-mode conversation creates no worktree; a concrete request creates a Task and uses Plan mode before production work when needed.
 
 ## Durable Work
 

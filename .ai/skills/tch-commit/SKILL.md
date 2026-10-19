@@ -4,7 +4,7 @@ description: "Conventional Commit drafting and authorized execution. Use when th
 ---
 # Detailed Commit Contract
 
-- Tracking: `.ai/skills/work-management/references/work-management.md` → *Tracking Mode — Before Kickoff*. Kickoff tracked-only; opt-out grants no automatic commit/branch/push/PR; later route actions need a compatible plan.
+- Tracking: `.ai/paperclip/task-policy.md`. A Paperclip Task and approved plan authorize repository work; Ask-mode conversation grants no automatic commit, branch, push, or PR.
 - Global atomic Conventional Commit procedure; skill loading grants no permission. Commit/validation are evidence, never Issue comments, state/Target Date changes, PR actions, closure/cancellation/reopen or other lifecycle authorization.
 
 ## Trigger and Authorization
