@@ -12,7 +12,8 @@ Paperclip Tasks are Arzov's operational tracking record. This policy preserves t
 
 ## Agent Rules
 
-- `ceo` owns decisions, planning, skill selection, delegation decisions, and evidence fan-in.
+- `CEO-{Provider}` agents are harness-specific replicas of one logical CEO role. The selected CEO owns decisions, planning, skill selection, delegation decisions, and evidence fan-in for its active Task.
+- Every CEO replica receives the same `ceo` instruction bundle and applicable repository-backed skills. Do not allow multiple CEO replicas to execute the same Task or routine concurrently.
 - `worker` receives a complete bounded package only. It never delegates, changes lifecycle, accepts work, or infers approval for merge, deployment, publication, spend, outreach, or destructive cleanup.
 - Departmental skills classify expertise. They do not create additional agents or management layers.
 
