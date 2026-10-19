@@ -40,7 +40,7 @@ Peer of [Arzov](../arzov/README.md); STG context only. Corporate runtime, agents
 
 ## Code
 
-`stg` is the lowercase scope code used in this project's repository names, work IDs, branches, and specification slugs. It does not identify company governance.
+`stg` is the lowercase project acronym used in this project's repository names, work IDs, branches, and project-skill names. It does not identify company governance.
 
 ## Analytics Match Lifecycle
 
@@ -48,9 +48,9 @@ Peer of [Arzov](../arzov/README.md); STG context only. Corporate runtime, agents
 - `ACCEPTED` matches create `expireAt`.
 - Analytics marts require a parseable `expireAt` only for `ACCEPTED` matches; `schedule` remains optional.
 
-## Specifications
+## Planning and Skills
 
-Project specs: `.ai/projects/streeling/specs/stg-{issue}-{slug}/spec.md`; skills: adjacent `skills/`; knowledge: `knowledge/`. Organization specs: `.ai/specs/`. Preserve completed/legacy records and identifiers.
+Active plans and specifications live as versioned `plan` documents in Paperclip Tasks. Project skills use `{project-acronym}-{department-prefix}-{capability}`, for example `stg-tch-mongo-data-modeling`; knowledge remains under `knowledge/`.
 
 ## Repositories
 
@@ -64,8 +64,8 @@ Project specs: `.ai/projects/streeling/specs/stg-{issue}-{slug}/spec.md`; skills
 
 | Artifact | GitHub location |
 |---|---|
-| Canonical work and terminal resolution | [`Arzov/arz-org` Issues](https://github.com/Arzov/arz-org/issues): Objective and Tasks in the body, one Resolution comment at closure, and attachments when needed |
+| Canonical work and terminal resolution | Paperclip Tasks: plan revisions, task thread, evidence, approval, and closure |
 | Product code, configuration, and versioned documentation | The relevant approved Streeling project repository listed above |
 | Durable STG artifacts | An approved Streeling project repository recorded in the canonical Issue, as one versioned Markdown or CSV file |
 
-Resolve independent clones through [registry](../registry.yaml) and `project-context`. Tracked work uses central/required independent routes; conversation/opt-out follows the [tracking owner](../../skills/work-management/references/work-management.md#tracking-mode--before-kickoff).
+Resolve independent clones through [registry](../registry.yaml) and `core-project-context`. Repository work follows [Paperclip Task policy](../../paperclip/task-policy.md).

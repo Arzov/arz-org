@@ -1,15 +1,15 @@
 # Repository Workspace Preflight
 
-Arzov does not provide installation, configuration, bootstrap prompts, or support for loading all Arzov skills or agents in Claude Desktop or Codex Desktop. Repository-local `.claude/` and `.agents/` adapters remain versioned runtime entrypoints; they do not imply desktop installation support.
+Paperclip is Arzov's sole orchestrator and runtime entrypoint. This repository provides its canonical bundles, skills, project registry, and bootstrap policy; it does not configure desktop-runtime adapters.
 
 ## Owners
 
 | Concern | Authority |
 |---|---|
 | Roles and configured workers | [AGENTS.md](../../../../AGENTS.md) |
-| Claude entrypoint | [CLAUDE.md](../../../../CLAUDE.md) |
+| Paperclip bootstrap | [Paperclip bootstrap](../../paperclip/bootstrap.md) |
 | Approved skills and addition gate | [SKILLS.md](../../../../SKILLS.md) |
-| CEO operating instructions | [org-ceo-playbook](../../org-ceo-playbook/SKILL.md) |
+| Agent instruction bundles | [`.ai/agents/`](../../../agents/) |
 | Permissions and Google Cloud authentication | [Standards](standards.md#runtime-and-tool-authority) |
 | Durable work and route lifecycle | [Work management](../../work-management/references/work-management.md) |
 | External tools and artifacts | [Official tools](official-tools.md) |
@@ -18,7 +18,7 @@ Arzov does not provide installation, configuration, bootstrap prompts, or suppor
 ## Common Preflight
 
 1. Select the assigned `arz-org` checkout/worktree; record path, branch, HEAD, and dirty state. No duplicate route for runtime access.
-2. Verify root `CLAUDE.md`, `AGENTS.md`, `SKILLS.md`, `.ai/skills/`, and required `.ai/projects/` context. Select the route root, not its parent or a sibling clone.
+2. Verify root `AGENTS.md`, `SKILLS.md`, `.ai/agents/`, `.ai/skills/`, `.ai/paperclip/`, and required `.ai/projects/` context. Select the route root, not its parent or a sibling clone.
 3. Verify expected remote/local Git identity and actual runtime, operating-system, and provider permissions before repository reads or mutations.
 4. Missing access or conflicting instructions → report the exact gap; do not infer discovery, permissions, or readiness.
 
@@ -28,16 +28,16 @@ Arzov does not provide installation, configuration, bootstrap prompts, or suppor
 | Local code | Default independent clones: siblings of primary `arz-org`; verify repository root, remote, branch, HEAD and dirty state before use; clone on demand only within task authorization |
 | Task routes | Each repository owns `.ai/.worktrees/{SCOPE}-{issue}-{slug}/`; central knowledge stays in `arz-org`, not clones |
 | External access | Native runtime/OS permissions authoritative; no blanket external grants or automatic additional-directory registration; unavailable access → report boundary |
-| Skill discovery | Root stubs → canonical `.ai/skills/` or `.ai/projects/{project}/skills/`; never recursively register project/spec roots |
+| Skill discovery | Paperclip imports canonical `.ai/skills/` or `.ai/projects/{project}/skills/` from its approved project workspace; never recursively register specification roots |
 
 ## Verification
 
 | Trigger | Check / response |
 |---|---|
 | Wrong root or revision | Compare runtime root and Git HEAD with the intended route; reopen the exact root; no mutations until reconciled |
-| Missing skill | Check expected name in `SKILLS.md`, repository stub, canonical target, and folder accessibility; a canonical file does not prove runtime discovery |
+| Missing skill | Check expected name in `SKILLS.md`, canonical folder, Paperclip source configuration, and folder accessibility; a canonical file does not prove runtime import |
 | Unexpected instructions | Inspect the effective instruction chain; report conflicts; do not edit external/global settings automatically |
-| Missing `org-worker` | Direct CEO; record no configured worker; provider internal helpers are not Arzov delegation destinations |
+| Missing `worker` | Direct CEO; record no configured worker; provider internal helpers are not Arzov delegation destinations |
 | Changed entrypoint, skill, or runtime files | Reload the applicable runtime; verify again; record observed behavior rather than assume hot reload |
 | Inaccessible folder or link target | Report exact inaccessible path and permission boundary; do not widen access silently |
 | Detached exports stale | Compare manifest against current authorized source; user refreshes approved context after changes; no automatic folder synchronization |

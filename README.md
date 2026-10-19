@@ -1,10 +1,10 @@
 # Arzov Workspace
 
-Strategy, Technology, Growth, and SDD. Canonical governance: `.ai/**`; repository adapters: `opencode.json`, `.opencode/**`, `CLAUDE.md`, `.claude/**`, `.agents/**`, `.github/**`, and root operator documents. Project context: `.ai/projects/`; code: independent sibling clones.
+Strategy, Technology, Growth, and SDD. Canonical governance and Paperclip bootstrap: `.ai/**`; GitHub retains repository, branch, label, commit, and pull-request history. Project context: `.ai/projects/`; code: independent sibling clones.
 
 ## Repository Runtime Boundary
 
-Arzov does not provide instructions to install or load all repository skills or agents in Claude Desktop or Codex Desktop. The checked-in adapters remain repository-local entrypoints; use the [repository preflight](.ai/skills/core/references/desktop-workspaces.md#common-preflight) only after a runtime has opened the repository successfully.
+Paperclip is the sole Arzov orchestrator and executor. It selects the configured Claude Code, Codex, or OpenCode harness on the Paperclip host. See [`AGENTS.md`](AGENTS.md) and [`.ai/paperclip/`](.ai/paperclip/).
 
 | Framework boundary | Contract |
 |---|---|
@@ -28,9 +28,7 @@ Arzov does not provide instructions to install or load all repository skills or 
 
 ## Runtime
 
-Root [`opencode.json`](opencode.json): reproducible entrypoint, `org-ceo`, one non-nesting worker level, no session sharing; credential/signing/release/`.git` and credentials-repository protections. Project paths confer no privilege. OpenCode ≥1.18.3 supports required `subagent_depth`.
-
-After runtime, agent, or skill changes, reload the applicable runtime and verify repository adapter discovery. OpenCode configuration loads at startup: quit and restart it.
+Paperclip loads repository-backed agent bundles and skills from `.ai/`. Secrets, connections, budgets, and runtime state remain outside Git.
 
 ### Operator Dependencies
 
@@ -47,7 +45,7 @@ GitHub: active user's `gh` authentication/provider permissions; installation/aut
 
 ## Agent Graph
 
-Arzov has one accountable agent, `org-ceo`, and one optional non-delegating subagent definition, `org-worker`. The CEO owns Organization, Technology, and Growth decisions and may invoke multiple path-disjoint worker packages concurrently. See [`AGENTS.md`](AGENTS.md).
+Arzov has one persistent accountable agent, `ceo`, and one optional non-delegating parallel executor, `worker`. Skills—not departments—supply specialist capability. See [`AGENTS.md`](AGENTS.md).
 
 Resolve [tracking mode](.ai/skills/work-management/references/work-management.md#tracking-mode--before-kickoff) first: concrete started tasks are tracked by default; conversation and explicit user opt-out create no records/routes. Tracked task-start triggers parallelism assessment, minimal Issue/Project creation, isolated central/known-child routes, push and PRs before clarification; production waits for Planning. Untracked repository edits use an isolated detached workspace, not a fabricated Issue.
 

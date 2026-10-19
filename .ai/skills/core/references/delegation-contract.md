@@ -4,8 +4,8 @@
 
 ## Topology
 
-- `org-ceo`: sole accountable agent/fan-in owner.
-- `org-worker`: sole non-delegating subagent; concurrent invocations permitted.
+- `ceo`: sole accountable agent/fan-in owner.
+- `worker`: sole non-delegating parallel executor; concurrent invocations permitted only for independent packages.
 - Provider internal helpers: not Arzov roles; no company work.
 
 ## Dependency Graph

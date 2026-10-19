@@ -86,20 +86,20 @@ The CEO is accountable across all departments:
 
 | Department | Project code | Folder segment | Accountable agent |
 |---|---|---|---|
-| Technology | `TCH` | `tch` | CEO (`org-ceo`) |
-| Growth | `GRW` | `grw` | CEO (`org-ceo`) |
-| Design | `DSN` | `dsn` | CEO (`org-ceo`) |
-| Legal | `LGL` | `lgl` | CEO (`org-ceo`) |
-| Finance | `FIN` | `fin` | CEO (`org-ceo`) |
-| Strategy | `STR` | `str` | CEO (`org-ceo`) |
+| Technology | `TCH` | `tch` | CEO (`ceo`) |
+| Growth | `GRW` | `grw` | CEO (`ceo`) |
+| Design | `DSN` | `dsn` | CEO (`ceo`) |
+| Legal | `LGL` | `lgl` | CEO (`ceo`) |
+| Finance | `FIN` | `fin` | CEO (`ceo`) |
+| Strategy | `STR` | `str` | CEO (`ceo`) |
 
-`org-worker` may execute bounded packages in any department but owns no department, decision, or fan-in. Functions requiring human expertise remain with the CEO or a named human owner.
+`worker` may execute bounded packages in any department but owns no department, decision, or fan-in. Functions requiring human expertise remain with the CEO or a named human owner.
 ## Specification-Driven Delivery
 - Every task follows Kickoff → Planning → Implementation; its Issue is minimum SDD and complex/durable work adds one `spec.md`: `.ai/skills/sdd/SKILL.md`.
 - In `arz-org`: organization specs `.ai/specs/`; project specs `.ai/projects/{project}/specs/`; project skills `.ai/projects/{project}/skills/`. Old `projects/` spec roots are inactive.
 
 ## Delegation
-- The CEO uses dependency graphs and complete work-package envelopes for `org-worker`. Canonical contract: `.ai/skills/core/references/delegation-contract.md`.
+- The CEO uses dependency graphs and complete work-package envelopes for `worker`. Canonical contract: `.ai/skills/core/references/delegation-contract.md`.
 
 ## Central Work
 - Request-to-closure workflow: `.ai/skills/work-management/references/work-management.md`; Issues own work/history and `Arzov Work` owns portfolio metadata.

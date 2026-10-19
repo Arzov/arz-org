@@ -11,11 +11,11 @@ Peer of [Streeling](../streeling/README.md); ARZ context only. Corporate runtime
 
 ## Code
 
-`arz` is the lowercase scope code used in this project's repository names, work IDs, branches, and specification slugs. It does not identify company governance.
+`arz` is the lowercase project acronym used in this project's repository names, work IDs, branches, and project-skill names. It does not identify company governance.
 
-## Specifications
+## Planning and Skills
 
-Project specs: `.ai/projects/arzov/specs/arz-{issue}-{slug}/spec.md`; skills: adjacent `skills/`; knowledge: `knowledge/`. Organization specs: `.ai/specs/`. Preserve completed/legacy records and identifiers.
+Active plans and specifications live as versioned `plan` documents in Paperclip Tasks. Project skills use `{project-acronym}-{department-prefix}-{capability}`; knowledge remains under `knowledge/`.
 
 ## Repositories
 
@@ -29,7 +29,7 @@ Project specs: `.ai/projects/arzov/specs/arz-{issue}-{slug}/spec.md`; skills: ad
 
 | Artifact | GitHub location |
 |---|---|
-| Canonical work and terminal resolution | [`Arzov/arz-org` Issues](https://github.com/Arzov/arz-org/issues): Objective and Tasks in the body, one Resolution comment at closure, and attachments when needed |
+| Canonical work and terminal resolution | Paperclip Tasks: plan revisions, task thread, evidence, approval, and closure |
 | Durable ARZ artifacts | An approved Arzov project repository recorded in the canonical Issue, as one versioned Markdown or CSV file |
 
-Resolve clones through [registry](../registry.yaml) and `project-context`; signing access remains separately gated. Tracked work uses central/required independent routes; conversation/opt-out follows the [tracking owner](../../skills/work-management/references/work-management.md#tracking-mode--before-kickoff).
+Resolve clones through [registry](../registry.yaml) and `core-project-context`; signing access remains separately gated. Repository work follows [Paperclip Task policy](../../paperclip/task-policy.md).
