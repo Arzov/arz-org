@@ -32,9 +32,9 @@ Paperclip loads repository-backed agent bundles and skills from `.ai/`. Secrets,
 
 ### Operator Dependencies
 
-- GitHub CLI (`gh`) 2.x for authorized repository, central-Issue, and Project operations. Any agent may operate inside its approved envelope; GitHub is the permission authority. Never request or print a token.
+- Configure Paperclip connectors for GitHub, Google Drive, and supported GCP operations as described in [the connector baseline](.ai/paperclip/connectors.md). Native `gh`, corporate Drive access, and `gcloud` are audited fallbacks. Any agent may operate inside its approved envelope; each provider remains the permission authority. Never request or print a token.
 
-GitHub: active user's `gh` authentication/provider permissions; installation/authentication grants no mutation authority. Approved bounded CEO/worker operations proceed without repeated confirmation, with read-back receipts; CEO owns fan-in. Irreversible, credential-exposing, ambiguous or wide-blast actions require warning/exact confirmation: [`tch-github-operations`](.ai/skills/tch-github-operations/SKILL.md).
+GitHub: the configured Paperclip connector is preferred; the active user's `gh` authentication is a fallback. Connection/authentication grants no mutation authority. Approved bounded CEO/worker operations proceed with read-back receipts; CEO owns fan-in. Irreversible, credential-exposing, ambiguous, or wide-blast actions require warning and exact confirmation: [`tch-github-operations`](.ai/skills/tch-github-operations/SKILL.md).
 
 ### Runtime Git/GitHub boundary
 

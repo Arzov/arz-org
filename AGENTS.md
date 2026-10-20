@@ -2,10 +2,10 @@
 
 Arzov is operated through Paperclip. This repository is the canonical, versioned source for non-secret company architecture.
 
-- Paperclip creates one `CEO-{Provider}` agent per configured harness and loads `.ai/agents/ceo/` into each; it loads `.ai/agents/worker/` for `worker`.
+- Paperclip uses the existing `CEO` agent with the Codex harness and loads `.ai/agents/ceo/`. It creates `Worker-Claude`, `Worker-Codex`, and `Worker-OpenCode`, each with one matching harness and `.ai/agents/worker/`.
 - Paperclip imports skills from `.ai/skills/`; skills preserve the Arzov way of working and load on demand.
-- Follow `.ai/paperclip/bootstrap.md`, `.ai/paperclip/task-policy.md`, and `.ai/paperclip/project-sync.md`.
-- Paperclip Tasks are the operational record. Exactly one provider-specific CEO executes a Task or routine at a time. Repository work uses isolated worktrees, normal branches, and pull requests.
-- Secrets, connections, budgets, and runtime state belong in Paperclip or its authorized secret store, never in Git.
+- Follow `.ai/paperclip/bootstrap.md`, `.ai/paperclip/task-policy.md`, `.ai/paperclip/connectors.md`, and `.ai/paperclip/project-sync.md`.
+- Paperclip Tasks are the operational record. `CEO` owns each Task; provider-specific workers execute only independent bounded packages. Repository work uses isolated worktrees, normal branches, and pull requests.
+- Paperclip connectors are preferred for GitHub, Google Drive, and supported GCP operations; `gh`, Drive native access, and `gcloud` are audited fallbacks. Secrets, connections, budgets, and runtime state belong in Paperclip or its authorized secret store, never in Git.
 
 GitHub remains the authority for repository state, labels, branches, commits, and pull requests. Historical GitHub Issues and the `Arzov Work` Project are preserved but are not the future task board.

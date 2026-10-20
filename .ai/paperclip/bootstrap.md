@@ -4,30 +4,30 @@
 
 ## Required Paperclip Entities
 
-- Create the Paperclip organization/company `Arzov`.
-- Create one CEO agent for every configured Paperclip harness/provider, named `CEO-{Provider}` (for example, `CEO-Codex`, `CEO-Claude`, or `CEO-OpenCode`).
-- Every provider-specific CEO uses the same external CEO instruction bundle and the same repository-backed skills. The harness/model is the only provider-specific execution choice.
-- Create `worker` immediately with the same provider-selection pattern when parallel execution is required; it always uses the worker bundle and remains non-delegating.
+- The Paperclip organization/company `Arzov` already exists. Bootstrap selects it; it does not create, rename, or replace it.
+- The existing agent `CEO` uses the Codex adapter/harness. It is the sole accountable CEO and the only CEO agent.
+- Create `Worker-Claude`, `Worker-Codex`, and `Worker-OpenCode` immediately. Each worker has exactly one matching adapter/harness and uses the common worker instruction bundle.
+- The CEO and every worker receive the same applicable repository-backed company and project skills. Provider choice changes execution capability, not Arzov policy or role boundaries.
 
-Provider-specific CEO agents represent one logical CEO role, not a management hierarchy. Exactly one CEO may be active for a Task or recurring routine. Other provider CEOs remain paused until deliberately selected, preventing duplicate tasks, conflicting decisions, and uncontrolled cost.
+Only `CEO` owns decisions, planning, delegation selection, and evidence fan-in. Workers are parallel execution capacity, not management roles; they remain non-delegating and receive only complete independent packages.
 
 ## Preconditions
 
 - A self-hosted Paperclip instance is available and the board operator is authenticated.
 - The selected harnesses are installed on the Paperclip host.
-- Secrets, provider credentials, and GitHub credentials are configured manually in Paperclip or its approved secret store. Never commit or import secret values from this repository.
-- The instance has a GitHub connection able to read the Arzov repositories and create normal branches and pull requests.
+- Secrets and provider credentials are configured manually in Paperclip or its approved secret store. Never commit or import secret values from this repository.
+- Configure the connector baseline in `.ai/paperclip/connectors.md`: GitHub, Google Drive, and GCP when its integration is supported. Native `gh` and `gcloud` remain fallbacks.
 
 ## Bootstrap Procedure
 
-1. Create or select the Paperclip organization/company `Arzov`.
+1. Select the existing Paperclip organization/company `Arzov`. Stop and report a bootstrap blocker if it does not exist.
 2. Clone `Arzov/arz-org` into the Paperclip workspace used as the company configuration source. Do not create an `arz-org` Paperclip Project.
 3. Read `.ai/projects/registry.yaml` and create or reconcile each registered project, its declared repositories, base ref, and workspace policy.
-4. Create and configure one `CEO-{Provider}` per selected harness/provider, each with the external instruction bundle `.ai/agents/ceo/`.
-5. Create `worker` immediately with `.ai/agents/worker/`; configure its selected provider and keep it paused unless the active CEO has an approved independent package to parallelize.
-6. Import company skills from `.ai/skills/` and project skills from each registered project workspace; attach the same applicable skill set to every provider-specific CEO and to `worker` when it is enabled. Skills remain repository-backed and are changed through a Task worktree and PR.
-7. Choose one active CEO for each Task/routine and pause its provider alternatives. Apply `.ai/paperclip/task-policy.md` and scoped Paperclip permission, budget, connection, and approval settings before enabling heartbeats.
-8. Run a bounded harness and workspace validation for every provider-specific CEO. Do not enable recurring heartbeats until validation evidence is accepted.
+4. Create or reconcile `CEO` with the Codex adapter/harness and external instruction bundle `.ai/agents/ceo/`.
+5. Create `Worker-Claude`, `Worker-Codex`, and `Worker-OpenCode` with their matching adapters/harnesses and `.ai/agents/worker/`; keep workers paused unless the CEO has an approved independent package to parallelize.
+6. Import company skills from `.ai/skills/` and project skills from each registered project workspace; attach the same applicable skill set to `CEO` and every worker. Skills remain repository-backed and are changed through a Task worktree and PR.
+7. Apply `.ai/paperclip/task-policy.md`, `.ai/paperclip/connectors.md`, and scoped Paperclip permission, budget, connection, and approval settings before enabling heartbeats.
+8. Run a bounded harness and workspace validation for `CEO` and every worker. Do not enable recurring heartbeats until validation evidence is accepted.
 
 ## Recovery
 

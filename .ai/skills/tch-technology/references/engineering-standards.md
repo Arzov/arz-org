@@ -83,7 +83,7 @@ Lean Tier 1. Promote to Tier 2 only when a concrete trigger appears — prematur
 ### Google Cloud
 
 - Google Cloud authentication, service-account exception, provider-denial handling, and DEV/PRD mutation policy are canonical in `.ai/skills/core/references/standards.md` → *Google Cloud Operator Authentication*.
-- `gcloud` investigations use the active working user's native authentication. A service account requires a user-identified bounded test.
+- GCP investigations prefer the configured authorized Paperclip integration when supported; native `gcloud` uses the active working user's authentication as fallback. A service account requires a user-identified bounded test.
 - DEV is the normal working environment. PRD reads use authorized user permissions; PRD mutations require prior notification and exact explicit authorization, then proceed when Google Cloud permits them.
 
 | Tool | Purpose | Verification source |

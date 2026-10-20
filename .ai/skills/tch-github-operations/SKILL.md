@@ -1,18 +1,19 @@
 ---
 name: tch-github-operations
-description: "Conventions for GitHub CLI work on Arzov repositories, Issues, labels, the organization Project, organization defaults, and rulesets. Use when a request touches the GitHub CLI. gh itself is the permission authority; this skill supplies conventions, not an allowlist."
+description: "Conventions for GitHub operations on Arzov repositories, pull requests, labels, organization defaults, and rulesets. Use for the Paperclip GitHub connector or the gh fallback. GitHub is the permission authority; this skill supplies conventions, not an allowlist."
 ---
 
-# GitHub CLI Operations
+# GitHub Operations
 
 | Canonical ownership | Detail |
 |---|---|
-| `gh` conventions | Authority model, secret hygiene, batching, receipts |
+| Connector-first operations | Authority model, secret hygiene, batching, receipts; `gh` fallback procedures |
 | `gh pr merge --admin` authorization | What authorizes it, what it may do, what it may never do, denial handling |
 | GitHub-side procedures | Labels, central Issues, repositories, organization defaults, rulesets, the `Arzov Work` Project |
 
-- The complete Git-side route, preflight, PR, merge, and cleanup procedure is canonical in `.ai/skills/technology/references/gitflow-guide.md`.
-- The lifecycle, planning gate, and human terminal gates are canonical in `.ai/skills/work-management/references/work-management.md`.
+- Prefer the configured Paperclip GitHub connector. Use `gh` only when the connector is unavailable or insufficient, and record the fallback/provider limitation.
+- The complete Git-side route, preflight, PR, merge, and cleanup procedure is canonical in `.ai/skills/tch-technology/references/gitflow-guide.md`.
+- The lifecycle, planning gate, and human terminal gates are canonical in `.ai/skills/str-work-management/references/work-management.md`.
 - Format contract (conciseness): `.ai/skills/core/references/writing-style.md` — not restated here.
 
 ## Authority model

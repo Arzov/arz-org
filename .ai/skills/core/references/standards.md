@@ -41,7 +41,7 @@ Bureaucracy is a cost, not a virtue — apply each rule in proportion to actual 
 
 ### Google Cloud Operator Authentication
 
-- For Google Cloud investigation, use the active working user's native `gcloud` authentication and the permissions granted to that user. Do not silently switch authentication identities.
+- For Google Cloud investigation, prefer a configured Paperclip GCP connector/integration when supported and authorized for the bounded operation. Otherwise use the active working user's native `gcloud` authentication and its granted permissions. Do not silently switch authentication identities.
 - A service account is used only when the user explicitly identifies a bounded test that uses that service account. Never activate, request, print, copy, or persist service-account credentials outside that explicit test.
 - If the active user's Google Cloud authentication or requested permission is unavailable, report the provider limitation and the denied operation. Do not ask for credentials or attempt an unapproved identity change.
 - DEV is the normal Google Cloud working environment. Read and bounded DEV mutations that the approved envelope permits proceed without an additional environment-specific confirmation, subject to the general safety rules above.

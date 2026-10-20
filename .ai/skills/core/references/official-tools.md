@@ -1,29 +1,30 @@
 # Official Tools
 
-Arzov framework official tools: GitHub, Google Cloud Platform (GCP), Google Drive. Availability/authentication is not authorization; new connections remain user-controlled. Drive scaffolding is a separately authorized provider operation under [Drive policy](google-drive.md).
+Arzov framework official services: GitHub, Google Cloud Platform (GCP), and Google Drive. A configured Paperclip connector is the preferred path; native access is the audited fallback. Availability/authentication is not authorization; new connections remain user-controlled. Connector baseline: [Paperclip connectors](../../../paperclip/connectors.md). Drive scaffolding is a separately authorized provider operation under [Drive policy](google-drive.md).
 
 ## Tool Map
 
-| Official tool | Purpose | Native access / official source | Arzov owner |
+| Official service | Purpose | Preferred Paperclip connection | Native fallback | Arzov owner |
 |---|---|---|---|
-| GitHub | Repositories, Issues, PRs, portfolio | Existing user `gh` session · [GitHub CLI manual](https://cli.github.com/manual/) | [github-operations](../../github-operations/SKILL.md) · [work tracking](work-tracking.md) |
-| GCP | Authorized cloud investigation and bounded operations | Active user's native `gcloud` authentication · [gcloud authentication](https://cloud.google.com/sdk/docs/authorizing) | [Standards → Google Cloud Operator Authentication](standards.md#google-cloud-operator-authentication) |
-| Google Drive | Corporate shared-drive framework, documents and deliverables | Existing connected corporate user access · [Drive file metadata](https://developers.google.com/workspace/drive/api/reference/rest/v3/files) | [Drive identity/scaffolding/secrets](google-drive.md) · [Artifact continuity](#artifact-continuity) |
+| GitHub | Repositories, Issues, PRs, portfolio | Configured GitHub connector | Existing user `gh` session · [GitHub CLI manual](https://cli.github.com/manual/) | [tch-github-operations](../../tch-github-operations/SKILL.md) |
+| GCP | Authorized cloud investigation and bounded operations | Configured GCP connector/integration when supported | Active user's native `gcloud` authentication · [gcloud authentication](https://cloud.google.com/sdk/docs/authorizing) | [Standards → Google Cloud Operator Authentication](standards.md#google-cloud-operator-authentication) |
+| Google Drive | Corporate shared-drive framework, documents and deliverables | Configured Google Drive connector | Existing connected corporate user access · [Drive file metadata](https://developers.google.com/workspace/drive/api/reference/rest/v3/files) | [Drive identity/scaffolding/secrets](google-drive.md) · [Artifact continuity](#artifact-continuity) |
 
 ## Access Boundaries
 
 | Trigger | Action / authority |
 |---|---|
 | Tool installed, signed in, or visible | Verify applicable task envelope and actual runtime/provider permissions; no inferred mutation grant |
+| Connector configured and authorized | Prefer it; retain the service's approval gates and record the actual connector result |
 | Optional service connection | User-controlled separate decision; no account connection, connector configuration, or MCP setup under this guide |
-| Native access unavailable | Report denied operation or missing capability; no credential request, silent identity switch, or automatic installation |
-| GCP investigation | Active working user's native `gcloud`; service account only for the exact user-identified bounded test; [authentication owner](standards.md#google-cloud-operator-authentication) |
+| Preferred connector unavailable or insufficient | Use the native fallback when available; record the fallback and provider limitation; no credential request, silent identity switch, or automatic installation |
+| GCP investigation | Use the configured approved GCP connector when supported; otherwise the active working user's native `gcloud`. Service account only for the exact user-identified bounded test; [authentication owner](standards.md#google-cloud-operator-authentication) |
 | GCP PRD mutation | Exact human notification/authorization and provider permission under the [PRD owner](standards.md#google-cloud-operator-authentication); tool availability never replaces this gate |
-| GitHub mutation | Approved bounded operation under [GitHub authority](../../github-operations/SKILL.md); lifecycle gates remain [work management](../../work-management/references/work-management.md#lifecycle) |
+| GitHub mutation | Approved bounded operation under [GitHub authority](../../tch-github-operations/SKILL.md); connector or fallback does not alter lifecycle gates |
 | Drive artifact operation | Exact authorized artifact/action and visibility; no unrequested upload, download, sharing, export, or folder synchronization |
 | Drive scaffold operation | [Drive scaffold gates](google-drive.md#drive-scaffolding); missing connection/admin verification → pending, never personal fallback |
 | Drive secret-storage advice | User-manual upload allowed with appropriate access; [manual-secret owner](google-drive.md#manual-secret-storage); no setup content processing, broad secret inventory, or secret copies |
-| Additional tool, plugin, or skill discovered | Record useful evidence in the relevant internal skill reference within authorized work; [candidate procedure](../../technology/references/tool-candidates.md); no automatic adoption |
+| Additional tool, plugin, or skill discovered | Record useful evidence in the relevant internal skill reference within authorized work; [candidate procedure](../../tch-technology/references/tool-candidates.md); no automatic adoption |
 
 ## Artifact Continuity
 
