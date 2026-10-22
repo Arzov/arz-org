@@ -40,7 +40,8 @@ Entertain: yes · Connect: yes · Transcend: no
 - R9: Future intentions are matches with `PENDING`, local team and null visitor. Challenge assigns visitor and transitions the same match to accepted without automatic schedule; consumes the challenger's pending intention. Any member may publish/challenge, and teams may publish again after matching. Explicit pending-data cleanup and temporal-policy approval precede those later packages.
 - R10: V3 is a clean naming break across persistence, domain, API wire and app; no legacy alias survives. Statistics: `matchRecord` becomes `statistics` with `gamesPlayed`, `gamesWon`, `gamesDrawn`, `gamesLost` (team adds `rankingPoints`). Reputation: `feedbackReputation` becomes `reputation` with `voteCount` and `avgStars` (no `starTotal`; the average is maintained incrementally). Progression: `unspentSkillPoints` becomes `sp` (`expectedUnspentSkillPoints` becomes `expectedSp`). Player skills use lowercase keys (`pace`, `shooting`, `passing`, `dribbling`, `defending`, `physical`, `goalkeeping`) in Mongo and on the wire, and each skill is `{stat, votes}` under `progression.skills`; skill votes (formerly `skillEndorsements`) live there and `skillEndorsements`/`PlayerSkillEndorsementResponse` are removed. Team captaincy is the `CAPTAIN` entry of `members[].roles`; no `captainId` field is persisted. Skill identifiers in feedback and allocation requests are lowercase and parsed case-insensitively. Old clients are blocked by a forced update, so legacy creation of old shapes is not supported.
 - R11: Play zones are H3 resolution 7 cells (about 5 km² each) restricted to Chilean territory and stored in a `zones` collection; the H3 address is the zone's `cell` data and never its identity. Every id in new collections is a UUID; no id is composed from a source, a cell or other values. A zone is created on first use and is derived from coordinates, never edited. Zones of the Región Metropolitana are pre-named from OpenStreetMap commune boundaries (`commune` and a `number`, shown as `Ñuñoa · Z3`) through a bundled catalogue with fixed UUIDs seeded insert-only at startup; zones elsewhere have no name. Zones are chosen only inside game modes (Individual and Friendly), not as a team preference; phase 2 delivers resolution and listing (`/v3/zones/*`) only. Stadiums (collection `stadiums`, the concept teams will later conquer) are separate from zones and reference them by `zoneId`. The optional stadium catalogue is built from OpenStreetMap (ODbL, attribution kept in `source`) for named soccer/futsal places of the Región Metropolitana, with a fixed UUID per stadium in the bundled JSON, loaded by an idempotent insert-only startup seed; nothing is scraped from or stored from Google, and the app links to Google Maps through a derived `mapsUrl`.
-- R12 (assumption-based, from `MPublicarEquipo`/`MPublicarCuando`/`MPublicado`): a match intention is a `matches` document with status `PENDING`, the publishing team as `localId`, no `visitId`, and `gameMode` as the format (`V5`, `V7`, `V11`). It also carries `zoneId` (a stored play zone), optional candidate `stadiumIds` (up to 5, all inside that zone), 1 to 3 distinct candidate `days` (local dates in America/Santiago, from today up to 20 days ahead, whose window has not ended) and one tentative window `from`/`to` in whole hours (`from` 8–23, `to` from+1–24) shared by all days. The mockup lets users pick 4 days; the plan caps it at 3, kept as one constant. Any member of the team may publish, cancel and list; a team has at most one open intention at a time and may publish again once it matched or expired. `expireAt` is the end of the last candidate window; reads ignore expired intentions (the `expireAt` index is not a TTL index, so physical cleanup of expired intentions is a separate, explicitly approved step). Intentions never appear in the legacy request, next-match, near-match or history reads. Challenge, discovery and notifications belong to the next phases.
+- R12 (assumption-based, from `MPublicarEquipo`/`MPublicarCuando`/`MPublicado`): a match intention is a `matches` document with status `PENDING`, the publishing team as `localId`, no `visitId`, and `gameMode` as the format (`V5`, `V7`, `V11`). It also carries `zoneId` (a stored play zone), optional candidate `stadiumIds` (up to 5, all inside that zone), 1 to 3 distinct candidate `days` (local dates in America/Santiago, from today up to 20 days ahead, whose window has not ended) and one tentative window `from`/`to` in whole hours (`from` 8–23, `to` from+1–24) shared by all days. The mockup lets users pick 4 days; the plan caps it at 3, kept as one constant. Any member of the team may publish, cancel and list; a team has at most one open intention at a time: publishing again replaces the team's open (unchallenged) intention, so the app always walks the publish screens instead of jumping to the published card (user decision, 2026-10-20). `expireAt` is the end of the last candidate window; reads ignore expired intentions (the `expireAt` index is not a TTL index, so physical cleanup of expired intentions is a separate, explicitly approved step). Intentions never appear in the legacy request, next-match, near-match or history reads. Challenge, discovery and notifications belong to the next phases.
+- R13 (assumption-based, from `MRivalZonas`/`MBuscarRival`): rival discovery lists the open intentions of other teams. Zone discovery returns, for the zones around a point, how many teams are searching in each; rival discovery returns the intentions of one zone filtered by optional days, one hour window (both ends or none), and format, each with the days and window that coincide with the filter, ordered by distance without filters and by number of coinciding days with them. A team never sees intentions of teams its caller belongs to, nor of a different gender classification (kept from the legacy challenge rule). A challenge by any member of the challenging team atomically gives the intention its visitor and turns the same match (same UUID, so the same chat) into an accepted match; it never sets `schedule`: the day, hour window and first candidate stadium that coincide are stored as a tentative proposal until the captains confirm them in a later phase. Challenging consumes the challenger's own open intention, notifies both teams like a created match, and loses cleanly (409) if another team took the intention first.
 
 ### Done When
 
@@ -373,3 +374,112 @@ All app paths below are relative to `composeApp/src/`.
 - Initial logo is optional in this cut because the existing validated signed-upload/save contract requires a persisted team ID. The app prevents duplicate creation when a selected-logo upload fails and offers retry; API-level required-logo finalization/process-death recovery is a separate contract, not claimed.
 - Full app iOS compile was not rerun after this UI slice because the full Android test command stopped on pre-existing failures; earlier first-cut iOS main compilation remains evidence only. Rendered device comparison and real GCS/API LOC round trip remain unverified; `V3 unverified`.
 - Team flow and V3 logo policy are local/uncommitted. No migration, API startup, actual provider upload, push, merge or deployment: NOT PERFORMED.
+
+## Full Mockup Implementation — Running Adjustment List (2026-10-20)
+
+User direction: always follow the mockup; discuss fixes and adjustments at the end. Every existing app feature the mockup does not show must keep existing, restyled to V3 and reachable (user, 2026-10-20). Items recorded during implementation:
+
+| Area | Item | Kind |
+|---|---|---|
+| Publish | Publishing again replaces the team's open intention; the app always walks the publish screens | Decision applied |
+| Rival search | Real zone hexes instead of the mockup's fixed grid; team picker meta uses `@nick · ★` | Deviation |
+| Rival search | "Ver partido y chat" opens the match chat by id; not verified against the API legacy chat endpoint | Risk |
+| Match details API | Proposal edits notify both teams (reused live-patch push), not only the other team | Deviation |
+| Match details API | Legacy `/match/update-match` can still change `schedule` on V3 matches until legacy routes retire | Risk |
+| Team area | Share sends text and link; the card is not rendered as an image; two copy lines adjusted | Deviation |
+| Team area | Leave-team confirmation sheet; "Crear equipo" disabled at 5 teams; extra empty/error states | Deviation |
+| Team area | Set role, remove member, transfer captain and delete logo became unreachable in the team-area rewrite | To restore (feature rule) |
+| Requests | Incoming/outgoing direct match requests (accept, reject, cancel) lost their entry point with the Solicitudes rewrite | To restore (feature rule) |
+| Home | Direct challenge flow (Kickoff: search a team and send a match request) lost its Home entry in the Home slice | To restore (feature rule) |
+| Team area | Edit Team stays on the legacy-styled screen (no V3 mockup) | Open |
+| Team area | `OfferWebRepository.rejectOffer/cancelOffer` swallow errors | Defect to fix |
+| Team area | Share link domain `streeling.app/@nick` unconfirmed | Open |
+| Chat | Bottom-bar Chat badge has no unread count (boolean only) | API gap |
+| Home | Tutorial copy still mentions "Individual / Desafío" | Open |
+
+## Individual Patch Slice — In Progress (2026-10-20)
+
+| Field | Contract |
+|---|---|
+| References | `MParcheZonas` → `MBuscarParche` |
+| Existing behavior | Keep the legacy nearby-match query and `accept-cover` flow; no existing Individual entry point is removed. |
+| V3 selection | Load nearby V3 zones, default to the resolved home zone, allow only loaded zones, and use the selected zone center as the legacy nearby-query center until the API exposes an exact zone-filtered patches endpoint. |
+| Time | Limit the existing nearby-match day filter to today through six days ahead. |
+| Test contract | `composeApp/src/commonTest/kotlin/com/arzov/streeling/app/match/IndividualPatchFlowTest.kt` freezes default zone/day, loaded-zone validation, selected-center lookup, and seven-day selection. |
+| Current delivery | `IndividualPatchFlow.kt` and `IndividualPatchZones.kt` deliver the V3 zone picker; `MainNavState.IndividualPatch` connects `Modo parche` to it. The selected zone center flows into the retained nearby-match query before `LegendScreen` renders the existing results/join behavior. |
+| Paths | App: `app/match/{IndividualPatchFlow,SubstituteViewModel}.kt`, `ui/intention/screen/IndividualPatchScreen.kt`, `ui/play/screen/LegendScreen.kt`, `ui/shared/{MainNavState,MainNavTransition}.kt`, `ui/shared/screen/MainScreen.kt`, and localized `individual_patch_v3.xml` resources. |
+| Remaining | Replace the legacy results rendering (`LegendScreen`) with `MBuscarParche` styling; retain pagination, expiration, map, team profile and `accept-cover` behavior. |
+| Validation | `xmllint --noout` for the three added resource files and static `git diff --check` passed. Repository README reserves Gradle execution for a human; `V2 unverified` and `V3 unverified`. |
+
+### Individual Two-Step Revision — 2026-10-20
+
+This revision supersedes the radius-backed Individual implementation above. Human requested day/time/zone in step 1, real filtered zone badges, editable filters in step 2, join confirmation and consistent Back transitions.
+
+| Acceptance | Delivery / source |
+|---|---|
+| Header | `IndividualPatchRoute` owns one remembered flow; scaffold displays 1/2 and 2/2. |
+| Step 1 | Actual shared Home `StgDayChip`; whole-hour from/to; H3 map; real eligible match counts refreshed with day/hour filters. |
+| Step 2 | Editable day, hour and zone controls; exact-zone results; paginated reads; explicit load/error/empty states. |
+| Confirm join | Modal before POST; duplicate-submit guard; error/retry; cancel never joins. |
+| Back | Modal dismissal precedes step-back; step 2 returns to step 1 without resetting filters; step 1 exits. Shared handler covers header and Android system Back. iOS uses the header/modal, not an invented OS Back button or verified swipe gesture. |
+| Transitions | Local forward/back horizontal transitions; changing filters cancels previous keyed requests and resets paging; failed-page retry cannot skip a page. |
+
+| API route | Contract |
+|---|---|
+| `GET /v3/parches/zones` | Stored zones and actual `matchCount`; day and `[fromHour,toHour)` in America/Santiago; read-only match discovery, no substitute creation. |
+| `GET /v3/parches/matches` | Same eligibility/filter as badges, exact `zoneId`, eligibility before pagination, stable schedule/ID ordering. |
+| `POST /v3/parches/{id}/join` | Revalidate current caller/teams and free capacity; guarded atomic `parcheIds`/`goingIds` insertion plus version increment. |
+
+| Eligibility / limit | Decision / evidence |
+|---|---|
+| Active parche match | Accepted V3 plan, unexpired, actual schedule and proposal consistent, start more than 1 hour and at most 24 hours away, `slotsOpen`, positive free capacity. Existing slot policy retained. |
+| Caller | Neither participating team membership nor already joined; current team gender compatibility retained. |
+| Temporal filter | Actual scheduled start, not tentative intention windows; start included, upper hour excluded; 24 means local midnight at the end of the selected day. |
+| Counts | Matches, never sum of free slots; loading/errors do not fabricate zeros. |
+| Mutation boundary | No notification spam, migration, database startup, deployment, merge or closure. |
+
+### Paths and Test Provenance
+
+| Repository | Paths / authorship |
+|---|---|
+| App | `app/match/IndividualPatchFlow.kt`; new `core/match/Parche.kt`, `app/match/port/ParcheRepository.kt`, `infra/match/web/Parche{Wire,WebRepository}.kt`; both `ui/intention/screen/IndividualPatch*Screen.kt`; localized `individual_patch_v3.xml`; CEO-owned MainScreen/navigation wiring and platform `FlowBackHandler`. |
+| API | `core/matchplan/ParcheFilter.kt`, `core/matchplan/port/ParcheRepository.kt`, `app/matchplan/ParcheService.kt`, `infra/matchplan/mongo/ParcheRepositoryMongo.kt`, `ui/matchplan/web/Parche{Dtos,Routes}.kt`, V3/JWT wiring in RoutingPlugin. |
+| Test-first | CEO authored additional `IndividualPatchFlowTest.kt` contracts and API `ParcheFilterTest.kt` before this revision's production implementation. No assertion-failure Red run claimed. |
+| Characterization | CEO subsequently added `ParcheWebRepositoryTest.kt` (mock HTTP) and `ParcheServiceTest.kt` (in-memory boundaries); verifies filter propagation, counts/list consistency, separate join POST, duplicate join and losing capacity race. |
+| Review truth | API/app workers implemented disjoint packages; CEO performed wiring, compiler repair and validation. No independent human review or real integration claimed. |
+
+### Agent-Executed Validation
+
+Earlier conversation incorrectly treated stale child README human-only wording as a universal agent prohibition. Current canonical agent-execution instructions apply; CEO executed the following commands in the existing authorized task worktrees without changing runtime policy.
+
+| Executor / exact command | Observed result |
+|---|---|
+| CEO · app `./gradlew :composeApp:testDebugUnitTest --tests '*IndividualPatchFlowTest' :composeApp:compileKotlinIosSimulatorArm64 --console=plain --quiet -Pkotlin.suppressWarnings=true` | Initial compile failed on duplicate `hourLabel`; renamed Individual helper; retry exit 0 with warnings. |
+| CEO · app `./gradlew :composeApp:testDebugUnitTest --tests '*IndividualPatchFlowTest' --tests '*ParcheWebRepositoryTest' --console=plain --quiet -Pkotlin.suppressWarnings=true` | Exit 0. |
+| CEO · app `./gradlew :composeApp:testDebugUnitTest --tests '*IndividualPatchFlowTest' --tests '*ParcheWebRepositoryTest' --tests '*MainNavStateTest' :composeApp:compileKotlinIosSimulatorArm64 --console=plain --quiet -Pkotlin.suppressWarnings=true` | Exit 0; Android production/test compile, focused tests and iOS simulator production compilation pass. Compiler warnings remain. |
+| CEO · API `./gradlew test --tests '*ParcheFilterTest' --console=plain --quiet` then `./gradlew test --tests '*Parche*Test' --console=plain --quiet` | Both exit 0; JVM production/test compilation and focused tests pass. |
+| CEO · app `./gradlew :composeApp:testDebugUnitTest --console=plain --quiet -Pkotlin.suppressWarnings=true` | First 795-test run: 4 failures including changed location-divergence set. Restored original set without altering tests. Latest run: 795 tests, 3 failures: existing attendance test signature, feedback `STARS_REQUIRED`, position-chip precision. |
+| CEO · API `./gradlew test --console=plain --quiet` | 918 tests, 1 failure: existing MatchOwnFeedbackRoutesTest null `userId` serialization. |
+| Workers / CEO · `xmllint --noout` on three Individual resource files; `git diff --check` | Passed; workers additionally checked new-file whitespace. |
+
+### Residual Risks and Follow-Up
+
+- Real Mongo concurrency, end-to-end app/API/device interaction, rendered transitions and visual/accessibility comparison remain unverified. No real database execution; no coverage percentage. `V3 unverified`.
+- Current V3 discovery intentionally excludes legacy `subCount` matches; legacy Individual entry remains available through its old code, not silently converted to new schema.
+- Joining persists canonical `parcheIds`; legacy match list/chat readers still primarily recognize `substitutes`. Carry V3 participation through those readers during the match/chat block before claiming the full post-join match/chat experience is integrated.
+- Match capacity/duplicate joins are guarded atomically; roster/gender reads are not transactionally coupled to the match write. No claim of cross-document membership-race elimination.
+- Source changes remain local/uncommitted. Commit, push, migration, deployment, release and closure: NOT PERFORMED.
+
+### Authorized Accumulated Delivery Checkpoint
+
+| Concern | Receipt |
+|---|---|
+| Human authorization | Commit and push accumulated STG-272 changes in existing API, app and central branches; no merge, deployment or closure. |
+| API commit | `36b2ae556777d69228faa21e5937c7e060c0f85a` · `feat(v3): add team, rival and Individual match contracts` · 97 reviewed README/source/test paths. |
+| App commit | `2517831ff5992b9b39e4de9fee80cbe915054f94` · `feat(v3): add team, rival and two-step Individual screens` · 113 reviewed source/resource/test paths. |
+| Scope | Includes inherited local team/rival/request/match-plan foundations as well as Individual delivery; not a claim that every V3 screen or post-join flow is complete. |
+| Preflight | CEO verified corporate author/committer identities, Git history, staged path manifests, whitespace, existing PR head/base identities; bounded read-only workers reviewed scope/hygiene. No suspected credential pattern detected; not an exhaustive secret-free guarantee. |
+| Excluded | App `.kotlin/` generated log retained locally; ignored LOC configuration and generated build output not staged. |
+| Validation | Earlier observed compiler and focused/full-suite evidence above applies; no executable change after validation. API README heading normalized to English. Existing 3 app and 1 API full-suite failures remain. |
+| Routes | Branch `feat/stg-272-streeling-v3-screen-by-screen`; API PR #52, app PR #47, completing central PR #273; all target `dev` and remain open. Push authorization includes these exact existing routes; operator verifies remote HEAD receipts afterward. |
+| Limits | Earlier uncommitted statements are historical snapshots superseded by this checkpoint. Real Mongo/device integration unverified; migration, merge, release and deployment: NOT PERFORMED. |
