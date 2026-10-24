@@ -1,95 +1,52 @@
-# Arzov Workspace
+# Arzov Agent and Skill Repository
 
-Strategy, Technology, Growth, and SDD. Canonical governance and Paperclip bootstrap: `.ai/**`; GitHub retains repository, branch, label, commit, and pull-request history. Project context: `.ai/projects/`; code: independent sibling clones.
+Versioned agents, skills, and company policies for Arzov. Paperclip owns work planning, assignment, evidence, and Task closure. GitHub owns repositories, branches, labels, commits, and pull requests.
 
-## Repository Runtime Boundary
+## Install in Paperclip
 
-Paperclip is the sole Arzov orchestrator and executor. It selects the configured Claude Code, Codex, or OpenCode harness on the Paperclip host. See [`AGENTS.md`](AGENTS.md) and [`.ai/paperclip/`](.ai/paperclip/).
+Ask an existing Paperclip agent:
 
-| Framework boundary | Contract |
+> Clone or verify `https://github.com/Arzov/arz-org` in an authorized host directory, then follow `.ai/paperclip/bootstrap.md` to configure the existing Arzov company, CEO, workers, and canonical skills. Use `agents/` and `skills/arzov/`; ignore the Claude, Codex, and OpenCode compatibility files. Do not import a company package. Show the bounded configuration changes, honor approvals, preserve existing identities, and validate before activation. Never process credential values.
+
+The installing agent verifies the clone and applies supported Paperclip configuration operations. Missing authentication, permissions, or capabilities are reported—not bypassed. See [bootstrap](.ai/paperclip/bootstrap.md) and [connectors](.ai/paperclip/connectors.md).
+
+## Sources
+
+| Concern | Canonical source |
 |---|---|
-| Official tools | GitHub, GCP, Google Drive; [purposes and authorization](.ai/skills/core/references/official-tools.md) |
-| Optional capabilities | User-controlled connections; [candidate tools/plugins/skills](.ai/skills/tch-technology/references/tool-candidates.md) documented, never auto-installed or adopted |
-| Knowledge | Decisions/context/evidence remain in durable Arzov records; external artifacts retain provider ownership and version references |
-| Security | Instructions guide behavior; native client/provider permissions enforce access; no MCP, automatic connection, or universal enforcement parity |
+| CEO | `agents/ceo/`; role `ceo`, Codex adapter |
+| Workers | `agents/worker-{claude,codex,opencode}/`; role `general`, matching adapters, direct reports to CEO |
+| Shared Worker behavior | `skills/arzov/arz-str-worker/SKILL.md`; general-purpose bounded execution, no delegation |
+| Skills | `skills/arzov/{project}-{department}-{capability}/`; 17 skills, [catalog](SKILLS.md) |
+| Projects | `.ai/projects/registry.yaml` and `.ai/projects/{project}/`; `arz` is the organizational Arzov project, `stg` is Streeling |
+| Runtime policy | `.ai/paperclip/`; credentials, connections, budgets, and runtime IDs remain outside Git |
+| Direct client adapters | `.agents/skills/`, `.claude/`, `.codex/agents/`, `.opencode/`, `CLAUDE.md`, `opencode.json`; thin redirects, ignored by Paperclip bootstrap |
 
-- Use one mutating session per task route; consult [runtime mapping](AGENTS.md#runtime-mapping) before delegation.
+## Work and Repository Boundaries
 
-### Corporate Google Drive
-
-| Concern | Framework contract |
+| Work | Required workspace |
 |---|---|
-| Identity / destination | Verified corporate `@arzov.com` connection; organization-owned shared drives `arzov-dev` and `arzov-prd`; no personal fallback |
-| Layout | [Canonical department layout](.ai/skills/core/references/google-drive.md#layout); references, real Issue-linked work and optional dated ad-hoc artifacts |
-| Secrets | Manual upload by an appropriately authorized user; agent recommends destination/name, never processes secret contents during scaffolding |
-| Scaffolding | Inspect existing units; verified admin/provider capability before create-if-absent; exact explicit authorization before PRD mutation |
+| Read agents, skills, or project context | Verified `arz-org` checkout; no extra worktree |
+| Change only `stg-api` | Isolated worktree in `stg-api` only |
+| Change multiple code repositories | One isolated worktree in each repository actually edited |
+| Explicitly change an agent, skill, or company policy | Isolated worktree in `arz-org`, like any other edited repository |
+| Code work with no requested configuration change | No central `arz-org` route, PR, skill candidate, or automatic repository update |
 
-- Canonical structure, naming, permissions and secret guidance: [Corporate Google Drive](.ai/skills/core/references/google-drive.md).
+- Independent clones, not submodules; verify target identity and preserve dirty/unrelated work. Normal branch/PR workflow; commits and pushes only when requested or explicitly authorized.
+- Paperclip Task/plan owns acceptance, dependencies, evidence, and final resolution. PR merge does not close a Task automatically; human acceptance is recorded and the lifecycle is changed in Paperclip.
+- Add or modify skills only through manual user edits or an explicit human request, including a Paperclip Task. No candidate registry, automatic creation, promotion, or incidental synchronization.
 
-## Runtime
+## Safety and Validation
 
-Paperclip loads repository-backed agent bundles and skills from `.ai/`. Secrets, connections, budgets, and runtime state remain outside Git.
-
-### Operator Dependencies
-
-- Configure Paperclip connectors for GitHub, Google Drive, and supported GCP operations as described in [the connector baseline](.ai/paperclip/connectors.md). Native `gh`, corporate Drive access, and `gcloud` are audited fallbacks. Any agent may operate inside its approved envelope; each provider remains the permission authority. Never request or print a token.
-
-GitHub: the configured Paperclip connector is preferred; the active user's `gh` authentication is a fallback. Connection/authentication grants no mutation authority. Approved bounded CEO/worker operations proceed with read-back receipts; CEO owns fan-in. Irreversible, credential-exposing, ambiguous, or wide-blast actions require warning and exact confirmation: [`tch-github-operations`](.ai/skills/tch-github-operations/SKILL.md).
-
-### Runtime Git/GitHub boundary
-
-- Permissions are declarative only — no guard code, hooks, or custom scripts. Normal operations are allowed; destructive, Python, and sensitive operations use runtime `ask`.
-- The CEO owns accountability; the CEO and bounded workers may use Bash, Git/GitHub, validation, and external tools inside approved envelopes.
-- Agents run applicable Technology tests/builds/compiles by default unless the user says to skip them. Evidence names actual executor and output.
-- The canonical description, including residual provider limits, is [`AGENTS.md`](AGENTS.md).
-
-## Agent Graph
-
-Arzov has one persistent accountable agent, `ceo`, and one optional non-delegating parallel executor, `worker`. Skills—not departments—supply specialist capability. See [`AGENTS.md`](AGENTS.md).
-
-Use [Paperclip Task policy](.ai/paperclip/task-policy.md): Ask-mode conversation creates no worktree; a concrete request creates a Task and uses Plan mode before production work when needed.
-
-## Durable Work
-
-- All future operational Issues live in `Arzov/arz-org`. Issues own Objective, Tasks, timeline, open/closed state, and Resolution; the private `Arzov Work` Project owns `Status`, `Scope`, `Department`, `Priority`, and `Target Date` through one `Portfolio` table.
-- Every Issue is standalone; parent/child relationships, sub-Issues, and initiative hierarchy are forbidden. Multiple steps or deliverables for one outcome stay as a checklist inside that Issue; distinct outcomes use separate standalone Issues linked only by dependencies. Exactly one completing PR may close code work.
-- Issue bodies contain only Objective and Tasks. Exactly one `type:*` label classifies each Issue; specs, artifacts, PRs, provider records, and the terminal Resolution comment carry supporting detail and evidence. No manual Issue comment is added before closure or cancellation.
-- The Project has one optional DATE `Target Date`. For `type:campaign`, it is the human-approved proposed publication date; otherwise it is the intended acceptance verification/Issue closure date. It never authorizes publication or changes state automatically.
-- Done/cancelled, closure, cancellation, and reopen remain exact human gates. Tracked tasks have a central route; durable tracked Growth artifacts add an approved child-repository route. Neither route authorizes publication, spend, outreach, or scaling.
-- Every task follows Kickoff → Planning → Implementation. Tracked work uses its Issue as minimum SDD and a numbered `spec.md` when complex/durable; untracked work preserves intent, plan and evidence in conversation or an authorized deliverable. Legacy `plan.md`/`tasks.md` remain historical.
-- Genuine approved project skills: `.ai/projects/{project}/skills/{scope}-{capability}/SKILL.md`; matching root runtime stubs, explicit stable discovery. No auto-generation/promotion, empty skill scaffolding or recursive spec discovery.
-
-## Company and Project Boundary
-
-| Concern | Contract |
+| Concern | Owner / boundary |
 |---|---|
-| Scope | ORG internal/corporate organization work; ARZ public/external Arzov development; STG [Streeling](.ai/projects/streeling/README.md); skills follow governed content |
-| Departments | [Catalog](.ai/skills/core/references/standards.md#departments-and-accountability); classifications, not agents |
-| Repository naming | `Arzov/arz-org`, local `arz-org`; prefix `arz` independent of work scope, never renamed `org` |
-| Registry | `.ai/projects/registry.yaml`, `schema_version: 1`; portable repository directory/name/GitHub identifiers; relative `workspace.clone_root` default `..` from primary `arz-org` |
-| Discovery | CEO resolves registry; expected remote/Git identity verified before reads/mutations; missing clone: exact registered GitHub repository at verified unused target using active user's permissions |
-| Safety | Preserve unrelated/dirty work; no wrong-directory overwrite, eager recursive clone, submodules/gitlinks or `arzov.code-workspace`; credentials repository separately gated, no secret processing; no blanket external permissions |
-| Project context | Peer `.ai/projects/{project}/README.md`, `knowledge/`, `skills/`, `specs/{scope}-{issue}-{slug}/spec.md`; no project owns company governance |
-| Organization context | `.ai/skills/`, `.ai/specs/`; Issues, skills, approved specs/ADRs, code and tests authoritative by concern |
-| Workspaces | Each repository's ignored `.ai/.worktrees/{SCOPE}-{issue}-{slug}/`; no central bundle; human closure cleanup per repository, permanent `main`/`dev` and Match signing branches excluded |
+| Tools | [Connector baseline](.ai/paperclip/connectors.md); authorized Paperclip connection first, audited native fallback; Git remains local for worktrees and commits |
+| GCP | Approved integration when supported, otherwise active user's `gcloud`; no silent identity switch; exact authorization before PRD mutation |
+| Drive | [Corporate identity and storage](skills/arzov/arz-str-core/references/google-drive.md); verified corporate access, no personal fallback |
+| Secrets | Authorized runtime store, never Git, prompts, or Task evidence; connections user-controlled |
+| Human gates | Lifecycle, merge, spend, publication, deployment, outreach, irreversible actions, and production changes retain applicable approval gates |
+| Engineering | [Quality](skills/arzov/arz-tch-engineering-quality/SKILL.md); test-first executable changes, static/schema/provider evidence for declarative changes; actual results only |
+| GitFlow | [Per-repository guide](skills/arzov/arz-tch-technology/references/gitflow-guide.md); `main`/`dev`, isolated worktrees only where changes occur |
+| Clients | Reload affected clients after adapter changes; quit and restart OpenCode; discovery and enforcement require observed validation |
 
-## Canonical Terminology
-
-- Unified permanent branches: `main`, `dev`, including `arz-org`; normal task prefixes below. ORG-261's existing legacy branch/PR to `main` is the sole bootstrap exception.
-- Arzov organization `default_repository_branch`: `main` for future repositories; every created repository still verifies its own `defaultBranchRef`.
-- Temporary prefixes: `feat`, `fix`, `chore`, `rel`, `hfx`, `backport`.
-- Environments: exactly LOC, DEV, and PRD. LOC is exclusively local execution and is never provisioned, deployed, or managed by CI/infrastructure. CI/infrastructure manages only DEV and PRD: development prereleases → DEV; release candidates and final releases → PRD.
-- Validation: `V0`/`V1` are static; `V2` is targeted README command output; `V3` is full README test/build/lint/coverage output. Evidence may be agent-, human-, or CI-executed.
-- Executable changes use CEO-authored tests before production implementation, mocked external boundaries, default agent execution of applicable tests/builds/compiles, and no dead code. Clean ≥95% configured coverage metrics require fresh agent/human/CI evidence.
-- Purely declarative Terraform/HCL, YAML/JSON manifests, declarative SQL, policy, and configuration receive no separate executable tests; Arzov uses applicable static/schema/lint/render/format/validate/dry-run/plan/provider evidence. Embedded imperative code remains test-first.
-- Code, comments, runtime configuration, and engineering evidence are English-only.
-
-## Documentation
-
-- [`AGENTS.md`](AGENTS.md) — exact graph, permissions, envelopes, and fan-in.
-- [`SKILLS.md`](SKILLS.md) — global and project skill discovery, and sensing/adding skills.
-- [Canonical work management](.ai/skills/work-management/references/work-management.md) — complete planning, lifecycle, Target Date, evidence, branch, closure, cancellation, and reopen contract.
-- [GitHub operations](.ai/skills/github-operations/SKILL.md) — CLI conventions, authority model, and common operations.
-- [Central work tracking](.ai/skills/core/references/work-tracking.md) — flat Issue taxonomy, ownership, dependencies, and PR linkage.
-- [GitFlow control plane](.ai/skills/technology/references/gitflow-guide.md) — canonical branch/operator runbook and policy.
-- [Hexagonal architecture](.ai/skills/technology/references/hexagon-architecture.md) — Technology code structure.
+Operational documentation and configuration are English. Static checks are not installation evidence; source changes do not automatically reconfigure Paperclip.

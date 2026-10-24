@@ -1,35 +1,36 @@
 # Arzov
-Ordinary product project for Arzov-owned product surfaces and project artifacts.
+Organizational Arzov project: company agents, skills, policies, and explicitly requested organizational deliverables.
 
 ## Project Boundary
 
-Peer of [Streeling](../streeling/README.md); ARZ context only. Corporate runtime, agents, governance, shared skills and organization specs belong to the [workspace](../../../README.md).
+Peer of [Streeling](../streeling/README.md). `arz` owns organizational/company procedures; `stg` owns Streeling-specific procedures. Canonical source: [workspace](../../../README.md).
 
 ## Scope
 
-`ARZ`: outward-facing Arzov development; `ORG`: internal/corporate organization and workflow. [Departments](../../skills/core/references/standards.md#departments-and-accountability). Repository prefix `arz-` never determines task scope; no `org-*` repositories.
+Project acronym `arz` covers Arzov as an organization. Existing work-scope codes `ARZ` and `ORG` remain distinct from the project acronym; [departments and scope](../../../skills/arzov/arz-str-core/references/standards.md). Repository prefix never creates additional authority.
 
 ## Code
 
-`arz` is the lowercase project acronym used in this project's repository names, work IDs, branches, and project-skill names. It does not identify company governance.
+`arz` is the project acronym used in organizational skill names. `arz-org` stores company agents, skills, and policies; it is not a central worktree prerequisite for other projects.
 
 ## Planning and Skills
 
-Active plans and specifications live as versioned `plan` documents in Paperclip Tasks. Project skills use `{project-acronym}-{department-prefix}-{capability}`; knowledge remains under `knowledge/`.
+Plans, evidence, acceptance, and closure live in Paperclip Tasks. Repository inventory: [registry](../registry.yaml). Company skills use `skills/arzov/arz-{department}-{capability}/SKILL.md`; new or changed skills require manual human edits or an explicit human request/Task. Knowledge remains under `knowledge/`.
 
 ## Repositories
 
 | Repo | Layer | Description |
 |---|---|---|
+| [arz-org](https://github.com/Arzov/arz-org) | Company configuration | Canonical agents, skills, policies, registry and project context; worktree only when explicitly edited |
 | [arz-credentials](https://github.com/Arzov/arz-credentials) | iOS signing | Private Fastlane Match repository; administrative `main` plus persistent `{project}-{dev|prd}` signing branches |
 
 `arz-credentials` is a tooling exception, not a product-code GitFlow repository. Fastlane Match owns branch selection from its declared `git_branch`; current branches are `streeling-dev` and `streeling-prd`. LOC has no credentials branch, and task cleanup never deletes Match branches.
 
-## GitHub Artifacts
+## Work and Artifacts
 
-| Artifact | GitHub location |
+| Artifact | Canonical location |
 |---|---|
 | Canonical work and terminal resolution | Paperclip Tasks: plan revisions, task thread, evidence, approval, and closure |
-| Durable ARZ artifacts | An approved Arzov project repository recorded in the canonical Issue, as one versioned Markdown or CSV file |
+| Durable ARZ artifacts | An approved Arzov project repository recorded in the Paperclip Task, as one versioned Markdown or CSV file |
 
-Resolve clones through [registry](../registry.yaml) and `core-project-context`; signing access remains separately gated. Repository work follows [Paperclip Task policy](../../paperclip/task-policy.md).
+Resolve clones through the registry and `arzov/arz-tch-project-context`; signing access remains separately gated. Worktrees only in repositories actually edited; reading configuration needs no additional route. Follow [Paperclip Task policy](../../paperclip/task-policy.md); lifecycle and closure stay in Paperclip.

@@ -1,15 +1,26 @@
 # Arzov Skills
 
-Skills are canonical, repository-backed procedures under `.ai/skills/{department-prefix}-{capability}/SKILL.md`. Paperclip imports them from the `arz-org` workspace and attaches only the relevant skills to `ceo` or `worker`.
+Canonical path: `skills/arzov/{project}-{department}-{capability}/SKILL.md`. Folder and frontmatter `name` match; key is `arzov/{name}`. `arz` owns organizational/company procedures; `stg` owns Streeling procedures. Departments: `str`, `tch`, `grw`, `dsn`, `lgl`, `fin`.
 
-## Rules
+## Routing
 
-- Skills preserve the Arzov way of working: planning, acceptance, evidence, safety, human gates, isolated worktrees, and pull requests.
-- Use `{department-prefix}-{capability}` for future department skills: `tch`, `grw`, `dsn`, `str`, `lgl`, and `fin`.
-- `core` remains the shared reference collection.
-- Existing skill names migrate only through a coordinated Task; see `.ai/paperclip/skill-migration.md`.
-- Do not create empty skills. A new skill needs a reusable procedure, trigger description, and validation contract.
-- Paperclip-originated skill changes use the normal Task → worktree → commit → PR route.
-- A Paperclip-created project skill is provisional until that route writes it under `.ai/projects/{project}/skills/{project-acronym}-{department-prefix}-{capability}/` and Paperclip refreshes the repository-backed source.
+| Project / department | Canonical names | Trigger |
+|---|---|---|
+| Arzov / Strategy | `arz-str-core`, `arz-str-worker`, `arz-str-ceo-playbook`, `arz-str-sdd`, `arz-str-work-management` | Shared references, Worker contract, CEO accountability, delivery planning, Paperclip lifecycle |
+| Arzov / Technology | `arz-tch-project-context`, `arz-tch-technology`, `arz-tch-engineering-quality`, `arz-tch-github-operations`, `arz-tch-commit`, `arz-tch-repository-provisioning`, `arz-tch-structure-lint` | Context/repositories, architecture, tests/evidence, GitHub, authorized commits, repository creation, layout |
+| Arzov / Growth | `arz-grw-growth`, `arz-grw-content-planning`, `arz-grw-social-acquisition` | Strategy, content craft/planning, acquisition research and authorized execution |
+| Streeling / Technology | `stg-tch-deployment`, `stg-tch-mongo-data-modeling` | STG deployment/releases and MongoDB modeling only; never another project's defaults |
 
-See `.ai/paperclip/task-policy.md` and `.ai/paperclip/bootstrap.md`.
+## Governance
+
+| Trigger | Rule |
+|---|---|
+| Load | Select only applicable procedures; shared availability does not expand authority or erase project scope |
+| Add or modify | Manual user edit or explicit human request/Task only; no candidate registry, auto-creation, promotion, or incidental synchronization |
+| Repository edit | Use `arz-org` worktree because its files change; never require it for reading skills or doing code work elsewhere |
+| Skill quality | Concrete trigger, reusable procedure, and validation contract; no empty scaffolding |
+| Rename | Update folder, name, key, references, agent attachments, and client stubs together within the explicit request |
+| Paperclip setup | [Clone-and-configure bootstrap](.ai/paperclip/bootstrap.md); register canonical skill directories and references, not local client stubs |
+| Client compatibility | `.agents/skills/`, `.claude/skills/`, `.opencode/skills/` are thin redirects; maintain canonical content only once |
+
+See [Task policy](.ai/paperclip/task-policy.md), [project policy](.ai/paperclip/project-sync.md), and [migration map](.ai/paperclip/skill-migration.md).

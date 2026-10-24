@@ -3,6 +3,7 @@ workspace:
   # Resolve against the primary arz-org checkout, never a task worktree.
   clone_root: ..
   # Machine-specific paths belong in the task envelope, not this registry.
+# Schema-v1 configuration origin only; never a mandatory task route/worktree.
 central_repository:
   github: Arzov/arz-org
   directory: arz-org

@@ -12,7 +12,7 @@ Paperclip connectors are the preferred operational path for Arzov's official ser
 
 ## Configuration Procedure
 
-1. Confirm the connector/integration exists in the installed Paperclip version. An unavailable integration remains a documented candidate; do not install a plugin automatically.
+1. Confirm the connector/integration exists in the installed Paperclip version. If unavailable, report the capability gap in the Task and use an authorized fallback; no candidate registry, plugin installation, or repository edit.
 2. Connect manually through Paperclip using the approved corporate identity. Never paste, copy, or commit credentials.
 3. Limit scopes, repositories, shared drives, projects, and environments to the declared need.
 4. Validate one bounded read-only operation from `CEO`; record the connector name, identity class, allowed target, timestamp, and result without secrets.

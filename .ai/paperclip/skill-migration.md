@@ -1,29 +1,30 @@
-# Skill Naming Migration
+# Project-Department Skill Migration
 
-All future company skills use `{department-prefix}-{capability}`. The prefix expresses the department whose procedure the skill represents; it does not create an agent.
+Canonical grammar: `{project}-{department}-{capability}`. Folder and `name` match; explicit key `arzov/{name}`. `arz` is organizational Arzov, `stg` is Streeling. [Catalog](../../SKILLS.md) owns current discovery.
 
-| Current skill | Target name | Department |
-|---|---|---|
-| `commit` | `tch-commit` | Technology |
-| `content-planning` | `grw-content-planning` | Growth |
-| `engineering-quality` | `tch-engineering-quality` | Technology |
-| `github-operations` | `tch-github-operations` | Technology |
-| `growth` | `grw-growth` | Growth |
-| `org-ceo-playbook` | `str-ceo-playbook` | Strategy |
-| `project-context` | `core-project-context` | Core |
-| `repository-provisioning` | `tch-repository-provisioning` | Technology |
-| `sdd` | `str-sdd` | Strategy |
-| `social-acquisition` | `grw-social-acquisition` | Growth |
-| `structure-lint` | `tch-structure-lint` | Technology |
-| `technology` | `tch-technology` | Technology |
-| `work-management` | `str-work-management` | Strategy |
+| Previous name | Canonical name |
+|---|---|
+| `core` | `arz-str-core` |
+| `core-worker` | `arz-str-worker` |
+| `core-project-context` | `arz-tch-project-context` |
+| `str-ceo-playbook` | `arz-str-ceo-playbook` |
+| `str-sdd` | `arz-str-sdd` |
+| `str-work-management` | `arz-str-work-management` |
+| `tch-commit` | `arz-tch-commit` |
+| `tch-engineering-quality` | `arz-tch-engineering-quality` |
+| `tch-github-operations` | `arz-tch-github-operations` |
+| `tch-repository-provisioning` | `arz-tch-repository-provisioning` |
+| `tch-structure-lint` | `arz-tch-structure-lint` |
+| `tch-technology` | `arz-tch-technology` |
+| `grw-content-planning` | `arz-grw-content-planning` |
+| `grw-growth` | `arz-grw-growth` |
+| `grw-social-acquisition` | `arz-grw-social-acquisition` |
+| `stg-tch-deployment` | Unchanged; Streeling-only |
+| `stg-tch-mongo-data-modeling` | Unchanged; Streeling-only |
 
-`core` remains `core` because it is a shared reference collection, not a department procedure.
+## Boundaries
 
-## Design
-
-Design skills use the `dsn-` prefix. Do not create an empty placeholder. The first Design skill is added only with a concrete reusable procedure and acceptance contract, for example `dsn-design-system`, `dsn-ui-review`, or `dsn-wireframing`.
-
-## Migration Rule
-
-Rename skills only in a coordinated Task that updates all canonical references and validates Paperclip imports. During the migration, Paperclip must not attach both the old and renamed skill to an agent. No automated alias is created.
+- Paperclip setup clones/verifies the repository and configures canonical sources; no company-package import. Client adapters redirect to canonical files and are ignored by bootstrap.
+- New or changed skills require manual user edits or explicit human requests; no candidate registry, automatic generation, promotion, or synchronization.
+- Worktrees exist only in repositories actually edited. Referencing a skill during STG work does not create an `arz-org` route.
+- Source changes do not automatically reconfigure Paperclip; authorized maintenance reads back actual runtime settings and records evidence in the Paperclip Task.

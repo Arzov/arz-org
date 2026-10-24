@@ -1,31 +1,21 @@
-# Paperclip Project Synchronization
+# Paperclip Project and Repository Policy
 
-## Canonical Direction
+`.ai/projects/registry.yaml` owns the portable project/repository inventory; `.ai/projects/{project}/README.md` owns project context. Paperclip holds the runtime work state.
 
-`.ai/projects/registry.yaml` is the canonical project inventory. Paperclip Projects are its runtime projection.
+| Concern | Rule |
+|---|---|
+| Arzov | Organizational project, acronym `arz`; `arz-org` is its configuration repository, not a mandatory central workspace for other projects |
+| Streeling | Project acronym `stg`; independent `stg-api`, `stg-app`, and `stg-infra` repositories |
+| Read context | Use verified `arz-org` checkout; no worktree, branch, or PR solely to read instructions |
+| Change code | Worktree only in each repository actually edited; no central/child relationship or submodule prerequisite |
+| Change registry/context | Only when explicitly in scope; use `arz-org` worktree because this repository changes |
+| Configure a project | Explicit request; verify installed provider support and reconcile declared identity/repos without overwriting unrelated settings |
+| Runtime state | IDs, host paths, sessions, secrets, connections, and budgets stay out of the registry |
+| Conflict | Record in Paperclip Task; do not invent identity or mutate unrelated repositories |
 
-## Repository to Paperclip
+## Project Skills
 
-Paperclip installation and reconciliation read the registry. For each entry, the operator creates or updates the corresponding Paperclip Project with its repositories, project workspace, branch base, and isolated-worktree settings. Reconciliation must not invent a registry entry or overwrite a conflicting project identity.
-
-## Paperclip to Repository
-
-Creating a project from Paperclip starts a Task in the `arz-org` Paperclip Project. That Task must:
-
-1. create or identify the required repository route;
-2. update `.ai/projects/registry.yaml` and project context through an isolated `arz-org` worktree;
-3. push a branch and open a pull request; and
-4. after approved integration, create or reconcile the matching Paperclip Project.
-
-No Paperclip Project becomes an active Arzov project until its registry entry is accepted in `arz-org`.
-
-## Project Skill Synchronization
-
-Paperclip may create project skills as part of Task work. The Task must synchronize each accepted reusable skill to `.ai/projects/{project}/skills/{project-acronym}-{department-prefix}-{capability}/SKILL.md` through its isolated `arz-org` worktree and pull request. After integration, Paperclip refreshes the repository-backed source. Paperclip-only copies are provisional and never the durable source of truth.
-
-## Reconciliation Rules
-
-- Project names, scope, context path, repositories, and roles must agree with the registry.
-- Provider IDs, local paths, secrets, runtime sessions, budgets, and connection settings are runtime state and do not enter the registry.
-- A mismatch blocks automatic mutation and requires a Task decision.
-- Archived or historical GitHub records may be linked to Paperclip Tasks but are not recreated as active GitHub tracking.
+1. Keep all canonical skills under `skills/arzov/{project}-{department}-{capability}/`; project prefix and body define applicability, not the shared library directory.
+2. Preserve `stg-tch-deployment` and `stg-tch-mongo-data-modeling` as Streeling-only; select only for matching STG work.
+3. Add or modify a skill only through manual human edits or an explicit human request/Task. No candidates, auto-creation, promotion, or automatic Task-to-repository synchronization.
+4. Requested source changes use an `arz-org` worktree and authorized PR process. Requested runtime refresh follows bootstrap capabilities and preserves canonical ownership.

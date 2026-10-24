@@ -1,8 +1,8 @@
-## Central work item
+## Paperclip Task
 
-<!-- Use the exact non-closing reference to the standalone central Issue. Example: Arzov/arz-org#123. -->
-Central Issue: Arzov/arz-org#
-Visible ID: <!-- UPPERCASE scope code plus Issue number, for example ORG-230, ARZ-42 or STG-123 -->
+<!-- Link the actual Paperclip Task and approved plan. No GitHub Issue or central repository route is required. -->
+Task / plan:
+Repositories changed:
 
 ## Change
 
@@ -17,10 +17,10 @@ Visible ID: <!-- UPPERCASE scope code plus Issue number, for example ORG-230, AR
 - Skipped checks and reason:
 
 ## Completion and safety
-- [ ] This PR references the standalone central Issue.
+- [ ] This PR references the owning Paperclip Task and approved scope.
 - [ ] Auto-merge stays disabled; admin bypass requires explicit completed-code closure.
 - [ ] This PR does **not** declare or trigger a deployment.
-- [ ] Non-final PR: no closing keyword is present and the central work item remains open.
-- [ ] Final PR only: one closing reference targets the same central work item.
+- [ ] Evidence and applicable human acceptance are recorded in Paperclip.
+- [ ] Merge does not automatically close the Task; lifecycle changes occur in Paperclip.
 
-<!-- A closing keyword is forbidden on intermediate PRs. The mandatory central PR is final for project work. -->
+<!-- Worktrees and PRs belong only to repositories actually changed. Do not open an arz-org PR just to coordinate code work elsewhere. -->

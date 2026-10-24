@@ -36,7 +36,7 @@ Peer of [Arzov](../arzov/README.md); STG context only. Corporate runtime, agents
 
 ## Scope
 
-`STG`: Streeling; `ARZ`: outward-facing Arzov development; `ORG`: internal/corporate organization. [Departments](../../skills/core/references/standards.md#departments-and-accountability); repository prefixes never determine task scope.
+Project acronym `stg`: Streeling; `arz`: organizational Arzov. Work-scope codes remain separate from project acronyms; [departments and scopes](../../../skills/arzov/arz-str-core/references/standards.md). Repository prefixes never determine permissions.
 
 ## Code
 
@@ -50,7 +50,14 @@ Peer of [Arzov](../arzov/README.md); STG context only. Corporate runtime, agents
 
 ## Planning and Skills
 
-Active plans and specifications live as versioned `plan` documents in Paperclip Tasks. Project skills use `{project-acronym}-{department-prefix}-{capability}`, for example `stg-tch-mongo-data-modeling`; knowledge remains under `knowledge/`.
+Plans, evidence, acceptance, and closure live in Paperclip Tasks; repository inventory: [registry](../registry.yaml). Knowledge remains under `knowledge/`.
+
+| Project-only skill | Canonical source from repository root |
+|---|---|
+| `arzov/stg-tch-deployment` | `skills/arzov/stg-tch-deployment/SKILL.md` |
+| `arzov/stg-tch-mongo-data-modeling` | `skills/arzov/stg-tch-mongo-data-modeling/SKILL.md` |
+
+These skills apply only to Streeling work. Add or change project skills only through manual human edits or an explicit human request/Task, using `skills/arzov/stg-{department}-{capability}/SKILL.md`; deployment still requires authorization.
 
 ## Repositories
 
@@ -60,12 +67,12 @@ Active plans and specifications live as versioned `plan` documents in Paperclip 
 | [stg-app](https://github.com/Arzov/stg-app) | Mobile app | Kotlin Multiplatform app (Android + iOS) |
 | [stg-infra](https://github.com/Arzov/stg-infra) | Infrastructure | Terraform for DEV/PRD; excludes local-only LOC |
 
-## GitHub Artifacts
+## Work and Artifacts
 
-| Artifact | GitHub location |
+| Artifact | Canonical location |
 |---|---|
 | Canonical work and terminal resolution | Paperclip Tasks: plan revisions, task thread, evidence, approval, and closure |
 | Product code, configuration, and versioned documentation | The relevant approved Streeling project repository listed above |
-| Durable STG artifacts | An approved Streeling project repository recorded in the canonical Issue, as one versioned Markdown or CSV file |
+| Durable STG artifacts | An approved Streeling project repository recorded in the Paperclip Task, as one versioned Markdown or CSV file |
 
-Resolve independent clones through [registry](../registry.yaml) and `core-project-context`. Repository work follows [Paperclip Task policy](../../paperclip/task-policy.md).
+Resolve independent clones through the registry and `arzov/arz-tch-project-context`. Worktrees only in repositories actually edited: changing `stg-api` alone does not create an `arz-org` route or PR. Follow [Paperclip Task policy](../../paperclip/task-policy.md); lifecycle and closure stay in Paperclip.

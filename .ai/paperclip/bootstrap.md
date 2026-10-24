@@ -1,34 +1,48 @@
-# Paperclip Bootstrap
+# Paperclip Clone-and-Configure Bootstrap
 
-`arz-org` is the canonical source for Arzov's non-secret company architecture. A Paperclip instance is a runtime projection of this repository, not an independent source of configuration.
+Install from a verified clone of `Arzov/arz-org`; do not import a company package. The existing Paperclip agent carries out this procedure within the operator's authorization. Repository instructions alone do not authorize external changes.
 
-## Required Paperclip Entities
+## Sources and Exclusions
 
-- The Paperclip organization/company `Arzov` already exists. Bootstrap selects it; it does not create, rename, or replace it.
-- The existing agent `CEO` uses the Codex adapter/harness. It is the sole accountable CEO and the only CEO agent.
-- Create `Worker-Claude`, `Worker-Codex`, and `Worker-OpenCode` immediately as direct employees of `CEO`. Each worker has exactly one matching adapter/harness and uses the common worker instruction bundle.
-- The CEO and every worker receive the same applicable repository-backed company and project skills. Provider choice changes execution capability, not Arzov policy or role boundaries.
+| Source | Use |
+|---|---|
+| `agents/ceo/` | Canonical CEO instructions; supporting posture, checklist, and tool policy |
+| `agents/worker-{claude,codex,opencode}/AGENTS.md` | Provider-specific identities referencing one shared Worker procedure |
+| `skills/arzov/{project}-{department}-{capability}/` | Canonical skills and complete reference files; explicit `arzov/{name}` keys |
+| `.ai/projects/registry.yaml` | Project and repository inventory; context under `.ai/projects/{project}/` |
+| `.ai/paperclip/` | Installation, Task, connector, and project policies |
+| Excluded client adapters | Ignore `.agents/`, `.claude/`, `.codex/`, `.opencode/`, root `AGENTS.md`, root `CLAUDE.md`, and `opencode.json` when configuring Paperclip agents and skills; these serve direct client sessions only |
 
-Only `CEO` owns decisions, planning, delegation selection, and evidence fan-in. Workers are parallel execution capacity, not management roles; they remain non-delegating and receive only complete independent packages.
+Do not recursively discover every `AGENTS.md` or `SKILL.md` in the clone. Select the canonical trees above; no company import, export restore, adapter-stub registration, or package collision strategy is part of installation.
 
-## Preconditions
+## Desired Agent State
 
-- A self-hosted Paperclip instance is available and the board operator is authenticated.
-- The selected harnesses are installed on the Paperclip host.
-- Secrets and provider credentials are configured manually in Paperclip or its approved secret store. Never commit or import secret values from this repository.
-- Configure the connector baseline in `.ai/paperclip/connectors.md`: GitHub, Google Drive, and GCP when its integration is supported. Native `gh` and `gcloud` remain fallbacks.
+| Name | Paperclip role | Adapter | Reports to |
+|---|---|---|---|
+| `CEO` | `ceo` | Codex | Human/board |
+| `Worker-Claude` | `general` | Claude Code | Existing CEO |
+| `Worker-Codex` | `general` | Codex | Existing CEO |
+| `Worker-OpenCode` | `general` | OpenCode | Existing CEO |
 
-## Bootstrap Procedure
+## Authorized Installation Sequence
 
-1. Select the existing Paperclip organization/company `Arzov`. Stop and report a bootstrap blocker if it does not exist.
-2. Clone `Arzov/arz-org` into the Paperclip workspace used as the company configuration source. Do not create an `arz-org` Paperclip Project.
-3. Read `.ai/projects/registry.yaml` and create or reconcile each registered project, its declared repositories, base ref, and workspace policy.
-4. Create or reconcile `CEO` with the Codex adapter/harness and external instruction bundle `.ai/agents/ceo/`.
-5. Create `Worker-Claude`, `Worker-Codex`, and `Worker-OpenCode` as direct reports to `CEO`, with their matching adapters/harnesses and `.ai/agents/worker/`; keep workers paused unless the CEO has an approved independent package to parallelize.
-6. Import company skills from `.ai/skills/` and project skills from each registered project workspace; attach the same applicable skill set to `CEO` and every worker. Skills remain repository-backed and are changed through a Task worktree and PR.
-7. Apply `.ai/paperclip/task-policy.md`, `.ai/paperclip/connectors.md`, and scoped Paperclip permission, budget, connection, and approval settings before enabling heartbeats.
-8. Run a bounded harness and workspace validation for `CEO` and every worker. Do not enable recurring heartbeats until validation evidence is accepted.
+1. Verify the existing `Arzov` company, installing agent's authority, existing CEO identity, and installed Paperclip capabilities. If unavailable, report the blocker; do not create a replacement company or CEO.
+2. Select an approved host path. Verify its parent and existing contents; clone the exact repository only into an unused target, or verify remote, revision, and dirty state of an existing clone. Never overwrite unrelated work or switch credentials. Record the source revision.
+3. Read this policy, `SKILLS.md`, Task policy, and connector policy from the clone. Reading configuration does not require a worktree in `arz-org`; use one only for explicitly requested repository edits.
+4. Inspect existing agent IDs, names, roles, reporting lines, adapter configuration, instructions, permissions, and active runs. Prepare a bounded create/update diff using the installed UI/API. Preserve the existing company and CEO identities; do not delete, duplicate, or blindly replace agents. Do not interrupt running agents without exact authorization.
+5. Reconcile the four agents above through supported configuration/hire operations. Honor Paperclip's approval queue; a pending hire is not installed. Keep workers paused during setup, timers disabled, and agent creation/delegation authority disabled for workers. Use target-supported controls and read back actual grants; role `general` alone does not enforce nondelegation.
+6. Configure each agent's instructions from its canonical bundle. Prefer supported repository-backed sources; if the adapter requires managed copies, record their source revision and refresh only during explicitly requested maintenance. Do not grant runtime writes to canonical repository instructions outside an authorized repository-change Task. Keep agent-owned writable directories separate.
+7. Register canonical skills through the supported Paperclip skill-library mechanism, preserving complete procedures and references. Attach `arz-str-worker` to every worker and the CEO's declared startup skills to CEO; make applicable Arzov skills available on demand. Register Streeling skills as project-specific and attach only when required for STG work. Never attach client discovery stubs or treat availability as authorization.
+8. Reconcile only explicitly requested project configuration from the registry. Arzov is the organizational project (`arz`), not the repository name; do not create a Project named `arz-org`. Do not clone code/signing repositories simply to install instructions. Code workspaces and worktrees belong only to repositories changed by a Task.
+9. Configure [connectors](connectors.md), models, host paths, and budgets under their separate authorization gates. Corporate account connections and credential placement remain user-controlled; never read, copy, or expose secret values. Select a valid OpenCode model on the target; do not infer a model from a template.
+10. Run separately authorized bounded adapter/instruction/skill checks. Verify four identities, roles, reporting lines, grants, complete skill loading, source revisions, paused states, and disabled timers. Record actual commands, receipts, failures, and skipped checks in the Paperclip Task. Activate only the agents explicitly approved for work; workers receive complete independent packages from CEO.
 
-## Recovery
+## Maintenance and Recovery
 
-Clone this repository, repeat the procedure, and optionally import a Paperclip export for runtime history and configuration. Exports never contain secret values; restore them manually in the destination instance.
+| Trigger | Action |
+|---|---|
+| Missing capability or permission | Report provider limitation and exact denied operation; no account switch, plugin installation, scope expansion, or invented configuration |
+| Existing conflicting configuration | Show bounded effects and obtain applicable approval; preserve unrelated settings and identity |
+| Skill/agent addition or change | Manual user edit or explicit human request/Task only; worktree in `arz-org` only because that repository is being edited |
+| New observation during project work | Keep evidence in the owning Paperclip Task; no candidate skill, automatic promotion, or incidental `arz-org` edit |
+| Recovery or reinstall | Verify clone/revision and existing runtime state, then repeat bounded reconciliation; no company import or destructive reset |

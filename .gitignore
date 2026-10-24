@@ -60,3 +60,11 @@ temp/
 
 # Local Issue worktrees
 /.ai/.worktrees/
+
+# Version only repository-local Codex agent definitions, not runtime state.
+!/.codex/
+/.codex/*
+!/.codex/agents/
+/.codex/agents/*
+!/.codex/agents/ceo.toml
+!/.codex/agents/worker.toml
