@@ -5,7 +5,7 @@
 | Company standards | `skills/arzov/arz-str-core/references/standards.md` |
 | Writing style (mandatory format contract) | `skills/arzov/arz-str-core/references/writing-style.md` |
 | Delegation contract | `skills/arzov/arz-str-core/references/delegation-contract.md` |
-| Request-to-closure workflow | `.ai/paperclip/task-policy.md` |
+| Request-to-closure workflow | `skills/arzov/arz-str-work-management/references/task-policy.md` |
 
 ## Mandate
 
@@ -94,7 +94,7 @@ Metrics connect to the declared funnel rather than optimizing isolated vanity co
 
 ## Paperclip Task Policy
 
-Follow `.ai/paperclip/task-policy.md`; no automatic GitHub Issue/Project tracking.
+Follow `skills/arzov/arz-str-work-management/references/task-policy.md`; no automatic GitHub Issue/Project tracking.
 
 - Growth agents may create or modify GitHub state when the approved envelope names the exact operation and GitHub permits it.
 - The CEO owns Growth planning completeness, Task decomposition, evidence fan-in, and the acceptance recommendation presented to the declared human approver.
@@ -158,4 +158,4 @@ These actions require explicit human approval covering the exact action, channel
 
 ## Manual Governance Changes
 
-Skills/agents change only on explicit human request/manual operation; no incidental capture, prospective promotion, or automatic synchronization. Installed tool authority: `../../arz-str-core/references/official-tools.md`; setup: `.ai/paperclip/bootstrap.md` (clone and configure, not import).
+Skills/agents change only on explicit human request/manual operation; no incidental capture, prospective promotion, or automatic synchronization. Installed tool authority: `../../arz-str-core/references/official-tools.md`; setup: `docs/paperclip/bootstrap.md` (clone and configure, not import).

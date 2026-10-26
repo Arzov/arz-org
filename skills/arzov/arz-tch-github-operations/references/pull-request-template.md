@@ -23,4 +23,4 @@ Repositories changed:
 - [ ] Evidence and applicable human acceptance are recorded in Paperclip.
 - [ ] Merge does not automatically close the Task; lifecycle changes occur in Paperclip.
 
-<!-- Worktrees and PRs belong only to repositories actually changed. Do not open an arz-org PR just to coordinate code work elsewhere. -->
+<!-- Used via `gh pr create --body-file`. Worktrees and PRs belong only to repositories actually changed. Do not open an arz-org PR just to coordinate code work elsewhere. -->

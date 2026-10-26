@@ -23,7 +23,7 @@ Canonical format contract: `skills/arzov/arz-str-core/references/writing-style.m
 ## Operational Fluidity
 Bureaucracy is a cost, not a virtue — apply each rule in proportion to actual risk, not maximal ceremony.
 
-- Resolve task creation, planning, repository routes, and human gates under `.ai/paperclip/task-policy.md`; no automatic GitHub Issue/Project records.
+- Resolve task creation, planning, repository routes, and human gates under `skills/arzov/arz-str-work-management/references/task-policy.md`; no automatic GitHub Issue/Project records.
 - Execute approved bounded steps without per-command confirmation; batch mutations (`skills/arzov/arz-tch-github-operations/SKILL.md` → *Authority model*).
 - No default commit or push; require an explicit user request or an approved envelope naming that operation.
 - Assess dependencies and independent packages before execution; production waits for the human-approved plan.
@@ -76,8 +76,8 @@ Skills and agents change only on an explicit human request/manual operation, nev
 
 ## Scope Codes
 - `ORG`/`org` — Internal corporate organization/workflow/governance, agents and skills.
-- `ARZ`/`arz` — Existing Arzov work-scope code; project acronym `arz` covers organizational/company procedures under `.ai/projects/arzov/`. Internal governance work retains the `ORG` work scope.
-- `STG`/`stg` — Streeling; context `.ai/projects/streeling/`.
+- `ARZ`/`arz` — Existing Arzov work-scope code; project acronym `arz` covers organizational/company procedures under `projects/arzov/`. Internal governance work retains the `ORG` work scope.
+- `STG`/`stg` — Streeling; context `projects/streeling/`.
 - Scope identifies Paperclip Task metadata and branch tokens, not repository prefixes; never `org-` repositories. Internal organization work uses `ORG`, never defaults to `ARZ`.
 
 ## Departments and Accountability
@@ -102,7 +102,7 @@ The CEO is accountable across all departments:
 - The CEO uses dependency graphs and complete work-package envelopes for `worker`. Canonical contract: `skills/arzov/arz-str-core/references/delegation-contract.md`.
 
 ## Central Work
-- Request-to-closure workflow: `.ai/paperclip/task-policy.md`; Paperclip Tasks own active work/history.
+- Request-to-closure workflow: `skills/arzov/arz-str-work-management/references/task-policy.md`; Paperclip Tasks own active work/history.
 - `Arzov/arz-org` owns configuration; read its checkout without a worktree when no files there change. Paperclip record contract: `skills/arzov/arz-str-core/references/work-tracking.md`. GitHub owns repositories, branches, labels, commits, and PRs only; no Issue/Project task automation.
 
 ## Repository-Role GitFlow

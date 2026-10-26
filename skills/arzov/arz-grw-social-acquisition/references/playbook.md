@@ -8,7 +8,7 @@ Research, evidence, funnel, and UTM governance for social work. Content pillars,
 | Envelope, worker boundary, stop conditions, fan-in | `skills/arzov/arz-str-core/references/delegation-contract.md` |
 | Writing style (mandatory format contract) | `skills/arzov/arz-str-core/references/writing-style.md` |
 | Pillars, calendar, draft packet, platform craft | `skills/arzov/arz-grw-content-planning/references/planning.md` |
-| Request-to-closure workflow | `.ai/paperclip/task-policy.md` |
+| Request-to-closure workflow | `skills/arzov/arz-str-work-management/references/task-policy.md` |
 
 ## Execution Boundary
 
@@ -118,7 +118,7 @@ Report shape is owned by `skills/arzov/arz-str-core/references/delegation-contra
 
 ## Paperclip Task Linkage
 
-Submit evidence under `.ai/paperclip/task-policy.md`.
+Submit evidence under `skills/arzov/arz-str-work-management/references/task-policy.md`.
 - Cite the supplied Paperclip Task on every artifact.
 - Conversation uses Ask mode; concrete work follows the Paperclip Task and human-approved plan, never automatic GitHub tracking.
 - A worker never decides Task lifecycle or mutates provider state outside its exact approved envelope.

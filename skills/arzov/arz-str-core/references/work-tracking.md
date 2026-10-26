@@ -1,6 +1,6 @@
 # Paperclip Work Tracking Contract
 
-Active owner: [Task policy](../../../../.ai/paperclip/task-policy.md). GitHub supports code delivery, never task lifecycle.
+Active owner: [Task policy](../../arz-str-work-management/references/task-policy.md). GitHub supports code delivery, never task lifecycle.
 
 ## Records and Authority
 

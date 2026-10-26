@@ -5,7 +5,7 @@ description: "Paperclip Task lifecycle for Arzov. Use when a request creates, pl
 ---
 # Work Management
 
-Paperclip Tasks and Board are the active operational record. Follow `.ai/paperclip/task-policy.md`.
+Paperclip Tasks and Board are the active operational record. Follow `skills/arzov/arz-str-work-management/references/task-policy.md`.
 
 - Conversation and Ask-mode work create no Task, worktree, branch, or pull request.
 - A concrete create, start, or execute request creates a Paperclip Task. Use Plan mode before production work when acceptance, delivery, or evidence needs approval.
@@ -13,4 +13,4 @@ Paperclip Tasks and Board are the active operational record. Follow `.ai/papercl
 - `ceo` owns planning, decisions, and evidence fan-in. `worker` executes only complete independent packages.
 - Human approval gates closure and all irreversible, credential-exposing, production, deployment, publication, outreach, or spending actions.
 - Paperclip Tasks own lifecycle, evidence, closure; GitHub repositories, branches, labels, commits, PRs only; no Issue/Project task automation. See `references/work-management.md`.
-- Skills/agents change only on explicit human request/manual operation; never incidental recording, promotion, or automatic syncing. Setup: `.ai/paperclip/bootstrap.md`, clone and configure, not package import.
+- Skills/agents change only on explicit human request/manual operation; never incidental recording, promotion, or automatic syncing. Setup: `docs/paperclip/bootstrap.md`, clone and configure, not package import.

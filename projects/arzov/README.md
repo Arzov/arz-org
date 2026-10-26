@@ -3,11 +3,11 @@ Organizational Arzov project: company agents, skills, policies, and explicitly r
 
 ## Project Boundary
 
-Peer of [Streeling](../streeling/README.md). `arz` owns organizational/company procedures; `stg` owns Streeling-specific procedures. Canonical source: [workspace](../../../README.md).
+Peer of [Streeling](../streeling/README.md). `arz` owns organizational/company procedures; `stg` owns Streeling-specific procedures. Canonical source: [workspace](../../README.md).
 
 ## Scope
 
-Project acronym `arz` covers Arzov as an organization. Existing work-scope codes `ARZ` and `ORG` remain distinct from the project acronym; [departments and scope](../../../skills/arzov/arz-str-core/references/standards.md). Repository prefix never creates additional authority.
+Project acronym `arz` covers Arzov as an organization. Existing work-scope codes `ARZ` and `ORG` remain distinct from the project acronym; [departments and scope](../../skills/arzov/arz-str-core/references/standards.md). Repository prefix never creates additional authority.
 
 ## Code
 
@@ -33,4 +33,4 @@ Plans, evidence, acceptance, and closure live in Paperclip Tasks. Repository inv
 | Canonical work and terminal resolution | Paperclip Tasks: plan revisions, task thread, evidence, approval, and closure |
 | Durable ARZ artifacts | An approved Arzov project repository recorded in the Paperclip Task, as one versioned Markdown or CSV file |
 
-Resolve clones through the registry and `arzov/arz-tch-project-context`; signing access remains separately gated. Worktrees only in repositories actually edited; reading configuration needs no additional route. Follow [Paperclip Task policy](../../paperclip/task-policy.md); lifecycle and closure stay in Paperclip.
+Resolve clones through the registry and `arzov/arz-tch-project-context`; signing access remains separately gated. Worktrees only in repositories actually edited; reading configuration needs no additional route. Follow [Paperclip Task policy](../../skills/arzov/arz-str-work-management/references/task-policy.md); lifecycle and closure stay in Paperclip.

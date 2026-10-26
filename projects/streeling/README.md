@@ -32,11 +32,11 @@ The key pattern across **Teams** and **Matches** is the same: you always land in
 
 ## Project Boundary
 
-Peer of [Arzov](../arzov/README.md); STG context only. Corporate runtime, agents, governance, shared skills and organization specs belong to the [workspace](../../../README.md).
+Peer of [Arzov](../arzov/README.md); STG context only. Corporate runtime, agents, governance, shared skills and organization specs belong to the [workspace](../../README.md).
 
 ## Scope
 
-Project acronym `stg`: Streeling; `arz`: organizational Arzov. Work-scope codes remain separate from project acronyms; [departments and scopes](../../../skills/arzov/arz-str-core/references/standards.md). Repository prefixes never determine permissions.
+Project acronym `stg`: Streeling; `arz`: organizational Arzov. Work-scope codes remain separate from project acronyms; [departments and scopes](../../skills/arzov/arz-str-core/references/standards.md). Repository prefixes never determine permissions.
 
 ## Code
 
@@ -75,4 +75,4 @@ These skills apply only to Streeling work. Add or change project skills only thr
 | Product code, configuration, and versioned documentation | The relevant approved Streeling project repository listed above |
 | Durable STG artifacts | An approved Streeling project repository recorded in the Paperclip Task, as one versioned Markdown or CSV file |
 
-Resolve independent clones through the registry and `arzov/arz-tch-project-context`. Worktrees only in repositories actually edited: changing `stg-api` alone does not create an `arz-org` route or PR. Follow [Paperclip Task policy](../../paperclip/task-policy.md); lifecycle and closure stay in Paperclip.
+Resolve independent clones through the registry and `arzov/arz-tch-project-context`. Worktrees only in repositories actually edited: changing `stg-api` alone does not create an `arz-org` route or PR. Follow [Paperclip Task policy](../../skills/arzov/arz-str-work-management/references/task-policy.md); lifecycle and closure stay in Paperclip.

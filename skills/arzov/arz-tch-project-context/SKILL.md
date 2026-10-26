@@ -5,7 +5,7 @@ description: "Project context and repository preflight. Read configuration witho
 ---
 # Project Context Bootstrap
 
-- Task policy: `.ai/paperclip/task-policy.md`. Paperclip Tasks precede repository work; conversation uses Ask mode and no worktree.
+- Task policy: `skills/arzov/arz-str-work-management/references/task-policy.md`. Paperclip Tasks precede repository work; conversation uses Ask mode and no worktree.
 - Trigger: project start/resume or missing functional, structural, boundary context. No envelope expansion or gate bypass.
 
 ## Discovery and Kickoff
@@ -13,10 +13,10 @@ description: "Project context and repository preflight. Read configuration witho
 | Context | Entrypoint |
 |---|---|
 | Organization/workspace | Root `README.md`; ORG internal/corporate work |
-| Project | `.ai/projects/{project}/README.md`; `arz` organizational Arzov, `stg` Streeling; project identity is separate from retained `ORG`/`ARZ`/`STG` work-scope codes |
+| Project | `projects/{project}/README.md`; `arz` organizational Arzov, `stg` Streeling; project identity is separate from retained `ORG`/`ARZ`/`STG` work-scope codes |
 | Repository | Resolved clone's `README.md`; code, tests and execution commands |
 
-1. CEO resolves `.ai/projects/registry.yaml` (`schema_version: 1`); portable repository directory/name and GitHub identifiers, `workspace.clone_root` relative to primary `arz-org`, default `..`.
+1. CEO resolves `projects/registry.yaml` (`schema_version: 1`); portable repository directory/name and GitHub identifiers, `workspace.clone_root` relative to primary `arz-org`, default `..`.
 2. Before reads/mutations, verify expected remote/local Git identity; missing clone → exact registered repository at verified unused target within authorization. Wrong/dirty target → stop/preserve; no overwrite, recursive clone, submodule, gitlink, or identity change. Credentials separately gated; no secret processing. Preflight: `skills/arzov/arz-str-core/references/desktop-workspaces.md`.
 3. Read applicable context before selecting repository routes; request + README determine scope/repositories, missing facts become assumptions. README never replaces code/tests or the Paperclip Task.
 4. Worktrees only in edited repositories within approved plan; read `arz-org` checkout as configuration without one. No central/child prerequisite. No default commit/push. Report gaps to CEO; skills/agents require explicit human request/manual change, never incidental updates or syncing.

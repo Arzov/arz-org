@@ -10,7 +10,7 @@ central_repository:
 projects:
   arzov:
     scope: ARZ
-    context: .ai/projects/arzov/README.md
+    context: projects/arzov/README.md
     repositories:
       - github: Arzov/arz-credentials
         directory: arz-credentials
@@ -18,7 +18,7 @@ projects:
         access: explicit-credential-sensitive-envelope
   streeling:
     scope: STG
-    context: .ai/projects/streeling/README.md
+    context: projects/streeling/README.md
     repositories:
       - github: Arzov/stg-api
         directory: stg-api

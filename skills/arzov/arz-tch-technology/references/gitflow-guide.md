@@ -1,6 +1,6 @@
 # GitFlow Guide — Arzov
 
-[Paperclip Task policy](../../../../.ai/paperclip/task-policy.md) owns intent, plan approval, evidence, lifecycle, and human gates. GitHub owns repositories, branches, labels, commits, and PRs only; no Issue/Project task automation or required central coordination route.
+[Paperclip Task policy](../../arz-str-work-management/references/task-policy.md) owns intent, plan approval, evidence, lifecycle, and human gates. GitHub owns repositories, branches, labels, commits, and PRs only; no Issue/Project task automation or required central coordination route.
 
 ## Repository Routes
 
@@ -112,4 +112,4 @@ After an authorized release/hotfix merge to `main`, capture its exact merge SHA;
 | DEV | CI/infrastructure managed | `v{major}.{minor}.{patch}-dev.{N}` |
 | PRD | CI/infrastructure managed | `v{major}.{minor}.{patch}-rc.{N}` or final `v{major}.{minor}.{patch}` |
 
-Deployment requires its exact independent authorization; [bootstrap](../../../../.ai/paperclip/bootstrap.md) is clone-and-configure, never a package-import prerequisite.
+Deployment requires its exact independent authorization; [bootstrap](../../../../docs/paperclip/bootstrap.md) is clone-and-configure, never a package-import prerequisite.

@@ -5,7 +5,7 @@ description: "Streeling MongoDB embedding and functional-source-of-truth convent
 ---
 # Streeling — MongoDB Data Modeling: Embed for Functional Reads
 
-Scope: Streeling only, independent `Arzov/stg-api`; not company-wide. Resolve via `.ai/projects/registry.yaml` and `arz-tch-project-context`.
+Scope: Streeling only, independent `Arzov/stg-api`; not company-wide. Resolve via `projects/registry.yaml` and `arz-tch-project-context`.
 
 ## The Rule
 

@@ -7,28 +7,28 @@ Paperclip orchestrates Arzov work. Repository-local Codex, Claude, and OpenCode 
 | Concern | Authority |
 |---|---|
 | Roles and configured workers | [AGENTS.md](../../../../AGENTS.md) |
-| Paperclip bootstrap | [Paperclip bootstrap](../../../../.ai/paperclip/bootstrap.md) |
+| Paperclip bootstrap | [Paperclip bootstrap](../../../../docs/paperclip/bootstrap.md) |
 | Approved skills and addition gate | [SKILLS.md](../../../../SKILLS.md) |
-| Agent instruction bundles | [`agents/`](../../../../agents/) |
+| Agent instruction bundles | [`agents/`](../../../../agents) |
 | Permissions and Google Cloud authentication | [Standards](standards.md#runtime-and-tool-authority) |
-| Durable work and route lifecycle | [Task policy](../../../../.ai/paperclip/task-policy.md) |
+| Durable work and route lifecycle | [Task policy](../../arz-str-work-management/references/task-policy.md) |
 | External tools and artifacts | [Official tools](official-tools.md) |
 | Corporate Drive scaffolding and secret-storage guidance | [Google Drive](google-drive.md) |
 
 ## Common Preflight
 
 1. Read the verified `arz-org` configuration checkout without a worktree when it is not edited; record path, branch, HEAD, and dirty state. Allocate worktrees only in repositories actually edited; no duplicate route for runtime access.
-2. Verify root `AGENTS.md`, `SKILLS.md`, `agents/`, `skills/arzov/`, `.ai/paperclip/`, and required `.ai/projects/` context. Select the route root, not its parent or a sibling clone.
+2. Verify root `AGENTS.md`, `SKILLS.md`, `agents/`, `skills/arzov/`, `docs/paperclip/`, and required `projects/` context. Select the route root, not its parent or a sibling clone.
 3. Verify expected remote/local Git identity and actual runtime, operating-system, and provider permissions before repository reads or mutations.
 4. Missing access or conflicting instructions → report the exact gap; do not infer discovery, permissions, or readiness.
 
 | Repository resolution | CEO action |
 |---|---|
-| Project context | Read `.ai/projects/registry.yaml` and `.ai/projects/{project}/README.md`; project-scoped skills under root `skills/arzov/`, historical specs under `specs/`, knowledge under `knowledge/` |
+| Project context | Read `projects/registry.yaml` and `projects/{project}/README.md`; project-scoped skills under root `skills/arzov/`, historical specs under `specs/`, knowledge under `knowledge/` |
 | Local code | Default independent clones: siblings of primary `arz-org`; verify repository root, remote, branch, HEAD and dirty state before use; clone on demand only within task authorization |
 | Task routes | Edited repositories own `.ai/.worktrees/{SCOPE}-{task-reference}-{slug}/`; no mandatory central or child route prerequisite |
 | External access | Native runtime/OS permissions authoritative; no blanket external grants or automatic additional-directory registration; unavailable access → report boundary |
-| Skill discovery | Clone and configure through `.ai/paperclip/bootstrap.md`; canonical `skills/arzov/{name}/SKILL.md`, `key: arzov/{name}`; project skills explicitly scope to one project; no package import or recursive specification registration |
+| Skill discovery | Clone and configure through `docs/paperclip/bootstrap.md`; canonical `skills/arzov/{name}/SKILL.md`, `key: arzov/{name}`; project skills explicitly scope to one project; no package import or recursive specification registration |
 
 ## Verification
 

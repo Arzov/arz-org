@@ -7,10 +7,12 @@ description: "Conventions for authorized GitHub repository, branch, label, commi
 
 | Concern | Canonical source |
 |---|---|
-| Task lifecycle, evidence, human gates | `.ai/paperclip/task-policy.md`; no GitHub Issue/Project task automation |
+| Task lifecycle, evidence, human gates | `skills/arzov/arz-str-work-management/references/task-policy.md`; no GitHub Issue/Project task automation |
 | Branches, preflight, PRs, merge, cleanup | `skills/arzov/arz-tch-technology/references/gitflow-guide.md` |
 | Commit authorization | `skills/arzov/arz-tch-commit/SKILL.md`; no default commit/push |
 | Secret hygiene and runtime authority | `skills/arzov/arz-str-core/references/standards.md` |
+| PR body | [`references/pull-request-template.md`](references/pull-request-template.md) via `gh pr create --body-file`; `arz-org` has no `.github/` directory |
+| CI/CD in `arz-org` | None: no GitHub Actions workflows; validation runs locally and evidence goes to the Task. Project repositories keep their own declared workflows |
 
 ## Authority model
 

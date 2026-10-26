@@ -5,7 +5,7 @@ description: "Audit repository layout, skill identity, references, and runtime e
 ---
 # Structure Lint
 
-Layout only; no content acceptance, historical deletion, merge, or provider authorization. Native checks (`git ls-files`, Glob, Grep, Read), no scripts. [Standards](../arz-str-core/references/standards.md) and `.ai/paperclip/task-policy.md` own authority.
+Layout only; no content acceptance, historical deletion, merge, or provider authorization. Native checks (`git ls-files`, Glob, Grep, Read), no scripts. [Standards](../arz-str-core/references/standards.md) and `skills/arzov/arz-str-work-management/references/task-policy.md` own authority.
 
 ## Rules and Checks
 
@@ -15,7 +15,7 @@ Layout only; no content acceptance, historical deletion, merge, or provider auth
 | S2 | Historical specs stay at their existing paths | `.ai/specs/`, `.ai/projects/{project}/specs/`; report discrepancies, never renumber/rewrite incidentally |
 | S3 | Canonical skill: `skills/arzov/{name}/SKILL.md` | Inventory; `name` = folder, `key` = `arzov/{name}` |
 | S4 | Naming: `{project}-{department}-{capability}` | General `arz-{str,tch,grw}-*`; Streeling `stg-tch-*` explicitly Streeling-only |
-| S5 | Clone-and-configure bootstrap | `.ai/paperclip/bootstrap.md`; no package import requirement or recursive specification discovery |
+| S5 | Clone-and-configure bootstrap | `docs/paperclip/bootstrap.md`; no package import requirement or recursive specification discovery |
 | S6 | Skills/agents only explicit human/manual changes | No incidental capture, prospective promotion, empty scaffolding, auto-sync; even apparent drift is report-only without request |
 | S7 | Root Markdown entrypoints | `README.md`, `CLAUDE.md`, `AGENTS.md`, `SKILLS.md`; inspect within allowed paths |
 | S8 | Concrete paths resolve from documented roots | Check absolute repo-relative and Markdown relative links; portable registry `schema_version: 1`, relative `workspace.clone_root`, default `..` |

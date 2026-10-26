@@ -1,6 +1,6 @@
 # Paperclip Project and Repository Policy
 
-`.ai/projects/registry.yaml` owns the portable project/repository inventory; `.ai/projects/{project}/README.md` owns project context. Paperclip holds the runtime work state.
+`projects/registry.yaml` owns the portable project/repository inventory; `projects/{project}/README.md` owns project context. Paperclip holds the runtime work state.
 
 | Concern | Rule |
 |---|---|

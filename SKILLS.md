@@ -20,7 +20,7 @@ Canonical path: `skills/arzov/{project}-{department}-{capability}/SKILL.md`. Fol
 | Repository edit | Use `arz-org` worktree because its files change; never require it for reading skills or doing code work elsewhere |
 | Skill quality | Concrete trigger, reusable procedure, and validation contract; no empty scaffolding |
 | Rename | Update folder, name, key, references, agent attachments, and client stubs together within the explicit request |
-| Paperclip setup | [Clone-and-configure bootstrap](.ai/paperclip/bootstrap.md); register canonical skill directories and references, not local client stubs |
+| Paperclip setup | [Clone-and-configure bootstrap](docs/paperclip/bootstrap.md); register canonical skill directories and references, not local client stubs |
 | Client compatibility | `.agents/skills/`, `.claude/skills/`, `.opencode/skills/` are thin redirects; maintain canonical content only once |
 
-See [Task policy](.ai/paperclip/task-policy.md), [project policy](.ai/paperclip/project-sync.md), and [migration map](.ai/paperclip/skill-migration.md).
+See [Task policy](skills/arzov/arz-str-work-management/references/task-policy.md), [project policy](skills/arzov/arz-tch-project-context/references/project-sync.md), and [migration map](docs/paperclip/skill-migration.md).

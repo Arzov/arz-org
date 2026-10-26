@@ -14,8 +14,8 @@ Paperclip Tasks are the sole operational record for plans, assignments, evidence
 
 | Concern | Rule |
 |---|---|
-| CEO | `ceo` role, Codex adapter; sole decisions, planning, delegation, fan-in, and human routing |
-| Workers | `Worker-Claude`, `Worker-Codex`, `Worker-OpenCode`; role `general`, matching adapters, direct reports to CEO; shared `skills/arzov/arz-str-worker/SKILL.md` |
+| CEO | `ceo` role; selected Claude, Codex, or OpenCode harness; sole decisions, planning, delegation, fan-in, and human routing |
+| Worker | One `worker`, role `general`, reports to CEO; inherits parent's selected harness, model, and account; shared `skills/arzov/arz-str-worker/SKILL.md` |
 | Worker bounds | Complete independent package; no nested delegation, lifecycle changes, work acceptance, or inferred merge/deploy/publication/spend/outreach/cleanup authorization |
 | Repository instructions | Assigned roles override default CEO entrypoint; do not promote a worker |
 | Task routes | Repository-local worktree and branch, using the Paperclip Task reference; no mandatory numeric GitHub Issue or central/child routing |
@@ -24,7 +24,7 @@ Paperclip Tasks are the sole operational record for plans, assignments, evidence
 
 ## Skills
 
-- Canonical path `skills/arzov/{project}-{department}-{capability}/SKILL.md`; [catalog](../../SKILLS.md) owns routing.
+- Canonical path `skills/arzov/{project}-{department}-{capability}/SKILL.md`; [catalog](../../../../SKILLS.md) owns routing.
 - No candidate registry, automatic creation, promotion, synchronization, or mandatory repository update after project work. Keep task-specific observations in the Task.
 - Requested changes use an `arz-org` worktree and normal authorized review route. Refresh Paperclip skills/agents only through explicitly requested maintenance; never overwrite canonical source from runtime copies automatically.
 - Project scope remains explicit: `arz-*` belongs to organizational Arzov; `stg-*` applies only to Streeling.

@@ -27,4 +27,4 @@ skills/arzov/arz-str-core/references/delegation-contract.md
 skills/arzov/arz-str-core/references/work-tracking.md
 ```
 
-- Cross-capability workflows and technical references: `arz-str-work-management`, `arz-str-sdd`, `arz-tch-technology`; `.ai/paperclip/task-policy.md` owns lifecycle, `.ai/paperclip/bootstrap.md` owns clone-and-configure setup, not package import.
+- Cross-capability workflows and technical references: `arz-str-work-management`, `arz-str-sdd`, `arz-tch-technology`; `skills/arzov/arz-str-work-management/references/task-policy.md` owns lifecycle, `docs/paperclip/bootstrap.md` owns clone-and-configure setup, not package import.

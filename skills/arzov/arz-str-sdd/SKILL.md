@@ -24,7 +24,7 @@ The human approves the plan before production execution. Lock the approved Paper
 - Approved branches/PRs link to the Task; no default commit/push unless user requested or approved envelope names them. Paperclip owns lifecycle/evidence/closure; GitHub code artifacts only.
 - `worker` receives only a complete bounded package from `ceo`.
 - Executable behavior remains test-first. Declarative artifacts use static/schema/lint/render/validate/dry-run/provider evidence.
-- Skills/agents change only on explicit human request/manual operation, never incidental capture, prospective promotion, or automatic syncing. Bootstrap: `.ai/paperclip/bootstrap.md`, clone and configure, not import.
+- Skills/agents change only on explicit human request/manual operation, never incidental capture, prospective promotion, or automatic syncing. Bootstrap: `docs/paperclip/bootstrap.md`, clone and configure, not import.
 
 ## Evidence and Closure
 

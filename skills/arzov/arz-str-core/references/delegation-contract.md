@@ -1,11 +1,11 @@
 # Delegation Contract
 
-- Task source, planning approval, evidence, and lifecycle follow `.ai/paperclip/task-policy.md`. Identify the Paperclip Task/plan and authorized deliverable; no GitHub task records. Repository routing follows `skills/arzov/arz-tch-technology/references/gitflow-guide.md` only in repositories actually edited; configuration reads need no central worktree.
+- Task source, planning approval, evidence, and lifecycle follow `skills/arzov/arz-str-work-management/references/task-policy.md`. Identify the Paperclip Task/plan and authorized deliverable; no GitHub task records. Repository routing follows `skills/arzov/arz-tch-technology/references/gitflow-guide.md` only in repositories actually edited; configuration reads need no central worktree.
 
 ## Topology
 
 - `ceo`: sole accountable agent/fan-in owner.
-- Configured executors: Paperclip `Worker-Claude`, `Worker-Codex`, `Worker-OpenCode`; direct-client native `worker` only where exposed. [Runtime roles](../../../../AGENTS.md#runtime-mapping) own identity; [shared worker contract](../../arz-str-worker/SKILL.md) owns bounded non-delegating behavior.
+- One `Worker` (`worker`): inherits parent's selected harness, model, and account across Claude, Codex, or OpenCode; direct-client invocation only where exposed. [Runtime roles](../../../../AGENTS.md#runtime-mapping) own identity; [shared worker contract](../../arz-str-worker/SKILL.md) owns bounded non-delegating behavior.
 - if no configured worker is available → CEO executes directly; no generic unconfigured helper or assumed enforcement. Concurrent invocations require independent packages.
 - Provider internal helpers: not Arzov roles; no company work.
 
@@ -65,4 +65,4 @@ A single-concern `V0`/`V1` chore with no executable behavior, contract, dependen
 - Reports include exact created/modified/deleted paths, validation level, commands and executor/results, static findings, coverage when measured, missing/skipped checks, risks, and blockers.
 - The CEO verifies paths, overlap, frozen contracts, acceptance, and evidence before reconciling shared state.
 - Missing required output keeps `V2`/`V3` unverified unless a human records a closure waiver and residual risk.
-- The Paperclip Task anchors durable fan-in: plan/PR/provider evidence and authorized human decisions under `.ai/paperclip/task-policy.md`. Never rely only on conversation memory.
+- The Paperclip Task anchors durable fan-in: plan/PR/provider evidence and authorized human decisions under `skills/arzov/arz-str-work-management/references/task-policy.md`. Never rely only on conversation memory.

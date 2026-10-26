@@ -1,6 +1,6 @@
 # Canonical Work Management
 
-[Paperclip Task policy](../../../../.ai/paperclip/task-policy.md) owns task creation, planning, execution, evidence, and lifecycle. GitHub owns repositories, branches, labels, commits, and PRs only; no Issue/Project task automation, including historical reconciliation manuals.
+[Paperclip Task policy](task-policy.md) owns task creation, planning, execution, evidence, and lifecycle. GitHub owns repositories, branches, labels, commits, and PRs only; no Issue/Project task automation, including historical reconciliation manuals.
 
 ## Tracking Mode — Before Kickoff
 
@@ -71,4 +71,4 @@
 
 - Clear bounded approved operations proceed without per-command confirmation; read mutations back when supported.
 - Irreversible, credential-exposing, ambiguous, or wide-blast actions require warning and exact human confirmation; provider denial remains a provider limitation.
-- Preserve unrelated work and secrets; [Standards](../../arz-str-core/references/standards.md#user-directed-governance-changes) owns explicit governance changes; [bootstrap](../../../../.ai/paperclip/bootstrap.md) owns clone-and-configure setup, not package import.
+- Preserve unrelated work and secrets; [Standards](../../arz-str-core/references/standards.md#user-directed-governance-changes) owns explicit governance changes; [bootstrap](../../../../docs/paperclip/bootstrap.md) owns clone-and-configure setup, not package import.

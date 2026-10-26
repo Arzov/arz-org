@@ -1,6 +1,6 @@
 # Official Tools
 
-Official services: GitHub, GCP, Google Drive. Prefer configured authorized Paperclip connectors when supported; native tools are audited fallbacks. Availability/authentication is not authorization; connections remain user-controlled. [Connector baseline](../../../../.ai/paperclip/connectors.md); Drive scaffold gates: [Drive policy](google-drive.md).
+Official services: GitHub, GCP, Google Drive. Prefer configured authorized Paperclip connectors when supported; native tools are audited fallbacks. Availability/authentication is not authorization; connections remain user-controlled. [Connector baseline](connectors.md); Drive scaffold gates: [Drive policy](google-drive.md).
 
 ## Tool Map
 
@@ -39,4 +39,4 @@ Provider record remains authoritative; repository records retain authorized supp
 | Disposition | Provider-native artifact or explicitly authorized detached export; canonical owner, approved next action, unresolved access/freshness gaps |
 
 - if provider metadata or permission is unavailable → retain only authorized known facts and report the limitation; never invent access, revision, or synchronization guarantees.
-- Runtime continuity: [Repository workspace preflight](desktop-workspaces.md#runtime-continuity); publication and external execution: [Task policy](../../../../.ai/paperclip/task-policy.md) and [external-action boundaries](../../arz-str-work-management/references/work-management.md#growth-and-external-execution).
+- Runtime continuity: [Repository workspace preflight](desktop-workspaces.md#runtime-continuity); publication and external execution: [Task policy](../../arz-str-work-management/references/task-policy.md) and [external-action boundaries](../../arz-str-work-management/references/work-management.md#growth-and-external-execution).

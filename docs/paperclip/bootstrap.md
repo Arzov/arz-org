@@ -7,22 +7,20 @@ Install from a verified clone of `Arzov/arz-org`; do not import a company packag
 | Source | Use |
 |---|---|
 | `agents/ceo/` | Canonical CEO instructions; supporting posture, checklist, and tool policy |
-| `agents/worker-{claude,codex,opencode}/AGENTS.md` | Provider-specific identities referencing one shared Worker procedure |
+| `agents/worker/AGENTS.md` | One Worker identity referencing the shared Worker procedure |
 | `skills/arzov/{project}-{department}-{capability}/` | Canonical skills and complete reference files; explicit `arzov/{name}` keys |
-| `.ai/projects/registry.yaml` | Project and repository inventory; context under `.ai/projects/{project}/` |
-| `.ai/paperclip/` | Installation, Task, connector, and project policies |
+| `projects/` | `registry.yaml` repository inventory; `{project}/README.md` context, `{project}/project.yaml` definition |
+| `docs/paperclip/`, skill references | Installation (`docs/paperclip/`); Task, connector, project policies in their owning skills |
 | Excluded client adapters | Ignore `.agents/`, `.claude/`, `.codex/`, `.opencode/`, root `AGENTS.md`, root `CLAUDE.md`, and `opencode.json` when configuring Paperclip agents and skills; these serve direct client sessions only |
 
 Do not recursively discover every `AGENTS.md` or `SKILL.md` in the clone. Select the canonical trees above; no company import, export restore, adapter-stub registration, or package collision strategy is part of installation.
 
 ## Desired Agent State
 
-| Name | Paperclip role | Adapter | Reports to |
+| Name | Paperclip role | Runtime policy | Reports to |
 |---|---|---|---|
-| `CEO` | `ceo` | Codex | Human/board |
-| `Worker-Claude` | `general` | Claude Code | Existing CEO |
-| `Worker-Codex` | `general` | Codex | Existing CEO |
-| `Worker-OpenCode` | `general` | OpenCode | Existing CEO |
+| `CEO` | `ceo` | `selected`: Claude, Codex, or OpenCode | Human/board |
+| `Worker` | `general` | `inherit_parent`: selected harness, model, and account | Existing CEO |
 
 ## Authorized Installation Sequence
 
@@ -30,12 +28,12 @@ Do not recursively discover every `AGENTS.md` or `SKILL.md` in the clone. Select
 2. Select an approved host path. Verify its parent and existing contents; clone the exact repository only into an unused target, or verify remote, revision, and dirty state of an existing clone. Never overwrite unrelated work or switch credentials. Record the source revision.
 3. Read this policy, `SKILLS.md`, Task policy, and connector policy from the clone. Reading configuration does not require a worktree in `arz-org`; use one only for explicitly requested repository edits.
 4. Inspect existing agent IDs, names, roles, reporting lines, adapter configuration, instructions, permissions, and active runs. Prepare a bounded create/update diff using the installed UI/API. Preserve the existing company and CEO identities; do not delete, duplicate, or blindly replace agents. Do not interrupt running agents without exact authorization.
-5. Reconcile the four agents above through supported configuration/hire operations. Honor Paperclip's approval queue; a pending hire is not installed. Keep workers paused during setup, timers disabled, and agent creation/delegation authority disabled for workers. Use target-supported controls and read back actual grants; role `general` alone does not enforce nondelegation.
+5. Reconcile only CEO and Worker through supported configuration/hire operations. Honor Paperclip's approval queue; a pending hire is not installed. Keep Worker paused during setup, timers disabled, and its creation/delegation authority disabled. Read back supported grants; role `general` alone does not enforce nondelegation. Retire legacy provider-specific definitions only with exact authorization; preserve historical runs and data.
 6. Configure each agent's instructions from its canonical bundle. Prefer supported repository-backed sources; if the adapter requires managed copies, record their source revision and refresh only during explicitly requested maintenance. Do not grant runtime writes to canonical repository instructions outside an authorized repository-change Task. Keep agent-owned writable directories separate.
-7. Register canonical skills through the supported Paperclip skill-library mechanism, preserving complete procedures and references. Attach `arz-str-worker` to every worker and the CEO's declared startup skills to CEO; make applicable Arzov skills available on demand. Register Streeling skills as project-specific and attach only when required for STG work. Never attach client discovery stubs or treat availability as authorization.
+7. Register canonical skills through the supported Paperclip skill-library mechanism, preserving complete procedures and references. Attach `arz-str-worker` to Worker and the CEO's declared startup skills to CEO; make applicable Arzov skills available on demand. Register Streeling skills as project-specific and attach only when required for STG work. Never attach client discovery stubs or treat availability as authorization.
 8. Reconcile only explicitly requested project configuration from the registry. Arzov is the organizational project (`arz`), not the repository name; do not create a Project named `arz-org`. Do not clone code/signing repositories simply to install instructions. Code workspaces and worktrees belong only to repositories changed by a Task.
-9. Configure [connectors](connectors.md), models, host paths, and budgets under their separate authorization gates. Corporate account connections and credential placement remain user-controlled; never read, copy, or expose secret values. Select a valid OpenCode model on the target; do not infer a model from a template.
-10. Run separately authorized bounded adapter/instruction/skill checks. Verify four identities, roles, reporting lines, grants, complete skill loading, source revisions, paused states, and disabled timers. Record actual commands, receipts, failures, and skipped checks in the Paperclip Task. Activate only the agents explicitly approved for work; workers receive complete independent packages from CEO.
+9. Configure [connectors](../../skills/arzov/arz-str-core/references/connectors.md), models, host paths, and budgets under separate gates. Both roles support Claude, Codex, and OpenCode; Worker inherits CEO's selected harness, model, and account without separate credentials. Connections and credential placement remain user-controlled; never expose secrets. For OpenCode, select a valid model, not a template default.
+10. Run separately authorized bounded adapter/instruction/skill checks. Verify two identities, roles, reporting line, inherited runtime, grants, complete skill loading, source revisions, paused states, and disabled timers. Record commands, receipts, failures, and skipped checks in the Task. Activate only explicitly approved agents; Worker receives complete independent packages from CEO.
 
 ## Maintenance and Recovery
 

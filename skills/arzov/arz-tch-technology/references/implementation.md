@@ -7,7 +7,7 @@
 | Quality gates | `skills/arzov/arz-tch-engineering-quality/references/quality-gates.md` |
 | Writing style (mandatory format contract) | `skills/arzov/arz-str-core/references/writing-style.md` |
 | Delegation boundary | `skills/arzov/arz-str-core/references/delegation-contract.md` |
-| Request-to-closure workflow | `.ai/paperclip/task-policy.md` |
+| Request-to-closure workflow | `skills/arzov/arz-str-work-management/references/task-policy.md` |
 | SDD artifact | `skills/arzov/arz-str-sdd/SKILL.md` |
 
 - Bounded Technology work, backend (Ktor) and frontend (KMP/Compose); load the applicable implementation section.

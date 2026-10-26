@@ -1,6 +1,6 @@
 # Technology Delivery Playbook
 
-- Paperclip Tasks own lifecycle, evidence, closure under `.ai/paperclip/task-policy.md`; GitHub repositories, branches, labels, commits, PRs only. No Issue/Project automation or duplicate active repository specification.
+- Paperclip Tasks own lifecycle, evidence, closure under `skills/arzov/arz-str-work-management/references/task-policy.md`; GitHub repositories, branches, labels, commits, PRs only. No Issue/Project automation or duplicate active repository specification.
 | Reference | Canonical file |
 |---|---|
 | Mission, vision, decision filter, communication | `skills/arzov/arz-str-core/references/standards.md` |
@@ -11,7 +11,7 @@
 | Code examples | `skills/arzov/arz-tch-technology/examples/` |
 | Delegation and fan-in | `skills/arzov/arz-str-core/references/delegation-contract.md` |
 | Task record contract | `skills/arzov/arz-str-core/references/work-tracking.md` |
-| Request-to-closure workflow | `.ai/paperclip/task-policy.md` |
+| Request-to-closure workflow | `skills/arzov/arz-str-work-management/references/task-policy.md` |
 
 ## Constraints (Never Break)
 
@@ -22,7 +22,7 @@ Canonical non-negotiables: `engineering-standards.md` → *Engineering Non-Negot
 - Dockerize everything for local-first development.
 
 ## GitFlow
-`skills/arzov/arz-tch-technology/references/gitflow-guide.md` owns GitFlow; `.ai/paperclip/task-policy.md` owns lifecycle.
+`skills/arzov/arz-tch-technology/references/gitflow-guide.md` owns GitFlow; `skills/arzov/arz-str-work-management/references/task-policy.md` owns lifecycle.
 | Rule family | Contents |
 |---|---|
 | Branch grammar | Repository roles, tokens, base/target pairs, routes, rejected names |
@@ -35,7 +35,7 @@ Canonical non-negotiables: `engineering-standards.md` → *Engineering Non-Negot
 - At task start, closure, or cancellation, the CEO/operator executes the runbook; the CEO owns route correctness.
 
 ## Technology Work Management
-Follow `.ai/paperclip/task-policy.md` without duplicating its lifecycle.
+Follow `skills/arzov/arz-str-work-management/references/task-policy.md` without duplicating its lifecycle.
 
 - The CEO owns investigation, Planning Gate, DAG, route decisions, validation, delegation, fan-in, and recommendation.
 - Read `arz-org` checkout as configuration without a worktree unless files there change; no submodule/central-route prerequisite. Execute approved safe packages; production waits for Planning.
@@ -314,12 +314,12 @@ The CEO dispatches complete envelopes and owns the plan, frozen contracts, decis
 
 1. Verify organization `default_repository_branch=main`; changes separately approved through `arz-tch-github-operations`, affecting future repositories only.
 2. Create approved `{prefix}-{layer}` repository under `Arzov`, never reuse `arz-org`; initialize permanent `main`/`dev` only within approved scope, verify actual `defaultBranchRef=main`. Provisioning: `skills/arzov/arz-tch-repository-provisioning/SKILL.md`.
-3. CEO registers approved project context/scopes/repositories/clone destination in `.ai/projects/registry.yaml`; `arz-tch-project-context` owns portable resolution, expected remote/Git identity checks, bounded cloning. No submodules/gitlinks, recursive clone or overwrite; secrets repository separately gated.
-4. Central project README/knowledge/historical specs under `.ai/projects/{project}/`; genuine approved project skills at `skills/arzov/{name}/SKILL.md`, `key: arzov/{name}`, owning-project-only scope; no empty auto-scaffolding. Independent sibling clones and repository-owned ignored worktrees; no central bundle or `arzov.code-workspace`. Human closure dispositions each repository's worktrees/temporary branches; preserve permanent `main`/`dev` and Match signing branches.
+3. CEO registers approved project context/scopes/repositories/clone destination in `projects/registry.yaml`; `arz-tch-project-context` owns portable resolution, expected remote/Git identity checks, bounded cloning. No submodules/gitlinks, recursive clone or overwrite; secrets repository separately gated.
+4. Central project README and definition under `projects/{project}/`; genuine approved project skills at `skills/arzov/{name}/SKILL.md`, `key: arzov/{name}`, owning-project-only scope; no empty auto-scaffolding. Independent sibling clones and repository-owned ignored worktrees; no central bundle or `arzov.code-workspace`. Human closure dispositions each repository's worktrees/temporary branches; preserve permanent `main`/`dev` and Match signing branches.
 
 ## Repository Documentation
 
-Repository `README.md` mandatory; project context remains `.ai/projects/{project}/README.md`:
+Repository `README.md` mandatory; project context remains `projects/{project}/README.md`:
 
 ```
 # {repo-name}
@@ -360,4 +360,4 @@ Only DEV and PRD have CI/deployment tag intent.
 ## Manual Governance
 
 - Skills/agents change only on explicit human request/manual operation; no incidental capture, prospective promotion, or automatic synchronization.
-- Installed tool authority: `skills/arzov/arz-str-core/references/official-tools.md`; bootstrap: `.ai/paperclip/bootstrap.md`, clone and configure, not package import.
+- Installed tool authority: `skills/arzov/arz-str-core/references/official-tools.md`; bootstrap: `docs/paperclip/bootstrap.md`, clone and configure, not package import.

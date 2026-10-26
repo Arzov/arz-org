@@ -24,7 +24,7 @@
 | Adapter worker | `jq -e '. == {"$schema":"https://opencode.ai/config.json", "default_agent":"ceo"}' opencode.json` | `true` |
 | CEO and fresh review worker | `git diff --check` | No whitespace diagnostics on tracked changes |
 | CEO | `git diff --no-index --check` comparing empty former canonical roots with `skills/`, `agents/`, and all three stub trees | No whitespace diagnostics on new canonical/adapter files; exit 1 reflects different trees |
-| CEO | `git diff --no-index --check /dev/null .ai/paperclip/validation.md` | No whitespace diagnostics; exit 1 reflects the added file |
+| CEO | `git diff --no-index --check /dev/null docs/paperclip/validation.md` | No whitespace diagnostics; exit 1 reflects the added file |
 | CEO | Final Grep across Markdown, TOML, JSON, YAML | No old board name, old skill-path/key prefixes, removed package filenames, candidate-registry links, or `gh issue`/`gh project` commands found |
 | CEO | `git ls-files --others --exclude-standard -- 'skills/arzov/*/SKILL.md'` with native line count | 17 |
 | Fresh review worker | Read/Glob/Grep roles, references, policies, and inventory | Four agent entrypoints; matching worker role/reporting/skill declarations; no old board name found |
@@ -39,4 +39,4 @@
 - Declarative changes only; existing Kotlin examples retain their behavior. V2 unverified; V3 unverified.
 - Paperclip installation/configuration, account connections, deployment, publication, spend, outreach, remote board mutation, commit, and push: NOT PERFORMED.
 
-Installation owner: [bootstrap](bootstrap.md). Lifecycle owner: [Task policy](task-policy.md). This evidence replaces the superseded package-import validation report.
+Installation owner: [bootstrap](bootstrap.md). Lifecycle owner: [Task policy](../../skills/arzov/arz-str-work-management/references/task-policy.md). This evidence replaces the superseded package-import validation report.

@@ -34,7 +34,7 @@ Canonical Drive framework · existing connected tools only · no MCP. Authorized
 
 ## Layout
 
-Expand braces only to listed known projects/departments. Folder segments and document slugs use lowercase kebab-case; extensions preserve actual format. Active work and artifact placement follow [Task policy](../../../../.ai/paperclip/task-policy.md); unresolved Task-to-folder mapping returns to CEO before creation; no GitHub tracking prerequisites.
+Expand braces only to listed known projects/departments. Folder segments and document slugs use lowercase kebab-case; extensions preserve actual format. Active work and artifact placement follow [Task policy](../../arz-str-work-management/references/task-policy.md); unresolved Task-to-folder mapping returns to CEO before creation; no GitHub tracking prerequisites.
 
 ```text
 {arzov-dev,arzov-prd}/projects/{arzov,streeling}/{tch,grw,dsn,lgl,fin,str}/
@@ -49,9 +49,9 @@ Expand braces only to listed known projects/departments. Folder segments and doc
 |---|---|
 | Authorized scaffolding | Necessary known-project and listed-department skeleton only; organization-level artifacts belong to the applicable Arzov department, with no separate root `org` tree; no invented projects/departments or speculative work/ad-hoc folders |
 | Reusable approved material | Department `reference/`; create only when needed, subject to environment gate |
-| Concrete tracked work | Paperclip Task under [Task policy](../../../../.ai/paperclip/task-policy.md); exact authorized destination and real Task identity before folder creation |
+| Concrete tracked work | Paperclip Task under [Task policy](../../arz-str-work-management/references/task-policy.md); exact authorized destination and real Task identity before folder creation |
 | Conversation or planning only | No empty work folder per chat; no automatic artifacts |
-| Conversation without execution | Ask mode under [Task policy](../../../../.ai/paperclip/task-policy.md); no Task or invented work ID |
+| Conversation without execution | Ask mode under [Task policy](../../arz-str-work-management/references/task-policy.md); no Task or invented work ID |
 | Needed untracked artifact | Optional dated `ad-hoc/` folder, only under authorized artifact/environment action; no fabricated linkage |
 
 ## Names and Continuity
