@@ -34,7 +34,7 @@ Every material claim carries exactly one classification:
 ## Growth Strategy Brief
 Each initiative gets only the decision-ready parts required by its approved objective:
 
-- **Work context** — Arzov Control Task reference, registered `ORG`/`ARZ`/`STG` scope, project when applicable, outcome, mission alignment, owner, constraints, dependencies, and decision deadline if supplied.
+- **Work context** — Arzov Control Task reference, registered `ARZ`/`STG` scope, project when applicable, outcome, mission alignment, owner, constraints, dependencies, and decision deadline if supplied.
 - **Audience** — bounded potential-user segments, evidence-backed problem or need, current alternative, trigger, objections, channel behavior, and unresolved assumptions.
 - **Positioning** — value proposition and message hypothesis per chosen segment, including the proof required for every material claim.
 - **Channel portfolio** — channel role, audience evidence, expected funnel stage, format fit, controllability, cost or effort, learning value, risks, and exclusion rationale.

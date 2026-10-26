@@ -1,12 +1,25 @@
 # Arzov Control Task Policy
 
-Arzov Control Tasks are the sole operational record for plans, assignments, evidence, status, and closure. GitHub is the repository/PR authority, not a parallel task lifecycle.
+Arzov Control Tasks are the sole operational record for plans, evidence, status, and closure; tasks are not assigned to agents. GitHub is the repository/PR authority, not a parallel task lifecycle.
+
+## Task Record
+
+| Field | Rule |
+|---|---|
+| Title | Concise outcome; never prefixes scope or department |
+| Description | Markdown: `## Objective` plus a `## Tasks` checklist; keep the checklist current while working |
+| Type | Exactly one `type:*` label: `feature`, `task`, `bug`, `chore`, `campaign`, `decision`, `skill-candidate` |
+| Project / scope | `ARZ` (Arzov organization, governance and products) or `STG` (Streeling); drives the identifier `ARZ-n`/`STG-n` |
+| Tags | Optional department (`str`, `tch`, `grw`, `dsn`, `lgl`, `fin`), priority, target date |
+| Resolution | Required comment to accept (`done`) or cancel: outcome, validation, references, omissions, residual risk |
+
+Work happens in Chat sessions with a primary agent (the CEO); a Task has no chat of its own. Agents read and update Tasks through the Arzov Control MCP tools and may move them up to `in_review`; only a human administrator accepts or cancels.
 
 ## Lifecycle
 
 1. Use conversation for Ask-mode planning; no automatic repository worktree. A started Task defines intent, scope, acceptance, evidence, dependencies, and human gates in Arzov Control.
 2. CEO prepares the delivery plan and independent packages; production waits for approved scope and acceptance.
-3. Create isolated worktrees only in repositories whose files will change. Read agents/skills from a verified `arz-org` checkout without creating a central route. An explicit change to `arz-org` uses its own worktree like any other repository.
+3. Create the worktree only when work on the Task starts (`in_progress`), and only in repositories whose files will change. Read agents/skills from a verified `arz-org` checkout without creating a central route. An explicit change to `arz-org` uses its own worktree like any other repository.
 4. Implement only the approved package; record actual results and skipped checks. Commit, push, and open PRs only when requested or explicitly authorized.
 5. CEO reconciles evidence in the Task/plan, links relevant PRs, and requests applicable human acceptance. Close, cancel, or reopen in Arzov Control only under the applicable human decision; never infer closure from a GitHub PR or Issue state.
 

@@ -12,8 +12,8 @@ description: "Project context and repository preflight. Read configuration witho
 
 | Context | Entrypoint |
 |---|---|
-| Organization/workspace | Root `README.md`; ORG internal/corporate work |
-| Project | `projects/{project}/README.md`; `arz` organizational Arzov, `stg` Streeling; project identity is separate from retained `ORG`/`ARZ`/`STG` work-scope codes |
+| Organization/workspace | Root `README.md`; ARZ organizational work |
+| Project | `projects/{project}/README.md`; `arz` organizational Arzov, `stg` Streeling; the project acronym is the work scope (`ARZ`, `STG`) |
 | Repository | Resolved clone's `README.md`; code, tests and execution commands |
 
 1. CEO resolves `projects/registry.yaml` (`schema_version: 1`); portable repository directory/name and GitHub identifiers, `workspace.clone_root` relative to primary `arz-org`, default `..`.

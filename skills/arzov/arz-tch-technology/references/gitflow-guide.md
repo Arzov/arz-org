@@ -17,7 +17,7 @@
 
 | Token | Contract |
 |---|---|
-| `{SCOPE}` | `ORG`, `ARZ`, `STG`; work scope independent of repository prefix |
+| `{SCOPE}` | `ARZ`, `STG`; work scope independent of repository prefix |
 | `{scope-code}` | Lowercase scope token: `org`, `arz`, `stg` |
 | `{task-reference}` | Approved stable Arzov Control Task reference, path-safe kebab-case; not a required numeric GitHub Issue |
 | `{slug}` | Lowercase kebab-case outcome |

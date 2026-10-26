@@ -17,7 +17,7 @@
 
 Canonical non-negotiables: `engineering-standards.md` → *Engineering Non-Negotiables*. Tool/executable-validation authority: `skills/arzov/arz-str-core/references/standards.md`. GitFlow/environment/tag owner: `gitflow-guide.md`.
 
-- Repository names `{prefix}-{layer}` under GitHub `Arzov`: `arz` or `stg`; prefix independent of work scope. ORG internal/corporate, ARZ public/external Arzov development, STG Streeling; skills follow governed content, not a blanket ORG classification.
+- Repository names `{prefix}-{layer}` under GitHub `Arzov`: `arz` or `stg`; prefix independent of work scope. ARZ covers Arzov organization and products, STG Streeling.
 - Never deploy to PRD without exact authorization and approved release-candidate/final version tag (`skills/arzov/arz-tch-technology/references/gitflow-guide.md`).
 - Dockerize everything for local-first development.
 

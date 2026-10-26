@@ -7,7 +7,7 @@ Peer of [Streeling](../streeling/README.md). `arz` owns organizational/company p
 
 ## Scope
 
-Project acronym `arz` covers Arzov as an organization. Existing work-scope codes `ARZ` and `ORG` remain distinct from the project acronym; [departments and scope](../../skills/arzov/arz-str-core/references/standards.md). Repository prefix never creates additional authority.
+Project acronym `arz` covers Arzov as an organization and its own products (for example the website); its work scope is `ARZ`; [departments and scope](../../skills/arzov/arz-str-core/references/standards.md). Repository prefix never creates additional authority.
 
 ## Code
 

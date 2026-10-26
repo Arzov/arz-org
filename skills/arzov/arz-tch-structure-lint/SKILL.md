@@ -29,7 +29,7 @@ Layout only; no content acceptance, historical deletion, merge, or provider auth
 | Existing artifact | Handling |
 |---|---|
 | `.ai/specs/org-000-*`, old `spec.md`/`plan.md`/`tasks.md`, past paths in historical records | Preserve; no mechanical conversion |
-| Repository prefix `arz` | Independent of `ORG`/`ARZ` work scope |
+| Repository prefix `arz` | Independent of the `ARZ` work scope |
 | Fastlane Match signing repository | Separate credential gate; permanent signing branches excluded from ordinary cleanup |
 
 ## Report

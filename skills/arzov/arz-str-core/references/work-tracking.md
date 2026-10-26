@@ -10,7 +10,7 @@ Active owner: [Task policy](../../arz-str-work-management/references/task-policy
 | Progress, blockers, evidence | Task thread, artifacts, run receipts, acceptance mapping; preserve executor and revision |
 | Acceptance, closure, cancellation, reopen | Explicit human decision recorded in Arzov Control; CEO fan-in, never worker acceptance |
 | GitHub | Repositories, branches, labels, commits, PRs only; no Issue/Project task automation or duplicate lifecycle |
-| Scope | `ORG` internal governance; `ARZ` outward-facing Arzov; `STG` Streeling; independent of repository prefix |
+| Scope | `ARZ` Arzov (organization, governance and products); `STG` Streeling; equals the task project; independent of repository prefix |
 | Department | [Standards catalog](standards.md#departments-and-accountability) |
 | Task reference | Actual Arzov Control Task identifier or approved stable reference; never invent a numeric GitHub Issue |
 | Repository work | Only edited repositories need worktrees; read `arz-org` checkout as configuration without one |

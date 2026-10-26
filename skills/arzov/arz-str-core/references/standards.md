@@ -75,10 +75,9 @@ Skills and agents change only on an explicit human request/manual operation, nev
 - Every report names the commands actually executed, their attributed output, skipped checks, and blockers. Never claim a result or coverage that was not observed for the reported code.
 
 ## Scope Codes
-- `ORG`/`org` — Internal corporate organization/workflow/governance, agents and skills.
-- `ARZ`/`arz` — Existing Arzov work-scope code; project acronym `arz` covers organizational/company procedures under `projects/arzov/`. Internal governance work retains the `ORG` work scope.
+- `ARZ`/`arz` — Arzov: organization, governance, agents and skills, plus Arzov's own products (for example the website); context `projects/arzov/`.
 - `STG`/`stg` — Streeling; context `projects/streeling/`.
-- Scope identifies Arzov Control Task metadata and branch tokens, not repository prefixes; never `org-` repositories. Internal organization work uses `ORG`, never defaults to `ARZ`.
+- Scope equals the task's project and drives its identifier (`ARZ-12`, `STG-7`) and branch token; it never derives from repository prefixes. `ORG` is retired: historical `ORG-*` records keep their identifiers.
 
 ## Departments and Accountability
 
