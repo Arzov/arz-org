@@ -5,8 +5,8 @@ description: "Conventional Commit drafting and authorized execution. Use when th
 ---
 # Detailed Commit Contract
 
-- Tracking: `skills/arzov/arz-str-work-management/references/task-policy.md`. A Paperclip Task and approved plan authorize repository work; Ask-mode conversation grants no automatic commit, branch, push, or PR.
-- Global atomic Conventional Commit procedure; loading grants no permission. Commit/validation are Paperclip evidence, never Task lifecycle, PR actions, acceptance, or closure authorization.
+- Tracking: `skills/arzov/arz-str-work-management/references/task-policy.md`. An Arzov Control Task and approved plan authorize repository work; Ask-mode conversation grants no automatic commit, branch, push, or PR.
+- Global atomic Conventional Commit procedure; loading grants no permission. Commit/validation are Arzov Control evidence, never Task lifecycle, PR actions, acceptance, or closure authorization.
 
 ## Trigger and Authorization
 | Trigger | What it authorizes |
@@ -67,8 +67,8 @@ Validation:
 |---|---|
 | Type | One of `feat`, `fix`, `chore`, `refactor`, `test`, `docs`, `build`, `ci`, `perf`, `style`, `revert` |
 | Optional sections | Add `Decisions`, `Impact`, `Task`, or `Plan` only when applicable and known |
-| Task reference | Actual Paperclip Task/plan reference; no required GitHub Issue or invented closing keyword |
-| Spec path | Active specification: Paperclip Task/plan under `skills/arzov/arz-str-work-management/references/task-policy.md`; cite historical `.ai/specs/` or `.ai/projects/{project}/specs/` only when applicable, never create a duplicate active spec or Issue |
+| Task reference | Actual Arzov Control Task/plan reference; no required GitHub Issue or invented closing keyword |
+| Spec path | Active specification: Arzov Control Task/plan under `skills/arzov/arz-str-work-management/references/task-policy.md`; cite historical `.ai/specs/` or `.ai/projects/{project}/specs/` only when applicable, never create a duplicate active spec or Issue |
 | Legacy path | Historical records preserved, never active specification sources |
 | Validation line | `Not run — <truthful reason>` when validation did not run; never imply success |
 

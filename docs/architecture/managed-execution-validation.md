@@ -68,9 +68,9 @@ Removed three now-empty obsolete `agents/worker-{claude,codex,opencode}` directo
 
 | Field | Value |
 |---|---|
-| Trigger | Stored revision differs; no registered pair matches; organization, projects, agent and skill metadata identical |
+| Trigger | Stored revision differs; no registered pair matches; organization, projects, agents and skill identities identical (skill descriptions count as text) |
 | Effect | Snapshot/revision update plus `configuration_change` audit row, kind `content-only`, key `content-only-{uuid}` |
-| Rejected | Skill metadata or inventory, agent, project or inconsistent stored revision changes; fail closed with no mutation |
+| Rejected | Skill identity or inventory, agent, project or inconsistent stored revision changes; fail closed with no mutation |
 | Tests | `tests/acceptance/configuration-reconciliation.test.ts`: apply, repeated round trips, five rejection cases |
 | Local dry run | Copy of the local volume database: `b04e5c01…` → `4ec1f9e6…` applied as `content-only`; prior `consolidate-workers` entry retained |
 | Suite | `pnpm typecheck`, `pnpm test:coverage` (167 passed; 97.39% statements · 95.4% branches · 99.08% functions · 99.41% lines), `pnpm build` |

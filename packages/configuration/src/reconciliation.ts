@@ -112,14 +112,14 @@ export function assertWorkerConsolidation(beforeSnapshot: unknown, desired: unkn
   }
 }
 
-/** Text-only edits: identical organization, projects, agent and skill metadata; only source hashes differ. */
+/** Text-only edits: identical organization, projects, agents and skill identities; only text (hashes, skill descriptions) differs. */
 export function assertContentOnlyChange(beforeSnapshot: unknown, desired: unknown): void {
   const before = desiredSchema.parse(beforeSnapshot);
   const after = desiredSchema.parse(desired);
   const shape = ({ revision: _revision, agents, skills, ...rest }: z.infer<typeof desiredSchema>) => ({
     ...rest,
     agents: agents.map(({ instructionHash: _hash, ...agent }) => agent),
-    skills: skills.map(({ contentHash: _hash, ...skill }) => skill),
+    skills: skills.map(({ contentHash: _hash, description: _description, ...skill }) => skill),
   });
   if (!isDeepStrictEqual(shape(before), shape(after))) {
     throw new Error('Configuration revision mismatch: definitions changed beyond content; register an approved reconciliation');

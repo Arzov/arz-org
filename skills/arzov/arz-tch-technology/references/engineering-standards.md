@@ -2,7 +2,7 @@
 Technical standards enforced by the CEO; all engineering work must comply with these non-negotiable rules.
 
 ## Engineering Non-Negotiables
-- **Unified GitFlow:** `gitflow-guide.md` → *Repository Routes*, *Tokens and Grammar*; edited-repository isolation, actual Paperclip reference, no invented GitHub Issues/branches.
+- **Unified GitFlow:** `gitflow-guide.md` → *Repository Routes*, *Tokens and Grammar*; edited-repository isolation, actual Arzov Control reference, no invented GitHub Issues/branches.
 - **Clean coverage:** require fresh agent-, human-, or CI-supplied evidence from a clean full relevant suite showing ≥95% for every repository-configured line, branch, and function metric with no regression before merge/deploy, unless closure explicitly waives named evidence and records residual risk.
 - **Secrets:** `.env` file (never committed) + `.env.example` committed with placeholders
 - **Infrastructure:** CI/infrastructure manages DEV and PRD only, using Terraform on GCP; manual cloud changes are forbidden. LOC is exclusively local execution and must never be provisioned, deployed, or managed by CI/infrastructure.
@@ -14,7 +14,7 @@ Technical standards enforced by the CEO; all engineering work must comply with t
 
 ## Canonical Branch and Task Grammar
 
-GitFlow owner: `skills/arzov/arz-tch-technology/references/gitflow-guide.md`; Paperclip owns Tasks, evidence, lifecycle, closure. Worktrees only in edited repositories, `.ai/.worktrees/{SCOPE}-{task-reference}-{slug}/`; no central route or numeric GitHub Issue requirement. Any explicitly requested machine-readable contract must derive from reviewed policy and pass applicable validation.
+GitFlow owner: `skills/arzov/arz-tch-technology/references/gitflow-guide.md`; Arzov Control owns Tasks, evidence, lifecycle, closure. Worktrees only in edited repositories, `.ai/.worktrees/{SCOPE}-{task-reference}-{slug}/`; no central route or numeric GitHub Issue requirement. Any explicitly requested machine-readable contract must derive from reviewed policy and pass applicable validation.
 
 ## Validation Ladder
 
@@ -83,7 +83,7 @@ Lean Tier 1. Promote to Tier 2 only when a concrete trigger appears — prematur
 ### Google Cloud
 
 - Google Cloud authentication, service-account exception, provider-denial handling, and DEV/PRD mutation policy: `skills/arzov/arz-str-core/references/standards.md` → *Google Cloud Operator Authentication*.
-- GCP investigations prefer the configured authorized Paperclip integration when supported; native `gcloud` uses the active working user's authentication as fallback. A service account requires a user-identified bounded test.
+- GCP investigations prefer the configured authorized Arzov Control integration when supported; native `gcloud` uses the active working user's authentication as fallback. A service account requires a user-identified bounded test.
 - DEV is the normal working environment. PRD reads use authorized user permissions; PRD mutations require prior notification and exact explicit authorization, then proceed when Google Cloud permits them.
 
 | Tool | Purpose | Verification source |

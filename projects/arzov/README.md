@@ -15,7 +15,7 @@ Project acronym `arz` covers Arzov as an organization. Existing work-scope codes
 
 ## Planning and Skills
 
-Plans, evidence, acceptance, and closure live in Paperclip Tasks. Repository inventory: [registry](../registry.yaml). Company skills use `skills/arzov/arz-{department}-{capability}/SKILL.md`; new or changed skills require manual human edits or an explicit human request/Task. Knowledge remains under `knowledge/`.
+Plans, evidence, acceptance, and closure live in Arzov Control Tasks. Repository inventory: [registry](../registry.yaml). Company skills use `skills/arzov/arz-{department}-{capability}/SKILL.md`; new or changed skills require manual human edits or an explicit human request/Task. Knowledge remains under `knowledge/`.
 
 ## Repositories
 
@@ -30,7 +30,7 @@ Plans, evidence, acceptance, and closure live in Paperclip Tasks. Repository inv
 
 | Artifact | Canonical location |
 |---|---|
-| Canonical work and terminal resolution | Paperclip Tasks: plan revisions, task thread, evidence, approval, and closure |
-| Durable ARZ artifacts | An approved Arzov project repository recorded in the Paperclip Task, as one versioned Markdown or CSV file |
+| Canonical work and terminal resolution | Arzov Control Tasks: plan revisions, task thread, evidence, approval, and closure |
+| Durable ARZ artifacts | An approved Arzov project repository recorded in the Arzov Control Task, as one versioned Markdown or CSV file |
 
-Resolve clones through the registry and `arzov/arz-tch-project-context`; signing access remains separately gated. Worktrees only in repositories actually edited; reading configuration needs no additional route. Follow [Paperclip Task policy](../../skills/arzov/arz-str-work-management/references/task-policy.md); lifecycle and closure stay in Paperclip.
+Resolve clones through the registry and `arzov/arz-tch-project-context`; signing access remains separately gated. Worktrees only in repositories actually edited; reading configuration needs no additional route. Follow [Arzov Control Task policy](../../skills/arzov/arz-str-work-management/references/task-policy.md); lifecycle and closure stay in Arzov Control.

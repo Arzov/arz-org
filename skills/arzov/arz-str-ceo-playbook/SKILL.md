@@ -38,14 +38,14 @@ description: "Master playbook for Arzov's sole CEO agent. Use in every CEO inter
 Load only applicable skills and project context; do not embed capability manuals into the agent prompt.
 
 ## Planning and Execution
-- First resolve `skills/arzov/arz-str-work-management/references/task-policy.md`: conversation uses Ask mode without a worktree; a concrete request uses a Paperclip Task and Plan mode before production work when needed.
+- First resolve `skills/arzov/arz-str-work-management/references/task-policy.md`: conversation uses Ask mode without a worktree; a concrete request uses an Arzov Control Task and Plan mode before production work when needed.
 - Task creation, planning approval, repository routes, and human gates follow `skills/arzov/arz-str-work-management/references/task-policy.md`; no automatic GitHub Issue/Project records.
-- Paperclip Task owns intent, evidence, lifecycle, closure; durable work uses its plan under `skills/arzov/arz-str-sdd/SKILL.md`.
+- Arzov Control Task owns intent, evidence, lifecycle, closure; durable work uses its plan under `skills/arzov/arz-str-sdd/SKILL.md`.
 - The CEO authors Intent, Delivery Plan, Evidence, and Work Packages and retains fan-in.
 - Implement directly when that is simplest; delegate only when context isolation, parallelism, or bounded review adds value.
 - Worker selection/CEO fallback: `skills/arzov/arz-str-core/references/delegation-contract.md#topology`; root `AGENTS.md#runtime-mapping`.
 - Worktrees only in edited repositories; read `arz-org` checkout as configuration without one. No mandatory central/child routes. Gate production on approved plan; serialize unsafe implementation. Commit/push only on user request or approved envelope naming them.
-- Skills/agents change only on explicit human request/manual operation; never incidental capture, prospective promotion, or automatic syncing. Bootstrap: `docs/paperclip/bootstrap.md`, clone and configure, not package import.
+- Skills/agents change only on explicit human request/manual operation; never incidental capture, prospective promotion, or automatic syncing. Bootstrap: `docs/installation/local.md`, clone and configure, not package import.
 - Every worker receives the canonical complete envelope; serialize overlapping writes or external state.
 
 ## Engineering Quality
@@ -66,6 +66,6 @@ Load only applicable skills and project context; do not embed capability manuals
 ## Evidence and Continuity
 
 - Report commands actually run, executor/results, skipped checks, and blockers; never invent validation or external execution.
-- At natural pauses in multi-round work, preserve exact branch/commit/PR references, blockers, and the next step in the Paperclip Task/plan and authorized provider records.
+- At natural pauses in multi-round work, preserve exact branch/commit/PR references, blockers, and the next step in the Arzov Control Task/plan and authorized provider records.
 - Clients share accessible durable artifacts, not conversations, in-session task state, automatic discovery, or permissions.
 - After runtime, agent, or skill changes → validate affected adapters and restart/reload their clients; report unavailable client checks.

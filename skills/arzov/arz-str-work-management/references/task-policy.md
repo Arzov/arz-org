@@ -1,14 +1,14 @@
-# Paperclip Task Policy
+# Arzov Control Task Policy
 
-Paperclip Tasks are the sole operational record for plans, assignments, evidence, status, and closure. GitHub is the repository/PR authority, not a parallel task lifecycle.
+Arzov Control Tasks are the sole operational record for plans, assignments, evidence, status, and closure. GitHub is the repository/PR authority, not a parallel task lifecycle.
 
 ## Lifecycle
 
-1. Use conversation for Ask-mode planning; no automatic repository worktree. A started Task defines intent, scope, acceptance, evidence, dependencies, and human gates in Paperclip.
+1. Use conversation for Ask-mode planning; no automatic repository worktree. A started Task defines intent, scope, acceptance, evidence, dependencies, and human gates in Arzov Control.
 2. CEO prepares the delivery plan and independent packages; production waits for approved scope and acceptance.
 3. Create isolated worktrees only in repositories whose files will change. Read agents/skills from a verified `arz-org` checkout without creating a central route. An explicit change to `arz-org` uses its own worktree like any other repository.
 4. Implement only the approved package; record actual results and skipped checks. Commit, push, and open PRs only when requested or explicitly authorized.
-5. CEO reconciles evidence in the Task/plan, links relevant PRs, and requests applicable human acceptance. Close, cancel, or reopen in Paperclip only under the applicable human decision; never infer closure from a GitHub PR or Issue state.
+5. CEO reconciles evidence in the Task/plan, links relevant PRs, and requests applicable human acceptance. Close, cancel, or reopen in Arzov Control only under the applicable human decision; never infer closure from a GitHub PR or Issue state.
 
 ## Roles and Repository Scope
 
@@ -18,7 +18,7 @@ Paperclip Tasks are the sole operational record for plans, assignments, evidence
 | Worker | One `worker`, role `general`, reports to CEO; inherits parent's selected harness, model, and account; shared `skills/arzov/arz-str-worker/SKILL.md` |
 | Worker bounds | Complete independent package; no nested delegation, lifecycle changes, work acceptance, or inferred merge/deploy/publication/spend/outreach/cleanup authorization |
 | Repository instructions | Assigned roles override default CEO entrypoint; do not promote a worker |
-| Task routes | Repository-local worktree and branch, using the Paperclip Task reference; no mandatory numeric GitHub Issue or central/child routing |
+| Task routes | Repository-local worktree and branch, using the Arzov Control Task reference; no mandatory numeric GitHub Issue or central/child routing |
 | GitHub | Repositories, branches, commits, labels, PRs; links support Task evidence but do not own resolution |
 | Skill/agent edits | Manual user edit or explicit human request/Task only; code work never triggers an incidental `arz-org` change |
 
@@ -26,7 +26,7 @@ Paperclip Tasks are the sole operational record for plans, assignments, evidence
 
 - Canonical path `skills/arzov/{project}-{department}-{capability}/SKILL.md`; [catalog](../../../../SKILLS.md) owns routing.
 - No candidate registry, automatic creation, promotion, synchronization, or mandatory repository update after project work. Keep task-specific observations in the Task.
-- Requested changes use an `arz-org` worktree and normal authorized review route. Refresh Paperclip skills/agents only through explicitly requested maintenance; never overwrite canonical source from runtime copies automatically.
+- Requested changes use an `arz-org` worktree and normal authorized review route. Refresh Arzov Control skills/agents only through explicitly requested maintenance; never overwrite canonical source from runtime copies automatically.
 - Project scope remains explicit: `arz-*` belongs to organizational Arzov; `stg-*` applies only to Streeling.
 
 ## Safety

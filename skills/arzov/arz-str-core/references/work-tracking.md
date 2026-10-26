@@ -1,4 +1,4 @@
-# Paperclip Work Tracking Contract
+# Arzov Control Work Tracking Contract
 
 Active owner: [Task policy](../../arz-str-work-management/references/task-policy.md). GitHub supports code delivery, never task lifecycle.
 
@@ -6,13 +6,13 @@ Active owner: [Task policy](../../arz-str-work-management/references/task-policy
 
 | Concern | Owner / contract |
 |---|---|
-| Objective, steps, dependencies, plan | Paperclip Task and versioned plan; one authoritative operational record |
+| Objective, steps, dependencies, plan | Arzov Control Task and versioned plan; one authoritative operational record |
 | Progress, blockers, evidence | Task thread, artifacts, run receipts, acceptance mapping; preserve executor and revision |
-| Acceptance, closure, cancellation, reopen | Explicit human decision recorded in Paperclip; CEO fan-in, never worker acceptance |
+| Acceptance, closure, cancellation, reopen | Explicit human decision recorded in Arzov Control; CEO fan-in, never worker acceptance |
 | GitHub | Repositories, branches, labels, commits, PRs only; no Issue/Project task automation or duplicate lifecycle |
 | Scope | `ORG` internal governance; `ARZ` outward-facing Arzov; `STG` Streeling; independent of repository prefix |
 | Department | [Standards catalog](standards.md#departments-and-accountability) |
-| Task reference | Actual Paperclip Task identifier or approved stable reference; never invent a numeric GitHub Issue |
+| Task reference | Actual Arzov Control Task identifier or approved stable reference; never invent a numeric GitHub Issue |
 | Repository work | Only edited repositories need worktrees; read `arz-org` checkout as configuration without one |
 
 ## Delivery and Evidence

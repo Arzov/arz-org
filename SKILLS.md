@@ -6,7 +6,7 @@ Canonical path: `skills/arzov/{project}-{department}-{capability}/SKILL.md`. Fol
 
 | Project / department | Canonical names | Trigger |
 |---|---|---|
-| Arzov / Strategy | `arz-str-core`, `arz-str-worker`, `arz-str-ceo-playbook`, `arz-str-sdd`, `arz-str-work-management` | Shared references, Worker contract, CEO accountability, delivery planning, Paperclip lifecycle |
+| Arzov / Strategy | `arz-str-core`, `arz-str-worker`, `arz-str-ceo-playbook`, `arz-str-sdd`, `arz-str-work-management` | Shared references, Worker contract, CEO accountability, delivery planning, Arzov Control lifecycle |
 | Arzov / Technology | `arz-tch-project-context`, `arz-tch-technology`, `arz-tch-engineering-quality`, `arz-tch-github-operations`, `arz-tch-commit`, `arz-tch-repository-provisioning`, `arz-tch-structure-lint` | Context/repositories, architecture, tests/evidence, GitHub, authorized commits, repository creation, layout |
 | Arzov / Growth | `arz-grw-growth`, `arz-grw-content-planning`, `arz-grw-social-acquisition` | Strategy, content craft/planning, acquisition research and authorized execution |
 | Streeling / Technology | `stg-tch-deployment`, `stg-tch-mongo-data-modeling` | STG deployment/releases and MongoDB modeling only; never another project's defaults |
@@ -20,7 +20,7 @@ Canonical path: `skills/arzov/{project}-{department}-{capability}/SKILL.md`. Fol
 | Repository edit | Use `arz-org` worktree because its files change; never require it for reading skills or doing code work elsewhere |
 | Skill quality | Concrete trigger, reusable procedure, and validation contract; no empty scaffolding |
 | Rename | Update folder, name, key, references, agent attachments, and client stubs together within the explicit request |
-| Paperclip setup | [Clone-and-configure bootstrap](docs/paperclip/bootstrap.md); register canonical skill directories and references, not local client stubs |
+| Arzov Control setup | [Local installation](docs/installation/local.md); `config/instance.yaml` declares canonical skill directories, never local client stubs |
 | Client compatibility | `.agents/skills/`, `.claude/skills/`, `.opencode/skills/` are thin redirects; maintain canonical content only once |
 
-See [Task policy](skills/arzov/arz-str-work-management/references/task-policy.md), [project policy](skills/arzov/arz-tch-project-context/references/project-sync.md), and [migration map](docs/paperclip/skill-migration.md).
+See [Task policy](skills/arzov/arz-str-work-management/references/task-policy.md), [project policy](skills/arzov/arz-tch-project-context/references/project-sync.md).

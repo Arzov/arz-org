@@ -154,11 +154,23 @@ describe('explicit revision-pinned Worker consolidation', () => {
     } finally { store.close(); }
   });
 
-  it.each(['skill-metadata', 'skill-inventory', 'agent', 'project', 'stored-revision'] as const)(
+  it('treats a skill description edit as content', async () => {
+    const desired = await loadConfiguration(process.cwd());
+    const prior = contentEdited(desired);
+    prior.skills[0]!.description = 'Previous wording';
+    const store = openPersistence(':memory:');
+    try {
+      store.initialize(prior, 'synthetic@example.com', 'synthetic-hash', join(directory, 'initial'), 'synthetic-only');
+      expect(store.reconcileConfiguration(desired, [])).toBe(true);
+      expect(store.catalog().skills[0]!.description).toBe(desired.skills[0]!.description);
+    } finally { store.close(); }
+  });
+
+  it.each(['skill-identity', 'skill-inventory', 'agent', 'project', 'stored-revision'] as const)(
     'rejects an unregistered %s change as not content-only', async (field) => {
       const desired = await loadConfiguration(process.cwd());
       const prior = contentEdited(desired);
-      if (field === 'skill-metadata') prior.skills[0]!.description = 'Different scope';
+      if (field === 'skill-identity') Object.assign(prior.skills[0]!, { name: 'arz-str-renamed', key: 'arzov/arz-str-renamed' });
       if (field === 'skill-inventory') prior.skills.pop();
       if (field === 'agent') prior.agents[0]!.skills = [...prior.agents[0]!.skills, 'arzov/arz-tch-commit'];
       if (field === 'project') (prior.projects[0] as { name: string }).name = 'Other';

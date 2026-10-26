@@ -82,4 +82,4 @@
 | Blockers | Exact unresolved facts |
 
 - Emit `Agent-executed commands: None` only when no agent command ran.
-- Active evidence lives in the Paperclip Task/plan with PR links where applicable; do not create a duplicate per-execution Markdown TDD log.
+- Active evidence lives in the Arzov Control Task/plan with PR links where applicable; do not create a duplicate per-execution Markdown TDD log.

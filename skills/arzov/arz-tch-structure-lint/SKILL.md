@@ -11,16 +11,16 @@ Layout only; no content acceptance, historical deletion, merge, or provider auth
 
 | ID | Rule | Check / repair boundary |
 |---|---|---|
-| S1 | Paperclip Task/versioned plan owns active specifications | No new GitHub Issue/Project automation or duplicate active `spec.md` |
+| S1 | Arzov Control Task/versioned plan owns active specifications | No new GitHub Issue/Project automation or duplicate active `spec.md` |
 | S2 | Historical specs stay at their existing paths | `.ai/specs/`, `.ai/projects/{project}/specs/`; report discrepancies, never renumber/rewrite incidentally |
 | S3 | Canonical skill: `skills/arzov/{name}/SKILL.md` | Inventory; `name` = folder, `key` = `arzov/{name}` |
 | S4 | Naming: `{project}-{department}-{capability}` | General `arz-{str,tch,grw}-*`; Streeling `stg-tch-*` explicitly Streeling-only |
-| S5 | Clone-and-configure bootstrap | `docs/paperclip/bootstrap.md`; no package import requirement or recursive specification discovery |
+| S5 | Clone-and-configure bootstrap | `docs/installation/local.md`; no package import requirement or recursive specification discovery |
 | S6 | Skills/agents only explicit human/manual changes | No incidental capture, prospective promotion, empty scaffolding, auto-sync; even apparent drift is report-only without request |
 | S7 | Root Markdown entrypoints | `README.md`, `CLAUDE.md`, `AGENTS.md`, `SKILLS.md`; inspect within allowed paths |
 | S8 | Concrete paths resolve from documented roots | Check absolute repo-relative and Markdown relative links; portable registry `schema_version: 1`, relative `workspace.clone_root`, default `..` |
 | S9 | Independent clones; no submodules/gitlinks or `arzov.code-workspace` | Native directory inventory, `git ls-files --stage`; wrong/dirty targets preserved |
-| S10 | Worktrees only in repositories actually edited | `.ai/.worktrees/{SCOPE}-{task-reference}-{slug}/`; actual Paperclip reference, no numeric GitHub Issue requirement; read `arz-org` configuration checkout without one |
+| S10 | Worktrees only in repositories actually edited | `.ai/.worktrees/{SCOPE}-{task-reference}-{slug}/`; actual Arzov Control reference, no numeric GitHub Issue requirement; read `arz-org` configuration checkout without one |
 | S11 | No duplicate triggers | Compare skill descriptions; report pair/trigger, human decides any merge/rename/delete |
 | S12 | No default commit/push | Require explicit user request or approved envelope naming operation |
 
