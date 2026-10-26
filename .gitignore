@@ -68,3 +68,12 @@ temp/
 /.codex/agents/*
 !/.codex/agents/ceo.toml
 !/.codex/agents/worker.toml
+
+# Arzov Control local data, test coverage, and build output
+/var/
+/.runtime/
+/coverage/
+/apps/*/dist/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal

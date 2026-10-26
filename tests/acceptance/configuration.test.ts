@@ -1,0 +1,27 @@
+import { describe, expect, it } from 'vitest';
+import { loadConfiguration } from '../../packages/configuration/src/index.ts';
+
+describe('versioned Arzov definitions', () => {
+  it('loads one company, both projects, CEO/Worker and 17 canonically scoped skills', async () => {
+    const config = await loadConfiguration(process.cwd());
+    if (process.env.ARZ_TRACE_CONFIGURATION === 'true') console.info('Public configuration revision:', config.revision);
+    expect(config.organization).toMatchObject({ key: 'arzov', name: 'Arzov' });
+    expect(config.projects.map((project) => project.key).sort()).toEqual(['arzov', 'streeling']);
+    expect(config.agents.map((agent) => agent.key).sort()).toEqual(['ceo', 'worker']);
+    expect(config.agents.find((agent) => agent.key === 'ceo')?.role).toBe('ceo');
+    expect(config.agents.filter((agent) => agent.role === 'general')).toHaveLength(1);
+    expect(config.agents.find((agent) => agent.key === 'worker')).toMatchObject({ name: 'Worker', reportsTo: 'ceo', profiles: ['claude', 'codex', 'opencode'], runtimePolicy: 'inherit_parent' });
+    expect(config.skills).toHaveLength(17);
+    for (const skill of config.skills) {
+      expect(skill.name).toMatch(/^(arz|stg)-(str|tch|grw|dsn|lgl|fin)-[a-z0-9]+(?:-[a-z0-9]+)*$/);
+      expect(skill.key).toBe(`arzov/${skill.name}`);
+      expect(skill.project).toBe(skill.name.startsWith('stg-') ? 'streeling' : 'arzov');
+    }
+    expect(config.revision).toMatch(/^[a-f0-9]{64}$/);
+  });
+
+  it('has a deterministic revision and never requires a worktree or provider connection', async () => {
+    const first = await loadConfiguration(process.cwd());
+    expect((await loadConfiguration(process.cwd())).revision).toBe(first.revision);
+  });
+});

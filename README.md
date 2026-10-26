@@ -1,52 +1,90 @@
-# Arzov Agent and Skill Repository
+# Arzov Control
 
-Versioned agents, skills, and company policies for Arzov. Paperclip owns work planning, assignment, evidence, and Task closure. GitHub owns repositories, branches, labels, commits, and pull requests.
+Arzov's self-hosted application and versioned agent/skill repository. **Local preview: authenticated workspace, persisted Tasks board/list, and configuration catalog.** Chat and agent execution are not yet implemented.
 
-## Install in Paperclip
+## Run Locally with Docker
 
-Ask an existing Paperclip agent:
+Requirements: Docker Engine/Desktop with Compose. Run from this repository checkout:
 
-> Clone or verify `https://github.com/Arzov/arz-org` in an authorized host directory, then follow `.ai/paperclip/bootstrap.md` to configure the existing Arzov company, CEO, workers, and canonical skills. Use `agents/` and `skills/arzov/`; ignore the Claude, Codex, and OpenCode compatibility files. Do not import a company package. Show the bounded configuration changes, honor approvals, preserve existing identities, and validate before activation. Never process credential values.
+```sh
+docker compose up --build -d
+docker compose ps
+```
 
-The installing agent verifies the clone and applies supported Paperclip configuration operations. Missing authentication, permissions, or capabilities are reported—not bypassed. See [bootstrap](.ai/paperclip/bootstrap.md) and [connectors](.ai/paperclip/connectors.md).
+Open `http://localhost:3000`. The application is published on loopback only, runs as a non-root user, and persists data in the `app-data` volume.
 
-## Sources
+1. An authorized operator obtains the generated initial password locally: `docker compose exec app cat /data/initial-password`. Do not paste its contents into chat, logs, screenshots or Git.
+2. Sign in as `admin@arzov.local` and replace that password before accessing the catalog. There is no fixed default password or public signup.
+3. Use Tasks to create persisted work, filter it and switch Board/List. Sidebar routes expose Projects, Agents, Skills, Overview and admin-only Collaborators. An activated admin can issue one-use, 24-hour collaborator invitations.
+4. `docker compose down` stops the service and preserves its volume. Never add `--volumes` as routine cleanup: it destroys installation data.
 
-| Concern | Canonical source |
+See [container operations](docker/README.md) and [first access](docs/installation/local.md). This slice has no MFA, public TLS deployment, recovery interface, or complete audit trail; **do not expose it to the Internet**.
+
+## Implemented and Deferred
+
+| Implemented | Not yet implemented |
 |---|---|
-| CEO | `agents/ceo/`; role `ceo`, Codex adapter |
-| Workers | `agents/worker-{claude,codex,opencode}/`; role `general`, matching adapters, direct reports to CEO |
-| Shared Worker behavior | `skills/arzov/arz-str-worker/SKILL.md`; general-purpose bounded execution, no delegation |
-| Skills | `skills/arzov/{project}-{department}-{capability}/`; 17 skills, [catalog](SKILLS.md) |
-| Projects | `.ai/projects/registry.yaml` and `.ai/projects/{project}/`; `arz` is the organizational Arzov project, `stg` is Streeling |
-| Runtime policy | `.ai/paperclip/`; credentials, connections, budgets, and runtime IDs remain outside Git |
-| Direct client adapters | `.agents/skills/`, `.claude/`, `.codex/agents/`, `.opencode/`, `CLAUDE.md`, `opencode.json`; thin redirects, ignored by Paperclip bootstrap |
+| One Arzov organization; Arzov and Streeling projects | Task archive and permanent deletion |
+| CEO and one multi-harness Worker; 17 canonically scoped skills | Agent execution, subscription login and persistent CLI sessions |
+| Better Auth, mandatory admin password change, revocable cookies | Agent-driven skill changes, previews, PR approval and release automation |
+| Hashed, expiring, single-use collaborator invitation tokens | GitHub, Google Drive, GCP and MCP connectors |
+| SQLite/Drizzle migrations and revision-pinned Worker consolidation | General automatic source synchronization, multi-organization support |
+| Responsive sidebar, light/dark theme, seven-lane board/list and task details | Internet hardening, MFA, backups/recovery automation |
+| Task create/edit/filter, version conflicts and transactional activity | Automated agent work, chat, connectors and release activation |
 
-## Work and Repository Boundaries
+Profiles are metadata, not authenticated or running providers. No agent or external connection starts when a user opens the catalog.
 
-| Work | Required workspace |
+## Ownership and Sources
+
+| Concern | Source |
 |---|---|
-| Read agents, skills, or project context | Verified `arz-org` checkout; no extra worktree |
-| Change only `stg-api` | Isolated worktree in `stg-api` only |
-| Change multiple code repositories | One isolated worktree in each repository actually edited |
-| Explicitly change an agent, skill, or company policy | Isolated worktree in `arz-org`, like any other edited repository |
-| Code work with no requested configuration change | No central `arz-org` route, PR, skill candidate, or automatic repository update |
+| Versioned initial definitions | `config/instance.yaml`, `organization/organization.yaml`, `projects/*/project.yaml`, `agents/{ceo,worker}/agent.yaml`, `skills/arzov/*/SKILL.md` |
+| Canonical instructions | `agents/`; shared Worker behavior in `skills/arzov/arz-str-worker/SKILL.md` |
+| Web/backend | `apps/web/`, `apps/api/` |
+| Configuration and SQLite adapters | `packages/configuration/`, `packages/persistence/` |
+| Operational data | Private data volume: accounts, sessions, invitation digests and active configuration snapshot |
+| Persistence contract | [Ownership](docs/architecture/persistence-ownership.md); Git is not a bidirectional sync target |
+| Acceptance and evidence | [First-slice contract](docs/architecture/first-slice.md), `tests/acceptance/`, [validation](docs/architecture/validation.md) |
+| Task workflow | [Workspace contract](docs/architecture/tasks-slice.md), [current validation](docs/architecture/tasks-validation.md); SQLite owns actual tasks, not Git |
+| Direct client compatibility | `.agents/`, `.claude/`, `.codex/`, `.opencode/`; thin redirects, never loaded as application definitions |
 
-- Independent clones, not submodules; verify target identity and preserve dirty/unrelated work. Normal branch/PR workflow; commits and pushes only when requested or explicitly authorized.
-- Paperclip Task/plan owns acceptance, dependencies, evidence, and final resolution. PR merge does not close a Task automatically; human acceptance is recorded and the lifecycle is changed in Paperclip.
-- Add or modify skills only through manual user edits or an explicit human request, including a Paperclip Task. No candidate registry, automatic creation, promotion, or incidental synchronization.
+The configuration revision hashes declared public source contents, not Git HEAD. Restart with the same revision preserves the installation. Content-only edits (same organization, projects, agent and skill metadata; only instruction/skill text hashes differ) reconcile automatically with an audited `content-only` entry. Any other definition change fails closed unless its exact revision pair has an explicitly registered supported reconciliation. `config/reconciliations.yaml` registers only the approved four-agent-to-CEO/Worker consolidation; previous snapshot and historical task assignments are retained. This is not general synchronization or proof of cryptographic integrity of stored JSON.
 
-## Safety and Validation
+## Development and Validation
 
-| Concern | Owner / boundary |
-|---|---|
-| Tools | [Connector baseline](.ai/paperclip/connectors.md); authorized Paperclip connection first, audited native fallback; Git remains local for worktrees and commits |
-| GCP | Approved integration when supported, otherwise active user's `gcloud`; no silent identity switch; exact authorization before PRD mutation |
-| Drive | [Corporate identity and storage](skills/arzov/arz-str-core/references/google-drive.md); verified corporate access, no personal fallback |
-| Secrets | Authorized runtime store, never Git, prompts, or Task evidence; connections user-controlled |
-| Human gates | Lifecycle, merge, spend, publication, deployment, outreach, irreversible actions, and production changes retain applicable approval gates |
-| Engineering | [Quality](skills/arzov/arz-tch-engineering-quality/SKILL.md); test-first executable changes, static/schema/provider evidence for declarative changes; actual results only |
-| GitFlow | [Per-repository guide](skills/arzov/arz-tch-technology/references/gitflow-guide.md); `main`/`dev`, isolated worktrees only where changes occur |
-| Clients | Reload affected clients after adapter changes; quit and restart OpenCode; discovery and enforcement require observed validation |
+Requirements: Node 24.11–24.x, pnpm 10.14.0; native SQLite dependency may require the platform's compiler toolchain.
 
-Operational documentation and configuration are English. Static checks are not installation evidence; source changes do not automatically reconfigure Paperclip.
+```sh
+pnpm install --frozen-lockfile
+pnpm test
+pnpm typecheck
+pnpm build
+pnpm test:coverage
+```
+
+`pnpm dev` runs the loopback API; `pnpm dev:web` runs Vite with an API proxy. Prefer the built same-origin application for full authentication testing; see [local installation](docs/installation/local.md). No real external service or provider credentials are used by the automated suite.
+
+Coverage thresholds: 95% configured statements, branches, functions and lines. Entry files `main.ts`/`main.tsx` are excluded from unit metrics; container startup/static-serving smoke checks complement those tests, not equivalent full browser validation.
+
+## Work Boundaries
+
+- Worktrees belong only to repositories actually edited. Reading `arz-org` during STG work never requires a central route. This implementation uses the user-selected existing ORG-280 worktree.
+- Location remains the owning primary checkout's ignored `.ai/.worktrees/{reference}-{slug}/`; no nested worktrees or special `arz-org` layout. See [worktree policy and visual cleanup](docs/operations/worktrees.md).
+- Preserve unrelated work; commits/pushes require explicit authorization. No automatic skill candidates or incidental source updates.
+- Skill grammar: `{project}-{department}-{capability}`; `arz-*` belongs to organizational Arzov, `stg-*` to Streeling. Library namespace does not erase project scope.
+- `docs/paperclip/`, Paperclip policy references in skills, and inherited instruction bodies describe the prior Paperclip integration. They are not executable Arzov Control orchestration; porting those procedures is required before enabling native agents.
+- Secrets and runtime identities never enter Git. Existing signing-repository, production, irreversible-action and provider-authorization gates remain applicable.
+
+## Task Board Rules
+
+- Create starts in Backlog; assignment organizes work but never starts an agent. All current active collaborators share the organization's projects; per-project restricted membership is not implemented.
+- Native drag supports permitted nonterminal transitions; Task details provides a keyboard-accessible status selector. Terminal acceptance/cancellation/reopening requires an admin and exact typed confirmation in details.
+- Saves require the current version and an effective change. Conflict responses do not overwrite another editor or produce phantom activity; reload before retrying.
+- Offset pagination may observe concurrent collection changes. Loaded counts are explicit; exhausted pages offer reconciliation by reloading, not an infinite Load more loop.
+
+## Managed Identity and Review
+
+- CEO selects a supported harness/model; Worker has `inherit_parent` policy and a tested immutable inheritance contract. Native chat/runtime delegation is not yet connected; profile metadata does not authenticate a subscription.
+- A collaborator's clean `in_progress` task exposes **Submit for review**. A versioned request moves it to `in_review`, where it awaits administrator acceptance; service/platform privileges never convert the initiating human into an application admin.
+- Future Git execution uses an operator-configured verified service identity, separate from human attribution. The tested attribution builder records `<human name> via Arzov Control` as author name, the configured service email, the actual service committer and stable actor/Task/agent/run trailers. No Git executor or credential connection is implemented yet.
+- Platform tool centralization does not authorize pooled AI subscriptions, branch-protection bypass, automatic merges, deployments, or production changes. [Contract](docs/architecture/managed-execution.md) · [validation](docs/architecture/managed-execution-validation.md).

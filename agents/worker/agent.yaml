@@ -1,0 +1,13 @@
+key: worker
+name: Worker
+role: general
+reportsTo: ceo
+skills:
+  - arzov/arz-str-worker
+profiles:
+  - claude
+  - codex
+  - opencode
+runtimePolicy: inherit_parent
+instructions:
+  - agents/worker/AGENTS.md

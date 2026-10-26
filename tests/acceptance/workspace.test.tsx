@@ -1,0 +1,208 @@
+// @vitest-environment jsdom
+import React from 'react';
+import '@testing-library/jest-dom/vitest';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Workspace } from '../../apps/web/src/Workspace.tsx';
+
+const user = { id: 'synthetic-admin', email: 'admin@arzov.local', role: 'admin' as const, mustChangePassword: false };
+const catalog = {
+  organization: { key: 'arzov', name: 'Arzov' }, revision: 'synthetic',
+  projects: [{ key: 'arzov', name: 'Arzov', acronym: 'arz' }, { key: 'streeling', name: 'Streeling', acronym: 'stg' }],
+  agents: [{ key: 'ceo', name: 'CEO', role: 'ceo', skills: ['arzov/arz-str-core'], profiles: ['codex', 'claude'] }],
+  skills: [{ key: 'arzov/arz-str-core', name: 'arz-str-core', description: 'Shared rules', project: 'arzov' }],
+};
+const task = {
+  id: 'synthetic-task', identifier: 'STG-1', title: 'Match filters', description: 'Task details',
+  projectKey: 'streeling', assigneeAgentKey: 'ceo', priority: 'medium', status: 'backlog', version: 1,
+  createdBy: user.id, createdAt: '2026-10-26T00:00:00Z', updatedAt: '2026-10-26T00:00:00Z',
+};
+const response = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status });
+beforeEach(() => { window.history.replaceState({}, '', '/#tasks'); });
+afterEach(() => { cleanup(); window.history.replaceState({}, '', '/'); localStorage.clear(); vi.unstubAllGlobals(); });
+
+function mockServer(initial = [task]) {
+  let tasks = [...initial];
+  const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url === '/api/catalog') return response(catalog);
+    if (url.endsWith('/events')) return response({ events: [{ id: 'event', action: 'created', actorId: user.id, toStatus: 'backlog', version: 1, createdAt: task.createdAt }] });
+    if (url === '/api/tasks' && init?.method === 'POST') {
+      const input = JSON.parse(String(init.body));
+      const created = { ...task, ...input, id: 'new-task', identifier: 'STG-2' };
+      tasks = [created, ...tasks];
+      return response({ task: created }, 201);
+    }
+    if (url.startsWith('/api/tasks/') && init?.method === 'PATCH') {
+      const input = JSON.parse(String(init.body));
+      const updated = { ...tasks[0], ...input, version: tasks[0].version + 1 };
+      tasks = [updated];
+      return response({ task: updated });
+    }
+    if (url.startsWith('/api/tasks/')) return response({ task: tasks[0] });
+    if (url.startsWith('/api/tasks')) return response({ tasks, total: tasks.length });
+    return response({}, 404);
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  return fetchMock;
+}
+
+describe('Paperclip-inspired workspace with real task endpoints', () => {
+  it('shows single-company navigation, seven board columns and no fake execution controls', async () => {
+    mockServer();
+    render(<Workspace user={user} onSessionExpired={vi.fn()} />);
+    expect(await screen.findByRole('button', { name: /STG-1.*Match filters/i })).toBeTruthy();
+    const navigation = screen.getByRole('navigation', { name: /workspace/i });
+    for (const name of ['Tasks', 'Projects', 'Agents', 'Skills', 'Overview', 'Collaborators']) expect(within(navigation).getByRole('link', { name })).toBeTruthy();
+    for (const name of ['Backlog', 'Todo', 'In progress', 'In review', 'Blocked', 'Done', 'Cancelled']) expect(screen.getByRole('region', { name })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /run agent/i })).toBeNull();
+    expect(screen.queryByRole('combobox', { name: /organization/i })).toBeNull();
+  });
+
+  it('creates a task through the API and switches between board and list without separate data', async () => {
+    const fetchMock = mockServer([]);
+    render(<Workspace user={user} onSessionExpired={vi.fn()} />);
+    await screen.findByRole('button', { name: 'New task' });
+    await userEvent.click(screen.getByRole('button', { name: 'New task' }));
+    const dialog = screen.getByRole('dialog', { name: 'New task' });
+    await userEvent.type(within(dialog).getByLabelText('Title'), 'Create invitation flow');
+    await userEvent.selectOptions(within(dialog).getByLabelText('Project'), 'streeling');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Create task' }));
+    expect(await screen.findByRole('button', { name: /STG-2.*Create invitation flow/i })).toBeTruthy();
+    expect(fetchMock).toHaveBeenCalledWith('/api/tasks', expect.objectContaining({ method: 'POST' }));
+    await userEvent.click(screen.getByRole('button', { name: 'List' }));
+    expect(screen.getByRole('table', { name: 'Tasks' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /STG-2.*Create invitation flow/i })).toBeTruthy();
+  });
+
+  it('filters and searches through the server collection endpoint', async () => {
+    const fetchMock = mockServer();
+    render(<Workspace user={user} onSessionExpired={vi.fn()} />);
+    await screen.findByRole('button', { name: /STG-1/i });
+    await userEvent.selectOptions(screen.getByLabelText('Filter by project'), 'streeling');
+    await userEvent.type(screen.getByLabelText('Search tasks'), 'match');
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => url.startsWith('/api/tasks?') && url.includes('projectKey=streeling') && url.includes('search=match'))).toBe(true));
+  });
+
+  it('opens task details, updates status with a version and renders audit events', async () => {
+    const fetchMock = mockServer();
+    render(<Workspace user={user} onSessionExpired={vi.fn()} />);
+    await userEvent.click(await screen.findByRole('button', { name: /STG-1.*Match filters/i }));
+    const detail = await screen.findByRole('dialog', { name: /Task details/i });
+    await userEvent.selectOptions(within(detail).getByLabelText('Status'), 'todo');
+    await userEvent.click(within(detail).getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/tasks/synthetic-task', expect.objectContaining({ method: 'PATCH', body: expect.stringContaining('"version":1') })));
+    expect(await within(detail).findByText(/created/i)).toBeTruthy();
+  });
+
+  it('reports stale-write conflicts without presenting a failed edit as saved', async () => {
+    const fetchMock = mockServer();
+    const original = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (url, init) => init?.method === 'PATCH' ? response({ error: 'Task changed. Reload before saving.' }, 409) : original(url, init));
+    render(<Workspace user={user} onSessionExpired={vi.fn()} />);
+    await userEvent.click(await screen.findByRole('button', { name: /STG-1.*Match filters/i }));
+    const detail = await screen.findByRole('dialog', { name: /Task details/i });
+    await userEvent.type(within(detail).getByLabelText('Title'), ' updated');
+    await userEvent.click(within(detail).getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/changed|conflict|reload/i);
+  });
+
+  it('provides functional definition routes, theme selection and role-aware collaborator navigation', async () => {
+    mockServer();
+    const view = render(<Workspace user={user} onSessionExpired={vi.fn()} />);
+    await screen.findByRole('button', { name: /STG-1/i });
+    const navigation = screen.getByRole('navigation', { name: /workspace/i });
+    await userEvent.click(within(navigation).getByRole('link', { name: 'Projects' }));
+    expect(await screen.findByRole('heading', { name: 'Projects' })).toBeTruthy();
+    await userEvent.click(within(navigation).getByRole('link', { name: 'Agents' }));
+    expect(await screen.findByRole('heading', { name: 'Agents' })).toBeTruthy();
+    await userEvent.click(within(navigation).getByRole('link', { name: 'Skills' }));
+    expect(await screen.findByText('Shared rules')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: /theme/i }));
+    expect(localStorage.getItem('arz-theme')).toMatch(/light|dark/);
+    view.unmount();
+    render(<Workspace user={{ ...user, role: 'collaborator' }} onSessionExpired={vi.fn()} />);
+    expect(within(screen.getByRole('navigation', { name: /workspace/i })).queryByRole('link', { name: 'Collaborators' })).toBeNull();
+  });
+
+  it('surfaces server load failures and expires the session on 401', async () => {
+    const expire = vi.fn();
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => url === '/api/catalog' ? response(catalog) : response({}, 503)));
+    render(<Workspace user={user} onSessionExpired={expire} />);
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    cleanup();
+    vi.stubGlobal('fetch', vi.fn(async () => response({}, 401)));
+    render(<Workspace user={user} onSessionExpired={expire} />);
+    await waitFor(() => expect(expire).toHaveBeenCalled());
+  });
+
+  it('does not submit unchanged details as an update', async () => {
+    mockServer();
+    render(<Workspace user={user} onSessionExpired={vi.fn()} />);
+    await userEvent.click(await screen.findByRole('button', { name: /STG-1.*Match filters/i }));
+    const detail = await screen.findByRole('dialog', { name: /Task details/i });
+    await waitFor(() => expect(within(detail).queryByText('Loading current details…')).toBeNull());
+    expect(within(detail).getByRole('button', { name: 'Save changes' })).toBeDisabled();
+  });
+
+  it('does not paginate forever when concurrent insertions shift an offset page', async () => {
+    const page = Array.from({ length: 100 }, (_, index) => ({ ...task, id: `task-${index}`, identifier: `STG-${index + 1}`, title: `Task ${index}` }));
+    let requests = 0;
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url === '/api/catalog') return response(catalog);
+      requests += 1;
+      return response(requests === 1 ? { tasks: page, total: 101 } : requests === 2 ? { tasks: [page[99], { ...task, id: 'tail' }], total: 102 } : { tasks: [], total: 102 });
+    }));
+    render(<Workspace user={user} onSessionExpired={vi.fn()} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Load more tasks' }));
+    await waitFor(() => expect(requests).toBe(2));
+    await waitFor(() => expect(screen.queryByText('Loading tasks…')).toBeNull());
+    const more = screen.queryByRole('button', { name: 'Load more tasks' });
+    if (more && !(more as HTMLButtonElement).disabled) {
+      await userEvent.click(more);
+      await waitFor(() => expect(requests).toBe(3));
+      await waitFor(() => expect(screen.queryByText('Loading tasks…')).toBeNull());
+    }
+    const exhausted = screen.queryByRole('button', { name: 'Load more tasks' });
+    expect(exhausted === null || (exhausted as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('keeps keyboard focus inside details when reload disables its focused control', async () => {
+    const fetchMock = mockServer();
+    const original = fetchMock.getMockImplementation()!;
+    let release!: (value: Response) => void;
+    let hold = false;
+    fetchMock.mockImplementation((url, init) => hold && url === '/api/tasks/synthetic-task' && (!init?.method || init.method === 'GET') ? new Promise<Response>((resolve) => { release = resolve; }) : original(url, init));
+    render(<Workspace user={user} onSessionExpired={vi.fn()} />);
+    await userEvent.click(await screen.findByRole('button', { name: /STG-1.*Match filters/i }));
+    const detail = await screen.findByRole('dialog', { name: /Task details/i });
+    const reload = within(detail).getByRole('button', { name: /Reload task/ });
+    await waitFor(() => expect(reload).not.toBeDisabled());
+    hold = true;
+    await userEvent.click(reload);
+    expect(reload).toBeDisabled();
+    document.body.tabIndex = -1;
+    document.body.focus();
+    fireEvent.keyDown(document, { key: 'Tab' });
+    expect(detail.contains(document.activeElement)).toBe(true);
+    release(response({ task }));
+    await waitFor(() => expect(reload).not.toBeDisabled());
+    document.body.removeAttribute('tabindex');
+  });
+
+  it('moves a dragged card through the versioned API and exposes server-backed assignee/status filters', async () => {
+    const fetchMock = mockServer();
+    render(<Workspace user={user} onSessionExpired={vi.fn()} />);
+    const card = await screen.findByRole('button', { name: /STG-1.*Match filters/i });
+    expect(card).toHaveAttribute('draggable', 'true');
+    const values = new Map<string, string>();
+    const transfer = { setData: (type: string, value: string) => values.set(type, value), getData: (type: string) => values.get(type) ?? '', effectAllowed: 'move' };
+    fireEvent.dragStart(card, { dataTransfer: transfer });
+    fireEvent.dragOver(screen.getByRole('region', { name: 'Todo' }), { dataTransfer: transfer });
+    fireEvent.drop(screen.getByRole('region', { name: 'Todo' }), { dataTransfer: transfer });
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/tasks/synthetic-task', expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ version: 1, status: 'todo' }) })));
+    await userEvent.selectOptions(screen.getByLabelText('Filter by assignee'), 'ceo');
+    await userEvent.selectOptions(screen.getByLabelText('Filter by status'), 'todo');
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => url.includes('assigneeAgentKey=ceo') && url.includes('status=todo'))).toBe(true));
+  });
+});

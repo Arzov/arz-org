@@ -1,0 +1,6 @@
+schemaVersion: 1
+changes:
+  - key: unified-worker-v1
+    kind: consolidate-workers
+    fromRevision: 467f09771cbd513dfd68bd415a9bd5a1de52c47113cc45513c8e1bf2afaa40d4
+    toRevision: b04e5c01d11ab6d3f513f219c0ddc8f1fa9c3daa52d5dd60a3ffbce430bacb1f

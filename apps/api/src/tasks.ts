@@ -1,0 +1,64 @@
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { z } from 'zod';
+import { TASK_STATUSES, TaskError, type TaskActor } from '../../../packages/domain/src/tasks.ts';
+import type { openPersistence } from '../../../packages/persistence/src/index.ts';
+
+const title = z.string().trim().min(1).max(180);
+const description = z.string().max(8000);
+const reference = z.string().min(1);
+const priority = z.enum(['low', 'medium', 'high', 'urgent']);
+const createInput = z.strictObject({
+  title, projectKey: reference, description: description.optional(),
+  assigneeAgentKey: reference.nullable().optional(), priority: priority.optional(),
+});
+const patchInput = z.strictObject({
+  version: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER - 1), title: title.optional(), description: description.optional(),
+  assigneeAgentKey: reference.nullable().optional(), priority: priority.optional(), status: z.enum(TASK_STATUSES).optional(),
+  confirmation: z.enum(['accept', 'cancel', 'reopen']).optional(),
+}).refine((input) => ['title', 'description', 'assigneeAgentKey', 'priority', 'status'].some((key) => key in input), 'Empty patch')
+  .refine((input) => input.confirmation === undefined || input.status !== undefined, 'Confirmation requires status');
+const reviewInput = z.strictObject({ version: patchInput.shape.version });
+const queryInteger = (min: number, max: number) => z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(min).max(max));
+const listInput = z.strictObject({
+  projectKey: reference.optional(), search: z.string().optional(), status: z.enum(TASK_STATUSES).optional(),
+  assigneeAgentKey: reference.optional(), limit: queryInteger(1, 100).default(100),
+  offset: queryInteger(0, Number.MAX_SAFE_INTEGER).default(0),
+});
+const idInput = z.strictObject({ id: z.string().min(1).max(128) });
+
+export function registerTaskRoutes(server: FastifyInstance, options: {
+  tasks: ReturnType<typeof openPersistence>['tasks'];
+  authorize: (request: FastifyRequest, reply: FastifyReply) => Promise<TaskActor | undefined>;
+  now: () => Date;
+}): void {
+  // One company: every authenticated, rotated collaborator shares both projects.
+  // There is deliberately no per-project membership or agent execution in this slice.
+  const route = (operation: (request: FastifyRequest, reply: FastifyReply, actor: TaskActor) => unknown) =>
+    async (request: FastifyRequest, reply: FastifyReply) => {
+      const actor = await options.authorize(request, reply);
+      if (!actor) return;
+      try { return operation(request, reply, actor); }
+      catch (error) {
+        // The existing auth error handler intentionally normalizes thrown 4xx errors.
+        // Send known task errors locally so genuine 403/404/409 retain their contract.
+        if (error instanceof TaskError) return reply.code(error.statusCode).send({ error: error.message });
+        if (error instanceof z.ZodError) return reply.code(400).send({ error: 'Invalid request' });
+        throw error;
+      }
+    };
+
+  server.get('/api/tasks', route((request) => options.tasks.list(listInput.parse(request.query))));
+  server.post('/api/tasks', route((request, reply, actor) => {
+    const task = options.tasks.create(createInput.parse(request.body), actor, options.now());
+    return reply.code(201).send({ task });
+  }));
+  server.get('/api/tasks/:id', route((request) => ({ task: options.tasks.get(idInput.parse(request.params).id) })));
+  server.patch('/api/tasks/:id', route((request, _reply, actor) => ({
+    task: options.tasks.patch(idInput.parse(request.params).id, patchInput.parse(request.body), actor, options.now()),
+  })));
+  server.post('/api/tasks/:id/request-review', route((request, _reply, actor) => ({
+    task: options.tasks.patch(idInput.parse(request.params).id,
+      { ...reviewInput.parse(request.body), status: 'in_review' }, actor, options.now()),
+  })));
+  server.get('/api/tasks/:id/events', route((request) => ({ events: options.tasks.events(idInput.parse(request.params).id) })));
+}
