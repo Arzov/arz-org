@@ -1,6 +1,6 @@
 import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 import { CHAT_MODELS } from '../../domain/src/chat.ts';
-import { TASK_STATUSES } from '../../domain/src/tasks.ts';
+import { DEPARTMENTS, TASK_STATUSES, TASK_TYPES } from '../../domain/src/tasks.ts';
 
 export const user = sqliteTable('user', {
   id: text('id').primaryKey(),
@@ -93,6 +93,10 @@ export const task = sqliteTable('task', {
   projectKey: text('project_key').notNull().references(() => taskProject.key),
   assigneeAgentKey: text('assignee_agent_key').references(() => taskAgent.key),
   priority: text('priority', { enum: ['low', 'medium', 'high', 'urgent'] }).notNull().default('medium'),
+  type: text('type', { enum: TASK_TYPES }).notNull().default('task'),
+  department: text('department', { enum: DEPARTMENTS }),
+  targetDate: text('target_date'),
+  resolution: text('resolution'),
   status: text('status', { enum: TASK_STATUSES }).notNull().default('backlog'),
   version: integer('version').notNull().default(1),
   createdBy: text('created_by').notNull().references(() => user.id),
@@ -108,26 +112,31 @@ export const taskEvent = sqliteTable('task_event', {
   fromStatus: text('from_status', { enum: TASK_STATUSES }),
   toStatus: text('to_status', { enum: TASK_STATUSES }).notNull(),
   version: integer('version').notNull(),
+  note: text('note'),
+  agentKey: text('agent_key'),
   createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
 }, (table) => [uniqueIndex('task_event_version_idx').on(table.taskId, table.version)]);
 
-export const agentConversation = sqliteTable('agent_conversation', {
+export const chatSession = sqliteTable('chat_session', {
   id: text('id').primaryKey(),
-  taskId: text('task_id').notNull().unique().references(() => task.id),
+  agentKey: text('agent_key').notNull(),
+  title: text('title').notNull(),
   harness: text('harness', { enum: ['claude'] }).notNull(),
   model: text('model', { enum: CHAT_MODELS }).notNull(),
-  sessionId: text('session_id').notNull().unique(),
+  claudeSessionId: text('claude_session_id').notNull().unique(),
   sessionStarted: integer('session_started', { mode: 'boolean' }).notNull().default(false),
+  titled: integer('titled', { mode: 'boolean' }).notNull().default(false),
   createdBy: text('created_by').notNull().references(() => user.id),
   createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
-});
+  updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
+}, (table) => [index('chat_session_owner_idx').on(table.createdBy, table.updatedAt)]);
 
-export const agentRun = sqliteTable('agent_run', {
+export const chatRun = sqliteTable('chat_run', {
   id: text('id').primaryKey(),
-  conversationId: text('conversation_id').notNull().references(() => agentConversation.id),
+  sessionId: text('session_id').notNull().references(() => chatSession.id),
   parentRunId: text('parent_run_id'),
   externalRef: text('external_ref'),
-  agentKey: text('agent_key', { enum: ['ceo', 'worker'] }).notNull(),
+  agentKey: text('agent_key').notNull(),
   harness: text('harness', { enum: ['claude'] }).notNull(),
   model: text('model').notNull(),
   origin: text('origin', { enum: ['selected', 'inherited'] }).notNull(),
@@ -137,15 +146,15 @@ export const agentRun = sqliteTable('agent_run', {
   initiatedBy: text('initiated_by').notNull().references(() => user.id),
   startedAt: integer('started_at', { mode: 'timestamp_ms' }).notNull(),
   finishedAt: integer('finished_at', { mode: 'timestamp_ms' }),
-}, (table) => [index('agent_run_conversation_idx').on(table.conversationId)]);
+}, (table) => [index('chat_run_session_idx').on(table.sessionId)]);
 
-export const agentMessage = sqliteTable('agent_message', {
+export const chatMessage = sqliteTable('chat_message', {
   id: text('id').primaryKey(),
-  conversationId: text('conversation_id').notNull().references(() => agentConversation.id),
+  sessionId: text('session_id').notNull().references(() => chatSession.id),
   seq: integer('seq').notNull(),
   role: text('role', { enum: ['user', 'ceo', 'worker'] }).notNull(),
   authorId: text('author_id').references(() => user.id),
-  runId: text('run_id').references(() => agentRun.id),
+  runId: text('run_id').references(() => chatRun.id),
   body: text('body').notNull(),
   createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
-}, (table) => [uniqueIndex('agent_message_seq_idx').on(table.conversationId, table.seq)]);
+}, (table) => [uniqueIndex('chat_message_seq_idx').on(table.sessionId, table.seq)]);

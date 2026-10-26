@@ -30,7 +30,7 @@ describe('persisted task board HTTP contract', () => {
   afterEach(async () => { await app?.close(); await rm(directory, { recursive: true, force: true }); });
 
   async function create(title = 'Implement match filters', projectKey = 'streeling') {
-    const response = await app.inject({ method: 'POST', url: '/api/tasks', headers: headers(), payload: { title, projectKey, description: 'Synthetic task description', assigneeAgentKey: 'worker' } });
+    const response = await app.inject({ method: 'POST', url: '/api/tasks', headers: headers(), payload: { title, projectKey, description: 'Synthetic task description' } });
     expect(response.statusCode).toBe(201);
     return response.json().task;
   }
@@ -43,7 +43,8 @@ describe('persisted task board HTTP contract', () => {
     expect(empty.statusCode).toBe(200);
     expect(empty.json()).toEqual({ tasks: [], total: 0 });
     const task = await create();
-    expect(task).toMatchObject({ identifier: 'STG-1', title: 'Implement match filters', projectKey: 'streeling', status: 'backlog', priority: 'medium', version: 1, assigneeAgentKey: 'worker' });
+    expect(task).toMatchObject({ identifier: 'STG-1', title: 'Implement match filters', projectKey: 'streeling', status: 'backlog', priority: 'medium', version: 1 });
+    expect(task).not.toHaveProperty('assigneeAgentKey');
     expect(task.id).toBeTruthy();
     expect(task.createdBy).toBeTruthy();
     expect(task).not.toHaveProperty('runId');
@@ -60,7 +61,7 @@ describe('persisted task board HTTP contract', () => {
     const org = await create('Write governance documentation', 'arzov');
     expect(second.identifier).toBe('STG-2');
     expect(org.identifier).toBe('ARZ-1');
-    const selected = await app.inject({ url: '/api/tasks?projectKey=streeling&search=match&status=backlog&assigneeAgentKey=worker', headers: headers() });
+    const selected = await app.inject({ url: '/api/tasks?projectKey=streeling&search=match&status=backlog', headers: headers() });
     expect(selected.json()).toMatchObject({ total: 1, tasks: [{ id: first.id }] });
     const page = await app.inject({ url: '/api/tasks?projectKey=streeling&limit=1&offset=0', headers: headers() });
     expect(page.json().total).toBe(2);
@@ -77,7 +78,7 @@ describe('persisted task board HTTP contract', () => {
       task = response.json().task;
     }
     expect((await patch(task.id, { version: task.version, status: 'done' })).statusCode).toBe(403);
-    const done = await patch(task.id, { version: task.version, status: 'done', confirmation: 'accept' });
+    const done = await patch(task.id, { version: task.version, status: 'done', confirmation: 'accept', resolution: 'Synthetic outcome recorded.' });
     expect(done.statusCode).toBe(200);
     task = done.json().task;
     expect(task.status).toBe('done');
@@ -125,7 +126,7 @@ describe('persisted task board HTTP contract', () => {
     expect((await patch(task.id, { version: 1, status: 'cancelled', confirmation: 'cancel' })).statusCode).toBe(403);
     for (const status of ['todo', 'in_progress', 'in_review']) task = (await patch(task.id, { version: task.version, status })).json().task;
     expect((await patch(task.id, { version: task.version, status: 'done', confirmation: 'accept' })).statusCode).toBe(403);
-    expect((await patch(task.id, { version: task.version, description: 'Edited by collaborator', assigneeAgentKey: null, priority: 'high' })).statusCode).toBe(200);
+    expect((await patch(task.id, { version: task.version, description: 'Edited by collaborator', priority: 'high' })).statusCode).toBe(200);
   });
 
   it('preserves tasks, events and existing authentication across restart', async () => {
@@ -140,7 +141,7 @@ describe('persisted task board HTTP contract', () => {
 
   it('rejects unchanged saves without incrementing the version or audit history', async () => {
     const task = await create();
-    const unchanged = await patch(task.id, { version: 1, title: task.title, description: task.description, assigneeAgentKey: task.assigneeAgentKey, priority: task.priority });
+    const unchanged = await patch(task.id, { version: 1, title: task.title, description: task.description, priority: task.priority });
     expect(unchanged.statusCode).toBe(400);
     const detail = await app.inject({ url: `/api/tasks/${task.id}`, headers: headers() });
     expect(detail.json().task).toEqual(task);
@@ -152,12 +153,12 @@ describe('persisted task board HTTP contract', () => {
     const created = await app.inject({ method: 'POST', url: '/api/tasks', headers: headers(), payload: { title: 'Minimal', projectKey: 'arzov' } });
     expect(created.statusCode).toBe(201);
     const task = created.json().task;
-    expect(task).toMatchObject({ description: '', assigneeAgentKey: null, priority: 'medium' });
+    expect(task).toMatchObject({ description: '', priority: 'medium' });
     expect((await app.inject({ url: '/api/tasks?projectKey=unknown', headers: headers() })).statusCode).toBe(400);
     expect((await app.inject({ url: '/api/tasks?assigneeAgentKey=unknown', headers: headers() })).statusCode).toBe(400);
     expect((await patch(task.id, { version: 1, title: 'Changed', confirmation: 'accept' })).statusCode).toBe(400);
     expect((await patch(task.id, { version: 1, status: 'backlog' })).statusCode).toBe(400);
-    const cancelled = await patch(task.id, { version: 1, status: 'cancelled', confirmation: 'cancel' });
+    const cancelled = await patch(task.id, { version: 1, status: 'cancelled', confirmation: 'cancel', resolution: 'Synthetic cancellation rationale.' });
     expect(cancelled.statusCode).toBe(200);
     const reopened = await patch(task.id, { version: 2, status: 'todo', confirmation: 'reopen' });
     expect(reopened.statusCode).toBe(200);
@@ -167,7 +168,7 @@ describe('persisted task board HTTP contract', () => {
     await app.close();
     // Synthetic isolated fixture only: reconstruct the previously deployed 0000 schema.
     const database = new Database(settings().databasePath);
-    database.exec('DROP TABLE agent_message; DROP TABLE agent_run; DROP TABLE agent_conversation;');
+    database.exec('DROP TABLE chat_message; DROP TABLE chat_run; DROP TABLE chat_session;');
     database.exec('DROP TABLE task_event; DROP TABLE task; DROP TABLE task_agent; DROP TABLE task_project;');
     database.exec('DROP TABLE IF EXISTS configuration_change;');
     database.prepare('DELETE FROM __drizzle_migrations WHERE created_at > (SELECT min(created_at) FROM __drizzle_migrations)').run();
@@ -205,6 +206,6 @@ describe('persisted task board HTTP contract', () => {
     expect(events.at(-1)).toMatchObject({ toStatus: 'in_review', actorId: task.createdBy });
     expect((await app.inject({ method: 'POST', url: `/api/tasks/${task.id}/request-review`, headers: headers(), payload: { version: task.version - 1 } })).statusCode).toBe(409);
     cookie = adminCookie;
-    expect((await patch(task.id, { version: task.version, status: 'done', confirmation: 'accept' })).statusCode).toBe(200);
+    expect((await patch(task.id, { version: task.version, status: 'done', confirmation: 'accept', resolution: 'Accepted after review.' })).statusCode).toBe(200);
   });
 });

@@ -1,8 +1,10 @@
-import { TASK_STATUSES, TaskError, validateTransition, type Task, type TaskConfirmation, type TaskStatus } from '../../../packages/domain/src/tasks';
+import { TASK_STATUSES, TaskError, validateTransition, type Department, type Task, type TaskConfirmation, type TaskStatus } from '../../../packages/domain/src/tasks';
 import { ApiError, failureMessage, request, type User } from './api';
 
 export { TASK_STATUSES };
 export type { Task, TaskEvent, TaskStatus, TaskPriority, CreateTaskInput, PatchTaskInput } from '../../../packages/domain/src/tasks';
+
+export const departmentNames: Record<Department, string> = { str: 'Strategy', tch: 'Technology', grw: 'Growth', dsn: 'Design', lgl: 'Legal', fin: 'Finance' };
 
 export const statusNames: Record<TaskStatus, string> = {
   backlog: 'Backlog', todo: 'Todo', in_progress: 'In progress', in_review: 'In review', blocked: 'Blocked', done: 'Done', cancelled: 'Cancelled',
@@ -16,7 +18,8 @@ export function requiredConfirmation(from: TaskStatus, to: TaskStatus): TaskConf
 export function statusChoices(task: Task, role: User['role']) {
   return TASK_STATUSES.filter(to => {
     if (to === task.status) return true;
-    try { validateTransition({ from: task.status, to, role, confirmation: requiredConfirmation(task.status, to) }); return true; }
+    // The details form collects the resolution comment, so only transition and authority rules decide availability.
+    try { validateTransition({ from: task.status, to, role, confirmation: requiredConfirmation(task.status, to), resolution: 'provided in form' }); return true; }
     catch { return false; }
   });
 }
@@ -41,10 +44,11 @@ export function isTask(value: unknown): value is Task {
   if (!value || typeof value !== 'object') return false;
   const task = value as Record<string, unknown>;
   return ['id', 'identifier', 'title', 'description', 'projectKey', 'createdBy', 'createdAt', 'updatedAt'].every(key => typeof task[key] === 'string')
-    && (task.assigneeAgentKey === null || typeof task.assigneeAgentKey === 'string')
     && TASK_STATUSES.includes(task.status as TaskStatus)
     && ['low', 'medium', 'high', 'urgent'].includes(task.priority as string)
-    && typeof task.version === 'number' && Number.isSafeInteger(task.version) && task.version >= 1;
+    && typeof task.version === 'number' && Number.isSafeInteger(task.version) && task.version >= 1
+    && typeof task.type === 'string' && (task.department === null || typeof task.department === 'string')
+    && (task.targetDate === null || typeof task.targetDate === 'string') && (task.resolution === null || typeof task.resolution === 'string');
 }
 
 export async function taskRecord(path: string, body?: object, signal?: AbortSignal, method?: 'PATCH'): Promise<Task> {

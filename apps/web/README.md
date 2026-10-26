@@ -22,9 +22,9 @@ Start the API separately using the repository’s API instructions. Use the exac
 | First access | Password rotation before catalog access; re-authentication if rotation invalidates the session |
 | Catalog | Approved organization, project, agent, skill metadata and snapshot revision |
 | Workspace | Persistent single-organization navigation; `#tasks` by default, dedicated `#projects`, `#agents`, `#skills`, `#overview`, and admin-only `#collaborators` |
-| Tasks | Board/List share the server collection; project/assignee/status filters, search, 100-task pages and explicit Load more; lane counts describe loaded tasks only |
+| Tasks | Board/List share the server collection; project/status filters, search, 100-task pages and explicit Load more; lane counts describe loaded tasks only |
 | Task editing | Create in Backlog; details edit title, description, agent definition, priority and allowed status; versioned PATCH, audit activity and explicit stale-conflict reload |
-| Terminal actions | Admin-only accept/cancel/reopen require typing the exact confirmation before saving; assignment never starts execution |
+| Terminal actions | Admin-only accept/cancel/reopen require typing the exact confirmation before saving; closing requires a resolution comment |
 | Theme | Light/dark preference under harmless `arz-theme` localStorage key; no authentication data in storage |
 | Invitation | Rotated administrator creates a private single-use link; token carried in `#invite=…`, never a query parameter |
 | Acceptance | Fragment captured in memory and removed from browser history before API requests; collaborator chooses a password |

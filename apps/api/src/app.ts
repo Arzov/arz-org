@@ -12,6 +12,7 @@ import { createCredentialLock } from './credential-lock.ts';
 import { loadAgentPrompts, type AgentRunner } from '../../../packages/runner/src/claude.ts';
 import type { ClaudeAuth } from '../../../packages/runner/src/claude-auth.ts';
 import { registerChatRoutes } from './chat.ts';
+import { createRunTokens, mcpRunContext, registerMcpRoutes } from './mcp.ts';
 import { registerRuntimeRoutes } from './runtime.ts';
 import { registerTaskRoutes } from './tasks.ts';
 
@@ -27,6 +28,8 @@ export interface AppOptions {
   agentRunner?: AgentRunner;
   /** Absent: runtime login endpoints answer 503. */
   claudeAuth?: ClaudeAuth;
+  /** URL agents use to reach this API's MCP endpoint from inside the runtime. */
+  mcpUrl?: string;
 }
 
 const email = z.email().max(254).transform((value) => value.toLowerCase());
@@ -114,7 +117,8 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
       reply.header('permissions-policy', 'camera=(), microphone=(), geolocation=()');
       reply.header('content-security-policy', "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'");
       if (base.protocol === 'https:') reply.header('strict-transport-security', 'max-age=31536000');
-      if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method) && request.headers.origin !== base.origin) {
+      // The MCP endpoint is bearer-authenticated and cookie-free, so browser same-origin rules do not apply.
+      if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method) && request.headers.origin !== base.origin && request.url !== '/api/mcp') {
         return fail(reply, 403, 'Same-origin request required');
       }
     });
@@ -141,7 +145,9 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
 
     registerTaskRoutes(server, { tasks: persistence.tasks, authorize: (request, reply) => authorize(request, reply, true), now });
     registerRuntimeRoutes(server, { auth: options.claudeAuth, authorize: (request, reply) => authorize(request, reply, true, true) });
-    registerChatRoutes(server, { persistence, runner: options.agentRunner, prompts, cwd: options.configRoot, authorize: (request, reply) => authorize(request, reply, true), now });
+    const runTokens = createRunTokens();
+    registerMcpRoutes(server, { tasks: persistence.tasks, tokens: runTokens, now });
+    registerChatRoutes(server, { persistence, runContext: mcpRunContext(runTokens, options.mcpUrl ?? `${base.origin}/api/mcp`), runner: options.agentRunner, prompts: { ceo: { system: prompts.ceo, subagents: { worker: prompts.worker } } }, cwd: options.configRoot, authorize: (request, reply) => authorize(request, reply, true), now });
     server.get('/api/health', async () => ({ status: 'ok' }));
     const sessionHandler = async (request: FastifyRequest, reply: FastifyReply) => {
       const user = await authorize(request, reply);

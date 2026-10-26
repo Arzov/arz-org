@@ -1,11 +1,13 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { User } from './api';
 import { Catalog, InviteCollaborator, useCatalog } from './Catalog';
+import { Chat } from './Chat';
 import { ClaudeRuntime } from './ClaudeRuntime';
 import { TaskBoard } from './TaskBoard';
 import { useFocusScope } from './Modal';
 
 const routes = [
+  { key: 'chat', label: 'Chat', icon: '✎' },
   { key: 'tasks', label: 'Tasks', icon: '▦' },
   { key: 'projects', label: 'Projects', icon: '▤' },
   { key: 'agents', label: 'Agents', icon: '◇' },
@@ -65,10 +67,11 @@ export function Workspace({ user, onSessionExpired, accountControls }: { user: U
       </div>
     </div>
     <div className="workspace-body"><header className="workspace-header"><button className="mobile-nav-toggle" type="button" aria-label="Open sidebar" aria-expanded={sidebarOpen} aria-controls="workspace-sidebar" onClick={() => setSidebarOpen(true)}>☰</button><span className="breadcrumb-org">Arzov</span><span className="breadcrumb-divider" aria-hidden="true">/</span><span>{current.label}</span><span className="header-note">Shared workspace</span></header>
-      <main id="main" className={`workspace-content${route === 'tasks' ? ' tasks-content' : ''}`} tabIndex={-1}>
+      <main id="main" className={`workspace-content${route === 'tasks' || route === 'chat' ? ' tasks-content' : ''}`} tabIndex={-1}>
         {error ? <section className="auth-panel"><h1>Catalog unavailable</h1><p role="alert" className="error">{error}</p><button type="button" onClick={retry}>Retry catalog</button></section>
           : !data ? <p role="status" className="loading">Loading the approved catalog…</p>
           : route === 'tasks' ? <TaskBoard catalog={data} user={user} onSessionExpired={onSessionExpired} />
+          : route === 'chat' ? <Chat catalog={data} onSessionExpired={onSessionExpired} />
           : route === 'runtime' ? <ClaudeRuntime onSessionExpired={onSessionExpired} />
           : route === 'collaborators' ? <div className="collaborators-page"><h1>Collaborators</h1><p className="muted">Invitation-only access to the shared Arzov workspace.</p><InviteCollaborator onSessionExpired={onSessionExpired} /><p className="form-note">This slice supports creating invitations, not listing or managing existing accounts.</p></div>
           : <Catalog data={data} view={route} user={user} onSessionExpired={onSessionExpired} />}

@@ -25,6 +25,8 @@ async function main() {
     if (!metadata.isFile() || (metadata.mode & 0o077) !== 0) throw new Error('Authentication secret file must be a private file (mode 0600).');
     authSecret = (await readFile(secretFile, 'utf8')).trim();
   }
+  const port = Number(process.env.ARZ_PORT ?? '3000');
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('ARZ_PORT must be an integer between 1 and 65535.');
   const app = await createApp({
     databasePath,
     configRoot: resolve(process.env.ARZ_CONFIG_ROOT ?? process.cwd()),
@@ -34,6 +36,8 @@ async function main() {
     bootstrapPasswordFile: resolve(process.env.ARZ_BOOTSTRAP_PASSWORD_FILE ?? resolve(dataDirectory, 'initial-password')),
     agentRunner: createProcessRunner(),
     claudeAuth: createClaudeAuth(),
+    // Agents run inside this runtime and reach the MCP endpoint over loopback.
+    mcpUrl: `http://127.0.0.1:${port}/api/mcp`,
   });
   try {
     // Fixed build output only: never point static serving at an environment-selected directory.
@@ -41,8 +45,6 @@ async function main() {
     if (existsSync(resolve(webRoot, 'index.html'))) {
       await app.register(fastifyStatic, { root: webRoot, dotfiles: 'deny', index: ['index.html'], serveDotFiles: false });
     }
-    const port = Number(process.env.ARZ_PORT ?? '3000');
-    if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('ARZ_PORT must be an integer between 1 and 65535.');
     const container = process.env.ARZ_CONTAINER === 'true';
     await app.listen({ host: container ? '0.0.0.0' : '127.0.0.1', port });
     const shutdown = () => { void app.close().catch(() => { process.exitCode = 1; }); };

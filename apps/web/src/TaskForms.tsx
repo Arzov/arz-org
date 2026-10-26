@@ -2,35 +2,54 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ApiError, type User } from './api';
 import type { CatalogData } from './Catalog';
 import { Modal } from './Modal';
-import { requiredConfirmation, statusChoices, statusNames, taskFailure, taskJson, taskRecord, type Task, type TaskEvent, type TaskPriority, type TaskStatus, type PatchTaskInput } from './tasks';
-import { TaskChat } from './TaskChat';
+import { DEPARTMENTS, TASK_TYPES, type Department, type TaskType } from '../../../packages/domain/src/tasks';
+import { Markdown } from './Markdown';
+import { departmentNames, requiredConfirmation, statusChoices, statusNames, taskFailure, taskJson, taskRecord, type Task, type TaskEvent, type TaskPriority, type TaskStatus, type PatchTaskInput } from './tasks';
 
-interface Draft { title: string; description: string; assigneeAgentKey: string; priority: TaskPriority }
-const draftFrom = (task: Task): Draft => ({ title: task.title, description: task.description, assigneeAgentKey: task.assigneeAgentKey ?? '', priority: task.priority });
+interface Draft { title: string; description: string; priority: TaskPriority; type: TaskType; department: Department | ''; targetDate: string }
+const draftFrom = (task: Task): Draft => ({
+  title: task.title, description: task.description, priority: task.priority,
+  type: task.type, department: task.department ?? '', targetDate: task.targetDate ?? '',
+});
+const DESCRIPTION_TEMPLATE = '## Objective\n\n\n## Tasks\n- [ ] ';
 
 function TaskFields({ draft, setDraft, catalog }: { draft: Draft; setDraft: (draft: Draft) => void; catalog: CatalogData }) {
   return <>
     <label htmlFor="task-title">Title</label>
     <input id="task-title" required maxLength={180} value={draft.title} onChange={event => setDraft({ ...draft, title: event.target.value })} />
-    <label htmlFor="task-description">Description</label>
-    <textarea id="task-description" rows={5} maxLength={8000} value={draft.description} onChange={event => setDraft({ ...draft, description: event.target.value })} />
-    <div className="field-pair"><div><label htmlFor="task-agent">Assignee agent</label>
-      <select id="task-agent" value={draft.assigneeAgentKey} onChange={event => setDraft({ ...draft, assigneeAgentKey: event.target.value })}>
-        <option value="">Unassigned</option>
-        {draft.assigneeAgentKey && !catalog.agents.some(agent => agent.key === draft.assigneeAgentKey) && <option value={draft.assigneeAgentKey}>{draft.assigneeAgentKey} (not in active catalog)</option>}
-        {catalog.agents.map(agent => <option key={agent.key} value={agent.key}>{agent.name}</option>)}
-      </select></div><div><label htmlFor="task-priority">Priority</label>
+    <DescriptionField value={draft.description} onChange={description => setDraft({ ...draft, description })} />
+    <div className="field-pair"><div><label htmlFor="task-type">Type</label>
+      <select id="task-type" value={draft.type} onChange={event => setDraft({ ...draft, type: event.target.value as TaskType })}>
+        {TASK_TYPES.map(type => <option key={type} value={type}>type:{type}</option>)}
+      </select></div><div><label htmlFor="task-department">Department</label>
+      <select id="task-department" value={draft.department} onChange={event => setDraft({ ...draft, department: event.target.value as Department | '' })}>
+        <option value="">None</option>
+        {DEPARTMENTS.map(department => <option key={department} value={department}>{departmentNames[department]}</option>)}
+      </select></div></div>
+    <label htmlFor="task-target-date">Target date</label>
+    <input id="task-target-date" type="date" value={draft.targetDate} onChange={event => setDraft({ ...draft, targetDate: event.target.value })} />
+    <label htmlFor="task-priority">Priority</label>
       <select id="task-priority" value={draft.priority} onChange={event => setDraft({ ...draft, priority: event.target.value as TaskPriority })}>
         {(['low', 'medium', 'high', 'urgent'] as const).map(priority => <option key={priority} value={priority}>{priority[0]!.toUpperCase() + priority.slice(1)}</option>)}
-      </select></div></div>
-    <p className="form-note">Agents are definitions, not running sessions. Assignment does not start execution.</p>
+      </select>
+    <p className="form-note">Tasks are not assigned to agents. Work on them in Chat sessions.</p>
   </>;
+}
+
+function DescriptionField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const [preview, setPreview] = useState(false);
+  return <div className="description-field">
+    <div className="description-toolbar"><label htmlFor="task-description">Description</label>
+      <button type="button" onClick={() => setPreview(!preview)}>{preview ? 'Edit' : 'Preview'}</button></div>
+    {preview ? <div className="description-preview"><Markdown>{value || '_No description._'}</Markdown></div>
+      : <textarea id="task-description" rows={8} maxLength={8000} value={value} onChange={event => onChange(event.target.value)} />}
+  </div>;
 }
 
 export function NewTask({ catalog, onClose, onCreated, onSessionExpired }: {
   catalog: CatalogData; onClose: () => void; onCreated: () => void; onSessionExpired: () => void;
 }) {
-  const [draft, setDraft] = useState<Draft>({ title: '', description: '', assigneeAgentKey: '', priority: 'medium' });
+  const [draft, setDraft] = useState<Draft>({ title: '', description: DESCRIPTION_TEMPLATE, priority: 'medium', type: 'task', department: '', targetDate: '' });
   const [projectKey, setProjectKey] = useState(catalog.projects[0]?.key ?? '');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
@@ -43,7 +62,7 @@ export function NewTask({ catalog, onClose, onCreated, onSessionExpired }: {
     if (!draft.title.trim() || !projectKey) { setError('Enter a title and choose an approved project.'); return; }
     setPending(true); setError('');
     try {
-      await taskRecord('/api/tasks', { ...draft, title: draft.title.trim(), projectKey, assigneeAgentKey: draft.assigneeAgentKey || null });
+      await taskRecord('/api/tasks', { ...draft, title: draft.title.trim(), projectKey, department: draft.department || null, targetDate: draft.targetDate || null });
       if (active.current) { onCreated(); onClose(); }
     } catch (error) {
       if (!active.current) return;
@@ -72,6 +91,7 @@ export function TaskDetails({ initialTask, catalog, user, onClose, onSaved, onSe
   const [draft, setDraft] = useState(() => draftFrom(initialTask));
   const [status, setStatus] = useState(initialTask.status);
   const [confirmation, setConfirmation] = useState('');
+  const [resolution, setResolution] = useState('');
   const [pending, setPending] = useState(false);
   const [loading, setLoading] = useState(true);
   const [stale, setStale] = useState(false);
@@ -119,14 +139,17 @@ export function TaskDetails({ initialTask, catalog, user, onClose, onSaved, onSe
   const changes: PatchTaskInput = { version: task.version };
   if (draft.title.trim() !== task.title.trim()) changes.title = draft.title.trim();
   if (draft.description !== task.description) changes.description = draft.description;
-  if ((draft.assigneeAgentKey || null) !== task.assigneeAgentKey) changes.assigneeAgentKey = draft.assigneeAgentKey || null;
   if (draft.priority !== task.priority) changes.priority = draft.priority;
+  if (draft.type !== task.type) changes.type = draft.type;
+  if ((draft.department || null) !== task.department) changes.department = draft.department || null;
+  if ((draft.targetDate || null) !== task.targetDate) changes.targetDate = draft.targetDate || null;
   if (status !== task.status) changes.status = status;
   const dirty = Object.keys(changes).length > 1;
   const unsavedEdits = dirty || draft.title !== task.title;
   const canRequestReview = user.role !== 'admin' && task.status === 'in_progress';
   const awaitingApproval = user.role !== 'admin' && task.status === 'in_review';
   const required = requiredConfirmation(task.status, status);
+  const closing = status !== task.status && (status === 'done' || status === 'cancelled');
   async function save(event: FormEvent) {
     event.preventDefault();
     if (inFlight.current || pending || loading || stale || readOnly || !dirty) return;
@@ -135,6 +158,7 @@ export function TaskDetails({ initialTask, catalog, user, onClose, onSaved, onSe
     if (required && confirmation !== required) { setError(`Type ${required} exactly to confirm this administrator action.`); return; }
     const input: PatchTaskInput = { ...changes };
     if (required) input.confirmation = required;
+    if (closing) input.resolution = resolution;
     await persistTask(path, input, 'PATCH');
   }
 
@@ -149,7 +173,7 @@ export function TaskDetails({ initialTask, catalog, user, onClose, onSaved, onSe
     try {
       const saved = await taskRecord(endpoint, input, undefined, method);
       if (!active.current) return;
-      setTask(saved); setDraft(draftFrom(saved)); setStatus(saved.status); setConfirmation('');
+      setTask(saved); setDraft(draftFrom(saved)); setStatus(saved.status); setConfirmation(''); setResolution('');
       setNotice('Changes saved.'); setAuditReload(value => value + 1); onSaved();
     } catch (error) {
       if (!active.current) return;
@@ -175,23 +199,25 @@ export function TaskDetails({ initialTask, catalog, user, onClose, onSaved, onSe
       {required && <div className="confirmation-panel"><h3>Administrator confirmation</h3>
         <p>This will {required === 'accept' ? 'accept completed work' : required === 'cancel' ? 'cancel this task' : 'reopen terminal work'}. No action is sent until you confirm and save.</p>
         <label htmlFor="task-confirmation">Type {required} to confirm</label><input id="task-confirmation" autoComplete="off" value={confirmation} onChange={event => setConfirmation(event.target.value)} />
+        {closing && <><label htmlFor="task-resolution">Resolution comment</label>
+          <textarea id="task-resolution" rows={4} maxLength={8000} placeholder="What was done, validation, references and anything left open." value={resolution} onChange={event => setResolution(event.target.value)} /></>}
       </div>}
       {user.role !== 'admin' && <p className="form-note">Only administrators can accept, cancel, or reopen tasks.</p>}
     </fieldset>
       {readOnly && <p className="notice">Terminal tasks are read-only for collaborators.</p>}
       {canRequestReview && !loading && unsavedEdits && <p id="review-save-note" className="form-note">Save or discard your changes before submitting for review.</p>}
-      <div className="form-actions"><button type="button" disabled={pending || loading} onClick={() => { setLoading(true); setReload(value => value + 1); }}>Reload task (discard edits)</button><button className="primary" type="submit" disabled={pending || loading || readOnly || stale || !dirty || (required !== undefined && confirmation !== required)}>{pending ? 'Saving…' : 'Save changes'}</button>
+      <div className="form-actions"><button type="button" disabled={pending || loading} onClick={() => { setLoading(true); setReload(value => value + 1); }}>Reload task (discard edits)</button><button className="primary" type="submit" disabled={pending || loading || readOnly || stale || !dirty || (required !== undefined && confirmation !== required) || (closing && !resolution.trim())}>{pending ? 'Saving…' : 'Save changes'}</button>
         {canRequestReview && !loading && <button type="button" onClick={requestReview} disabled={pending || stale || unsavedEdits} aria-describedby={unsavedEdits ? 'review-save-note' : undefined}>Submit for review</button>}
       </div>
     </form>
     {error && <p className="error" role="alert">{error}</p>}
     {(awaitingApproval || notice) && <p className="notice" role="status">{awaitingApproval ? 'This task is awaiting administrator approval.' : notice}</p>}
-    <TaskChat taskId={task.id} onSessionExpired={onSessionExpired} />
+    {task.resolution && <section className="task-resolution" aria-labelledby="resolution-title"><h3 id="resolution-title">Resolution</h3><Markdown>{task.resolution}</Markdown></section>}
     <section className="task-audit" aria-labelledby="activity-title"><h3 id="activity-title">Activity</h3>
       {auditError ? <><p className="error" role="alert">{auditError}</p><button type="button" onClick={() => setAuditReload(value => value + 1)}>Retry activity</button></>
         : events === null ? <p className="muted">Loading activity…</p>
         : !events.length ? <p className="muted">No recorded activity.</p>
-        : <ol>{events.map(event => <li key={event.id}><div><strong>{event.action}</strong> <span className="muted">by {event.actorId}</span></div>
+        : <ol>{events.map(event => <li key={event.id}><div><strong>{event.action}</strong> <span className="muted">by {event.actorId}{event.agentKey ? ` via ${event.agentKey}` : ''}</span></div>{event.note && <p>{event.note}</p>}
           <p>{event.fromStatus && <>{statusNames[event.fromStatus]} → </>}{statusNames[event.toStatus]} · v{event.version}</p><time dateTime={event.createdAt}>{new Date(event.createdAt).toLocaleString()}</time>
         </li>)}</ol>}
     </section>

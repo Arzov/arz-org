@@ -15,7 +15,7 @@ const catalog = {
 };
 const task = {
   id: 'synthetic-task', identifier: 'STG-1', title: 'Match filters', description: 'Task details',
-  projectKey: 'streeling', assigneeAgentKey: 'ceo', priority: 'medium', status: 'backlog', version: 1,
+  projectKey: 'streeling', priority: 'medium', type: 'task', department: null, targetDate: null, resolution: null, status: 'backlog', version: 1,
   createdBy: user.id, createdAt: '2026-10-26T00:00:00Z', updatedAt: '2026-10-26T00:00:00Z',
 };
 const response = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status });
@@ -190,7 +190,7 @@ describe('Paperclip-inspired workspace with real task endpoints', () => {
     document.body.removeAttribute('tabindex');
   });
 
-  it('moves a dragged card through the versioned API and exposes server-backed assignee/status filters', async () => {
+  it('moves a dragged card through the versioned API and exposes server-backed project/status filters', async () => {
     const fetchMock = mockServer();
     render(<Workspace user={user} onSessionExpired={vi.fn()} />);
     const card = await screen.findByRole('button', { name: /STG-1.*Match filters/i });
@@ -201,8 +201,8 @@ describe('Paperclip-inspired workspace with real task endpoints', () => {
     fireEvent.dragOver(screen.getByRole('region', { name: 'Todo' }), { dataTransfer: transfer });
     fireEvent.drop(screen.getByRole('region', { name: 'Todo' }), { dataTransfer: transfer });
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/tasks/synthetic-task', expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ version: 1, status: 'todo' }) })));
-    await userEvent.selectOptions(screen.getByLabelText('Filter by assignee'), 'ceo');
+    await userEvent.selectOptions(screen.getByLabelText('Filter by project'), 'streeling');
     await userEvent.selectOptions(screen.getByLabelText('Filter by status'), 'todo');
-    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => url.includes('assigneeAgentKey=ceo') && url.includes('status=todo'))).toBe(true));
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => url.includes('projectKey=streeling') && url.includes('status=todo'))).toBe(true));
   });
 });

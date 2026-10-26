@@ -30,7 +30,7 @@ describe('explicit revision-pinned Worker consolidation', () => {
       store.initialize(legacy, 'synthetic@example.com', 'synthetic-hash', file, 'synthetic-only');
       store.tasks.initializeCatalog();
       const actor = store.findUser('synthetic@example.com')!;
-      const task = store.tasks.create({ title: 'Old assignment', projectKey: 'arzov', assigneeAgentKey: 'worker-codex' }, { id: actor.id, role: 'admin' }, new Date());
+      const task = store.tasks.create({ title: 'Existing work', projectKey: 'arzov' }, { id: actor.id, role: 'admin' }, new Date());
       expect(() => store.assertSnapshot(desired)).toThrow('revision mismatch');
       expect(() => store.reconcileConfiguration(desired, [])).toThrow();
       const change = { key: 'unified-worker-v1', kind: 'consolidate-workers' as const, fromRevision: oldRevision, toRevision: desired.revision };
@@ -39,14 +39,10 @@ describe('explicit revision-pinned Worker consolidation', () => {
       store.tasks.initializeCatalog();
       expect(store.catalog().agents.map((agent) => agent.key)).toEqual(['ceo', 'worker']);
       expect(store.findUser('synthetic@example.com')?.id).toBe(actor.id);
-      expect(store.tasks.get(task.id).assigneeAgentKey).toBe('worker-codex');
-      expect(store.tasks.list({ assigneeAgentKey: 'worker-codex', limit: 100, offset: 0 }).tasks.map((entry) => entry.id)).toEqual([task.id]);
-      expect(() => store.tasks.list({ assigneeAgentKey: 'never-registered', limit: 100, offset: 0 })).toThrow('Unknown agent');
+      expect(store.tasks.get(task.id).title).toBe('Existing work');
       expect(store.tasks.events(task.id)).toHaveLength(1);
       expect(await readFile(file, 'utf8')).toBe('synthetic-only\n');
-      const next = store.tasks.create({ title: 'New assignment', projectKey: 'arzov', assigneeAgentKey: 'worker' }, { id: actor.id, role: 'admin' }, new Date());
-      expect(next.assigneeAgentKey).toBe('worker');
-      expect(() => store.tasks.create({ title: 'Retired agent', projectKey: 'arzov', assigneeAgentKey: 'worker-codex' }, { id: actor.id, role: 'admin' }, new Date())).toThrow('Unknown agent');
+      expect(store.tasks.create({ title: 'New work', projectKey: 'arzov' }, { id: actor.id, role: 'admin' }, new Date()).identifier).toBe('ARZ-2');
       expect(store.reconcileConfiguration(desired, [change])).toBe(false);
       expect(store.configurationChanges()).toHaveLength(1);
       expect(store.configurationChanges()[0]).toMatchObject({ key: change.key, fromRevision: oldRevision, toRevision: desired.revision });

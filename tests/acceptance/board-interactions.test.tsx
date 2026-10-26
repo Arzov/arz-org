@@ -9,7 +9,7 @@ import { Workspace } from '../../apps/web/src/Workspace.tsx';
 import type { Task } from '../../packages/domain/src/tasks.ts';
 
 const catalog = { organization: { key: 'arzov', name: 'Arzov' }, revision: 'test', projects: [{ key: 'arzov', name: 'Arzov' }], agents: [{ key: 'ceo', name: 'CEO', role: 'ceo' }], skills: [] };
-const task: Task = { id: 'task', identifier: 'ARZ-1', title: 'Synthetic task', description: '', projectKey: 'arzov', assigneeAgentKey: null, priority: 'medium', status: 'todo', version: 1, createdBy: 'admin', createdAt: '2026-10-26T00:00:00Z', updatedAt: '2026-10-26T00:00:00Z' };
+const task: Task = { id: 'task', identifier: 'ARZ-1', title: 'Synthetic task', description: '', projectKey: 'arzov', priority: 'medium', type: 'task', department: null, targetDate: null, resolution: null, status: 'todo', version: 1, createdBy: 'admin', createdAt: '2026-10-26T00:00:00Z', updatedAt: '2026-10-26T00:00:00Z' };
 const user = { id: 'admin', email: 'admin@example.com', role: 'admin' as const, mustChangePassword: false };
 const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); localStorage.clear(); window.history.replaceState({}, '', '/'); });
@@ -107,13 +107,12 @@ describe('board interaction and failure boundaries', () => {
     await waitFor(() => expect(expire).toHaveBeenCalled());
   });
 
-  it('uses stable fallback references and opens list details instead of fabricating assignees', async () => {
-    const current = { ...task, projectKey: 'retired-project', assigneeAgentKey: 'retired-agent' };
+  it('uses stable fallback project references and opens list details', async () => {
+    const current = { ...task, projectKey: 'retired-project' };
     vi.stubGlobal('fetch', vi.fn(async (url: string) => url.includes('/events') ? json({ events: [] }) : url.includes('/api/tasks/task') ? json({ task: current }) : json({ tasks: [current], total: 1 })));
     render(<TaskBoard catalog={catalog} user={user} onSessionExpired={vi.fn()} />);
     await screen.findByRole('button', { name: /ARZ-1/ });
     expect(screen.getByText('retired-project')).toBeTruthy();
-    expect(screen.getByText('retired-agent')).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'List' }));
     await userEvent.click(screen.getByRole('button', { name: /ARZ-1/ }));
     expect(await screen.findByRole('dialog', { name: 'Task details' })).toBeTruthy();

@@ -1,0 +1,131 @@
+import Database from 'better-sqlite3';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createApp } from '../../apps/api/src/app.ts';
+import type { AgentRunner, RunInput } from '../../packages/runner/src/claude.ts';
+
+describe('Arzov Control MCP task tools for agent runs', () => {
+  let directory: string;
+  let app: Awaited<ReturnType<typeof createApp>>;
+  let cookie: string;
+  let duringRun: (input: RunInput) => Promise<void>;
+  const runner: AgentRunner = { run: async (input) => { await duringRun(input); return { exitCode: 0, failure: null }; } };
+  const origin = 'http://localhost:3000';
+  const password = 'Synthetic-Mcp-Password-2026!';
+  const settings = () => ({ databasePath: join(directory, 'app.sqlite'), configRoot: process.cwd(), baseUrl: origin, authSecret: 'synthetic-mcp-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial'), agentRunner: runner, mcpUrl: 'http://127.0.0.1:3000/api/mcp' });
+  const headers = () => ({ origin, cookie });
+
+  async function login(secret: string) {
+    const response = await app.inject({ method: 'POST', url: '/api/auth/sign-in/email', headers: { origin }, payload: { email: 'admin@arzov.local', password: secret } });
+    return response.cookies.map((entry) => `${entry.name}=${entry.value}`).join('; ');
+  }
+  beforeEach(async () => {
+    duringRun = async () => undefined;
+    directory = await mkdtemp(join(tmpdir(), 'arz-mcp-test-'));
+    app = await createApp(settings());
+    const initial = (await readFile(join(directory, 'initial'), 'utf8')).trim();
+    cookie = await login(initial);
+    await app.inject({ method: 'POST', url: '/api/account/password', headers: headers(), payload: { currentPassword: initial, newPassword: password } });
+    cookie = await login(password);
+  });
+  afterEach(async () => { await app?.close(); await rm(directory, { recursive: true, force: true }); });
+
+  const rpc = (token: string | undefined, body: object, extra: Record<string, string> = {}) => app.inject({
+    method: 'POST', url: '/api/mcp', payload: body,
+    headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), 'content-type': 'application/json', ...extra },
+  });
+  const call = async (token: string, name: string, args: object = {}) => {
+    const response = await rpc(token, { jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name, arguments: args } });
+    const result = response.json().result as { content: { text: string }[]; isError?: boolean };
+    return { isError: !!result.isError, data: JSON.parse(result.content[0]!.text) };
+  };
+
+  /** Runs one chat message and hands the test the per-run MCP token while the run is active. */
+  async function withRunToken(test: (token: string, input: RunInput) => Promise<void>) {
+    const session = (await app.inject({ method: 'POST', url: '/api/chat/sessions', headers: headers(), payload: { agentKey: 'ceo', model: 'sonnet' } })).json().session;
+    let configPath = '';
+    let token = '';
+    const finished = new Promise<void>((resolve) => {
+      duringRun = async (input) => {
+        configPath = input.invocation.args[input.invocation.args.indexOf('--mcp-config') + 1]!;
+        expect(statSync(configPath).mode & 0o077).toBe(0);
+        const config = JSON.parse(readFileSync(configPath, 'utf8'));
+        expect(config.mcpServers.arzov).toMatchObject({ type: 'http', url: 'http://127.0.0.1:3000/api/mcp' });
+        expect(input.invocation.args).toEqual(expect.arrayContaining(['--allowedTools', 'mcp__arzov']));
+        token = config.mcpServers.arzov.headers.Authorization.replace('Bearer ', '');
+        await test(token, input);
+        resolve();
+      };
+    });
+    await app.inject({ method: 'POST', url: `/api/chat/sessions/${session.id}/messages`, headers: headers(), payload: { body: 'Work the tasks', model: 'sonnet' } });
+    await finished;
+    await vi.waitFor(async () => expect((await app.inject({ url: `/api/chat/sessions/${session.id}`, headers: headers() })).json().runs[0].status).toBe('succeeded'));
+    expect(existsSync(configPath)).toBe(false);
+    expect((await rpc(token, { jsonrpc: '2.0', id: 1, method: 'tools/list' })).statusCode).toBe(401);
+  }
+
+  it('speaks MCP over HTTP: initialize, notifications, ping, tools/list, unknown methods', async () => {
+    await withRunToken(async (token) => {
+      const init = await rpc(token, { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'claude-code', version: '2' } } });
+      expect(init.statusCode).toBe(200);
+      expect(init.json()).toMatchObject({ jsonrpc: '2.0', id: 1, result: { protocolVersion: '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'arzov-control' } } });
+      expect((await rpc(token, { jsonrpc: '2.0', id: 11, method: 'initialize' })).json().result.protocolVersion).toBe('2025-06-18');
+      const unfiltered = await rpc(token, { jsonrpc: '2.0', id: 12, method: 'tools/call', params: { name: 'list_tasks' } });
+      expect(JSON.parse(unfiltered.json().result.content[0].text)).toEqual({ total: 0, tasks: [] });
+      expect((await rpc(token, { jsonrpc: '2.0', method: 'notifications/initialized' })).statusCode).toBe(202);
+      expect((await rpc(token, { jsonrpc: '2.0', id: 2, method: 'ping' })).json()).toEqual({ jsonrpc: '2.0', id: 2, result: {} });
+      const tools = (await rpc(token, { jsonrpc: '2.0', id: 3, method: 'tools/list' })).json().result.tools;
+      expect(tools.map((tool: { name: string }) => tool.name)).toEqual(['list_tasks', 'get_task', 'create_task', 'update_task']);
+      for (const tool of tools) expect(tool.inputSchema.type).toBe('object');
+      expect((await rpc(token, { jsonrpc: '2.0', id: 4, method: 'resources/list' })).json().error.code).toBe(-32601);
+      expect((await rpc(token, [{ jsonrpc: '2.0', id: 5, method: 'ping' }] as unknown as object)).json().error.code).toBe(-32600);
+      expect((await rpc(token, { jsonrpc: '2.0', id: 6, method: 'tools/call', params: { name: 'delete_everything', arguments: {} } })).json().error.code).toBe(-32602);
+    });
+  });
+
+  it('lets the CEO create, read, list and update tasks as a collaborator acting for the human', async () => {
+    await withRunToken(async (token) => {
+      const created = await call(token, 'create_task', { title: 'Write launch plan', projectKey: 'arzov', type: 'feature', department: 'grw', description: '## Objective\nLaunch\n\n## Tasks\n- [ ] Plan' });
+      expect(created).toMatchObject({ isError: false, data: { identifier: 'ARZ-1', type: 'feature', department: 'grw', status: 'backlog' } });
+      expect((await call(token, 'get_task', { identifier: 'ARZ-1' })).data.description).toContain('- [ ] Plan');
+      expect((await call(token, 'list_tasks', { department: 'grw' })).data).toMatchObject({ total: 1, tasks: [{ identifier: 'ARZ-1', title: 'Write launch plan' }] });
+      let version = created.data.version;
+      for (const status of ['todo', 'in_progress', 'in_review']) {
+        const updated = await call(token, 'update_task', { identifier: 'ARZ-1', version, status });
+        expect(updated.isError).toBe(false);
+        version = updated.data.version;
+      }
+      const checklist = await call(token, 'update_task', { identifier: 'ARZ-1', version, description: '## Tasks\n- [x] Plan' });
+      expect(checklist.data.description).toBe('## Tasks\n- [x] Plan');
+      const closing = await call(token, 'update_task', { identifier: 'ARZ-1', version: checklist.data.version, status: 'done', resolution: 'Done by agent' });
+      expect(closing).toMatchObject({ isError: true, data: { error: 'Administrator and explicit confirmation required' } });
+      expect((await call(token, 'get_task', { identifier: 'ARZ-404' })).data).toEqual({ error: 'Task not found' });
+      expect((await call(token, 'create_task', { title: '' })).data).toEqual({ error: 'Invalid arguments' });
+      const listed = (await app.inject({ url: '/api/tasks?search=launch', headers: headers() })).json().tasks;
+      const history = (await app.inject({ url: `/api/tasks/${listed[0].id}/events`, headers: headers() })).json().events;
+      expect(history.every((event: { agentKey: string | null }) => event.agentKey === 'ceo')).toBe(true);
+      expect(new Set(history.map((event: { actorId: string }) => event.actorId)).size).toBe(1);
+      const database = new Database(join(directory, 'app.sqlite'));
+      database.exec('DROP TABLE task_event;');
+      database.close();
+      const broken = await rpc(token, { jsonrpc: '2.0', id: 10, method: 'tools/call', params: { name: 'create_task', arguments: { title: 'x', projectKey: 'arzov' } } });
+      expect(broken.statusCode).toBe(500);
+      expect(broken.body).not.toContain('task_event');
+    });
+
+  });
+
+  it('rejects missing, unknown or non-loopback callers and does not apply browser same-origin rules', async () => {
+    expect((await rpc(undefined, { jsonrpc: '2.0', id: 1, method: 'ping' })).statusCode).toBe(401);
+    expect((await rpc('forged-token', { jsonrpc: '2.0', id: 1, method: 'ping' })).statusCode).toBe(401);
+    await withRunToken(async (token) => {
+      const remote = await app.inject({ method: 'POST', url: '/api/mcp', remoteAddress: '172.17.0.1', headers: { authorization: `Bearer ${token}` }, payload: { jsonrpc: '2.0', id: 1, method: 'ping' } });
+      expect(remote.statusCode).toBe(403);
+      expect((await rpc(token, { jsonrpc: '2.0', id: 1, method: 'ping' }, { origin: 'https://evil.example' })).statusCode).toBe(200);
+      expect((await app.inject({ method: 'GET', url: '/api/mcp', headers: { authorization: `Bearer ${token}` } })).statusCode).toBe(405);
+    });
+  });
+});

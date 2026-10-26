@@ -1,0 +1,116 @@
+import { createHash, randomBytes } from 'node:crypto';
+import { rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import { DEPARTMENTS, TASK_STATUSES, TASK_TYPES, TaskError, isCalendarDate, type Task, type TaskActor } from '../../../packages/domain/src/tasks.ts';
+import type { openPersistence } from '../../../packages/persistence/src/index.ts';
+import { MCP_SERVER } from '../../../packages/runner/src/claude.ts';
+import type { RunContext } from './chat.ts';
+
+type Tasks = ReturnType<typeof openPersistence>['tasks'];
+const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
+const digest = (token: string) => createHash('sha256').update(token).digest('hex');
+
+/** Bearer tokens that exist only while one agent run is active. */
+export function createRunTokens() {
+  const active = new Map<string, TaskActor>();
+  return {
+    issue(actor: TaskActor) {
+      const token = randomBytes(32).toString('base64url');
+      active.set(digest(token), actor);
+      return { token, revoke: () => { active.delete(digest(token)); } };
+    },
+    resolve: (token: string) => active.get(digest(token)),
+  };
+}
+type RunTokens = ReturnType<typeof createRunTokens>;
+
+/** Gives each run a private MCP config file pointing at this API with its own token. */
+export function mcpRunContext(tokens: RunTokens, url: string): RunContext {
+  return (run, actor) => {
+    // Agents act for the human with collaborator authority: they never accept, cancel or reopen work.
+    const { token, revoke } = tokens.issue({ id: actor.id, role: 'collaborator', agentKey: run.agentKey });
+    const path = join(tmpdir(), `arz-mcp-${run.runId}.json`);
+    writeFileSync(path, JSON.stringify({ mcpServers: { [MCP_SERVER]: { type: 'http', url, headers: { Authorization: `Bearer ${token}` } } } }), { mode: 0o600, flag: 'wx' });
+    return { mcpConfigPath: path, release: () => { revoke(); rmSync(path, { force: true }); } };
+  };
+}
+
+const text = (max: number) => z.string().trim().min(1).max(max);
+const date = z.string().refine(isCalendarDate, 'Invalid date');
+const editable = {
+  description: z.string().max(8000).optional(), type: z.enum(TASK_TYPES).optional(), department: z.enum(DEPARTMENTS).nullable().optional(),
+  priority: z.enum(['low', 'medium', 'high', 'urgent']).optional(), targetDate: date.nullable().optional(),
+};
+const tools = {
+  list_tasks: {
+    description: 'List Arzov Control tasks, newest first. Filter by project (arzov=ARZ, streeling=STG), status, type, department or text.',
+    input: z.strictObject({
+      projectKey: z.string().optional(), status: z.enum(TASK_STATUSES).optional(), type: z.enum(TASK_TYPES).optional(),
+      department: z.enum(DEPARTMENTS).optional(), search: z.string().max(200).optional(), limit: z.number().int().min(1).max(100).optional(),
+    }),
+  },
+  get_task: { description: 'Read one task by identifier (for example ARZ-12), including its markdown description and checklist.', input: z.strictObject({ identifier: text(32) }) },
+  create_task: {
+    description: 'Create a task in Backlog. Description is markdown with an Objective and a Tasks checklist.',
+    input: z.strictObject({ title: text(180), projectKey: z.string(), ...editable }),
+  },
+  update_task: {
+    description: 'Update a task (requires its current version). You may move status up to in_review; only a human administrator accepts or cancels.',
+    input: z.strictObject({ identifier: text(32), version: z.number().int().min(1), title: text(180).optional(), status: z.enum(TASK_STATUSES).optional(), resolution: z.string().optional(), ...editable }),
+  },
+} as const;
+type ToolName = keyof typeof tools;
+const summary = ({ id: _id, description: _description, createdBy: _by, ...task }: Task) => task;
+
+export function registerMcpRoutes(server: FastifyInstance, options: { tasks: Tasks; tokens: RunTokens; now: () => Date }): void {
+  const { tasks, now } = options;
+  const handlers: { [name in ToolName]: (input: z.infer<typeof tools[name]['input']>, actor: TaskActor) => unknown } = {
+    list_tasks: ({ limit, ...query }) => {
+      const result = tasks.list({ ...query, limit: limit ?? 50, offset: 0 });
+      return { total: result.total, tasks: result.tasks.map(summary) };
+    },
+    get_task: ({ identifier }) => tasks.byIdentifier(identifier),
+    create_task: (input, actor) => tasks.create(input, actor, now()),
+    update_task: ({ identifier, ...patch }, actor) => tasks.patch(tasks.byIdentifier(identifier).id, patch, actor, now()),
+  };
+
+  server.get('/api/mcp', async (_request, reply) => reply.code(405).send({ error: 'Streaming is not supported' }));
+  server.post('/api/mcp', { config: { rateLimit: { max: 600, timeWindow: '1 minute' } } }, async (request, reply) => {
+    if (!LOOPBACK.has(request.ip)) return reply.code(403).send({ error: 'Loopback only' });
+    const header = request.headers.authorization;
+    const actor = header?.startsWith('Bearer ') ? options.tokens.resolve(header.slice(7)) : undefined;
+    if (!actor) return reply.code(401).send({ error: 'Authentication required' });
+    const message = request.body as { id?: string | number; method?: unknown; params?: { name?: string; arguments?: unknown; protocolVersion?: string } } | unknown[];
+    if (!message || typeof message !== 'object' || Array.isArray(message)) {
+      return { jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Invalid request' } };
+    }
+    if (message.id === undefined) return reply.code(202).send();
+    const respond = (result: unknown) => ({ jsonrpc: '2.0', id: message.id, result });
+    const fail = (code: number, text: string) => ({ jsonrpc: '2.0', id: message.id, error: { code, message: text } });
+    switch (message.method) {
+      case 'initialize':
+        return respond({ protocolVersion: message.params?.protocolVersion ?? '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'arzov-control', version: '0.1.0' } });
+      case 'ping':
+        return respond({});
+      case 'tools/list':
+        return respond({ tools: Object.entries(tools).map(([name, tool]) => ({ name, description: tool.description, inputSchema: z.toJSONSchema(tool.input) })) });
+      case 'tools/call': {
+        const name = message.params?.name as ToolName;
+        if (!Object.hasOwn(tools, name)) return fail(-32602, 'Unknown tool');
+        const output = (data: unknown, isError = false) => respond({ content: [{ type: 'text', text: JSON.stringify(data) }], ...(isError ? { isError } : {}) });
+        const input = tools[name].input.safeParse(message.params?.arguments ?? {});
+        if (!input.success) return output({ error: 'Invalid arguments' }, true);
+        try { return output(handlers[name](input.data as never, actor)); }
+        catch (error) {
+          if (error instanceof TaskError) return output({ error: error.message }, true);
+          throw error;
+        }
+      }
+      default:
+        return fail(-32601, 'Method not found');
+    }
+  });
+}

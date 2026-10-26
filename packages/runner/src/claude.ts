@@ -29,6 +29,8 @@ export type SpawnProcess = (command: string, args: string[], options: {
 }) => ChildProcess;
 
 const READ_ONLY_TOOLS = ['Read', 'Grep', 'Glob'];
+/** Name of the Arzov Control MCP server inside Claude Code (`mcp__arzov__*` tools). */
+export const MCP_SERVER = 'arzov';
 const ENVIRONMENT = ['PATH', 'HOME', 'LANG', 'CLAUDE_CONFIG_DIR', 'TMPDIR', 'DISABLE_AUTOUPDATER'];
 const record = (value: unknown): Record<string, unknown> | undefined =>
   value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
@@ -65,7 +67,7 @@ export function parseClaudeLine(line: string): ClaudeEvent[] {
 }
 
 export function buildClaudeInvocation(input: {
-  model: ChatModel; sessionId: string; resume: boolean; cwd: string; ceoPrompt: string; workerPrompt: string;
+  model: ChatModel; sessionId: string; resume: boolean; cwd: string; ceoPrompt: string; workerPrompt: string; mcpConfigPath?: string;
 }): Invocation {
   const worker = {
     description: 'Arzov Worker: executes one bounded, read-only package delegated by the CEO and reports evidence.',
@@ -79,6 +81,7 @@ export function buildClaudeInvocation(input: {
       ...(input.resume ? ['--resume', input.sessionId] : ['--session-id', input.sessionId]),
       '--tools', ...READ_ONLY_TOOLS, 'Agent',
       '--strict-mcp-config', '--setting-sources', '',
+      ...(input.mcpConfigPath ? ['--mcp-config', input.mcpConfigPath, '--allowedTools', `mcp__${MCP_SERVER}`] : []),
       '--agents', JSON.stringify({ worker }),
       '--append-system-prompt', input.ceoPrompt,
     ],
@@ -136,8 +139,9 @@ export async function loadAgentPrompts(root: string): Promise<{ ceo: string; wor
   return {
     ceo: [
       '# Arzov Control session',
-      'You are the Arzov CEO answering inside an Arzov Control task chat. Canonical skills live under `skills/arzov/{name}/SKILL.md` and project context under `projects/` relative to the working directory; read them on demand.',
-      'This runtime is read-only: you can read files and delegate bounded read-only packages to the `worker` agent, which inherits your harness, model, and account. You cannot edit files, run commands, or reach external services yet; say so when a request needs that.',
+      'You are the Arzov CEO in an Arzov Control chat session. Canonical skills live under `skills/arzov/{name}/SKILL.md` and project context under `projects/` relative to the working directory; read them on demand.',
+      'Tasks live in Arzov Control. Use the `arzov` MCP tools (`list_tasks`, `get_task`, `create_task`, `update_task`) to read and plan work: a task is a title, a markdown description (Objective plus a Tasks checklist), one `type:*` label, a project (ARZ or STG), an optional department, priority and target date. Keep the checklist current as work progresses. You may move a task up to `in_review`; only a human administrator accepts or cancels it with a resolution comment, so propose that resolution in chat.',
+      'You can read files and delegate bounded read-only packages to the `worker` agent, which inherits your harness, model, and account. You cannot edit repository files, run commands, create worktrees, or reach other external services yet; say so when a request needs that.',
       ...ceo,
     ].join('\n\n'),
     worker: worker.join('\n\n'),

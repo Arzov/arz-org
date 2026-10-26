@@ -30,8 +30,8 @@ See [container operations](docker/README.md) and [first access](docs/installatio
 | Hashed, expiring, single-use collaborator invitation tokens | GitHub, Google Drive, GCP and MCP connectors |
 | SQLite/Drizzle migrations and revision-pinned Worker consolidation | General automatic source synchronization, multi-organization support |
 | Responsive sidebar, light/dark theme, seven-lane board/list and task details | Internet hardening, MFA, backups/recovery automation |
-| Task create/edit/filter, version conflicts and transactional activity | Automated agent work, connectors and release activation |
-| Read-only CEO chat per task via containerized Claude Code; Worker delegation inherits harness/model/account | Codex and OpenCode runners |
+| Tasks: markdown Objective + checklist, one `type:*` label, ARZ/STG project, department, priority, target date; resolution comment required to accept or cancel | Worktree creation when a task starts; connectors and release activation |
+| Chat sessions with a primary agent (CEO) and model via containerized Claude Code; Worker delegation inherits harness/model/account; MCP task tools | Codex and OpenCode runners; agent file edits and commands |
 
 Profiles are metadata, not authenticated or running providers. No agent or external connection starts when a user opens the catalog.
 
@@ -77,14 +77,14 @@ Coverage thresholds: 95% configured statements, branches, functions and lines. E
 
 ## Task Board Rules
 
-- Create starts in Backlog; assignment organizes work but never starts an agent. All current active collaborators share the organization's projects; per-project restricted membership is not implemented.
+- Create starts in Backlog; tasks are not assigned to agents (the retired `assignee_agent_key` column is kept only as history) and work happens in Chat sessions. All current active collaborators share the organization's projects; per-project restricted membership is not implemented.
 - Native drag supports permitted nonterminal transitions; Task details provides a keyboard-accessible status selector. Terminal acceptance/cancellation/reopening requires an admin and exact typed confirmation in details.
 - Saves require the current version and an effective change. Conflict responses do not overwrite another editor or produce phantom activity; reload before retrying.
 - Offset pagination may observe concurrent collection changes. Loaded counts are explicit; exhausted pages offer reconciliation by reloading, not an infinite Load more loop.
 
 ## Managed Identity and Review
 
-- Each task has a CEO chat. The CEO runs headless Claude Code (`opus`/`sonnet`/`haiku`) with `Read`/`Grep`/`Glob` and the `worker` subagent (`model: inherit`); each delegation is recorded as an inherited Worker run. Sessions resume per task; runs interrupted by a restart are marked failed. An administrator connects the Claude account from **Runtime** (`claude auth login` driven by the backend; the pasted code goes only to the CLI). See [container operations](docker/README.md).
+- Work happens in **Chat** sessions; tasks have no chat. A session picks a primary agent (subagents such as the Worker are excluded) and a model (`opus`/`sonnet`/`haiku`); sessions are private to their creator and resume their Claude session. The CEO runs headless Claude Code with `Read`/`Grep`/`Glob`, the `worker` subagent (`model: inherit`, recorded as inherited runs) and the `arzov` MCP server (`list_tasks`, `get_task`, `create_task`, `update_task`) at `/api/mcp`. Each run gets a private bearer token valid only while it runs, loopback-only, acting with collaborator authority for the human, so agents cannot accept or cancel tasks. Runs interrupted by a restart are marked failed. An administrator connects the Claude account from **Runtime** (`claude auth login` driven by the backend; the pasted code goes only to the CLI). See [container operations](docker/README.md).
 - A collaborator's clean `in_progress` task exposes **Submit for review**. A versioned request moves it to `in_review`, where it awaits administrator acceptance; service/platform privileges never convert the initiating human into an application admin.
 - Future Git execution uses an operator-configured verified service identity, separate from human attribution. The tested attribution builder records `<human name> via Arzov Control` as author name, the configured service email, the actual service committer and stable actor/Task/agent/run trailers. No Git executor or credential connection is implemented yet.
 - Platform tool centralization does not authorize pooled AI subscriptions, branch-protection bypass, automatic merges, deployments, or production changes. [Contract](docs/architecture/managed-execution.md) · [validation](docs/architecture/managed-execution-validation.md).

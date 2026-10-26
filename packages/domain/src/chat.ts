@@ -3,12 +3,15 @@ export type ChatModel = typeof CHAT_MODELS[number];
 export type ChatRole = 'user' | 'ceo' | 'worker';
 export type RunStatus = 'running' | 'succeeded' | 'failed';
 
-export interface Conversation {
+export interface ChatSession {
   id: string;
-  taskId: string;
+  /** A primary (non-subagent) agent; subagents are reached only through delegation. */
+  agentKey: string;
+  title: string;
   harness: 'claude';
   model: ChatModel;
   createdAt: string;
+  updatedAt: string;
 }
 
 export interface ChatMessage {
@@ -35,7 +38,7 @@ export interface AgentRun {
 }
 
 export interface ChatThread {
-  conversation: Conversation | null;
+  session: ChatSession;
   messages: ChatMessage[];
   runs: AgentRun[];
 }

@@ -19,7 +19,7 @@
 | Static surface | Optional `apps/web/dist` only; no environment-selected static root; no repository/configuration/database directory serving |
 | Logs | Request logging disabled; library logs disabled; generic API/startup failures; no headers, cookies, bodies, credentials, SQL errors, or stack traces logged |
 | Task access | Single company; every authenticated collaborator with completed password rotation shares both projects; no per-project restricted membership |
-| Task writes | Creation and patch use `BEGIN IMMEDIATE`; project counter, task and actor-linked audit commit together; version-qualified update rejects stale writes with409; assignment never starts a run |
+| Task writes | Creation and patch use `BEGIN IMMEDIATE`; project counter, task and actor-linked audit commit together; version-qualified update rejects stale writes with409; tasks have no agent assignment |
 | Task workflow | Domain adjacency checked before admin/confirmation gates; done requires `accept`, cancellation `cancel`, terminal reopening to todo `reopen`; collaborators edit nonterminal work only |
 | Task query | Strict known filters, literal escaped search, limit1–100 and nonnegative offset; newest creation time then insertion order; events follow committed version order; DTO timestamps are ISO |
 | First-slice limits | Local/private use only; no MFA, password recovery, email verification/delivery, account audit trail, multi-instance rate-limit store, or provider integration; no Internet-exposure guarantee |

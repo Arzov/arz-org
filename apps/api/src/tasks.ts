@@ -1,27 +1,32 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { TASK_STATUSES, TaskError, type TaskActor } from '../../../packages/domain/src/tasks.ts';
+import { DEPARTMENTS, TASK_STATUSES, TASK_TYPES, TaskError, isCalendarDate, type TaskActor } from '../../../packages/domain/src/tasks.ts';
 import type { openPersistence } from '../../../packages/persistence/src/index.ts';
 
 const title = z.string().trim().min(1).max(180);
 const description = z.string().max(8000);
 const reference = z.string().min(1);
 const priority = z.enum(['low', 'medium', 'high', 'urgent']);
+const type = z.enum(TASK_TYPES);
+const department = z.enum(DEPARTMENTS);
+const targetDate = z.string().refine(isCalendarDate, 'Invalid date').nullable();
 const createInput = z.strictObject({
   title, projectKey: reference, description: description.optional(),
-  assigneeAgentKey: reference.nullable().optional(), priority: priority.optional(),
+  priority: priority.optional(),
+  type: type.optional(), department: department.nullable().optional(), targetDate: targetDate.optional(),
 });
 const patchInput = z.strictObject({
   version: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER - 1), title: title.optional(), description: description.optional(),
-  assigneeAgentKey: reference.nullable().optional(), priority: priority.optional(), status: z.enum(TASK_STATUSES).optional(),
-  confirmation: z.enum(['accept', 'cancel', 'reopen']).optional(),
-}).refine((input) => ['title', 'description', 'assigneeAgentKey', 'priority', 'status'].some((key) => key in input), 'Empty patch')
+  priority: priority.optional(), status: z.enum(TASK_STATUSES).optional(),
+  type: type.optional(), department: department.nullable().optional(), targetDate: targetDate.optional(),
+  confirmation: z.enum(['accept', 'cancel', 'reopen']).optional(), resolution: description.optional(),
+}).refine((input) => ['title', 'description', 'priority', 'type', 'department', 'targetDate', 'status'].some((key) => key in input), 'Empty patch')
   .refine((input) => input.confirmation === undefined || input.status !== undefined, 'Confirmation requires status');
 const reviewInput = z.strictObject({ version: patchInput.shape.version });
 const queryInteger = (min: number, max: number) => z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(min).max(max));
 const listInput = z.strictObject({
   projectKey: reference.optional(), search: z.string().optional(), status: z.enum(TASK_STATUSES).optional(),
-  assigneeAgentKey: reference.optional(), limit: queryInteger(1, 100).default(100),
+  type: type.optional(), department: department.optional(), limit: queryInteger(1, 100).default(100),
   offset: queryInteger(0, Number.MAX_SAFE_INTEGER).default(0),
 });
 const idInput = z.strictObject({ id: z.string().min(1).max(128) });

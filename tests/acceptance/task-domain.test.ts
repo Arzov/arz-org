@@ -14,8 +14,8 @@ describe('task workflow contract', () => {
   it('requires explicit admin acceptance, cancellation and reopening', () => {
     expect(() => validateTransition({ from: 'in_review', to: 'done', role: 'collaborator', confirmation: 'accept' })).toThrow();
     expect(() => validateTransition({ from: 'in_review', to: 'done', role: 'admin' })).toThrow();
-    expect(() => validateTransition({ from: 'in_review', to: 'done', role: 'admin', confirmation: 'accept' })).not.toThrow();
-    expect(() => validateTransition({ from: 'todo', to: 'cancelled', role: 'admin', confirmation: 'cancel' })).not.toThrow();
+    expect(() => validateTransition({ from: 'in_review', to: 'done', role: 'admin', confirmation: 'accept', resolution: 'Done' })).not.toThrow();
+    expect(() => validateTransition({ from: 'todo', to: 'cancelled', role: 'admin', confirmation: 'cancel', resolution: 'Dropped' })).not.toThrow();
     expect(() => validateTransition({ from: 'done', to: 'todo', role: 'admin', confirmation: 'reopen' })).not.toThrow();
     expect(() => validateTransition({ from: 'cancelled', to: 'todo', role: 'admin', confirmation: 'reopen' })).not.toThrow();
   });

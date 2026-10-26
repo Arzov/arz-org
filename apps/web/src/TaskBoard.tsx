@@ -5,7 +5,7 @@ import { NewTask, TaskDetails } from './TaskForms';
 import { TASK_STATUSES, dragTransition, isTask, statusNames, taskFailure, taskJson, taskRecord, type Task, type TaskStatus } from './tasks';
 
 export function TaskBoard({ catalog, user, onSessionExpired }: { catalog: CatalogData; user: User; onSessionExpired: () => void }) {
-  const [query, setQuery] = useState({ search: '', projectKey: '', assigneeAgentKey: '', status: '' as TaskStatus | '', offset: 0 });
+  const [query, setQuery] = useState({ search: '', projectKey: '', status: '' as TaskStatus | '', offset: 0 });
   const [tasks, setTasks] = useState<Task[]>([]);
   const [total, setTotal] = useState(0);
   const [pageExhausted, setPageExhausted] = useState(false);
@@ -27,7 +27,6 @@ export function TaskBoard({ catalog, user, onSessionExpired }: { catalog: Catalo
     if (!query.offset) { setTasks([]); setTotal(0); setPageExhausted(false); }
     const params = new URLSearchParams({ limit: '100', offset: String(query.offset) });
     if (query.projectKey) params.set('projectKey', query.projectKey);
-    if (query.assigneeAgentKey) params.set('assigneeAgentKey', query.assigneeAgentKey);
     if (query.status) params.set('status', query.status);
     if (query.search.trim()) params.set('search', query.search.trim());
     void taskJson<{ tasks: Task[]; total: number }>(`/api/tasks?${params}`, undefined, controller.signal).then(data => {
@@ -87,7 +86,6 @@ export function TaskBoard({ catalog, user, onSessionExpired }: { catalog: Catalo
       if (!controller.signal.aborted) { moveRequest.current = null; setMoving(null); }
     }
   }
-  const assignee = (task: Task) => catalog.agents.find(agent => agent.key === task.assigneeAgentKey)?.name ?? task.assigneeAgentKey ?? 'Unassigned';
   const project = (task: Task) => catalog.projects.find(project => project.key === task.projectKey)?.name ?? task.projectKey;
 
   return <div className="tasks-page">
@@ -95,7 +93,7 @@ export function TaskBoard({ catalog, user, onSessionExpired }: { catalog: Catalo
     <div className="task-toolbar"><div className="view-switch" aria-label="Task view"><button type="button" aria-pressed={view === 'board'} onClick={() => setView('board')}>Board</button><button type="button" aria-pressed={view === 'list'} onClick={() => setView('list')}>List</button></div>
       <div className="task-filters"><label className="sr-only" htmlFor="search-tasks">Search tasks</label><input id="search-tasks" type="search" placeholder="Search tasks…" value={query.search} onChange={event => setQuery({ ...query, search: event.target.value, offset: 0 })} />
         <label className="sr-only" htmlFor="filter-project">Filter by project</label><select id="filter-project" value={query.projectKey} onChange={event => setQuery({ ...query, projectKey: event.target.value, offset: 0 })}><option value="">All projects</option>{catalog.projects.map(project => <option key={project.key} value={project.key}>{project.name}</option>)}</select>
-        <label className="sr-only" htmlFor="filter-assignee">Filter by assignee</label><select id="filter-assignee" value={query.assigneeAgentKey} onChange={event => setQuery({ ...query, assigneeAgentKey: event.target.value, offset: 0 })}><option value="">All assignees</option>{catalog.agents.map(agent => <option key={agent.key} value={agent.key}>{agent.name}</option>)}</select>
+
         <label className="sr-only" htmlFor="filter-status">Filter by status</label><select id="filter-status" value={query.status} onChange={event => setQuery({ ...query, status: event.target.value as TaskStatus | '', offset: 0 })}><option value="">All statuses</option>{TASK_STATUSES.map(status => <option key={status} value={status}>{statusNames[status]}</option>)}</select>
         <button type="button" disabled={loading} onClick={refresh} aria-label="Reload tasks">↻</button>
       </div></div>
@@ -110,11 +108,11 @@ export function TaskBoard({ catalog, user, onSessionExpired }: { catalog: Catalo
         <div className="lane-heading"><h2><span className="status-dot" aria-hidden="true" />{statusNames[status]}</h2><span className="lane-count" aria-label={`${lane.length} loaded tasks`}>{lane.length}</span></div>
         <div className="lane-cards">{lane.map(task => <button type="button" className="task-card" key={task.id} draggable={!moving && !loading} onDragStart={event => startDrag(event, task)} disabled={moving === task.id} aria-busy={moving === task.id} onClick={() => setSelected(task)} aria-label={`${task.identifier} ${task.title}`}>
           <span className="card-topline"><code>{task.identifier}</code><span className={`priority priority-${task.priority}`}>{task.priority}</span></span>
-          <strong>{task.title}</strong><span className="card-project">{project(task)}</span><span className="card-assignee"><span className="avatar" aria-hidden="true">{task.assigneeAgentKey ? assignee(task).slice(0, 1) : '–'}</span>{assignee(task)}</span>
+          <strong>{task.title}</strong><span className="card-tags"><span className="type-label">type:{task.type}</span>{task.department && <span className="tag">{task.department.toUpperCase()}</span>}</span><span className="card-project">{project(task)}</span>
         </button>)}{!lane.length && <p className="lane-empty">No loaded tasks</p>}</div>
       </section>;
-    })}</div> : <div className="task-table-wrap"><table className="task-table" aria-label="Tasks"><thead><tr><th scope="col">Task</th><th scope="col">Status</th><th scope="col">Project</th><th scope="col">Assignee</th><th scope="col">Priority</th></tr></thead><tbody>
-      {tasks.map(task => <tr key={task.id}><td><button className="table-task" type="button" onClick={() => setSelected(task)} aria-label={`${task.identifier} ${task.title}`}><code>{task.identifier}</code><strong>{task.title}</strong></button></td><td><span className={`status-label status-${task.status}`}><span className="status-dot" aria-hidden="true" />{statusNames[task.status]}</span></td><td>{project(task)}</td><td>{assignee(task)}</td><td><span className={`priority priority-${task.priority}`}>{task.priority}</span></td></tr>)}
+    })}</div> : <div className="task-table-wrap"><table className="task-table" aria-label="Tasks"><thead><tr><th scope="col">Task</th><th scope="col">Status</th><th scope="col">Project</th><th scope="col">Priority</th></tr></thead><tbody>
+      {tasks.map(task => <tr key={task.id}><td><button className="table-task" type="button" onClick={() => setSelected(task)} aria-label={`${task.identifier} ${task.title}`}><code>{task.identifier}</code><strong>{task.title}</strong></button></td><td><span className={`status-label status-${task.status}`}><span className="status-dot" aria-hidden="true" />{statusNames[task.status]}</span></td><td>{project(task)}</td><td><span className={`priority priority-${task.priority}`}>{task.priority}</span></td></tr>)}
     </tbody></table>{!tasks.length && !loading && <p className="empty-collection">No matching tasks. Create a task or adjust your filters.</p>}</div>}
     {total > tasks.length && !pageExhausted && <div className="load-more"><button type="button" disabled={loading || !!error} onClick={() => setQuery({ ...query, offset: query.offset + 100 })}>{loading ? 'Loading…' : 'Load more tasks'}</button></div>}
     {pageExhausted && total > tasks.length && !loading && !error && <div className="collection-error"><p className="muted" role="status">Paging ended with {tasks.length} unique tasks loaded, but the server reported {total}. The collection may have changed while paging. Reload to reconcile the collection.</p><button type="button" onClick={refresh}>Reload collection</button></div>}
