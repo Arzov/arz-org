@@ -5,6 +5,8 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import fastifyStatic from '@fastify/static';
 import { writePrivateFile } from '../../../packages/persistence/src/index.ts';
+import { createClaudeAuth } from '../../../packages/runner/src/claude-auth.ts';
+import { createProcessRunner } from '../../../packages/runner/src/claude.ts';
 import { createApp } from './app.ts';
 
 async function main() {
@@ -30,6 +32,8 @@ async function main() {
     authSecret,
     bootstrapEmail: process.env.ARZ_BOOTSTRAP_EMAIL ?? 'admin@arzov.local',
     bootstrapPasswordFile: resolve(process.env.ARZ_BOOTSTRAP_PASSWORD_FILE ?? resolve(dataDirectory, 'initial-password')),
+    agentRunner: createProcessRunner(),
+    claudeAuth: createClaudeAuth(),
   });
   try {
     // Fixed build output only: never point static serving at an environment-selected directory.

@@ -167,6 +167,7 @@ describe('persisted task board HTTP contract', () => {
     await app.close();
     // Synthetic isolated fixture only: reconstruct the previously deployed 0000 schema.
     const database = new Database(settings().databasePath);
+    database.exec('DROP TABLE agent_message; DROP TABLE agent_run; DROP TABLE agent_conversation;');
     database.exec('DROP TABLE task_event; DROP TABLE task; DROP TABLE task_agent; DROP TABLE task_project;');
     database.exec('DROP TABLE IF EXISTS configuration_change;');
     database.prepare('DELETE FROM __drizzle_migrations WHERE created_at > (SELECT min(created_at) FROM __drizzle_migrations)').run();

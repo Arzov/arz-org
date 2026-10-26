@@ -25,12 +25,13 @@ See [container operations](docker/README.md) and [first access](docs/installatio
 | Implemented | Not yet implemented |
 |---|---|
 | One Arzov organization; Arzov and Streeling projects | Task archive and permanent deletion |
-| CEO and one multi-harness Worker; 17 canonically scoped skills | Agent execution, subscription login and persistent CLI sessions |
+| CEO and one multi-harness Worker; 17 canonically scoped skills | Codex/OpenCode execution, agent file edits and command execution |
 | Better Auth, mandatory admin password change, revocable cookies | Agent-driven skill changes, previews, PR approval and release automation |
 | Hashed, expiring, single-use collaborator invitation tokens | GitHub, Google Drive, GCP and MCP connectors |
 | SQLite/Drizzle migrations and revision-pinned Worker consolidation | General automatic source synchronization, multi-organization support |
 | Responsive sidebar, light/dark theme, seven-lane board/list and task details | Internet hardening, MFA, backups/recovery automation |
-| Task create/edit/filter, version conflicts and transactional activity | Automated agent work, chat, connectors and release activation |
+| Task create/edit/filter, version conflicts and transactional activity | Automated agent work, connectors and release activation |
+| Read-only CEO chat per task via containerized Claude Code; Worker delegation inherits harness/model/account | Codex and OpenCode runners |
 
 Profiles are metadata, not authenticated or running providers. No agent or external connection starts when a user opens the catalog.
 
@@ -48,7 +49,7 @@ Profiles are metadata, not authenticated or running providers. No agent or exter
 | Task workflow | [Workspace contract](docs/architecture/tasks-slice.md), [current validation](docs/architecture/tasks-validation.md); SQLite owns actual tasks, not Git |
 | Direct client compatibility | `.agents/`, `.claude/`, `.codex/`, `.opencode/`; thin redirects, never loaded as application definitions |
 
-The configuration revision hashes declared public source contents, not Git HEAD. Restart with the same revision preserves the installation. Content-only edits (same organization, projects, agent and skill metadata; only instruction/skill text hashes differ) reconcile automatically with an audited `content-only` entry. Any other definition change fails closed unless its exact revision pair has an explicitly registered supported reconciliation. `config/reconciliations.yaml` registers only the approved four-agent-to-CEO/Worker consolidation; previous snapshot and historical task assignments are retained. This is not general synchronization or proof of cryptographic integrity of stored JSON.
+The configuration revision hashes declared public source contents, not Git HEAD. Restart with the same revision preserves the installation. Content-only edits (same organization, projects, agents and skill identities; only instruction/skill text and skill descriptions differ) reconcile automatically with an audited `content-only` entry. Any other definition change fails closed unless its exact revision pair has an explicitly registered supported reconciliation. `config/reconciliations.yaml` registers only the approved four-agent-to-CEO/Worker consolidation; previous snapshot and historical task assignments are retained. This is not general synchronization or proof of cryptographic integrity of stored JSON.
 
 ## Development and Validation
 
@@ -72,7 +73,6 @@ Coverage thresholds: 95% configured statements, branches, functions and lines. E
 - Location remains the owning primary checkout's ignored `.ai/.worktrees/{reference}-{slug}/`; no nested worktrees or special `arz-org` layout. See [worktree policy and visual cleanup](docs/operations/worktrees.md).
 - Preserve unrelated work; commits/pushes require explicit authorization. No automatic skill candidates or incidental source updates.
 - Skill grammar: `{project}-{department}-{capability}`; `arz-*` belongs to organizational Arzov, `stg-*` to Streeling. Library namespace does not erase project scope.
-- `docs/paperclip/`, Paperclip policy references in skills, and inherited instruction bodies describe the prior Paperclip integration. They are not executable Arzov Control orchestration; porting those procedures is required before enabling native agents.
 - Secrets and runtime identities never enter Git. Existing signing-repository, production, irreversible-action and provider-authorization gates remain applicable.
 
 ## Task Board Rules
@@ -84,7 +84,7 @@ Coverage thresholds: 95% configured statements, branches, functions and lines. E
 
 ## Managed Identity and Review
 
-- CEO selects a supported harness/model; Worker has `inherit_parent` policy and a tested immutable inheritance contract. Native chat/runtime delegation is not yet connected; profile metadata does not authenticate a subscription.
+- Each task has a CEO chat. The CEO runs headless Claude Code (`opus`/`sonnet`/`haiku`) with `Read`/`Grep`/`Glob` and the `worker` subagent (`model: inherit`); each delegation is recorded as an inherited Worker run. Sessions resume per task; runs interrupted by a restart are marked failed. An administrator connects the Claude account from **Runtime** (`claude auth login` driven by the backend; the pasted code goes only to the CLI). See [container operations](docker/README.md).
 - A collaborator's clean `in_progress` task exposes **Submit for review**. A versioned request moves it to `in_review`, where it awaits administrator acceptance; service/platform privileges never convert the initiating human into an application admin.
 - Future Git execution uses an operator-configured verified service identity, separate from human attribution. The tested attribution builder records `<human name> via Arzov Control` as author name, the configured service email, the actual service committer and stable actor/Task/agent/run trailers. No Git executor or credential connection is implemented yet.
 - Platform tool centralization does not authorize pooled AI subscriptions, branch-protection bypass, automatic merges, deployments, or production changes. [Contract](docs/architecture/managed-execution.md) · [validation](docs/architecture/managed-execution-validation.md).

@@ -1,4 +1,5 @@
 import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { CHAT_MODELS } from '../../domain/src/chat.ts';
 import { TASK_STATUSES } from '../../domain/src/tasks.ts';
 
 export const user = sqliteTable('user', {
@@ -109,3 +110,42 @@ export const taskEvent = sqliteTable('task_event', {
   version: integer('version').notNull(),
   createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
 }, (table) => [uniqueIndex('task_event_version_idx').on(table.taskId, table.version)]);
+
+export const agentConversation = sqliteTable('agent_conversation', {
+  id: text('id').primaryKey(),
+  taskId: text('task_id').notNull().unique().references(() => task.id),
+  harness: text('harness', { enum: ['claude'] }).notNull(),
+  model: text('model', { enum: CHAT_MODELS }).notNull(),
+  sessionId: text('session_id').notNull().unique(),
+  sessionStarted: integer('session_started', { mode: 'boolean' }).notNull().default(false),
+  createdBy: text('created_by').notNull().references(() => user.id),
+  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+});
+
+export const agentRun = sqliteTable('agent_run', {
+  id: text('id').primaryKey(),
+  conversationId: text('conversation_id').notNull().references(() => agentConversation.id),
+  parentRunId: text('parent_run_id'),
+  externalRef: text('external_ref'),
+  agentKey: text('agent_key', { enum: ['ceo', 'worker'] }).notNull(),
+  harness: text('harness', { enum: ['claude'] }).notNull(),
+  model: text('model').notNull(),
+  origin: text('origin', { enum: ['selected', 'inherited'] }).notNull(),
+  status: text('status', { enum: ['running', 'succeeded', 'failed'] }).notNull(),
+  description: text('description').notNull().default(''),
+  error: text('error'),
+  initiatedBy: text('initiated_by').notNull().references(() => user.id),
+  startedAt: integer('started_at', { mode: 'timestamp_ms' }).notNull(),
+  finishedAt: integer('finished_at', { mode: 'timestamp_ms' }),
+}, (table) => [index('agent_run_conversation_idx').on(table.conversationId)]);
+
+export const agentMessage = sqliteTable('agent_message', {
+  id: text('id').primaryKey(),
+  conversationId: text('conversation_id').notNull().references(() => agentConversation.id),
+  seq: integer('seq').notNull(),
+  role: text('role', { enum: ['user', 'ceo', 'worker'] }).notNull(),
+  authorId: text('author_id').references(() => user.id),
+  runId: text('run_id').references(() => agentRun.id),
+  body: text('body').notNull(),
+  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+}, (table) => [uniqueIndex('agent_message_seq_idx').on(table.conversationId, table.seq)]);

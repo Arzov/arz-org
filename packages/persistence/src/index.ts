@@ -9,6 +9,7 @@ import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
 import type { SeedConfiguration } from '../../configuration/src/index.ts';
 import { assertContentOnlyChange, assertWorkerConsolidation, validateRegisteredChanges, type RegisteredConfigurationChange } from '../../configuration/src/reconciliation.ts';
 import * as schema from './schema.ts';
+import { createChatStore } from './chat.ts';
 import { createTaskStore } from './tasks.ts';
 
 export { schema };
@@ -103,6 +104,7 @@ export function openPersistence(path: string) {
         return db.select().from(schema.configurationChange).all();
       },
       tasks: createTaskStore(sqlite, db, catalog),
+      chat: createChatStore(sqlite, db),
       initialize(configuration: SeedConfiguration, email: string, passwordHash: string, credentialFile: string, password: string) {
         sqlite.transaction(() => {
           if (assertSnapshot(configuration)) return;

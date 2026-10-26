@@ -206,6 +206,14 @@ footer span { padding: 0 10px; }
 .task-audit .muted { font-size: .7rem; overflow-wrap: anywhere; }
 .task-audit p { margin: 5px 0; }
 .task-audit time { color: var(--muted); font-size: .65rem; }
+.task-chat { margin-top: 28px; border-top: 1px solid var(--line); padding-top: 16px; }
+.chat-messages { list-style: none; padding: 0; margin: 14px 0; display: grid; gap: 10px; }
+.chat-messages li { padding: 10px 12px; border-radius: 7px; background: var(--subtle); font-size: .78rem; }
+.chat-messages li.chat-user { background: var(--surface); border: 1px solid var(--line); }
+.chat-messages li.chat-worker { border-left: 2px solid var(--strong-line); }
+.chat-messages p { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.chat-runs { padding-left: 18px; font-size: .7rem; color: var(--muted); }
+.task-chat textarea { width: 100%; }
 
 /* Approved definition metadata, shared by overview and dedicated routes. */
 .catalog { max-width: 1200px; margin: 0 auto; }

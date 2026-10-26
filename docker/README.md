@@ -1,6 +1,6 @@
 # Local Container Foundation
 
-`compose.yaml` builds a non-root application with a read-only root filesystem and a dedicated `/data` volume. Only loopback port 3000 is published. No Docker socket, provider credentials, host home, or repository worktree is mounted.
+`compose.yaml` builds a non-root application with a read-only root filesystem, a `/data` volume, and a `claude-home` volume for the Claude Code login. Only loopback port 3000 is published. No Docker socket, provider credentials, host home, or repository worktree is mounted.
 
 | Operation | Command / boundary |
 |---|---|
@@ -9,9 +9,11 @@
 | Initial access | Authorized operator reads `/data/initial-password` locally; never paste it into chat, logs, screenshots, or Git |
 | Operator-only password display | `docker compose exec app cat /data/initial-password`; enter it directly into the local login form, then rotate |
 | Default identity | `admin@arzov.local`; change default email before first initialization using `ARZ_BOOTSTRAP_EMAIL` |
+| Claude Code login (once) | Admin → **Runtime** → Connect Claude: open the sign-in link, paste the `code#state` Claude shows; the CLI stores the login in `claude-home`. The code is never stored or logged. Terminal fallback: `docker compose exec -it app claude` then `/login` |
+| Claude Code check | `docker compose exec app claude --version`; pinned `@anthropic-ai/claude-code@2.1.296`, auto-update disabled |
 | Normal shutdown | `docker compose down`; volume preserved |
 | Destructive reset | Not part of ordinary startup; deleting `app-data` destroys identities and operational data and requires exact confirmation |
 
 The authentication secret is generated once in `/data/auth-secret`, with private file permissions. Preserve it with its database; do not regenerate it on restart. Initial-password files never reset an existing admin. Changed definitions require a supported exact revision-pinned reconciliation; the registered Worker consolidation preserves the previous snapshot, identities and historical assignments. Unregistered drift still fails closed, with no automatic overwrite.
 
-This slice has no runner service, AI subscriptions, chat execution, board, connector authentication, public TLS endpoint, MFA, or release updater. Do not expose it publicly. Source builds may use native dependency compilers; no project Python tooling is installed in the final image.
+The CEO chat spawns the read-only Claude Code CLI inside the container with an allowlisted environment (no application secrets). There are no connectors, file edits, command execution, public TLS endpoint, MFA, or release updater. Do not expose it publicly. Source builds may use native dependency compilers; no project Python tooling is installed in the final image.

@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { User } from './api';
 import { Catalog, InviteCollaborator, useCatalog } from './Catalog';
+import { ClaudeRuntime } from './ClaudeRuntime';
 import { TaskBoard } from './TaskBoard';
 import { useFocusScope } from './Modal';
 
@@ -11,11 +12,13 @@ const routes = [
   { key: 'skills', label: 'Skills', icon: '⊞' },
   { key: 'overview', label: 'Overview', icon: '◫' },
   { key: 'collaborators', label: 'Collaborators', icon: '♧' },
+  { key: 'runtime', label: 'Runtime', icon: '⚙' },
 ] as const;
 type Route = typeof routes[number]['key'];
+const adminOnly = new Set<string>(['collaborators', 'runtime']);
 function readRoute(role: User['role']): Route {
   const hash = window.location.hash.slice(1);
-  return routes.some(route => route.key === hash) && (hash !== 'collaborators' || role === 'admin') ? hash as Route : 'tasks';
+  return routes.some(route => route.key === hash) && (!adminOnly.has(hash) || role === 'admin') ? hash as Route : 'tasks';
 }
 function initialTheme(): 'light' | 'dark' {
   try { return localStorage.getItem('arz-theme') === 'dark' ? 'dark' : 'light'; }
@@ -56,7 +59,7 @@ export function Workspace({ user, onSessionExpired, accountControls }: { user: U
     <div ref={sidebar} id="workspace-sidebar" className={`workspace-sidebar${sidebarOpen ? ' is-open' : ''}`} role={sidebarOpen ? 'dialog' : 'complementary'} aria-modal={sidebarOpen || undefined} aria-label="Workspace sidebar" tabIndex={-1}>
       <div className="workspace-brand"><span className="workspace-monogram" aria-hidden="true">A</span><div><strong>Arzov</strong><span>Organization workspace</span></div><button type="button" className="mobile-nav-close" aria-label="Close sidebar" onClick={() => setSidebarOpen(false)}>×</button></div>
       <p className="nav-caption">WORKSPACE</p>
-      <nav aria-label="Workspace">{routes.filter(item => item.key !== 'collaborators' || user.role === 'admin').map(item => <a key={item.key} href={`#${item.key}`} aria-current={route === item.key ? 'page' : undefined} onClick={() => { setRoute(item.key); setSidebarOpen(false); }}><span className="nav-icon" aria-hidden="true">{item.icon}</span>{item.label}</a>)}</nav>
+      <nav aria-label="Workspace">{routes.filter(item => !adminOnly.has(item.key) || user.role === 'admin').map(item => <a key={item.key} href={`#${item.key}`} aria-current={route === item.key ? 'page' : undefined} onClick={() => { setRoute(item.key); setSidebarOpen(false); }}><span className="nav-icon" aria-hidden="true">{item.icon}</span>{item.label}</a>)}</nav>
       <div className="sidebar-bottom"><p className="sidebar-boundary">One organization.<br />Intentional, persisted work.</p><button className="theme-toggle" type="button" onClick={toggleTheme}><span aria-hidden="true">{theme === 'light' ? '◐' : '◑'}</span> Theme: {theme === 'light' ? 'Light' : 'Dark'}</button>
         <div className="workspace-account"><span className="avatar" aria-hidden="true">{user.email.slice(0, 1).toUpperCase()}</span><div><span className="account-email">{user.email}</span><span className="account-role">{user.role}</span></div></div>{accountControls}
       </div>
@@ -66,6 +69,7 @@ export function Workspace({ user, onSessionExpired, accountControls }: { user: U
         {error ? <section className="auth-panel"><h1>Catalog unavailable</h1><p role="alert" className="error">{error}</p><button type="button" onClick={retry}>Retry catalog</button></section>
           : !data ? <p role="status" className="loading">Loading the approved catalog…</p>
           : route === 'tasks' ? <TaskBoard catalog={data} user={user} onSessionExpired={onSessionExpired} />
+          : route === 'runtime' ? <ClaudeRuntime onSessionExpired={onSessionExpired} />
           : route === 'collaborators' ? <div className="collaborators-page"><h1>Collaborators</h1><p className="muted">Invitation-only access to the shared Arzov workspace.</p><InviteCollaborator onSessionExpired={onSessionExpired} /><p className="form-note">This slice supports creating invitations, not listing or managing existing accounts.</p></div>
           : <Catalog data={data} view={route} user={user} onSessionExpired={onSessionExpired} />}
       </main>

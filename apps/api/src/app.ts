@@ -9,6 +9,10 @@ import { loadConfiguration } from '../../../packages/configuration/src/index.ts'
 import { loadReconciliations } from '../../../packages/configuration/src/reconciliation.ts';
 import { openPersistence, schema } from '../../../packages/persistence/src/index.ts';
 import { createCredentialLock } from './credential-lock.ts';
+import { loadAgentPrompts, type AgentRunner } from '../../../packages/runner/src/claude.ts';
+import type { ClaudeAuth } from '../../../packages/runner/src/claude-auth.ts';
+import { registerChatRoutes } from './chat.ts';
+import { registerRuntimeRoutes } from './runtime.ts';
 import { registerTaskRoutes } from './tasks.ts';
 
 export interface AppOptions {
@@ -19,6 +23,10 @@ export interface AppOptions {
   bootstrapEmail?: string;
   bootstrapPasswordFile: string;
   now?: () => Date;
+  /** Absent: chat history stays readable, but new agent runs answer 503. */
+  agentRunner?: AgentRunner;
+  /** Absent: runtime login endpoints answer 503. */
+  claudeAuth?: ClaudeAuth;
 }
 
 const email = z.email().max(254).transform((value) => value.toLowerCase());
@@ -55,6 +63,7 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
   const bootstrapEmail = email.parse(options.bootstrapEmail ?? 'admin@arzov.local');
   const configuration = await loadConfiguration(options.configRoot);
   const reconciliations = await loadReconciliations(options.configRoot);
+  const prompts = await loadAgentPrompts(options.configRoot);
   const persistence = openPersistence(options.databasePath);
   let app: FastifyInstance | undefined;
   try {
@@ -131,6 +140,8 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
     }
 
     registerTaskRoutes(server, { tasks: persistence.tasks, authorize: (request, reply) => authorize(request, reply, true), now });
+    registerRuntimeRoutes(server, { auth: options.claudeAuth, authorize: (request, reply) => authorize(request, reply, true, true) });
+    registerChatRoutes(server, { persistence, runner: options.agentRunner, prompts, cwd: options.configRoot, authorize: (request, reply) => authorize(request, reply, true), now });
     server.get('/api/health', async () => ({ status: 'ok' }));
     const sessionHandler = async (request: FastifyRequest, reply: FastifyReply) => {
       const user = await authorize(request, reply);

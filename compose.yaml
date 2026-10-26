@@ -17,9 +17,10 @@ services:
       ARZ_DATA_DIR: /data
     volumes:
       - app-data:/data
+      - claude-home:/home/node/.claude
     read_only: true
     tmpfs:
-      - /tmp:rw,noexec,nosuid,size=32m
+      - /tmp:rw,noexec,nosuid,size=256m
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -34,3 +35,4 @@ services:
       retries: 3
 volumes:
   app-data:
+  claude-home:

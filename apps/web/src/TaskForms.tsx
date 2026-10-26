@@ -3,6 +3,7 @@ import { ApiError, type User } from './api';
 import type { CatalogData } from './Catalog';
 import { Modal } from './Modal';
 import { requiredConfirmation, statusChoices, statusNames, taskFailure, taskJson, taskRecord, type Task, type TaskEvent, type TaskPriority, type TaskStatus, type PatchTaskInput } from './tasks';
+import { TaskChat } from './TaskChat';
 
 interface Draft { title: string; description: string; assigneeAgentKey: string; priority: TaskPriority }
 const draftFrom = (task: Task): Draft => ({ title: task.title, description: task.description, assigneeAgentKey: task.assigneeAgentKey ?? '', priority: task.priority });
@@ -185,6 +186,7 @@ export function TaskDetails({ initialTask, catalog, user, onClose, onSaved, onSe
     </form>
     {error && <p className="error" role="alert">{error}</p>}
     {(awaitingApproval || notice) && <p className="notice" role="status">{awaitingApproval ? 'This task is awaiting administrator approval.' : notice}</p>}
+    <TaskChat taskId={task.id} onSessionExpired={onSessionExpired} />
     <section className="task-audit" aria-labelledby="activity-title"><h3 id="activity-title">Activity</h3>
       {auditError ? <><p className="error" role="alert">{auditError}</p><button type="button" onClick={() => setAuditReload(value => value + 1)}>Retry activity</button></>
         : events === null ? <p className="muted">Loading activity…</p>
