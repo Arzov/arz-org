@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import Database from 'better-sqlite3';
 import { createApp } from '../../apps/api/src/app.ts';
+import { undoOrganizations } from '../migration-fixture.ts';
 
 describe('persisted task board HTTP contract', () => {
   let directory: string;
@@ -168,6 +169,7 @@ describe('persisted task board HTTP contract', () => {
     await app.close();
     // Synthetic isolated fixture only: reconstruct the previously deployed 0000 schema.
     const database = new Database(settings().databasePath);
+    undoOrganizations(database);
     database.exec('DROP TABLE chat_activity; DROP TABLE chat_runtime_session; DROP TABLE chat_message; DROP TABLE chat_run; DROP TABLE chat_session;');
     database.exec('DROP TABLE task_event; DROP TABLE task; DROP TABLE task_agent; DROP TABLE task_project;');
     database.exec('DROP TABLE IF EXISTS configuration_change;');

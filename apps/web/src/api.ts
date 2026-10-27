@@ -5,13 +5,35 @@ export class ApiError extends Error {
   }
 }
 
+const organizationStorageKey = 'arz-organization';
+/** In-memory copy for browsers whose storage is unavailable. */
+let organizationMemory: string | null = null;
+
+/** The organization every request is scoped to, persisted across reloads. */
+export function activeOrganizationId(): string | null {
+  try { return localStorage.getItem(organizationStorageKey); }
+  catch { return organizationMemory; }
+}
+
+export function setActiveOrganization(id: string | null) {
+  organizationMemory = id;
+  try {
+    if (id) localStorage.setItem(organizationStorageKey, id);
+    else localStorage.removeItem(organizationStorageKey);
+  } catch { /* Storage is optional; the in-memory copy still scopes requests. */ }
+}
+
 export async function request(path: string, body?: object, signal?: AbortSignal, method?: 'PATCH' | 'PUT' | 'DELETE'): Promise<Response> {
+  const headers: Record<string, string> = body ? { 'Content-Type': 'application/json' } : {};
+  const organization = activeOrganizationId();
+  if (organization) headers['X-Arzov-Organization'] = organization;
   const response = await fetch(path, {
     method: method ?? (body ? 'POST' : 'GET'),
     credentials: 'same-origin',
     cache: 'no-store',
     signal,
-    ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}),
+    headers,
+    ...(body ? { body: JSON.stringify(body) } : {}),
   });
   if (!response.ok) {
     const data = await response.json().catch(() => null) as { error?: unknown } | null;
@@ -20,23 +42,42 @@ export async function request(path: string, body?: object, signal?: AbortSignal,
   return response;
 }
 
+export type Role = 'admin' | 'collaborator';
+export interface Organization { id: string; key: string; name: string }
+export interface Membership extends Organization { role: Role }
+
+/** `role` and `organization` describe the active organization. */
 export interface User {
   id: string;
   email: string;
-  role: 'admin' | 'collaborator';
+  name: string;
+  role: Role;
   mustChangePassword: boolean;
+  instanceOwner: boolean;
+  organization: Organization | null;
+  organizations: Membership[];
+}
+
+export const roleLabels: Record<Role, string> = { admin: 'Admin', collaborator: 'Collaborator' };
+
+/** Validates a session user and adopts its active organization for later requests. */
+export function acceptSession(data: { user?: User } | null): User {
+  const user = data?.user;
+  if (!user || typeof user.email !== 'string' ||
+    !['admin', 'collaborator'].includes(user.role) ||
+    typeof user.mustChangePassword !== 'boolean' ||
+    !Array.isArray(user.organizations) ||
+    (user.organization !== null && typeof user.organization?.id !== 'string')) {
+    throw new Error('Invalid session response');
+  }
+  setActiveOrganization(user.organization?.id ?? null);
+  return user;
 }
 
 export async function readSession(signal?: AbortSignal): Promise<User | null> {
   try {
     const response = await request('/api/session', undefined, signal);
-    const data = await response.json() as { user: User };
-    if (!data.user || typeof data.user.email !== 'string' ||
-      !['admin', 'collaborator'].includes(data.user.role) ||
-      typeof data.user.mustChangePassword !== 'boolean') {
-      throw new Error('Invalid session response');
-    }
-    return data.user;
+    return acceptSession(await response.json() as { user?: User });
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) return null;
     throw error;

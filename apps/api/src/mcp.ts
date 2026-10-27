@@ -33,7 +33,7 @@ type RunTokens = ReturnType<typeof createRunTokens>;
 export function mcpRunContext(tokens: RunTokens, url: string): RunContext {
   return (run, actor) => {
     // Agents act for the human with collaborator authority: they never accept, cancel or reopen work.
-    const { token, revoke } = tokens.issue({ id: actor.id, role: 'collaborator', agentKey: run.agentKey });
+    const { token, revoke } = tokens.issue({ id: actor.id, role: 'collaborator', organizationId: actor.organizationId, agentKey: run.agentKey });
     // Claude Code reads MCP servers from a file; Codex and OpenCode receive the token through their run environment.
     const path = run.harness === 'claude' ? join(tmpdir(), `arz-mcp-${run.runId}.json`) : undefined;
     if (path) writeFileSync(path, JSON.stringify({ mcpServers: { [MCP_SERVER]: { type: 'http', url, headers: { Authorization: `Bearer ${token}` } } } }), { mode: 0o600, flag: 'wx' });
@@ -74,13 +74,13 @@ const summary = ({ id: _id, description: _description, createdBy: _by, ...task }
 export function registerMcpRoutes(server: FastifyInstance, options: { tasks: Tasks; repositories?: (userId: string) => Connections['repositories']; tokens: RunTokens; now: () => Date }): void {
   const { tasks, now } = options;
   const handlers: { [name in ToolName]: (input: z.infer<typeof tools[name]['input']>, actor: TaskActor) => unknown } = {
-    list_tasks: ({ limit, ...query }) => {
-      const result = tasks.list({ ...query, limit: limit ?? 50, offset: 0 });
+    list_tasks: ({ limit, ...query }, actor) => {
+      const result = tasks.in(actor.organizationId).list({ ...query, limit: limit ?? 50, offset: 0 });
       return { total: result.total, tasks: result.tasks.map(summary) };
     },
-    get_task: ({ identifier }) => tasks.byIdentifier(identifier),
-    create_task: (input, actor) => tasks.create(input, actor, now()),
-    update_task: ({ identifier, ...patch }, actor) => tasks.patch(tasks.byIdentifier(identifier).id, patch, actor, now()),
+    get_task: ({ identifier }, actor) => tasks.in(actor.organizationId).byIdentifier(identifier),
+    create_task: (input, actor) => tasks.in(actor.organizationId).create(input, actor, now()),
+    update_task: ({ identifier, ...patch }, actor) => { const scope = tasks.in(actor.organizationId); return scope.patch(scope.byIdentifier(identifier).id, patch, actor, now()); },
     list_repositories: (_input, actor) => github(actor).repositories(),
     get_repository: ({ name }, actor) => github(actor).repository(name),
   };

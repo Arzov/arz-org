@@ -9,7 +9,7 @@ Arzov Org Tasks are the sole operational record for plans, evidence, status, and
 | Title | Concise outcome; never prefixes scope or department |
 | Description | Markdown: `## Objective` plus a `## Tasks` checklist; keep the checklist current while working |
 | Type | Exactly one `type:*` label: `feature`, `task`, `bug`, `chore`, `campaign`, `decision`, `skill-candidate` |
-| Project / scope | `ARZ` (Arzov organization, governance and products) or `STG` (Streeling); drives the identifier `ARZ-n`/`STG-n` |
+| Project / scope | `ARZ` (Arzov organization, governance and products) or `STG` (Streeling); drives the identifier `ARZ-n`/`STG-n`. `ORG` is reserved by Arzov Org for changes to the organization and the app itself (skills, agents, projects, connectors, publishing); admin changes made directly are recorded as closed `ORG` tasks |
 | Tags | Optional department (`str`, `tch`, `grw`, `dsn`, `lgl`, `fin`), priority, target date |
 | Repositories | Repositories the task touches, chosen from its project's registry entries (short names such as `stg-api`) |
 | Pull requests | Linked automatically: put the task identifier in the PR branch (`feat/stg-12-topic`), title or description |

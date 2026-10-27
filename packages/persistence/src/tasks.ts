@@ -10,16 +10,36 @@ import {
 import * as schema from './schema.ts';
 
 // `assignee_agent_key` is a retired column kept only as history; tasks are not assigned to agents.
-const taskDTO = ({ assigneeAgentKey: _retired, ...row }: typeof schema.task.$inferSelect): Task => ({
+const taskDTO = ({ assigneeAgentKey: _retired, organizationId: _organization, ...row }: typeof schema.task.$inferSelect): Task => ({
   ...row, archivedAt: row.archivedAt ? row.archivedAt.toISOString() : null, createdAt: row.createdAt.toISOString(), updatedAt: row.updatedAt.toISOString(),
 });
 const eventDTO = (row: typeof schema.taskEvent.$inferSelect): TaskEvent => ({ ...row, createdAt: row.createdAt.toISOString() });
 
+/** The reserved system scope: tasks about the organization and the app itself (skills, agents, connectors, publishing). */
+export const SYSTEM_PROJECT = { key: 'org', prefix: 'ORG' } as const;
+
 export function createTaskStore(sqlite: Database.Database, db: BetterSQLite3Database<typeof schema>, catalog: () => SeedConfiguration) {
+  /** Every organization gets the system scope and the catalog projects, each with its own prefix and counter. */
+  function initializeCatalog(organizationId?: string) {
+    sqlite.transaction(() => {
+      const organizations = organizationId ? [organizationId] : db.select({ id: schema.organization.id }).from(schema.organization).all().map((row) => row.id);
+      for (const id of organizations) {
+        db.insert(schema.taskProject).values({ organizationId: id, key: SYSTEM_PROJECT.key, prefix: SYSTEM_PROJECT.prefix, system: true }).onConflictDoNothing().run();
+        for (const project of catalog().projects) {
+          db.insert(schema.taskProject).values({ organizationId: id, key: project.key, prefix: project.acronym }).onConflictDoNothing().run();
+        }
+      }
+    }).immediate();
+  }
+
+  /** The task store for one organization: every read and write stays inside it. */
+  function scoped(organizationId: string) {
+  const inOrganization = eq(schema.task.organizationId, organizationId);
   function references(projectKey?: string) {
-    if (projectKey !== undefined && !catalog().projects.some((project) => project.key === projectKey)) {
-      throw new TaskError(400, 'Unknown project');
-    }
+    if (projectKey === undefined) return;
+    const project = db.select().from(schema.taskProject)
+      .where(and(eq(schema.taskProject.organizationId, organizationId), eq(schema.taskProject.key, projectKey))).get();
+    if (!project) throw new TaskError(400, 'Unknown project');
   }
 
   /** Only repositories registered for the task's project; order kept, duplicates dropped. */
@@ -31,23 +51,15 @@ export function createTaskStore(sqlite: Database.Database, db: BetterSQLite3Data
   }
 
   function find(id: string) {
-    const row = db.select().from(schema.task).where(eq(schema.task.id, id)).get();
+    const row = db.select().from(schema.task).where(and(eq(schema.task.id, id), inOrganization)).get();
     if (!row) throw new TaskError(404, 'Task not found');
     return row;
   }
 
   return {
-    initializeCatalog() {
-      sqlite.transaction(() => {
-        const current = catalog();
-        for (const project of current.projects) {
-          db.insert(schema.taskProject).values({ key: project.key, acronym: project.acronym }).onConflictDoNothing().run();
-        }
-      }).immediate();
-    },
     get(id: string): Task { return taskDTO(find(id)); },
     byIdentifier(identifier: string): Task {
-      const row = db.select().from(schema.task).where(eq(schema.task.identifier, identifier)).get();
+      const row = db.select().from(schema.task).where(and(eq(schema.task.identifier, identifier), inOrganization)).get();
       if (!row) throw new TaskError(404, 'Task not found');
       return taskDTO(row);
     },
@@ -57,6 +69,7 @@ export function createTaskStore(sqlite: Database.Database, db: BetterSQLite3Data
       // Escape the escape character as well as SQL wildcard characters: search is literal.
       const pattern = `%${(input.search ?? '').replace(/[\\%_]/g, '\\$&')}%`;
       const where = and(
+        inOrganization,
         input.projectKey === undefined ? undefined : eq(schema.task.projectKey, input.projectKey),
         input.status === undefined ? undefined : eq(schema.task.status, input.status),
         input.archived ? isNotNull(schema.task.archivedAt) : isNull(schema.task.archivedAt),
@@ -78,10 +91,10 @@ export function createTaskStore(sqlite: Database.Database, db: BetterSQLite3Data
       return sqlite.transaction(() => {
         references(input.projectKey);
         const project = db.update(schema.taskProject).set({ counter: sql`${schema.taskProject.counter} + 1` })
-          .where(eq(schema.taskProject.key, input.projectKey)).returning().get();
+          .where(and(eq(schema.taskProject.organizationId, organizationId), eq(schema.taskProject.key, input.projectKey))).returning().get();
         if (!project) throw new TaskError(400, 'Unknown project');
         const row = db.insert(schema.task).values({
-          id: randomUUID(), identifier: `${project.acronym}-${project.counter}`, title: input.title,
+          id: randomUUID(), organizationId, identifier: `${project.prefix}-${project.counter}`, title: input.title,
           description: input.description ?? '', projectKey: input.projectKey,
           priority: input.priority ?? 'medium', type: input.type ?? 'task', department: input.department ?? null,
           targetDate: input.targetDate ?? null, repositories: repositoriesFor(input.projectKey, input.repositories) ?? [], status: input.status ?? 'backlog', version: 1, createdBy: actor.id, createdAt: now, updatedAt: now,
@@ -153,4 +166,7 @@ export function createTaskStore(sqlite: Database.Database, db: BetterSQLite3Data
       return db.select().from(schema.taskEvent).where(eq(schema.taskEvent.taskId, id)).orderBy(asc(schema.taskEvent.version)).all().map(eventDTO);
     },
   };
+  }
+
+  return { initializeCatalog, in: scoped };
 }

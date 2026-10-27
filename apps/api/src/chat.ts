@@ -121,31 +121,31 @@ export function registerChatRoutes(server: FastifyInstance, options: {
     } finally { active.delete(run.sessionId); context?.release(); }
   }
 
-  server.get('/api/chat/sessions', route((_request, _reply, actor) => ({ sessions: persistence.chat.list(actor.id) })));
+  server.get('/api/chat/sessions', route((_request, _reply, actor) => ({ sessions: persistence.chat.list(actor) })));
   server.post('/api/chat/sessions', route((request, reply, actor) => {
     const input = sessionInput.parse(request.body);
     primaryAgent(input.agentKey, input.harness);
     assertChoice(input.harness, input.model, input.effort);
-    const session = persistence.chat.create({ ...input, ownerId: actor.id, now: now() });
+    const session = persistence.chat.create({ ...input, owner: actor, now: now() });
     return reply.code(201).send({ session });
   }));
   server.delete('/api/chat/sessions/:id', route((request, _reply, actor) => {
-    persistence.chat.remove(idInput.parse(request.params).id, actor.id);
+    persistence.chat.remove(idInput.parse(request.params).id, actor);
     return { deleted: true };
   }));
   server.post('/api/chat/sessions/:id/stop', route((request, reply, actor) => {
     const { id } = idInput.parse(request.params);
-    persistence.chat.thread(id, actor.id);
+    persistence.chat.thread(id, actor);
     const controller = active.get(id);
     if (!controller) throw new TaskError(409, 'No agent is running in this session');
     controller.abort();
     return reply.code(202).send({ stopping: true });
   }));
-  server.get('/api/chat/sessions/:id', route((request, _reply, actor) => persistence.chat.thread(idInput.parse(request.params).id, actor.id)));
+  server.get('/api/chat/sessions/:id', route((request, _reply, actor) => persistence.chat.thread(idInput.parse(request.params).id, actor)));
   server.post('/api/chat/sessions/:id/messages', route((request, reply, actor) => {
     const { id } = idInput.parse(request.params);
     const input = messageInput.parse(request.body);
-    const { session } = persistence.chat.thread(id, actor.id);
+    const { session } = persistence.chat.thread(id, actor);
     // Agent and runtime may change on any message; omitted values keep the session's last choice.
     const agentKey = input.agentKey ?? session.agentKey;
     const harness = input.harness ?? session.harness;
@@ -154,9 +154,9 @@ export function registerChatRoutes(server: FastifyInstance, options: {
     if (!options.runner) return reply.code(503).send({ error: 'Agent runtime unavailable' });
     const run = persistence.chat.begin({
       id, agentKey, harness, presetSession: adapters[harness].presetSession, model: input.model, effort: input.effort,
-      actorId: actor.id, body: input.body, now: now(),
+      actor, body: input.body, now: now(),
     });
     void execute(run, input.model, promptWithHistory(run.unseen, actor.email, input.body), actor, options.runner);
-    return reply.code(202).send({ thread: persistence.chat.thread(id, actor.id) });
+    return reply.code(202).send({ thread: persistence.chat.thread(id, actor) });
   }));
 }

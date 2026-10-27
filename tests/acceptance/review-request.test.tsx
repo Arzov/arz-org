@@ -9,7 +9,7 @@ import type { Task } from '../../packages/domain/src/tasks.ts';
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 const task: Task = { id: 'task', identifier: 'STG-1', title: 'Change by collaborator', description: '', projectKey: 'streeling', priority: 'medium', type: 'task', department: null, targetDate: null, repositories: [], resolution: null, archivedAt: null, status: 'in_progress', version: 3, createdBy: 'contributor', createdAt: '2026-10-26T00:00:00Z', updatedAt: '2026-10-26T00:00:00Z' };
-const user = { id: 'contributor', email: 'contributor@example.com', role: 'collaborator' as const, mustChangePassword: false };
+const user = { id: 'contributor', email: 'contributor@example.com', role: 'collaborator' as const, mustChangePassword: false, name: 'Synthetic Person', instanceOwner: false, organization: { id: 'org-arzov', key: 'arzov', name: 'Arzov' }, organizations: [{ id: 'org-arzov', key: 'arzov', name: 'Arzov', role: 'admin' as const }] };
 const catalog = { organization: { key: 'arzov', name: 'Arzov' }, revision: 'test', projects: [{ key: 'streeling', name: 'Streeling' }], agents: [{ key: 'worker', name: 'Worker', role: 'general' }], skills: [] };
 
 describe('collaborator completion means admin review', () => {

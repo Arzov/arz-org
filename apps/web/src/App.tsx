@@ -1,6 +1,9 @@
 import { LogOut } from 'lucide-react';
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import { ApiError, failureMessage, readSession, request, type User } from './api';
+import { useCallback, useEffect, useLayoutEffect, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
+import { ApiError, failureMessage, readSession, request, setActiveOrganization, type Organization, type User } from './api';
+import { Button } from './ui/Button';
+import { Field } from './ui/Field';
+import { Notice } from './ui/Notice';
 import { Workspace } from './Workspace';
 
 function AuthPanel({ eyebrow, title, children }: { eyebrow: string; title: string; children: ReactNode }) {
@@ -11,8 +14,8 @@ function AuthPanel({ eyebrow, title, children }: { eyebrow: string; title: strin
   </section>;
 }
 
-function SignIn({ onAuthenticated, notice }: { onAuthenticated: (user: User) => void; notice: string }) {
-  const [email, setEmail] = useState('');
+function SignIn({ onAuthenticated, notice, initialEmail = '' }: { onAuthenticated: (user: User) => void; notice: string; initialEmail?: string }) {
+  const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState('');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
@@ -106,7 +109,7 @@ function ChangePassword({ user, onAuthenticated, disabled, onPendingChange }: {
   </AuthPanel>;
 }
 
-function AcceptInvitation({ token, onDone }: { token: string; onDone: (notice: string) => void }) {
+function AcceptInvitation({ token, organization, onDone }: { token: string; organization: string; onDone: (notice: string) => void }) {
   const [password, setPassword] = useState('');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
@@ -129,7 +132,7 @@ function AcceptInvitation({ token, onDone }: { token: string; onDone: (notice: s
   }
 
   return <AuthPanel eyebrow="You’re invited" title="Join your workspace">
-    <p className="muted">Set a password to accept your single-use collaborator invitation.</p>
+    <p className="muted">Set a password to join {organization} as a collaborator. This invitation works once.</p>
     <form onSubmit={submit} aria-busy={pending}>
       <fieldset disabled={pending}>
         <label htmlFor="invite-password">New password</label>
@@ -143,9 +146,151 @@ function AcceptInvitation({ token, onDone }: { token: string; onDone: (notice: s
   </AuthPanel>;
 }
 
+
+/** Lowercase slug from a name: letters, numbers and single hyphens, starting with a letter, at most 32 characters. */
+export function organizationKey(name: string) {
+  return name.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-').replace(/^[^a-z]+/, '').slice(0, 32).replace(/-+$/, '');
+}
+
+async function setupRequired(signal: AbortSignal) {
+  try {
+    const data = await (await request('/api/setup', undefined, signal)).json() as { required?: unknown };
+    return data.required === true;
+  } catch {
+    return false;
+  }
+}
+
+/** First run: the one-time setup token creates the instance owner and the first organization. */
+function Setup({ onDone }: { onDone: (notice: string) => void }) {
+  const [form, setForm] = useState({ token: '', name: '', email: '', password: '', confirmation: '', organization: '', key: '' });
+  const [keyEdited, setKeyEdited] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState('');
+  const update = (field: keyof typeof form) => (event: ChangeEvent<HTMLInputElement>) => {
+    const value = event.target.value;
+    setForm(current => ({ ...current, [field]: value }));
+  };
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError('');
+    if (form.password !== form.confirmation) { setError('The passwords do not match.'); return; }
+    setPending(true);
+    try {
+      await request('/api/setup', { token: form.token.trim(), name: form.name.trim(), email: form.email.trim(), password: form.password, organization: { name: form.organization.trim(), key: form.key } });
+      onDone('Arzov Org is ready. Sign in with the account you just created.');
+    } catch (error) {
+      const status = error instanceof ApiError ? error.status : 0;
+      if (status === 409) onDone('This server is already set up.');
+      else setError(status === 403 ? 'The setup token is not valid.'
+        : status === 400 ? 'Check the details and try again. Passwords need 12 to 128 characters; the organization key needs 2 to 32 lowercase letters, numbers or hyphens and starts with a letter.'
+        : failureMessage(error, 'Unable to set up Arzov Org. Try again.'));
+      setPending(false);
+    }
+  }
+
+  return <AuthPanel eyebrow="First run" title="Set up Arzov Org">
+    <p className="muted">Create the owner account and your first organization. Everyone else joins by invitation.</p>
+    <form onSubmit={submit} aria-busy={pending}>
+      <fieldset disabled={pending}>
+        <Field id="setup-token" label="Setup token" hint={<>Run <code>docker compose exec app cat /data/setup-token</code> on the server.</>}>
+          <input id="setup-token" autoComplete="off" required aria-describedby="setup-token-hint" value={form.token} onChange={update('token')} />
+        </Field>
+        <Field id="setup-name" label="Your name"><input id="setup-name" autoComplete="name" required value={form.name} onChange={update('name')} /></Field>
+        <Field id="setup-email" label="Email"><input id="setup-email" type="email" autoComplete="username" required value={form.email} onChange={update('email')} /></Field>
+        <Field id="setup-password" label="Password" hint="12 to 128 characters.">
+          <input id="setup-password" type="password" autoComplete="new-password" required minLength={12} maxLength={128} aria-describedby="setup-password-hint" value={form.password} onChange={update('password')} />
+        </Field>
+        <Field id="setup-confirmation" label="Confirm password"><input id="setup-confirmation" type="password" autoComplete="new-password" required value={form.confirmation} onChange={update('confirmation')} /></Field>
+        <Field id="setup-organization" label="Organization name">
+          <input id="setup-organization" autoComplete="organization" required value={form.organization}
+            onChange={event => { const organization = event.target.value; setForm(current => ({ ...current, organization, key: keyEdited ? current.key : organizationKey(organization) })); }} />
+        </Field>
+        <Field id="setup-key" label="Organization key" hint="Lowercase letters, numbers and hyphens; starts with a letter.">
+          <input id="setup-key" className="mono" autoComplete="off" required minLength={2} maxLength={32} pattern="[a-z][a-z0-9\-]{1,31}" aria-describedby="setup-key-hint" value={form.key}
+            onChange={event => { setKeyEdited(true); update('key')(event); }} />
+        </Field>
+        <button className="primary" type="submit">{pending ? 'Setting up…' : 'Set up Arzov Org'}</button>
+      </fieldset>
+      {error && <Notice tone="error">{error}</Notice>}
+    </form>
+  </AuthPanel>;
+}
+
+const invalidInvitation = 'This invitation is invalid or has expired.';
+interface InvitationPreview { organization: { name: string }; email: string; existingAccount: boolean }
+
+/** An invitation for an email that already has an account: sign in as that email, then join. */
+function JoinInvitation({ token, invitation, onJoined }: { token: string; invitation: InvitationPreview; onJoined: () => void }) {
+  const [session, setSession] = useState<User | null | undefined>(undefined);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState('');
+  const organization = invitation.organization.name;
+  const mismatch = `This invitation is for ${invitation.email}. Sign out and sign in with that account.`;
+  const invited = (user: User) => user.email.toLowerCase() === invitation.email.toLowerCase();
+
+  useEffect(() => { void readSession().then(setSession, () => setSession(null)); }, []);
+
+  async function join() {
+    setPending(true);
+    setError('');
+    try {
+      const response = await request('/api/invitations/join', { token });
+      const data = await response.json() as { organization: Organization };
+      setActiveOrganization(data.organization.id);
+      onJoined();
+    } catch (error) {
+      const status = error instanceof ApiError ? error.status : 0;
+      setError(status === 403 ? mismatch : status === 400 || status === 404 ? invalidInvitation : failureMessage(error, `Unable to join ${organization}. Try again.`));
+      setPending(false);
+    }
+  }
+
+  async function signOut() {
+    await request('/api/auth/sign-out', {}).catch(() => undefined);
+    setSession(null);
+  }
+
+  if (session === undefined) return <p className="loading" role="status">Checking your session…</p>;
+  if (session === null) return <SignIn initialEmail={invitation.email} notice={`Sign in as ${invitation.email} to join ${organization}.`}
+    onAuthenticated={user => { setSession(user); if (invited(user)) void join(); }} />;
+  return <AuthPanel eyebrow="You’re invited" title={`Join ${organization}`}>
+    {invited(session) ? <>
+      <p className="muted">You are signed in as {session.email}. Join {organization} as a collaborator to work in its workspace.</p>
+      <Button variant="primary" disabled={pending} onClick={() => void join()}>{pending ? 'Joining…' : 'Join organization'}</Button>
+    </> : <>
+      <Notice tone="warning">{mismatch}</Notice>
+      <Button variant="primary" onClick={() => void signOut()}>Sign out</Button>
+    </>}
+    {error && <Notice tone="error">{error}</Notice>}
+  </AuthPanel>;
+}
+
+function Invitation({ token, onDone, onJoined }: { token: string; onDone: (notice: string) => void; onJoined: () => void }) {
+  const [invitation, setInvitation] = useState<InvitationPreview | null>(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    void request(`/api/invitations/${encodeURIComponent(token)}`).then(async response => setInvitation(await response.json() as InvitationPreview)).catch(error => {
+      setError(error instanceof ApiError && error.status === 404 ? invalidInvitation : failureMessage(error, 'Unable to open this invitation. Try again later.'));
+    });
+  }, [token]);
+
+  if (error) return <AuthPanel eyebrow="You’re invited" title="Invitation unavailable">
+    <Notice tone="error">{error}</Notice>
+    <button className="text-button" type="button" onClick={() => onDone('')}>Return to sign in</button>
+  </AuthPanel>;
+  if (!invitation) return <p className="loading" role="status">Opening your invitation…</p>;
+  if (!invitation.existingAccount) return <AcceptInvitation token={token} organization={invitation.organization.name} onDone={onDone} />;
+  return <JoinInvitation token={token} invitation={invitation} onJoined={onJoined} />;
+}
+
 export function App() {
   const [invitationToken, setInvitationToken] = useState<string | null>(() => new URLSearchParams(window.location.hash.slice(1)).get('invite'));
   const [session, setSession] = useState<User | null | undefined>(undefined);
+  const [setupNeeded, setSetupNeeded] = useState(false);
   const [sessionError, setSessionError] = useState('');
   const [attempt, setAttempt] = useState(0);
   const [notice, setNotice] = useState('');
@@ -157,17 +302,23 @@ export function App() {
     setNotice('Your session expired. Please sign in again.');
   }, []);
 
-  useEffect(() => {
-    // The token is already held in component memory before removing it from browser history.
+  // Layout effects run before every request effect, so the token leaves browser history before the first call.
+  useLayoutEffect(() => {
     if (new URLSearchParams(window.location.hash.slice(1)).has('invite')) {
       window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
     }
+  }, []);
+
+  useEffect(() => {
     if (invitationToken) return;
     const controller = new AbortController();
     setSession(undefined);
     setSessionError('');
-    void readSession(controller.signal).then(user => {
-      if (!controller.signal.aborted) setSession(user);
+    void readSession(controller.signal).then(async user => {
+      const required = user ? false : await setupRequired(controller.signal);
+      if (controller.signal.aborted) return;
+      setSetupNeeded(required);
+      setSession(user);
     }).catch(error => {
       if (!controller.signal.aborted) setSessionError(failureMessage(error, 'Unable to check your session. Check your connection and try again.'));
     });
@@ -192,7 +343,8 @@ export function App() {
 
   if (session && !session.mustChangePassword && !invitationToken) return <div className="app-shell is-workspace">
     <a className="skip-link" href="#main" onClick={event => { event.preventDefault(); document.getElementById('main')?.focus(); }}>Skip to content</a>
-    <Workspace user={session} onSessionExpired={expireSession} accountControls={<>
+    {/* Keyed by organization so every page reloads its data after a switch. */}
+    <Workspace key={session.organization?.id} user={session} onSessionExpired={expireSession} onSessionChange={setSession} accountControls={<>
       <button className="workspace-signout" type="button" disabled={signingOut} onClick={() => void signOut()}><LogOut size={16} aria-hidden="true" />{signingOut ? 'Signing out…' : 'Sign out'}</button>
       {signOutError && <p className="error" role="alert">{signOutError}</p>}
     </>} />
@@ -206,10 +358,10 @@ export function App() {
     </header>
     <main id="main" tabIndex={-1}>
       {signOutError && <p className="error" role="alert">{signOutError}</p>}
-      {invitationToken ? <AcceptInvitation token={invitationToken} onDone={message => { setInvitationToken(null); setNotice(message); }} />
+      {invitationToken ? <Invitation token={invitationToken} onDone={message => { setInvitationToken(null); setNotice(message); }} onJoined={() => { setNotice(''); setInvitationToken(null); }} />
         : sessionError ? <section className="auth-panel"><h1>Workspace unavailable</h1><p role="alert" className="error">{sessionError}</p><button type="button" onClick={() => setAttempt(value => value + 1)}>Retry session check</button></section>
         : session === undefined ? <p className="loading" role="status">Checking your session…</p>
-        : session === null ? <SignIn onAuthenticated={setSession} notice={notice} />
+        : session === null ? setupNeeded ? <Setup onDone={message => { setSetupNeeded(false); setNotice(message); }} /> : <SignIn onAuthenticated={setSession} notice={notice} />
         : session.mustChangePassword ? <ChangePassword user={session} onAuthenticated={setSession} disabled={signingOut} onPendingChange={setRotatingPassword} />
         : null}
     </main>

@@ -6,6 +6,7 @@ import { loadConfiguration, type SeedConfiguration } from '../../packages/config
 import { openPersistence } from '../../packages/persistence/src/index.ts';
 import { installation } from '../../packages/persistence/src/schema.ts';
 import { assertWorkerConsolidation, loadReconciliations, validateRegisteredChanges } from '../../packages/configuration/src/reconciliation.ts';
+import { adminActor, initialize } from '../persistence-fixture.ts';
 
 describe('explicit revision-pinned Worker consolidation', () => {
   let directory: string;
@@ -27,10 +28,11 @@ describe('explicit revision-pinned Worker consolidation', () => {
     const store = openPersistence(':memory:');
     try {
       const file = join(directory, 'initial');
-      store.initialize(legacy, 'synthetic@example.com', 'synthetic-hash', file, 'synthetic-only');
+      initialize(store, legacy, 'synthetic@example.com', 'synthetic-hash', file, 'synthetic-only');
       store.tasks.initializeCatalog();
-      const actor = store.findUser('synthetic@example.com')!;
-      const task = store.tasks.create({ title: 'Existing work', projectKey: 'arzov' }, { id: actor.id, role: 'admin' }, new Date());
+      const actor = adminActor(store, 'synthetic@example.com');
+      const tasks = store.tasks.in(actor.organizationId);
+      const task = tasks.create({ title: 'Existing work', projectKey: 'arzov' }, actor, new Date());
       expect(() => store.assertSnapshot(desired)).toThrow('revision mismatch');
       expect(() => store.reconcileConfiguration(desired, [])).toThrow();
       const change = { key: 'unified-worker-v1', kind: 'consolidate-workers' as const, fromRevision: oldRevision, toRevision: desired.revision };
@@ -39,10 +41,10 @@ describe('explicit revision-pinned Worker consolidation', () => {
       store.tasks.initializeCatalog();
       expect(store.catalog().agents.map((agent) => agent.key)).toEqual(['ceo', 'worker']);
       expect(store.findUser('synthetic@example.com')?.id).toBe(actor.id);
-      expect(store.tasks.get(task.id).title).toBe('Existing work');
-      expect(store.tasks.events(task.id)).toHaveLength(1);
+      expect(tasks.get(task.id).title).toBe('Existing work');
+      expect(tasks.events(task.id)).toHaveLength(1);
       expect(await readFile(file, 'utf8')).toBe('synthetic-only\n');
-      expect(store.tasks.create({ title: 'New work', projectKey: 'arzov' }, { id: actor.id, role: 'admin' }, new Date()).identifier).toBe('ARZ-2');
+      expect(tasks.create({ title: 'New work', projectKey: 'arzov' }, actor, new Date()).identifier).toBe('ARZ-2');
       expect(store.reconcileConfiguration(desired, [change])).toBe(false);
       expect(store.configurationChanges()).toHaveLength(1);
       expect(store.configurationChanges()[0]).toMatchObject({ key: change.key, fromRevision: oldRevision, toRevision: desired.revision });
@@ -53,7 +55,7 @@ describe('explicit revision-pinned Worker consolidation', () => {
     const desired = await loadConfiguration(process.cwd());
     const store = openPersistence(':memory:');
     try {
-      store.initialize({ ...desired, revision: oldRevision }, 'synthetic@example.com', 'synthetic-hash', join(directory, 'initial'), 'synthetic-only');
+      initialize(store, { ...desired, revision: oldRevision }, 'synthetic@example.com', 'synthetic-hash', join(directory, 'initial'), 'synthetic-only');
       expect(() => store.reconcileConfiguration(desired, [{ key: 'fake', kind: 'consolidate-workers', fromRevision: oldRevision, toRevision: desired.revision }])).toThrow();
     } finally { store.close(); }
   });
@@ -67,7 +69,7 @@ describe('explicit revision-pinned Worker consolidation', () => {
     if (field === 'hash') skill.contentHash = 'f'.repeat(64);
     const store = openPersistence(':memory:');
     try {
-      store.initialize(legacy, 'synthetic@example.com', 'synthetic-hash', join(directory, 'initial'), 'synthetic-only');
+      initialize(store, legacy, 'synthetic@example.com', 'synthetic-hash', join(directory, 'initial'), 'synthetic-only');
       const change = { key: 'unified-worker-v1', kind: 'consolidate-workers' as const, fromRevision: oldRevision, toRevision: desired.revision };
       await expect(Promise.resolve().then(() => store.reconcileConfiguration(desired, [change]))).rejects.toThrow();
       expect(store.catalog().revision).toBe(oldRevision);
@@ -126,7 +128,7 @@ describe('explicit revision-pinned Worker consolidation', () => {
     const desired = await loadConfiguration(process.cwd());
     const store = openPersistence(':memory:');
     try {
-      store.initialize(contentEdited(desired), 'synthetic@example.com', 'synthetic-hash', join(directory, 'initial'), 'synthetic-only');
+      initialize(store, contentEdited(desired), 'synthetic@example.com', 'synthetic-hash', join(directory, 'initial'), 'synthetic-only');
       const actor = store.findUser('synthetic@example.com')!;
       expect(store.reconcileConfiguration(desired, [])).toBe(true);
       expect(store.catalog()).toEqual(desired);
@@ -142,7 +144,7 @@ describe('explicit revision-pinned Worker consolidation', () => {
     const prior = contentEdited(desired);
     const store = openPersistence(':memory:');
     try {
-      store.initialize(prior, 'synthetic@example.com', 'synthetic-hash', join(directory, 'initial'), 'synthetic-only');
+      initialize(store, prior, 'synthetic@example.com', 'synthetic-hash', join(directory, 'initial'), 'synthetic-only');
       store.reconcileConfiguration(desired, []);
       store.reconcileConfiguration(prior, []);
       store.reconcileConfiguration(desired, []);
@@ -156,7 +158,7 @@ describe('explicit revision-pinned Worker consolidation', () => {
     prior.skills[0]!.description = 'Previous wording';
     const store = openPersistence(':memory:');
     try {
-      store.initialize(prior, 'synthetic@example.com', 'synthetic-hash', join(directory, 'initial'), 'synthetic-only');
+      initialize(store, prior, 'synthetic@example.com', 'synthetic-hash', join(directory, 'initial'), 'synthetic-only');
       expect(store.reconcileConfiguration(desired, [])).toBe(true);
       expect(store.catalog().skills[0]!.description).toBe(desired.skills[0]!.description);
     } finally { store.close(); }
@@ -169,7 +171,7 @@ describe('explicit revision-pinned Worker consolidation', () => {
     for (const project of prior.projects) { delete project.description; delete project.repositories; }
     const store = openPersistence(':memory:');
     try {
-      store.initialize(prior, 'synthetic@example.com', 'synthetic-hash', join(directory, 'initial'), 'synthetic-only');
+      initialize(store, prior, 'synthetic@example.com', 'synthetic-hash', join(directory, 'initial'), 'synthetic-only');
       expect(store.reconcileConfiguration(desired, [])).toBe(true);
       expect(store.catalog().projects.find((project) => project.key === 'streeling')!.repositories).toHaveLength(3);
       expect(store.catalog().agents[0]!.description).toBe(desired.agents[0]!.description);
@@ -183,7 +185,7 @@ describe('explicit revision-pinned Worker consolidation', () => {
     prior.skills = prior.skills.filter((skill) => skill.name !== 'arz-dsn-impeccable');
     const store = openPersistence(':memory:');
     try {
-      store.initialize(prior, 'synthetic@example.com', 'synthetic-hash', join(directory, 'initial'), 'synthetic-only');
+      initialize(store, prior, 'synthetic@example.com', 'synthetic-hash', join(directory, 'initial'), 'synthetic-only');
       expect(store.reconcileConfiguration(desired, [])).toBe(true);
       expect(store.catalog().skills.map((skill) => skill.key)).toContain('arzov/arz-dsn-impeccable');
       expect(store.configurationChanges()[0]).toMatchObject({ kind: 'skills-added', toRevision: desired.revision });
@@ -200,7 +202,7 @@ describe('explicit revision-pinned Worker consolidation', () => {
       if (field === 'project') (prior.projects[0] as { name: string }).name = 'Other';
       const store = openPersistence(':memory:');
       try {
-        store.initialize(prior, 'synthetic@example.com', 'synthetic-hash', join(directory, 'initial'), 'synthetic-only');
+        initialize(store, prior, 'synthetic@example.com', 'synthetic-hash', join(directory, 'initial'), 'synthetic-only');
         if (field === 'stored-revision') store.db.update(installation).set({ revision: 'd'.repeat(64) }).run();
         expect(() => store.reconcileConfiguration(desired, [])).toThrow();
         expect(store.configurationChanges()).toHaveLength(0);
@@ -213,7 +215,7 @@ describe('explicit revision-pinned Worker consolidation', () => {
     try {
       const inconsistent = structuredClone(desired);
       inconsistent.skills[0]!.description = 'Inconsistent stored content';
-      store.initialize(inconsistent, 'synthetic@example.com', 'synthetic-hash', join(directory, 'initial'), 'synthetic-only');
+      initialize(store, inconsistent, 'synthetic@example.com', 'synthetic-hash', join(directory, 'initial'), 'synthetic-only');
       expect(() => store.reconcileConfiguration(desired, [])).toThrow('snapshot mismatch');
       expect(store.configurationChanges()).toHaveLength(0);
     } finally { store.close(); }

@@ -37,11 +37,11 @@ describe('agent definitions and change proposals', () => {
     expect((await app.inject({ url: '/api/agents/worker', headers: { origin } })).statusCode).toBe(401);
   });
 
-  it('turns an edit into an ARZ task in review that an administrator closes directly', async () => {
+  it('turns an edit into an ORG-scoped task in review that an administrator closes directly', async () => {
     const created = await propose(ceoEdit);
     expect(created.statusCode).toBe(201);
     const task = created.json().task;
-    expect(task).toMatchObject({ identifier: 'ARZ-1', title: 'Agent change: update CEO', status: 'in_review', type: 'chore', department: 'str', projectKey: 'arzov' });
+    expect(task).toMatchObject({ identifier: 'ORG-1', title: 'Agent change: update CEO', status: 'in_review', type: 'chore', department: 'str', projectKey: 'org' });
     expect(task.description).toContain('| Description | Plans and delegates. |');
     expect(task.description).toContain('Fields changed: description, skills');
     expect(task.description).toContain('## Why\nShorter brief');

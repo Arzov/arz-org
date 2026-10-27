@@ -11,6 +11,9 @@ import { assertWorkerConsolidation, classifyAutomaticChange, validateRegisteredC
 import * as schema from './schema.ts';
 import { createChatStore } from './chat.ts';
 import { createTaskStore } from './tasks.ts';
+import { createOrganizationStore } from './organizations.ts';
+
+export { OrganizationError, ORGANIZATION_KEY, type Organization, type OrganizationRole, type Member } from './organizations.ts';
 
 export { schema };
 
@@ -59,18 +62,24 @@ export function openPersistence(path: string) {
       return true;
     }
 
-    function insertIdentity(email: string, name: string, passwordHash: string, role: 'admin' | 'collaborator', mustChangePassword: boolean) {
+    function insertIdentity(email: string, name: string, passwordHash: string, options: { mustChangePassword: boolean; instanceOwner?: boolean }) {
       const id = randomUUID();
       const timestamp = new Date();
-      db.insert(schema.user).values({ id, email, name, role, mustChangePassword, emailVerified: false, createdAt: timestamp, updatedAt: timestamp }).run();
+      // `role` is the legacy single-organization column, kept consistent; memberships carry the real role.
+      db.insert(schema.user).values({ id, email, name, role: options.instanceOwner ? 'admin' : 'collaborator', mustChangePassword: options.mustChangePassword, instanceOwner: options.instanceOwner ?? false, emailVerified: false, createdAt: timestamp, updatedAt: timestamp }).run();
       db.insert(schema.account).values({ id: randomUUID(), accountId: id, providerId: 'credential', userId: id, password: passwordHash, createdAt: timestamp, updatedAt: timestamp }).run();
+      return id;
     }
+    const hasUsers = () => !!db.select({ id: schema.user.id }).from(schema.user).get();
 
     function catalog(): SeedConfiguration {
       const current = currentInstallation();
       if (!current) throw new Error('Installation is not initialized');
       return JSON.parse(current.snapshot) as SeedConfiguration;
     }
+
+    const tasks = createTaskStore(sqlite, db, catalog);
+    const organizations = createOrganizationStore(sqlite, db, (organizationId) => tasks.initializeCatalog(organizationId));
 
     return {
       db,
@@ -106,17 +115,37 @@ export function openPersistence(path: string) {
       configurationChanges() {
         return db.select().from(schema.configurationChange).all();
       },
-      tasks: createTaskStore(sqlite, db, catalog),
+      tasks,
+      organizations,
       chat: createChatStore(sqlite, db),
-      initialize(configuration: SeedConfiguration, email: string, passwordHash: string, credentialFile: string, password: string) {
+      /** Stores the catalog snapshot of a new installation; an existing one must match its revision. */
+      ensureInstallation(configuration: SeedConfiguration) {
         sqlite.transaction(() => {
           if (assertSnapshot(configuration)) return;
-          if (db.select({ id: schema.user.id }).from(schema.user).get()) {
-            throw new Error('Uninitialized catalog with existing identities: restore a consistent backup before startup.');
-          }
-          writePrivateFile(credentialFile, password);
-          insertIdentity(email, 'Administrator', passwordHash, 'admin', true);
+          if (hasUsers()) throw new Error('Uninitialized catalog with existing identities: restore a consistent backup before startup.');
           db.insert(schema.installation).values({ id: 1, revision: configuration.revision, snapshot: JSON.stringify(configuration), initializedAt: new Date() }).run();
+        }).immediate();
+      },
+      /** No account exists yet: the server waits for first-run setup. */
+      needsSetup: () => !hasUsers(),
+      /** First-run setup: the instance owner and the first organization, which they administer. */
+      setup(input: { email: string; name: string; passwordHash: string; organization: { key: string; name: string } }, now: Date) {
+        return sqlite.transaction(() => {
+          if (hasUsers()) return undefined;
+          const owner = insertIdentity(input.email, input.name.trim(), input.passwordHash, { mustChangePassword: false, instanceOwner: true });
+          return organizations.create({ ...input.organization, createdBy: owner }, now);
+        }).immediate();
+      },
+      /**
+       * Programmatic first admin for automation and tests (never the server entry point): one-use password written to a
+       * private file, rotated at first sign-in, administering an organization named after the catalog.
+       */
+      bootstrap(configuration: SeedConfiguration, email: string, passwordHash: string, credentialFile: string, password: string) {
+        sqlite.transaction(() => {
+          if (hasUsers()) return;
+          writePrivateFile(credentialFile, password);
+          const admin = insertIdentity(email, 'Administrator', passwordHash, { mustChangePassword: true, instanceOwner: true });
+          organizations.create({ key: configuration.organization.key, name: configuration.organization.name, createdBy: admin }, new Date());
         }).immediate();
       },
       catalog,
@@ -129,23 +158,46 @@ export function openPersistence(path: string) {
       finishPasswordRotation(id: string) {
         db.update(schema.user).set({ mustChangePassword: false, updatedAt: new Date() }).where(eq(schema.user.id, id)).run();
       },
-      issueInvitation(email: string, name: string, tokenHash: string, expiresAt: Date, createdBy: string): boolean {
+      /** One pending invitation per organization and email; people who are already members are not invited again. */
+      issueInvitation(organizationId: string, email: string, name: string, tokenHash: string, expiresAt: Date, createdBy: string): boolean {
         return sqlite.transaction(() => {
-          if (db.select().from(schema.user).where(eq(schema.user.email, email)).get()) return false;
-          db.insert(schema.invitation).values({ email, name, tokenHash, expiresAt, createdBy })
-            .onConflictDoUpdate({ target: schema.invitation.email, set: { name, tokenHash, expiresAt, createdBy } }).run();
+          const existing = db.select().from(schema.user).where(eq(schema.user.email, email)).get();
+          if (existing && organizations.role(organizationId, existing.id)) return false;
+          db.insert(schema.invitation).values({ organizationId, email, name, tokenHash, expiresAt, createdBy })
+            .onConflictDoUpdate({ target: [schema.invitation.organizationId, schema.invitation.email], set: { name, tokenHash, expiresAt, createdBy } }).run();
           return true;
         }).immediate();
       },
+      /** What an invitation link leads to, without claiming it. */
+      invitation(tokenHash: string, now: Date) {
+        const row = db.select().from(schema.invitation).where(and(eq(schema.invitation.tokenHash, tokenHash), gt(schema.invitation.expiresAt, now))).get();
+        if (!row) return undefined;
+        const organization = organizations.get(row.organizationId)!;
+        return { organization: { id: organization.id, key: organization.key, name: organization.name }, email: row.email, existingAccount: !!db.select().from(schema.user).where(eq(schema.user.email, row.email)).get() };
+      },
+      /** New account from an invitation: identity and collaborator membership commit with the token claim. */
       acceptInvitation(tokenHash: string, passwordHash: string, now: Date): boolean {
         // No async work inside this transaction: token claim and identity commit together.
         return sqlite.transaction(() => {
-          const claimed = db.delete(schema.invitation)
-            .where(and(eq(schema.invitation.tokenHash, tokenHash), gt(schema.invitation.expiresAt, now)))
-            .returning().get();
-          if (!claimed) return false;
-          insertIdentity(claimed.email, claimed.name, passwordHash, 'collaborator', false);
+          const pending = db.select().from(schema.invitation).where(and(eq(schema.invitation.tokenHash, tokenHash), gt(schema.invitation.expiresAt, now))).get();
+          if (!pending || db.select().from(schema.user).where(eq(schema.user.email, pending.email)).get()) return false;
+          db.delete(schema.invitation).where(eq(schema.invitation.tokenHash, tokenHash)).run();
+          const userId = insertIdentity(pending.email, pending.name, passwordHash, { mustChangePassword: false });
+          organizations.join(pending.organizationId, userId, 'collaborator', now);
+          organizations.remember(userId, pending.organizationId);
           return true;
+        }).immediate();
+      },
+      /** An existing account joins the inviting organization; the signed-in email must be the invited one. */
+      joinInvitation(tokenHash: string, user: { id: string; email: string }, now: Date): 'joined' | 'invalid' | 'mismatch' {
+        return sqlite.transaction(() => {
+          const pending = db.select().from(schema.invitation).where(and(eq(schema.invitation.tokenHash, tokenHash), gt(schema.invitation.expiresAt, now))).get();
+          if (!pending) return 'invalid' as const;
+          if (pending.email.toLowerCase() !== user.email.toLowerCase()) return 'mismatch' as const;
+          db.delete(schema.invitation).where(eq(schema.invitation.tokenHash, tokenHash)).run();
+          organizations.join(pending.organizationId, user.id, 'collaborator', now);
+          organizations.remember(user.id, pending.organizationId);
+          return 'joined' as const;
         }).immediate();
       },
     };

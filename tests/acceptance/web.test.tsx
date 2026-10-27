@@ -21,7 +21,7 @@ describe('web first access', () => {
   });
 
   it('requires initial rotation before showing the catalog', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ user: { email: 'admin@arzov.local', role: 'admin', mustChangePassword: true } }), { status: 200 })));
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ user: { email: 'admin@arzov.local', role: 'admin', mustChangePassword: true, name: 'Admin', instanceOwner: true, organization: { id: 'org-arzov', key: 'arzov', name: 'Arzov' }, organizations: [{ id: 'org-arzov', key: 'arzov', name: 'Arzov', role: 'admin' }] } }), { status: 200 })));
     render(<App />);
     expect(await screen.findByRole('heading', { name: /change.*password/i })).toBeTruthy();
     expect(screen.queryByRole('heading', { name: /^projects$/i })).toBeNull();
@@ -29,7 +29,7 @@ describe('web first access', () => {
 
   it('renders projects with what they are about and the purpose of each repository', async () => {
     vi.stubGlobal('fetch', vi.fn().mockImplementation((url: string) => Promise.resolve(new Response(JSON.stringify(url === '/api/session'
-      ? { user: { email: 'admin@arzov.local', role: 'admin', mustChangePassword: false } }
+      ? { user: { email: 'admin@arzov.local', role: 'admin', mustChangePassword: false, name: 'Admin', instanceOwner: true, organization: { id: 'org-arzov', key: 'arzov', name: 'Arzov' }, organizations: [{ id: 'org-arzov', key: 'arzov', name: 'Arzov', role: 'admin' }] } }
       : { organization: { key: 'arzov', name: 'Arzov' }, projects: [{ key: 'streeling', name: 'Streeling', acronym: 'STG', description: 'Football social network.', repositories: [{ github: 'Arzov/stg-api', layer: 'Backend API', purpose: 'Ktor REST API.' }] }, { key: 'arzov', name: 'Arzov' }], agents: [{ key: 'ceo', name: 'CEO', role: 'ceo' }], skills: [{ key: 'arzov/arz-str-core', name: 'arz-str-core' }], revision: 'abc' }), { status: 200 }))));
     render(<App />);
     expect(await screen.findByText('Streeling')).toBeTruthy();

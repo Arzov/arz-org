@@ -41,8 +41,8 @@ async function main() {
     configRoot,
     baseUrl: process.env.ARZ_BASE_URL ?? 'http://localhost:3000',
     authSecret,
-    bootstrapEmail: process.env.ARZ_BOOTSTRAP_EMAIL ?? 'admin@arzov.local',
-    bootstrapPasswordFile: resolve(process.env.ARZ_BOOTSTRAP_PASSWORD_FILE ?? resolve(dataDirectory, 'initial-password')),
+    // A server without accounts waits for first-run setup, protected by this one-time token.
+    setupTokenFile: resolve(dataDirectory, 'setup-token'),
     agentRunner: createProcessRunner(),
     connections: personal.connections,
     environment: personal.environment,

@@ -1,4 +1,4 @@
-import { index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { foreignKey, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 import { HARNESSES } from '../../domain/src/runtimes.ts';
 import { DEPARTMENTS, TASK_STATUSES, TASK_TYPES } from '../../domain/src/tasks.ts';
 
@@ -12,7 +12,26 @@ export const user = sqliteTable('user', {
   updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
   role: text('role', { enum: ['admin', 'collaborator'] }).notNull().default('collaborator'),
   mustChangePassword: integer('must_change_password', { mode: 'boolean' }).notNull().default(false),
+  /** Legacy single-organization role; the role that counts is the membership's. */
+  instanceOwner: integer('instance_owner', { mode: 'boolean' }).notNull().default(false),
+  lastOrganizationId: text('last_organization_id'),
 });
+
+export const organization = sqliteTable('organization', {
+  id: text('id').primaryKey(),
+  key: text('key').notNull().unique(),
+  name: text('name').notNull(),
+  description: text('description').notNull().default(''),
+  createdBy: text('created_by'),
+  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+});
+
+export const membership = sqliteTable('membership', {
+  organizationId: text('organization_id').notNull().references(() => organization.id, { onDelete: 'cascade' }),
+  userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+  role: text('role', { enum: ['admin', 'collaborator'] }).notNull(),
+  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+}, (table) => [primaryKey({ columns: [table.organizationId, table.userId] }), index('membership_user_idx').on(table.userId)]);
 
 export const session = sqliteTable('session', {
   id: text('id').primaryKey(),
@@ -68,19 +87,22 @@ export const configurationChange = sqliteTable('configuration_change', {
 
 
 export const invitation = sqliteTable('invitation', {
-  email: text('email').primaryKey(),
+  organizationId: text('organization_id').notNull().references(() => organization.id, { onDelete: 'cascade' }),
+  email: text('email').notNull(),
   name: text('name').notNull(),
   tokenHash: text('token_hash').notNull().unique(),
   expiresAt: integer('expires_at', { mode: 'timestamp_ms' }).notNull(),
   createdBy: text('created_by').notNull().references(() => user.id),
-});
+}, (table) => [primaryKey({ columns: [table.organizationId, table.email] })]);
 
-// Read-only references projected from the installation snapshot, not a new catalog authority.
+/** Task scopes: one per project, identified by its prefix (`ARZ-12`), plus the reserved system scope `ORG`. */
 export const taskProject = sqliteTable('task_project', {
-  key: text('key').primaryKey(),
-  acronym: text('acronym').notNull().unique(),
+  organizationId: text('organization_id').notNull().references(() => organization.id, { onDelete: 'cascade' }),
+  key: text('key').notNull(),
+  prefix: text('prefix').notNull(),
+  system: integer('system', { mode: 'boolean' }).notNull().default(false),
   counter: integer('counter').notNull().default(0),
-});
+}, (table) => [primaryKey({ columns: [table.organizationId, table.key] }), uniqueIndex('task_project_prefix_idx').on(table.organizationId, table.prefix)]);
 
 export const taskAgent = sqliteTable('task_agent', {
   key: text('key').primaryKey(),
@@ -88,10 +110,11 @@ export const taskAgent = sqliteTable('task_agent', {
 
 export const task = sqliteTable('task', {
   id: text('id').primaryKey(),
-  identifier: text('identifier').notNull().unique(),
+  organizationId: text('organization_id').notNull().references(() => organization.id),
+  identifier: text('identifier').notNull(),
   title: text('title').notNull(),
   description: text('description').notNull().default(''),
-  projectKey: text('project_key').notNull().references(() => taskProject.key),
+  projectKey: text('project_key').notNull(),
   assigneeAgentKey: text('assignee_agent_key').references(() => taskAgent.key),
   priority: text('priority', { enum: ['low', 'medium', 'high', 'urgent'] }).notNull().default('medium'),
   type: text('type', { enum: TASK_TYPES }).notNull().default('task'),
@@ -107,7 +130,8 @@ export const task = sqliteTable('task', {
   createdBy: text('created_by').notNull().references(() => user.id),
   createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
   updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
-}, (table) => [index('task_project_idx').on(table.projectKey), index('task_created_idx').on(table.createdAt)]);
+}, (table) => [foreignKey({ columns: [table.organizationId, table.projectKey], foreignColumns: [taskProject.organizationId, taskProject.key] }),
+  uniqueIndex('task_identifier_idx').on(table.organizationId, table.identifier), index('task_project_idx').on(table.organizationId, table.projectKey), index('task_created_idx').on(table.createdAt)]);
 
 export const taskEvent = sqliteTable('task_event', {
   id: text('id').primaryKey(),
@@ -124,6 +148,7 @@ export const taskEvent = sqliteTable('task_event', {
 
 export const chatSession = sqliteTable('chat_session', {
   id: text('id').primaryKey(),
+  organizationId: text('organization_id'),
   agentKey: text('agent_key').notNull(),
   title: text('title').notNull(),
   harness: text('harness', { enum: HARNESSES }).notNull(),

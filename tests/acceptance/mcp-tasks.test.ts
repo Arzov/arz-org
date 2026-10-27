@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../apps/api/src/app.ts';
 import type { Connections } from '../../apps/api/src/connections.ts';
 import type { AgentRunner, RunInput } from '../../packages/runner/src/claude.ts';
+import { openPersistence } from '../../packages/persistence/src/index.ts';
 
 describe('Arzov Org MCP task tools for agent runs', () => {
   let directory: string;
@@ -18,7 +19,8 @@ describe('Arzov Org MCP task tools for agent runs', () => {
   const password = 'Synthetic-Mcp-Password-2026!';
   let repositories: Connections['repositories'];
   const settings = () => ({ connections: repositories ? () => ({ repositories }) : undefined,  databasePath: join(directory, 'app.sqlite'), configRoot: process.cwd(), baseUrl: origin, authSecret: 'synthetic-mcp-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial'), agentRunner: runner, mcpUrl: 'http://127.0.0.1:3000/api/mcp' });
-  const headers = () => ({ origin, cookie });
+  let organization = '';
+  const headers = () => ({ origin, cookie, ...organization ? { 'x-arzov-organization': organization } : {} });
 
   async function login(secret: string) {
     const response = await app.inject({ method: 'POST', url: '/api/auth/sign-in/email', headers: { origin }, payload: { email: 'admin@arzov.local', password: secret } });
@@ -26,6 +28,7 @@ describe('Arzov Org MCP task tools for agent runs', () => {
   }
   beforeEach(async () => {
     duringRun = async () => undefined;
+    organization = '';
     repositories = undefined;
     directory = await mkdtemp(join(tmpdir(), 'arz-mcp-test-'));
     app = await createApp(settings());
@@ -120,6 +123,25 @@ describe('Arzov Org MCP task tools for agent runs', () => {
       expect(broken.body).not.toContain('task_event');
     });
 
+  });
+
+  it('scopes agent task tools to the organization the chat runs in', async () => {
+    const store = openPersistence(join(directory, 'app.sqlite'));
+    const admin = store.findUser('admin@arzov.local')!;
+    const home = store.organizations.of(admin.id)[0]!.id;
+    const acme = store.organizations.create({ key: 'acme', name: 'Acme', createdBy: admin.id }, new Date());
+    store.close();
+    organization = home;
+    await app.inject({ method: 'POST', url: '/api/tasks', headers: headers(), payload: { title: 'Home work', projectKey: 'arzov' } });
+    organization = acme.id;
+    await withRunToken(async (token) => {
+      expect((await call(token, 'list_tasks')).data).toEqual({ total: 0, tasks: [] });
+      expect((await call(token, 'create_task', { title: 'Acme work', projectKey: 'org' })).data).toMatchObject({ identifier: 'ORG-1' });
+      expect((await call(token, 'get_task', { identifier: 'ARZ-1' })).isError).toBe(true);
+    });
+    expect((await app.inject({ url: '/api/tasks', headers: headers() })).json().tasks.map((task: { title: string }) => task.title)).toEqual(['Acme work']);
+    organization = home;
+    expect((await app.inject({ url: '/api/tasks', headers: headers() })).json().tasks.map((task: { title: string }) => task.title)).toEqual(['Home work']);
   });
 
   it('reads GitHub repositories through MCP tools and reports GitHub errors as tool errors', async () => {

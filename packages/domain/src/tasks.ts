@@ -8,7 +8,8 @@ export const DEPARTMENTS = ['str', 'tch', 'grw', 'dsn', 'lgl', 'fin'] as const;
 export type Department = typeof DEPARTMENTS[number];
 export type TaskConfirmation = 'accept' | 'cancel' | 'reopen';
 /** `agentKey` marks an agent acting on behalf of the authenticated human. */
-export interface TaskActor { id: string; role: 'admin' | 'collaborator'; agentKey?: string }
+/** `role` is the person's role in `organizationId`, the organization the request acts in. `agentKey` marks an agent acting for them. */
+export interface TaskActor { id: string; role: 'admin' | 'collaborator'; organizationId: string; agentKey?: string }
 
 export interface Task {
   id: string;

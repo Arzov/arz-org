@@ -50,7 +50,7 @@ describe('HTTP validation and security boundaries', () => {
     expect((await app.inject({ method: 'POST', url: '/api/account/password', headers, payload: { currentPassword: initial, newPassword: 'a-different-strong-password' } })).statusCode).toBe(200);
     const fresh = await app.inject({ method: 'POST', url: '/api/auth/sign-in/email', headers: { origin }, payload: { email: 'admin@arzov.local', password: 'a-different-strong-password' } });
     headers.cookie = fresh.cookies.map((entry) => `${entry.name}=${entry.value}`).join('; ');
-    expect((await app.inject({ method: 'POST', url: '/api/invitations', headers, payload: { email: 'admin@arzov.local', name: 'Duplicate' } })).statusCode).toBe(400);
+    expect((await app.inject({ method: 'POST', url: '/api/invitations', headers, payload: { email: 'admin@arzov.local', name: 'Duplicate' } })).statusCode).toBe(409);
     expect((await app.inject({ method: 'POST', url: '/api/invitations', headers, payload: { email: 'broken', name: '' } })).statusCode).toBe(400);
     expect((await app.inject({ method: 'POST', url: '/api/invitations', headers, payload: { email: 'new@example.com', name: 'x'.repeat(17_000) } })).statusCode).toBe(400);
   });

@@ -13,9 +13,9 @@ docker compose ps
 
 Open `http://localhost:3000`. The application is published on loopback only, runs as a non-root user, and persists data in the `app-data` volume.
 
-1. An authorized operator obtains the generated initial password locally: `docker compose exec app cat /data/initial-password`. Do not paste its contents into chat, logs, screenshots or Git.
-2. Sign in as `admin@arzov.local` and replace that password before accessing the catalog. There is no fixed default password or public signup.
-3. Use Tasks to create persisted work, filter it and switch Board/List. Sidebar routes expose Chat, Tasks, Repositories, Projects (description and each registered repository's purpose), Agents (what each does and its skills; edit or add as a reviewed proposal), Skills, My connections (every user), and admin-only Collaborators. An activated admin can issue one-use, 24-hour collaborator invitations.
+1. First run: the server has no accounts and shows **Set up Arzov Org**. An authorized operator reads the one-time token on the host: `docker compose exec app cat /data/setup-token`. Do not paste it into chat, logs, screenshots or Git.
+2. Enter the token, your name, email and password, and the first organization's name and key. You become the instance owner and that organization's admin; the token file is deleted. There is no default account, initial password or public signup: everyone else joins by invitation.
+3. Use Tasks to create persisted work, filter it and switch Board/List. Sidebar routes expose Chat, Tasks, Repositories, Projects (description and each registered repository's purpose), Agents (what each does and its skills; edit or add as a reviewed proposal), Skills, My connections (every user), and Members (admins invite and manage roles). A person can belong to several organizations, with a role in each (admin or collaborator); the sidebar switches the active organization and every task, chat and invitation belongs to one. Admins issue one-use, 24-hour invitations; an invitation to an existing account adds the organization after that person signs in and joins.
 4. `docker compose down` stops the service and preserves its volume. Never add `--volumes` as routine cleanup: it destroys installation data.
 
 See [container operations](docker/README.md) and [first access](docs/installation/local.md). This slice has no MFA, public TLS deployment, recovery interface, or complete audit trail; **do not expose it to the Internet**.
@@ -30,7 +30,7 @@ See [container operations](docker/README.md) and [first access](docs/installatio
 | Hashed, expiring, single-use collaborator invitation tokens | Google Drive, GCP and GitHub write operations |
 | SQLite/Drizzle migrations | Multi-organization support, definitions in the database |
 | Responsive sidebar, light/dark theme, seven-lane board/list and task details | Internet hardening, MFA, backups/recovery automation |
-| Tasks: markdown Objective + checklist, one `type:*` label, ARZ/STG project, department, priority, target date; resolution comment required to accept or cancel | Worktree creation when a task starts; connectors and release activation |
+| Tasks: markdown Objective + checklist, one `type:*` label, a scope (each project's prefix, plus the reserved `ORG` scope for organization and app changes; identifiers and counters are per organization), department, priority, target date; resolution comment required to accept or cancel | Worktree creation when a task starts; connectors and release activation |
 | Chat sessions with a primary agent, runtime (Claude Code, Codex, OpenCode), model and effort; Worker as native subagent; MCP task and repository tools | Agent file edits, commands, worktrees and commits |
 | Read-only GitHub: Repositories screen and agent tools through the connected `gh` CLI | GitHub writes (branches, PRs) |
 

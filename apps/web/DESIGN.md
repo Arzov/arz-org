@@ -80,6 +80,8 @@ React primitives live in `src/ui/`; class names are the styling contract.
 | Checkbox | `ui/Checkbox.tsx` (Radix) | Always with a visible label |
 | Menu | `ui/Menu.tsx` (Radix) | Row/entity actions behind `…`; destructive items marked |
 | Modal / sheet | `Modal.tsx` | Focus trapped; Escape closes unless busy; sheet for task details |
+| Organization switcher | `OrganizationSwitcher.tsx`, `.organization-switcher` | Sidebar brand: active organization and your role; Radix radio menu only when you belong to several |
+| Member row | `Members.tsx`, `.member-list > .member-row` | Name, email, "You", joined date; admins get a role select and a `…` remove action with confirmation |
 | Card | `.card`, `.card-title`, `.card-description`, `.card-section`, `.card-label`, `.card-actions` | Bordered, radius-lg; actions in a bottom row |
 | Chip | `.chip-list > .chip` | Mono identifiers (skills) |
 | Usage meter | `ui/UsageMeter.tsx` | `role="meter"`; warning ≥75%, danger ≥90% |

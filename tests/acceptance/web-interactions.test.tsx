@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../apps/web/src/App.tsx';
 import { ApiError, failureMessage, readSession } from '../../apps/web/src/api.ts';
 
-const user = { id: 'synthetic-admin', email: 'admin@arzov.local', role: 'admin', mustChangePassword: false };
+const user = { id: 'synthetic-admin', email: 'admin@arzov.local', role: 'admin', mustChangePassword: false, name: 'Synthetic Person', instanceOwner: false, organization: { id: 'org-arzov', key: 'arzov', name: 'Arzov' }, organizations: [{ id: 'org-arzov', key: 'arzov', name: 'Arzov', role: 'admin' as const }] };
 const catalog = {
   organization: { key: 'arzov', name: 'Arzov' }, revision: 'synthetic-revision',
   projects: [{ key: 'streeling', name: 'Streeling', acronym: 'stg' }],
@@ -15,8 +15,9 @@ const catalog = {
   skills: [{ key: 'arzov/arz-str-worker', name: 'arz-str-worker', project: 'arzov', description: 'Bounded execution', contentHash: 'content-hash' }],
 };
 function json(value: unknown, status = 200) { return new Response(JSON.stringify(value), { status }); }
+const newAccountInvitation = { organization: { name: 'Arzov' }, email: 'friend@example.com', existingAccount: false };
 beforeEach(() => { window.history.replaceState({}, '', '/#projects'); });
-afterEach(() => { cleanup(); window.history.replaceState({}, '', '/'); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); window.history.replaceState({}, '', '/'); localStorage.clear(); vi.unstubAllGlobals(); });
 
 describe('complete first-slice browser flows with mocked HTTP boundary', () => {
   it('signs in, loads actual metadata and signs out', async () => {
@@ -77,12 +78,14 @@ describe('complete first-slice browser flows with mocked HTTP boundary', () => {
     window.history.replaceState({}, '', '/#invite=synthetic-one-use-token');
     const fetchMock = vi.fn(async (url: string) => {
       expect(window.location.hash).toBe('');
+      if (url === '/api/invitations/synthetic-one-use-token') return json(newAccountInvitation);
       return url === '/api/session' ? json({}, 401) : json({ success: true }, 201);
     });
     vi.stubGlobal('fetch', fetchMock);
     render(<App />);
     await screen.findByRole('heading', { name: 'Join your workspace' });
-    expect(fetchMock).not.toHaveBeenCalled();
+    // Only the invitation preview is read before the person accepts.
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(['/api/invitations/synthetic-one-use-token']);
     await userEvent.type(screen.getByLabelText('New password'), 'invited-synthetic-password');
     await userEvent.click(screen.getByRole('button', { name: 'Accept invitation' }));
     expect(await screen.findByText(/Invitation accepted/)).toBeTruthy();
@@ -92,9 +95,9 @@ describe('complete first-slice browser flows with mocked HTTP boundary', () => {
 
   it('reports a rejected invitation and supports dismissing it', async () => {
     window.history.replaceState({}, '', '/#invite=expired-synthetic-token');
-    vi.stubGlobal('fetch', vi.fn(async () => json({}, 400)));
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => url === '/api/invitations/expired-synthetic-token' ? json(newAccountInvitation) : json({}, 400)));
     render(<App />);
-    await userEvent.type(screen.getByLabelText('New password'), 'invited-synthetic-password');
+    await userEvent.type(await screen.findByLabelText('New password'), 'invited-synthetic-password');
     await userEvent.click(screen.getByRole('button', { name: 'Accept invitation' }));
     expect(await screen.findByRole('alert')).toBeTruthy();
     vi.stubGlobal('fetch', vi.fn(async () => json({}, 401)));
@@ -103,12 +106,12 @@ describe('complete first-slice browser flows with mocked HTTP boundary', () => {
   });
 
   it('creates a fragment-only private invitation and dismisses its token from the page', async () => {
-    vi.stubGlobal('fetch', vi.fn(async (url: string) => url === '/api/session' ? json({ user }) : url === '/api/catalog' ? json(catalog) : json({ invitationToken: 'synthetic-invite', expiresAt: '2026-10-27T00:00:00Z' }, 201)));
-    window.history.replaceState({}, '', '/#collaborators');
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => url === '/api/session' ? json({ user }) : url === '/api/catalog' ? json(catalog) : url === '/api/organization/members' ? json({ members: [] }) : json({ invitationToken: 'synthetic-invite', expiresAt: '2026-10-27T00:00:00Z' }, 201)));
+    window.history.replaceState({}, '', '/#members');
     render(<App />);
-    await screen.findByRole('heading', { name: 'Invite a collaborator' });
-    await userEvent.type(screen.getByLabelText('Collaborator name'), 'Friend');
-    await userEvent.type(screen.getByLabelText('Collaborator email'), 'friend@example.com');
+    await screen.findByRole('heading', { name: 'Invite a member' });
+    await userEvent.type(screen.getByLabelText('Member name'), 'Friend');
+    await userEvent.type(screen.getByLabelText('Member email'), 'friend@example.com');
     await userEvent.click(screen.getByRole('button', { name: 'Create invitation' }));
     const link = await screen.findByLabelText('Private invitation link');
     expect((link as HTMLInputElement).value).toContain('#invite=synthetic-invite');
@@ -118,12 +121,12 @@ describe('complete first-slice browser flows with mocked HTTP boundary', () => {
   });
 
   it('handles invitation API errors and never shows admin controls to collaborators', async () => {
-    vi.stubGlobal('fetch', vi.fn(async (url: string) => url === '/api/session' ? json({ user }) : url === '/api/catalog' ? json(catalog) : json({}, 429)));
-    window.history.replaceState({}, '', '/#collaborators');
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => url === '/api/session' ? json({ user }) : url === '/api/catalog' ? json(catalog) : url === '/api/organization/members' ? json({ members: [] }) : json({}, 429)));
+    window.history.replaceState({}, '', '/#members');
     const view = render(<App />);
-    await screen.findByRole('heading', { name: 'Invite a collaborator' });
-    await userEvent.type(screen.getByLabelText('Collaborator name'), 'Friend');
-    await userEvent.type(screen.getByLabelText('Collaborator email'), 'friend@example.com');
+    await screen.findByRole('heading', { name: 'Invite a member' });
+    await userEvent.type(screen.getByLabelText('Member name'), 'Friend');
+    await userEvent.type(screen.getByLabelText('Member email'), 'friend@example.com');
     await userEvent.click(screen.getByRole('button', { name: 'Create invitation' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Too many requests');
     view.unmount();
@@ -178,7 +181,7 @@ describe('complete first-slice browser flows with mocked HTTP boundary', () => {
   it('prevents repeated sign-in submissions while a request is pending', async () => {
     let complete!: (response: Response) => void;
     const pending = new Promise<Response>((resolve) => { complete = resolve; });
-    const fetchMock = vi.fn((url: string) => url === '/api/session' ? Promise.resolve(json({}, 401)) : pending);
+    const fetchMock = vi.fn((url: string) => url === '/api/session' || url === '/api/setup' ? Promise.resolve(json({}, 401)) : pending);
     vi.stubGlobal('fetch', fetchMock);
     render(<App />);
     await screen.findByRole('button', { name: 'Sign in' });
@@ -194,14 +197,14 @@ describe('complete first-slice browser flows with mocked HTTP boundary', () => {
   it('does not double-submit invitation acceptance while pending', async () => {
     window.history.replaceState({}, '', '/#invite=synthetic-pending');
     let complete!: (response: Response) => void;
-    const fetchMock = vi.fn(() => new Promise<Response>((resolve) => { complete = resolve; }));
+    const fetchMock = vi.fn((url: string) => url === '/api/invitations/synthetic-pending' ? Promise.resolve(json(newAccountInvitation)) : new Promise<Response>((resolve) => { complete = resolve; }));
     vi.stubGlobal('fetch', fetchMock);
     render(<App />);
-    const form = screen.getByRole('button', { name: 'Accept invitation' }).closest('form')!;
+    const form = (await screen.findByRole('button', { name: 'Accept invitation' })).closest('form')!;
     fireEvent.submit(form);
     await screen.findByRole('button', { name: 'Accepting invitation…' });
     fireEvent.submit(form);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls.filter(([url]) => url === '/api/invitations/accept')).toHaveLength(1);
     complete(json({}, 400));
     expect(await screen.findByRole('alert')).toBeTruthy();
   });
@@ -226,9 +229,9 @@ describe('complete first-slice browser flows with mocked HTTP boundary', () => {
   it('guards invitation creation and rejects malformed invitation results', async () => {
     let complete!: (response: Response) => void;
     const pending = new Promise<Response>((resolve) => { complete = resolve; });
-    const fetchMock = vi.fn((url: string) => url === '/api/session' ? Promise.resolve(json({ user })) : url === '/api/catalog' ? Promise.resolve(json(catalog)) : pending);
+    const fetchMock = vi.fn((url: string) => url === '/api/session' ? Promise.resolve(json({ user })) : url === '/api/catalog' ? Promise.resolve(json(catalog)) : url === '/api/organization/members' ? Promise.resolve(json({ members: [] })) : pending);
     vi.stubGlobal('fetch', fetchMock);
-    window.history.replaceState({}, '', '/#collaborators');
+    window.history.replaceState({}, '', '/#members');
     render(<App />);
     await screen.findByRole('button', { name: 'Create invitation' });
     const form = screen.getByRole('button', { name: 'Create invitation' }).closest('form')!;

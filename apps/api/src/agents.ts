@@ -101,7 +101,7 @@ export function registerAgentRoutes(server: FastifyInstance, options: {
     }
     if (input.skills.some((key) => !catalog.skills.some((skill) => skill.key === key))) throw new TaskError(400, 'Unknown skill');
     const { title, description } = proposalTask(input, current);
-    const task: Task = options.tasks.create({ title, description, projectKey: 'arzov', type: 'chore', department: 'str', status: 'in_review' }, actor, options.now());
+    const task: Task = options.tasks.in(actor.organizationId).create({ title, description, projectKey: 'org', type: 'chore', department: 'str', status: 'in_review' }, actor, options.now());
     return reply.code(201).send({ task });
   }));
 }

@@ -7,7 +7,8 @@ import { hashPassword } from 'better-auth/crypto';
 import { z } from 'zod';
 import { loadConfiguration } from '../../../packages/configuration/src/index.ts';
 import { loadReconciliations } from '../../../packages/configuration/src/reconciliation.ts';
-import { openPersistence, schema } from '../../../packages/persistence/src/index.ts';
+import { openPersistence, schema, writePrivateFile } from '../../../packages/persistence/src/index.ts';
+import { readFile, rm } from 'node:fs/promises';
 import { createCredentialLock } from './credential-lock.ts';
 import { loadAgentPrompts, type AgentRunner } from '../../../packages/runner/src/claude.ts';
 import { registerChatRoutes } from './chat.ts';
@@ -15,14 +16,18 @@ import { createRunTokens, mcpRunContext, registerMcpRoutes } from './mcp.ts';
 import { registerConnectionRoutes, type UserConnections } from './connections.ts';
 import { registerTaskRoutes } from './tasks.ts';
 import { registerAgentRoutes } from './agents.ts';
+import { publicUser, registerOrganizationRoutes, resolveOrganization, type Actor } from './organizations.ts';
 
 export interface AppOptions {
   databasePath: string;
   configRoot: string;
   baseUrl: string;
   authSecret: string;
+  /** Automation and tests only: create a first admin with a one-use password file. Servers use first-run setup instead. */
   bootstrapEmail?: string;
-  bootstrapPasswordFile: string;
+  bootstrapPasswordFile?: string;
+  /** First-run setup token file, written (mode 0600) while the server has no accounts. */
+  setupTokenFile?: string;
   now?: () => Date;
   /** Absent: chat history stays readable, but new agent runs answer 503. */
   agentRunner?: AgentRunner;
@@ -38,9 +43,6 @@ const email = z.email().max(254).transform((value) => value.toLowerCase());
 const password = z.string().min(12).max(128);
 const signInInput = z.strictObject({ email, password: z.string().min(1).max(128) });
 const passwordInput = z.strictObject({ currentPassword: z.string().min(1).max(128), newPassword: password });
-const invitationInput = z.strictObject({ email, name: z.string().trim().min(1).max(120) });
-const acceptInput = z.strictObject({ token: z.string().min(32).max(256), password });
-const digest = (token: string) => createHash('sha256').update(token).digest('hex');
 
 function fail(reply: FastifyReply, status: number, error: string) {
   return reply.code(status).send({ error });
@@ -74,12 +76,23 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
   let app: FastifyInstance | undefined;
   try {
     persistence.reconcileConfiguration(configuration, reconciliations);
-    if (!persistence.assertSnapshot(configuration)) {
+    persistence.ensureInstallation(configuration);
+    if (options.bootstrapPasswordFile && persistence.needsSetup()) {
       const temporaryPassword = randomBytes(32).toString('base64url');
-      const hash = await hashPassword(temporaryPassword);
-      persistence.initialize(configuration, bootstrapEmail, hash, options.bootstrapPasswordFile, temporaryPassword);
+      persistence.bootstrap(configuration, bootstrapEmail, await hashPassword(temporaryPassword), options.bootstrapPasswordFile, temporaryPassword);
     }
     persistence.tasks.initializeCatalog();
+    // A server without accounts waits for its owner: the one-time token is only readable on the host.
+    let setupToken: string | undefined;
+    if (persistence.needsSetup() && options.setupTokenFile) {
+      try { setupToken = (await readFile(options.setupTokenFile, 'utf8')).trim(); }
+      catch {
+        setupToken = randomBytes(24).toString('base64url');
+        writePrivateFile(options.setupTokenFile, setupToken);
+      }
+      // Never log the token itself: only where an operator reads it on the host.
+      console.info(`Arzov Org needs first-run setup. Open the app and enter the one-time token from ${options.setupTokenFile}.`);
+    }
 
     const auth = betterAuth({
       appName: 'Arzov Org',
@@ -131,18 +144,22 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
       return fail(reply, status, status === 500 ? 'Request failed' : status === 429 ? 'Too many requests' : 'Invalid request');
     });
 
-    function publicUser(user: NonNullable<ReturnType<typeof persistence.findUserById>>) {
-      return { id: user.id, email: user.email, name: user.name, role: user.role, mustChangePassword: user.mustChangePassword };
-    }
-
-    async function authorize(request: FastifyRequest, reply: FastifyReply, rotated = false, admin = false) {
+    /** Signed in (optionally with a rotated password), regardless of organization. */
+    async function authenticate(request: FastifyRequest, reply: FastifyReply, rotated = false) {
       const session = await auth.api.getSession({ headers: authHeaders(request) });
       const user = session ? persistence.findUserById(session.user.id) : undefined;
       if (!user) { fail(reply, 401, 'Authentication required'); return; }
-      if ((rotated && user.mustChangePassword) || (admin && user.role !== 'admin')) {
-        fail(reply, 403, 'Access forbidden'); return;
-      }
+      if (rotated && user.mustChangePassword) { fail(reply, 403, 'Access forbidden'); return; }
       return user;
+    }
+
+    /** Signed in, rotated, acting in a member organization; `admin` requires that role there. */
+    async function authorize(request: FastifyRequest, reply: FastifyReply, rotated = false, admin = false): Promise<Actor | undefined> {
+      const user = await authenticate(request, reply, rotated);
+      if (!user) return;
+      const active = resolveOrganization(persistence, user, request);
+      if (!active || active === 'forbidden' || (admin && active.role !== 'admin')) { fail(reply, 403, 'Access forbidden'); return; }
+      return { ...user, ...active };
     }
 
     registerTaskRoutes(server, {
@@ -159,8 +176,10 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
     registerChatRoutes(server, { persistence, runContext: mcpRunContext(runTokens, options.mcpUrl ?? `${base.origin}/api/mcp`), runner: options.agentRunner, prompts: () => ({ ceo: { system: prompts.ceo, subagents: { worker: prompts.worker } } }), cwd: () => options.configRoot, environment: options.environment, authorize: (request, reply) => authorize(request, reply, true), now });
     server.get('/api/health', async () => ({ status: 'ok' }));
     const sessionHandler = async (request: FastifyRequest, reply: FastifyReply) => {
-      const user = await authorize(request, reply);
-      if (user) return { user: publicUser(user) };
+      const user = await authenticate(request, reply);
+      if (!user) return;
+      const active = resolveOrganization(persistence, user, request);
+      return { user: publicUser(persistence, user, active === 'forbidden' ? undefined : active) };
     };
     server.get('/api/session', sessionHandler);
     server.get('/api/auth/get-session', sessionHandler);
@@ -187,13 +206,13 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
     server.all('/api/auth/*', async (_request, reply) => fail(reply, 403, 'Authentication operation forbidden'));
 
     server.post('/api/account/password', async (request, reply) => {
-      const user = await authorize(request, reply);
+      const user = await authenticate(request, reply);
       if (!user) return;
       const input = passwordInput.safeParse(request.body);
       if (!input.success) return fail(reply, 400, 'Password must contain 12–128 characters');
       return credentialLock.run(user.email, async () => {
         // The cookie may have been revoked while this rotation waited for the fence.
-        if (!await authorize(request, reply)) return;
+        if (!await authenticate(request, reply)) return;
         // Better Auth hashes NFKC-normalized passwords; raw inequality is insufficient.
         if (input.data.currentPassword.normalize('NFKC') === input.data.newPassword.normalize('NFKC')) {
           return fail(reply, 400, 'Choose a different password');
@@ -211,28 +230,12 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
       if (!await authorize(request, reply, true)) return;
       return persistence.catalog();
     });
-    server.post('/api/organizations', async (_request, reply) => fail(reply, 403, 'Additional organizations are disabled'));
-    server.post('/api/invitations', async (request, reply) => {
-      const user = await authorize(request, reply, true, true);
-      if (!user) return;
-      const input = invitationInput.safeParse(request.body);
-      if (!input.success) return fail(reply, 400, 'Invalid invitation');
-      const invitationToken = randomBytes(32).toString('base64url');
-      const expiresAt = new Date(now().getTime() + 24 * 60 * 60 * 1000);
-      if (!persistence.issueInvitation(input.data.email, input.data.name, digest(invitationToken), expiresAt, user.id)) {
-        return fail(reply, 400, 'Cannot invite an existing user');
-      }
-      return reply.code(201).send({ invitationToken, expiresAt: expiresAt.toISOString() });
-    });
-    server.post('/api/invitations/accept', { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (request, reply) => {
-      const input = acceptInput.safeParse(request.body);
-      if (!input.success) return fail(reply, 400, 'Invalid invitation or password');
-      // Hash before claiming. A failed hash or weak password must not consume the invitation.
-      const hash = await hashPassword(input.data.password);
-      if (!persistence.acceptInvitation(digest(input.data.token), hash, now())) {
-        return fail(reply, 400, 'Invalid or expired invitation');
-      }
-      return reply.code(201).send({ success: true });
+    server.post('/api/organizations', async (_request, reply) => fail(reply, 403, 'Creating organizations is not available yet'));
+    registerOrganizationRoutes(server, {
+      persistence, now, setupToken: () => setupToken,
+      authorize: (request, reply, admin = false) => authorize(request, reply, true, admin),
+      authenticate: (request, reply) => authenticate(request, reply),
+      onSetupComplete: () => { setupToken = undefined; if (options.setupTokenFile) void rm(options.setupTokenFile, { force: true }); },
     });
     return server;
   } catch (error) {

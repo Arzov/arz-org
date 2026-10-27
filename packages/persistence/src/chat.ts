@@ -27,11 +27,15 @@ export interface BegunRun {
   unseen: Pick<ChatMessage, 'role' | 'body'>[];
 }
 
+/** A person in the organization they are acting in. */
+export interface Owner { id: string; organizationId: string }
+
 export function createChatStore(sqlite: Database.Database, db: BetterSQLite3Database<typeof schema>) {
   /** Sessions are private to their creator; other users get the same 404 as a missing session. */
-  function owned(id: string, ownerId: string) {
+  /** Sessions are private to their creator, inside the organization they were created in. */
+  function owned(id: string, owner: Owner) {
     const row = db.select().from(schema.chatSession)
-      .where(and(eq(schema.chatSession.id, id), eq(schema.chatSession.createdBy, ownerId))).get();
+      .where(and(eq(schema.chatSession.id, id), eq(schema.chatSession.createdBy, owner.id), eq(schema.chatSession.organizationId, owner.organizationId))).get();
     if (!row) throw new TaskError(404, 'Chat session not found');
     return row;
   }
@@ -49,18 +53,18 @@ export function createChatStore(sqlite: Database.Database, db: BetterSQLite3Data
   }
 
   return {
-    create(input: { agentKey: string; harness: Harness; model: ChatModel; effort: ChatEffort | null; ownerId: string; now: Date }): ChatSession {
+    create(input: { agentKey: string; harness: Harness; model: ChatModel; effort: ChatEffort | null; owner: Owner; now: Date }): ChatSession {
       return sessionDTO(db.insert(schema.chatSession).values({
-        id: randomUUID(), agentKey: input.agentKey, title: 'New session', harness: input.harness, model: input.model, effort: input.effort,
-        createdBy: input.ownerId, createdAt: input.now, updatedAt: input.now,
+        id: randomUUID(), organizationId: input.owner.organizationId, agentKey: input.agentKey, title: 'New session', harness: input.harness, model: input.model, effort: input.effort,
+        createdBy: input.owner.id, createdAt: input.now, updatedAt: input.now,
       }).returning().get()!);
     },
-    list(ownerId: string): ChatSession[] {
-      return db.select().from(schema.chatSession).where(eq(schema.chatSession.createdBy, ownerId))
+    list(owner: Owner): ChatSession[] {
+      return db.select().from(schema.chatSession).where(and(eq(schema.chatSession.createdBy, owner.id), eq(schema.chatSession.organizationId, owner.organizationId)))
         .orderBy(desc(schema.chatSession.updatedAt), sql`chat_session.rowid DESC`).all().map(sessionDTO);
     },
-    thread(id: string, ownerId: string): ChatThread {
-      const session = owned(id, ownerId);
+    thread(id: string, owner: Owner): ChatThread {
+      const session = owned(id, owner);
       return {
         session: sessionDTO(session),
         messages: db.select().from(schema.chatMessage).where(eq(schema.chatMessage.sessionId, id))
@@ -75,9 +79,9 @@ export function createChatStore(sqlite: Database.Database, db: BetterSQLite3Data
      * Atomically records the human message and the agent run; one active run per session. The agent and runtime
      * may change on any message: each (agent, runtime) keeps its own CLI session and receives what it has not seen.
      */
-    begin(input: { id: string; agentKey: string; harness: Harness; presetSession: boolean; model: ChatModel; effort: ChatEffort | null; actorId: string; body: string; now: Date }): BegunRun {
+    begin(input: { id: string; agentKey: string; harness: Harness; presetSession: boolean; model: ChatModel; effort: ChatEffort | null; actor: Owner; body: string; now: Date }): BegunRun {
       return sqlite.transaction(() => {
-        const session = owned(input.id, input.actorId);
+        const session = owned(input.id, input.actor);
         const active = db.select({ id: schema.chatRun.id }).from(schema.chatRun).where(and(
           eq(schema.chatRun.sessionId, session.id), eq(schema.chatRun.status, 'running'), isNull(schema.chatRun.parentRunId),
         )).get();
@@ -96,9 +100,9 @@ export function createChatStore(sqlite: Database.Database, db: BetterSQLite3Data
         const runId = randomUUID();
         db.insert(schema.chatRun).values({
           id: runId, sessionId: session.id, agentKey: input.agentKey, harness: input.harness, model: input.model, effort: input.effort, origin: 'selected',
-          status: 'running', initiatedBy: input.actorId, startedAt: input.now,
+          status: 'running', initiatedBy: input.actor.id, startedAt: input.now,
         }).run();
-        append(session.id, 'user', input.body, runId, input.actorId, input.now);
+        append(session.id, 'user', input.body, runId, input.actor.id, input.now);
         return {
           ...key, effort: input.effort, runId, unseen,
           runtimeSessionId: runtime.runtimeSessionId, resume: runtime.started && runtime.runtimeSessionId !== null,
@@ -141,9 +145,9 @@ export function createChatStore(sqlite: Database.Database, db: BetterSQLite3Data
       }).immediate();
     },
     /** Deletes a session with its messages, runs, activity and runtime-session links; never while a run is active. */
-    remove(id: string, ownerId: string) {
+    remove(id: string, owner: Owner) {
       sqlite.transaction(() => {
-        owned(id, ownerId);
+        owned(id, owner);
         if (db.select({ id: schema.chatRun.id }).from(schema.chatRun).where(and(eq(schema.chatRun.sessionId, id), eq(schema.chatRun.status, 'running'))).get()) {
           throw new TaskError(409, 'Wait for the running agent to finish before deleting this session');
         }

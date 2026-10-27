@@ -2,10 +2,10 @@
 
 ## Docker
 
-1. Verify the intended checkout and optional `.env` configuration; `.env.example` contains no secrets. Set `ARZ_BOOTSTRAP_EMAIL` before first initialization if the default local identity is unsuitable.
+1. Verify the intended checkout and optional `.env` configuration; `.env.example` contains no secrets. 
 2. Run `docker compose up --build -d`. Only `127.0.0.1:3000` is published; no public bootstrap.
-3. Authorized operator only: retrieve `/data/initial-password` directly on the server and enter it into the local login form. The file is mode `0600`; never expose its contents to an agent or general log stream.
-4. Replace the initial password with a different 12–128-character password. Normalization-equivalent replacements are rejected. Existing sessions are revoked by the maintained authentication library; the browser may need to reauthenticate.
+3. Authorized operator only: read the one-time setup token on the server (`docker compose exec app cat /data/setup-token`; mode `0600`) and enter it in **Set up Arzov Org** with your account (12–128-character password) and the first organization's name and key. Never expose the token to an agent or general log stream; it is deleted once setup completes.
+4. Sign in. You are the instance owner and the organization's admin.
 5. View the projected catalog. The admin invitation form produces a private URL fragment; share it only with the intended collaborator. The application removes the fragment before network requests and accepts the secret once within 24 hours. An invitation is a bearer capability, not proof of email ownership.
 6. Normal shutdown: `docker compose down`. Preserve the volume, authentication secret and database together.
 
@@ -17,7 +17,7 @@ pnpm build
 pnpm dev
 ```
 
-The API serves the fixed compiled web directory when present. Local data defaults to ignored `var/`; the password file is `var/initial-password`. The backend binds loopback unless `ARZ_CONTAINER=true` is explicitly set.
+The API serves the fixed compiled web directory when present. Local data defaults to ignored `var/`; the setup token file is `var/setup-token`. The backend binds loopback unless `ARZ_CONTAINER=true` is explicitly set.
 
 For UI development run Vite separately with `pnpm dev:web` and start the API with `ARZ_BASE_URL=http://localhost:5173 pnpm dev`; Vite binds loopback and proxies `/api` to port 3000. Same-origin checks use the configured external origin, never the untrusted Host header. The dev server is not a public deployment.
 

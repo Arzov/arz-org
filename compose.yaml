@@ -12,7 +12,6 @@ services:
       NODE_ENV: production
       ARZ_CONTAINER: "true"
       ARZ_BASE_URL: ${ARZ_BASE_URL:-http://localhost:3000}
-      ARZ_BOOTSTRAP_EMAIL: ${ARZ_BOOTSTRAP_EMAIL:-admin@arzov.local}
       ARZ_CONFIG_ROOT: /app
       ARZ_DATA_DIR: /data
     volumes:

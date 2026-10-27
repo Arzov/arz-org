@@ -17,7 +17,7 @@ const catalog = {
     { key: 'worker', name: 'Worker', role: 'general', reportsTo: 'ceo' },
   ],
 };
-const admin = { id: 'u1', email: 'admin@arzov.local', role: 'admin' as const, mustChangePassword: false };
+const admin = { id: 'u1', email: 'admin@arzov.local', role: 'admin' as const, mustChangePassword: false, name: 'Synthetic Person', instanceOwner: false, organization: { id: 'org-arzov', key: 'arzov', name: 'Arzov' }, organizations: [{ id: 'org-arzov', key: 'arzov', name: 'Arzov', role: 'admin' as const }] };
 const task = { id: 't1', identifier: 'ARZ-7', title: 'Agent change', status: 'in_review' };
 const posted = (mock: ReturnType<typeof vi.fn>) => mock.mock.calls.filter(([url]) => url === '/api/agents/proposals').map(([, init]) => JSON.parse(String((init as RequestInit).body)));
 

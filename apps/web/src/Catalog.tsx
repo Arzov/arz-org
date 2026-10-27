@@ -1,6 +1,6 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState } from 'react';
 import { FolderGit2 } from 'lucide-react';
-import { ApiError, failureMessage, request, type User } from './api';
+import { ApiError, failureMessage, request } from './api';
 import { BranchModelSummary } from './BranchModel';
 import type { CustomBranchModel } from '../../../packages/domain/src/branch-model';
 import { Badge } from './ui/Badge';
@@ -13,59 +13,6 @@ export interface CatalogData {
   projects: (Definition & { acronym?: string; description?: string; repositories?: { github: string; layer: string; purpose: string; branchModel?: CustomBranchModel }[] })[];
   agents: (Definition & { role: string; reportsTo?: string; description?: string; profiles?: string[]; skills?: string[]; instructionHash?: string })[];
   skills: (Definition & { description?: string; project?: string; contentHash?: string })[];
-}
-
-export function InviteCollaborator({ onSessionExpired }: { onSessionExpired: () => void }) {
-  const [email, setEmail] = useState('');
-  const [name, setName] = useState('');
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState('');
-  const [invitation, setInvitation] = useState<{ link: string; expiresAt: string } | null>(null);
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (pending) return;
-    setPending(true);
-    setError('');
-    setInvitation(null);
-    try {
-      const response = await request('/api/invitations', { email: email.trim(), name: name.trim() });
-      const data = await response.json() as { invitationToken: string; expiresAt: string };
-      if (!data.invitationToken || !data.expiresAt) throw new Error('Invalid invitation response');
-      const url = new URL(window.location.pathname, window.location.origin);
-      url.hash = new URLSearchParams({ invite: data.invitationToken }).toString();
-      setInvitation({ link: url.href, expiresAt: data.expiresAt });
-      setEmail('');
-      setName('');
-    } catch (error) {
-      if (error instanceof ApiError && error.status === 401) onSessionExpired();
-      else setError(failureMessage(error, 'Unable to create an invitation. Check the details and your administrator access.'));
-    } finally {
-      setPending(false);
-    }
-  }
-
-  return <section className="invite-panel" aria-labelledby="invite-title">
-    <div><h2 id="invite-title">Invite a collaborator</h2><p className="muted">Create a single-use link. Share it privately; it expires and works once.</p></div>
-    <form onSubmit={submit} aria-busy={pending}>
-      <fieldset disabled={pending}>
-        <label htmlFor="invite-name">Collaborator name</label>
-        <input id="invite-name" autoComplete="off" required value={name} onChange={event => setName(event.target.value)} />
-        <label htmlFor="invite-email">Collaborator email</label>
-        <input id="invite-email" type="email" autoComplete="off" required value={email} onChange={event => setEmail(event.target.value)} />
-        <button type="submit" className="primary">{pending ? 'Creating invitation…' : 'Create invitation'}</button>
-      </fieldset>
-      {error && <p className="error" role="alert">{error}</p>}
-    </form>
-    {invitation && <div className="invitation-result" role="status">
-      <h3>Single-use invitation ready</h3>
-      <p>Copy this link and share it privately. It is shown only here and disappears when you leave or dismiss it.</p>
-      <label htmlFor="invitation-link">Private invitation link</label>
-      <input id="invitation-link" readOnly value={invitation.link} onFocus={event => event.target.select()} />
-      <p className="form-note">Expires: <time dateTime={invitation.expiresAt}>{invitation.expiresAt}</time></p>
-      <button type="button" onClick={() => setInvitation(null)}>Dismiss private link</button>
-    </div>}
-  </section>;
 }
 
 export function useCatalog(onSessionExpired: () => void) {

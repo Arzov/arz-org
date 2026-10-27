@@ -1,0 +1,167 @@
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { hashPassword } from 'better-auth/crypto';
+import { z } from 'zod';
+import { OrganizationError, ORGANIZATION_KEY, type openPersistence, type OrganizationRole } from '../../../packages/persistence/src/index.ts';
+
+type Persistence = ReturnType<typeof openPersistence>;
+type User = NonNullable<ReturnType<Persistence['findUserById']>>;
+/** A signed-in person acting in one organization: `role` is their role there. */
+export type Actor = User & { organizationId: string; role: OrganizationRole };
+
+export const ORGANIZATION_HEADER = 'x-arzov-organization';
+const email = z.email().max(254).transform((value) => value.toLowerCase());
+const password = z.string().min(12).max(128);
+const setupInput = z.strictObject({
+  token: z.string().min(1).max(256), name: z.string().trim().min(1).max(120), email, password,
+  organization: z.strictObject({ name: z.string().trim().min(1).max(80), key: z.string().regex(ORGANIZATION_KEY) }),
+});
+const switchInput = z.strictObject({ organizationId: z.string().min(1).max(64) });
+const memberInput = z.strictObject({ userId: z.string().min(1).max(128) });
+const roleInput = z.strictObject({ role: z.enum(['admin', 'collaborator']) });
+const invitationInput = z.strictObject({ email, name: z.string().trim().min(1).max(120) });
+const tokenInput = z.strictObject({ token: z.string().min(32).max(256) });
+const acceptInput = z.strictObject({ token: z.string().min(32).max(256), password });
+const digest = (token: string) => createHash('sha256').update(token).digest('hex');
+const sameSecret = (left: string, right: string) => {
+  const a = Buffer.from(left);
+  const b = Buffer.from(right);
+  return a.length === b.length && timingSafeEqual(a, b);
+};
+
+/**
+ * The organization a request acts in: the `X-Arzov-Organization` header, else the person's last organization,
+ * else their first membership. A header naming an organization they do not belong to is refused.
+ */
+export function resolveOrganization(persistence: Persistence, user: User, request: FastifyRequest): { organizationId: string; role: OrganizationRole } | 'forbidden' | undefined {
+  const requested = request.headers[ORGANIZATION_HEADER];
+  if (typeof requested === 'string' && requested) {
+    const role = persistence.organizations.role(requested, user.id);
+    return role ? { organizationId: requested, role } : 'forbidden';
+  }
+  const memberships = persistence.organizations.of(user.id);
+  const chosen = memberships.find((entry) => entry.id === user.lastOrganizationId) ?? memberships[0];
+  return chosen && { organizationId: chosen.id, role: chosen.role };
+}
+
+/** What the web app knows about the person: their organizations and the active one with their role in it. */
+export function publicUser(persistence: Persistence, user: User, active?: { organizationId: string; role: OrganizationRole }) {
+  const organizations = persistence.organizations.of(user.id).map(({ id, key, name, role }) => ({ id, key, name, role }));
+  const current = active && organizations.find((entry) => entry.id === active.organizationId);
+  return {
+    id: user.id, email: user.email, name: user.name, mustChangePassword: user.mustChangePassword, instanceOwner: user.instanceOwner,
+    role: current?.role ?? 'collaborator', organization: current ? { id: current.id, key: current.key, name: current.name } : null, organizations,
+  };
+}
+
+export function registerOrganizationRoutes(server: FastifyInstance, options: {
+  persistence: Persistence;
+  /** Signed in, password rotated, acting in an organization (`admin` requires that role there). */
+  authorize: (request: FastifyRequest, reply: FastifyReply, admin?: boolean) => Promise<Actor | undefined>;
+  /** Signed in, with or without an active organization. */
+  authenticate: (request: FastifyRequest, reply: FastifyReply) => Promise<User | undefined>;
+  /** One-time first-run token, present only while the server waits for setup. */
+  setupToken: () => string | undefined;
+  onSetupComplete: () => void;
+  now: () => Date;
+}): void {
+  const { persistence, now } = options;
+  const fail = (reply: FastifyReply, code: number, error: string) => reply.code(code).send({ error });
+  const guard = (operation: () => unknown, reply: FastifyReply) => {
+    try { return operation(); }
+    catch (error) {
+      if (error instanceof OrganizationError) return fail(reply, error.statusCode, error.message);
+      throw error;
+    }
+  };
+
+  server.get('/api/setup', async () => ({ required: persistence.needsSetup() && !!options.setupToken() }));
+  server.post('/api/setup', { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (request, reply) => {
+    if (!persistence.needsSetup()) return fail(reply, 409, 'This server is already set up');
+    const input = setupInput.safeParse(request.body);
+    if (!input.success) return fail(reply, 400, 'Invalid setup');
+    const token = options.setupToken();
+    if (!token || !sameSecret(input.data.token.trim(), token)) return fail(reply, 403, 'Invalid setup token');
+    const passwordHash = await hashPassword(input.data.password);
+    const organization = persistence.setup({ email: input.data.email, name: input.data.name, passwordHash, organization: input.data.organization }, now());
+    if (!organization) return fail(reply, 409, 'This server is already set up');
+    options.onSetupComplete();
+    return reply.code(201).send({ organization: { id: organization.id, key: organization.key, name: organization.name } });
+  });
+
+  server.put('/api/session/organization', async (request, reply) => {
+    const user = await options.authenticate(request, reply);
+    if (!user) return;
+    const input = switchInput.safeParse(request.body);
+    if (!input.success) return fail(reply, 400, 'Invalid request');
+    const role = persistence.organizations.role(input.data.organizationId, user.id);
+    if (!role) return fail(reply, 403, 'Access forbidden');
+    persistence.organizations.remember(user.id, input.data.organizationId);
+    return { user: publicUser(persistence, user, { organizationId: input.data.organizationId, role }) };
+  });
+
+  server.get('/api/organization/members', async (request, reply) => {
+    const actor = await options.authorize(request, reply);
+    if (!actor) return;
+    return { members: persistence.organizations.members(actor.organizationId).map((member) => ({ ...member, you: member.userId === actor.id })) };
+  });
+  server.patch('/api/organization/members/:userId', async (request, reply) => {
+    const actor = await options.authorize(request, reply, true);
+    if (!actor) return;
+    const params = memberInput.safeParse(request.params);
+    const input = roleInput.safeParse(request.body);
+    if (!params.success || !input.success) return fail(reply, 400, 'Invalid request');
+    return guard(() => {
+      const member = persistence.organizations.setRole(actor.organizationId, params.data.userId, input.data.role);
+      return { member: { ...member, you: member.userId === actor.id } };
+    }, reply);
+  });
+  server.delete('/api/organization/members/:userId', async (request, reply) => {
+    const actor = await options.authorize(request, reply, true);
+    if (!actor) return;
+    const params = memberInput.safeParse(request.params);
+    if (!params.success) return fail(reply, 400, 'Invalid request');
+    return guard(() => { persistence.organizations.remove(actor.organizationId, params.data.userId); return { removed: true }; }, reply);
+  });
+
+  // Invitations: only admins invite, always as collaborators of their active organization.
+  server.post('/api/invitations', async (request, reply) => {
+    const actor = await options.authorize(request, reply, true);
+    if (!actor) return;
+    const input = invitationInput.safeParse(request.body);
+    if (!input.success) return fail(reply, 400, 'Invalid invitation');
+    const invitationToken = randomBytes(32).toString('base64url');
+    const expiresAt = new Date(now().getTime() + 24 * 60 * 60 * 1000);
+    if (!persistence.issueInvitation(actor.organizationId, input.data.email, input.data.name, digest(invitationToken), expiresAt, actor.id)) {
+      return fail(reply, 409, 'This person is already a member');
+    }
+    return reply.code(201).send({ invitationToken, expiresAt: expiresAt.toISOString() });
+  });
+  server.get('/api/invitations/:token', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (request, reply) => {
+    const params = tokenInput.safeParse(request.params);
+    const invitation = params.success ? persistence.invitation(digest(params.data.token), now()) : undefined;
+    if (!invitation) return fail(reply, 404, 'Invalid or expired invitation');
+    return { organization: { name: invitation.organization.name }, email: invitation.email, existingAccount: invitation.existingAccount };
+  });
+  server.post('/api/invitations/accept', { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (request, reply) => {
+    const input = acceptInput.safeParse(request.body);
+    if (!input.success) return fail(reply, 400, 'Invalid invitation or password');
+    // Hash before claiming. A failed hash or weak password must not consume the invitation.
+    const hash = await hashPassword(input.data.password);
+    if (!persistence.acceptInvitation(digest(input.data.token), hash, now())) return fail(reply, 400, 'Invalid or expired invitation');
+    return reply.code(201).send({ success: true });
+  });
+  server.post('/api/invitations/join', { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (request, reply) => {
+    const user = await options.authenticate(request, reply);
+    if (!user) return;
+    const input = tokenInput.safeParse(request.body);
+    if (!input.success) return fail(reply, 400, 'Invalid invitation');
+    const tokenHash = digest(input.data.token);
+    const invitation = persistence.invitation(tokenHash, now());
+    const result = persistence.joinInvitation(tokenHash, user, now());
+    if (result === 'mismatch') return fail(reply, 403, 'This invitation is for another account');
+    if (result === 'invalid' || !invitation) return fail(reply, 400, 'Invalid or expired invitation');
+    const { id, key, name } = invitation.organization;
+    return { organization: { id, key, name } };
+  });
+}

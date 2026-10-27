@@ -70,7 +70,7 @@ export function registerTaskRoutes(server: FastifyInstance, options: {
     if (!parsed.success) return reply.code(400).send({ error: 'Invalid request' });
     const github = options.github?.(actor.id);
     if (!github || !options.catalog) return reply.code(503).send({ error: 'GitHub is not available' });
-    const tasks = parsed.data.ids.flatMap((id) => { try { return [options.tasks.get(id)]; } catch { return []; } });
+    const tasks = parsed.data.ids.flatMap((id) => { try { return [options.tasks.in(actor.organizationId).get(id)]; } catch { return []; } });
     const pullRequests: Record<string, LinkedPullRequest[]> = {};
     const inaccessible: string[] = [];
     try {
@@ -88,32 +88,32 @@ export function registerTaskRoutes(server: FastifyInstance, options: {
     }
     return { pullRequests, inaccessible };
   });
-  server.get('/api/tasks', route((request) => options.tasks.list(listInput.parse(request.query))));
+  server.get('/api/tasks', route((request, _reply, actor) => options.tasks.in(actor.organizationId).list(listInput.parse(request.query))));
   server.post('/api/tasks', route((request, reply, actor) => {
-    const task = options.tasks.create(createInput.parse(request.body), actor, options.now());
+    const task = options.tasks.in(actor.organizationId).create(createInput.parse(request.body), actor, options.now());
     return reply.code(201).send({ task });
   }));
-  server.get('/api/tasks/:id', route((request) => ({ task: options.tasks.get(idInput.parse(request.params).id) })));
+  server.get('/api/tasks/:id', route((request, _reply, actor) => ({ task: options.tasks.in(actor.organizationId).get(idInput.parse(request.params).id) })));
   server.patch('/api/tasks/:id', route((request, _reply, actor) => ({
-    task: options.tasks.patch(idInput.parse(request.params).id, patchInput.parse(request.body), actor, options.now()),
+    task: options.tasks.in(actor.organizationId).patch(idInput.parse(request.params).id, patchInput.parse(request.body), actor, options.now()),
   })));
   server.post('/api/tasks/:id/request-review', route((request, _reply, actor) => ({
-    task: options.tasks.patch(idInput.parse(request.params).id,
+    task: options.tasks.in(actor.organizationId).patch(idInput.parse(request.params).id,
       { ...reviewInput.parse(request.body), status: 'in_review' }, actor, options.now()),
   })));
   server.post('/api/tasks/:id/archive', route((request, _reply, actor) => ({
-    task: options.tasks.setArchived(idInput.parse(request.params).id, true, reviewInput.parse(request.body).version, actor, options.now()),
+    task: options.tasks.in(actor.organizationId).setArchived(idInput.parse(request.params).id, true, reviewInput.parse(request.body).version, actor, options.now()),
   })));
   server.post('/api/tasks/:id/restore', route((request, _reply, actor) => ({
-    task: options.tasks.setArchived(idInput.parse(request.params).id, false, reviewInput.parse(request.body).version, actor, options.now()),
+    task: options.tasks.in(actor.organizationId).setArchived(idInput.parse(request.params).id, false, reviewInput.parse(request.body).version, actor, options.now()),
   })));
   // Permanent deletion is an administrator action with an exact typed confirmation.
   server.delete('/api/tasks/:id', route((request, _reply, actor) => {
     const { id } = idInput.parse(request.params);
     deleteInput.parse(request.body ?? {});
     if (actor.role !== 'admin') throw new TaskError(403, 'Administrator required to delete tasks');
-    options.tasks.remove(id);
+    options.tasks.in(actor.organizationId).remove(id);
     return { deleted: true };
   }));
-  server.get('/api/tasks/:id/events', route((request) => ({ events: options.tasks.events(idInput.parse(request.params).id) })));
+  server.get('/api/tasks/:id/events', route((request, _reply, actor) => ({ events: options.tasks.in(actor.organizationId).events(idInput.parse(request.params).id) })));
 }

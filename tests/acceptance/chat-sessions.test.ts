@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../apps/api/src/app.ts';
 import type { AgentRunner, ClaudeEvent, RunInput } from '../../packages/runner/src/claude.ts';
+import { undoOrganizations } from '../migration-fixture.ts';
 
 type Script = (input: RunInput) => Promise<{ exitCode: number | null; failure: string | null; stopped?: boolean }>;
 
@@ -273,6 +274,7 @@ describe('chat sessions with a primary agent through Claude Code', () => {
     const task = (await app.inject({ method: 'POST', url: '/api/tasks', headers: headers(), payload: { title: 'Legacy chat', projectKey: 'arzov' } })).json().task;
     await app.close();
     const database = new Database(join(directory, 'app.sqlite'));
+    undoOrganizations(database);
     const owner = (database.prepare('SELECT id FROM user').get() as { id: string }).id;
     database.exec('DROP TABLE chat_activity; DROP TABLE chat_runtime_session; DROP TABLE chat_message; DROP TABLE chat_run; DROP TABLE chat_session;');
     for (const statement of readFileSync('packages/persistence/migrations/0003_agent_chat.sql', 'utf8').split('--> statement-breakpoint')) database.exec(statement);

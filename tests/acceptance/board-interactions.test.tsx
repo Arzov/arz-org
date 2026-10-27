@@ -10,7 +10,7 @@ import type { Task } from '../../packages/domain/src/tasks.ts';
 
 const catalog = { organization: { key: 'arzov', name: 'Arzov' }, revision: 'test', projects: [{ key: 'arzov', name: 'Arzov' }], agents: [{ key: 'ceo', name: 'CEO', role: 'ceo' }], skills: [] };
 const task: Task = { id: 'task', identifier: 'ARZ-1', title: 'Synthetic task', description: '', projectKey: 'arzov', priority: 'medium', type: 'task', department: null, targetDate: null, repositories: [], resolution: null, archivedAt: null, status: 'todo', version: 1, createdBy: 'admin', createdAt: '2026-10-26T00:00:00Z', updatedAt: '2026-10-26T00:00:00Z' };
-const user = { id: 'admin', email: 'admin@example.com', role: 'admin' as const, mustChangePassword: false };
+const user = { id: 'admin', email: 'admin@example.com', role: 'admin' as const, mustChangePassword: false, name: 'Synthetic Person', instanceOwner: false, organization: { id: 'org-arzov', key: 'arzov', name: 'Arzov' }, organizations: [{ id: 'org-arzov', key: 'arzov', name: 'Arzov', role: 'admin' as const }] };
 const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); localStorage.clear(); window.history.replaceState({}, '', '/'); });
 
@@ -142,11 +142,12 @@ describe('workspace navigation and optional preferences', () => {
     expect(screen.queryByRole('dialog', { name: 'Workspace sidebar' })).toBeNull();
   });
 
-  it('supports admin collaborators route and unknown-route fallback without adding an organization switcher', async () => {
-    window.history.replaceState({}, '', '/#collaborators');
+  it('supports the members route and unknown-route fallback without a switcher for a single organization', async () => {
+    window.history.replaceState({}, '', '/#members');
     vi.stubGlobal('fetch', vi.fn(async (url: string) => url === '/api/catalog' ? json(catalog) : json({ tasks: [], total: 0 })));
     render(<Workspace user={user} onSessionExpired={vi.fn()} />);
-    expect(await screen.findByRole('heading', { name: 'Collaborators' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Members' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Switch organization/ })).toBeNull();
     window.history.replaceState({}, '', '/#unknown');
     fireEvent(window, new Event('hashchange'));
     expect(await screen.findByRole('heading', { name: 'Tasks' })).toBeTruthy();

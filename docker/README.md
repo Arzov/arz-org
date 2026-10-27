@@ -6,9 +6,7 @@
 |---|---|
 | Build and start | `docker compose up --build -d` |
 | Health | `docker compose ps`; `curl --fail http://localhost:3000/api/health` |
-| Initial access | Authorized operator reads `/data/initial-password` locally; never paste it into chat, logs, screenshots, or Git |
-| Operator-only password display | `docker compose exec app cat /data/initial-password`; enter it directly into the local login form, then rotate |
-| Default identity | `admin@arzov.local`; change default email before first initialization using `ARZ_BOOTSTRAP_EMAIL` |
+| First-run setup | While the server has no accounts it writes a one-time token to `/data/setup-token` (mode 0600) and logs only where to find it. Operator: `docker compose exec app cat /data/setup-token`, then complete **Set up Arzov Org** in the browser (owner account and first organization). The token file is deleted afterwards. Never paste it into chat, logs, screenshots, or Git |
 | Claude Code login (per person) | **My connections** → Connect Claude: open the sign-in link, paste the `code#state` Claude shows; the CLI stores the login in that person's home. The code is never stored or logged. |
 | Codex / GitHub login (per person) | **My connections** → Connect: open the link and type the one-time code; the CLI finishes the login itself |
 | OpenCode Go (per person) | **My connections** → paste the API key from opencode.ai/auth (stored only in OpenCode's `auth.json`); free OpenCode Zen models work without it |
@@ -16,6 +14,6 @@
 | Normal shutdown | `docker compose down`; volume preserved |
 | Destructive reset | Not part of ordinary startup; deleting `app-data` destroys identities and operational data and requires exact confirmation |
 
-The authentication secret is generated once in `/data/auth-secret`, with private file permissions. Preserve it with its database; do not regenerate it on restart. Initial-password files never reset an existing admin. Organization configuration comes from the files copied into the image (until it moves to the database); drift beyond content-only edits and added skills requires a registered reconciliation. The image includes `git` for upcoming task worktrees.
+The authentication secret is generated once in `/data/auth-secret`, with private file permissions. Preserve it with its database; do not regenerate it on restart. Organization configuration comes from the files copied into the image (until it moves to the database); drift beyond content-only edits and added skills requires a registered reconciliation. The image includes `git` for upcoming task worktrees.
 
 The CEO chat spawns the read-only Claude Code CLI inside the container with an allowlisted environment (no application secrets). There are no connectors, file edits, command execution, public TLS endpoint, MFA, or release updater. Do not expose it publicly. Source builds may use native dependency compilers; no project Python tooling is installed in the final image.

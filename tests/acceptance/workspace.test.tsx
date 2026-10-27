@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Workspace } from '../../apps/web/src/Workspace.tsx';
 import { choose } from '../ui.ts';
 
-const user = { id: 'synthetic-admin', email: 'admin@arzov.local', role: 'admin' as const, mustChangePassword: false };
+const user = { id: 'synthetic-admin', email: 'admin@arzov.local', role: 'admin' as const, mustChangePassword: false, name: 'Synthetic Person', instanceOwner: false, organization: { id: 'org-arzov', key: 'arzov', name: 'Arzov' }, organizations: [{ id: 'org-arzov', key: 'arzov', name: 'Arzov', role: 'admin' as const }] };
 const catalog = {
   organization: { key: 'arzov', name: 'Arzov' }, revision: 'synthetic',
   projects: [{ key: 'arzov', name: 'Arzov', acronym: 'arz' }, { key: 'streeling', name: 'Streeling', acronym: 'stg' }],
@@ -54,7 +54,7 @@ describe('Paperclip-inspired workspace with real task endpoints', () => {
     render(<Workspace user={user} onSessionExpired={vi.fn()} />);
     expect(await screen.findByRole('button', { name: /STG-1.*Match filters/i })).toBeTruthy();
     const navigation = screen.getByRole('navigation', { name: /workspace/i });
-    for (const name of ['Tasks', 'Projects', 'Agents', 'Skills', 'Collaborators']) expect(within(navigation).getByRole('link', { name })).toBeTruthy();
+    for (const name of ['Tasks', 'Projects', 'Agents', 'Skills', 'Members']) expect(within(navigation).getByRole('link', { name })).toBeTruthy();
     for (const name of ['Backlog', 'Todo', 'In progress', 'In review', 'Blocked', 'Done', 'Cancelled']) expect(screen.getByRole('region', { name })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /run agent/i })).toBeNull();
     expect(screen.queryByRole('combobox', { name: /organization/i })).toBeNull();
@@ -108,7 +108,7 @@ describe('Paperclip-inspired workspace with real task endpoints', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/changed|conflict|reload/i);
   });
 
-  it('provides functional definition routes, theme selection and role-aware collaborator navigation', async () => {
+  it('provides functional definition routes, theme selection and members navigation for every role', async () => {
     mockServer();
     const view = render(<Workspace user={user} onSessionExpired={vi.fn()} />);
     await screen.findByRole('button', { name: /STG-1/i });
@@ -123,7 +123,8 @@ describe('Paperclip-inspired workspace with real task endpoints', () => {
     expect(localStorage.getItem('arz-theme')).toMatch(/light|dark/);
     view.unmount();
     render(<Workspace user={{ ...user, role: 'collaborator' }} onSessionExpired={vi.fn()} />);
-    expect(within(screen.getByRole('navigation', { name: /workspace/i })).queryByRole('link', { name: 'Collaborators' })).toBeNull();
+    // Every member sees the organization's members; managing them stays with admins.
+    expect(within(screen.getByRole('navigation', { name: /workspace/i })).getByRole('link', { name: 'Members' })).toBeTruthy();
   });
 
   it('surfaces server load failures and expires the session on 401', async () => {
