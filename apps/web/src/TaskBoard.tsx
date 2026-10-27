@@ -23,7 +23,7 @@ export function TaskBoard({ catalog, user, onSessionExpired }: { catalog: Catalo
   const [moveError, setMoveError] = useState('');
   const [moveNotice, setMoveNotice] = useState('');
   const moveRequest = useRef<AbortController | null>(null);
-  const pulls = usePullRequests(tasks.slice(0, 100).map(task => task.id));
+  const { pulls } = usePullRequests(tasks.slice(0, 100).map(task => task.id));
   useEffect(() => () => { moveRequest.current?.abort(); }, []);
 
   useEffect(() => {

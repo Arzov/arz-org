@@ -13,6 +13,8 @@ export interface HarnessRunInput {
   workerPrompt: string;
   prompt: string;
   mcp?: { url: string; token: string; claudeConfigPath?: string };
+  /** Directories the agent's file tools must not read, such as other people's runtime homes. */
+  deniedPaths?: string[];
 }
 export interface HarnessAdapter {
   harness: Harness;
@@ -38,7 +40,7 @@ const claude: HarnessAdapter = {
   invocation: (input) => ({
     ...buildClaudeInvocation({
       model: input.model as never, effort: input.effort as never, sessionId: input.sessionRef!, resume: input.resume, cwd: input.cwd,
-      ceoPrompt: input.systemPrompt, workerPrompt: input.workerPrompt, mcpConfigPath: input.mcp?.claudeConfigPath,
+      ceoPrompt: input.systemPrompt, workerPrompt: input.workerPrompt, mcpConfigPath: input.mcp?.claudeConfigPath, deniedPaths: input.deniedPaths,
     }),
     env: {}, stdin: input.prompt,
   }),

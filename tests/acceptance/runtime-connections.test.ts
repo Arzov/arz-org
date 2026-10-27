@@ -181,7 +181,7 @@ describe('runtime catalog', () => {
 
 describe('GitHub read-only repository access', () => {
   const repo = { name: 'arz-org', description: 'Org config', private: true, default_branch: 'main', updated_at: '2026-10-26T00:00:00Z', html_url: 'https://github.com/Arzov/arz-org', language: 'TypeScript', archived: false, extra: 'ignored' };
-  function gh(responses: Record<string, { code: number; stdout: string } | null>) {
+  function gh(responses: Record<string, { code: number; stdout: string; stderr?: string } | null>) {
     return vi.fn(async (_command: string, args: string[]) => responses[args.join(' ')] ?? { code: 1, stdout: '' }) as unknown as CommandRunner & ReturnType<typeof vi.fn>;
   }
 
@@ -203,20 +203,24 @@ describe('GitHub read-only repository access', () => {
     for (const call of run.mock.calls) expect(call[1]).not.toContain('-X');
   });
 
-  it('rejects unsafe names, maps missing repositories and disconnected CLIs, and tolerates a missing README', async () => {
+  it('rejects unsafe names, names what the person cannot access, asks to connect GitHub, and tolerates a missing README', async () => {
     const github = createGitHub({ owner: 'Arzov', run: gh({
       'api /repos/Arzov/empty': { code: 0, stdout: JSON.stringify({ ...repo, name: 'empty' }) },
       'api /repos/Arzov/empty/readme -H Accept: application/vnd.github.raw': { code: 1, stdout: '' },
       'api /repos/Arzov/empty/branches?per_page=50': { code: 0, stdout: '[]' },
       'api /repos/Arzov/empty/pulls?state=open&per_page=20': { code: 0, stdout: '[]' },
+      'api /repos/Arzov/secret': { code: 1, stdout: '', stderr: 'gh: Not Found (HTTP 404)' },
+      'api /repos/Arzov/locked': { code: 1, stdout: '', stderr: 'gh: Resource not accessible by integration (HTTP 403)' },
     }) });
     expect((await github.repository('empty')).readme).toBeNull();
     await expect(github.repository('../etc')).rejects.toThrow(GitHubError);
-    await expect(github.repository('missing')).rejects.toMatchObject({ statusCode: 404 });
+    await expect(github.repository('secret')).rejects.toMatchObject({ statusCode: 403, message: "You don't have access to Arzov/secret on GitHub." });
+    await expect(github.repository('locked')).rejects.toMatchObject({ statusCode: 403 });
+    await expect(github.repository('missing')).rejects.toMatchObject({ statusCode: 503, message: 'GitHub could not be reached. Try again later.' });
     const offline = createGitHub({ owner: 'Arzov', run: vi.fn(async () => null) as unknown as CommandRunner });
     await expect(offline.repositories()).rejects.toMatchObject({ statusCode: 503, message: 'GitHub CLI is not installed' });
-    const unauthenticated = createGitHub({ owner: 'Arzov', run: gh({ 'api --paginate --slurp /orgs/Arzov/repos?per_page=100&sort=updated': { code: 1, stdout: '' } }) });
-    await expect(unauthenticated.repositories()).rejects.toMatchObject({ statusCode: 503, message: 'GitHub is not connected or the organization is not accessible' });
+    const unauthenticated = createGitHub({ owner: 'Arzov', run: gh({ 'api --paginate --slurp /orgs/Arzov/repos?per_page=100&sort=updated': { code: 4, stdout: '', stderr: 'To get started with GitHub CLI, please run:  gh auth login' } }) });
+    await expect(unauthenticated.repositories()).rejects.toMatchObject({ statusCode: 503, message: 'Connect GitHub in My connections to see repositories.' });
     const garbled = createGitHub({ owner: 'Arzov', run: gh({ 'api --paginate --slurp /orgs/Arzov/repos?per_page=100&sort=updated': { code: 0, stdout: 'nope' } }) });
     await expect(garbled.repositories()).rejects.toThrow('Unreadable GitHub response');
   });

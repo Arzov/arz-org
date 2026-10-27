@@ -12,10 +12,11 @@ function offeredFor(agents: Agents, runtimes: RuntimeOption[], agentKey: string)
   return runtimes.filter(runtime => ((agent?.profiles ?? HARNESSES) as readonly string[]).includes(runtime.harness));
 }
 
-/** First primary agent on its first installed runtime and model. */
+/** First primary agent on its first usable (installed and connected) runtime and model. */
+const usable = (entry: RuntimeOption) => entry.installed && entry.connected;
 export function defaultChoice(agents: Agents, runtimes: RuntimeOption[]): RuntimeChoice {
   const agentKey = primaryAgents(agents)[0]?.key ?? '';
-  const runtime = offeredFor(agents, runtimes, agentKey).find(entry => entry.installed);
+  const runtime = offeredFor(agents, runtimes, agentKey).find(usable);
   return { agentKey, harness: runtime?.harness ?? '', model: runtime?.models[0]?.id ?? '', effort: '' };
 }
 
@@ -37,7 +38,7 @@ export function RuntimePicker({ agents, runtimes, value, onChange, idPrefix }: {
   function chooseAgent(agentKey: string) {
     const next = offeredFor(agents, runtimes, agentKey);
     if (next.some(entry => entry.harness === value.harness)) onChange({ ...value, agentKey });
-    else chooseRuntime(next.find(entry => entry.installed)?.harness ?? '', agentKey);
+    else chooseRuntime(next.find(usable)?.harness ?? '', agentKey);
   }
 
   return <div className="runtime-picker">
@@ -45,7 +46,7 @@ export function RuntimePicker({ agents, runtimes, value, onChange, idPrefix }: {
     <Select id={`${idPrefix}-agent`} compact icon={Bot} value={value.agentKey} onChange={chooseAgent} options={primary.map(agent => ({ value: agent.key, label: agent.name }))} />
     <label className="sr-only" htmlFor={`${idPrefix}-runtime`}>Runtime</label>
     <Select id={`${idPrefix}-runtime`} compact icon={Cpu} value={value.harness} onChange={next => chooseRuntime(next as Harness)}
-      options={offered.map(entry => ({ value: entry.harness, label: `${entry.name}${!entry.installed ? ' (not installed)' : !entry.connected ? ' (not connected)' : ''}`, disabled: !entry.installed }))} />
+      options={offered.map(entry => ({ value: entry.harness, label: `${entry.name}${!entry.installed ? ' (not installed)' : !entry.connected ? ' (connect in My connections)' : ''}`, disabled: !entry.installed || !entry.connected }))} />
     <label className="sr-only" htmlFor={`${idPrefix}-model`}>Model</label>
     <Select id={`${idPrefix}-model`} compact icon={Sparkles} value={value.model} onChange={model => onChange({ ...value, model, effort: '' })} options={models.map(entry => ({ value: entry.id, label: entry.label }))} />
     <label className="sr-only" htmlFor={`${idPrefix}-effort`}>Effort</label>

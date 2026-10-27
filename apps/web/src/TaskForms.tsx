@@ -89,7 +89,7 @@ export function TaskDetails({ initialTask, catalog, user, onClose, onSaved, onSe
 }) {
   const [task, setTask] = useState(initialTask);
   const [draft, setDraft] = useState(() => draftFrom(initialTask));
-  const pulls = usePullRequests([initialTask.id]);
+  const linked = usePullRequests([initialTask.id]);
   const [status, setStatus] = useState(initialTask.status);
   const [confirmation, setConfirmation] = useState('');
   const [resolution, setResolution] = useState('');
@@ -244,7 +244,7 @@ export function TaskDetails({ initialTask, catalog, user, onClose, onSaved, onSe
     </div>}
     {error && <p className="error" role="alert">{error}</p>}
     {(awaitingApproval || notice) && <p className="notice" role="status">{awaitingApproval ? 'This task is awaiting administrator approval.' : notice}</p>}
-    <PullRequestList pulls={pulls[task.id]} />
+    <PullRequestList pulls={linked.pulls[task.id]} inaccessible={linked.inaccessible} />
     {task.resolution && <section className="task-resolution" aria-labelledby="resolution-title"><h3 id="resolution-title">Resolution</h3><Markdown>{task.resolution}</Markdown></section>}
     <section className="task-audit" aria-labelledby="activity-title"><h3 id="activity-title">Activity</h3>
       {auditError ? <><p className="error" role="alert">{auditError}</p><button type="button" onClick={() => setAuditReload(value => value + 1)}>Retry activity</button></>

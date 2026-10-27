@@ -11,7 +11,7 @@ const pull = (number: number, extra: Record<string, unknown>) => ({ number, titl
 
 describe('linked pull requests from GitHub', () => {
   it('matches task identifiers in branch, title or body, ignoring case and longer numbers, and caches each repository', async () => {
-    const run = vi.fn(async (_command: string, args: string[]) => ({ code: 0, stdout: JSON.stringify(args[1]!.includes('stg-api') ? [
+    const run = vi.fn(async (_command: string, args: string[]) => args[1]!.includes('stg-infra') ? { code: 1, stdout: '', stderr: 'gh: Not Found (HTTP 404)' } : ({ code: 0, stdout: JSON.stringify(args[1]!.includes('stg-api') ? [
       pull(1, { head: { ref: 'feat/stg-12-teams' } }),
       pull(2, { title: 'STG-12: finish teams', draft: true }),
       pull(3, { body: 'Closes STG-12.', state: 'closed', merged_at: '2026-10-26T00:00:00Z' }),
@@ -19,12 +19,13 @@ describe('linked pull requests from GitHub', () => {
       pull(5, { title: 'Refs STG-3', state: 'closed', head: null }),
     ] : []) })) as unknown as CommandRunner;
     const github = createGitHub({ run, owner: 'Arzov' });
-    const linked = await github.linkedPullRequests(['stg-api', 'stg-app', 'bad name'], ['STG-12', 'STG-3', 'STG-9']);
+    const { linked, inaccessible } = await github.linkedPullRequests(['stg-api', 'stg-app', 'stg-infra', 'bad name'], ['STG-12', 'STG-3', 'STG-9']);
+    expect(inaccessible).toEqual(['stg-infra']);
     expect(linked['STG-12']!.map((entry) => [entry.number, entry.state])).toEqual([[1, 'open'], [2, 'draft'], [3, 'merged']]);
     expect(linked['STG-3']).toEqual([{ repository: 'stg-api', number: 5, title: 'Refs STG-3', url: 'https://github.com/Arzov/stg-api/pull/5', state: 'closed', branch: null, updatedAt: '2026-10-27T00:00:00Z' }]);
     expect(linked['STG-9']).toEqual([]);
     await github.linkedPullRequests(['stg-api'], ['STG-12']);
-    expect(run).toHaveBeenCalledTimes(2);
+    expect(run).toHaveBeenCalledTimes(3);
     const failing = createGitHub({ run: (async () => ({ code: 1, stdout: '' })) as CommandRunner, owner: 'Arzov', ttlMs: 0 });
     await expect(failing.linkedPullRequests(['stg-api'], ['STG-1'])).rejects.toBeInstanceOf(GitHubError);
   });
@@ -44,11 +45,11 @@ describe('task repositories and their pull requests', () => {
     return response.cookies.map((entry) => `${entry.name}=${entry.value}`).join('; ');
   }
   async function start(connections?: Connections) {
-    app = await createApp({ databasePath: join(directory, 'app.sqlite'), configRoot: process.cwd(), baseUrl: origin, authSecret: 'synthetic-repos-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial'), connections });
+    app = await createApp({ databasePath: join(directory, 'app.sqlite'), configRoot: process.cwd(), baseUrl: origin, authSecret: 'synthetic-repos-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial'), connections: connections && (() => connections) });
   }
   beforeEach(async () => {
     directory = await mkdtemp(join(tmpdir(), 'arz-task-repos-'));
-    linkedPullRequests = vi.fn(async (_names: string[], identifiers: string[]) => Object.fromEntries(identifiers.map((identifier) => [identifier, [{ repository: 'stg-api', number: 7, title: identifier, url: 'u', state: 'open', branch: null, updatedAt: 'now' }]])));
+    linkedPullRequests = vi.fn(async (names: string[], identifiers: string[]) => ({ inaccessible: names.filter((name) => name === 'stg-infra'), linked: Object.fromEntries(identifiers.map((identifier) => [identifier, [{ repository: 'stg-api', number: 7, title: identifier, url: 'u', state: 'open', branch: null, updatedAt: 'now' }]])) }));
     await start({ repositories: { repositories: vi.fn(), repository: vi.fn(), linkedPullRequests } as never });
     const initial = (await readFile(join(directory, 'initial'), 'utf8')).trim();
     cookie = await login(initial);
@@ -76,6 +77,7 @@ describe('task repositories and their pull requests', () => {
     expect(response.statusCode).toBe(200);
     expect(response.json().pullRequests[streeling.id][0]).toMatchObject({ number: 7, title: 'STG-1' });
     expect(Object.keys(response.json().pullRequests)).toEqual([arzov.id, streeling.id]);
+    expect(response.json().inaccessible).toEqual(['stg-infra']);
     expect(linkedPullRequests).toHaveBeenCalledWith(['stg-api', 'stg-app', 'stg-infra'], ['STG-1']);
     expect(linkedPullRequests).toHaveBeenCalledWith(['arz-org', 'arz-credentials'], ['ARZ-1']);
     expect((await app.inject({ url: '/api/tasks/pull-requests', headers: headers() })).statusCode).toBe(400);

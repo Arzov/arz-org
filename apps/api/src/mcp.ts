@@ -71,7 +71,7 @@ const tools = {
 type ToolName = keyof typeof tools;
 const summary = ({ id: _id, description: _description, createdBy: _by, ...task }: Task) => task;
 
-export function registerMcpRoutes(server: FastifyInstance, options: { tasks: Tasks; repositories?: Connections['repositories']; tokens: RunTokens; now: () => Date }): void {
+export function registerMcpRoutes(server: FastifyInstance, options: { tasks: Tasks; repositories?: (userId: string) => Connections['repositories']; tokens: RunTokens; now: () => Date }): void {
   const { tasks, now } = options;
   const handlers: { [name in ToolName]: (input: z.infer<typeof tools[name]['input']>, actor: TaskActor) => unknown } = {
     list_tasks: ({ limit, ...query }) => {
@@ -81,12 +81,14 @@ export function registerMcpRoutes(server: FastifyInstance, options: { tasks: Tas
     get_task: ({ identifier }) => tasks.byIdentifier(identifier),
     create_task: (input, actor) => tasks.create(input, actor, now()),
     update_task: ({ identifier, ...patch }, actor) => tasks.patch(tasks.byIdentifier(identifier).id, patch, actor, now()),
-    list_repositories: () => github().repositories(),
-    get_repository: ({ name }) => github().repository(name),
+    list_repositories: (_input, actor) => github(actor).repositories(),
+    get_repository: ({ name }, actor) => github(actor).repository(name),
   };
-  function github() {
-    if (!options.repositories) throw new GitHubError(503, 'GitHub is not configured');
-    return options.repositories;
+  // Agents read GitHub with the person's own login, so they see exactly what that person may see.
+  function github(actor: TaskActor) {
+    const repositories = options.repositories?.(actor.id);
+    if (!repositories) throw new GitHubError(503, 'GitHub is not configured');
+    return repositories;
   }
 
   server.get('/api/mcp', async (_request, reply) => reply.code(405).send({ error: 'Streaming is not supported' }));

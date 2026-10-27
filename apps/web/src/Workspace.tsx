@@ -18,10 +18,10 @@ const routes = [
   { key: 'agents', label: 'Agents', icon: Bot },
   { key: 'skills', label: 'Skills', icon: Puzzle },
   { key: 'collaborators', label: 'Collaborators', icon: Users },
-  { key: 'connectors', label: 'Connectors', icon: Plug },
+  { key: 'connectors', label: 'My connections', icon: Plug },
 ] as const;
 type Route = typeof routes[number]['key'];
-const adminOnly = new Set<string>(['collaborators', 'connectors']);
+const adminOnly = new Set<string>(['collaborators']);
 function readRoute(role: User['role']): Route {
   const hash = window.location.hash.slice(1);
   return routes.some(route => route.key === hash) && (!adminOnly.has(hash) || role === 'admin') ? hash as Route : 'tasks';
@@ -80,7 +80,7 @@ export function Workspace({ user, onSessionExpired, accountControls }: { user: U
           : route === 'repositories' ? <Repositories onSessionExpired={onSessionExpired} />
           : route === 'collaborators' ? <div className="catalog"><PageHeader title="Collaborators" description="Access is by invitation only." /><InviteCollaborator onSessionExpired={onSessionExpired} /></div>
           : route === 'agents' ? <AgentsPage data={data} user={user} onSessionExpired={onSessionExpired} />
-          : route === 'projects' ? <ProjectsPage data={data} />
+          : route === 'projects' ? <ProjectsPage data={data} user={user} onSessionExpired={onSessionExpired} onSynced={retry} />
           : <SkillsPage data={data} />}
       </main>
     </div>

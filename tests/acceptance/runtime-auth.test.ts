@@ -7,7 +7,7 @@ import { ClaudeAuthError, type ClaudeAuth } from '../../packages/runner/src/clau
 
 const status = { available: true, loggedIn: false, authMethod: 'none', email: null, subscriptionType: null, loginPending: false };
 
-describe('administrator-managed Claude Code login', () => {
+describe('personal Claude Code login', () => {
   let directory: string;
   let app: Awaited<ReturnType<typeof createApp>>;
   let cookie: string;
@@ -20,7 +20,9 @@ describe('administrator-managed Claude Code login', () => {
     cancel: vi.fn(),
     logout: vi.fn(async () => status),
   } satisfies ClaudeAuth;
-  const settings = (claudeAuth?: ClaudeAuth) => ({ databasePath: join(directory, 'app.sqlite'), configRoot: process.cwd(), baseUrl: origin, authSecret: 'synthetic-runtime-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial'), claudeAuth });
+  const settings = (claudeAuth?: ClaudeAuth) => ({ databasePath: join(directory, 'app.sqlite'), configRoot: process.cwd(), baseUrl: origin, authSecret: 'synthetic-runtime-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial'), connections: claudeAuth ? (userId: string) => { if (!adminId) adminId = userId; return { claude: userId === adminId ? claudeAuth : other }; } : undefined });
+  let adminId = '';
+  const other = { ...auth, status: vi.fn(async () => ({ ...status, email: 'collaborator@example.com', loggedIn: true })), startLogin: vi.fn(async () => ({ url: 'https://claude.com/cai/oauth/authorize?state=other' })) } satisfies ClaudeAuth;
   const headers = () => ({ origin, cookie });
   const call = (method: 'GET' | 'POST', url: string, payload?: object) => app.inject({ method, url, headers: headers(), ...(payload ? { payload } : {}) });
 
@@ -29,6 +31,7 @@ describe('administrator-managed Claude Code login', () => {
     return response.cookies.map((entry) => `${entry.name}=${entry.value}`).join('; ');
   }
   beforeEach(async () => {
+    adminId = '';
     vi.clearAllMocks();
     directory = await mkdtemp(join(tmpdir(), 'arz-runtime-test-'));
     app = await createApp(settings(auth));
@@ -65,14 +68,17 @@ describe('administrator-managed Claude Code login', () => {
     expect(broken.json()).toEqual({ error: 'Request failed' });
   });
 
-  it('is administrator-only and answers 503 without a configured runtime', async () => {
+  it('gives each person their own Claude login and answers 503 without a configured runtime', async () => {
+    await call('GET', '/api/runtime/claude');
+    const adminLogins = auth.startLogin.mock.calls.length;
     const invitation = await call('POST', '/api/invitations', { email: 'runtime-collaborator@example.com', name: 'Collaborator' });
     await app.inject({ method: 'POST', url: '/api/invitations/accept', headers: { origin }, payload: { token: invitation.json().invitationToken, password } });
     const adminCookie = cookie;
     cookie = await login('runtime-collaborator@example.com', password);
-    expect((await call('GET', '/api/runtime/claude')).statusCode).toBe(403);
-    expect((await call('POST', '/api/runtime/claude/login', {})).statusCode).toBe(403);
-    expect(auth.startLogin).not.toHaveBeenCalled();
+    expect((await call('GET', '/api/runtime/claude')).json().status).toMatchObject({ loggedIn: true, email: 'collaborator@example.com' });
+    expect((await call('POST', '/api/runtime/claude/login', {})).json()).toEqual({ url: 'https://claude.com/cai/oauth/authorize?state=other' });
+    expect(auth.startLogin).toHaveBeenCalledTimes(adminLogins);
+    expect(other.startLogin).toHaveBeenCalled();
     await app.close();
     app = await createApp(settings());
     cookie = adminCookie;

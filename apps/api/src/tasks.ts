@@ -43,7 +43,8 @@ export function registerTaskRoutes(server: FastifyInstance, options: {
   now: () => Date;
   /** Registered repositories per project and GitHub lookups; absent, linked pull requests answer 503. */
   catalog?: () => SeedConfiguration;
-  github?: Pick<ReturnType<typeof createGitHub>, 'linkedPullRequests'>;
+  /** The viewer's own GitHub access: pull requests appear only where that person can read. */
+  github?: (userId: string) => Pick<ReturnType<typeof createGitHub>, 'linkedPullRequests'> | undefined;
 }): void {
   // One company: every authenticated, rotated collaborator shares both projects.
   // There is deliberately no per-project membership or agent execution in this slice.
@@ -63,25 +64,29 @@ export function registerTaskRoutes(server: FastifyInstance, options: {
 
   // Pull requests that mention each task's identifier, searched in its project's registered repositories.
   server.get('/api/tasks/pull-requests', async (request, reply) => {
-    if (!await options.authorize(request, reply)) return;
+    const actor = await options.authorize(request, reply);
+    if (!actor) return;
     const parsed = pullRequestsInput.safeParse(request.query);
     if (!parsed.success) return reply.code(400).send({ error: 'Invalid request' });
-    if (!options.github || !options.catalog) return reply.code(503).send({ error: 'GitHub is not available' });
+    const github = options.github?.(actor.id);
+    if (!github || !options.catalog) return reply.code(503).send({ error: 'GitHub is not available' });
     const tasks = parsed.data.ids.flatMap((id) => { try { return [options.tasks.get(id)]; } catch { return []; } });
     const pullRequests: Record<string, LinkedPullRequest[]> = {};
+    const inaccessible: string[] = [];
     try {
       for (const project of options.catalog().projects) {
         const scoped = tasks.filter((task) => task.projectKey === project.key);
         const names = (project.repositories ?? []).map((repository) => repository.github.split('/')[1]!);
         if (!scoped.length || !names.length) continue;
-        const linked = await options.github.linkedPullRequests(names, scoped.map((task) => task.identifier));
+        const { linked, inaccessible: hidden } = await github.linkedPullRequests(names, scoped.map((task) => task.identifier));
+        inaccessible.push(...hidden);
         for (const task of scoped) pullRequests[task.id] = linked[task.identifier] ?? [];
       }
     } catch (error) {
       if (error instanceof GitHubError) return reply.code(error.statusCode).send({ error: error.message });
       throw error;
     }
-    return { pullRequests };
+    return { pullRequests, inaccessible };
   });
   server.get('/api/tasks', route((request) => options.tasks.list(listInput.parse(request.query))));
   server.post('/api/tasks', route((request, reply, actor) => {

@@ -136,7 +136,7 @@ describe('chat screen', () => {
     kind = 'auth';
     render(<Chat catalog={catalog} onSessionExpired={vi.fn()} pollMs={60_000} />);
     await userEvent.click(await screen.findByRole('button', { name: /Ongoing/ }));
-    expect(await screen.findByText(/Claude Code is not connected .* connect it in Connectors/)).toBeInTheDocument();
+    expect(await screen.findByText(/Claude Code is not connected .* Connect it in My connections/)).toBeInTheDocument();
   });
 
   it('deletes a chat from its menu after confirmation, and refuses while it runs', async () => {

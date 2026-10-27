@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp, type AppOptions } from '../../apps/api/src/app.ts';
+import type { Connections } from '../../apps/api/src/connections.ts';
 import { ConnectionError, type DeviceLogin } from '../../packages/runner/src/device-login.ts';
 import { GitHubError } from '../../packages/runner/src/github.ts';
 import type { RuntimeOption } from '../../packages/domain/src/runtimes.ts';
@@ -25,8 +26,9 @@ describe('runtime connections, options and GitHub repositories over HTTP', () =>
   const password = 'Synthetic-Runtime-Api-2026!';
   let codex: ReturnType<typeof device>;
   let github: ReturnType<typeof device>;
-  let connections: NonNullable<AppOptions['connections']>;
-  const settings = (extra: Partial<AppOptions> = {}): AppOptions => ({ databasePath: join(directory, 'app.sqlite'), configRoot: process.cwd(), baseUrl: origin, authSecret: 'synthetic-runtime-api-key-not-real-only', bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial'), connections, ...extra });
+  let connections: Connections;
+  const people: string[] = [];
+  const settings = (extra: Partial<AppOptions> = {}): AppOptions => ({ databasePath: join(directory, 'app.sqlite'), configRoot: process.cwd(), baseUrl: origin, authSecret: 'synthetic-runtime-api-key-not-real-only', bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial'), connections: (userId) => { people.push(userId); return userId === people[0] ? connections : { catalog: connections.catalog, github: device('https://github.com/login/device') }; }, ...extra });
   const headers = () => ({ origin, cookie });
   const call = (method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, payload?: object) => app.inject({ method, url, headers: headers(), ...(payload ? { payload } : {}) });
 
@@ -35,6 +37,7 @@ describe('runtime connections, options and GitHub repositories over HTTP', () =>
     return response.cookies.map((entry) => `${entry.name}=${entry.value}`).join('; ');
   }
   beforeEach(async () => {
+    people.length = 0;
     codex = device('https://auth.openai.com/codex/device');
     github = device('https://github.com/login/device');
     const providers: { provider: string; type: string }[] = [];
@@ -101,17 +104,16 @@ describe('runtime connections, options and GitHub repositories over HTTP', () =>
     expect(broken.body).not.toContain('disk failure');
   });
 
-  it('serves runtime options and repositories to collaborators but keeps connection management admin-only', async () => {
+  it('lets every person manage their own connections, separately from others', async () => {
+    await call('GET', '/api/runtime/options');
     const invitation = await call('POST', '/api/invitations', { email: 'runtime-api@example.com', name: 'Collaborator' });
     await app.inject({ method: 'POST', url: '/api/invitations/accept', headers: { origin }, payload: { token: invitation.json().invitationToken, password } });
     cookie = await login('runtime-api@example.com', password);
     expect((await call('GET', '/api/runtime/options')).json()).toEqual({ runtimes: options });
-    expect((await call('GET', '/api/repositories')).json()).toEqual({ repositories: [repo] });
-    expect((await call('GET', '/api/repositories/arz-org')).json()).toMatchObject({ readme: '# Arzov' });
-    expect((await call('GET', '/api/repositories/missing')).statusCode).toBe(404);
-    for (const url of ['/api/runtime/codex', '/api/runtime/github', '/api/runtime/opencode', '/api/runtime/usage']) expect((await call('GET', url)).statusCode).toBe(403);
-    expect((await call('POST', '/api/runtime/github/login', {})).statusCode).toBe(403);
+    expect((await call('POST', '/api/runtime/github/login', {})).json()).toEqual({ url: 'https://github.com/login/device', code: 'AB12-CD34' });
     expect(github.start).not.toHaveBeenCalled();
+    for (const url of ['/api/runtime/codex', '/api/runtime/opencode', '/api/runtime/usage', '/api/repositories']) expect((await call('GET', url)).statusCode).toBe(503);
+    expect(new Set(people).size).toBe(2);
   });
 
   it('answers 503 for every runtime feature when connections are not configured', async () => {

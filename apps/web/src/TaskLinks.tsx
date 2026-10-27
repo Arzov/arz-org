@@ -20,15 +20,15 @@ const ORDER: PullState[] = ['open', 'draft', 'merged', 'closed'];
  * (or on any failure) tasks simply show no pull requests.
  */
 export function usePullRequests(taskIds: string[]) {
-  const [linked, setLinked] = useState<Record<string, LinkedPullRequest[]>>({});
+  const [linked, setLinked] = useState<{ pulls: Record<string, LinkedPullRequest[]>; inaccessible: string[] }>({ pulls: {}, inaccessible: [] });
   const key = taskIds.join(',');
   useEffect(() => {
-    if (!key) { setLinked({}); return; }
+    if (!key) { setLinked({ pulls: {}, inaccessible: [] }); return; }
     const controller = new AbortController();
     void request(`/api/tasks/pull-requests?ids=${encodeURIComponent(key)}`, undefined, controller.signal)
-      .then(response => response.json() as Promise<{ pullRequests?: Record<string, LinkedPullRequest[]> }>)
-      .then(data => { if (!controller.signal.aborted) setLinked(data.pullRequests ?? {}); })
-      .catch(() => { if (!controller.signal.aborted) setLinked({}); });
+      .then(response => response.json() as Promise<{ pullRequests?: Record<string, LinkedPullRequest[]>; inaccessible?: string[] }>)
+      .then(data => { if (!controller.signal.aborted) setLinked({ pulls: data.pullRequests ?? {}, inaccessible: data.inaccessible ?? [] }); })
+      .catch(() => { if (!controller.signal.aborted) setLinked({ pulls: {}, inaccessible: [] }); });
     return () => controller.abort();
   }, [key]);
   return linked;
@@ -49,8 +49,9 @@ export function TaskLinks({ repositories, pulls }: { repositories: string[]; pul
 }
 
 /** Pull requests linked to one task, newest state first, in task details. */
-export function PullRequestList({ pulls }: { pulls: LinkedPullRequest[] | undefined }) {
+export function PullRequestList({ pulls, inaccessible = [] }: { pulls: LinkedPullRequest[] | undefined; inaccessible?: string[] }) {
   return <section className="task-pulls" aria-labelledby="pulls-title"><h3 id="pulls-title">Pull requests</h3>
+    {!!inaccessible.length && <p className="form-note">You don't have access to {inaccessible.join(', ')} on GitHub, so pull requests there are not shown.</p>}
     {!pulls?.length ? <p className="form-note">None found. Pull requests link automatically when their branch, title or description mentions the task identifier.</p>
       : <ul>{[...pulls].sort((a, b) => ORDER.indexOf(a.state) - ORDER.indexOf(b.state)).map(pull => {
         const state = STATES[pull.state];

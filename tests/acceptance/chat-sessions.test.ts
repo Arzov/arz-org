@@ -22,7 +22,8 @@ describe('chat sessions with a primary agent through Claude Code', () => {
   const runner: AgentRunner = { run: (input) => { calls.push(input); return script(input); } };
   const origin = 'http://localhost:3000';
   const password = 'Synthetic-Chat-Password-2026!';
-  const settings = (agentRunner?: AgentRunner) => ({ databasePath: join(directory, 'app.sqlite'), configRoot: process.cwd(), baseUrl: origin, authSecret: 'synthetic-chat-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial'), agentRunner });
+  const settings = (agentRunner?: AgentRunner) => ({ databasePath: join(directory, 'app.sqlite'), configRoot: process.cwd(), baseUrl: origin, authSecret: 'synthetic-chat-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial'), agentRunner,
+    environment: (userId: string) => ({ env: { HOME: `/homes/${userId}`, PATH: '/bin' }, deniedPaths: ['/homes'] }) });
   const headers = () => ({ origin, cookie });
 
   async function login(email: string, secret: string) {
@@ -93,6 +94,9 @@ describe('chat sessions with a primary agent through Claude Code', () => {
     expect(calls[0]!.prompt).toBe('Message from admin@arzov.local:\nHow many skills do we have?');
     expect(calls[0]!.invocation.args).toContain('--session-id');
     expect(calls[0]!.invocation.args).not.toContain('--effort');
+    // The run uses the sender's own home and logins, and cannot read other people's homes.
+    expect(calls[0]!.invocation.env).toMatchObject({ HOME: expect.stringMatching(/^\/homes\/\S+$/), PATH: '/bin' });
+    expect(calls[0]!.invocation.args).toContain('Read(//homes/**)');
   });
 
   it('switches runtime mid-session, passes unseen history to each runtime, and resumes each runtime session', async () => {
@@ -276,8 +280,9 @@ describe('chat sessions with a primary agent through Claude Code', () => {
     database.prepare("INSERT INTO agent_run VALUES ('r1', 'c1', NULL, NULL, 'ceo', 'claude', 'opus', 'selected', 'succeeded', '', NULL, ?, 1000, 2000)").run(owner);
     database.prepare("INSERT INTO agent_run VALUES ('r2', 'c1', 'r1', 'w', 'worker', 'claude', 'opus', 'inherited', 'succeeded', 'Read', NULL, ?, 1500, 1800)").run(owner);
     database.prepare("INSERT INTO agent_message VALUES ('m1', 'c1', 1, 'user', ?, 'r1', 'hola', 1000)").run(owner);
-    // Drizzle applies migrations newer than the last recorded one: undo 0009 and 0011 too and re-run from 0005.
+    // Drizzle applies migrations newer than the last recorded one: undo 0009, 0011 and 0012 too and re-run from 0005.
     database.exec('DROP INDEX task_archived_idx; ALTER TABLE task DROP COLUMN archived_at; ALTER TABLE task DROP COLUMN repositories;');
+    database.exec('ALTER TABLE installation DROP COLUMN source_commit; ALTER TABLE configuration_change DROP COLUMN from_commit; ALTER TABLE configuration_change DROP COLUMN to_commit; DROP TABLE organization_sync;');
     database.prepare('DELETE FROM __drizzle_migrations WHERE created_at >= 1793000000005').run();
     database.close();
     app = await createApp(settings(runner));

@@ -103,12 +103,41 @@ export function openPersistence(path: string) {
           return true;
         }).immediate();
       },
+      /** Repository-sourced revisions were approved through a pull request: any valid change applies and is recorded. */
+      applyRepositoryConfiguration(desired: SeedConfiguration, commit: string, now: Date): boolean {
+        return sqlite.transaction(() => {
+          const current = currentInstallation();
+          if (!current) return false;
+          const unchanged = current.revision === desired.revision && isDeepStrictEqual(JSON.parse(current.snapshot), desired);
+          if (!unchanged) {
+            db.insert(schema.configurationChange).values({
+              key: `repository-sync-${randomUUID()}`, kind: 'repository-sync', fromRevision: current.revision, toRevision: desired.revision,
+              fromCommit: current.sourceCommit, toCommit: commit, beforeSnapshot: current.snapshot, appliedAt: now,
+            }).run();
+          }
+          db.update(schema.installation).set({ revision: desired.revision, snapshot: JSON.stringify(desired), sourceCommit: commit })
+            .where(eq(schema.installation.id, 1)).run();
+          return !unchanged;
+        }).immediate();
+      },
+      sourceCommit(): string | null {
+        return currentInstallation()?.sourceCommit ?? null;
+      },
+      recordSync({ at, error }: { at: Date; error: string | null }) {
+        const values = { lastAttemptAt: at, error, ...error ? {} : { lastSyncAt: at } };
+        db.insert(schema.organizationSync).values({ id: 1, ...values })
+          .onConflictDoUpdate({ target: schema.organizationSync.id, set: values }).run();
+      },
+      syncState() {
+        const row = db.select().from(schema.organizationSync).where(eq(schema.organizationSync.id, 1)).get();
+        return row && { lastAttemptAt: row.lastAttemptAt, lastSyncAt: row.lastSyncAt, error: row.error };
+      },
       configurationChanges() {
         return db.select().from(schema.configurationChange).all();
       },
       tasks: createTaskStore(sqlite, db, catalog),
       chat: createChatStore(sqlite, db),
-      initialize(configuration: SeedConfiguration, email: string, passwordHash: string, credentialFile: string, password: string) {
+      initialize(configuration: SeedConfiguration, email: string, passwordHash: string, credentialFile: string, password: string, sourceCommit: string | null = null) {
         sqlite.transaction(() => {
           if (assertSnapshot(configuration)) return;
           if (db.select({ id: schema.user.id }).from(schema.user).get()) {
@@ -116,7 +145,7 @@ export function openPersistence(path: string) {
           }
           writePrivateFile(credentialFile, password);
           insertIdentity(email, 'Administrator', passwordHash, 'admin', true);
-          db.insert(schema.installation).values({ id: 1, revision: configuration.revision, snapshot: JSON.stringify(configuration), initializedAt: new Date() }).run();
+          db.insert(schema.installation).values({ id: 1, revision: configuration.revision, snapshot: JSON.stringify(configuration), initializedAt: new Date(), sourceCommit }).run();
         }).immediate();
       },
       catalog,

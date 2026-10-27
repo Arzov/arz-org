@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
-import { agentSchema, organizationSchema, projectSchema, registrySchema, skillSchema } from './schema.ts';
+import { agentSchema, organizationSchema, projectSchema, skillSchema, slug, snapshotRepository } from './schema.ts';
 import { SourceReader } from './sources.ts';
 
 const fromRevision = '467f09771cbd513dfd68bd415a9bd5a1de52c47113cc45513c8e1bf2afaa40d4';
@@ -39,25 +39,29 @@ export function validateRegisteredChanges(changes: unknown): RegisteredConfigura
 }
 
 const uniqueKeys = (items: { key: string }[]) => new Set(items.map((item) => item.key)).size === items.length;
-// Snapshots stored before descriptions and repositories existed lack them; both are descriptive content.
-const repositories = registrySchema.shape.central_repository.strict().array().optional();
-const details = { description: z.string().optional(), repositories };
-const snapshotProject = z.discriminatedUnion('key', [projectSchema.options[0].extend(details), projectSchema.options[1].extend(details)]);
+// Snapshots stored before descriptions, repositories or branch models existed lack them; all are descriptive content.
+const details = { description: z.string().optional(), repositories: snapshotRepository.array().optional() };
+const snapshotProject = projectSchema.extend(details);
 const projectIdentity = <T extends { description?: unknown; repositories?: unknown }>({ description: _description, repositories: _repositories, ...project }: T) => project;
 const snapshotFields = {
   revision: sha256,
   organization: organizationSchema,
-  projects: z.array(snapshotProject).length(2).refine(uniqueKeys, 'Duplicate project'),
-  skills: z.array(skillSchema.extend({ project: z.enum(['arzov', 'streeling']), contentHash: sha256 })
-    .refine((skill) => skill.key === `arzov/${skill.name}`, 'Skill key/name mismatch')
-    .refine((skill) => skill.project === (skill.name.startsWith('stg-') ? 'streeling' : 'arzov'), 'Skill project mismatch'))
-    .min(1).refine(uniqueKeys, 'Duplicate skill'),
+  projects: z.array(snapshotProject).min(1).refine(uniqueKeys, 'Duplicate project'),
+  skills: z.array(skillSchema.extend({ project: slug, contentHash: sha256 })).min(1).refine(uniqueKeys, 'Duplicate skill'),
 };
+/** Skills belong to the organization and to the project whose acronym prefixes their name. */
+function consistentSkills(snapshot: { organization: { key: string }; projects: { key: string; acronym: string }[]; skills: { key: string; name: string; project: string }[] }, context: z.RefinementCtx) {
+  const acronyms = new Map(snapshot.projects.map((project) => [project.key, project.acronym.toLowerCase()]));
+  for (const skill of snapshot.skills) {
+    if (skill.key !== `${snapshot.organization.key}/${skill.name}`) context.addIssue({ code: 'custom', message: 'Skill key/name mismatch' });
+    if (acronyms.get(skill.project) !== skill.name.split('-')[0]) context.addIssue({ code: 'custom', message: 'Skill project mismatch' });
+  }
+}
 const desiredSchema = z.strictObject({
   ...snapshotFields,
   agents: z.array(agentSchema.omit({ instructions: true }).extend({ description: z.string().optional(), instructionHash: sha256 }))
-    .length(2).refine(uniqueKeys, 'Duplicate agent'),
-});
+    .min(1).refine(uniqueKeys, 'Duplicate agent'),
+}).superRefine(consistentSkills);
 // Legacy snapshots predate the two-agent enum and may predate runtimePolicy.
 // Parse their runtime shape independently rather than casting them to the current catalog.
 const legacySchema = z.strictObject({
@@ -74,7 +78,7 @@ const legacySchema = z.strictObject({
     runtimePolicy: z.enum(['selected', 'inherit_parent']).optional(),
     instructionHash: sha256,
   })).length(4).refine(uniqueKeys, 'Duplicate legacy agent'),
-});
+}).superRefine(consistentSkills);
 
 /** This is one approved forward transition, not a general catalog synchronization API. */
 export function assertWorkerConsolidation(beforeSnapshot: unknown, desired: unknown): void {

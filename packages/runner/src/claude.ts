@@ -89,6 +89,7 @@ export function parseClaudeLine(line: string): ClaudeEvent[] {
 
 export function buildClaudeInvocation(input: {
   model: ChatModel; effort?: ChatEffort | null; sessionId: string; resume: boolean; cwd: string; ceoPrompt: string; workerPrompt: string; mcpConfigPath?: string;
+  deniedPaths?: string[];
 }): Invocation {
   const worker = {
     description: 'Arzov Worker: executes one bounded, read-only package delegated by the CEO and reports evidence.',
@@ -104,6 +105,8 @@ export function buildClaudeInvocation(input: {
       '--tools', ...READ_ONLY_TOOLS, 'Agent',
       '--strict-mcp-config', '--setting-sources', '',
       ...(input.mcpConfigPath ? ['--mcp-config', input.mcpConfigPath, '--allowedTools', `mcp__${MCP_SERVER}`] : []),
+      // Absolute-path deny rules (`//path/**`) apply to every file-reading tool, for the CEO and its Worker.
+      ...(input.deniedPaths?.length ? ['--disallowedTools', ...input.deniedPaths.map((path) => `Read(/${path.replace(/\/+$/, '')}/**)`)] : []),
       '--agents', JSON.stringify({ worker }),
       '--append-system-prompt', input.ceoPrompt,
     ],

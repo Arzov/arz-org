@@ -1,5 +1,6 @@
+/** `detail` is the server's own explanation, when it sent one (for example a missing GitHub permission). */
 export class ApiError extends Error {
-  constructor(public readonly status: number) {
+  constructor(public readonly status: number, public readonly detail?: string) {
     super(`Request failed (${status})`);
   }
 }
@@ -12,7 +13,10 @@ export async function request(path: string, body?: object, signal?: AbortSignal,
     signal,
     ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}),
   });
-  if (!response.ok) throw new ApiError(response.status);
+  if (!response.ok) {
+    const data = await response.json().catch(() => null) as { error?: unknown } | null;
+    throw new ApiError(response.status, typeof data?.error === 'string' ? data.error : undefined);
+  }
   return response;
 }
 

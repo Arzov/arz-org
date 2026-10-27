@@ -37,7 +37,7 @@ function proposalTask(input: Proposal, current: Agent | undefined) {
   const description = [
     '## Objective',
     current ? `Update the ${current.name} agent as proposed below.` : `Add a new ${input.name} agent as proposed below.`,
-    'Approving this task approves the change. Agents are versioned in Git, so it takes effect once applied to `agents/' + input.key + '/` in arz-org and Arzov Control is rebuilt.',
+    'Approving this task approves the change. Agents are versioned in Git, so it takes effect once merged into `agents/' + input.key + '/` on the organization repository\'s tracked branch and an administrator syncs Arzov Control.',
     ...input.rationale ? ['', '## Why', input.rationale] : [],
     '', '## Proposed definition', '',
     '| Field | Value |', '|---|---|',
@@ -49,8 +49,8 @@ function proposalTask(input: Proposal, current: Agent | undefined) {
     '', '### Instructions (AGENTS.md)', '', fence + 'markdown', input.instructions, fence,
     '', '## Tasks', '',
     `- [ ] Apply the definition to \`agents/${input.key}/agent.yaml\` and \`agents/${input.key}/AGENTS.md\``,
-    ...current ? [] : ['- [ ] Register the agent in the configuration schema and runtime adapters'],
-    '- [ ] Rebuild Arzov Control and confirm the agent in the catalog',
+    ...current ? [] : ['- [ ] Register the agent in `config/instance.yaml`'],
+    '- [ ] Sync the organization in Arzov Control and confirm the agent in the catalog',
   ].join('\n');
   return { title: `Agent change: ${current ? `update ${current.name}` : `add ${input.name}`}`, description };
 }
@@ -60,7 +60,8 @@ function proposalTask(input: Proposal, current: Agent | undefined) {
  * an administrator approves it (done) or cancels it, and the change is applied through Git.
  */
 export function registerAgentRoutes(server: FastifyInstance, options: {
-  configRoot: string;
+  /** Active configuration root (central repository checkout or image). */
+  root: () => string;
   catalog: () => SeedConfiguration;
   tasks: ReturnType<typeof openPersistence>['tasks'];
   authorize: (request: FastifyRequest, reply: FastifyReply) => Promise<TaskActor | undefined>;
@@ -86,7 +87,7 @@ export function registerAgentRoutes(server: FastifyInstance, options: {
 
   server.get('/api/agents/:key', route(async (request) => {
     const agent = find(keyInput.parse(request.params).key);
-    return { agent, instructions: body(await readFile(join(options.configRoot, 'agents', agent.key, 'AGENTS.md'), 'utf8')) };
+    return { agent, instructions: body(await readFile(join(options.root(), 'agents', agent.key, 'AGENTS.md'), 'utf8')) };
   }));
 
   server.post('/api/agents/proposals', route((request, reply, actor) => {

@@ -17,7 +17,7 @@ describe('Arzov Control MCP task tools for agent runs', () => {
   const origin = 'http://localhost:3000';
   const password = 'Synthetic-Mcp-Password-2026!';
   let repositories: Connections['repositories'];
-  const settings = () => ({ connections: repositories ? { repositories } : undefined,  databasePath: join(directory, 'app.sqlite'), configRoot: process.cwd(), baseUrl: origin, authSecret: 'synthetic-mcp-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial'), agentRunner: runner, mcpUrl: 'http://127.0.0.1:3000/api/mcp' });
+  const settings = () => ({ connections: repositories ? () => ({ repositories }) : undefined,  databasePath: join(directory, 'app.sqlite'), configRoot: process.cwd(), baseUrl: origin, authSecret: 'synthetic-mcp-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial'), agentRunner: runner, mcpUrl: 'http://127.0.0.1:3000/api/mcp' });
   const headers = () => ({ origin, cookie });
 
   async function login(secret: string) {

@@ -24,7 +24,7 @@ function sendFailure(error: unknown) {
 function runFailure(run: AgentRun) {
   const name = HARNESS_NAMES[run.harness];
   if (run.errorKind === 'limit') return `${name} reached its usage or credit limit: ${run.error} Switch runtime or model below and send again, or try later.`;
-  if (run.errorKind === 'auth') return `${name} is not connected (${run.error}). An administrator can connect it in Connectors.`;
+  if (run.errorKind === 'auth') return `${name} is not connected (${run.error}). Connect it in My connections.`;
   return `Run failed: ${run.error}`;
 }
 

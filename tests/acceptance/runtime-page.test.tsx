@@ -124,9 +124,17 @@ describe('repositories', () => {
   });
 
   it('explains how to connect GitHub, handles empty lists, missing READMEs and expired sessions', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => json({ error: 'GitHub is not connected' }, 503)));
+    vi.stubGlobal('fetch', vi.fn(async () => json({ error: 'Runtime connection unavailable' }, 503)));
     render(<Repositories onSessionExpired={vi.fn()} />);
-    expect(await screen.findByText(/Connect GitHub in Connectors/)).toBeInTheDocument();
+    expect(await screen.findByText('Connect GitHub in My connections to see repositories.')).toBeInTheDocument();
+    cleanup();
+    vi.stubGlobal('fetch', vi.fn(async () => json({ error: "You don't have access to Arzov/stg-infra on GitHub." }, 403)));
+    render(<Repositories onSessionExpired={vi.fn()} />);
+    expect(await screen.findByText("You don't have access to Arzov/stg-infra on GitHub.")).toBeInTheDocument();
+    cleanup();
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('down', { status: 503 })));
+    render(<Repositories onSessionExpired={vi.fn()} />);
+    expect(await screen.findByText('Connect GitHub in My connections to see repositories.')).toBeInTheDocument();
     cleanup();
     vi.stubGlobal('fetch', vi.fn(async (path: string) => path === '/api/repositories' ? json({ repositories: [{ ...repo, description: null, language: null, archived: true }] }) : json({ repository: repo, readme: null, branches: [], pullRequests: [] })));
     render(<Repositories onSessionExpired={vi.fn()} />);

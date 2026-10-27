@@ -4,8 +4,9 @@
 |---|---|
 | Start | Root `pnpm start`; Node 24; loopback bind unless `ARZ_CONTAINER=true` |
 | Persistent storage | `ARZ_DATA_DIR` defaults to `./var`; `app.sqlite`, WAL/SHM, `auth-secret`, `initial-password`; keep private and outside version control |
-| Configuration | `ARZ_CONFIG_ROOT` defaults to current working directory; canonical loader validates sources before startup; SQLite stores the immutable catalog snapshot and revision |
-| Source mismatch | Startup rejects changed revision; restore the initialized definitions or perform an explicitly designed future reconciliation; no silent replacement |
+| Configuration | Active root: valid checkout of the central organization repository (`ARZ_ORG_REPOSITORY`, `ARZ_ORG_BRANCH`, under `${ARZ_DATA_DIR}/orgs/<orgKey>/central`), else `ARZ_CONFIG_ROOT` (image; defaults to current working directory). Canonical loader validates sources; SQLite stores the catalog snapshot, revision and source commit |
+| Organization sync | Admin `POST /api/organization/sync`; `GET /api/organization` for status. Any valid repository revision applies and is recorded as `repository-sync`; invalid ones keep the last good snapshot and checkout. Serialized; no restart |
+| Source mismatch | Repository checkout: applied. Image source: content-only edits and added skills reconcile automatically; other drift rejects startup unless a registered reconciliation applies. A synced snapshot is kept when the checkout is unusable |
 | Bootstrap | Fresh installation only; cryptographic 43-character password; exclusive `0600` file; admin and snapshot commit in one SQLite transaction |
 | Interrupted bootstrap | A crash after credential-file creation but before SQLite commit can leave an orphan file; startup refuses replacement; operator inspects installation state and resolves the orphan before retrying |
 | Secret | `ARZ_AUTH_SECRET`, otherwise `ARZ_AUTH_SECRET_FILE` (default data-directory `auth-secret`); missing file generated only before the database exists; never printed; keep the same secret across restarts |

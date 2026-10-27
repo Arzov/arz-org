@@ -20,7 +20,8 @@ export function Repositories({ onSessionExpired }: { onSessionExpired: () => voi
     try { return await (await request(path)).json() as T; }
     catch (caught) {
       if (caught instanceof ApiError && caught.status === 401) onSessionExpired();
-      else setError(caught instanceof ApiError && caught.status === 503 ? 'GitHub is not available. Connect GitHub in Connectors (administrators).' : failureMessage(caught, 'Unable to load repositories.'));
+      // GitHub access is personal: say what this person lacks (a login, or access to a repository).
+      else setError(caught instanceof ApiError && (caught.status === 403 || caught.status === 503) ? caught.detail && caught.detail !== 'Runtime connection unavailable' ? caught.detail : 'Connect GitHub in My connections to see repositories.' : failureMessage(caught, 'Unable to load repositories.'));
     }
   }, [onSessionExpired]);
 

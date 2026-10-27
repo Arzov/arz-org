@@ -12,7 +12,8 @@ RUN pnpm build && pnpm prune --prod
 FROM node:24.22.0-bookworm-slim AS production
 ENV NODE_ENV=production
 WORKDIR /app
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl && rm -rf /var/lib/apt/lists/* && mkdir /data && chown node:node /data
+# git maintains the central organization repository checkout under /data/orgs.
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl git && rm -rf /var/lib/apt/lists/* && mkdir /data && chown node:node /data
 # Agent CLIs (pinned) run the CEO and its Worker subagent. Logins live in the agent-home and claude-home
 # volumes, never in the image; auto-updates stay off because the root filesystem is read-only.
 ARG TARGETARCH

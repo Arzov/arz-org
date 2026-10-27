@@ -55,15 +55,27 @@ export const installation = sqliteTable('installation', {
   revision: text('revision').notNull(),
   snapshot: text('snapshot').notNull(),
   initializedAt: integer('initialized_at', { mode: 'timestamp_ms' }).notNull(),
+  /** Central repository commit of the snapshot; null when it came from the configuration baked into the image. */
+  sourceCommit: text('source_commit'),
 });
 
 export const configurationChange = sqliteTable('configuration_change', {
   key: text('key').primaryKey(),
-  kind: text('kind', { enum: ['consolidate-workers', 'content-only', 'skills-added'] }).notNull(),
+  kind: text('kind', { enum: ['consolidate-workers', 'content-only', 'skills-added', 'repository-sync'] }).notNull(),
   fromRevision: text('from_revision').notNull(),
   toRevision: text('to_revision').notNull(),
+  fromCommit: text('from_commit'),
+  toCommit: text('to_commit'),
   beforeSnapshot: text('before_snapshot').notNull(),
   appliedAt: integer('applied_at', { mode: 'timestamp_ms' }).notNull(),
+});
+
+/** Single row (id 1): the latest central repository sync attempt. */
+export const organizationSync = sqliteTable('organization_sync', {
+  id: integer('id').primaryKey(),
+  lastAttemptAt: integer('last_attempt_at', { mode: 'timestamp_ms' }).notNull(),
+  lastSyncAt: integer('last_sync_at', { mode: 'timestamp_ms' }),
+  error: text('error'),
 });
 
 export const invitation = sqliteTable('invitation', {

@@ -31,12 +31,15 @@ function sorted<T extends { key: string }>(items: T[]): T[] {
   return items.sort((left, right) => left.key < right.key ? -1 : left.key > right.key ? 1 : 0);
 }
 
+/** Runtime adapters bind the CEO (primary) and the Worker (its subagent) by key; any other agent is catalog-only for now. */
+const CEO_INSTRUCTIONS = ['AGENTS.md', 'SOUL.md', 'HEARTBEAT.md', 'TOOLS.md'];
+const WORKER_SKILL = 'arzov/arz-str-worker';
+
 function validateTopology(agents: AgentDefinition[]): void {
   uniqueKeys(agents, 'agent');
-  assert(agents.length === 2 && agents.some((agent) => agent.key === 'ceo')
-    && agents.some((agent) => agent.key === 'worker'), 'exactly one CEO and one Worker required');
   const byKey = new Map(agents.map((agent) => [agent.key, agent]));
-  assert(agents.filter((agent) => agent.role === 'ceo').length === 1, 'exactly one CEO required');
+  assert(byKey.has('ceo'), 'the ceo agent is required');
+  assert(byKey.has('worker'), 'the worker agent is required');
   for (const agent of agents) {
     const visited = new Set<string>();
     let current: AgentDefinition | undefined = agent;
@@ -48,11 +51,14 @@ function validateTopology(agents: AgentDefinition[]): void {
       assert(manager, `unknown manager ${current.reportsTo}`);
       current = manager;
     }
-    assert(agent.key === 'ceo'
-      ? agent.role === 'ceo' && !agent.reportsTo
-      : agent.role === 'general' && agent.reportsTo === 'ceo', `invalid role/manager for ${agent.key}`);
-    assert(agent.runtimePolicy === (agent.key === 'ceo' ? 'selected' : 'inherit_parent'), `invalid runtime policy for ${agent.key}`);
-    if (agent.key === 'worker') assert(agent.skills.includes('arzov/arz-str-worker'), 'Worker requires shared Worker skill');
+    assert(agent.role === (agent.key === 'ceo' ? 'ceo' : 'general'), `invalid role for ${agent.key}`);
+    if (agent.key === 'ceo') assert(!agent.reportsTo, 'the ceo agent is a primary agent');
+    if (agent.key === 'worker') {
+      assert(agent.reportsTo === 'ceo', 'the worker agent reports to ceo');
+      assert(agent.skills.includes(WORKER_SKILL), 'Worker requires shared Worker skill');
+    }
+    // Primary agents have their runtime selected by people; subordinates inherit their manager's.
+    assert(agent.runtimePolicy === (agent.reportsTo ? 'inherit_parent' : 'selected'), `invalid runtime policy for ${agent.key}`);
   }
 }
 
@@ -64,27 +70,30 @@ export async function loadConfiguration(root: string): Promise<SeedConfiguration
   const registry = registrySchema.parse(await reader.yaml(sources.registry));
   const projects: SeedConfiguration['projects'] = [];
   for (const path of [...sources.projects].sort()) {
-    assert(/^projects\/(arzov|streeling)\/project\.yaml$/.test(path), `invalid project source ${path}`);
+    assert(/^projects\/[a-z0-9-]+\/project\.yaml$/.test(path), `invalid project source ${path}`);
     const project = projectSchema.parse(await reader.yaml(path));
     assert(path === `projects/${project.key}/project.yaml`, `project key/path mismatch: ${path}`);
     const context = `projects/${project.key}/README.md`;
     const description = summary(await reader.text(context));
     assert(description, `missing project summary in ${context}`);
-    // The organization's central repository belongs to the Arzov project.
-    const repositories = [...project.key === 'arzov' ? [registry.central_repository] : [], ...registry.projects[project.key].repositories]
-      .map(({ github, layer, purpose }) => ({ github, layer, purpose }));
+    // The organization's central repository belongs to the project named like the organization.
+    const repositories = [...project.key === organization.key ? [registry.central_repository] : [], ...registry.projects[project.key]?.repositories ?? []]
+      .map(({ github, layer, purpose, branch_model }) => ({ github, layer, purpose, ...branch_model ? { branchModel: branch_model } : {} }));
     projects.push({ ...project, description, repositories });
   }
   uniqueKeys(projects, 'project');
+  assert(new Set(projects.map((project) => project.acronym)).size === projects.length, 'duplicate project acronym');
+  const byAcronym = new Map(projects.map((project) => [project.acronym.toLowerCase(), project.key]));
 
   const skills: SeedConfiguration['skills'] = [];
   for (const path of [...sources.skills].sort()) {
-    assert(/^skills\/arzov\/[^/]+\/SKILL\.md$/.test(path), `invalid skill source ${path}`);
+    assert(/^skills\/[a-z0-9-]+\/[^/]+\/SKILL\.md$/.test(path), `invalid skill source ${path}`);
     const skill = skillSchema.parse(frontmatter(await reader.text(path), path));
     assert(posix.basename(posix.dirname(path)) === skill.name, `skill name/folder mismatch: ${path}`);
-    assert(skill.key === `arzov/${skill.name}`, `skill key/name mismatch: ${path}`);
-    const project = skill.name.startsWith('stg-') ? 'streeling' : 'arzov';
-    assert(projects.some((entry) => entry.key === project), `unknown skill project: ${skill.key}`);
+    assert(skill.key === `${organization.key}/${skill.name}`, `skill key/name mismatch: ${path}`);
+    assert(path === `skills/${skill.key}/SKILL.md`, `skill key/path mismatch: ${path}`);
+    const project = byAcronym.get(skill.name.split('-')[0]!);
+    assert(project, `unknown skill project: ${skill.key}`);
     const bundle = await reader.skillBundle(posix.dirname(path));
     skills.push({ ...skill, project, contentHash: reader.hash(bundle) });
   }
@@ -94,22 +103,23 @@ export async function loadConfiguration(root: string): Promise<SeedConfiguration
   const definitions: AgentDefinition[] = [];
   const agents: SeedConfiguration['agents'] = [];
   for (const path of [...sources.agents].sort()) {
-    assert(/^agents\/(ceo|worker)\/agent\.yaml$/.test(path), `invalid agent source ${path}`);
+    assert(/^agents\/[a-z0-9-]+\/agent\.yaml$/.test(path), `invalid agent source ${path}`);
     const definition = agentSchema.parse(await reader.yaml(path));
     assert(path === `agents/${definition.key}/agent.yaml`, `agent key/path mismatch: ${path}`);
     for (const key of definition.skills) assert(skillKeys.has(key), `unknown skill ${key} for ${definition.key}`);
-    const expected = (definition.key === 'ceo'
-      ? ['AGENTS.md', 'SOUL.md', 'HEARTBEAT.md', 'TOOLS.md']
-      : ['AGENTS.md']).map((name) => `agents/${definition.key}/${name}`).sort();
-    assert(JSON.stringify([...definition.instructions].sort()) === JSON.stringify(expected), `incomplete instruction bundle for ${definition.key}`);
-    for (const source of expected) await reader.text(source);
-    const instructionPath = `agents/${definition.key}/AGENTS.md`;
+    const directory = `agents/${definition.key}/`;
+    const instructionPath = `${directory}AGENTS.md`;
+    const instructions = [...definition.instructions].sort();
+    assert(definition.key === 'ceo'
+      ? JSON.stringify(instructions) === JSON.stringify(CEO_INSTRUCTIONS.map((name) => directory + name).sort())
+      : instructions.includes(instructionPath) && instructions.every((source) => source.startsWith(directory)), `incomplete instruction bundle for ${definition.key}`);
+    for (const source of instructions) await reader.text(source);
     const header = agentFrontmatterSchema.parse(frontmatter(await reader.text(instructionPath), instructionPath));
     assert(header.slug === definition.key && header.name === definition.name && header.role === definition.role
       && header.reportsTo === definition.reportsTo
       && header.runtimePolicy === definition.runtimePolicy
       && JSON.stringify([...header.skills].sort()) === JSON.stringify([...definition.skills].sort()), `agent definition/instruction mismatch: ${definition.key}`);
-    const { instructions, ...agent } = definition;
+    const { instructions: _instructions, ...agent } = definition;
     agents.push({ ...agent, skills: [...agent.skills].sort(), profiles: [...agent.profiles].sort(), instructionHash: reader.hash(instructions) });
     definitions.push(definition);
   }

@@ -27,26 +27,25 @@ function Harness({ initial }: { initial: RuntimeChoice }) {
 const output = (): RuntimeChoice => JSON.parse(document.querySelector('output')!.textContent!);
 
 describe('runtime picker', () => {
-  it('picks a default, marks disconnected runtimes and keeps an unlisted previous model and effort', async () => {
-    expect(defaultChoice(agents, runtimes)).toEqual({ agentKey: 'ceo', harness: 'claude', model: 'opus', effort: '' });
+  it('picks a connected default, disables disconnected runtimes and keeps an unlisted previous model and effort', async () => {
+    expect(defaultChoice(agents, runtimes)).toEqual({ agentKey: 'ceo', harness: 'codex', model: 'default', effort: '' });
     expect(defaultChoice([], [])).toEqual({ agentKey: '', harness: '', model: '', effort: '' });
     render(<Harness initial={{ agentKey: 'ceo', harness: 'claude', model: 'legacy-model', effort: 'max' }} />);
     expect((await optionsOf(userEvent, 'Agent')).labels).toEqual(['CEO', 'Designer']);
-    expect((await optionsOf(userEvent, 'Runtime')).labels).toEqual(['Claude Code (not connected)', 'Codex']);
+    expect(await optionsOf(userEvent, 'Runtime')).toEqual({ labels: ['Claude Code (connect in My connections)', 'Codex'], disabled: ['Claude Code (connect in My connections)'] });
     expect((await optionsOf(userEvent, 'Model')).labels).toEqual(['legacy-model', 'opus']);
     expect((await optionsOf(userEvent, 'Effort')).labels).toEqual(['Auto effort', 'max']);
   });
 
-  it('keeps the runtime when the new agent supports it and otherwise moves to its first installed runtime', async () => {
+  it('keeps the runtime when the new agent supports it and otherwise moves to its first connected runtime', async () => {
     render(<Harness initial={{ agentKey: 'ceo', harness: 'codex', model: 'default', effort: '' }} />);
     await choose(userEvent, 'Effort', 'low');
     expect(output()).toMatchObject({ effort: 'low' });
     await choose(userEvent, 'Agent', 'Designer');
     expect(output()).toEqual({ agentKey: 'designer', harness: 'opencode', model: '', effort: '' });
     await choose(userEvent, 'Agent', 'CEO');
-    expect(output()).toEqual({ agentKey: 'ceo', harness: 'claude', model: 'opus', effort: '' });
+    expect(output()).toEqual({ agentKey: 'ceo', harness: 'codex', model: 'default', effort: '' });
     await choose(userEvent, 'Agent', 'CEO');
-    await choose(userEvent, 'Model', 'opus');
-    expect(output()).toMatchObject({ agentKey: 'ceo', harness: 'claude', model: 'opus' });
+    expect(output()).toMatchObject({ agentKey: 'ceo', harness: 'codex' });
   });
 });

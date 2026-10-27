@@ -4,9 +4,11 @@ import type { RuntimeOption, RuntimeUsage } from '../../../packages/domain/src/r
 import { ConnectionError, type DeviceLogin } from '../../../packages/runner/src/device-login.ts';
 import { GitHubError, type createGitHub } from '../../../packages/runner/src/github.ts';
 import type { createOpenCodeCredentials } from '../../../packages/runner/src/opencode-auth.ts';
+import { ClaudeAuthError, type ClaudeAuth } from '../../../packages/runner/src/claude-auth.ts';
 
-/** Runtime and connector services; each one is optional so tests and minimal installs can omit it. */
+/** One person's runtime and connector services; each one is optional so tests and minimal installs can omit it. */
 export interface Connections {
+  claude?: ClaudeAuth;
   catalog?: { options(): Promise<RuntimeOption[]>; invalidate(): void };
   codex?: DeviceLogin;
   github?: DeviceLogin;
@@ -14,53 +16,64 @@ export interface Connections {
   repositories?: Pick<ReturnType<typeof createGitHub>, 'repositories' | 'repository'> & Partial<Pick<ReturnType<typeof createGitHub>, 'linkedPullRequests'>>;
   usage?: { usage(refresh?: boolean): Promise<RuntimeUsage[]> };
 }
+/** Connections are personal: every signed-in user connects and uses their own subscriptions and GitHub. */
+export type UserConnections = (userId: string) => Connections;
 
 const providerInput = z.strictObject({ provider: z.string().min(1).max(64) });
 const keyInput = z.strictObject({ apiKey: z.string().min(1).max(512) });
 const nameInput = z.strictObject({ name: z.string().min(1).max(128) });
-type Authorize = (request: FastifyRequest, reply: FastifyReply) => Promise<unknown>;
+const codeInput = z.strictObject({ code: z.string().max(4096) });
+type Authorize = (request: FastifyRequest, reply: FastifyReply) => Promise<{ id: string } | undefined>;
+type Service = keyof Connections;
 
-export function registerConnectionRoutes(server: FastifyInstance, options: {
-  connections?: Connections; authorizeAdmin: Authorize; authorizeUser: Authorize;
-}): void {
-  const connections = options.connections ?? {};
-  function route<T>(authorize: Authorize, service: T | undefined, operation: (service: T, request: FastifyRequest) => Promise<unknown>) {
+export function registerConnectionRoutes(server: FastifyInstance, options: { connections?: UserConnections; authorize: Authorize }): void {
+  // Everyone whose services were used, so shutdown can stop their pending logins.
+  const used = new Set<Connections>();
+  function route<K extends Service>(name: K, operation: (service: NonNullable<Connections[K]>, request: FastifyRequest, mine: Connections) => Promise<unknown>) {
     return async (request: FastifyRequest, reply: FastifyReply) => {
-      if (!await authorize(request, reply)) return;
-      if (!service) return reply.code(503).send({ error: 'Runtime connection unavailable' });
-      try { return await operation(service, request); }
+      const user = await options.authorize(request, reply);
+      if (!user) return;
+      const mine = options.connections?.(user.id);
+      const service = mine?.[name];
+      if (!mine || !service) return reply.code(503).send({ error: 'Runtime connection unavailable' });
+      used.add(mine);
+      try { return await operation(service as NonNullable<Connections[K]>, request, mine); }
       catch (error) {
-        if (error instanceof ConnectionError || error instanceof GitHubError) return reply.code(error.statusCode).send({ error: error.message });
+        if (error instanceof ConnectionError || error instanceof GitHubError || error instanceof ClaudeAuthError) return reply.code(error.statusCode).send({ error: error.message });
         if (error instanceof z.ZodError) return reply.code(400).send({ error: 'Invalid request' });
         if (error instanceof Error && error.message === 'Invalid provider or API key') return reply.code(400).send({ error: error.message });
         throw error;
       }
     };
   }
-  const changed = () => connections.catalog?.invalidate();
+  const changed = (mine: Connections) => mine.catalog?.invalidate();
 
-  server.addHook('onClose', async () => { connections.codex?.cancel(); connections.github?.cancel(); });
-  server.get('/api/runtime/usage', route(options.authorizeAdmin, connections.usage, async (reader, request) =>
+  server.addHook('onClose', async () => { for (const mine of used) { mine.claude?.cancel(); mine.codex?.cancel(); mine.github?.cancel(); } });
+  server.get('/api/runtime/claude', route('claude', async (auth) => ({ status: await auth.status() })));
+  server.post('/api/runtime/claude/login', route('claude', (auth) => auth.startLogin()));
+  server.post('/api/runtime/claude/login/code', route('claude', async (auth, request, mine) => { const status = await auth.submitCode(codeInput.parse(request.body).code); changed(mine); return { status }; }));
+  server.post('/api/runtime/claude/login/cancel', route('claude', async (auth) => { auth.cancel(); return { status: await auth.status() }; }));
+  server.post('/api/runtime/claude/logout', route('claude', async (auth, _request, mine) => { const status = await auth.logout(); changed(mine); return { status }; }));
+  server.get('/api/runtime/usage', route('usage', async (reader, request) =>
     ({ usage: await reader.usage((request.query as { refresh?: unknown }).refresh === 'true') })));
-  server.get('/api/runtime/options', route(options.authorizeUser, connections.catalog, async (catalog) => ({ runtimes: await catalog.options() })));
+  server.get('/api/runtime/options', route('catalog', async (catalog) => ({ runtimes: await catalog.options() })));
   for (const name of ['codex', 'github'] as const) {
-    const login = connections[name];
-    server.get(`/api/runtime/${name}`, route(options.authorizeAdmin, login, async (service) => ({ status: await service.status() })));
-    server.post(`/api/runtime/${name}/login`, route(options.authorizeAdmin, login, (service) => service.start()));
-    server.post(`/api/runtime/${name}/login/cancel`, route(options.authorizeAdmin, login, async (service) => { service.cancel(); changed(); return { status: await service.status() }; }));
-    server.post(`/api/runtime/${name}/logout`, route(options.authorizeAdmin, login, async (service) => { const status = await service.logout(); changed(); return { status }; }));
+    server.get(`/api/runtime/${name}`, route(name, async (service) => ({ status: await service.status() })));
+    server.post(`/api/runtime/${name}/login`, route(name, (service) => service.start()));
+    server.post(`/api/runtime/${name}/login/cancel`, route(name, async (service, _request, mine) => { service.cancel(); changed(mine); return { status: await service.status() }; }));
+    server.post(`/api/runtime/${name}/logout`, route(name, async (service, _request, mine) => { const status = await service.logout(); changed(mine); return { status }; }));
   }
-  server.get('/api/runtime/opencode', route(options.authorizeAdmin, connections.opencode, async (credentials) => ({ providers: await credentials.list() })));
-  server.put('/api/runtime/opencode/providers/:provider', route(options.authorizeAdmin, connections.opencode, async (credentials, request) => {
+  server.get('/api/runtime/opencode', route('opencode', async (credentials) => ({ providers: await credentials.list() })));
+  server.put('/api/runtime/opencode/providers/:provider', route('opencode', async (credentials, request, mine) => {
     await credentials.setApiKey(providerInput.parse(request.params).provider, keyInput.parse(request.body).apiKey);
-    changed();
+    changed(mine);
     return { providers: await credentials.list() };
   }));
-  server.delete('/api/runtime/opencode/providers/:provider', route(options.authorizeAdmin, connections.opencode, async (credentials, request) => {
+  server.delete('/api/runtime/opencode/providers/:provider', route('opencode', async (credentials, request, mine) => {
     await credentials.remove(providerInput.parse(request.params).provider);
-    changed();
+    changed(mine);
     return { providers: await credentials.list() };
   }));
-  server.get('/api/repositories', route(options.authorizeUser, connections.repositories, async (github) => ({ repositories: await github.repositories() })));
-  server.get('/api/repositories/:name', route(options.authorizeUser, connections.repositories, (github, request) => github.repository(nameInput.parse(request.params).name)));
+  server.get('/api/repositories', route('repositories', async (github) => ({ repositories: await github.repositories() })));
+  server.get('/api/repositories/:name', route('repositories', (github, request) => github.repository(nameInput.parse(request.params).name)));
 }

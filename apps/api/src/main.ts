@@ -6,15 +6,11 @@ import { fileURLToPath } from 'node:url';
 import fastifyStatic from '@fastify/static';
 import { writePrivateFile } from '../../../packages/persistence/src/index.ts';
 import { parse as parseYaml } from 'yaml';
-import { createRuntimeCatalog } from '../../../packages/runner/src/catalog.ts';
-import { createClaudeAuth } from '../../../packages/runner/src/claude-auth.ts';
-import { createCommandRunner } from '../../../packages/runner/src/command.ts';
-import { codexLogin, githubLogin } from '../../../packages/runner/src/device-login.ts';
-import { createGitHub } from '../../../packages/runner/src/github.ts';
-import { createOpenCodeCredentials } from '../../../packages/runner/src/opencode-auth.ts';
 import { createProcessRunner } from '../../../packages/runner/src/claude.ts';
-import { createUsageReader } from '../../../packages/runner/src/usage.ts';
+import { adoptSharedLogins, createUserHomes } from '../../../packages/runner/src/homes.ts';
+import { organizationSource } from '../../../packages/runner/src/git.ts';
 import { createApp } from './app.ts';
+import { createPersonalServices } from './personal.ts';
 
 async function main() {
   process.umask(0o077);
@@ -38,7 +34,9 @@ async function main() {
   // The GitHub owner comes from the central repository in the project registry (for example `Arzov/arz-org`).
   const registry = parseYaml(await readFile(resolve(configRoot, 'projects/registry.yaml'), 'utf8')) as { central_repository?: { github?: string } };
   const owner = registry.central_repository?.github?.split('/')[0] ?? 'Arzov';
-  const run = createCommandRunner();
+  const home = process.env.HOME ?? '/home/node';
+  const homes = createUserHomes(resolve(home, 'users'));
+  const personal = createPersonalServices({ homes, owner });
   const app = await createApp({
     databasePath,
     configRoot,
@@ -47,11 +45,12 @@ async function main() {
     bootstrapEmail: process.env.ARZ_BOOTSTRAP_EMAIL ?? 'admin@arzov.local',
     bootstrapPasswordFile: resolve(process.env.ARZ_BOOTSTRAP_PASSWORD_FILE ?? resolve(dataDirectory, 'initial-password')),
     agentRunner: createProcessRunner(),
-    claudeAuth: createClaudeAuth(),
-    connections: {
-      catalog: createRuntimeCatalog({ run }), codex: codexLogin(), github: githubLogin(),
-      opencode: createOpenCodeCredentials(process.env.HOME ?? '/home/node'), repositories: createGitHub({ run, owner }), usage: createUsageReader({ run }),
-    },
+    connections: personal.connections,
+    environment: personal.environment,
+    // Logins from the former shared installation belong to the bootstrap administrator.
+    adoptSharedLogins: (adminId) => adoptSharedLogins(home, homes.path(adminId), process.env.CLAUDE_CONFIG_DIR ?? resolve(home, '.claude')),
+    // Central organization repository checked out under the data volume; an administrator syncs it with their own GitHub login.
+    organization: { directory: resolve(dataDirectory, 'orgs'), ...organizationSource(process.env), gitEnv: (user) => ({ HOME: homes.env(user.id).HOME!, GH_CONFIG_DIR: homes.env(user.id).GH_CONFIG_DIR! }) },
     // Agents run inside this runtime and reach the MCP endpoint over loopback.
     mcpUrl: `http://127.0.0.1:${port}/api/mcp`,
   });

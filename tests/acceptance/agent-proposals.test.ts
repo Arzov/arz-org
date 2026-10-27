@@ -54,7 +54,7 @@ describe('agent definitions and change proposals', () => {
     const created = await propose({ key: 'designer', name: 'Designer', description: 'Reviews UI with Impeccable.', reportsTo: 'ceo', skills: ['arzov/arz-dsn-impeccable'], instructions: 'Use ```fences``` carefully.' });
     expect(created.json().task.title).toBe('Agent change: add Designer');
     expect(created.json().task.description).toContain('~~~~markdown');
-    expect(created.json().task.description).toContain('Register the agent in the configuration schema');
+    expect(created.json().task.description).toContain('Register the agent in `config/instance.yaml`');
     const invitation = await app.inject({ method: 'POST', url: '/api/invitations', headers: headers(), payload: { email: 'member@example.com', name: 'Member' } });
     await app.inject({ method: 'POST', url: '/api/invitations/accept', headers: { origin }, payload: { token: invitation.json().invitationToken, password } });
     cookie = await login('member@example.com', password);

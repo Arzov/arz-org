@@ -58,7 +58,7 @@ describe('task repositories and linked pull requests', () => {
   it('edits task repositories and lists linked pull requests in details, or explains how they link', async () => {
     let pulls: unknown = { t1: [pr(2, 'closed'), pr(1, 'draft', null), pr(3, 'open')] };
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
-      if (url.startsWith('/api/tasks/pull-requests')) return pulls === 'down' ? json({ error: 'x' }, 503) : json({ pullRequests: pulls });
+      if (url.startsWith('/api/tasks/pull-requests')) return pulls === 'down' ? json({ error: 'x' }, 503) : json({ pullRequests: pulls, ...pulls ? { inaccessible: ['stg-infra'] } : {} });
       if (url.endsWith('/events')) return json({ events: [] });
       if (init?.method === 'PATCH') return json({ task: { ...task, ...JSON.parse(String(init.body)), version: 2 } });
       return json({ task });
@@ -70,6 +70,7 @@ describe('task repositories and linked pull requests', () => {
     expect(within(list).getByText('stg-api#3 · feat/stg-1-3')).toBeInTheDocument();
     expect(within(list).getByText('stg-api#1')).toBeInTheDocument();
     expect(within(list).getByText('Draft')).toBeInTheDocument();
+    expect(within(list).getByText("You don't have access to stg-infra on GitHub, so pull requests there are not shown.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole('checkbox', { name: 'stg-app' }));
     await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(fetchMock.mock.calls.some(([, init]) => (init as RequestInit | undefined)?.method === 'PATCH')).toBe(true));

@@ -1,9 +1,17 @@
 import { z } from 'zod';
+import type { CustomBranchModel } from '../../domain/src/branch-model.ts';
+import { DEPARTMENTS } from '../../domain/src/tasks.ts';
 
 const text = z.string().refine((value) => value.trim().length > 0, 'Must not be blank');
-const skillName = z.string().regex(/^(arz|stg)-(str|tch|grw|dsn|lgl|fin)-[a-z0-9]+(?:-[a-z0-9]+)*$/);
-const skillKey = z.string().regex(/^arzov\/(arz|stg)-(str|tch|grw|dsn|lgl|fin)-[a-z0-9]+(?:-[a-z0-9]+)*$/);
-const agentKey = z.enum(['ceo', 'worker']);
+/** Lowercase kebab-case identifier for organizations, projects and agents. */
+export const slug = z.string().max(40).regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/);
+/** `<project acronym>-<department>-<capability>`; the acronym must belong to a declared project (checked by the loader). */
+export const skillName = z.string().regex(new RegExp(`^[a-z]{2,5}-(${DEPARTMENTS.join('|')})-[a-z0-9]+(?:-[a-z0-9]+)*$`));
+/** `<organization key>/<skill name>`. */
+const skillKey = z.string().refine((key) => {
+  const [organization, name, ...rest] = key.split('/');
+  return !rest.length && slug.safeParse(organization).success && skillName.safeParse(name).success;
+}, 'Invalid skill key');
 const runtimePolicy = z.enum(['selected', 'inherit_parent']);
 const unique = <T>(items: T[]) => new Set(items).size === items.length;
 const paths = z.array(text).min(1).refine(unique, 'Duplicate source path');
@@ -12,52 +20,63 @@ export const instanceSchema = z.strictObject({
   schemaVersion: z.literal(1),
   sources: z.strictObject({
     organization: z.literal('organization/organization.yaml'),
-    projects: paths.length(2),
-    agents: z.array(z.enum(['agents/ceo/agent.yaml', 'agents/worker/agent.yaml'])).length(2).refine(unique, 'Duplicate source path'),
+    projects: paths,
+    agents: paths,
     skills: paths,
     registry: z.literal('projects/registry.yaml'),
   }),
 });
 
-export const organizationSchema = z.strictObject({
-  key: z.literal('arzov'),
-  name: z.literal('Arzov'),
-});
+export const organizationSchema = z.strictObject({ key: slug, name: text });
 
-export const projectSchema = z.discriminatedUnion('key', [
-  z.strictObject({ key: z.literal('arzov'), name: z.literal('Arzov'), acronym: z.literal('ARZ') }),
-  z.strictObject({ key: z.literal('streeling'), name: z.literal('Streeling'), acronym: z.literal('STG') }),
-]);
+export const projectSchema = z.strictObject({ key: slug, name: text, acronym: z.string().regex(/^[A-Z]{2,5}$/) });
 
-const repository = z.object({ github: z.string().regex(/^Arzov\/[a-z0-9-]+$/), layer: text, purpose: text });
+const branchRule = z.strictObject({ pattern: text, purpose: text.optional(), base: text.optional(), target: text.optional() });
+/** Registry `branch_model`: absent means GitFlow; only administrators register another model. */
+const branchModel = z.strictObject({
+  description: text,
+  branches: z.array(branchRule).default([]),
+  merge_strategy: z.enum(['no-ff', 'squash', 'rebase', 'fast-forward', 'direct']).optional(),
+  never_delete: z.array(text).refine(unique, 'Duplicate branch').default([]),
+}).transform(({ description, branches, merge_strategy, never_delete }): CustomBranchModel => ({
+  description, branches, ...merge_strategy ? { mergeStrategy: merge_strategy } : {}, neverDelete: never_delete,
+}));
+const repository = z.object({ github: z.string().regex(/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/), layer: text, purpose: text, branch_model: branchModel.optional() });
 /** Registry fields the catalog shows; workspace and clone fields stay for project-context resolution. */
 export const registrySchema = z.object({
   central_repository: repository,
-  projects: z.object({ arzov: z.object({ repositories: z.array(repository) }), streeling: z.object({ repositories: z.array(repository) }) }),
+  projects: z.record(slug, z.object({ repositories: z.array(repository).default([]) })),
 });
-export type ProjectRepository = z.infer<typeof repository>;
+/** Snapshot shape of a registry repository; snapshots stored before branch models existed lack them. */
+export const snapshotRepository = z.strictObject({
+  github: z.string().min(1), layer: text, purpose: text,
+  branchModel: z.strictObject({
+    description: text, branches: z.array(branchRule), mergeStrategy: z.string().optional(), neverDelete: z.array(text),
+  }).optional(),
+});
+export type ProjectRepository = z.infer<typeof snapshotRepository>;
 /** Descriptive project fields: shown in the catalog, compared as content, never as identity. */
 export interface ProjectDetails { description?: string; repositories?: ProjectRepository[] }
 
 export const agentSchema = z.strictObject({
-  key: agentKey,
+  key: slug,
   name: text,
   role: z.enum(['ceo', 'general']),
-  reportsTo: agentKey.optional(),
+  reportsTo: slug.optional(),
   /** What the agent does, for people choosing or reviewing it. */
   description: text,
   skills: z.array(skillKey).min(1).refine(unique, 'Duplicate skill reference'),
   // Library capabilities only: no account, credentials, session or provider runtime IDs.
-  profiles: z.array(z.enum(['claude', 'codex', 'opencode'])).length(3).refine(unique, 'Duplicate profile'),
+  profiles: z.array(z.enum(['claude', 'codex', 'opencode'])).min(1).refine(unique, 'Duplicate profile'),
   runtimePolicy,
   instructions: paths,
 });
 
 export const agentFrontmatterSchema = z.strictObject({
   name: text,
-  slug: agentKey,
+  slug,
   role: z.enum(['ceo', 'general']),
-  reportsTo: agentKey.optional(),
+  reportsTo: slug.optional(),
   runtimePolicy,
   skills: z.array(skillKey).min(1).refine(unique, 'Duplicate skill reference'),
 });
@@ -76,7 +95,8 @@ export interface SeedConfiguration {
   projects: (z.infer<typeof projectSchema> & ProjectDetails)[];
   agents: (Omit<AgentDefinition, 'instructions'> & { instructionHash: string })[];
   skills: (z.infer<typeof skillSchema> & {
-    project: 'arzov' | 'streeling';
+    /** Project whose acronym prefixes the skill name. */
+    project: string;
     contentHash: string;
   })[];
 }
