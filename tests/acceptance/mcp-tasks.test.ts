@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../apps/api/src/app.ts';
+import type { Connections } from '../../apps/api/src/connections.ts';
 import type { AgentRunner, RunInput } from '../../packages/runner/src/claude.ts';
 
 describe('Arzov Control MCP task tools for agent runs', () => {
@@ -15,7 +16,8 @@ describe('Arzov Control MCP task tools for agent runs', () => {
   const runner: AgentRunner = { run: async (input) => { await duringRun(input); return { exitCode: 0, failure: null }; } };
   const origin = 'http://localhost:3000';
   const password = 'Synthetic-Mcp-Password-2026!';
-  const settings = () => ({ databasePath: join(directory, 'app.sqlite'), configRoot: process.cwd(), baseUrl: origin, authSecret: 'synthetic-mcp-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial'), agentRunner: runner, mcpUrl: 'http://127.0.0.1:3000/api/mcp' });
+  let repositories: Connections['repositories'];
+  const settings = () => ({ connections: repositories ? { repositories } : undefined,  databasePath: join(directory, 'app.sqlite'), configRoot: process.cwd(), baseUrl: origin, authSecret: 'synthetic-mcp-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial'), agentRunner: runner, mcpUrl: 'http://127.0.0.1:3000/api/mcp' });
   const headers = () => ({ origin, cookie });
 
   async function login(secret: string) {
@@ -24,6 +26,7 @@ describe('Arzov Control MCP task tools for agent runs', () => {
   }
   beforeEach(async () => {
     duringRun = async () => undefined;
+    repositories = undefined;
     directory = await mkdtemp(join(tmpdir(), 'arz-mcp-test-'));
     app = await createApp(settings());
     const initial = (await readFile(join(directory, 'initial'), 'utf8')).trim();
@@ -45,7 +48,7 @@ describe('Arzov Control MCP task tools for agent runs', () => {
 
   /** Runs one chat message and hands the test the per-run MCP token while the run is active. */
   async function withRunToken(test: (token: string, input: RunInput) => Promise<void>) {
-    const session = (await app.inject({ method: 'POST', url: '/api/chat/sessions', headers: headers(), payload: { agentKey: 'ceo', model: 'sonnet' } })).json().session;
+    const session = (await app.inject({ method: 'POST', url: '/api/chat/sessions', headers: headers(), payload: { agentKey: 'ceo', harness: 'claude', model: 'sonnet' } })).json().session;
     let configPath = '';
     let token = '';
     const finished = new Promise<void>((resolve) => {
@@ -78,7 +81,8 @@ describe('Arzov Control MCP task tools for agent runs', () => {
       expect((await rpc(token, { jsonrpc: '2.0', method: 'notifications/initialized' })).statusCode).toBe(202);
       expect((await rpc(token, { jsonrpc: '2.0', id: 2, method: 'ping' })).json()).toEqual({ jsonrpc: '2.0', id: 2, result: {} });
       const tools = (await rpc(token, { jsonrpc: '2.0', id: 3, method: 'tools/list' })).json().result.tools;
-      expect(tools.map((tool: { name: string }) => tool.name)).toEqual(['list_tasks', 'get_task', 'create_task', 'update_task']);
+      expect(tools.map((tool: { name: string }) => tool.name)).toEqual(['list_tasks', 'get_task', 'create_task', 'update_task', 'list_repositories', 'get_repository']);
+      expect(await call(token, 'list_repositories')).toEqual({ isError: true, data: { error: 'GitHub is not configured' } });
       for (const tool of tools) expect(tool.inputSchema.type).toBe('object');
       expect((await rpc(token, { jsonrpc: '2.0', id: 4, method: 'resources/list' })).json().error.code).toBe(-32601);
       expect((await rpc(token, [{ jsonrpc: '2.0', id: 5, method: 'ping' }] as unknown as object)).json().error.code).toBe(-32600);
@@ -116,6 +120,22 @@ describe('Arzov Control MCP task tools for agent runs', () => {
       expect(broken.body).not.toContain('task_event');
     });
 
+  });
+
+  it('reads GitHub repositories through MCP tools and reports GitHub errors as tool errors', async () => {
+    const { GitHubError } = await import('../../packages/runner/src/github.ts');
+    repositories = {
+      repositories: async () => [{ name: 'arz-org' }] as never,
+      repository: async (name: string) => { if (name === 'missing') throw new GitHubError(404, 'Repository not found'); return { repository: { name }, readme: '# Readme', branches: [], pullRequests: [] } as never; },
+    };
+    await app.close();
+    app = await createApp(settings());
+    cookie = await login(password);
+    await withRunToken(async (token) => {
+      expect(await call(token, 'list_repositories')).toEqual({ isError: false, data: [{ name: 'arz-org' }] });
+      expect((await call(token, 'get_repository', { name: 'arz-org' })).data.readme).toBe('# Readme');
+      expect(await call(token, 'get_repository', { name: 'missing' })).toEqual({ isError: true, data: { error: 'Repository not found' } });
+    });
   });
 
   it('rejects missing, unknown or non-loopback callers and does not apply browser same-origin rules', async () => {

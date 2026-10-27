@@ -1,22 +1,50 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { CHAT_MODELS, type ChatModel } from '../../../packages/domain/src/chat.ts';
 import { inheritRuntimeSelection } from '../../../packages/domain/src/runtime-selection.ts';
+import { classifyRunError, HARNESSES, isValidEffort, isValidModel, type Harness } from '../../../packages/domain/src/runtimes.ts';
+import type { ChatMessage } from '../../../packages/domain/src/chat.ts';
 import { TaskError, type TaskActor } from '../../../packages/domain/src/tasks.ts';
 import type { openPersistence } from '../../../packages/persistence/src/index.ts';
 import type { BegunRun } from '../../../packages/persistence/src/chat.ts';
-import { buildClaudeInvocation, type AgentRunner, type ClaudeEvent } from '../../../packages/runner/src/claude.ts';
+import { adapters, runtimeInstructions, type RuntimeEvent } from '../../../packages/runner/src/adapters.ts';
+import type { AgentRunner } from '../../../packages/runner/src/claude.ts';
 
-const sessionInput = z.strictObject({ agentKey: z.string().min(1).max(64), model: z.enum(CHAT_MODELS) });
-const messageInput = z.strictObject({ body: z.string().trim().min(1).max(8000), model: z.enum(CHAT_MODELS) });
+const choice = { model: z.string().min(1).max(160), effort: z.string().min(1).max(16).nullable().default(null) };
+const sessionInput = z.strictObject({ agentKey: z.string().min(1).max(64), harness: z.enum(HARNESSES), ...choice });
+const messageInput = z.strictObject({
+  body: z.string().trim().min(1).max(8000), agentKey: z.string().min(1).max(64).optional(), harness: z.enum(HARNESSES).optional(), ...choice,
+});
 const idInput = z.strictObject({ id: z.string().min(1).max(128) });
-// Claude Code logins in the container are shared; the reference names the source, never a credential.
-const ACCOUNT_REF = 'container-claude-login';
+// Runtime logins in the container are shared; the reference names the source, never a credential.
+const accountRef = (harness: Harness) => `container-${harness}-login`;
 
 type Persistence = ReturnType<typeof openPersistence>;
 export type ChatActor = TaskActor & { email: string };
-/** Extra CLI wiring for one run (for example its MCP configuration) and its cleanup. */
-export type RunContext = (run: BegunRun, actor: ChatActor) => { mcpConfigPath?: string; release: () => void };
+/** Per-run MCP wiring (URL, token, Claude config file) and its cleanup. */
+export type RunContext = (run: BegunRun, actor: ChatActor) => { mcp?: { url: string; token: string; claudeConfigPath?: string }; release: () => void };
+
+const HISTORY_CHARS = 24_000;
+const SPEAKERS = { user: 'User', ceo: 'CEO', worker: 'Worker' } as const;
+
+/** The new message, preceded by the most recent chat messages this runtime session has not seen yet. */
+export function promptWithHistory(unseen: Pick<ChatMessage, 'role' | 'body'>[], email: string, body: string): string {
+  const message = `Message from ${email}:\n${body}`;
+  if (!unseen.length) return message;
+  const lines = unseen.map((entry) => `[${SPEAKERS[entry.role]}] ${entry.body}`);
+  const kept: string[] = [];
+  let size = 0;
+  for (const line of [...lines].reverse()) {
+    if (size + line.length > HISTORY_CHARS) break;
+    kept.unshift(line);
+    size += line.length;
+  }
+  const omitted = kept.length < lines.length ? '(earlier messages omitted)\n\n' : '';
+  return `Conversation so far in this Arzov Control session (earlier turns may come from other agents or runtimes):\n\n${omitted}${kept.join('\n\n')}\n\n---\n${message}`;
+}
+
+function assertChoice(harness: Harness, model: string, effort: string | null) {
+  if (!isValidModel(harness, model) || !isValidEffort(harness, effort)) throw new TaskError(400, 'Unsupported model or effort for this runtime');
+}
 
 export function registerChatRoutes(server: FastifyInstance, options: {
   persistence: Persistence;
@@ -42,52 +70,66 @@ export function registerChatRoutes(server: FastifyInstance, options: {
       }
     };
 
-  function primaryAgent(key: string) {
+  function primaryAgent(key: string, harness: Harness) {
     const agent = persistence.catalog().agents.find((entry) => entry.key === key);
     if (!agent || agent.reportsTo || !options.prompts[key]) throw new TaskError(400, 'Only primary agents can be selected');
+    if (!agent.profiles.includes(harness)) throw new TaskError(400, 'This agent does not support that runtime');
   }
 
-  async function execute(run: BegunRun, model: ChatModel, prompt: string, actor: ChatActor, runner: AgentRunner) {
+  async function execute(run: BegunRun, model: string, prompt: string, actor: ChatActor, runner: AgentRunner) {
     const { chat } = persistence;
+    const adapter = adapters[run.harness];
     const prompts = options.prompts[run.agentKey]!;
     let resultError: string | null = null;
-    const onEvent = (event: ClaudeEvent) => {
-      if (event.kind === 'session') chat.markSessionStarted(run.sessionId);
+    const onEvent = (event: RuntimeEvent) => {
+      if (event.kind === 'session') chat.markSessionStarted(run, adapter.presetSession ? undefined : event.sessionId);
+      else if (event.kind === 'activity') chat.activity(run, event.agent, event.text, now());
       else if (event.kind === 'text') chat.append(run.sessionId, event.agent, event.text, run.runId, null, now());
       else if (event.kind === 'delegation-started' && prompts.subagents[event.agentType]) {
-        const inherited = inheritRuntimeSelection({ harness: 'claude', model, accountRef: ACCOUNT_REF, conversationId: run.sessionId }, ['claude']);
+        const inherited = inheritRuntimeSelection({ harness: run.harness, model, accountRef: accountRef(run.harness), conversationId: run.sessionId }, [run.harness]);
         chat.startDelegation(run, { ref: event.ref, agentKey: event.agentType, description: event.description, model: inherited.model, origin: inherited.origin, now: now() });
       } else if (event.kind === 'delegation-finished') chat.finishDelegation(run.runId, event.ref, event.succeeded, now());
-      else if (event.kind === 'result') resultError = event.isError ? event.text || 'Claude Code reported an error' : null;
+      else if (event.kind === 'result') resultError = event.isError ? event.text || 'The runtime reported an error' : null;
     };
     const context = options.runContext?.(run, actor);
     try {
-      const invocation = buildClaudeInvocation({
-        model, sessionId: run.claudeSessionId, resume: run.resume, cwd: options.cwd,
-        ceoPrompt: prompts.system, workerPrompt: prompts.subagents.worker!, mcpConfigPath: context?.mcpConfigPath,
+      const invocation = adapter.invocation({
+        model, effort: run.effort, sessionRef: run.runtimeSessionId, resume: run.resume, cwd: options.cwd, prompt,
+        systemPrompt: `${prompts.system}\n\n${runtimeInstructions(run.harness)}`, workerPrompt: prompts.subagents.worker!, mcp: context?.mcp,
       });
-      const outcome = await runner.run({ invocation, prompt, onEvent });
-      chat.finish(run.runId, resultError ?? outcome.failure, now());
+      const outcome = await runner.run({ invocation, prompt, onEvent, parse: adapter.parse });
+      const error = resultError ?? outcome.failure;
+      chat.finish(run, error, classifyRunError(error), now());
     } catch {
       // Persistence may already be closed during shutdown; startup then marks the run interrupted.
-      try { chat.finish(run.runId, 'Agent run failed unexpectedly', now()); } catch { /* see above */ }
+      try { chat.finish(run, 'Agent run failed unexpectedly', null, now()); } catch { /* see above */ }
     } finally { context?.release(); }
   }
 
   server.get('/api/chat/sessions', route((_request, _reply, actor) => ({ sessions: persistence.chat.list(actor.id) })));
   server.post('/api/chat/sessions', route((request, reply, actor) => {
     const input = sessionInput.parse(request.body);
-    primaryAgent(input.agentKey);
-    return reply.code(201).send({ session: persistence.chat.create({ ...input, ownerId: actor.id, now: now() }) });
+    primaryAgent(input.agentKey, input.harness);
+    assertChoice(input.harness, input.model, input.effort);
+    const session = persistence.chat.create({ ...input, ownerId: actor.id, now: now() });
+    return reply.code(201).send({ session });
   }));
   server.get('/api/chat/sessions/:id', route((request, _reply, actor) => persistence.chat.thread(idInput.parse(request.params).id, actor.id)));
   server.post('/api/chat/sessions/:id/messages', route((request, reply, actor) => {
     const { id } = idInput.parse(request.params);
     const input = messageInput.parse(request.body);
-    persistence.chat.thread(id, actor.id);
+    const { session } = persistence.chat.thread(id, actor.id);
+    // Agent and runtime may change on any message; omitted values keep the session's last choice.
+    const agentKey = input.agentKey ?? session.agentKey;
+    const harness = input.harness ?? session.harness;
+    primaryAgent(agentKey, harness);
+    assertChoice(harness, input.model, input.effort);
     if (!options.runner) return reply.code(503).send({ error: 'Agent runtime unavailable' });
-    const run = persistence.chat.begin({ id, model: input.model, actorId: actor.id, body: input.body, now: now() });
-    void execute(run, input.model, `Message from ${actor.email}:\n${input.body}`, actor, options.runner);
+    const run = persistence.chat.begin({
+      id, agentKey, harness, presetSession: adapters[harness].presetSession, model: input.model, effort: input.effort,
+      actorId: actor.id, body: input.body, now: now(),
+    });
+    void execute(run, input.model, promptWithHistory(run.unseen, actor.email, input.body), actor, options.runner);
     return reply.code(202).send({ thread: persistence.chat.thread(id, actor.id) });
   }));
 }

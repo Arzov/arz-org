@@ -1,6 +1,6 @@
 # Local Container Foundation
 
-`compose.yaml` builds a non-root application with a read-only root filesystem, a `/data` volume, and a `claude-home` volume for the Claude Code login. Only loopback port 3000 is published. No Docker socket, provider credentials, host home, or repository worktree is mounted.
+`compose.yaml` builds a non-root application with a read-only root filesystem, a `/data` volume, an `agent-home` volume (`/home/node`: Codex, OpenCode and GitHub CLI logins) and a `claude-home` volume for the Claude Code login. Only loopback port 3000 is published. No Docker socket, provider credentials, host home, or repository worktree is mounted.
 
 | Operation | Command / boundary |
 |---|---|
@@ -9,8 +9,10 @@
 | Initial access | Authorized operator reads `/data/initial-password` locally; never paste it into chat, logs, screenshots, or Git |
 | Operator-only password display | `docker compose exec app cat /data/initial-password`; enter it directly into the local login form, then rotate |
 | Default identity | `admin@arzov.local`; change default email before first initialization using `ARZ_BOOTSTRAP_EMAIL` |
-| Claude Code login (once) | Admin → **Runtime** → Connect Claude: open the sign-in link, paste the `code#state` Claude shows; the CLI stores the login in `claude-home`. The code is never stored or logged. Terminal fallback: `docker compose exec -it app claude` then `/login` |
-| Claude Code check | `docker compose exec app claude --version`; pinned `@anthropic-ai/claude-code@2.1.296`, auto-update disabled |
+| Claude Code login (once) | Admin → **Connectors** → Connect Claude: open the sign-in link, paste the `code#state` Claude shows; the CLI stores the login in `claude-home`. The code is never stored or logged. Terminal fallback: `docker compose exec -it app claude` then `/login` |
+| Codex / GitHub login | Admin → **Connectors** → Connect: open the link and type the one-time code; the CLI finishes the login itself |
+| OpenCode Go | Admin → **Connectors** → paste the API key from opencode.ai/auth (stored only in OpenCode's `auth.json`); free OpenCode Zen models work without it |
+| CLI versions | Pinned `@anthropic-ai/claude-code@2.1.296`, `@openai/codex@0.162.1`, `opencode-ai@1.19.0`, GitHub CLI `2.102.0` (release tarball verified against its checksums); auto-updates disabled |
 | Normal shutdown | `docker compose down`; volume preserved |
 | Destructive reset | Not part of ordinary startup; deleting `app-data` destroys identities and operational data and requires exact confirmation |
 

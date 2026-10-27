@@ -2,22 +2,24 @@ import { useEffect, useState, type ReactNode } from 'react';
 import type { User } from './api';
 import { Catalog, InviteCollaborator, useCatalog } from './Catalog';
 import { Chat } from './Chat';
-import { ClaudeRuntime } from './ClaudeRuntime';
+import { RuntimePage } from './ClaudeRuntime';
+import { Repositories } from './Repositories';
 import { TaskBoard } from './TaskBoard';
 import { useFocusScope } from './Modal';
 
 const routes = [
   { key: 'chat', label: 'Chat', icon: '✎' },
   { key: 'tasks', label: 'Tasks', icon: '▦' },
+  { key: 'repositories', label: 'Repositories', icon: '⌥' },
   { key: 'projects', label: 'Projects', icon: '▤' },
   { key: 'agents', label: 'Agents', icon: '◇' },
   { key: 'skills', label: 'Skills', icon: '⊞' },
   { key: 'overview', label: 'Overview', icon: '◫' },
   { key: 'collaborators', label: 'Collaborators', icon: '♧' },
-  { key: 'runtime', label: 'Runtime', icon: '⚙' },
+  { key: 'connectors', label: 'Connectors', icon: '⚙' },
 ] as const;
 type Route = typeof routes[number]['key'];
-const adminOnly = new Set<string>(['collaborators', 'runtime']);
+const adminOnly = new Set<string>(['collaborators', 'connectors']);
 function readRoute(role: User['role']): Route {
   const hash = window.location.hash.slice(1);
   return routes.some(route => route.key === hash) && (!adminOnly.has(hash) || role === 'admin') ? hash as Route : 'tasks';
@@ -72,7 +74,8 @@ export function Workspace({ user, onSessionExpired, accountControls }: { user: U
           : !data ? <p role="status" className="loading">Loading the approved catalog…</p>
           : route === 'tasks' ? <TaskBoard catalog={data} user={user} onSessionExpired={onSessionExpired} />
           : route === 'chat' ? <Chat catalog={data} onSessionExpired={onSessionExpired} />
-          : route === 'runtime' ? <ClaudeRuntime onSessionExpired={onSessionExpired} />
+          : route === 'connectors' ? <RuntimePage onSessionExpired={onSessionExpired} />
+          : route === 'repositories' ? <Repositories onSessionExpired={onSessionExpired} />
           : route === 'collaborators' ? <div className="collaborators-page"><h1>Collaborators</h1><p className="muted">Invitation-only access to the shared Arzov workspace.</p><InviteCollaborator onSessionExpired={onSessionExpired} /><p className="form-note">This slice supports creating invitations, not listing or managing existing accounts.</p></div>
           : <Catalog data={data} view={route} user={user} onSessionExpired={onSessionExpired} />}
       </main>

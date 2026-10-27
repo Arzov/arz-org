@@ -168,14 +168,14 @@ describe('persisted task board HTTP contract', () => {
     await app.close();
     // Synthetic isolated fixture only: reconstruct the previously deployed 0000 schema.
     const database = new Database(settings().databasePath);
-    database.exec('DROP TABLE chat_message; DROP TABLE chat_run; DROP TABLE chat_session;');
+    database.exec('DROP TABLE chat_activity; DROP TABLE chat_runtime_session; DROP TABLE chat_message; DROP TABLE chat_run; DROP TABLE chat_session;');
     database.exec('DROP TABLE task_event; DROP TABLE task; DROP TABLE task_agent; DROP TABLE task_project;');
     database.exec('DROP TABLE IF EXISTS configuration_change;');
     database.prepare('DELETE FROM __drizzle_migrations WHERE created_at > (SELECT min(created_at) FROM __drizzle_migrations)').run();
     database.close();
     app = await createApp(settings());
     expect((await app.inject({ url: '/api/session', headers: headers() })).json().user).toMatchObject({ role: 'admin', mustChangePassword: false });
-    expect((await app.inject({ url: '/api/catalog', headers: headers() })).json().skills).toHaveLength(17);
+    expect((await app.inject({ url: '/api/catalog', headers: headers() })).json().skills).toHaveLength(18);
     expect((await app.inject({ url: '/api/tasks', headers: headers() })).json()).toEqual({ tasks: [], total: 0 });
     expect((await create('Created after migration', 'arzov')).identifier).toBe('ARZ-1');
   });

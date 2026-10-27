@@ -1,0 +1,49 @@
+import { CLAUDE_MODELS, HARNESS_EFFORTS, HARNESS_NAMES, type RuntimeModel, type RuntimeOption } from '../../domain/src/runtimes.ts';
+import type { CommandRunner } from './command.ts';
+
+function parse(text: string): unknown {
+  try { return JSON.parse(text); } catch { return undefined; }
+}
+
+async function claude(run: CommandRunner): Promise<RuntimeOption> {
+  const status = await run('claude', ['auth', 'status', '--json']);
+  const models = CLAUDE_MODELS.map((id) => ({ id, label: id, efforts: [...HARNESS_EFFORTS.claude] }));
+  return { harness: 'claude', name: HARNESS_NAMES.claude, installed: !!status, connected: (parse(status?.stdout ?? '') as { loggedIn?: unknown })?.loggedIn === true, models };
+}
+
+async function codex(run: CommandRunner): Promise<RuntimeOption> {
+  const [catalog, login] = await Promise.all([run('codex', ['debug', 'models']), run('codex', ['login', 'status'])]);
+  const listed = (parse(catalog?.stdout ?? '') as { models?: unknown })?.models;
+  const models: RuntimeModel[] = Array.isArray(listed) ? listed.flatMap((model: Record<string, unknown>) =>
+    model?.visibility === 'list' && typeof model.slug === 'string' ? [{
+      id: model.slug, label: typeof model.display_name === 'string' ? model.display_name : model.slug,
+      efforts: Array.isArray(model.supported_reasoning_levels) ? model.supported_reasoning_levels.map((level: { effort?: unknown }) => level?.effort).filter((effort): effort is string => typeof effort === 'string') : [],
+    }] : []) : [];
+  return {
+    harness: 'codex', name: HARNESS_NAMES.codex, installed: !!catalog, connected: login?.code === 0,
+    models: catalog ? [{ id: 'default', label: 'Default', efforts: [...HARNESS_EFFORTS.codex] }, ...models] : [],
+  };
+}
+
+async function opencode(run: CommandRunner): Promise<RuntimeOption> {
+  const listed = await run('opencode', ['models']);
+  const models = (listed?.stdout ?? '').split('\n').map((line) => line.trim()).filter((line) => /^[a-z0-9-]+\/\S+$/.test(line))
+    .map((id) => ({ id, label: id, efforts: [...HARNESS_EFFORTS.opencode] }));
+  // Free OpenCode Zen models need no login, so an installed OpenCode is always usable.
+  return { harness: 'opencode', name: HARNESS_NAMES.opencode, installed: !!listed, connected: !!listed, models };
+}
+
+/** Installed runtimes, their connection state, and the models/efforts the chat may offer. */
+export function createRuntimeCatalog(options: { run: CommandRunner; ttlMs?: number }) {
+  const ttlMs = options.ttlMs ?? 60_000;
+  let cached: { at: number; value: Promise<RuntimeOption[]> } | undefined;
+  return {
+    options() {
+      if (!cached || Date.now() - cached.at > ttlMs) {
+        cached = { at: Date.now(), value: Promise.all([claude(options.run), codex(options.run), opencode(options.run)]) };
+      }
+      return cached.value;
+    },
+    invalidate() { cached = undefined; },
+  };
+}

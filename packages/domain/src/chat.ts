@@ -1,5 +1,8 @@
-export const CHAT_MODELS = ['opus', 'sonnet', 'haiku'] as const;
-export type ChatModel = typeof CHAT_MODELS[number];
+import type { Harness, RunErrorKind } from './runtimes.ts';
+
+/** Model ids and effort levels are validated per harness (see runtimes.ts); `null` effort keeps the model default. */
+export type ChatModel = string;
+export type ChatEffort = string;
 export type ChatRole = 'user' | 'ceo' | 'worker';
 export type RunStatus = 'running' | 'succeeded' | 'failed';
 
@@ -8,8 +11,9 @@ export interface ChatSession {
   /** A primary (non-subagent) agent; subagents are reached only through delegation. */
   agentKey: string;
   title: string;
-  harness: 'claude';
+  harness: Harness;
   model: ChatModel;
+  effort: ChatEffort | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -26,19 +30,25 @@ export interface ChatMessage {
 export interface AgentRun {
   id: string;
   agentKey: 'ceo' | 'worker';
-  harness: 'claude';
+  harness: Harness;
   model: string;
+  effort: ChatEffort | null;
   origin: 'selected' | 'inherited';
   parentRunId: string | null;
   status: RunStatus;
   description: string;
   error: string | null;
+  errorKind: RunErrorKind | null;
   startedAt: string;
   finishedAt: string | null;
 }
+
+export interface ChatActivity { id: string; runId: string; agent: 'ceo' | 'worker'; text: string; createdAt: string }
 
 export interface ChatThread {
   session: ChatSession;
   messages: ChatMessage[];
   runs: AgentRun[];
+  /** Recent tool-use lines (oldest first) for the live activity log. */
+  activity: ChatActivity[];
 }

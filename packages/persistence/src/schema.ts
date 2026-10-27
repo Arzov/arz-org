@@ -1,5 +1,5 @@
-import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
-import { CHAT_MODELS } from '../../domain/src/chat.ts';
+import { index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { HARNESSES } from '../../domain/src/runtimes.ts';
 import { DEPARTMENTS, TASK_STATUSES, TASK_TYPES } from '../../domain/src/tasks.ts';
 
 export const user = sqliteTable('user', {
@@ -59,7 +59,7 @@ export const installation = sqliteTable('installation', {
 
 export const configurationChange = sqliteTable('configuration_change', {
   key: text('key').primaryKey(),
-  kind: text('kind', { enum: ['consolidate-workers', 'content-only'] }).notNull(),
+  kind: text('kind', { enum: ['consolidate-workers', 'content-only', 'skills-added'] }).notNull(),
   fromRevision: text('from_revision').notNull(),
   toRevision: text('to_revision').notNull(),
   beforeSnapshot: text('before_snapshot').notNull(),
@@ -121,9 +121,11 @@ export const chatSession = sqliteTable('chat_session', {
   id: text('id').primaryKey(),
   agentKey: text('agent_key').notNull(),
   title: text('title').notNull(),
-  harness: text('harness', { enum: ['claude'] }).notNull(),
-  model: text('model', { enum: CHAT_MODELS }).notNull(),
-  claudeSessionId: text('claude_session_id').notNull().unique(),
+  harness: text('harness', { enum: HARNESSES }).notNull(),
+  model: text('model').notNull(),
+  effort: text('effort'),
+  /** Legacy single-runtime columns (pre-0008); runtime sessions now live in `chat_runtime_session`. */
+  runtimeSessionId: text('runtime_session_id').unique(),
   sessionStarted: integer('session_started', { mode: 'boolean' }).notNull().default(false),
   titled: integer('titled', { mode: 'boolean' }).notNull().default(false),
   createdBy: text('created_by').notNull().references(() => user.id),
@@ -137,12 +139,14 @@ export const chatRun = sqliteTable('chat_run', {
   parentRunId: text('parent_run_id'),
   externalRef: text('external_ref'),
   agentKey: text('agent_key').notNull(),
-  harness: text('harness', { enum: ['claude'] }).notNull(),
+  harness: text('harness', { enum: HARNESSES }).notNull(),
   model: text('model').notNull(),
+  effort: text('effort'),
   origin: text('origin', { enum: ['selected', 'inherited'] }).notNull(),
   status: text('status', { enum: ['running', 'succeeded', 'failed'] }).notNull(),
   description: text('description').notNull().default(''),
   error: text('error'),
+  errorKind: text('error_kind', { enum: ['limit', 'auth'] }),
   initiatedBy: text('initiated_by').notNull().references(() => user.id),
   startedAt: integer('started_at', { mode: 'timestamp_ms' }).notNull(),
   finishedAt: integer('finished_at', { mode: 'timestamp_ms' }),
@@ -158,3 +162,23 @@ export const chatMessage = sqliteTable('chat_message', {
   body: text('body').notNull(),
   createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
 }, (table) => [uniqueIndex('chat_message_seq_idx').on(table.sessionId, table.seq)]);
+
+export const chatActivity = sqliteTable('chat_activity', {
+  id: text('id').primaryKey(),
+  sessionId: text('session_id').notNull().references(() => chatSession.id),
+  runId: text('run_id').notNull().references(() => chatRun.id),
+  seq: integer('seq').notNull(),
+  agent: text('agent', { enum: ['ceo', 'worker'] }).notNull(),
+  text: text('text').notNull(),
+  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+}, (table) => [uniqueIndex('chat_activity_seq_idx').on(table.sessionId, table.seq)]);
+
+/** One CLI session per (chat session, agent, runtime); `syncedSeq` is the last chat message it has seen. */
+export const chatRuntimeSession = sqliteTable('chat_runtime_session', {
+  sessionId: text('session_id').notNull().references(() => chatSession.id),
+  agentKey: text('agent_key').notNull(),
+  harness: text('harness', { enum: HARNESSES }).notNull(),
+  runtimeSessionId: text('runtime_session_id'),
+  started: integer('started', { mode: 'boolean' }).notNull().default(false),
+  syncedSeq: integer('synced_seq').notNull().default(0),
+}, (table) => [primaryKey({ columns: [table.sessionId, table.agentKey, table.harness] })]);

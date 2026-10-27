@@ -162,12 +162,25 @@ describe('explicit revision-pinned Worker consolidation', () => {
     } finally { store.close(); }
   });
 
-  it.each(['skill-identity', 'skill-inventory', 'agent', 'project', 'stored-revision'] as const)(
+  it('accepts added skills automatically and records them as skills-added', async () => {
+    const desired = await loadConfiguration(process.cwd());
+    const prior = contentEdited(desired);
+    prior.skills = prior.skills.filter((skill) => skill.name !== 'arz-dsn-impeccable');
+    const store = openPersistence(':memory:');
+    try {
+      store.initialize(prior, 'synthetic@example.com', 'synthetic-hash', join(directory, 'initial'), 'synthetic-only');
+      expect(store.reconcileConfiguration(desired, [])).toBe(true);
+      expect(store.catalog().skills.map((skill) => skill.key)).toContain('arzov/arz-dsn-impeccable');
+      expect(store.configurationChanges()[0]).toMatchObject({ kind: 'skills-added', toRevision: desired.revision });
+    } finally { store.close(); }
+  });
+
+  it.each(['skill-identity', 'skill-removal', 'agent', 'project', 'stored-revision'] as const)(
     'rejects an unregistered %s change as not content-only', async (field) => {
       const desired = await loadConfiguration(process.cwd());
       const prior = contentEdited(desired);
       if (field === 'skill-identity') Object.assign(prior.skills[0]!, { name: 'arz-str-renamed', key: 'arzov/arz-str-renamed' });
-      if (field === 'skill-inventory') prior.skills.pop();
+      if (field === 'skill-removal') prior.skills.push({ ...prior.skills[0]!, key: 'arzov/arz-str-retired', name: 'arz-str-retired' });
       if (field === 'agent') prior.agents[0]!.skills = [...prior.agents[0]!.skills, 'arzov/arz-tch-commit'];
       if (field === 'project') (prior.projects[0] as { name: string }).name = 'Other';
       const store = openPersistence(':memory:');

@@ -41,7 +41,7 @@ describe('chat sessions with a primary agent through Claude Code', () => {
   });
   afterEach(async () => { await app?.close(); await rm(directory, { recursive: true, force: true }); });
 
-  const open = async (payload: object = { agentKey: 'ceo', model: 'sonnet' }) => app.inject({ method: 'POST', url: '/api/chat/sessions', headers: headers(), payload });
+  const open = async (payload: object = { agentKey: 'ceo', harness: 'claude', model: 'sonnet' }) => app.inject({ method: 'POST', url: '/api/chat/sessions', headers: headers(), payload });
   const session = async () => (await open()).json().session as { id: string };
   const send = (id: string, payload: object) => app.inject({ method: 'POST', url: `/api/chat/sessions/${id}/messages`, headers: headers(), payload });
   const thread = async (id: string) => (await app.inject({ url: `/api/chat/sessions/${id}`, headers: headers() })).json();
@@ -52,17 +52,23 @@ describe('chat sessions with a primary agent through Claude Code', () => {
   });
 
   it('opens sessions only with primary agents and lists the caller’s sessions newest first', async () => {
-    expect((await open({ agentKey: 'worker', model: 'opus' })).statusCode).toBe(400);
-    expect((await open({ agentKey: 'unknown', model: 'opus' })).statusCode).toBe(400);
-    expect((await open({ agentKey: 'ceo', model: 'gpt' })).statusCode).toBe(400);
+    expect((await open({ agentKey: 'worker', harness: 'claude', model: 'opus' })).statusCode).toBe(400);
+    expect((await open({ agentKey: 'unknown', harness: 'claude', model: 'opus' })).statusCode).toBe(400);
+    expect((await open({ agentKey: 'ceo', harness: 'claude', model: 'gpt' })).statusCode).toBe(400);
+    expect((await open({ agentKey: 'ceo', harness: 'gemini', model: 'x' })).statusCode).toBe(400);
+    expect((await open({ agentKey: 'ceo', model: 'opus' })).statusCode).toBe(400);
+    expect((await open({ agentKey: 'ceo', harness: 'claude', model: 'opus', effort: 'ultra' })).statusCode).toBe(400);
+    expect((await open({ agentKey: 'ceo', harness: 'opencode', model: 'big-pickle' })).statusCode).toBe(400);
+    expect((await open({ agentKey: 'ceo', harness: 'claude', model: 'opus', effort: 'max' })).json().session.effort).toBe('max');
     const created = await open();
     expect(created.statusCode).toBe(201);
-    expect(created.json().session).toMatchObject({ agentKey: 'ceo', harness: 'claude', model: 'sonnet', title: 'New session' });
+    expect(created.json().session).toMatchObject({ agentKey: 'ceo', harness: 'claude', model: 'sonnet', effort: null, title: 'New session' });
+    expect(created.json().session).not.toHaveProperty('runtimeSessionId');
     expect(created.json().session).not.toHaveProperty('sessionId');
     const second = await session();
     const listed = (await app.inject({ url: '/api/chat/sessions', headers: headers() })).json().sessions;
-    expect(listed.map((entry: { id: string }) => entry.id)).toEqual([second.id, created.json().session.id]);
-    expect(await thread(second.id)).toEqual({ session: expect.objectContaining({ id: second.id }), messages: [], runs: [] });
+    expect(listed.map((entry: { id: string }) => entry.id).slice(0, 2)).toEqual([second.id, created.json().session.id]);
+    expect(await thread(second.id)).toEqual({ session: expect.objectContaining({ id: second.id }), messages: [], runs: [], activity: [] });
   });
 
   it('records the message, CEO reply and an inherited Worker delegation, and titles the session', async () => {
@@ -86,6 +92,115 @@ describe('chat sessions with a primary agent through Claude Code', () => {
     expect(worker).toMatchObject({ agentKey: 'worker', origin: 'inherited', model: 'sonnet', status: 'succeeded', parentRunId: ceo.id });
     expect(calls[0]!.prompt).toBe('Message from admin@arzov.local:\nHow many skills do we have?');
     expect(calls[0]!.invocation.args).toContain('--session-id');
+    expect(calls[0]!.invocation.args).not.toContain('--effort');
+  });
+
+  it('switches runtime mid-session, passes unseen history to each runtime, and resumes each runtime session', async () => {
+    const { id } = await session();
+    script = scripted([{ kind: 'session', sessionId: 'claude-side' }, { kind: 'text', agent: 'ceo', text: 'Plan: ship the landing page.' }]);
+    await send(id, { body: 'Draft a plan', model: 'sonnet' });
+    await settled(id);
+    script = scripted([{ kind: 'session', sessionId: 'ses_open' }, { kind: 'text', agent: 'ceo', text: 'Reviewed with OpenCode.' }]);
+    await send(id, { body: 'Review it', harness: 'opencode', model: 'opencode/big-pickle' });
+    let current = await settled(id);
+    expect(calls[1]!.invocation.command).toBe('opencode');
+    expect(calls[1]!.prompt).toContain('Conversation so far');
+    expect(calls[1]!.prompt).toContain('[User] Draft a plan');
+    expect(calls[1]!.prompt).toContain('[CEO] Plan: ship the landing page.');
+    expect(calls[1]!.prompt.endsWith('Message from admin@arzov.local:\nReview it')).toBe(true);
+    expect(current.session).toMatchObject({ harness: 'opencode', model: 'opencode/big-pickle' });
+    expect(current.runs.map((run: { harness: string }) => run.harness)).toEqual(['claude', 'opencode']);
+    script = scripted([{ kind: 'text', agent: 'ceo', text: 'Back on Claude.' }]);
+    await send(id, { body: 'Summarize', harness: 'claude', model: 'haiku' });
+    current = await settled(id);
+    expect(calls[2]!.invocation.args).toContain('--resume');
+    expect(calls[2]!.prompt).not.toContain('Draft a plan');
+    expect(calls[2]!.prompt).toContain('[User] Review it');
+    expect(calls[2]!.prompt).toContain('[CEO] Reviewed with OpenCode.');
+    script = scripted([]);
+    await send(id, { body: 'Again on OpenCode', harness: 'opencode', model: 'opencode/big-pickle' });
+    await settled(id);
+    expect(calls[3]!.invocation.args).toEqual(expect.arrayContaining(['--session', 'ses_open']));
+    expect(calls[3]!.prompt).toContain('[CEO] Back on Claude.');
+    expect(calls[3]!.prompt).not.toContain('[User] Review it');
+    expect((await send(id, { body: 'x', agentKey: 'worker', model: 'opus' })).statusCode).toBe(400);
+    expect((await send(id, { body: 'x', harness: 'gemini', model: 'opus' })).statusCode).toBe(400);
+  });
+
+  it('bounds long histories, records activity and classifies limit and sign-in failures', async () => {
+    const { id } = await session();
+    script = scripted([{ kind: 'session', sessionId: 's' }, { kind: 'text', agent: 'ceo', text: 'y'.repeat(7000) }]);
+    for (const body of ['one', 'two', 'three', 'four']) { await send(id, { body: `${body} ${'x'.repeat(7000)}`, model: 'sonnet' }); await settled(id); }
+    script = scripted([
+      { kind: 'activity', agent: 'ceo', text: 'Read /app/README.md' },
+      { kind: 'activity', agent: 'worker', text: 'Grep worker' },
+      { kind: 'result', isError: true, text: "You've hit your usage limit. Try again at 5 PM.", costUsd: null },
+    ], { exitCode: 1, failure: 'Codex exited with code 1' });
+    await send(id, { body: 'Long history', harness: 'opencode', model: 'opencode/big-pickle' });
+    const current = await settled(id);
+    expect(calls.at(-1)!.prompt).toContain('(earlier messages omitted)');
+    expect(calls.at(-1)!.prompt.length).toBeLessThan(30_000);
+    expect(current.runs.at(-1)).toMatchObject({ status: 'failed', errorKind: 'limit' });
+    expect(current.activity.slice(-2).map((entry: { agent: string; text: string; runId: string }) => [entry.agent, entry.text, entry.runId])).toEqual([
+      ['ceo', 'Read /app/README.md', current.runs.at(-1).id], ['worker', 'Grep worker', current.runs.at(-1).id],
+    ]);
+    script = scripted([{ kind: 'result', isError: true, text: 'Not logged in · Please run /login', costUsd: null }]);
+    await send(id, { body: 'Who am I', model: 'sonnet', harness: 'claude' });
+    expect((await settled(id)).runs.at(-1)).toMatchObject({ errorKind: 'auth' });
+  });
+
+  it('runs OpenCode sessions, stores the session id the CLI reports, and resumes it', async () => {
+    const { id } = (await open({ agentKey: 'ceo', harness: 'opencode', model: 'opencode/big-pickle', effort: 'high' })).json().session;
+    script = scripted([
+      { kind: 'session', sessionId: 'ses_runtime' },
+      { kind: 'delegation-started', ref: 'call_1', agentType: 'worker', description: 'Reply' },
+      { kind: 'text', agent: 'worker', text: 'PONG' },
+      { kind: 'delegation-finished', ref: 'call_1', succeeded: true, summary: 'PONG' },
+      { kind: 'text', agent: 'ceo', text: 'It said PONG' },
+    ]);
+    await send(id, { body: 'Delegate', model: 'opencode/big-pickle', effort: 'high' });
+    const current = await settled(id);
+    expect(calls[0]!.invocation.command).toBe('opencode');
+    expect(calls[0]!.parse!('{"type":"text","part":{"text":"from opencode"}}')).toEqual([{ kind: 'text', agent: 'ceo', text: 'from opencode' }]);
+    expect(calls[0]!.invocation.args).not.toContain('--session');
+    expect(current.runs.map((run: { agentKey: string; harness: string; effort: string | null }) => [run.agentKey, run.harness, run.effort])).toEqual([['ceo', 'opencode', 'high'], ['worker', 'opencode', 'high']]);
+    expect((await send(id, { body: 'x', model: 'opus', effort: null })).statusCode).toBe(400);
+    script = scripted([]);
+    await send(id, { body: 'Again', model: 'openai/gpt-4.1', effort: null });
+    await settled(id);
+    expect(calls[1]!.invocation.args).toEqual(expect.arrayContaining(['--session', 'ses_runtime', '-m', 'openai/gpt-4.1']));
+  });
+
+  it('runs Codex sessions without resuming before the CLI reports a thread', async () => {
+    const { id } = (await open({ agentKey: 'ceo', harness: 'codex', model: 'default', effort: 'ultra' })).json().session;
+    script = scripted([{ kind: 'result', isError: true, text: 'Not signed in', costUsd: null }], { exitCode: 1, failure: 'Codex exited with code 1' });
+    await send(id, { body: 'Hi', model: 'default', effort: 'ultra' });
+    expect((await settled(id)).runs[0]).toMatchObject({ harness: 'codex', status: 'failed', error: 'Not signed in' });
+    expect(calls[0]!.invocation.command).toBe('codex');
+    script = scripted([{ kind: 'session', sessionId: 'thread-1' }, { kind: 'text', agent: 'ceo', text: 'Hello' }]);
+    await send(id, { body: 'Again', model: 'gpt-6-astra', effort: null });
+    await settled(id);
+    expect(calls[1]!.invocation.args).not.toContain('resume');
+    script = scripted([]);
+    await send(id, { body: 'Third', model: 'gpt-6-astra', effort: null });
+    await settled(id);
+    expect(calls[2]!.invocation.args.slice(-3)).toEqual(['resume', 'thread-1', '-']);
+  });
+
+  it('applies the chosen effort per message, records it on the run, and lets the Worker inherit it', async () => {
+    const { id } = await session();
+    script = scripted([{ kind: 'delegation-started', ref: 'w', agentType: 'worker', description: 'Check' }, { kind: 'delegation-finished', ref: 'w', succeeded: true, summary: '' }]);
+    await send(id, { body: 'Think hard', model: 'opus', effort: 'high' });
+    let current = await settled(id);
+    expect(calls[0]!.invocation.args).toEqual(expect.arrayContaining(['--effort', 'high']));
+    expect(current.session.effort).toBe('high');
+    expect(current.runs.map((run: { agentKey: string; effort: string | null }) => [run.agentKey, run.effort])).toEqual([['ceo', 'high'], ['worker', 'high']]);
+    script = scripted([]);
+    await send(id, { body: 'Quick', model: 'haiku', effort: null });
+    current = await settled(id);
+    expect(calls[1]!.invocation.args).not.toContain('--effort');
+    expect(current.session.effort).toBeNull();
+    expect((await send(id, { body: 'x', model: 'opus', effort: 'turbo' })).statusCode).toBe(400);
   });
 
   it('resumes the Claude session, truncates long titles, and records failures truthfully', async () => {
@@ -155,13 +270,13 @@ describe('chat sessions with a primary agent through Claude Code', () => {
     await app.close();
     const database = new Database(join(directory, 'app.sqlite'));
     const owner = (database.prepare('SELECT id FROM user').get() as { id: string }).id;
-    database.exec('DROP TABLE chat_message; DROP TABLE chat_run; DROP TABLE chat_session;');
+    database.exec('DROP TABLE chat_activity; DROP TABLE chat_runtime_session; DROP TABLE chat_message; DROP TABLE chat_run; DROP TABLE chat_session;');
     for (const statement of readFileSync('packages/persistence/migrations/0003_agent_chat.sql', 'utf8').split('--> statement-breakpoint')) database.exec(statement);
     database.prepare("INSERT INTO agent_conversation VALUES ('c1', ?, 'claude', 'opus', 'claude-s1', 1, ?, 1000)").run(task.id, owner);
     database.prepare("INSERT INTO agent_run VALUES ('r1', 'c1', NULL, NULL, 'ceo', 'claude', 'opus', 'selected', 'succeeded', '', NULL, ?, 1000, 2000)").run(owner);
     database.prepare("INSERT INTO agent_run VALUES ('r2', 'c1', 'r1', 'w', 'worker', 'claude', 'opus', 'inherited', 'succeeded', 'Read', NULL, ?, 1500, 1800)").run(owner);
     database.prepare("INSERT INTO agent_message VALUES ('m1', 'c1', 1, 'user', ?, 'r1', 'hola', 1000)").run(owner);
-    database.prepare('DELETE FROM __drizzle_migrations WHERE created_at = 1793000000005').run();
+    database.prepare('DELETE FROM __drizzle_migrations WHERE created_at >= 1793000000005').run();
     database.close();
     app = await createApp(settings(runner));
     cookie = await login('admin@arzov.local', password);

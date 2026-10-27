@@ -8,6 +8,7 @@ sources:
     - agents/ceo/agent.yaml
     - agents/worker/agent.yaml
   skills:
+    - skills/arzov/arz-dsn-impeccable/SKILL.md
     - skills/arzov/arz-grw-content-planning/SKILL.md
     - skills/arzov/arz-grw-growth/SKILL.md
     - skills/arzov/arz-grw-social-acquisition/SKILL.md

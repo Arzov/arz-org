@@ -46,7 +46,7 @@ const snapshotFields = {
   skills: z.array(skillSchema.extend({ project: z.enum(['arzov', 'streeling']), contentHash: sha256 })
     .refine((skill) => skill.key === `arzov/${skill.name}`, 'Skill key/name mismatch')
     .refine((skill) => skill.project === (skill.name.startsWith('stg-') ? 'streeling' : 'arzov'), 'Skill project mismatch'))
-    .length(17).refine(uniqueKeys, 'Duplicate skill'),
+    .min(1).refine(uniqueKeys, 'Duplicate skill'),
 };
 const desiredSchema = z.strictObject({
   ...snapshotFields,
@@ -112,16 +112,21 @@ export function assertWorkerConsolidation(beforeSnapshot: unknown, desired: unkn
   }
 }
 
-/** Text-only edits: identical organization, projects, agents and skill identities; only text (hashes, skill descriptions) differs. */
-export function assertContentOnlyChange(beforeSnapshot: unknown, desired: unknown): void {
+/**
+ * Automatic changes: organization, projects and agents identical; every existing skill keeps its identity.
+ * Only text differs (`content-only`), or new skills were added (`skills-added`). Anything else fails closed.
+ */
+export function classifyAutomaticChange(beforeSnapshot: unknown, desired: unknown): 'content-only' | 'skills-added' {
   const before = desiredSchema.parse(beforeSnapshot);
   const after = desiredSchema.parse(desired);
-  const shape = ({ revision: _revision, agents, skills, ...rest }: z.infer<typeof desiredSchema>) => ({
-    ...rest,
-    agents: agents.map(({ instructionHash: _hash, ...agent }) => agent),
-    skills: skills.map(({ contentHash: _hash, description: _description, ...skill }) => skill),
+  const shape = ({ revision: _revision, agents, skills: _skills, ...rest }: z.infer<typeof desiredSchema>) => ({
+    ...rest, agents: agents.map(({ instructionHash: _hash, ...agent }) => agent),
   });
-  if (!isDeepStrictEqual(shape(before), shape(after))) {
+  const identity = ({ contentHash: _hash, description: _description, ...skill }: z.infer<typeof desiredSchema>['skills'][number]) => skill;
+  const desiredSkills = new Map(after.skills.map((skill) => [skill.key, identity(skill)]));
+  if (!isDeepStrictEqual(shape(before), shape(after))
+    || before.skills.some((skill) => !isDeepStrictEqual(identity(skill), desiredSkills.get(skill.key)))) {
     throw new Error('Configuration revision mismatch: definitions changed beyond content; register an approved reconciliation');
   }
+  return after.skills.length > before.skills.length ? 'skills-added' : 'content-only';
 }

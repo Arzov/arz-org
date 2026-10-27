@@ -1,0 +1,208 @@
+import { describe, expect, it } from 'vitest';
+import { HARNESS_EFFORTS, isValidEffort, isValidModel } from '../../packages/domain/src/runtimes.ts';
+import { adapters, runtimeInstructions } from '../../packages/runner/src/adapters.ts';
+
+const base = { cwd: '/app', systemPrompt: 'CEO rules', workerPrompt: 'Worker rules', prompt: 'Message from a@b.c:\nHi', mcp: { url: 'http://127.0.0.1:3000/api/mcp', token: 'run-token' } };
+
+describe('runtime model and effort validation', () => {
+  it('validates models and efforts per harness', () => {
+    expect(isValidModel('claude', 'opus')).toBe(true);
+    expect(isValidModel('claude', 'gpt-6')).toBe(false);
+    expect(isValidModel('codex', 'default')).toBe(true);
+    expect(isValidModel('codex', 'gpt-6-astra')).toBe(true);
+    expect(isValidModel('codex', 'bad model')).toBe(false);
+    expect(isValidModel('opencode', 'opencode/big-pickle')).toBe(true);
+    expect(isValidModel('opencode', 'big-pickle')).toBe(false);
+    expect(isValidEffort('codex', 'ultra')).toBe(true);
+    expect(isValidEffort('claude', 'ultra')).toBe(false);
+    expect(isValidEffort('opencode', null)).toBe(true);
+    expect(HARNESS_EFFORTS.opencode).toContain('minimal');
+  });
+});
+
+describe('Codex adapter', () => {
+  const codex = adapters.codex;
+  it('runs codex exec read-only with JSON events, instructions, effort, MCP bearer env and the prompt on stdin', () => {
+    const first = codex.invocation({ ...base, model: 'gpt-6-astra', effort: 'high', sessionRef: null, resume: false });
+    expect(first.command).toBe('codex');
+    expect(first.args.slice(0, 2)).toEqual(['exec', '--json']);
+    expect(first.args).toEqual(expect.arrayContaining(['--skip-git-repo-check', '-C', '/app', '-s', 'read-only', '-m', 'gpt-6-astra']));
+    expect(first.args).toEqual(expect.arrayContaining(['-c', 'model_reasoning_effort="high"', '-c', 'approval_policy="never"']));
+    expect(first.args).toEqual(expect.arrayContaining(['--disable', 'apps', '--disable', 'browser_use', '--disable', 'computer_use']));
+    expect(first.args).toEqual(expect.arrayContaining(['-c', 'agents.worker.config_file="/app/.codex/agents/worker.toml"']));
+    expect(first.args.some((arg) => arg.startsWith('agents.worker.description='))).toBe(true);
+    expect(first.args).toContain(`developer_instructions=${JSON.stringify('CEO rules')}`);
+    expect(first.args).toContain('mcp_servers.arzov.url="http://127.0.0.1:3000/api/mcp"');
+    expect(first.args).toContain('mcp_servers.arzov.bearer_token_env_var="ARZ_MCP_TOKEN"');
+    // Without pre-approval, `approval_policy=never` makes Codex refuse every MCP call (observed live).
+    expect(first.args).toContain('mcp_servers.arzov.default_tools_approval_mode="approve"');
+    expect(first.args.join(' ')).not.toContain('run-token');
+    expect(first.env).toEqual({ ARZ_MCP_TOKEN: 'run-token' });
+    expect(first.args.at(-1)).toBe('-');
+    expect(first.stdin).toBe(base.prompt);
+    expect(first.args).not.toContain('resume');
+    const resumed = codex.invocation({ ...base, model: 'default', effort: null, sessionRef: 'thread-1', resume: true, mcp: undefined });
+    expect(resumed.args.slice(-3)).toEqual(['resume', 'thread-1', '-']);
+    expect(resumed.args).not.toContain('-m');
+    expect(resumed.args.join(' ')).not.toContain('model_reasoning_effort');
+    expect(resumed.args.join(' ')).not.toContain('mcp_servers');
+    expect(resumed.env).toEqual({});
+  });
+
+  it('parses codex exec JSONL into session, messages and failures', () => {
+    const lines = [
+      { type: 'thread.started', thread_id: 'thread-1' },
+      { type: 'turn.started' },
+      { type: 'item.completed', item: { id: 'i1', type: 'reasoning', text: 'thinking' } },
+      { type: 'item.completed', item: { id: 'i2', type: 'agent_message', text: 'Here is the plan.' } },
+      { type: 'item.completed', item: { id: 'i3', type: 'agent_message', text: '  ' } },
+      { type: 'turn.completed', usage: { input_tokens: 1 } },
+    ].flatMap((line) => codex.parse(JSON.stringify(line)));
+    expect(lines).toEqual([
+      { kind: 'session', sessionId: 'thread-1' },
+      { kind: 'text', agent: 'ceo', text: 'Here is the plan.' },
+      { kind: 'result', isError: false, text: '', costUsd: null },
+    ]);
+    expect(codex.parse(JSON.stringify({ type: 'turn.failed', error: { message: 'Not signed in' } }))).toEqual([{ kind: 'result', isError: true, text: 'Not signed in', costUsd: null }]);
+    expect(codex.parse(JSON.stringify({ type: 'error', message: 'stream disconnected' }))).toEqual([{ kind: 'result', isError: true, text: 'stream disconnected', costUsd: null }]);
+    expect(codex.parse(JSON.stringify({ type: 'turn.failed' }))).toEqual([{ kind: 'result', isError: true, text: 'Codex run failed', costUsd: null }]);
+    for (const line of ['nope', '{}', '{"type":"item.completed"}', '{"type":"thread.started"}']) expect(codex.parse(line)).toEqual([]);
+  });
+});
+
+describe('OpenCode adapter', () => {
+  const opencode = adapters.opencode;
+  // Shapes captured from a real `opencode run --format json` (1.19.0) with a `worker` subagent.
+  const session = 'ses_parent';
+  const events = [
+    { type: 'step_start', sessionID: session, part: { type: 'step-start' } },
+    { type: 'text', sessionID: session, part: { type: 'text', text: "I'll delegate this to the worker subagent." } },
+    { type: 'tool_use', sessionID: session, part: { type: 'tool', tool: 'task', callID: 'call_1', state: { status: 'completed', input: { description: 'Reply with PONG', prompt: 'Reply with PONG', subagent_type: 'worker' }, output: '<task id="ses_child" state="completed">\n<task_result>\nPONG\n</task_result>\n</task>', metadata: { parentSessionId: session, sessionId: 'ses_child', model: { modelID: 'big-pickle', providerID: 'opencode' } } } } },
+    { type: 'step_finish', sessionID: session, part: { type: 'step-finish', reason: 'tool-calls' } },
+    { type: 'step_start', sessionID: session, part: { type: 'step-start' } },
+    { type: 'text', sessionID: session, part: { type: 'text', text: 'It said: PONG' } },
+    { type: 'step_finish', sessionID: session, part: { type: 'step-finish', reason: 'stop' } },
+  ];
+
+  it('runs opencode with a config-defined read-only CEO and worker, MCP header, variant and session', () => {
+    const first = opencode.invocation({ ...base, model: 'opencode/big-pickle', effort: 'high', sessionRef: null, resume: false });
+    expect(first.command).toBe('opencode');
+    expect(first.args).toEqual(['run', '--format', 'json', '--agent', 'ceo', '-m', 'opencode/big-pickle', '--variant', 'high', '--', base.prompt]);
+    expect(first.stdin).toBe('');
+    const config = JSON.parse(first.env.OPENCODE_CONFIG_CONTENT!);
+    expect(config.autoupdate).toBe(false);
+    expect(config.share).toBe('disabled');
+    expect(config.agent.ceo).toMatchObject({ mode: 'primary', prompt: 'CEO rules', tools: { write: false, edit: false, bash: false, patch: false } });
+    expect(config.agent.worker).toMatchObject({ mode: 'subagent', prompt: 'Worker rules', tools: { write: false, edit: false, bash: false, task: false } });
+    expect(config.permission).toMatchObject({ edit: 'deny', bash: 'deny', webfetch: 'deny', question: 'deny', external_directory: 'deny' });
+    expect(config.mcp.arzov).toEqual({ type: 'remote', url: base.mcp.url, enabled: true, headers: { Authorization: 'Bearer run-token' } });
+    const resumed = opencode.invocation({ ...base, model: 'openai/gpt-4.1', effort: null, sessionRef: session, resume: true, mcp: undefined });
+    expect(resumed.args).toEqual(['run', '--format', 'json', '--agent', 'ceo', '-m', 'openai/gpt-4.1', '--session', session, '--', base.prompt]);
+    expect(JSON.parse(resumed.env.OPENCODE_CONFIG_CONTENT!).mcp).toEqual({});
+  });
+
+  it('parses the real event stream into session, text, worker delegation and errors', () => {
+    expect(events.flatMap((event) => opencode.parse(JSON.stringify(event)))).toEqual([
+      { kind: 'session', sessionId: session },
+      { kind: 'text', agent: 'ceo', text: "I'll delegate this to the worker subagent." },
+      { kind: 'delegation-started', ref: 'call_1', agentType: 'worker', description: 'Reply with PONG' },
+      { kind: 'text', agent: 'worker', text: 'PONG' },
+      { kind: 'delegation-finished', ref: 'call_1', succeeded: true, summary: 'PONG' },
+      { kind: 'session', sessionId: session },
+      { kind: 'text', agent: 'ceo', text: 'It said: PONG' },
+    ]);
+    const failed = { type: 'tool_use', sessionID: session, part: { type: 'tool', tool: 'task', callID: 'call_2', state: { status: 'error', input: { subagent_type: 'worker' }, error: 'boom' } } };
+    expect(opencode.parse(JSON.stringify(failed))).toEqual([
+      { kind: 'delegation-started', ref: 'call_2', agentType: 'worker', description: '' },
+      { kind: 'delegation-finished', ref: 'call_2', succeeded: false, summary: '' },
+    ]);
+    const running = { ...failed, part: { ...failed.part, state: { status: 'running', input: { subagent_type: 'worker', description: 'Long' } } } };
+    expect(opencode.parse(JSON.stringify(running))).toEqual([{ kind: 'delegation-started', ref: 'call_2', agentType: 'worker', description: 'Long' }]);
+    const error = { type: 'error', sessionID: session, error: { name: 'APIError', data: { message: 'Model is unavailable.' } } };
+    expect(opencode.parse(JSON.stringify(error))).toEqual([{ kind: 'result', isError: true, text: 'Model is unavailable.', costUsd: null }]);
+    expect(opencode.parse(JSON.stringify({ type: 'error', error: { name: 'ProviderAuthError' } }))).toEqual([{ kind: 'result', isError: true, text: 'ProviderAuthError', costUsd: null }]);
+    const otherTool = { type: 'tool_use', sessionID: session, part: { type: 'tool', tool: 'read', callID: 'c', state: { status: 'completed' } } };
+    expect(opencode.parse(JSON.stringify(otherTool))).toEqual([{ kind: 'activity', agent: 'ceo', text: 'read' }]);
+    for (const line of ['x', '{}', JSON.stringify({ type: 'text', part: { text: ' ' } }), JSON.stringify({ type: 'step_start' }), JSON.stringify({ type: 'tool_use', part: { tool: 'read' } })]) expect(opencode.parse(line)).toEqual([]);
+  });
+});
+
+describe('Claude adapter through the shared interface', () => {
+  it('pre-assigns its session id and keeps the prompt on stdin', () => {
+    const invocation = adapters.claude.invocation({ ...base, model: 'opus', effort: 'max', sessionRef: 'uuid-1', resume: false, mcp: { ...base.mcp, claudeConfigPath: '/tmp/arz-mcp.json' } });
+    expect(invocation.args).toEqual(expect.arrayContaining(['--session-id', 'uuid-1', '--effort', 'max', '--mcp-config', '/tmp/arz-mcp.json']));
+    expect(invocation.stdin).toBe(base.prompt);
+    expect(invocation.env).toEqual({});
+    expect(adapters.claude.presetSession).toBe(true);
+    expect(adapters.codex.presetSession).toBe(false);
+  });
+});
+
+describe('runtime-specific instructions', () => {
+  it('tell each CLI how to read and delegate, and forbid pausing for human input', () => {
+    expect(runtimeInstructions('codex')).toMatch(/read-only shell commands/);
+    expect(runtimeInstructions('codex')).toMatch(/`worker` agent role/);
+    expect(runtimeInstructions('claude')).toMatch(/Read, Grep and Glob/);
+    expect(runtimeInstructions('opencode')).toMatch(/task tool/);
+    for (const harness of ['claude', 'codex', 'opencode'] as const) expect(runtimeInstructions(harness)).toMatch(/never ask the user questions or wait for confirmation/);
+  });
+});
+
+describe('activity and failure classification', () => {
+  it('turns tool use into human-readable activity for each runtime', () => {
+    const claude = adapters.claude.parse(JSON.stringify({ type: 'assistant', parent_tool_use_id: null, message: { content: [
+      { type: 'tool_use', name: 'Read', input: { file_path: '/app/projects/registry.yaml' } },
+      { type: 'tool_use', name: 'mcp__arzov__list_tasks', input: {} },
+      { type: 'tool_use', name: 'Grep', input: { pattern: 'worker' } },
+    ] } }));
+    expect(claude).toEqual([
+      { kind: 'activity', agent: 'ceo', text: 'Read /app/projects/registry.yaml' },
+      { kind: 'activity', agent: 'ceo', text: 'arzov · list_tasks' },
+      { kind: 'activity', agent: 'ceo', text: 'Grep worker' },
+    ]);
+    expect(adapters.claude.parse(JSON.stringify({ type: 'assistant', parent_tool_use_id: 'toolu_1', message: { content: [{ type: 'tool_use', name: 'Glob', input: { pattern: '**/*.md' } }] } })))
+      .toEqual([{ kind: 'activity', agent: 'worker', text: 'Glob **/*.md' }]);
+    // Shapes captured from codex 0.162.1 `exec --json`.
+    const codex = [
+      { type: 'item.started', item: { id: 'i1', type: 'command_execution', command: "bash -lc 'cat projects/registry.yaml'", status: 'in_progress' } },
+      { type: 'item.started', item: { id: 'i2', type: 'mcp_tool_call', server: 'arzov', tool: 'list_tasks', status: 'in_progress' } },
+      { type: 'item.started', item: { id: 'i3', type: 'collab_tool_call', tool: 'wait', receiver_thread_ids: [], status: 'in_progress' } },
+      { type: 'item.completed', item: { id: 'i3', type: 'collab_tool_call', tool: 'wait', receiver_thread_ids: [], status: 'completed' } },
+      { type: 'item.started', item: { id: 'i4', type: 'web_search', query: 'arzov' } },
+    ].flatMap((event) => adapters.codex.parse(JSON.stringify(event)));
+    expect(codex).toEqual([
+      { kind: 'activity', agent: 'ceo', text: "Run bash -lc 'cat projects/registry.yaml'" },
+      { kind: 'activity', agent: 'ceo', text: 'arzov · list_tasks' },
+      { kind: 'delegation-started', ref: 'i3', agentType: 'worker', description: 'Worker sub-agent' },
+      { kind: 'delegation-finished', ref: 'i3', succeeded: true, summary: '' },
+      { kind: 'activity', agent: 'ceo', text: 'Search arzov' },
+    ]);
+    const opencode = adapters.opencode.parse(JSON.stringify({ type: 'tool_use', sessionID: 's', part: { type: 'tool', tool: 'read', callID: 'c', state: { status: 'completed', input: { filePath: '/app/README.md' } } } }));
+    expect(opencode).toEqual([{ kind: 'activity', agent: 'ceo', text: 'read /app/README.md' }]);
+    expect(adapters.opencode.parse(JSON.stringify({ type: 'tool_use', sessionID: 's', part: { type: 'tool', tool: 'arzov_list_tasks', callID: 'c2', state: { status: 'running', input: {} } } })))
+      .toEqual([{ kind: 'activity', agent: 'ceo', text: 'arzov_list_tasks' }]);
+  });
+
+  it('classifies usage limits, missing credits and authentication failures', async () => {
+    const { classifyRunError } = await import('../../packages/domain/src/runtimes.ts');
+    for (const text of ["You've hit your usage limit. Try again at 5:00 PM.", 'Claude AI usage limit reached|1793070000', 'Rate limit exceeded (429)', 'Insufficient balance: add credits to continue', 'You have run out of credits', 'quota exceeded']) {
+      expect(classifyRunError(text)).toBe('limit');
+    }
+    for (const text of ['Not logged in · Please run /login', 'Not signed in', '401 Unauthorized', 'Invalid API key']) expect(classifyRunError(text)).toBe('auth');
+    expect(classifyRunError('Model is unavailable.')).toBeNull();
+    expect(classifyRunError(null)).toBeNull();
+  });
+});
+
+describe('codex activity fallbacks', () => {
+  it('labels incomplete command, tool and search items and ignores other events', () => {
+    const parse = (item: object, type = 'item.started') => adapters.codex.parse(JSON.stringify({ type, item }));
+    expect(parse({ id: 'a', type: 'command_execution' })).toEqual([{ kind: 'activity', agent: 'ceo', text: 'Run' }]);
+    expect(parse({ id: 'b', type: 'mcp_tool_call' })).toEqual([{ kind: 'activity', agent: 'ceo', text: 'mcp · tool' }]);
+    expect(parse({ id: 'c', type: 'web_search' })).toEqual([{ kind: 'activity', agent: 'ceo', text: 'Search' }]);
+    expect(parse({ id: 'd', type: 'reasoning' })).toEqual([]);
+    expect(parse({ id: 'e', type: 'collab_tool_call', tool: 'wait', status: 'failed' }, 'item.completed')).toEqual([{ kind: 'delegation-finished', ref: 'e', succeeded: false, summary: '' }]);
+    expect(parse({ id: 'f', type: 'collab_tool_call', tool: 'wait' }, 'item.updated')).toEqual([]);
+    expect(parse({ id: 'g', type: 'command_execution' }, 'item.completed')).toEqual([]);
+  });
+});

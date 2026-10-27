@@ -192,6 +192,11 @@ export function TaskDetails({ initialTask, catalog, user, onClose, onSaved, onSe
     <div className="task-context"><code>{task.identifier}</code><span>{catalog.projects.find(project => project.key === task.projectKey)?.name ?? task.projectKey}</span><span>Version {task.version}</span></div>
     {loading && <p role="status" className="muted">Loading current details…</p>}
     <form onSubmit={save} aria-busy={pending || loading}><fieldset disabled={pending || loading || readOnly}>
+      <label htmlFor="task-project">Project</label>
+      <select id="task-project" value={task.projectKey} disabled aria-describedby="task-project-note">
+        <option value={task.projectKey}>{catalog.projects.find(project => project.key === task.projectKey)?.name ?? task.projectKey}</option>
+      </select>
+      <p id="task-project-note" className="form-note">The project defines the task identifier and cannot change.</p>
       <TaskFields draft={draft} setDraft={setDraft} catalog={catalog} />
       <label htmlFor="task-status">Status</label><select id="task-status" value={status} onChange={event => { setStatus(event.target.value as TaskStatus); setConfirmation(''); setNotice(''); }}>
         {statusChoices(task, user.role).map(value => <option key={value} value={value}>{statusNames[value]}</option>)}

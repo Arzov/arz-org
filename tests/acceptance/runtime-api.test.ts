@@ -1,0 +1,116 @@
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createApp, type AppOptions } from '../../apps/api/src/app.ts';
+import { ConnectionError, type DeviceLogin } from '../../packages/runner/src/device-login.ts';
+import { GitHubError } from '../../packages/runner/src/github.ts';
+import type { RuntimeOption } from '../../packages/domain/src/runtimes.ts';
+
+const disconnected = { installed: true, connected: false, account: null, loginPending: false };
+const device = (url: string) => ({
+  status: vi.fn(async () => disconnected),
+  start: vi.fn(async () => ({ url, code: 'AB12-CD34' })),
+  cancel: vi.fn(),
+  logout: vi.fn(async () => disconnected),
+}) satisfies DeviceLogin;
+const options: RuntimeOption[] = [{ harness: 'opencode', name: 'OpenCode', installed: true, connected: true, models: [{ id: 'opencode/big-pickle', label: 'opencode/big-pickle', efforts: ['high'] }] }];
+const repo = { name: 'arz-org', description: null, private: true, defaultBranch: 'main', updatedAt: '2026-10-26T00:00:00Z', url: 'u', language: null, archived: false };
+
+describe('runtime connections, options and GitHub repositories over HTTP', () => {
+  let directory: string;
+  let app: Awaited<ReturnType<typeof createApp>>;
+  let cookie: string;
+  const origin = 'http://localhost:3000';
+  const password = 'Synthetic-Runtime-Api-2026!';
+  let codex: ReturnType<typeof device>;
+  let github: ReturnType<typeof device>;
+  let connections: NonNullable<AppOptions['connections']>;
+  const settings = (extra: Partial<AppOptions> = {}): AppOptions => ({ databasePath: join(directory, 'app.sqlite'), configRoot: process.cwd(), baseUrl: origin, authSecret: 'synthetic-runtime-api-key-not-real-only', bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial'), connections, ...extra });
+  const headers = () => ({ origin, cookie });
+  const call = (method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, payload?: object) => app.inject({ method, url, headers: headers(), ...(payload ? { payload } : {}) });
+
+  async function login(email: string, secret: string) {
+    const response = await app.inject({ method: 'POST', url: '/api/auth/sign-in/email', headers: { origin }, payload: { email, password: secret } });
+    return response.cookies.map((entry) => `${entry.name}=${entry.value}`).join('; ');
+  }
+  beforeEach(async () => {
+    codex = device('https://auth.openai.com/codex/device');
+    github = device('https://github.com/login/device');
+    const providers: { provider: string; type: string }[] = [];
+    connections = {
+      catalog: { options: vi.fn(async () => options), invalidate: vi.fn() },
+      codex, github,
+      opencode: {
+        list: vi.fn(async () => [...providers]),
+        setApiKey: vi.fn(async (provider: string, key: string) => { if (key.length < 8) throw new Error('Invalid provider or API key'); providers.push({ provider, type: 'api' }); }),
+        remove: vi.fn(async (provider: string) => { providers.splice(providers.findIndex((entry) => entry.provider === provider), 1); }),
+      },
+      repositories: {
+        repositories: vi.fn(async () => [repo]),
+        repository: vi.fn(async (name: string) => {
+          if (name === 'missing') throw new GitHubError(404, 'Repository not found');
+          return { repository: repo, readme: '# Arzov', branches: [{ name: 'main', protected: true }], pullRequests: [] };
+        }),
+      },
+    };
+    directory = await mkdtemp(join(tmpdir(), 'arz-runtime-api-'));
+    app = await createApp(settings());
+    const initial = (await readFile(join(directory, 'initial'), 'utf8')).trim();
+    cookie = await login('admin@arzov.local', initial);
+    await call('POST', '/api/account/password', { currentPassword: initial, newPassword: password });
+    cookie = await login('admin@arzov.local', password);
+  });
+  afterEach(async () => { await app?.close(); await rm(directory, { recursive: true, force: true }); });
+
+  it('lets an administrator connect Codex and GitHub with device codes and refreshes runtime options', async () => {
+    for (const [name, login] of [['codex', codex], ['github', github]] as const) {
+      expect((await call('GET', `/api/runtime/${name}`)).json()).toEqual({ status: disconnected });
+      expect((await call('POST', `/api/runtime/${name}/login`, {})).json()).toEqual({ url: expect.stringContaining('https://'), code: 'AB12-CD34' });
+      expect((await call('POST', `/api/runtime/${name}/login/cancel`, {})).json()).toEqual({ status: disconnected });
+      expect(login.cancel).toHaveBeenCalled();
+      expect((await call('POST', `/api/runtime/${name}/logout`, {})).json()).toEqual({ status: disconnected });
+    }
+    expect(connections.catalog!.invalidate).toHaveBeenCalled();
+    codex.start.mockRejectedValueOnce(new ConnectionError(503, 'Login could not start'));
+    const failed = await call('POST', '/api/runtime/codex/login', {});
+    expect(failed.statusCode).toBe(503);
+    expect(failed.json()).toEqual({ error: 'Login could not start' });
+    expect((await call('GET', '/api/runtime/unknown')).statusCode).toBe(404);
+  });
+
+  it('stores OpenCode API keys without echoing them and lists providers', async () => {
+    expect((await call('GET', '/api/runtime/opencode')).json()).toEqual({ providers: [] });
+    const saved = await call('PUT', '/api/runtime/opencode/providers/openai', { apiKey: 'sk-synthetic-secret-123' });
+    expect(saved.json()).toEqual({ providers: [{ provider: 'openai', type: 'api' }] });
+    expect(saved.body).not.toContain('sk-synthetic-secret-123');
+    expect((await call('PUT', '/api/runtime/opencode/providers/openai', { apiKey: 'short' })).statusCode).toBe(400);
+    expect((await call('PUT', '/api/runtime/opencode/providers/openai', { key: 'x' })).statusCode).toBe(400);
+    expect((await call('DELETE', '/api/runtime/opencode/providers/openai')).json()).toEqual({ providers: [] });
+    (connections.opencode!.list as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error('disk failure'));
+    const broken = await call('GET', '/api/runtime/opencode');
+    expect(broken.statusCode).toBe(500);
+    expect(broken.body).not.toContain('disk failure');
+  });
+
+  it('serves runtime options and repositories to collaborators but keeps connection management admin-only', async () => {
+    const invitation = await call('POST', '/api/invitations', { email: 'runtime-api@example.com', name: 'Collaborator' });
+    await app.inject({ method: 'POST', url: '/api/invitations/accept', headers: { origin }, payload: { token: invitation.json().invitationToken, password } });
+    cookie = await login('runtime-api@example.com', password);
+    expect((await call('GET', '/api/runtime/options')).json()).toEqual({ runtimes: options });
+    expect((await call('GET', '/api/repositories')).json()).toEqual({ repositories: [repo] });
+    expect((await call('GET', '/api/repositories/arz-org')).json()).toMatchObject({ readme: '# Arzov' });
+    expect((await call('GET', '/api/repositories/missing')).statusCode).toBe(404);
+    for (const url of ['/api/runtime/codex', '/api/runtime/github', '/api/runtime/opencode']) expect((await call('GET', url)).statusCode).toBe(403);
+    expect((await call('POST', '/api/runtime/github/login', {})).statusCode).toBe(403);
+    expect(github.start).not.toHaveBeenCalled();
+  });
+
+  it('answers 503 for every runtime feature when connections are not configured', async () => {
+    await app.close();
+    app = await createApp(settings({ connections: undefined }));
+    for (const url of ['/api/runtime/options', '/api/runtime/codex', '/api/runtime/opencode', '/api/repositories', '/api/repositories/x']) {
+      expect((await call('GET', url)).statusCode).toBe(503);
+    }
+  });
+});

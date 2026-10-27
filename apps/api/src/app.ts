@@ -14,6 +14,7 @@ import type { ClaudeAuth } from '../../../packages/runner/src/claude-auth.ts';
 import { registerChatRoutes } from './chat.ts';
 import { createRunTokens, mcpRunContext, registerMcpRoutes } from './mcp.ts';
 import { registerRuntimeRoutes } from './runtime.ts';
+import { registerConnectionRoutes, type Connections } from './connections.ts';
 import { registerTaskRoutes } from './tasks.ts';
 
 export interface AppOptions {
@@ -28,6 +29,8 @@ export interface AppOptions {
   agentRunner?: AgentRunner;
   /** Absent: runtime login endpoints answer 503. */
   claudeAuth?: ClaudeAuth;
+  /** Codex/GitHub device logins, OpenCode credentials, runtime catalog and GitHub repositories. */
+  connections?: Connections;
   /** URL agents use to reach this API's MCP endpoint from inside the runtime. */
   mcpUrl?: string;
 }
@@ -145,8 +148,9 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
 
     registerTaskRoutes(server, { tasks: persistence.tasks, authorize: (request, reply) => authorize(request, reply, true), now });
     registerRuntimeRoutes(server, { auth: options.claudeAuth, authorize: (request, reply) => authorize(request, reply, true, true) });
+    registerConnectionRoutes(server, { connections: options.connections, authorizeAdmin: (request, reply) => authorize(request, reply, true, true), authorizeUser: (request, reply) => authorize(request, reply, true) });
     const runTokens = createRunTokens();
-    registerMcpRoutes(server, { tasks: persistence.tasks, tokens: runTokens, now });
+    registerMcpRoutes(server, { tasks: persistence.tasks, repositories: options.connections?.repositories, tokens: runTokens, now });
     registerChatRoutes(server, { persistence, runContext: mcpRunContext(runTokens, options.mcpUrl ?? `${base.origin}/api/mcp`), runner: options.agentRunner, prompts: { ceo: { system: prompts.ceo, subagents: { worker: prompts.worker } } }, cwd: options.configRoot, authorize: (request, reply) => authorize(request, reply, true), now });
     server.get('/api/health', async () => ({ status: 'ok' }));
     const sessionHandler = async (request: FastifyRequest, reply: FastifyReply) => {

@@ -7,6 +7,8 @@ import { z } from 'zod';
 import { DEPARTMENTS, TASK_STATUSES, TASK_TYPES, TaskError, isCalendarDate, type Task, type TaskActor } from '../../../packages/domain/src/tasks.ts';
 import type { openPersistence } from '../../../packages/persistence/src/index.ts';
 import { MCP_SERVER } from '../../../packages/runner/src/claude.ts';
+import { GitHubError } from '../../../packages/runner/src/github.ts';
+import type { Connections } from './connections.ts';
 import type { RunContext } from './chat.ts';
 
 type Tasks = ReturnType<typeof openPersistence>['tasks'];
@@ -32,9 +34,10 @@ export function mcpRunContext(tokens: RunTokens, url: string): RunContext {
   return (run, actor) => {
     // Agents act for the human with collaborator authority: they never accept, cancel or reopen work.
     const { token, revoke } = tokens.issue({ id: actor.id, role: 'collaborator', agentKey: run.agentKey });
-    const path = join(tmpdir(), `arz-mcp-${run.runId}.json`);
-    writeFileSync(path, JSON.stringify({ mcpServers: { [MCP_SERVER]: { type: 'http', url, headers: { Authorization: `Bearer ${token}` } } } }), { mode: 0o600, flag: 'wx' });
-    return { mcpConfigPath: path, release: () => { revoke(); rmSync(path, { force: true }); } };
+    // Claude Code reads MCP servers from a file; Codex and OpenCode receive the token through their run environment.
+    const path = run.harness === 'claude' ? join(tmpdir(), `arz-mcp-${run.runId}.json`) : undefined;
+    if (path) writeFileSync(path, JSON.stringify({ mcpServers: { [MCP_SERVER]: { type: 'http', url, headers: { Authorization: `Bearer ${token}` } } } }), { mode: 0o600, flag: 'wx' });
+    return { mcp: { url, token, claudeConfigPath: path }, release: () => { revoke(); if (path) rmSync(path, { force: true }); } };
   };
 }
 
@@ -61,11 +64,13 @@ const tools = {
     description: 'Update a task (requires its current version). You may move status up to in_review; only a human administrator accepts or cancels.',
     input: z.strictObject({ identifier: text(32), version: z.number().int().min(1), title: text(180).optional(), status: z.enum(TASK_STATUSES).optional(), resolution: z.string().optional(), ...editable }),
   },
+  list_repositories: { description: 'List the organization GitHub repositories (read-only).', input: z.strictObject({}) },
+  get_repository: { description: 'Read one GitHub repository: metadata, README, branches and open pull requests (read-only).', input: z.strictObject({ name: text(100) }) },
 } as const;
 type ToolName = keyof typeof tools;
 const summary = ({ id: _id, description: _description, createdBy: _by, ...task }: Task) => task;
 
-export function registerMcpRoutes(server: FastifyInstance, options: { tasks: Tasks; tokens: RunTokens; now: () => Date }): void {
+export function registerMcpRoutes(server: FastifyInstance, options: { tasks: Tasks; repositories?: Connections['repositories']; tokens: RunTokens; now: () => Date }): void {
   const { tasks, now } = options;
   const handlers: { [name in ToolName]: (input: z.infer<typeof tools[name]['input']>, actor: TaskActor) => unknown } = {
     list_tasks: ({ limit, ...query }) => {
@@ -75,7 +80,13 @@ export function registerMcpRoutes(server: FastifyInstance, options: { tasks: Tas
     get_task: ({ identifier }) => tasks.byIdentifier(identifier),
     create_task: (input, actor) => tasks.create(input, actor, now()),
     update_task: ({ identifier, ...patch }, actor) => tasks.patch(tasks.byIdentifier(identifier).id, patch, actor, now()),
+    list_repositories: () => github().repositories(),
+    get_repository: ({ name }) => github().repository(name),
   };
+  function github() {
+    if (!options.repositories) throw new GitHubError(503, 'GitHub is not configured');
+    return options.repositories;
+  }
 
   server.get('/api/mcp', async (_request, reply) => reply.code(405).send({ error: 'Streaming is not supported' }));
   server.post('/api/mcp', { config: { rateLimit: { max: 600, timeWindow: '1 minute' } } }, async (request, reply) => {
@@ -103,9 +114,9 @@ export function registerMcpRoutes(server: FastifyInstance, options: { tasks: Tas
         const output = (data: unknown, isError = false) => respond({ content: [{ type: 'text', text: JSON.stringify(data) }], ...(isError ? { isError } : {}) });
         const input = tools[name].input.safeParse(message.params?.arguments ?? {});
         if (!input.success) return output({ error: 'Invalid arguments' }, true);
-        try { return output(handlers[name](input.data as never, actor)); }
+        try { return output(await handlers[name](input.data as never, actor)); }
         catch (error) {
-          if (error instanceof TaskError) return output({ error: error.message }, true);
+          if (error instanceof TaskError || error instanceof GitHubError) return output({ error: error.message }, true);
           throw error;
         }
       }

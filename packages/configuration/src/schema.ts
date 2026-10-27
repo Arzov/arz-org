@@ -14,7 +14,7 @@ export const instanceSchema = z.strictObject({
     organization: z.literal('organization/organization.yaml'),
     projects: paths.length(2),
     agents: z.array(z.enum(['agents/ceo/agent.yaml', 'agents/worker/agent.yaml'])).length(2).refine(unique, 'Duplicate source path'),
-    skills: paths.length(17),
+    skills: paths,
   }),
 });
 

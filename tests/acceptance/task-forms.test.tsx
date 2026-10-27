@@ -107,6 +107,8 @@ describe('new task and details forms', () => {
     expect(screen.getByRole('heading', { name: 'Objective' })).toBeInTheDocument();
     expect(screen.getAllByRole('checkbox').map((box) => (box as HTMLInputElement).checked)).toEqual([false, true]);
     await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(screen.getByLabelText('Project')).toBeDisabled();
+    expect(screen.getByLabelText('Project')).toHaveDisplayValue('Arzov');
     await userEvent.selectOptions(screen.getByLabelText('Type'), 'bug');
     await userEvent.selectOptions(screen.getByLabelText('Department'), 'tch');
     fireEvent.change(screen.getByLabelText('Target date'), { target: { value: '2026-12-01' } });

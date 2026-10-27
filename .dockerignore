@@ -3,6 +3,7 @@
 .agents
 .claude
 .codex
+!.codex/agents/worker.toml
 .opencode
 node_modules
 **/node_modules

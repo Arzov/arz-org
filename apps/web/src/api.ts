@@ -4,7 +4,7 @@ export class ApiError extends Error {
   }
 }
 
-export async function request(path: string, body?: object, signal?: AbortSignal, method?: 'PATCH'): Promise<Response> {
+export async function request(path: string, body?: object, signal?: AbortSignal, method?: 'PATCH' | 'PUT' | 'DELETE'): Promise<Response> {
   const response = await fetch(path, {
     method: method ?? (body ? 'POST' : 'GET'),
     credentials: 'same-origin',

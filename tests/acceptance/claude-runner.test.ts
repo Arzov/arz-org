@@ -23,6 +23,7 @@ describe('Claude Code stream parsing', () => {
     const events = Object.values(lines).flatMap((line) => parseClaudeLine(JSON.stringify(line)));
     expect(events).toEqual<ClaudeEvent[]>([
       { kind: 'session', sessionId },
+      { kind: 'activity', agent: 'ceo', text: 'Delegate to worker' },
       { kind: 'delegation-started', ref: 'af06dc40', agentType: 'worker', description: 'Reply with PONG' },
       { kind: 'text', agent: 'worker', text: 'PONG' },
       { kind: 'delegation-finished', ref: 'af06dc40', succeeded: true, summary: 'PONG' },
@@ -64,6 +65,9 @@ describe('Claude Code invocation', () => {
     const agents = JSON.parse(first.args[first.args.indexOf('--agents') + 1]!);
     expect(agents).toEqual({ worker: expect.objectContaining({ prompt: 'Worker rules', model: 'inherit', tools: ['Read', 'Grep', 'Glob'] }) });
     expect(first.args[first.args.indexOf('--append-system-prompt') + 1]).toBe('CEO rules');
+    expect(first.args).not.toContain('--effort');
+    const effortful = buildClaudeInvocation({ ...base, resume: false, effort: 'xhigh' });
+    expect(effortful.args.slice(effortful.args.indexOf('--effort'), effortful.args.indexOf('--effort') + 2)).toEqual(['--effort', 'xhigh']);
     const resumed = buildClaudeInvocation({ ...base, resume: true });
     expect(resumed.args[resumed.args.indexOf('--resume') + 1]).toBe(sessionId);
     expect(resumed.args).not.toContain('--session-id');
@@ -111,6 +115,17 @@ describe('process runner', () => {
     expect(events.map((event) => event.kind)).toEqual(['session', 'text', 'result']);
   });
 
+  it('parses output with the parser of the runtime that produced it', async () => {
+    const child = fakeChild();
+    const events: ClaudeEvent[] = [];
+    const done = createProcessRunner({ spawn: (() => child) as unknown as SpawnProcess, env: {} })
+      .run({ invocation, prompt: 'x', onEvent: (event) => events.push(event), parse: (line) => line === 'custom' ? [{ kind: 'text', agent: 'ceo', text: 'parsed by runtime' }] : [] });
+    child.stdout.write(`${JSON.stringify(lines.ceoText)}\ncustom\n`);
+    child.emit('close', 0);
+    await done;
+    expect(events).toEqual([{ kind: 'text', agent: 'ceo', text: 'parsed by runtime' }]);
+  });
+
   it('reports a missing CLI, a nonzero exit and a timeout without leaking stderr', async () => {
     const missing = fakeChild();
     const run = (child: ReturnType<typeof fakeChild>, timeoutMs?: number) => createProcessRunner({ spawn: (() => child) as unknown as SpawnProcess, env: {}, timeoutMs })
@@ -135,7 +150,7 @@ describe('process runner', () => {
       await expect(hanging).resolves.toEqual({ exitCode: null, failure: 'Claude Code run timed out' });
     } finally { vi.useRealTimers(); }
 
-    await expect(createProcessRunner({ timeoutMs: 5000 }).run({ invocation: { command: 'arz-missing-claude-binary', args: [], cwd: process.cwd() }, prompt: 'x', onEvent: () => undefined }))
+    await expect(createProcessRunner({ timeoutMs: 5000, env: {} }).run({ invocation: { command: 'claude', args: [], cwd: process.cwd() }, prompt: 'x', onEvent: () => undefined }))
       .resolves.toEqual({ exitCode: null, failure: 'Claude Code CLI is not installed in this runtime' });
     expect(createProcessRunner()).toHaveProperty('run');
 

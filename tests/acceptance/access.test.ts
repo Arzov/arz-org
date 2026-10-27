@@ -59,7 +59,7 @@ describe('first-slice authenticated application', () => {
     expect(catalog.json().organization.key).toBe('arzov');
     expect(catalog.json().projects).toHaveLength(2);
     expect(catalog.json().agents).toHaveLength(2);
-    expect(catalog.json().skills).toHaveLength(17);
+    expect(catalog.json().skills).toHaveLength(18);
     const oldLogin = await app.inject({ method: 'POST', url: '/api/auth/sign-in/email', headers: { origin }, payload: { email: 'admin@arzov.local', password: temporaryPassword } });
     expect(oldLogin.statusCode).toBe(401);
   });

@@ -2,17 +2,21 @@ import { spawn as nodeSpawn } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Readable, Writable } from 'node:stream';
-import type { ChatModel } from '../../domain/src/chat.ts';
+import type { ChatEffort, ChatModel } from '../../domain/src/chat.ts';
 
 export type ClaudeEvent =
   | { kind: 'session'; sessionId: string }
   | { kind: 'text'; agent: 'ceo' | 'worker'; text: string }
+  /** What the agent is doing (tool use), for the live activity log. */
+  | { kind: 'activity'; agent: 'ceo' | 'worker'; text: string }
   | { kind: 'delegation-started'; ref: string; agentType: string; description: string }
   | { kind: 'delegation-finished'; ref: string; succeeded: boolean; summary: string }
   | { kind: 'result'; isError: boolean; text: string; costUsd: number | null };
 
-export interface Invocation { command: string; args: string[]; cwd: string }
-export interface RunInput { invocation: Invocation; prompt: string; onEvent: (event: ClaudeEvent) => void }
+/** `env` adds run-specific variables to the allowlisted environment; `stdin` overrides the prompt written to stdin. */
+export interface Invocation { command: string; args: string[]; cwd: string; env?: Record<string, string>; stdin?: string }
+/** `parse` turns one output line of the invoked CLI into events (defaults to Claude Code's stream-json). */
+export interface RunInput { invocation: Invocation; prompt: string; onEvent: (event: ClaudeEvent) => void; parse?: (line: string) => ClaudeEvent[] }
 export interface RunOutcome { exitCode: number | null; failure: string | null }
 export interface AgentRunner { run(input: RunInput): Promise<RunOutcome> }
 
@@ -29,12 +33,23 @@ export type SpawnProcess = (command: string, args: string[], options: {
 }) => ChildProcess;
 
 const READ_ONLY_TOOLS = ['Read', 'Grep', 'Glob'];
+const cliNames: Record<string, string> = { claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode', gh: 'GitHub CLI' };
 /** Name of the Arzov Control MCP server inside Claude Code (`mcp__arzov__*` tools). */
 export const MCP_SERVER = 'arzov';
-const ENVIRONMENT = ['PATH', 'HOME', 'LANG', 'CLAUDE_CONFIG_DIR', 'TMPDIR', 'DISABLE_AUTOUPDATER'];
+// CLI home/config locations and update switches only; never application secrets or provider keys.
+const ENVIRONMENT = ['PATH', 'HOME', 'LANG', 'TMPDIR', 'CLAUDE_CONFIG_DIR', 'DISABLE_AUTOUPDATER', 'CODEX_HOME', 'GH_CONFIG_DIR', 'GH_NO_UPDATE_NOTIFIER', 'OPENCODE_DISABLE_AUTOUPDATE'];
 const record = (value: unknown): Record<string, unknown> | undefined =>
   value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
 const string = (value: unknown) => typeof value === 'string' ? value : undefined;
+
+/** One activity line for a tool call: `Read /path`, `arzov · list_tasks`, `Delegate to worker`. */
+export function describeTool(name: string, input: Record<string, unknown> | undefined): string {
+  const mcp = /^mcp__([^_]+(?:_[^_]+)*)__(.+)$/.exec(name);
+  if (mcp) return `${mcp[1]} · ${mcp[2]}`;
+  if (name === 'Agent' || name === 'Task') return `Delegate to ${string(input?.subagent_type) ?? 'subagent'}`;
+  const detail = ['file_path', 'filePath', 'path', 'pattern', 'command', 'query'].map((key) => string(input?.[key])).find(Boolean);
+  return (detail ? `${name} ${detail}` : name).slice(0, 200);
+}
 
 /** Normalize one stream-json line; unknown or malformed records are ignored. */
 export function parseClaudeLine(line: string): ClaudeEvent[] {
@@ -60,14 +75,16 @@ export function parseClaudeLine(line: string): ClaudeEvent[] {
   const content = record(data.message)?.content;
   if (!Array.isArray(content)) return [];
   const agent = data.parent_tool_use_id ? 'worker' : 'ceo';
-  return content.flatMap((block) => {
-    const text = record(block)?.type === 'text' ? string(record(block)!.text) : undefined;
-    return text?.trim() ? [{ kind: 'text' as const, agent, text }] : [];
+  return content.flatMap((block): ClaudeEvent[] => {
+    const entry = record(block);
+    if (entry?.type === 'tool_use' && string(entry.name)) return [{ kind: 'activity', agent, text: describeTool(entry.name as string, record(entry.input)) }];
+    const text = entry?.type === 'text' ? string(entry.text) : undefined;
+    return text?.trim() ? [{ kind: 'text', agent, text }] : [];
   });
 }
 
 export function buildClaudeInvocation(input: {
-  model: ChatModel; sessionId: string; resume: boolean; cwd: string; ceoPrompt: string; workerPrompt: string; mcpConfigPath?: string;
+  model: ChatModel; effort?: ChatEffort | null; sessionId: string; resume: boolean; cwd: string; ceoPrompt: string; workerPrompt: string; mcpConfigPath?: string;
 }): Invocation {
   const worker = {
     description: 'Arzov Worker: executes one bounded, read-only package delegated by the CEO and reports evidence.',
@@ -78,6 +95,7 @@ export function buildClaudeInvocation(input: {
     cwd: input.cwd,
     args: [
       '-p', '--output-format', 'stream-json', '--verbose', '--model', input.model,
+      ...(input.effort ? ['--effort', input.effort] : []),
       ...(input.resume ? ['--resume', input.sessionId] : ['--session-id', input.sessionId]),
       '--tools', ...READ_ONLY_TOOLS, 'Agent',
       '--strict-mcp-config', '--setting-sources', '',
@@ -98,13 +116,13 @@ export function createProcessRunner(options: { spawn?: SpawnProcess; env?: NodeJ
   const env = runnerEnvironment(options.env ?? process.env);
   const timeoutMs = options.timeoutMs ?? 15 * 60 * 1000;
   return {
-    run({ invocation, prompt, onEvent }) {
+    run({ invocation, prompt, onEvent, parse = parseClaudeLine }) {
       return new Promise((resolve) => {
         let failure: string | null = null;
         let buffer = '';
-        const child = spawn(invocation.command, invocation.args, { cwd: invocation.cwd, env, stdio: ['pipe', 'pipe', 'pipe'] });
-        const timer = setTimeout(() => { failure = 'Claude Code run timed out'; child.kill('SIGTERM'); }, timeoutMs);
-        const flush = (text: string) => { for (const event of parseClaudeLine(text)) onEvent(event); };
+        const child = spawn(invocation.command, invocation.args, { cwd: invocation.cwd, env: { ...env, ...invocation.env }, stdio: ['pipe', 'pipe', 'pipe'] });
+        const timer = setTimeout(() => { failure = `${cliNames[invocation.command] ?? invocation.command} run timed out`; child.kill('SIGTERM'); }, timeoutMs);
+        const flush = (text: string) => { for (const event of parse(text)) onEvent(event); };
         child.stdout.setEncoding('utf8');
         child.stdout.on('data', (chunk: string) => {
           buffer += chunk;
@@ -116,14 +134,15 @@ export function createProcessRunner(options: { spawn?: SpawnProcess; env?: NodeJ
         child.stderr.resume();
         child.on('error', (error) => {
           clearTimeout(timer);
-          resolve({ exitCode: null, failure: error.code === 'ENOENT' ? 'Claude Code CLI is not installed in this runtime' : 'Claude Code could not be started' });
+          const name = cliNames[invocation.command] ?? invocation.command;
+          resolve({ exitCode: null, failure: error.code === 'ENOENT' ? `${name} CLI is not installed in this runtime` : `${name} could not be started` });
         });
         child.on('close', (code) => {
           clearTimeout(timer);
           flush(buffer);
-          resolve({ exitCode: code, failure: failure ?? (code === 0 ? null : `Claude Code exited with code ${code}`) });
+          resolve({ exitCode: code, failure: failure ?? (code === 0 ? null : `${cliNames[invocation.command] ?? invocation.command} exited with code ${code}`) });
         });
-        child.stdin.end(prompt);
+        child.stdin.end(invocation.stdin ?? prompt);
       });
     },
   };
@@ -140,8 +159,7 @@ export async function loadAgentPrompts(root: string): Promise<{ ceo: string; wor
     ceo: [
       '# Arzov Control session',
       'You are the Arzov CEO in an Arzov Control chat session. Canonical skills live under `skills/arzov/{name}/SKILL.md` and project context under `projects/` relative to the working directory; read them on demand.',
-      'Tasks live in Arzov Control. Use the `arzov` MCP tools (`list_tasks`, `get_task`, `create_task`, `update_task`) to read and plan work: a task is a title, a markdown description (Objective plus a Tasks checklist), one `type:*` label, a project (ARZ or STG), an optional department, priority and target date. Keep the checklist current as work progresses. You may move a task up to `in_review`; only a human administrator accepts or cancels it with a resolution comment, so propose that resolution in chat.',
-      'You can read files and delegate bounded read-only packages to the `worker` agent, which inherits your harness, model, and account. You cannot edit repository files, run commands, create worktrees, or reach other external services yet; say so when a request needs that.',
+      'Tasks live in Arzov Control. Use the `arzov` MCP tools (`list_tasks`, `get_task`, `create_task`, `update_task`; `list_repositories`, `get_repository` for read-only GitHub repositories) to read and plan work: a task is a title, a markdown description (Objective plus a Tasks checklist), one `type:*` label, a project (ARZ or STG), an optional department, priority and target date. Keep the checklist current as work progresses. You may move a task up to `in_review`; only a human administrator accepts or cancels it with a resolution comment, so propose that resolution in chat.',
       ...ceo,
     ].join('\n\n'),
     worker: worker.join('\n\n'),

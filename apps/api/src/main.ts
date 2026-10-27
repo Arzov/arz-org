@@ -5,7 +5,13 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import fastifyStatic from '@fastify/static';
 import { writePrivateFile } from '../../../packages/persistence/src/index.ts';
+import { parse as parseYaml } from 'yaml';
+import { createRuntimeCatalog } from '../../../packages/runner/src/catalog.ts';
 import { createClaudeAuth } from '../../../packages/runner/src/claude-auth.ts';
+import { createCommandRunner } from '../../../packages/runner/src/command.ts';
+import { codexLogin, githubLogin } from '../../../packages/runner/src/device-login.ts';
+import { createGitHub } from '../../../packages/runner/src/github.ts';
+import { createOpenCodeCredentials } from '../../../packages/runner/src/opencode-auth.ts';
 import { createProcessRunner } from '../../../packages/runner/src/claude.ts';
 import { createApp } from './app.ts';
 
@@ -27,15 +33,24 @@ async function main() {
   }
   const port = Number(process.env.ARZ_PORT ?? '3000');
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('ARZ_PORT must be an integer between 1 and 65535.');
+  const configRoot = resolve(process.env.ARZ_CONFIG_ROOT ?? process.cwd());
+  // The GitHub owner comes from the central repository in the project registry (for example `Arzov/arz-org`).
+  const registry = parseYaml(await readFile(resolve(configRoot, 'projects/registry.yaml'), 'utf8')) as { central_repository?: { github?: string } };
+  const owner = registry.central_repository?.github?.split('/')[0] ?? 'Arzov';
+  const run = createCommandRunner();
   const app = await createApp({
     databasePath,
-    configRoot: resolve(process.env.ARZ_CONFIG_ROOT ?? process.cwd()),
+    configRoot,
     baseUrl: process.env.ARZ_BASE_URL ?? 'http://localhost:3000',
     authSecret,
     bootstrapEmail: process.env.ARZ_BOOTSTRAP_EMAIL ?? 'admin@arzov.local',
     bootstrapPasswordFile: resolve(process.env.ARZ_BOOTSTRAP_PASSWORD_FILE ?? resolve(dataDirectory, 'initial-password')),
     agentRunner: createProcessRunner(),
     claudeAuth: createClaudeAuth(),
+    connections: {
+      catalog: createRuntimeCatalog({ run }), codex: codexLogin(), github: githubLogin(),
+      opencode: createOpenCodeCredentials(process.env.HOME ?? '/home/node'), repositories: createGitHub({ run, owner }),
+    },
     // Agents run inside this runtime and reach the MCP endpoint over loopback.
     mcpUrl: `http://127.0.0.1:${port}/api/mcp`,
   });
