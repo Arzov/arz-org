@@ -182,7 +182,15 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
       },
     });
     registerDefinitionRoutes(server, { persistence, authorize: (request, reply) => authorize(request, reply, true), now });
-    registerConnectionRoutes(server, { connections: options.connections, authorize: (request, reply) => authorize(request, reply, true) });
+    registerConnectionRoutes(server, {
+      connections: options.connections, authorize: (request, reply) => authorize(request, reply, true),
+      githubBlock: async (actor) => {
+        const login = actor.organizationId && persistence.organizations.get(actor.organizationId)?.githubOrganization;
+        if (!login) return undefined;
+        const membership = await options.connections?.(actor.id).githubMembership?.check(login).catch(() => 'not-connected' as const);
+        return membership === 'member' ? undefined : `Repositories are limited to members of the ${login} GitHub organization. Connect your GitHub account in My connections with an account that belongs to it.`;
+      },
+    });
     const runTokens = createRunTokens();
     registerMcpRoutes(server, { tasks: persistence.tasks, repositories: (userId) => options.connections?.(userId).repositories, tokens: runTokens, now });
     registerChatRoutes(server, { persistence, runContext: mcpRunContext(runTokens, options.mcpUrl ?? `${base.origin}/api/mcp`), runner: options.agentRunner, workspace: (run, actor) => {
@@ -246,7 +254,7 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
       });
     });
     registerOrganizationRoutes(server, {
-      persistence, now, setupToken: () => setupToken,
+      persistence, now, setupToken: () => setupToken, connections: options.connections,
       authorize: (request, reply, admin = false) => authorize(request, reply, true, admin),
       authenticate: (request, reply) => authenticate(request, reply),
       onSetupComplete: () => { setupToken = undefined; if (options.setupTokenFile) void rm(options.setupTokenFile, { force: true }); },

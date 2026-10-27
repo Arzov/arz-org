@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { RuntimeOption, RuntimeUsage } from '../../../packages/domain/src/runtimes.ts';
 import { ConnectionError, type DeviceLogin } from '../../../packages/runner/src/device-login.ts';
-import { GitHubError, type createGitHub } from '../../../packages/runner/src/github.ts';
+import { GitHubError, type createGitHub, type createGitHubMembership } from '../../../packages/runner/src/github.ts';
 import type { createOpenCodeCredentials } from '../../../packages/runner/src/opencode-auth.ts';
 import { ClaudeAuthError, type ClaudeAuth } from '../../../packages/runner/src/claude-auth.ts';
 
@@ -12,6 +12,7 @@ export interface Connections {
   catalog?: { options(): Promise<RuntimeOption[]>; invalidate(): void };
   codex?: DeviceLogin;
   github?: DeviceLogin;
+  githubMembership?: ReturnType<typeof createGitHubMembership>;
   opencode?: Pick<ReturnType<typeof createOpenCodeCredentials>, 'list' | 'setApiKey' | 'remove'>;
   repositories?: Pick<ReturnType<typeof createGitHub>, 'repositories' | 'repository'> & Partial<Pick<ReturnType<typeof createGitHub>, 'linkedPullRequests'>>;
   usage?: { usage(refresh?: boolean): Promise<RuntimeUsage[]> };
@@ -23,10 +24,14 @@ const providerInput = z.strictObject({ provider: z.string().min(1).max(64) });
 const keyInput = z.strictObject({ apiKey: z.string().min(1).max(512) });
 const nameInput = z.strictObject({ name: z.string().min(1).max(128) });
 const codeInput = z.strictObject({ code: z.string().max(4096) });
-type Authorize = (request: FastifyRequest, reply: FastifyReply) => Promise<{ id: string } | undefined>;
+type Authorize = (request: FastifyRequest, reply: FastifyReply) => Promise<{ id: string; organizationId?: string } | undefined>;
 type Service = keyof Connections;
 
-export function registerConnectionRoutes(server: FastifyInstance, options: { connections?: UserConnections; authorize: Authorize }): void {
+export function registerConnectionRoutes(server: FastifyInstance, options: {
+  connections?: UserConnections; authorize: Authorize;
+  /** A message when the person may not read the organization's GitHub repositories, otherwise nothing. */
+  githubBlock?: (actor: { id: string; organizationId?: string }) => Promise<string | undefined>;
+}): void {
   // Everyone whose services were used, so shutdown can stop their pending logins.
   const used = new Set<Connections>();
   function route<K extends Service>(name: K, operation: (service: NonNullable<Connections[K]>, request: FastifyRequest, mine: Connections) => Promise<unknown>) {
@@ -74,6 +79,14 @@ export function registerConnectionRoutes(server: FastifyInstance, options: { con
     changed(mine);
     return { providers: await credentials.list() };
   }));
-  server.get('/api/repositories', route('repositories', async (github) => ({ repositories: await github.repositories() })));
-  server.get('/api/repositories/:name', route('repositories', (github, request) => github.repository(nameInput.parse(request.params).name)));
+  // Repositories are the linked GitHub organization's: members outside it, or without GitHub, are blocked.
+  const blocked = (handler: (request: FastifyRequest, reply: FastifyReply) => Promise<unknown>) => async (request: FastifyRequest, reply: FastifyReply) => {
+    const user = await options.authorize(request, reply);
+    if (!user) return;
+    const message = await options.githubBlock?.(user);
+    if (message) return reply.code(403).send({ error: message });
+    return handler(request, reply);
+  };
+  server.get('/api/repositories', blocked(route('repositories', async (github) => ({ repositories: await github.repositories() }))));
+  server.get('/api/repositories/:name', blocked(route('repositories', (github, request) => github.repository(nameInput.parse(request.params).name))));
 }

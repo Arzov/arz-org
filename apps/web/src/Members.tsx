@@ -72,6 +72,51 @@ export function InviteMember({ onSessionExpired }: { onSessionExpired: () => voi
   </section>;
 }
 
+interface GitHubLink { login: string | null; membership: 'unlinked' | 'member' | 'not-member' | 'not-connected' }
+
+/** The organization's linked GitHub organization: admins link and unlink it; every member sees whether they qualify. */
+export function GitHubOrganization({ admin, onSessionExpired }: { admin: boolean; onSessionExpired: () => void }) {
+  const [link, setLink] = useState<GitHubLink | null>(null);
+  const [login, setLogin] = useState('');
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState('');
+
+  async function send(method: 'PUT' | 'DELETE' | undefined, body?: object) {
+    setPending(true);
+    setError('');
+    try {
+      const response = await request('/api/organization/github', body, undefined, method);
+      setLink(await response.json() as GitHubLink);
+      setLogin('');
+    } catch (failure) {
+      if (unauthorized(failure)) onSessionExpired();
+      else if (link) setError(reason(failure, 'Unable to update the GitHub organization. Try again.'));
+    } finally {
+      setPending(false);
+    }
+  }
+  useEffect(() => { void send(undefined); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!link) return null;
+  return <section className="invite-panel" aria-labelledby="github-title">
+    <div><h2 id="github-title">GitHub organization</h2>
+      <p className="muted">Repositories come from this GitHub organization. Every member must belong to it; others are blocked from repositories until they do.</p></div>
+    {link.login && link.membership === 'member' && <p>Linked to {link.login} on GitHub.</p>}
+    {link.membership === 'not-member' && <Notice tone="error">Your GitHub account is not a member of {link.login}. Repositories are blocked for you until an admin of that GitHub organization invites you.</Notice>}
+    {link.membership === 'not-connected' && <Notice tone="error">Connect your GitHub account in My connections to use the repositories of {link.login}.</Notice>}
+    {error && <Notice tone="error">{error}</Notice>}
+    {admin && (link.login
+      ? <Button onClick={() => void send('DELETE')} disabled={pending}>Unlink GitHub organization</Button>
+      : <form onSubmit={event => { event.preventDefault(); void send('PUT', { login: login.trim() }); }} aria-busy={pending}>
+        <fieldset disabled={pending}>
+          <label htmlFor="github-organization">GitHub organization name</label>
+          <input id="github-organization" autoComplete="off" required value={login} onChange={event => setLogin(event.target.value)} />
+          <button type="submit" className="primary">Link GitHub organization</button>
+        </fieldset>
+      </form>)}
+  </section>;
+}
+
 /** Everyone in the active organization; admins also manage roles, removals and invitations. */
 export function MembersPage({ user, onSessionExpired, onRoleChange }: { user: User; onSessionExpired: () => void; onRoleChange: (role: Role) => void }) {
   const [members, setMembers] = useState<Member[] | null>(null);
@@ -145,6 +190,7 @@ export function MembersPage({ user, onSessionExpired, onRoleChange }: { user: Us
           : <Badge tone={member.role === 'admin' ? 'solid' : 'neutral'}>{roleLabels[member.role]}</Badge>}
         {admin && !member.you ? <Menu label={`Actions for ${member.name}`} actions={[{ label: 'Remove from organization', icon: UserMinus, danger: true, onSelect: () => { setRemoveError(''); setRemoving(member); } }]} /> : <span />}
       </li>)}</ul>}
+    <GitHubOrganization admin={admin} onSessionExpired={onSessionExpired} />
     {admin && <InviteMember onSessionExpired={onSessionExpired} />}
     {removing && <Modal title={`Remove ${removing.name}?`} busy={pending} onClose={() => setRemoving(null)}>
       <p>{removing.name} ({removing.email}) loses access to this organization immediately. Their account and other organizations are not affected.</p>

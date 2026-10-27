@@ -233,3 +233,24 @@ export function createGitHub(options: { run: CommandRunner; owner: string; ttlMs
     },
   };
 }
+
+export type GitHubMembership = 'member' | 'not-member' | 'not-connected';
+
+/** Whether the signed-in `gh` account is an active member of a GitHub organization (read-only). */
+export function createGitHubMembership(options: { run: CommandRunner }) {
+  return {
+    async check(login: string): Promise<GitHubMembership> {
+      if (!NAME.test(login)) throw new GitHubError(400, 'Invalid GitHub organization');
+      const result = await options.run('gh', ['api', `/user/memberships/orgs/${login}`]).catch(() => { throw new GitHubError(503, 'GitHub could not be reached. Try again later.'); });
+      if (!result) throw new GitHubError(503, 'GitHub CLI is not installed');
+      const detail = `${result.stderr ?? ''}\n${result.stdout}`;
+      if (result.code === 0) {
+        try { return (JSON.parse(result.stdout) as { state?: unknown }).state === 'active' ? 'member' : 'not-member'; }
+        catch { throw new GitHubError(503, 'GitHub could not be reached. Try again later.'); }
+      }
+      if (/not logged in|gh auth login|authentication required|HTTP 401/i.test(detail)) return 'not-connected';
+      if (/HTTP 40[34]|Not Found/i.test(detail)) return 'not-member';
+      throw new GitHubError(503, 'GitHub could not be reached. Try again later.');
+    },
+  };
+}

@@ -23,6 +23,7 @@ export const organization = sqliteTable('organization', {
   key: text('key').notNull().unique(),
   name: text('name').notNull(),
   description: text('description').notNull().default(''),
+  githubOrganization: text('github_organization'),
   createdBy: text('created_by'),
   createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
 });

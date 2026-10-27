@@ -2,6 +2,8 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { hashPassword } from 'better-auth/crypto';
 import { z } from 'zod';
+import type { UserConnections } from './connections.ts';
+import { GitHubError } from '../../../packages/runner/src/github.ts';
 import { OrganizationError, ORGANIZATION_KEY, type openPersistence, type OrganizationRole } from '../../../packages/persistence/src/index.ts';
 
 type Persistence = ReturnType<typeof openPersistence>;
@@ -16,6 +18,7 @@ const setupInput = z.strictObject({
   token: z.string().min(1).max(256), name: z.string().trim().min(1).max(120), email, password,
   organization: z.strictObject({ name: z.string().trim().min(1).max(80), key: z.string().regex(ORGANIZATION_KEY) }),
 });
+const githubInput = z.strictObject({ login: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/) });
 const switchInput = z.strictObject({ organizationId: z.string().min(1).max(64) });
 const memberInput = z.strictObject({ userId: z.string().min(1).max(128) });
 const roleInput = z.strictObject({ role: z.enum(['admin', 'collaborator']) });
@@ -63,6 +66,7 @@ export function registerOrganizationRoutes(server: FastifyInstance, options: {
   /** One-time first-run token, present only while the server waits for setup. */
   setupToken: () => string | undefined;
   onSetupComplete: () => void;
+  connections?: UserConnections;
   now: () => Date;
 }): void {
   const { persistence, now } = options;
@@ -122,6 +126,45 @@ export function registerOrganizationRoutes(server: FastifyInstance, options: {
     const params = memberInput.safeParse(request.params);
     if (!params.success) return fail(reply, 400, 'Invalid request');
     return guard(() => { persistence.organizations.remove(actor.organizationId, params.data.userId); return { removed: true }; }, reply);
+  });
+
+  /** This person's standing against the organization's linked GitHub organization. */
+  const githubStatus = async (userId: string, login: string | null) => {
+    if (!login) return { login, membership: 'unlinked' as const };
+    const checker = options.connections?.(userId).githubMembership;
+    return { login, membership: checker ? await checker.check(login) : 'not-connected' as const };
+  };
+  const githubGuard = async (operation: () => Promise<unknown>, reply: FastifyReply) => {
+    try { return await operation(); }
+    catch (error) {
+      if (error instanceof GitHubError) return fail(reply, error.statusCode, error.message);
+      throw error;
+    }
+  };
+  server.get('/api/organization/github', async (request, reply) => {
+    const actor = await options.authorize(request, reply);
+    if (!actor) return;
+    return githubGuard(() => githubStatus(actor.id, persistence.organizations.get(actor.organizationId)!.githubOrganization), reply);
+  });
+  server.put('/api/organization/github', async (request, reply) => {
+    const actor = await options.authorize(request, reply, true);
+    if (!actor) return;
+    const input = githubInput.safeParse(request.body);
+    if (!input.success) return fail(reply, 400, 'Invalid GitHub organization');
+    return githubGuard(async () => {
+      // The admin must belong to it, so a typo or someone else's organization cannot be linked.
+      const status = await githubStatus(actor.id, input.data.login);
+      if (status.membership === 'not-connected') return fail(reply, 409, 'Connect your GitHub account first.');
+      if (status.membership !== 'member') return fail(reply, 409, `Your GitHub account is not a member of ${input.data.login}.`);
+      persistence.organizations.setGithubOrganization(actor.organizationId, input.data.login);
+      return status;
+    }, reply);
+  });
+  server.delete('/api/organization/github', async (request, reply) => {
+    const actor = await options.authorize(request, reply, true);
+    if (!actor) return;
+    persistence.organizations.setGithubOrganization(actor.organizationId, null);
+    return { login: null, membership: 'unlinked' };
   });
 
   // Invitations: only admins invite, always as collaborators of their active organization.
