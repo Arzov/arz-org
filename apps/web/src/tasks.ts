@@ -48,7 +48,7 @@ export function isTask(value: unknown): value is Task {
     && ['low', 'medium', 'high', 'urgent'].includes(task.priority as string)
     && typeof task.version === 'number' && Number.isSafeInteger(task.version) && task.version >= 1
     && typeof task.type === 'string' && (task.department === null || typeof task.department === 'string')
-    && (task.targetDate === null || typeof task.targetDate === 'string') && (task.resolution === null || typeof task.resolution === 'string');
+    && (task.targetDate === null || typeof task.targetDate === 'string') && Array.isArray(task.repositories) && (task.resolution === null || typeof task.resolution === 'string');
 }
 
 export async function taskRecord(path: string, body?: object, signal?: AbortSignal, method?: 'PATCH'): Promise<Task> {

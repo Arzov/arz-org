@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import type { RuntimeOption } from '../../../packages/domain/src/runtimes.ts';
+import type { RuntimeOption, RuntimeUsage } from '../../../packages/domain/src/runtimes.ts';
 import { ConnectionError, type DeviceLogin } from '../../../packages/runner/src/device-login.ts';
 import { GitHubError, type createGitHub } from '../../../packages/runner/src/github.ts';
 import type { createOpenCodeCredentials } from '../../../packages/runner/src/opencode-auth.ts';
@@ -11,7 +11,8 @@ export interface Connections {
   codex?: DeviceLogin;
   github?: DeviceLogin;
   opencode?: Pick<ReturnType<typeof createOpenCodeCredentials>, 'list' | 'setApiKey' | 'remove'>;
-  repositories?: Pick<ReturnType<typeof createGitHub>, 'repositories' | 'repository'>;
+  repositories?: Pick<ReturnType<typeof createGitHub>, 'repositories' | 'repository'> & Partial<Pick<ReturnType<typeof createGitHub>, 'linkedPullRequests'>>;
+  usage?: { usage(refresh?: boolean): Promise<RuntimeUsage[]> };
 }
 
 const providerInput = z.strictObject({ provider: z.string().min(1).max(64) });
@@ -39,6 +40,8 @@ export function registerConnectionRoutes(server: FastifyInstance, options: {
   const changed = () => connections.catalog?.invalidate();
 
   server.addHook('onClose', async () => { connections.codex?.cancel(); connections.github?.cancel(); });
+  server.get('/api/runtime/usage', route(options.authorizeAdmin, connections.usage, async (reader, request) =>
+    ({ usage: await reader.usage((request.query as { refresh?: unknown }).refresh === 'true') })));
   server.get('/api/runtime/options', route(options.authorizeUser, connections.catalog, async (catalog) => ({ runtimes: await catalog.options() })));
   for (const name of ['codex', 'github'] as const) {
     const login = connections[name];

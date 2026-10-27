@@ -1,12 +1,15 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { FolderGit2 } from 'lucide-react';
 import { ApiError, failureMessage, request } from './api';
+import { Badge } from './ui/Badge';
+import { PageHeader } from './ui/PageHeader';
 
 interface Definition { key: string; name: string }
 export interface CatalogData {
   organization: Definition;
   revision: string;
-  projects: (Definition & { acronym?: string })[];
-  agents: (Definition & { role: string; reportsTo?: string; profiles?: string[]; skills?: string[]; instructionHash?: string })[];
+  projects: (Definition & { acronym?: string; description?: string; repositories?: { github: string; layer: string; purpose: string }[] })[];
+  agents: (Definition & { role: string; reportsTo?: string; description?: string; profiles?: string[]; skills?: string[]; instructionHash?: string })[];
   skills: (Definition & { description?: string; project?: string; contentHash?: string })[];
 }
 
@@ -86,32 +89,34 @@ export function useCatalog(onSessionExpired: () => void) {
   return { data, error, retry: () => setAttempt(value => value + 1) };
 }
 
-export type DefinitionView = 'overview' | 'projects' | 'agents' | 'skills';
-
-export function Catalog({ data, view = 'overview' }: { data: CatalogData; view?: DefinitionView }) {
-  const SectionTitle = view === 'overview' ? 'h2' : 'h1';
-  const counts = [['projects', 'Projects', data.projects.length], ['agents', 'Agents', data.agents.length], ['skills', 'Skills', data.skills.length]] as const;
+/** Projects: what each one is about and what each of its repositories is for. */
+export function ProjectsPage({ data }: { data: CatalogData }) {
   return <div className="catalog">
-    {view === 'overview' && <section className="overview" aria-labelledby="workspace-title">
-      <div><h1 id="workspace-title">{data.organization.name} workspace</h1><p className="muted">The projects, agents and skills the CEO works with.</p></div>
-      <ul className="metric-links" aria-label="Catalog sections">{counts.map(([key, label, count]) => <li key={key}><a href={`#${key}`}><span>{label}</span><strong>{count}</strong></a></li>)}</ul>
-    </section>}
-    {(view === 'overview' || view === 'projects') && <section aria-labelledby="projects-title"><div className="section-heading"><SectionTitle id="projects-title">Projects</SectionTitle><span>Task scopes</span></div>
-      <ul className="card-grid project-grid">{data.projects.map(project => <li className="card" key={project.key}><span className="project-icon" aria-hidden="true">{(project.acronym ?? project.name).slice(0, 3).toUpperCase()}</span><h3>{project.name}</h3><code>{project.key}</code></li>)}</ul>
-      {!data.projects.length && <p className="muted">No projects in this snapshot.</p>}
-    </section>}
-    {(view === 'overview' || view === 'agents') && <section aria-labelledby="agents-title"><div className="section-heading"><SectionTitle id="agents-title">Agents</SectionTitle><span>Primary agents run in Chat; subagents only through delegation</span></div>
-      <ul className="card-grid">{data.agents.map(agent => <li className="card" key={agent.key}><div className="card-title"><h3>{agent.name}</h3><span className="role-badge">{agent.reportsTo ? `Subagent of ${agent.reportsTo}` : 'Primary'}</span></div><dl className="metadata">
-        {agent.profiles && <div><dt>Runtimes</dt><dd>{agent.profiles.join(', ')}</dd></div>}
-        {agent.skills && <div><dt>Skills</dt><dd><ul className="chip-list">{agent.skills.map(skill => <li key={skill} className="chip">{skill.split('/').pop()}</li>)}</ul></dd></div>}
-        {agent.instructionHash && <div><dt>Instructions</dt><dd><code className="hash" title={agent.instructionHash}>{agent.instructionHash}</code></dd></div>}
-      </dl></li>)}</ul>
-      {!data.agents.length && <p className="muted">No agents in this snapshot.</p>}
-    </section>}
-    {(view === 'overview' || view === 'skills') && <section aria-labelledby="skills-title"><div className="section-heading"><SectionTitle id="skills-title">Skills</SectionTitle><span>Reusable capabilities</span></div>
-      <ul className="skill-list">{data.skills.map(skill => <li className="skill-row" key={skill.key}><div><h3>{skill.name}</h3>{skill.description && <p>{skill.description}</p>}{skill.contentHash && <code className="hash" title={skill.contentHash}>{skill.contentHash}</code>}</div>{skill.project && <span className="role-badge">{skill.project}</span>}</li>)}</ul>
-      {!data.skills.length && <p className="muted">No skills in this snapshot.</p>}
-    </section>}
-    <p className="revision">Snapshot <code>{data.revision}</code></p>
+    <PageHeader title="Projects" description="Each task belongs to one project. Repositories come from the project registry." />
+    <ul className="project-list">{data.projects.map(project => {
+      const skills = data.skills.filter(skill => skill.project === project.key).length;
+      return <li className="card project-card" key={project.key}>
+        <div className="project-card-header">
+          <span className="project-icon" aria-hidden="true">{(project.acronym ?? project.name).slice(0, 3).toUpperCase()}</span>
+          <div><h2>{project.name}</h2><p>{project.description ?? 'No description yet.'}</p></div>
+          <a className="project-skills" href="#skills">{skills} {skills === 1 ? 'skill' : 'skills'}</a>
+        </div>
+        {project.repositories?.length ? <ul className="repository-purposes" aria-label={`${project.name} repositories`}>{project.repositories.map(repository => <li key={repository.github}>
+          <FolderGit2 size={16} aria-hidden="true" />
+          <div><a href={`https://github.com/${repository.github}`} target="_blank" rel="noopener noreferrer">{repository.github.split('/')[1]}</a> <Badge tone="solid">{repository.layer}</Badge><p>{repository.purpose}</p></div>
+        </li>)}</ul> : <p className="muted">No repositories registered.</p>}
+      </li>;
+    })}</ul>
+    {!data.projects.length && <p className="muted">No projects in this snapshot.</p>}
+  </div>;
+}
+
+/** Skills the agents can load, with what each is for. */
+export function SkillsPage({ data }: { data: CatalogData }) {
+  return <div className="catalog">
+    <PageHeader title="Skills" description="Reusable capabilities agents load on demand." />
+    <ul className="skill-list">{data.skills.map(skill => <li className="skill-row" key={skill.key}><div><h2>{skill.name}</h2>{skill.description && <p>{skill.description}</p>}</div>{skill.project && <Badge tone="solid">{data.projects.find(project => project.key === skill.project)?.acronym ?? skill.project}</Badge>}</li>)}</ul>
+    {!data.skills.length && <p className="muted">No skills in this snapshot.</p>}
+    <p className="revision">Snapshot <code title={data.revision}>{data.revision.slice(0, 12)}</code></p>
   </div>;
 }

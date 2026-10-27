@@ -61,11 +61,7 @@ These skills apply only to Streeling work. Add or change project skills only thr
 
 ## Repositories
 
-| Repo | Layer | Description |
-|---|---|---|
-| [stg-api](https://github.com/Arzov/stg-api) | Backend API | Ktor REST API — auth, users, teams, matches |
-| [stg-app](https://github.com/Arzov/stg-app) | Mobile app | Kotlin Multiplatform app (Android + iOS) |
-| [stg-infra](https://github.com/Arzov/stg-infra) | Infrastructure | Terraform for DEV/PRD; excludes local-only LOC |
+Inventory, layers and purposes: [registry](../registry.yaml); Arzov Control shows them under Projects.
 
 ## Work and Artifacts
 

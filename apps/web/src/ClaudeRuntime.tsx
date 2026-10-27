@@ -1,14 +1,18 @@
-import { FolderGit2, Sparkles, Terminal } from 'lucide-react';
+import { FolderGit2, RefreshCw, Sparkles, Terminal } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import type { ClaudeStatus } from '../../../packages/runner/src/claude-auth';
 import { ApiError, failureMessage, request } from './api';
 import { DeviceConnection } from './DeviceConnection';
+import type { RuntimeUsage } from '../../../packages/domain/src/runtimes';
+import { Button } from './ui/Button';
 import { ConnectorCard } from './ui/ConnectorCard';
+import { Notice } from './ui/Notice';
+import { PageHeader } from './ui/PageHeader';
 import { OpenCodeProviders } from './OpenCodeProviders';
 
 const base = '/api/runtime/claude';
 
-export function ClaudeRuntime({ onSessionExpired }: { onSessionExpired: () => void }) {
+export function ClaudeRuntime({ onSessionExpired, usage }: { onSessionExpired: () => void; usage?: RuntimeUsage | null }) {
   const [status, setStatus] = useState<ClaudeStatus | null>(null);
   const [url, setUrl] = useState('');
   const [code, setCode] = useState('');
@@ -46,7 +50,7 @@ export function ClaudeRuntime({ onSessionExpired }: { onSessionExpired: () => vo
 
   const state = !status ? null : !status.available ? { label: 'Not installed', tone: 'warning' as const }
     : status.loggedIn ? { label: `Connected as ${status.email ?? 'an unknown account'}`, tone: 'success' as const } : { label: 'Not connected', tone: 'neutral' as const };
-  return <ConnectorCard id="claude" icon={Sparkles} title="Claude Code" state={state}>
+  return <ConnectorCard id="claude" icon={Sparkles} title="Claude Code" state={state} usage={usage}>
     <p className="muted">Claude subscription sign-in for the CEO and Worker. The login stays in the private runtime volume.{status?.loggedIn ? ` ${status.authMethod}${status.subscriptionType ? ` · ${status.subscriptionType}` : ''}.` : ''}</p>
     {status && !status.available && <p className="notice is-warning">Claude Code CLI is not installed in this runtime. Rebuild the container image.</p>}
     {status?.loginPending && !url && <p className="form-note">A sign-in is in progress. Connect again to reopen its link, or cancel it.</p>}
@@ -68,11 +72,26 @@ export function ClaudeRuntime({ onSessionExpired }: { onSessionExpired: () => vo
 
 /** Administrator page: connect the agent runtimes and GitHub. Everything is stored in private runtime volumes. */
 export function RuntimePage({ onSessionExpired }: { onSessionExpired: () => void }) {
-  return <div className="runtime-page"><h1>Connectors</h1>
-    <p>Agent runtimes and GitHub for this installation. Chats can switch among connected runtimes on any message.</p>
-    <ClaudeRuntime onSessionExpired={onSessionExpired} />
-    <DeviceConnection name="codex" title="Codex" icon={Terminal} description="ChatGPT plan sign-in with a one-time device code." onSessionExpired={onSessionExpired} />
-    <OpenCodeProviders onSessionExpired={onSessionExpired} />
+  const [usage, setUsage] = useState<RuntimeUsage[] | null>(null);
+  const [loadingUsage, setLoadingUsage] = useState(false);
+  const [usageError, setUsageError] = useState('');
+  const loadUsage = useCallback(async (refresh = false) => {
+    setLoadingUsage(true); setUsageError('');
+    try { setUsage(((await (await request(`/api/runtime/usage${refresh ? '?refresh=true' : ''}`)).json()) as { usage: RuntimeUsage[] }).usage); }
+    catch (caught) {
+      if (caught instanceof ApiError && caught.status === 401) onSessionExpired();
+      else setUsageError(failureMessage(caught, 'Unable to read provider usage.'));
+    } finally { setLoadingUsage(false); }
+  }, [onSessionExpired]);
+  useEffect(() => { void loadUsage(); }, [loadUsage]);
+  const of = (harness: RuntimeUsage['harness']) => usage?.find(entry => entry.harness === harness);
+  return <div className="runtime-page">
+    <PageHeader title="Connectors" description="Agent runtimes and GitHub for this installation. Chats can switch among connected runtimes on any message."
+      actions={<Button icon={RefreshCw} disabled={loadingUsage} onClick={() => void loadUsage(true)}>{loadingUsage ? 'Reading usage…' : 'Refresh usage'}</Button>} />
+    {usageError && <Notice tone="error">{usageError}</Notice>}
+    <ClaudeRuntime onSessionExpired={onSessionExpired} usage={of('claude')} />
+    <DeviceConnection name="codex" title="Codex" icon={Terminal} description="ChatGPT plan sign-in with a one-time device code." usage={of('codex')} onSessionExpired={onSessionExpired} />
+    <OpenCodeProviders onSessionExpired={onSessionExpired} usage={of('opencode')} />
     <DeviceConnection name="github" title="GitHub" icon={FolderGit2} description="Read-only access to the organization repositories for people and agents."
       note="The GitHub CLI token includes the repo scope; Arzov Control only performs read requests with it." onSessionExpired={onSessionExpired} />
   </div>;

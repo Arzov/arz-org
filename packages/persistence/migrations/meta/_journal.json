@@ -12,6 +12,7 @@
     { "idx": 7, "version": "6", "when": 1793000000007, "tag": "0007_runtime_harnesses", "breakpoints": true },
     { "idx": 8, "version": "6", "when": 1793000000008, "tag": "0008_runtime_sessions_activity", "breakpoints": true },
     { "idx": 9, "version": "6", "when": 1793000000009, "tag": "0009_task_archive", "breakpoints": true },
-    { "idx": 10, "version": "6", "when": 1793000000010, "tag": "0010_activity_timeline", "breakpoints": true }
+    { "idx": 10, "version": "6", "when": 1793000000010, "tag": "0010_activity_timeline", "breakpoints": true },
+    { "idx": 11, "version": "6", "when": 1793000000011, "tag": "0011_task_repositories", "breakpoints": true }
   ]
 }

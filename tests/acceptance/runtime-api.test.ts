@@ -46,6 +46,7 @@ describe('runtime connections, options and GitHub repositories over HTTP', () =>
         setApiKey: vi.fn(async (provider: string, key: string) => { if (key.length < 8) throw new Error('Invalid provider or API key'); providers.push({ provider, type: 'api' }); }),
         remove: vi.fn(async (provider: string) => { providers.splice(providers.findIndex((entry) => entry.provider === provider), 1); }),
       },
+      usage: { usage: vi.fn(async () => [{ harness: 'codex' as const, available: true, plan: 'Plus', windows: [{ label: 'Weekly', usedPercent: 28, resetsAt: null }], spend: null, note: null }]) },
       repositories: {
         repositories: vi.fn(async () => [repo]),
         repository: vi.fn(async (name: string) => {
@@ -79,6 +80,13 @@ describe('runtime connections, options and GitHub repositories over HTTP', () =>
     expect((await call('GET', '/api/runtime/unknown')).statusCode).toBe(404);
   });
 
+  it('shows provider usage to administrators and refreshes it on request', async () => {
+    expect((await call('GET', '/api/runtime/usage')).json().usage[0]).toMatchObject({ harness: 'codex', plan: 'Plus' });
+    await call('GET', '/api/runtime/usage?refresh=true');
+    expect(connections.usage!.usage).toHaveBeenNthCalledWith(1, false);
+    expect(connections.usage!.usage).toHaveBeenNthCalledWith(2, true);
+  });
+
   it('stores OpenCode API keys without echoing them and lists providers', async () => {
     expect((await call('GET', '/api/runtime/opencode')).json()).toEqual({ providers: [] });
     const saved = await call('PUT', '/api/runtime/opencode/providers/openai', { apiKey: 'sk-synthetic-secret-123' });
@@ -101,7 +109,7 @@ describe('runtime connections, options and GitHub repositories over HTTP', () =>
     expect((await call('GET', '/api/repositories')).json()).toEqual({ repositories: [repo] });
     expect((await call('GET', '/api/repositories/arz-org')).json()).toMatchObject({ readme: '# Arzov' });
     expect((await call('GET', '/api/repositories/missing')).statusCode).toBe(404);
-    for (const url of ['/api/runtime/codex', '/api/runtime/github', '/api/runtime/opencode']) expect((await call('GET', url)).statusCode).toBe(403);
+    for (const url of ['/api/runtime/codex', '/api/runtime/github', '/api/runtime/opencode', '/api/runtime/usage']) expect((await call('GET', url)).statusCode).toBe(403);
     expect((await call('POST', '/api/runtime/github/login', {})).statusCode).toBe(403);
     expect(github.start).not.toHaveBeenCalled();
   });

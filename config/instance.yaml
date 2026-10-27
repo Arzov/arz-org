@@ -7,6 +7,7 @@ sources:
   agents:
     - agents/ceo/agent.yaml
     - agents/worker/agent.yaml
+  registry: projects/registry.yaml
   skills:
     - skills/arzov/arz-dsn-impeccable/SKILL.md
     - skills/arzov/arz-grw-content-planning/SKILL.md

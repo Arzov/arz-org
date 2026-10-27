@@ -15,6 +15,7 @@ export const instanceSchema = z.strictObject({
     projects: paths.length(2),
     agents: z.array(z.enum(['agents/ceo/agent.yaml', 'agents/worker/agent.yaml'])).length(2).refine(unique, 'Duplicate source path'),
     skills: paths,
+    registry: z.literal('projects/registry.yaml'),
   }),
 });
 
@@ -28,11 +29,23 @@ export const projectSchema = z.discriminatedUnion('key', [
   z.strictObject({ key: z.literal('streeling'), name: z.literal('Streeling'), acronym: z.literal('STG') }),
 ]);
 
+const repository = z.object({ github: z.string().regex(/^Arzov\/[a-z0-9-]+$/), layer: text, purpose: text });
+/** Registry fields the catalog shows; workspace and clone fields stay for project-context resolution. */
+export const registrySchema = z.object({
+  central_repository: repository,
+  projects: z.object({ arzov: z.object({ repositories: z.array(repository) }), streeling: z.object({ repositories: z.array(repository) }) }),
+});
+export type ProjectRepository = z.infer<typeof repository>;
+/** Descriptive project fields: shown in the catalog, compared as content, never as identity. */
+export interface ProjectDetails { description?: string; repositories?: ProjectRepository[] }
+
 export const agentSchema = z.strictObject({
   key: agentKey,
   name: text,
   role: z.enum(['ceo', 'general']),
   reportsTo: agentKey.optional(),
+  /** What the agent does, for people choosing or reviewing it. */
+  description: text,
   skills: z.array(skillKey).min(1).refine(unique, 'Duplicate skill reference'),
   // Library capabilities only: no account, credentials, session or provider runtime IDs.
   profiles: z.array(z.enum(['claude', 'codex', 'opencode'])).length(3).refine(unique, 'Duplicate profile'),
@@ -60,7 +73,7 @@ export type AgentDefinition = z.infer<typeof agentSchema>;
 export interface SeedConfiguration {
   revision: string;
   organization: z.infer<typeof organizationSchema>;
-  projects: z.infer<typeof projectSchema>[];
+  projects: (z.infer<typeof projectSchema> & ProjectDetails)[];
   agents: (Omit<AgentDefinition, 'instructions'> & { instructionHash: string })[];
   skills: (z.infer<typeof skillSchema> & {
     project: 'arzov' | 'streeling';

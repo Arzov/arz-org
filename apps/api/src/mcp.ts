@@ -46,6 +46,7 @@ const date = z.string().refine(isCalendarDate, 'Invalid date');
 const editable = {
   description: z.string().max(8000).optional(), type: z.enum(TASK_TYPES).optional(), department: z.enum(DEPARTMENTS).nullable().optional(),
   priority: z.enum(['low', 'medium', 'high', 'urgent']).optional(), targetDate: date.nullable().optional(),
+  repositories: z.array(z.string().max(100)).max(20).optional().describe('Short repository names registered for the task project, for example stg-api'),
 };
 const tools = {
   list_tasks: {

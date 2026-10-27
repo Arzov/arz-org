@@ -11,11 +11,11 @@ const user = { id: 'synthetic-admin', email: 'admin@arzov.local', role: 'admin',
 const catalog = {
   organization: { key: 'arzov', name: 'Arzov' }, revision: 'synthetic-revision',
   projects: [{ key: 'streeling', name: 'Streeling', acronym: 'stg' }],
-  agents: [{ key: 'worker-codex', name: 'Worker-Codex', role: 'general', reportsTo: 'ceo', profiles: ['codex'], skills: ['arzov/arz-str-worker'], instructionHash: 'instruction-hash' }],
+  agents: [{ key: 'worker-codex', name: 'Worker-Codex', role: 'general', reportsTo: 'ceo', profiles: ['codex'], skills: ['arzov/arz-str-worker'], instructionHash: 'instruction-hash', description: 'Runs bounded packages.' }],
   skills: [{ key: 'arzov/arz-str-worker', name: 'arz-str-worker', project: 'arzov', description: 'Bounded execution', contentHash: 'content-hash' }],
 };
 function json(value: unknown, status = 200) { return new Response(JSON.stringify(value), { status }); }
-beforeEach(() => { window.history.replaceState({}, '', '/#overview'); });
+beforeEach(() => { window.history.replaceState({}, '', '/#projects'); });
 afterEach(() => { cleanup(); window.history.replaceState({}, '', '/'); vi.unstubAllGlobals(); });
 
 describe('complete first-slice browser flows with mocked HTTP boundary', () => {
@@ -32,8 +32,11 @@ describe('complete first-slice browser flows with mocked HTTP boundary', () => {
     await userEvent.type(screen.getByLabelText('Password'), 'synthetic-password');
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     expect(await screen.findByText('Streeling')).toBeTruthy();
-    expect(screen.getByText('instruction-hash')).toBeTruthy();
-    expect(screen.getByText('Bounded execution')).toBeTruthy();
+    await userEvent.click(screen.getByRole('link', { name: 'Agents' }));
+    expect(await screen.findByText('Runs bounded packages.')).toBeTruthy();
+    expect(screen.getByText('Reports to ceo')).toBeTruthy();
+    await userEvent.click(screen.getByRole('link', { name: 'Skills' }));
+    expect(await screen.findByText('Bounded execution')).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Sign out' }));
     expect(await screen.findByText('You have signed out.')).toBeTruthy();
   });
@@ -125,7 +128,7 @@ describe('complete first-slice browser flows with mocked HTTP boundary', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Too many requests');
     view.unmount();
     vi.stubGlobal('fetch', vi.fn(async (url: string) => url === '/api/session' ? json({ user: { ...user, role: 'collaborator' } }) : json(catalog)));
-    window.history.replaceState({}, '', '/#overview');
+    window.history.replaceState({}, '', '/#projects');
     render(<App />);
     await screen.findByText('Streeling');
     expect(screen.queryByRole('button', { name: 'Create invitation' })).toBeNull();
@@ -143,8 +146,10 @@ describe('complete first-slice browser flows with mocked HTTP boundary', () => {
     await screen.findByRole('heading', { name: 'Catalog unavailable' });
     await userEvent.click(screen.getByRole('button', { name: 'Retry catalog' }));
     expect(await screen.findByText('No projects in this snapshot.')).toBeTruthy();
-    expect(screen.getByText('No agents in this snapshot.')).toBeTruthy();
-    expect(screen.getByText('No skills in this snapshot.')).toBeTruthy();
+    await userEvent.click(screen.getByRole('link', { name: 'Agents' }));
+    expect(await screen.findByText('No agents in this snapshot.')).toBeTruthy();
+    await userEvent.click(screen.getByRole('link', { name: 'Skills' }));
+    expect(await screen.findByText('No skills in this snapshot.')).toBeTruthy();
   });
 
   it('returns to sign-in when catalog authorization expires and handles sign-out errors', async () => {

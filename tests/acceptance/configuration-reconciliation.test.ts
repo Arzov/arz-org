@@ -162,6 +162,21 @@ describe('explicit revision-pinned Worker consolidation', () => {
     } finally { store.close(); }
   });
 
+  it('treats agent and project descriptions and repositories as content, including snapshots stored before they existed', async () => {
+    const desired = await loadConfiguration(process.cwd());
+    const prior = contentEdited(desired);
+    for (const agent of prior.agents) delete (agent as { description?: string }).description;
+    for (const project of prior.projects) { delete project.description; delete project.repositories; }
+    const store = openPersistence(':memory:');
+    try {
+      store.initialize(prior, 'synthetic@example.com', 'synthetic-hash', join(directory, 'initial'), 'synthetic-only');
+      expect(store.reconcileConfiguration(desired, [])).toBe(true);
+      expect(store.catalog().projects.find((project) => project.key === 'streeling')!.repositories).toHaveLength(3);
+      expect(store.catalog().agents[0]!.description).toBe(desired.agents[0]!.description);
+      expect(store.configurationChanges()[0]).toMatchObject({ kind: 'content-only' });
+    } finally { store.close(); }
+  });
+
   it('accepts added skills automatically and records them as skills-added', async () => {
     const desired = await loadConfiguration(process.cwd());
     const prior = contentEdited(desired);

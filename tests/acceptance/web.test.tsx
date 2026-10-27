@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../apps/web/src/App.tsx';
 
-beforeEach(() => { window.history.replaceState({}, '', '/#overview'); });
+beforeEach(() => { window.history.replaceState({}, '', '/#projects'); });
 afterEach(() => { cleanup(); window.history.replaceState({}, '', '/'); vi.unstubAllGlobals(); });
 
 describe('web first access', () => {
@@ -24,14 +24,19 @@ describe('web first access', () => {
     expect(screen.queryByRole('heading', { name: /^projects$/i })).toBeNull();
   });
 
-  it('renders the actual catalog with section counts linking to each page', async () => {
+  it('renders projects with what they are about and the purpose of each repository', async () => {
     vi.stubGlobal('fetch', vi.fn().mockImplementation((url: string) => Promise.resolve(new Response(JSON.stringify(url === '/api/session'
       ? { user: { email: 'admin@arzov.local', role: 'admin', mustChangePassword: false } }
-      : { organization: { key: 'arzov', name: 'Arzov' }, projects: [{ key: 'streeling', name: 'Streeling' }], agents: [{ key: 'ceo', name: 'CEO', role: 'ceo' }], skills: [{ key: 'arzov/arz-str-core', name: 'arz-str-core' }], revision: 'abc' }), { status: 200 }))));
+      : { organization: { key: 'arzov', name: 'Arzov' }, projects: [{ key: 'streeling', name: 'Streeling', acronym: 'STG', description: 'Football social network.', repositories: [{ github: 'Arzov/stg-api', layer: 'Backend API', purpose: 'Ktor REST API.' }] }, { key: 'arzov', name: 'Arzov' }], agents: [{ key: 'ceo', name: 'CEO', role: 'ceo' }], skills: [{ key: 'arzov/arz-str-core', name: 'arz-str-core' }], revision: 'abc' }), { status: 200 }))));
     render(<App />);
     expect(await screen.findByText('Streeling')).toBeTruthy();
-    expect(screen.queryByText(/not yet available/i)).toBeNull();
-    expect(screen.getByRole('link', { name: /^Projects\s*1$/ })).toHaveProperty('hash', '#projects');
+    expect(screen.getByText('Football social network.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'stg-api' })).toHaveProperty('href', 'https://github.com/Arzov/stg-api');
+    expect(screen.getByText('Ktor REST API.')).toBeTruthy();
+    expect(screen.getByText('Backend API')).toBeTruthy();
+    expect(screen.getByText('No repositories registered.')).toBeTruthy();
+    expect(screen.getByText('No description yet.')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Overview' })).toBeNull();
   });
 
   it('submits credentials to the native auth endpoint and reports a rejected sign-in', async () => {

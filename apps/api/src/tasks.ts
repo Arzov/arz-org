@@ -1,7 +1,9 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { DEPARTMENTS, TASK_STATUSES, TASK_TYPES, TaskError, isCalendarDate, type TaskActor } from '../../../packages/domain/src/tasks.ts';
+import type { SeedConfiguration } from '../../../packages/configuration/src/index.ts';
 import type { openPersistence } from '../../../packages/persistence/src/index.ts';
+import { GitHubError, type createGitHub, type LinkedPullRequest } from '../../../packages/runner/src/github.ts';
 
 const title = z.string().trim().min(1).max(180);
 const description = z.string().max(8000);
@@ -10,17 +12,18 @@ const priority = z.enum(['low', 'medium', 'high', 'urgent']);
 const type = z.enum(TASK_TYPES);
 const department = z.enum(DEPARTMENTS);
 const targetDate = z.string().refine(isCalendarDate, 'Invalid date').nullable();
+const repositories = z.array(z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/)).max(20);
 const createInput = z.strictObject({
   title, projectKey: reference, description: description.optional(),
   priority: priority.optional(),
-  type: type.optional(), department: department.nullable().optional(), targetDate: targetDate.optional(),
+  type: type.optional(), department: department.nullable().optional(), targetDate: targetDate.optional(), repositories: repositories.optional(),
 });
 const patchInput = z.strictObject({
   version: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER - 1), title: title.optional(), description: description.optional(),
   priority: priority.optional(), status: z.enum(TASK_STATUSES).optional(),
-  type: type.optional(), department: department.nullable().optional(), targetDate: targetDate.optional(),
+  type: type.optional(), department: department.nullable().optional(), targetDate: targetDate.optional(), repositories: repositories.optional(),
   confirmation: z.enum(['accept', 'cancel', 'reopen']).optional(), resolution: description.optional(),
-}).refine((input) => ['title', 'description', 'priority', 'type', 'department', 'targetDate', 'status'].some((key) => key in input), 'Empty patch')
+}).refine((input) => ['title', 'description', 'priority', 'type', 'department', 'targetDate', 'repositories', 'status'].some((key) => key in input), 'Empty patch')
   .refine((input) => input.confirmation === undefined || input.status !== undefined, 'Confirmation requires status');
 const reviewInput = z.strictObject({ version: patchInput.shape.version });
 const queryInteger = (min: number, max: number) => z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(min).max(max));
@@ -31,12 +34,16 @@ const listInput = z.strictObject({
   offset: queryInteger(0, Number.MAX_SAFE_INTEGER).default(0),
 });
 const idInput = z.strictObject({ id: z.string().min(1).max(128) });
+const pullRequestsInput = z.strictObject({ ids: z.string().max(20_000).transform((value) => value.split(',').filter(Boolean)).pipe(z.array(z.string().max(128)).min(1).max(100)) });
 const deleteInput = z.strictObject({ confirmation: z.literal('delete') });
 
 export function registerTaskRoutes(server: FastifyInstance, options: {
   tasks: ReturnType<typeof openPersistence>['tasks'];
   authorize: (request: FastifyRequest, reply: FastifyReply) => Promise<TaskActor | undefined>;
   now: () => Date;
+  /** Registered repositories per project and GitHub lookups; absent, linked pull requests answer 503. */
+  catalog?: () => SeedConfiguration;
+  github?: Pick<ReturnType<typeof createGitHub>, 'linkedPullRequests'>;
 }): void {
   // One company: every authenticated, rotated collaborator shares both projects.
   // There is deliberately no per-project membership or agent execution in this slice.
@@ -54,6 +61,28 @@ export function registerTaskRoutes(server: FastifyInstance, options: {
       }
     };
 
+  // Pull requests that mention each task's identifier, searched in its project's registered repositories.
+  server.get('/api/tasks/pull-requests', async (request, reply) => {
+    if (!await options.authorize(request, reply)) return;
+    const parsed = pullRequestsInput.safeParse(request.query);
+    if (!parsed.success) return reply.code(400).send({ error: 'Invalid request' });
+    if (!options.github || !options.catalog) return reply.code(503).send({ error: 'GitHub is not available' });
+    const tasks = parsed.data.ids.flatMap((id) => { try { return [options.tasks.get(id)]; } catch { return []; } });
+    const pullRequests: Record<string, LinkedPullRequest[]> = {};
+    try {
+      for (const project of options.catalog().projects) {
+        const scoped = tasks.filter((task) => task.projectKey === project.key);
+        const names = (project.repositories ?? []).map((repository) => repository.github.split('/')[1]!);
+        if (!scoped.length || !names.length) continue;
+        const linked = await options.github.linkedPullRequests(names, scoped.map((task) => task.identifier));
+        for (const task of scoped) pullRequests[task.id] = linked[task.identifier] ?? [];
+      }
+    } catch (error) {
+      if (error instanceof GitHubError) return reply.code(error.statusCode).send({ error: error.message });
+      throw error;
+    }
+    return { pullRequests };
+  });
   server.get('/api/tasks', route((request) => options.tasks.list(listInput.parse(request.query))));
   server.post('/api/tasks', route((request, reply, actor) => {
     const task = options.tasks.create(createInput.parse(request.body), actor, options.now());

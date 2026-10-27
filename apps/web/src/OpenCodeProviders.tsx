@@ -1,12 +1,13 @@
 import { KeyRound } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { ApiError, failureMessage, request } from './api';
+import type { RuntimeUsage } from '../../../packages/domain/src/runtimes';
 import { ConnectorCard } from './ui/ConnectorCard';
 
 const GO = '/api/runtime/opencode/providers/opencode-go';
 
 /** OpenCode Go subscription: an API key from opencode.ai/auth, sent once and never shown again. */
-export function OpenCodeProviders({ onSessionExpired }: { onSessionExpired: () => void }) {
+export function OpenCodeProviders({ onSessionExpired, usage }: { onSessionExpired: () => void; usage?: RuntimeUsage | null }) {
   const [connected, setConnected] = useState<boolean | null>(null);
   const [apiKey, setApiKey] = useState('');
   const [pending, setPending] = useState(false);
@@ -31,7 +32,7 @@ export function OpenCodeProviders({ onSessionExpired }: { onSessionExpired: () =
     setApiKey('');
   }
 
-  return <ConnectorCard id="opencode" icon={KeyRound} title="OpenCode Go"
+  return <ConnectorCard id="opencode" icon={KeyRound} title="OpenCode Go" usage={usage}
     state={connected === null ? null : connected ? { label: 'Connected to OpenCode Go', tone: 'success' } : { label: 'Not connected', tone: 'neutral' }}>
     <p className="muted">Create an API key for your OpenCode Go subscription at <a href="https://opencode.ai/auth" target="_blank" rel="noopener noreferrer">opencode.ai/auth</a> and paste it here. Without it, OpenCode can still use the free OpenCode Zen models.</p>
     {connected === true && <div className="form-actions"><button type="button" disabled={pending} onClick={() => void act(GO, undefined, 'DELETE')}>Disconnect</button></div>}

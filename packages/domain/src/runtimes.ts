@@ -35,4 +35,11 @@ export function classifyRunError(text: string | null): RunErrorKind | null {
 }
 
 export interface RuntimeModel { id: string; label: string; efforts: string[] }
+/** One provider limit window, such as a 5-hour session or a week. `resetsAt` is ISO when known, else the provider's text. */
+export interface UsageWindow { label: string; usedPercent: number; resetsAt: string | null }
+/** Subscription usage as the provider's own CLI reports it; `spend` is local usage when no quota is exposed. */
+export interface RuntimeUsage {
+  harness: Harness; available: boolean; plan: string | null; windows: UsageWindow[];
+  spend: { period: string; cost: string; input: string; output: string } | null; note: string | null;
+}
 export interface RuntimeOption { harness: Harness; name: string; installed: boolean; connected: boolean; models: RuntimeModel[] }

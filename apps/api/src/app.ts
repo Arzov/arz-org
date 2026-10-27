@@ -16,6 +16,7 @@ import { createRunTokens, mcpRunContext, registerMcpRoutes } from './mcp.ts';
 import { registerRuntimeRoutes } from './runtime.ts';
 import { registerConnectionRoutes, type Connections } from './connections.ts';
 import { registerTaskRoutes } from './tasks.ts';
+import { registerAgentRoutes } from './agents.ts';
 
 export interface AppOptions {
   databasePath: string;
@@ -146,7 +147,11 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
       return user;
     }
 
-    registerTaskRoutes(server, { tasks: persistence.tasks, authorize: (request, reply) => authorize(request, reply, true), now });
+    registerTaskRoutes(server, {
+      tasks: persistence.tasks, authorize: (request, reply) => authorize(request, reply, true), now, catalog: () => persistence.catalog(),
+      github: options.connections?.repositories?.linkedPullRequests ? { linkedPullRequests: options.connections.repositories.linkedPullRequests } : undefined,
+    });
+    registerAgentRoutes(server, { configRoot: options.configRoot, catalog: () => persistence.catalog(), tasks: persistence.tasks, authorize: (request, reply) => authorize(request, reply, true), now });
     registerRuntimeRoutes(server, { auth: options.claudeAuth, authorize: (request, reply) => authorize(request, reply, true, true) });
     registerConnectionRoutes(server, { connections: options.connections, authorizeAdmin: (request, reply) => authorize(request, reply, true, true), authorizeUser: (request, reply) => authorize(request, reply, true) });
     const runTokens = createRunTokens();

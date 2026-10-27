@@ -1,5 +1,5 @@
 # Arzov
-Organizational Arzov project: company agents, skills, policies, and explicitly requested organizational deliverables.
+Arzov as a company: its agents, skills and policies, plus its own products such as the website and Arzov Control.
 
 ## Project Boundary
 
@@ -19,10 +19,7 @@ Plans, evidence, acceptance, and closure live in Arzov Control Tasks. Repository
 
 ## Repositories
 
-| Repo | Layer | Description |
-|---|---|---|
-| [arz-org](https://github.com/Arzov/arz-org) | Company configuration | Canonical agents, skills, policies, registry and project context; worktree only when explicitly edited |
-| [arz-credentials](https://github.com/Arzov/arz-credentials) | iOS signing | Private Fastlane Match repository; administrative `main` plus persistent `{project}-{dev|prd}` signing branches |
+Inventory, layers and purposes: [registry](../registry.yaml); Arzov Control shows them under Projects.
 
 `arz-credentials` is a tooling exception, not a product-code GitFlow repository. Fastlane Match owns branch selection from its declared `git_branch`; current branches are `streeling-dev` and `streeling-prd`. LOC has no credentials branch, and task cleanup never deletes Match branches.
 

@@ -96,6 +96,8 @@ export const task = sqliteTable('task', {
   type: text('type', { enum: TASK_TYPES }).notNull().default('task'),
   department: text('department', { enum: DEPARTMENTS }),
   targetDate: text('target_date'),
+  /** Short GitHub repository names from the task project's registry. */
+  repositories: text('repositories', { mode: 'json' }).$type<string[]>().notNull().default([]),
   resolution: text('resolution'),
   /** Archived tasks are hidden from the default list and read-only until restored. */
   archivedAt: integer('archived_at', { mode: 'timestamp_ms' }),

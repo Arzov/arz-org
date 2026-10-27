@@ -22,6 +22,14 @@ export function createTaskStore(sqlite: Database.Database, db: BetterSQLite3Data
     }
   }
 
+  /** Only repositories registered for the task's project; order kept, duplicates dropped. */
+  function repositoriesFor(projectKey: string, names: string[] | undefined) {
+    if (names === undefined) return undefined;
+    const registered = new Set((catalog().projects.find((project) => project.key === projectKey)?.repositories ?? []).map((repository) => repository.github.split('/')[1]));
+    if (names.some((name) => !registered.has(name))) throw new TaskError(400, 'Repository is not registered for this project');
+    return [...new Set(names)];
+  }
+
   function find(id: string) {
     const row = db.select().from(schema.task).where(eq(schema.task.id, id)).get();
     if (!row) throw new TaskError(404, 'Task not found');
@@ -76,7 +84,7 @@ export function createTaskStore(sqlite: Database.Database, db: BetterSQLite3Data
           id: randomUUID(), identifier: `${project.acronym}-${project.counter}`, title: input.title,
           description: input.description ?? '', projectKey: input.projectKey,
           priority: input.priority ?? 'medium', type: input.type ?? 'task', department: input.department ?? null,
-          targetDate: input.targetDate ?? null, status: 'backlog', version: 1, createdBy: actor.id, createdAt: now, updatedAt: now,
+          targetDate: input.targetDate ?? null, repositories: repositoriesFor(input.projectKey, input.repositories) ?? [], status: input.status ?? 'backlog', version: 1, createdBy: actor.id, createdAt: now, updatedAt: now,
         }).returning().get()!;
         db.insert(schema.taskEvent).values({
           id: randomUUID(), taskId: row.id, actorId: actor.id, agentKey: actor.agentKey ?? null, action: 'created', fromStatus: null,
@@ -95,8 +103,10 @@ export function createTaskStore(sqlite: Database.Database, db: BetterSQLite3Data
         }
         const closing = input.status !== undefined && input.status !== current.status && closesTask(input.status);
         if (input.resolution !== undefined && !closing) throw new TaskError(400, 'A resolution is only recorded when closing or cancelling');
+        const repositories = repositoriesFor(current.projectKey, input.repositories);
         const hasChanges = (['title', 'description', 'priority', 'type', 'department', 'targetDate', 'status'] as const)
-          .some((field) => input[field] !== undefined && input[field] !== current[field]);
+          .some((field) => input[field] !== undefined && input[field] !== current[field])
+          || (repositories !== undefined && JSON.stringify(repositories) !== JSON.stringify(current.repositories));
         if (!hasChanges) throw new TaskError(400, 'Task patch has no effective changes');
         if (actor.role !== 'admin' && (current.status === 'done' || current.status === 'cancelled')) {
           throw new TaskError(403, 'Administrator required to edit terminal work');
@@ -104,7 +114,7 @@ export function createTaskStore(sqlite: Database.Database, db: BetterSQLite3Data
         const { version, confirmation: _confirmation, resolution, ...changes } = input;
         const reopening = input.status !== undefined && closesTask(current.status) && !closesTask(input.status);
         const outcome = closing ? { resolution: resolution!.trim() } : reopening ? { resolution: null } : {};
-        const row = db.update(schema.task).set({ ...changes, ...outcome, version: version + 1, updatedAt: now })
+        const row = db.update(schema.task).set({ ...changes, ...repositories ? { repositories } : {}, ...outcome, version: version + 1, updatedAt: now })
           .where(and(eq(schema.task.id, id), eq(schema.task.version, version))).returning().get();
         if (!row) throw new TaskError(409, 'Task version conflict');
         db.insert(schema.taskEvent).values({

@@ -1,7 +1,9 @@
-import { Bot, Folder, FolderGit2, LayoutDashboard, Menu as MenuIcon, MessageSquare, Moon, Plug, Puzzle, SquareKanban, Sun, Users, X } from 'lucide-react';
+import { Bot, Folder, FolderGit2, Menu as MenuIcon, MessageSquare, Moon, Plug, Puzzle, SquareKanban, Sun, Users, X } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import type { User } from './api';
-import { Catalog, InviteCollaborator, useCatalog } from './Catalog';
+import { AgentsPage } from './Agents';
+import { InviteCollaborator, ProjectsPage, SkillsPage, useCatalog } from './Catalog';
+import { PageHeader } from './ui/PageHeader';
 import { Chat } from './Chat';
 import { RuntimePage } from './ClaudeRuntime';
 import { Repositories } from './Repositories';
@@ -15,7 +17,6 @@ const routes = [
   { key: 'projects', label: 'Projects', icon: Folder },
   { key: 'agents', label: 'Agents', icon: Bot },
   { key: 'skills', label: 'Skills', icon: Puzzle },
-  { key: 'overview', label: 'Overview', icon: LayoutDashboard },
   { key: 'collaborators', label: 'Collaborators', icon: Users },
   { key: 'connectors', label: 'Connectors', icon: Plug },
 ] as const;
@@ -77,8 +78,10 @@ export function Workspace({ user, onSessionExpired, accountControls }: { user: U
           : route === 'chat' ? <Chat catalog={data} onSessionExpired={onSessionExpired} />
           : route === 'connectors' ? <RuntimePage onSessionExpired={onSessionExpired} />
           : route === 'repositories' ? <Repositories onSessionExpired={onSessionExpired} />
-          : route === 'collaborators' ? <div className="collaborators-page"><div className="page-header"><div><h1>Collaborators</h1><p className="muted">Access is by invitation only.</p></div></div><InviteCollaborator onSessionExpired={onSessionExpired} /></div>
-          : <Catalog data={data} view={route} />}
+          : route === 'collaborators' ? <div className="catalog"><PageHeader title="Collaborators" description="Access is by invitation only." /><InviteCollaborator onSessionExpired={onSessionExpired} /></div>
+          : route === 'agents' ? <AgentsPage data={data} user={user} onSessionExpired={onSessionExpired} />
+          : route === 'projects' ? <ProjectsPage data={data} />
+          : <SkillsPage data={data} />}
       </main>
     </div>
   </div>;

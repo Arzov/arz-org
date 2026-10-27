@@ -79,7 +79,12 @@ describe('task model: markdown description, one type label, tags and a closing r
   it('checks the resolution only after transition and authority rules', () => {
     expect(() => validateTransition({ from: 'in_review', to: 'done', role: 'admin', confirmation: 'accept' })).toThrow('resolution');
     expect(() => validateTransition({ from: 'in_review', to: 'done', role: 'collaborator', confirmation: 'accept' })).toThrow('Administrator');
-    expect(() => validateTransition({ from: 'backlog', to: 'done', role: 'admin', confirmation: 'accept', resolution: 'x' })).toThrow('Invalid status transition');
+    // Administrators may close any open task directly; collaborators stop at review.
+    for (const from of ['backlog', 'todo', 'in_progress', 'blocked'] as const) {
+      expect(() => validateTransition({ from, to: 'done', role: 'admin', confirmation: 'accept', resolution: 'x' })).not.toThrow();
+      expect(() => validateTransition({ from, to: 'done', role: 'collaborator', confirmation: 'accept', resolution: 'x' })).toThrow();
+    }
+    expect(() => validateTransition({ from: 'cancelled', to: 'done', role: 'admin', confirmation: 'accept', resolution: 'x' })).toThrow('Invalid status transition');
     expect(() => validateTransition({ from: 'todo', to: 'cancelled', role: 'admin', confirmation: 'cancel', resolution: 'Duplicate' })).not.toThrow();
   });
 

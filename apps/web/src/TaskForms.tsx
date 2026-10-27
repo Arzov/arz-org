@@ -5,18 +5,20 @@ import type { CatalogData } from './Catalog';
 import { Modal } from './Modal';
 import { DEPARTMENTS, TASK_TYPES, type Department, type TaskType } from '../../../packages/domain/src/tasks';
 import { Markdown } from './Markdown';
+import { PullRequestList, RepositoryPicker, usePullRequests } from './TaskLinks';
 import { Menu } from './ui/Menu';
 import { Select } from './ui/Select';
 import { departmentNames, requiredConfirmation, statusChoices, statusNames, taskFailure, taskJson, taskRecord, type Task, type TaskEvent, type TaskPriority, type TaskStatus, type PatchTaskInput } from './tasks';
 
-interface Draft { title: string; description: string; priority: TaskPriority; type: TaskType; department: Department | ''; targetDate: string }
+interface Draft { title: string; description: string; priority: TaskPriority; type: TaskType; department: Department | ''; targetDate: string; repositories: string[] }
+const repositoriesOf = (catalog: CatalogData, projectKey: string) => (catalog.projects.find(project => project.key === projectKey)?.repositories ?? []).map(repository => repository.github.split('/')[1]!);
 const draftFrom = (task: Task): Draft => ({
   title: task.title, description: task.description, priority: task.priority,
-  type: task.type, department: task.department ?? '', targetDate: task.targetDate ?? '',
+  type: task.type, department: task.department ?? '', targetDate: task.targetDate ?? '', repositories: task.repositories,
 });
 const DESCRIPTION_TEMPLATE = '## Objective\n\n\n## Tasks\n- [ ] ';
 
-function TaskFields({ draft, setDraft, catalog }: { draft: Draft; setDraft: (draft: Draft) => void; catalog: CatalogData }) {
+function TaskFields({ draft, setDraft, catalog, projectKey }: { draft: Draft; setDraft: (draft: Draft) => void; catalog: CatalogData; projectKey: string }) {
   return <>
     <label htmlFor="task-title">Title</label>
     <input id="task-title" required maxLength={180} value={draft.title} onChange={event => setDraft({ ...draft, title: event.target.value })} />
@@ -30,6 +32,7 @@ function TaskFields({ draft, setDraft, catalog }: { draft: Draft; setDraft: (dra
     <input id="task-target-date" type="date" value={draft.targetDate} onChange={event => setDraft({ ...draft, targetDate: event.target.value })} />
     <label htmlFor="task-priority">Priority</label>
       <Select id="task-priority" value={draft.priority} onChange={value => setDraft({ ...draft, priority: value as TaskPriority })} options={(['low', 'medium', 'high', 'urgent'] as const).map(priority => ({ value: priority, label: priority[0]!.toUpperCase() + priority.slice(1) }))} />
+    <RepositoryPicker options={repositoriesOf(catalog, projectKey)} value={draft.repositories} onChange={repositories => setDraft({ ...draft, repositories })} />
     <p className="form-note">Tasks are not assigned to agents. Work on them in Chat sessions.</p>
   </>;
 }
@@ -47,7 +50,7 @@ function DescriptionField({ value, onChange }: { value: string; onChange: (value
 export function NewTask({ catalog, onClose, onCreated, onSessionExpired }: {
   catalog: CatalogData; onClose: () => void; onCreated: () => void; onSessionExpired: () => void;
 }) {
-  const [draft, setDraft] = useState<Draft>({ title: '', description: DESCRIPTION_TEMPLATE, priority: 'medium', type: 'task', department: '', targetDate: '' });
+  const [draft, setDraft] = useState<Draft>({ title: '', description: DESCRIPTION_TEMPLATE, priority: 'medium', type: 'task', department: '', targetDate: '', repositories: [] });
   const [projectKey, setProjectKey] = useState(catalog.projects[0]?.key ?? '');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
@@ -72,10 +75,10 @@ export function NewTask({ catalog, onClose, onCreated, onSessionExpired }: {
   return <Modal title="New task" onClose={onClose} busy={pending}>
     <p className="muted">Define the work. New tasks start in Backlog.</p>
     <form onSubmit={submit} aria-busy={pending}><fieldset disabled={pending}>
-      <TaskFields draft={draft} setDraft={setDraft} catalog={catalog} />
       <label htmlFor="task-project">Project</label>
-      <Select id="task-project" value={projectKey} onChange={setProjectKey} disabled={!catalog.projects.length}
+      <Select id="task-project" value={projectKey} onChange={key => { setProjectKey(key); setDraft(current => ({ ...current, repositories: [] })); }} disabled={!catalog.projects.length}
         options={catalog.projects.length ? catalog.projects.map(project => ({ value: project.key, label: project.name })) : [{ value: '', label: 'No approved projects available' }]} />
+      <TaskFields draft={draft} setDraft={setDraft} catalog={catalog} projectKey={projectKey} />
       <div className="form-actions"><button type="button" onClick={onClose}>Cancel</button><button className="primary" type="submit" disabled={!catalog.projects.length}>{pending ? 'Creating…' : 'Create task'}</button></div>
     </fieldset>{error && <p className="error" role="alert">{error}</p>}</form>
   </Modal>;
@@ -86,6 +89,7 @@ export function TaskDetails({ initialTask, catalog, user, onClose, onSaved, onSe
 }) {
   const [task, setTask] = useState(initialTask);
   const [draft, setDraft] = useState(() => draftFrom(initialTask));
+  const pulls = usePullRequests([initialTask.id]);
   const [status, setStatus] = useState(initialTask.status);
   const [confirmation, setConfirmation] = useState('');
   const [resolution, setResolution] = useState('');
@@ -143,6 +147,7 @@ export function TaskDetails({ initialTask, catalog, user, onClose, onSaved, onSe
   if (draft.type !== task.type) changes.type = draft.type;
   if ((draft.department || null) !== task.department) changes.department = draft.department || null;
   if ((draft.targetDate || null) !== task.targetDate) changes.targetDate = draft.targetDate || null;
+  if (JSON.stringify(draft.repositories) !== JSON.stringify(task.repositories)) changes.repositories = draft.repositories;
   if (status !== task.status) changes.status = status;
   const dirty = Object.keys(changes).length > 1;
   const unsavedEdits = dirty || draft.title !== task.title;
@@ -212,7 +217,7 @@ export function TaskDetails({ initialTask, catalog, user, onClose, onSaved, onSe
       <Select id="task-project" value={task.projectKey} onChange={() => undefined} disabled ariaDescribedBy="task-project-note"
         options={[{ value: task.projectKey, label: catalog.projects.find(project => project.key === task.projectKey)?.name ?? task.projectKey }]} />
       <p id="task-project-note" className="form-note">The project defines the task identifier and cannot change.</p>
-      <TaskFields draft={draft} setDraft={setDraft} catalog={catalog} />
+      <TaskFields draft={draft} setDraft={setDraft} catalog={catalog} projectKey={task.projectKey} />
       <label htmlFor="task-status">Status</label>
       <Select id="task-status" value={status} onChange={value => { setStatus(value as TaskStatus); setConfirmation(''); setNotice(''); }} options={statusChoices(task, user.role).map(value => ({ value, label: statusNames[value] }))} />
       {required && <div className="confirmation-panel"><h3>Administrator confirmation</h3>
@@ -239,6 +244,7 @@ export function TaskDetails({ initialTask, catalog, user, onClose, onSaved, onSe
     </div>}
     {error && <p className="error" role="alert">{error}</p>}
     {(awaitingApproval || notice) && <p className="notice" role="status">{awaitingApproval ? 'This task is awaiting administrator approval.' : notice}</p>}
+    <PullRequestList pulls={pulls[task.id]} />
     {task.resolution && <section className="task-resolution" aria-labelledby="resolution-title"><h3 id="resolution-title">Resolution</h3><Markdown>{task.resolution}</Markdown></section>}
     <section className="task-audit" aria-labelledby="activity-title"><h3 id="activity-title">Activity</h3>
       {auditError ? <><p className="error" role="alert">{auditError}</p><button type="button" onClick={() => setAuditReload(value => value + 1)}>Retry activity</button></>

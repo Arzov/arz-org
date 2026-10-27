@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../apps/web/src/api.ts';
 import { dragTransition, isTask, requiredConfirmation, statusChoices, taskFailure, taskRecord, type Task } from '../../apps/web/src/tasks.ts';
 
-const task: Task = { id: 'id', identifier: 'ARZ-1', title: 'Synthetic', description: '', projectKey: 'arzov', status: 'todo', priority: 'medium', type: 'task', department: null, targetDate: null, resolution: null, archivedAt: null, version: 1, createdBy: 'actor', createdAt: '2026-10-26T00:00:00Z', updatedAt: '2026-10-26T00:00:00Z' };
+const task: Task = { id: 'id', identifier: 'ARZ-1', title: 'Synthetic', description: '', projectKey: 'arzov', status: 'todo', priority: 'medium', type: 'task', department: null, targetDate: null, repositories: [], resolution: null, archivedAt: null, version: 1, createdBy: 'actor', createdAt: '2026-10-26T00:00:00Z', updatedAt: '2026-10-26T00:00:00Z' };
 afterEach(() => vi.unstubAllGlobals());
 
 describe('task presentation boundary', () => {
@@ -19,10 +19,13 @@ describe('task presentation boundary', () => {
     expect(requiredConfirmation('cancelled', 'todo')).toBe('reopen');
     expect(dragTransition(task, 'todo', 'admin')).toBe('unchanged');
     expect(dragTransition(task, 'in_progress', 'collaborator')).toBe('move');
-    expect(dragTransition(task, 'done', 'admin')).toBe('invalid');
+    expect(dragTransition(task, 'done', 'admin')).toBe('confirmation');
+    expect(dragTransition(task, 'done', 'collaborator')).toBe('invalid');
     expect(dragTransition(task, 'cancelled', 'admin')).toBe('confirmation');
     expect(statusChoices({ ...task, status: 'in_review' }, 'admin')).toContain('done');
     expect(statusChoices({ ...task, status: 'in_review' }, 'collaborator')).not.toContain('done');
+    expect(statusChoices({ ...task, status: 'in_progress' }, 'admin')).toContain('done');
+    expect(statusChoices({ ...task, status: 'in_progress' }, 'collaborator')).toEqual(['todo', 'in_progress', 'in_review', 'blocked']);
   });
   it.each([400, 403, 404, 409, 429, 500])('maps HTTP %s to a non-sensitive actionable error', (status) => {
     const message = taskFailure(new ApiError(status), 'fallback');

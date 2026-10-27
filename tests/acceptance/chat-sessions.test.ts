@@ -276,8 +276,8 @@ describe('chat sessions with a primary agent through Claude Code', () => {
     database.prepare("INSERT INTO agent_run VALUES ('r1', 'c1', NULL, NULL, 'ceo', 'claude', 'opus', 'selected', 'succeeded', '', NULL, ?, 1000, 2000)").run(owner);
     database.prepare("INSERT INTO agent_run VALUES ('r2', 'c1', 'r1', 'w', 'worker', 'claude', 'opus', 'inherited', 'succeeded', 'Read', NULL, ?, 1500, 1800)").run(owner);
     database.prepare("INSERT INTO agent_message VALUES ('m1', 'c1', 1, 'user', ?, 'r1', 'hola', 1000)").run(owner);
-    // Drizzle applies migrations newer than the last recorded one: undo 0009 too and re-run from 0005.
-    database.exec('DROP INDEX task_archived_idx; ALTER TABLE task DROP COLUMN archived_at;');
+    // Drizzle applies migrations newer than the last recorded one: undo 0009 and 0011 too and re-run from 0005.
+    database.exec('DROP INDEX task_archived_idx; ALTER TABLE task DROP COLUMN archived_at; ALTER TABLE task DROP COLUMN repositories;');
     database.prepare('DELETE FROM __drizzle_migrations WHERE created_at >= 1793000000005').run();
     database.close();
     app = await createApp(settings(runner));

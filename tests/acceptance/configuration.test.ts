@@ -21,6 +21,16 @@ describe('versioned Arzov definitions', () => {
     expect(config.revision).toMatch(/^[a-f0-9]{64}$/);
   });
 
+  it('describes each project with its README summary and its registry repositories, and each agent with what it does', async () => {
+    const config = await loadConfiguration(process.cwd());
+    const streeling = config.projects.find((project) => project.key === 'streeling')!;
+    expect(streeling.description).toMatch(/^Football social network/);
+    expect(streeling.repositories?.map((repository) => repository.github)).toEqual(['Arzov/stg-api', 'Arzov/stg-app', 'Arzov/stg-infra']);
+    expect(streeling.repositories?.[0]).toMatchObject({ layer: 'Backend API', purpose: expect.stringMatching(/Ktor/) });
+    expect(config.projects.find((project) => project.key === 'arzov')!.repositories?.map((repository) => repository.github)).toEqual(['Arzov/arz-org', 'Arzov/arz-credentials']);
+    for (const agent of config.agents) expect(agent.description.length).toBeGreaterThan(20);
+  });
+
   it('has a deterministic revision and never requires a worktree or provider connection', async () => {
     const first = await loadConfiguration(process.cwd());
     expect((await loadConfiguration(process.cwd())).revision).toBe(first.revision);

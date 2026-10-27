@@ -12,9 +12,14 @@ const repositoryDTO = (repo: Json) => ({
   language: (repo.language as string | null) ?? null, archived: repo.archived === true,
 });
 
+export interface LinkedPullRequest { repository: string; number: number; title: string; url: string; state: 'open' | 'draft' | 'merged' | 'closed'; branch: string | null; updatedAt: string }
+const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 /** Read-only GitHub access through the signed-in `gh` CLI: only GET requests, never writes. */
-export function createGitHub(options: { run: CommandRunner; owner: string }) {
+export function createGitHub(options: { run: CommandRunner; owner: string; ttlMs?: number }) {
   const { run, owner } = options;
+  const ttlMs = options.ttlMs ?? 60_000;
+  const recent = new Map<string, { at: number; value: Promise<Json[]> }>();
   if (!NAME.test(owner)) throw new Error('Invalid GitHub owner');
   async function api(args: string[], notFound?: GitHubError): Promise<unknown> {
     const result = await run('gh', ['api', ...args]);
@@ -22,7 +27,39 @@ export function createGitHub(options: { run: CommandRunner; owner: string }) {
     if (result.code !== 0) throw notFound ?? new GitHubError(503, 'GitHub is not connected or the organization is not accessible');
     try { return JSON.parse(result.stdout); } catch { throw new Error('Unreadable GitHub response'); }
   }
+  /** The 100 most recently updated pull requests of a repository, any state; cached briefly. */
+  function pulls(name: string) {
+    const cached = recent.get(name);
+    if (cached && Date.now() - cached.at <= ttlMs) return cached.value;
+    const value = api([`/repos/${owner}/${name}/pulls?state=all&sort=updated&direction=desc&per_page=100`]) as Promise<Json[]>;
+    recent.set(name, { at: Date.now(), value });
+    value.catch(() => recent.delete(name));
+    return value;
+  }
   return {
+    /**
+     * Pull requests that mention a task identifier (for example ARZ-12) in their branch, title or body,
+     * by identifier. Branches follow `type/arz-12-topic`, so matching ignores case.
+     */
+    async linkedPullRequests(repositories: string[], identifiers: string[]): Promise<Record<string, LinkedPullRequest[]>> {
+      const names = [...new Set(repositories)].filter((name) => NAME.test(name));
+      const patterns = identifiers.map((identifier) => [identifier, new RegExp(`(^|[^a-z0-9])${escape(identifier)}(?![0-9])`, 'i')] as const);
+      const linked: Record<string, LinkedPullRequest[]> = Object.fromEntries(identifiers.map((identifier) => [identifier, []]));
+      for (const [index, list] of (await Promise.all(names.map(pulls))).entries()) {
+        for (const pull of list) {
+          const branch = ((pull.head as Json | null)?.ref as string | undefined) ?? null;
+          const haystack = [branch ?? '', pull.title, pull.body ?? ''].join('\n');
+          for (const [identifier, pattern] of patterns) {
+            if (!pattern.test(haystack)) continue;
+            linked[identifier]!.push({
+              repository: names[index]!, number: pull.number as number, title: pull.title as string, url: pull.html_url as string, branch,
+              state: pull.merged_at ? 'merged' : pull.state === 'closed' ? 'closed' : pull.draft === true ? 'draft' : 'open', updatedAt: pull.updated_at as string,
+            });
+          }
+        }
+      }
+      return linked;
+    },
     async repositories() {
       const pages = await api(['--paginate', '--slurp', `/orgs/${owner}/repos?per_page=100&sort=updated`]) as Json[][];
       return pages.flat().map(repositoryDTO);

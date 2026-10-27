@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { ApiError, type User } from './api';
 import type { CatalogData } from './Catalog';
 import { NewTask, TaskDetails } from './TaskForms';
+import { TaskLinks, usePullRequests } from './TaskLinks';
 import { Checkbox } from './ui/Checkbox';
 import { Select } from './ui/Select';
 import { TASK_STATUSES, dragTransition, isTask, statusNames, taskFailure, taskJson, taskRecord, type Task, type TaskStatus } from './tasks';
@@ -22,6 +23,7 @@ export function TaskBoard({ catalog, user, onSessionExpired }: { catalog: Catalo
   const [moveError, setMoveError] = useState('');
   const [moveNotice, setMoveNotice] = useState('');
   const moveRequest = useRef<AbortController | null>(null);
+  const pulls = usePullRequests(tasks.slice(0, 100).map(task => task.id));
   useEffect(() => () => { moveRequest.current?.abort(); }, []);
 
   useEffect(() => {
@@ -112,11 +114,11 @@ export function TaskBoard({ catalog, user, onSessionExpired }: { catalog: Catalo
         <div className="lane-heading"><h2><span className="status-dot" aria-hidden="true" />{statusNames[status]}</h2><span className="lane-count" aria-label={`${lane.length} loaded tasks`}>{lane.length}</span></div>
         <div className="lane-cards">{lane.map(task => <button type="button" className="task-card" key={task.id} draggable={!moving && !loading} onDragStart={event => startDrag(event, task)} disabled={moving === task.id} aria-busy={moving === task.id} onClick={() => setSelected(task)} aria-label={`${task.identifier} ${task.title}`}>
           <span className="card-topline"><code>{task.identifier}</code><span className={`priority priority-${task.priority}`}>{task.priority}</span></span>
-          <strong>{task.title}</strong><span className="card-tags"><span className="type-label">type:{task.type}</span>{task.department && <span className="tag">{task.department.toUpperCase()}</span>}</span><span className="card-project">{project(task)}</span>
+          <strong>{task.title}</strong><span className="card-tags"><span className="type-label">type:{task.type}</span>{task.department && <span className="tag">{task.department.toUpperCase()}</span>}</span><TaskLinks repositories={task.repositories} pulls={pulls[task.id]} /><span className="card-project">{project(task)}</span>
         </button>)}{!lane.length && <p className="lane-empty">No loaded tasks</p>}</div>
       </section>;
-    })}</div> : <div className="task-table-wrap"><table className="task-table" aria-label="Tasks"><thead><tr><th scope="col">Task</th><th scope="col">Status</th><th scope="col">Project</th><th scope="col">Priority</th></tr></thead><tbody>
-      {tasks.map(task => <tr key={task.id}><td><button className="table-task" type="button" onClick={() => setSelected(task)} aria-label={`${task.identifier} ${task.title}`}><code>{task.identifier}</code><strong>{task.title}</strong></button></td><td><span className={`status-label status-${task.status}`}><span className="status-dot" aria-hidden="true" />{statusNames[task.status]}</span></td><td>{project(task)}</td><td><span className={`priority priority-${task.priority}`}>{task.priority}</span></td></tr>)}
+    })}</div> : <div className="task-table-wrap"><table className="task-table" aria-label="Tasks"><thead><tr><th scope="col">Task</th><th scope="col">Status</th><th scope="col">Project</th><th scope="col">Repositories and PRs</th><th scope="col">Priority</th></tr></thead><tbody>
+      {tasks.map(task => <tr key={task.id}><td><button className="table-task" type="button" onClick={() => setSelected(task)} aria-label={`${task.identifier} ${task.title}`}><code>{task.identifier}</code><strong>{task.title}</strong></button></td><td><span className={`status-label status-${task.status}`}><span className="status-dot" aria-hidden="true" />{statusNames[task.status]}</span></td><td>{project(task)}</td><td><TaskLinks repositories={task.repositories} pulls={pulls[task.id]} /></td><td><span className={`priority priority-${task.priority}`}>{task.priority}</span></td></tr>)}
     </tbody></table>{!tasks.length && !loading && <p className="empty-collection">No matching tasks. Create a task or adjust your filters.</p>}</div>}
     {total > tasks.length && !pageExhausted && <div className="load-more"><button type="button" disabled={loading || !!error} onClick={() => setQuery({ ...query, offset: query.offset + 100 })}>{loading ? 'Loading…' : 'Load more tasks'}</button></div>}
     {pageExhausted && total > tasks.length && !loading && !error && <div className="collection-error"><p className="muted" role="status">Paging ended with {tasks.length} unique tasks loaded, but the server reported {total}. The collection may have changed while paging. Reload to reconcile the collection.</p><button type="button" onClick={refresh}>Reload collection</button></div>}

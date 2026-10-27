@@ -13,6 +13,7 @@ import { codexLogin, githubLogin } from '../../../packages/runner/src/device-log
 import { createGitHub } from '../../../packages/runner/src/github.ts';
 import { createOpenCodeCredentials } from '../../../packages/runner/src/opencode-auth.ts';
 import { createProcessRunner } from '../../../packages/runner/src/claude.ts';
+import { createUsageReader } from '../../../packages/runner/src/usage.ts';
 import { createApp } from './app.ts';
 
 async function main() {
@@ -49,7 +50,7 @@ async function main() {
     claudeAuth: createClaudeAuth(),
     connections: {
       catalog: createRuntimeCatalog({ run }), codex: codexLogin(), github: githubLogin(),
-      opencode: createOpenCodeCredentials(process.env.HOME ?? '/home/node'), repositories: createGitHub({ run, owner }),
+      opencode: createOpenCodeCredentials(process.env.HOME ?? '/home/node'), repositories: createGitHub({ run, owner }), usage: createUsageReader({ run }),
     },
     // Agents run inside this runtime and reach the MCP endpoint over loopback.
     mcpUrl: `http://127.0.0.1:${port}/api/mcp`,

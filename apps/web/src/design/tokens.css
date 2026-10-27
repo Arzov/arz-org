@@ -1,0 +1,190 @@
+/*
+ * Arzov Control design tokens — the only place visual values are defined. See apps/web/DESIGN.md.
+ *
+ * 1. Palette: fixed OKLCH ramps (never used directly by components).
+ * 2. Semantic tokens: what a value means (surface, text, line, status); light and dark map the same names.
+ * 3. Type, space, radius, elevation and motion scales.
+ */
+:root {
+  /* Graphite: a barely cool neutral, the base of every surface, line and text. */
+  --gray-0: oklch(1 0 0);
+  --gray-50: oklch(0.985 0.002 265);
+  --gray-100: oklch(0.967 0.003 265);
+  --gray-150: oklch(0.952 0.004 265);
+  --gray-200: oklch(0.928 0.005 265);
+  --gray-300: oklch(0.872 0.007 265);
+  --gray-400: oklch(0.708 0.01 265);
+  --gray-450: oklch(0.64 0.011 265);
+  --gray-500: oklch(0.552 0.012 265);
+  --gray-600: oklch(0.446 0.012 265);
+  --gray-700: oklch(0.372 0.011 265);
+  --gray-800: oklch(0.285 0.009 265);
+  --gray-850: oklch(0.245 0.008 265);
+  --gray-900: oklch(0.212 0.007 265);
+  --gray-925: oklch(0.19 0.006 265);
+  --gray-950: oklch(0.17 0.006 265);
+  --gray-975: oklch(0.148 0.005 265);
+
+  /* Arzov blue: the single brand hue — focus, selection, links, active marks, meters. */
+  --blue-50: oklch(0.972 0.016 262);
+  --blue-100: oklch(0.935 0.04 262);
+  --blue-200: oklch(0.875 0.075 262);
+  --blue-300: oklch(0.79 0.115 262);
+  --blue-400: oklch(0.7 0.155 262);
+  --blue-500: oklch(0.6 0.19 262);
+  --blue-600: oklch(0.525 0.2 262);
+  --blue-700: oklch(0.45 0.18 262);
+  --blue-800: oklch(0.37 0.14 262);
+  --blue-900: oklch(0.29 0.1 262);
+
+  /* Feedback and workflow hues. */
+  --red-50: oklch(0.971 0.016 25);
+  --red-200: oklch(0.885 0.06 25);
+  --red-300: oklch(0.78 0.13 25);
+  --red-500: oklch(0.63 0.2 25);
+  --red-600: oklch(0.53 0.2 27);
+  --red-900: oklch(0.29 0.075 25);
+  --red-950: oklch(0.25 0.055 25);
+  --green-50: oklch(0.973 0.025 152);
+  --green-300: oklch(0.82 0.12 152);
+  --green-500: oklch(0.63 0.13 152);
+  --green-600: oklch(0.48 0.11 152);
+  --green-950: oklch(0.25 0.045 152);
+  --amber-50: oklch(0.977 0.035 85);
+  --amber-300: oklch(0.85 0.12 80);
+  --amber-500: oklch(0.74 0.15 75);
+  --amber-600: oklch(0.54 0.12 70);
+  --amber-950: oklch(0.27 0.05 75);
+  --orange-500: oklch(0.65 0.16 45);
+  --violet-500: oklch(0.6 0.15 295);
+  --violet-400: oklch(0.7 0.13 295);
+
+  /* Type: Inter for interface text, the platform monospace for identifiers and code. */
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  --text-2xs: 0.6875rem;   /* 11px  badges, chips, hashes */
+  --text-xs: 0.75rem;      /* 12px  captions, meta, hints */
+  --text-sm: 0.8125rem;    /* 13px  controls, labels, dense rows, card titles */
+  --text-base: 0.875rem;   /* 14px  body, inputs, messages */
+  --text-md: 0.9375rem;    /* 15px  section headings */
+  --text-lg: 1.125rem;     /* 18px  dialog titles, empty-state headings */
+  --text-xl: 1.375rem;     /* 22px  page titles */
+  --leading-tight: 1.25;
+  --leading-snug: 1.4;
+  --leading-normal: 1.55;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --tracking-title: -0.02em;
+  --tracking-heading: -0.01em;
+
+  /* Space: a 4px grid. */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+
+  --radius-sm: 6px;
+  --radius: 8px;
+  --radius-lg: 12px;
+  --radius-full: 999px;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration: 160ms;
+}
+
+/* Light theme (default). */
+:root {
+  color-scheme: light;
+  --canvas: var(--gray-0);
+  --surface: var(--gray-0);
+  --raised: var(--gray-0);
+  --sidebar: var(--gray-50);
+  --subtle: var(--gray-100);
+  --hover: var(--gray-150);
+  --selected: var(--gray-200);
+  --line: var(--gray-200);
+  --strong-line: var(--gray-300);
+  --text: var(--gray-975);
+  --muted: var(--gray-500);
+  --faint: var(--gray-450);
+  --accent: var(--gray-900);
+  --inverse: var(--gray-50);
+  --brand: var(--blue-600);
+  --brand-soft: var(--blue-50);
+  --link: var(--blue-600);
+  --focus: var(--blue-500);
+  --selection: oklch(0.6 0.19 262 / 0.18);
+  --error-text: var(--red-600);
+  --error-bg: var(--red-50);
+  --error-line: var(--red-200);
+  --success-text: var(--green-600);
+  --success-bg: var(--green-50);
+  --warning-text: var(--amber-600);
+  --warning-bg: var(--amber-50);
+  --user-bubble: var(--gray-150);
+  --meter-track: var(--gray-150);
+  --meter-fill: var(--blue-500);
+  --meter-warning: var(--amber-500);
+  --meter-danger: var(--red-500);
+  --status-backlog: var(--gray-400);
+  --status-todo: var(--blue-400);
+  --status-in_progress: var(--amber-500);
+  --status-in_review: var(--violet-500);
+  --status-blocked: var(--orange-500);
+  --status-done: var(--green-500);
+  --status-cancelled: var(--gray-450);
+  --shadow-sm: 0 1px 2px oklch(0.2 0.01 265 / 0.06);
+  --shadow: 0 4px 16px -4px oklch(0.2 0.01 265 / 0.12), 0 1px 3px oklch(0.2 0.01 265 / 0.06);
+  --shadow-lg: 0 16px 48px -12px oklch(0.2 0.01 265 / 0.24);
+}
+
+/* Dark theme: same names, values chosen for contrast on graphite, not inverted. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: var(--gray-950);
+  --surface: var(--gray-925);
+  --raised: var(--gray-850);
+  --sidebar: var(--gray-975);
+  --subtle: var(--gray-850);
+  --hover: var(--gray-800);
+  --selected: var(--gray-700);
+  --line: oklch(1 0 0 / 0.09);
+  --strong-line: oklch(1 0 0 / 0.16);
+  --text: var(--gray-50);
+  --muted: var(--gray-400);
+  --faint: var(--gray-500);
+  --accent: var(--gray-100);
+  --inverse: var(--gray-900);
+  --brand: var(--blue-400);
+  --brand-soft: oklch(0.6 0.19 262 / 0.16);
+  --link: var(--blue-300);
+  --focus: var(--blue-400);
+  --selection: oklch(0.7 0.155 262 / 0.3);
+  --error-text: var(--red-300);
+  --error-bg: var(--red-950);
+  --error-line: var(--red-900);
+  --success-text: var(--green-300);
+  --success-bg: var(--green-950);
+  --warning-text: var(--amber-300);
+  --warning-bg: var(--amber-950);
+  --user-bubble: var(--gray-800);
+  --meter-track: var(--gray-800);
+  --meter-fill: var(--blue-400);
+  --meter-warning: var(--amber-500);
+  --meter-danger: var(--red-500);
+  --status-backlog: var(--gray-450);
+  --status-todo: var(--blue-400);
+  --status-in_progress: var(--amber-500);
+  --status-in_review: var(--violet-400);
+  --status-blocked: var(--orange-500);
+  --status-done: var(--green-500);
+  --status-cancelled: var(--gray-500);
+  --shadow-sm: 0 1px 2px oklch(0 0 0 / 0.4);
+  --shadow: 0 6px 20px -6px oklch(0 0 0 / 0.6), 0 1px 3px oklch(0 0 0 / 0.4);
+  --shadow-lg: 0 20px 56px -12px oklch(0 0 0 / 0.75);
+}

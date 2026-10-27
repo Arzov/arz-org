@@ -9,7 +9,7 @@ import { Workspace } from '../../apps/web/src/Workspace.tsx';
 import type { Task } from '../../packages/domain/src/tasks.ts';
 
 const catalog = { organization: { key: 'arzov', name: 'Arzov' }, revision: 'test', projects: [{ key: 'arzov', name: 'Arzov' }], agents: [{ key: 'ceo', name: 'CEO', role: 'ceo' }], skills: [] };
-const task: Task = { id: 'task', identifier: 'ARZ-1', title: 'Synthetic task', description: '', projectKey: 'arzov', priority: 'medium', type: 'task', department: null, targetDate: null, resolution: null, archivedAt: null, status: 'todo', version: 1, createdBy: 'admin', createdAt: '2026-10-26T00:00:00Z', updatedAt: '2026-10-26T00:00:00Z' };
+const task: Task = { id: 'task', identifier: 'ARZ-1', title: 'Synthetic task', description: '', projectKey: 'arzov', priority: 'medium', type: 'task', department: null, targetDate: null, repositories: [], resolution: null, archivedAt: null, status: 'todo', version: 1, createdBy: 'admin', createdAt: '2026-10-26T00:00:00Z', updatedAt: '2026-10-26T00:00:00Z' };
 const user = { id: 'admin', email: 'admin@example.com', role: 'admin' as const, mustChangePassword: false };
 const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); localStorage.clear(); window.history.replaceState({}, '', '/'); });
@@ -44,8 +44,10 @@ describe('board interaction and failure boundaries', () => {
     await screen.findByRole('button', { name: /ARZ-1/ });
     fireEvent.drop(screen.getByRole('region', { name: 'Todo' }), { dataTransfer: transfer('unknown') });
     fireEvent.drop(screen.getByRole('region', { name: 'Todo' }), { dataTransfer: transfer() });
-    fireEvent.drop(screen.getByRole('region', { name: 'Done' }), { dataTransfer: transfer() });
+    fireEvent.drop(screen.getByRole('region', { name: 'In review' }), { dataTransfer: transfer() });
     expect(await screen.findByRole('alert')).toHaveTextContent('not allowed');
+    fireEvent.drop(screen.getByRole('region', { name: 'Done' }), { dataTransfer: transfer() });
+    expect(await screen.findByText(/was not moved/)).toBeTruthy();
     fireEvent.drop(screen.getByRole('region', { name: 'Cancelled' }), { dataTransfer: transfer() });
     expect(await screen.findByText(/was not moved/)).toBeTruthy();
     expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'PATCH')).toHaveLength(0);

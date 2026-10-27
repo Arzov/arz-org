@@ -21,6 +21,8 @@ export interface Task {
   department: Department | null;
   /** ISO calendar date `YYYY-MM-DD`. */
   targetDate: string | null;
+  /** Repositories the task touches: short GitHub names registered for its project. */
+  repositories: string[];
   /** Closing comment recorded when the task is accepted or cancelled. */
   resolution: string | null;
   /** ISO timestamp when archived; archived tasks are hidden by default and read-only until restored. */
@@ -54,6 +56,9 @@ export interface CreateTaskInput {
   type?: TaskType;
   department?: Department | null;
   targetDate?: string | null;
+  repositories?: string[];
+  /** Server-side only: proposals that need administrator approval start in review. */
+  status?: 'backlog' | 'in_review';
 }
 
 export interface PatchTaskInput {
@@ -64,6 +69,7 @@ export interface PatchTaskInput {
   type?: TaskType;
   department?: Department | null;
   targetDate?: string | null;
+  repositories?: string[];
   status?: TaskStatus;
   confirmation?: TaskConfirmation;
   resolution?: string;
@@ -109,7 +115,9 @@ export const closesTask = (status: TaskStatus) => status === 'done' || status ==
 export function validateTransition(input: {
   from: TaskStatus; to: TaskStatus; role: TaskActor['role']; confirmation?: TaskConfirmation; resolution?: string;
 }): void {
-  if (!destinations[input.from]?.includes(input.to)) throw new TaskError(400, 'Invalid status transition');
+  // Administrators close their own work from any open status; everyone else stops at review.
+  const directClose = input.to === 'done' && input.role === 'admin' && !closesTask(input.from);
+  if (!directClose && !destinations[input.from]?.includes(input.to)) throw new TaskError(400, 'Invalid status transition');
   const required = input.to === 'done' ? 'accept' : input.to === 'cancelled' ? 'cancel'
     : input.from === 'done' || input.from === 'cancelled' ? 'reopen' : undefined;
   if (required && (input.role !== 'admin' || input.confirmation !== required)) {

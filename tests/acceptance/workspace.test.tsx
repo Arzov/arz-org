@@ -16,7 +16,7 @@ const catalog = {
 };
 const task = {
   id: 'synthetic-task', identifier: 'STG-1', title: 'Match filters', description: 'Task details',
-  projectKey: 'streeling', priority: 'medium', type: 'task', department: null, targetDate: null, resolution: null, archivedAt: null, status: 'backlog', version: 1,
+  projectKey: 'streeling', priority: 'medium', type: 'task', department: null, targetDate: null, repositories: [], resolution: null, archivedAt: null, status: 'backlog', version: 1,
   createdBy: user.id, createdAt: '2026-10-26T00:00:00Z', updatedAt: '2026-10-26T00:00:00Z',
 };
 const response = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status });
@@ -54,7 +54,7 @@ describe('Paperclip-inspired workspace with real task endpoints', () => {
     render(<Workspace user={user} onSessionExpired={vi.fn()} />);
     expect(await screen.findByRole('button', { name: /STG-1.*Match filters/i })).toBeTruthy();
     const navigation = screen.getByRole('navigation', { name: /workspace/i });
-    for (const name of ['Tasks', 'Projects', 'Agents', 'Skills', 'Overview', 'Collaborators']) expect(within(navigation).getByRole('link', { name })).toBeTruthy();
+    for (const name of ['Tasks', 'Projects', 'Agents', 'Skills', 'Collaborators']) expect(within(navigation).getByRole('link', { name })).toBeTruthy();
     for (const name of ['Backlog', 'Todo', 'In progress', 'In review', 'Blocked', 'Done', 'Cancelled']) expect(screen.getByRole('region', { name })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /run agent/i })).toBeNull();
     expect(screen.queryByRole('combobox', { name: /organization/i })).toBeNull();
@@ -151,6 +151,7 @@ describe('Paperclip-inspired workspace with real task endpoints', () => {
     let requests = 0;
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
       if (url === '/api/catalog') return response(catalog);
+      if (url.startsWith('/api/tasks/pull-requests')) return response({ pullRequests: {} });
       requests += 1;
       return response(requests === 1 ? { tasks: page, total: 101 } : requests === 2 ? { tasks: [page[99], { ...task, id: 'tail' }], total: 102 } : { tasks: [], total: 102 });
     }));

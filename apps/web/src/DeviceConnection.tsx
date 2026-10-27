@@ -2,11 +2,12 @@ import { ExternalLink, LoaderCircle, Plug, type LucideIcon } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react';
 import type { ConnectionStatus } from '../../../packages/runner/src/device-login';
 import { ApiError, failureMessage, request } from './api';
+import type { RuntimeUsage } from '../../../packages/domain/src/runtimes';
 import { ConnectorCard } from './ui/ConnectorCard';
 
 /** Device-code sign-in (Codex, GitHub): the user opens a link and types the code shown here. */
-export function DeviceConnection({ name, title, icon, description, note, onSessionExpired, pollMs = 3000 }: {
-  name: 'codex' | 'github'; title: string; icon?: LucideIcon; description: string; note?: string; onSessionExpired: () => void; pollMs?: number;
+export function DeviceConnection({ name, title, icon, description, note, usage, onSessionExpired, pollMs = 3000 }: {
+  name: 'codex' | 'github'; title: string; icon?: LucideIcon; description: string; note?: string; usage?: RuntimeUsage | null; onSessionExpired: () => void; pollMs?: number;
 }) {
   const base = `/api/runtime/${name}`;
   const [status, setStatus] = useState<ConnectionStatus | null>(null);
@@ -41,7 +42,7 @@ export function DeviceConnection({ name, title, icon, description, note, onSessi
 
   const state = !status ? null : !status.installed ? { label: 'Not installed', tone: 'warning' as const }
     : status.connected ? { label: `Connected as ${status.account ?? 'an account'}`, tone: 'success' as const } : { label: 'Not connected', tone: 'neutral' as const };
-  return <ConnectorCard id={name} icon={icon ?? Plug} title={title} state={state}>
+  return <ConnectorCard id={name} icon={icon ?? Plug} title={title} state={state} usage={usage}>
     <p className="muted">{description}</p>
     {note && <p className="form-note">{note}</p>}
     {status && !status.installed && <p className="notice is-warning">{title} CLI is not installed in this runtime. Rebuild the container image.</p>}

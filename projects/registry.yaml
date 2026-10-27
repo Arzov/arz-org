@@ -7,6 +7,8 @@ workspace:
 central_repository:
   github: Arzov/arz-org
   directory: arz-org
+  layer: Company configuration
+  purpose: Canonical agents, skills, policies, project registry and Arzov Control itself.
 projects:
   arzov:
     scope: ARZ
@@ -15,6 +17,8 @@ projects:
       - github: Arzov/arz-credentials
         directory: arz-credentials
         role: signing
+        layer: iOS signing
+        purpose: Private Fastlane Match certificates and profiles; one signing branch per project and environment.
         access: explicit-credential-sensitive-envelope
   streeling:
     scope: STG
@@ -23,9 +27,15 @@ projects:
       - github: Arzov/stg-api
         directory: stg-api
         role: backend
+        layer: Backend API
+        purpose: Ktor REST API for auth, users, teams and matches.
       - github: Arzov/stg-app
         directory: stg-app
         role: mobile
+        layer: Mobile app
+        purpose: Kotlin Multiplatform app for Android and iOS.
       - github: Arzov/stg-infra
         directory: stg-infra
         role: infrastructure
+        layer: Infrastructure
+        purpose: Terraform for the DEV and PRD environments.

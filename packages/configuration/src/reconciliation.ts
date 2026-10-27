@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
-import { agentSchema, organizationSchema, projectSchema, skillSchema } from './schema.ts';
+import { agentSchema, organizationSchema, projectSchema, registrySchema, skillSchema } from './schema.ts';
 import { SourceReader } from './sources.ts';
 
 const fromRevision = '467f09771cbd513dfd68bd415a9bd5a1de52c47113cc45513c8e1bf2afaa40d4';
@@ -39,10 +39,15 @@ export function validateRegisteredChanges(changes: unknown): RegisteredConfigura
 }
 
 const uniqueKeys = (items: { key: string }[]) => new Set(items.map((item) => item.key)).size === items.length;
+// Snapshots stored before descriptions and repositories existed lack them; both are descriptive content.
+const repositories = registrySchema.shape.central_repository.strict().array().optional();
+const details = { description: z.string().optional(), repositories };
+const snapshotProject = z.discriminatedUnion('key', [projectSchema.options[0].extend(details), projectSchema.options[1].extend(details)]);
+const projectIdentity = <T extends { description?: unknown; repositories?: unknown }>({ description: _description, repositories: _repositories, ...project }: T) => project;
 const snapshotFields = {
   revision: sha256,
   organization: organizationSchema,
-  projects: z.array(projectSchema).length(2).refine(uniqueKeys, 'Duplicate project'),
+  projects: z.array(snapshotProject).length(2).refine(uniqueKeys, 'Duplicate project'),
   skills: z.array(skillSchema.extend({ project: z.enum(['arzov', 'streeling']), contentHash: sha256 })
     .refine((skill) => skill.key === `arzov/${skill.name}`, 'Skill key/name mismatch')
     .refine((skill) => skill.project === (skill.name.startsWith('stg-') ? 'streeling' : 'arzov'), 'Skill project mismatch'))
@@ -50,7 +55,7 @@ const snapshotFields = {
 };
 const desiredSchema = z.strictObject({
   ...snapshotFields,
-  agents: z.array(agentSchema.omit({ instructions: true }).extend({ instructionHash: sha256 }))
+  agents: z.array(agentSchema.omit({ instructions: true }).extend({ description: z.string().optional(), instructionHash: sha256 }))
     .length(2).refine(uniqueKeys, 'Duplicate agent'),
 });
 // Legacy snapshots predate the two-agent enum and may predate runtimePolicy.
@@ -62,6 +67,7 @@ const legacySchema = z.strictObject({
     name: z.string().trim().min(1),
     role: z.string().trim().min(1),
     reportsTo: z.literal('ceo').optional(),
+    description: z.string().optional(),
     skills: z.array(z.string().min(1)).min(1),
     profiles: z.array(z.enum(['claude', 'codex', 'opencode'])).min(1).max(3)
       .refine((items) => new Set(items).size === items.length, 'Duplicate profile'),
@@ -79,7 +85,7 @@ export function assertWorkerConsolidation(beforeSnapshot: unknown, desired: unkn
   if (before.revision !== fromRevision) fail();
   const byKey = <T extends { key: string }>(items: T[]) => [...items].sort((a, b) => a.key.localeCompare(b.key));
   if (!isDeepStrictEqual(before.organization, after.organization)
-    || !isDeepStrictEqual(byKey(before.projects), byKey(after.projects))) fail();
+    || !isDeepStrictEqual(byKey(before.projects).map(projectIdentity), byKey(after.projects).map(projectIdentity))) fail();
   // Revision labels do not authenticate persisted JSON. This assumes a trusted stored
   // projection; compare its semantic inventory and every unchanged source bundle.
   const changedBundles = new Set(['arzov/arz-str-core', 'arzov/arz-str-worker']);
@@ -114,13 +120,13 @@ export function assertWorkerConsolidation(beforeSnapshot: unknown, desired: unkn
 
 /**
  * Automatic changes: organization, projects and agents identical; every existing skill keeps its identity.
- * Only text differs (`content-only`), or new skills were added (`skills-added`). Anything else fails closed.
+ * Descriptions, project repositories and other text may differ (`content-only`), or new skills were added (`skills-added`). Anything else fails closed.
  */
 export function classifyAutomaticChange(beforeSnapshot: unknown, desired: unknown): 'content-only' | 'skills-added' {
   const before = desiredSchema.parse(beforeSnapshot);
   const after = desiredSchema.parse(desired);
-  const shape = ({ revision: _revision, agents, skills: _skills, ...rest }: z.infer<typeof desiredSchema>) => ({
-    ...rest, agents: agents.map(({ instructionHash: _hash, ...agent }) => agent),
+  const shape = ({ revision: _revision, agents, projects, skills: _skills, ...rest }: z.infer<typeof desiredSchema>) => ({
+    ...rest, projects: projects.map(projectIdentity), agents: agents.map(({ instructionHash: _hash, description: _description, ...agent }) => agent),
   });
   const identity = ({ contentHash: _hash, description: _description, ...skill }: z.infer<typeof desiredSchema>['skills'][number]) => skill;
   const desiredSkills = new Map(after.skills.map((skill) => [skill.key, identity(skill)]));
