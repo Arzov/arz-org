@@ -26,7 +26,7 @@ describe('managed Git attribution without borrowing collaborator credentials', (
   };
   it('separates visible human authorship from the service committer and stable provenance', () => {
     const result = buildCommitAttribution(input);
-    expect(result.env).toEqual({ GIT_AUTHOR_NAME: 'Franco Barrientos via Arzov Control', GIT_AUTHOR_EMAIL: input.service.email, GIT_COMMITTER_NAME: input.service.name, GIT_COMMITTER_EMAIL: input.service.email });
+    expect(result.env).toEqual({ GIT_AUTHOR_NAME: 'Franco Barrientos via Arzov Org', GIT_AUTHOR_EMAIL: input.service.email, GIT_COMMITTER_NAME: input.service.name, GIT_COMMITTER_EMAIL: input.service.email });
     expect(result.trailers).toEqual(['Arzov-Actor: user-123', 'Arzov-Task: ARZ-7', 'Arzov-Agent: worker', 'Arzov-Run: run-123']);
     expect(result).not.toHaveProperty('command');
   });

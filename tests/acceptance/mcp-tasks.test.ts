@@ -8,7 +8,7 @@ import { createApp } from '../../apps/api/src/app.ts';
 import type { Connections } from '../../apps/api/src/connections.ts';
 import type { AgentRunner, RunInput } from '../../packages/runner/src/claude.ts';
 
-describe('Arzov Control MCP task tools for agent runs', () => {
+describe('Arzov Org MCP task tools for agent runs', () => {
   let directory: string;
   let app: Awaited<ReturnType<typeof createApp>>;
   let cookie: string;
@@ -74,7 +74,7 @@ describe('Arzov Control MCP task tools for agent runs', () => {
     await withRunToken(async (token) => {
       const init = await rpc(token, { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'claude-code', version: '2' } } });
       expect(init.statusCode).toBe(200);
-      expect(init.json()).toMatchObject({ jsonrpc: '2.0', id: 1, result: { protocolVersion: '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'arzov-control' } } });
+      expect(init.json()).toMatchObject({ jsonrpc: '2.0', id: 1, result: { protocolVersion: '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'arzov-org' } } });
       expect((await rpc(token, { jsonrpc: '2.0', id: 11, method: 'initialize' })).json().result.protocolVersion).toBe('2025-06-18');
       const unfiltered = await rpc(token, { jsonrpc: '2.0', id: 12, method: 'tools/call', params: { name: 'list_tasks' } });
       expect(JSON.parse(unfiltered.json().result.content[0].text)).toEqual({ total: 0, tasks: [] });

@@ -93,6 +93,6 @@ export function RuntimePage({ onSessionExpired }: { onSessionExpired: () => void
     <DeviceConnection name="codex" title="Codex" icon={Terminal} description="Your ChatGPT plan, signed in with a one-time device code." usage={of('codex')} onSessionExpired={onSessionExpired} />
     <OpenCodeProviders onSessionExpired={onSessionExpired} usage={of('opencode')} />
     <DeviceConnection name="github" title="GitHub" icon={FolderGit2} description="Your GitHub account: you and your agents see the repositories you can access."
-      note="The GitHub CLI token includes the repo scope; Arzov Control only performs read requests with it." onSessionExpired={onSessionExpired} />
+      note="The GitHub CLI token includes the repo scope; Arzov Org only performs read requests with it." onSessionExpired={onSessionExpired} />
   </div>;
 }

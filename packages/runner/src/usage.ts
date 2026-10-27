@@ -24,7 +24,7 @@ const windowLabel = (minutes: number) => minutes === 300 ? '5-hour window' : min
 /** Codex's app server answers `account/rateLimits/read` over JSON-RPC on stdio; it exits on end of input, so stdin stays open. */
 async function codex(run: CommandRunner): Promise<RuntimeUsage> {
   const requests = [
-    { id: 1, method: 'initialize', params: { clientInfo: { name: 'arzov-control', version: '0.1.0' } } },
+    { id: 1, method: 'initialize', params: { clientInfo: { name: 'arzov-org', version: '0.1.0' } } },
     { method: 'initialized' },
     { id: 2, method: 'account/rateLimits/read' },
   ].map((message) => JSON.stringify(message)).join('\n') + '\n';

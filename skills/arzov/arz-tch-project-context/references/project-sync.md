@@ -1,6 +1,6 @@
-# Arzov Control Project and Repository Policy
+# Arzov Org Project and Repository Policy
 
-`projects/registry.yaml` owns the portable project/repository inventory; `projects/{project}/README.md` owns project context. Arzov Control holds the runtime work state.
+`projects/registry.yaml` owns the portable project/repository inventory; `projects/{project}/README.md` owns project context. Arzov Org holds the runtime work state.
 
 | Concern | Rule |
 |---|---|
@@ -11,7 +11,7 @@
 | Change registry/context | Only when explicitly in scope; use `arz-org` worktree because this repository changes |
 | Configure a project | Explicit request; verify installed provider support and reconcile declared identity/repos without overwriting unrelated settings |
 | Runtime state | IDs, host paths, sessions, secrets, connections, and budgets stay out of the registry |
-| Conflict | Record in Arzov Control Task; do not invent identity or mutate unrelated repositories |
+| Conflict | Record in Arzov Org Task; do not invent identity or mutate unrelated repositories |
 
 ## Project Skills
 

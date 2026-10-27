@@ -171,7 +171,6 @@ describe('persisted task board HTTP contract', () => {
     database.exec('DROP TABLE chat_activity; DROP TABLE chat_runtime_session; DROP TABLE chat_message; DROP TABLE chat_run; DROP TABLE chat_session;');
     database.exec('DROP TABLE task_event; DROP TABLE task; DROP TABLE task_agent; DROP TABLE task_project;');
     database.exec('DROP TABLE IF EXISTS configuration_change;');
-    database.exec('ALTER TABLE installation DROP COLUMN source_commit; DROP TABLE organization_sync;');
     database.prepare('DELETE FROM __drizzle_migrations WHERE created_at > (SELECT min(created_at) FROM __drizzle_migrations)').run();
     database.close();
     app = await createApp(settings());

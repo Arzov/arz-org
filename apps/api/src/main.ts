@@ -7,8 +7,7 @@ import fastifyStatic from '@fastify/static';
 import { writePrivateFile } from '../../../packages/persistence/src/index.ts';
 import { parse as parseYaml } from 'yaml';
 import { createProcessRunner } from '../../../packages/runner/src/claude.ts';
-import { adoptSharedLogins, createUserHomes } from '../../../packages/runner/src/homes.ts';
-import { organizationSource } from '../../../packages/runner/src/git.ts';
+import { createUserHomes } from '../../../packages/runner/src/homes.ts';
 import { createApp } from './app.ts';
 import { createPersonalServices } from './personal.ts';
 
@@ -47,10 +46,6 @@ async function main() {
     agentRunner: createProcessRunner(),
     connections: personal.connections,
     environment: personal.environment,
-    // Logins from the former shared installation belong to the bootstrap administrator.
-    adoptSharedLogins: (adminId) => adoptSharedLogins(home, homes.path(adminId), process.env.CLAUDE_CONFIG_DIR ?? resolve(home, '.claude')),
-    // Central organization repository checked out under the data volume; an administrator syncs it with their own GitHub login.
-    organization: { directory: resolve(dataDirectory, 'orgs'), ...organizationSource(process.env), gitEnv: (user) => ({ HOME: homes.env(user.id).HOME!, GH_CONFIG_DIR: homes.env(user.id).GH_CONFIG_DIR! }) },
     // Agents run inside this runtime and reach the MCP endpoint over loopback.
     mcpUrl: `http://127.0.0.1:${port}/api/mcp`,
   });
@@ -73,6 +68,6 @@ async function main() {
 
 // Never serialize startup errors: provider errors can contain SQL inputs or secrets.
 void main().catch(() => {
-  console.error('Arzov Control failed to start. Check private data-file permissions, persistent secret, configured source revision, and port configuration.');
+  console.error('Arzov Org failed to start. Check private data-file permissions, persistent secret, configured source revision, and port configuration.');
   process.exitCode = 1;
 });

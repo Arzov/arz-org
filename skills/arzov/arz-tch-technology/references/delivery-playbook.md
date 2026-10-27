@@ -1,6 +1,6 @@
 # Technology Delivery Playbook
 
-- Arzov Control Tasks own lifecycle, evidence, closure under `skills/arzov/arz-str-work-management/references/task-policy.md`; GitHub repositories, branches, labels, commits, PRs only. No Issue/Project automation or duplicate active repository specification.
+- Arzov Org Tasks own lifecycle, evidence, closure under `skills/arzov/arz-str-work-management/references/task-policy.md`; GitHub repositories, branches, labels, commits, PRs only. No Issue/Project automation or duplicate active repository specification.
 | Reference | Canonical file |
 |---|---|
 | Mission, vision, decision filter, communication | `skills/arzov/arz-str-core/references/standards.md` |
@@ -39,7 +39,7 @@ Follow `skills/arzov/arz-str-work-management/references/task-policy.md` without 
 
 - The CEO owns investigation, Planning Gate, DAG, route decisions, validation, delegation, fan-in, and recommendation.
 - Read `arz-org` checkout as configuration without a worktree unless files there change; no submodule/central-route prerequisite. Execute approved safe packages; production waits for Planning.
-- SDD artifacts support the Arzov Control Task, never a duplicate lifecycle/closure record.
+- SDD artifacts support the Arzov Org Task, never a duplicate lifecycle/closure record.
 
 GitHub control plane:
 
@@ -47,7 +47,7 @@ GitHub control plane:
 - Approved bounded safe operations need no per-command confirmation; commits/pushes require explicit user request or envelope inclusion.
 - Verify every mutation with a read-only receipt.
 - Irreversible or wide-blast operations — delete/rename/transfer, `--force`, ruleset replacement, bulk edits — get explicit confirmation first.
-- A passing build, commit, PR, or CEO fan-in never closes/cancels/reopens an Arzov Control Task; human decision required.
+- A passing build, commit, PR, or CEO fan-in never closes/cancels/reopens an Arzov Org Task; human decision required.
 - CEO inventories residual work under `gitflow-guide.md`; preserve dirty/unrelated artifacts and require exact authorized cleanup disposition.
 - Skills/agents change only on explicit human request/manual operation; never incidental fixes, capture, promotion, or automatic syncing.
 
@@ -59,13 +59,13 @@ Clients share accessible durable artifacts, not conversations, session tasks, di
 
 | Artifact | Durable across a runtime switch |
 |---|---|
-| Arzov Control Task thread, plan, artifacts, run receipts | Yes, when accessible |
+| Arzov Org Task thread, plan, artifacts, run receipts | Yes, when accessible |
 | Open PR branches | Yes |
 | Task versioned plan | Yes, when accessible |
 | Conversation memory and in-session task state | No |
 
 - Do not rely on conversation memory to carry mid-work state across a runtime switch.
-- Record checkpoints in Arzov Control: exact branch/commit/PR/provider references, blockers, next step, actual executor and evidence; never GitHub task automation.
+- Record checkpoints in Arzov Org: exact branch/commit/PR/provider references, blockers, next step, actual executor and evidence; never GitHub task automation.
 - Cold starts resume from accessible Task/plan/PR/provider artifacts; unavailable context/tools remain reported limits.
 
 ## Validation Policy
@@ -232,7 +232,7 @@ Output of an investigation:
 | Risks | What could break |
 
 - Plans are atomized, with a minimum of 5–10 steps; each step is specific (e.g., "MODIFY `User.kt` — add `oauthProvider` field"), never vague (e.g., "refactor auth").
-- For features: findings, risks, test contract, delivery steps in Arzov Control Task's versioned plan — `skills/arzov/arz-str-sdd/SKILL.md`.
+- For features: findings, risks, test contract, delivery steps in Arzov Org Task's versioned plan — `skills/arzov/arz-str-sdd/SKILL.md`.
 
 ## Adversarial Review
 
@@ -295,7 +295,7 @@ The CEO decides whether to review directly or use a fresh worker context based o
 
 The CEO dispatches complete envelopes and owns the plan, frozen contracts, decisions, and fan-in in either runtime.
 
-- Delegation references the Arzov Control Task/approved plan and complete bounded envelope.
+- Delegation references the Arzov Org Task/approved plan and complete bounded envelope.
 
 ### Evaluation pattern (before delegating)
 

@@ -36,7 +36,7 @@ function SignIn({ onAuthenticated, notice }: { onAuthenticated: (user: User) => 
     }
   }
 
-  return <AuthPanel eyebrow="Your workspace" title="Welcome to Arzov Control">
+  return <AuthPanel eyebrow="Your workspace" title="Welcome to Arzov Org">
     <p className="muted">Sign in to work with your CEO agent, tasks and repositories.</p>
     {notice && <p className="notice" role="status">{notice}</p>}
     <form onSubmit={submit} aria-busy={pending}>
@@ -201,7 +201,7 @@ export function App() {
   return <div className="app-shell">
     <a className="skip-link" href="#main">Skip to content</a>
     <header className="topbar">
-      <div className="brand"><span className="brand-mark" aria-hidden="true">A</span><span>Arzov <span className="brand-light">Control</span></span></div>
+      <div className="brand"><span className="brand-mark" aria-hidden="true">A</span><span>Arzov <span className="brand-light">Org</span></span></div>
       {session && !invitationToken && <div className="account"><span>{session.email} <span className="role-badge">{session.role}</span></span><button type="button" disabled={signingOut || rotatingPassword} onClick={() => void signOut()}>{signingOut ? 'Signing out…' : 'Sign out'}</button></div>}
     </header>
     <main id="main" tabIndex={-1}>
@@ -213,6 +213,6 @@ export function App() {
         : session.mustChangePassword ? <ChangePassword user={session} onAuthenticated={setSession} disabled={signingOut} onPendingChange={setRotatingPassword} />
         : null}
     </main>
-    <footer>Arzov Control</footer>
+    <footer>Arzov Org</footer>
   </div>;
 }

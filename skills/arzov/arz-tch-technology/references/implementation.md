@@ -15,7 +15,7 @@
 
 ## SDD Intake
 
-- A feature arrives through an Arzov Control Task/approved plan; implement only delegated IDs/paths and report evidence.
+- A feature arrives through an Arzov Org Task/approved plan; implement only delegated IDs/paths and report evidence.
 - CEO owns shared Task/plan updates and fan-in; worker never accepts or closes work.
 - For any other shared checklist, the CEO owns the update unless the envelope explicitly grants that exact file.
 

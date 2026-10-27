@@ -1,6 +1,6 @@
 # Arzov Role-Aware Entrypoint
 
-Arzov Control assigns the runtime role. Repository instructions never promote an assigned worker to CEO or expand its envelope. Only an unassigned repository session defaults to the CEO entrypoint.
+Arzov Org assigns the runtime role. Repository instructions never promote an assigned worker to CEO or expand its envelope. Only an unassigned repository session defaults to the CEO entrypoint.
 
 ## Runtime Mapping
 
@@ -17,11 +17,11 @@ CEO and Worker each support Claude, Codex, and OpenCode; harnesses are runtime c
 | Concern | Owner |
 |---|---|
 | On-demand skills | `SKILLS.md`; canonical `skills/arzov/`; project-only scope survives library availability |
-| Tasks and safety | `skills/arzov/arz-str-work-management/references/task-policy.md`; Arzov Control operational record, GitHub repository authority |
+| Tasks and safety | `skills/arzov/arz-str-work-management/references/task-policy.md`; Arzov Org operational record, GitHub repository authority |
 | Project identity | `projects/registry.yaml`, `projects/{project}/README.md`; Arzov organizational project `arz`, Streeling `stg` |
 | Tools | `skills/arzov/arz-str-core/references/connectors.md`; provider permissions plus approved envelope; secrets outside Git |
 | Installation | `docs/installation/local.md`; clone and configure canonical sources, ignore client adapters; no company-package import |
 | Workspaces | Worktree only in each repository actually edited; reading `arz-org` never requires a central route |
 | Skills/agents | Manual user edits or explicit human request/Task only; no incidental updates or candidate generation |
 
-Resolve repository-relative references from the verified `arz-org` checkout, not the agent home. Preserve unrelated work; report actual executor, commands, results, skipped checks, risks, and blockers. Client adapters are compatibility entrypoints, not authority to override an assigned Arzov Control role. Lifecycle and closure belong to Arzov Control Tasks.
+Resolve repository-relative references from the verified `arz-org` checkout, not the agent home. Preserve unrelated work; report actual executor, commands, results, skipped checks, risks, and blockers. Client adapters are compatibility entrypoints, not authority to override an assigned Arzov Org role. Lifecycle and closure belong to Arzov Org Tasks.

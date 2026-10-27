@@ -1,4 +1,4 @@
-# Arzov Control — First Implementation Slice
+# Arzov Org — First Implementation Slice
 
 ## Intent and Boundary
 

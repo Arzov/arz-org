@@ -111,14 +111,14 @@ describe('repositories', () => {
   it('lists repositories and opens one with its README, branches and open pull requests', async () => {
     vi.stubGlobal('fetch', vi.fn(async (path: string) => path === '/api/repositories' ? json({ repositories: [repo] }) : json({
       repository: repo, readme: '# Arzov\n\nThe **org** repo.', branches: [{ name: 'main', protected: true }, { name: 'dev', protected: false }],
-      pullRequests: [{ number: 281, title: 'Port to Arzov Control', author: 'franco', url: 'https://github.com/Arzov/arz-org/pull/281', draft: false, branch: 'feat', updatedAt: '2026-10-26T00:00:00Z' }],
+      pullRequests: [{ number: 281, title: 'Port to Arzov Org', author: 'franco', url: 'https://github.com/Arzov/arz-org/pull/281', draft: false, branch: 'feat', updatedAt: '2026-10-26T00:00:00Z' }],
     })));
     render(<Repositories onSessionExpired={vi.fn()} />);
     await userEvent.click(await screen.findByRole('button', { name: /arz-org/ }));
     expect(await screen.findByRole('heading', { name: 'Arzov' })).toBeInTheDocument();
     expect(screen.getByText('org')).toHaveProperty('tagName', 'STRONG');
     expect(screen.getByText(/main · protected/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /#281 Port to Arzov Control/ })).toHaveAttribute('href', 'https://github.com/Arzov/arz-org/pull/281');
+    expect(screen.getByRole('link', { name: /#281 Port to Arzov Org/ })).toHaveAttribute('href', 'https://github.com/Arzov/arz-org/pull/281');
     await userEvent.click(screen.getByRole('button', { name: 'All repositories' }));
     expect(screen.getByRole('button', { name: /arz-org/ })).toBeInTheDocument();
   });

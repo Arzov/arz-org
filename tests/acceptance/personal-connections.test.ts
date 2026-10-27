@@ -1,14 +1,13 @@
 import { EventEmitter } from 'node:events';
-import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createApp } from '../../apps/api/src/app.ts';
 import { createPersonalServices } from '../../apps/api/src/personal.ts';
 import { adapters } from '../../packages/runner/src/adapters.ts';
 import type { SpawnProcess } from '../../packages/runner/src/claude.ts';
-import { adoptSharedLogins, createUserHomes } from '../../packages/runner/src/homes.ts';
+import { createUserHomes } from '../../packages/runner/src/homes.ts';
 
 let directory: string;
 beforeEach(async () => { directory = await mkdtemp(join(tmpdir(), 'arz-personal-')); });
@@ -23,29 +22,6 @@ describe('one private runtime home per person', () => {
     expect((await stat(home)).mode & 0o777).toBe(0o700);
     expect(homes.env('user-2').HOME).not.toBe(env.HOME);
     for (const unsafe of ['../root', '', 'a/b']) expect(() => homes.env(unsafe)).toThrow('Invalid user id');
-  });
-
-  it('hands the former shared logins to one person once, keeping anything they already have', async () => {
-    const shared = join(directory, 'node');
-    const claude = join(directory, 'claude-volume');
-    const home = join(directory, 'users', 'admin');
-    await mkdir(join(shared, '.codex'), { recursive: true });
-    await writeFile(join(shared, '.codex', 'auth.json'), 'codex-login');
-    await mkdir(join(shared, '.config/gh'), { recursive: true });
-    await writeFile(join(shared, '.config/gh', 'hosts.yml'), 'shared-gh');
-    await mkdir(claude, { recursive: true });
-    await writeFile(join(claude, '.credentials.json'), 'claude-login');
-    await mkdir(join(home, '.config/gh'), { recursive: true });
-    await writeFile(join(home, '.config/gh', 'hosts.yml'), 'own-gh');
-    expect(await adoptSharedLogins(shared, home, claude)).toEqual(['.claude', '.codex']);
-    expect(await readFile(join(home, '.claude', '.credentials.json'), 'utf8')).toBe('claude-login');
-    expect(await readFile(join(home, '.codex', 'auth.json'), 'utf8')).toBe('codex-login');
-    expect(await readFile(join(home, '.config/gh', 'hosts.yml'), 'utf8')).toBe('own-gh');
-    expect(await readdir(claude)).toEqual([]);
-    expect(await readdir(join(shared, '.codex'))).toEqual([]);
-    await writeFile(join(claude, '.credentials.json'), 'new-shared');
-    expect(await adoptSharedLogins(shared, home, claude)).toEqual([]);
-    expect(await readFile(join(home, '.claude', '.credentials.json'), 'utf8')).toBe('claude-login');
   });
 
   it('creates each person\'s services once, running their CLIs with their own home', async () => {
@@ -77,10 +53,4 @@ describe('agent runs act with the sender\'s logins and cannot read other homes',
     expect(adapters.claude.invocation({ ...input, deniedPaths: [] }).args).not.toContain('--disallowedTools');
   });
 
-  it('hands the bootstrap administrator the shared logins at startup', async () => {
-    const adopt = vi.fn(async () => []);
-    const app = await createApp({ databasePath: join(directory, 'app.sqlite'), configRoot: process.cwd(), baseUrl: 'http://localhost:3000', authSecret: 'synthetic-personal-key-not-real-credentials', bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial'), adoptSharedLogins: adopt });
-    try { expect(adopt).toHaveBeenCalledWith(expect.stringMatching(/\S/)); }
-    finally { await app.close(); }
-  });
 });

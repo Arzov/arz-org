@@ -39,7 +39,7 @@ export function promptWithHistory(unseen: Pick<ChatMessage, 'role' | 'body'>[], 
     size += line.length;
   }
   const omitted = kept.length < lines.length ? '(earlier messages omitted)\n\n' : '';
-  return `Conversation so far in this Arzov Control session (earlier turns may come from other agents or runtimes):\n\n${omitted}${kept.join('\n\n')}\n\n---\n${message}`;
+  return `Conversation so far in this Arzov Org session (earlier turns may come from other agents or runtimes):\n\n${omitted}${kept.join('\n\n')}\n\n---\n${message}`;
 }
 
 function assertChoice(harness: Harness, model: string, effort: string | null) {

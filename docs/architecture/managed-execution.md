@@ -6,7 +6,7 @@ Approved change: replace harness-specific Workers with one logical `Worker`; inh
 |---|---|
 | Platform credentials | Operator-configured service identity; users do not supply local Git credentials. Admin capability never grants the agent permission to bypass application approvals or branch protection |
 | Human review | Collaborator completion requests enter `in_review`; only an authorized admin can accept as `done`; GitHub merge is not task acceptance |
-| Git author | Human display name explicitly suffixed `via Arzov Control`; verified configured service email, no invented personal address |
+| Git author | Human display name explicitly suffixed `via Arzov Org`; verified configured service email, no invented personal address |
 | Git committer | Actual configured service identity; no global Git configuration changes |
 | Provenance | Stable actor, Task, agent and run trailers plus the application's audit; no secrets in metadata |
 | Subscription identity | Service tool credentials do not authorize pooled/shared AI subscriptions; provider-supported account rights still apply |

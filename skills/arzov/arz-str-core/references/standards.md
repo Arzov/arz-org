@@ -42,7 +42,7 @@ Bureaucracy is a cost, not a virtue — apply each rule in proportion to actual 
 
 ### Google Cloud Operator Authentication
 
-- For Google Cloud investigation, prefer the configured authorized Arzov Control GCP integration when supported; otherwise use the active working user's native `gcloud` authentication and its granted permissions. Do not silently switch authentication identities.
+- For Google Cloud investigation, prefer the configured authorized Arzov Org GCP integration when supported; otherwise use the active working user's native `gcloud` authentication and its granted permissions. Do not silently switch authentication identities.
 - A service account is used only when the user explicitly identifies a bounded test that uses that service account. Never activate, request, print, copy, or persist service-account credentials outside that explicit test.
 - If the active user's Google Cloud authentication or requested permission is unavailable, report the provider limitation and the denied operation. Do not ask for credentials or attempt an unapproved identity change.
 - DEV is the normal Google Cloud working environment. Read and bounded DEV mutations that the approved envelope permits proceed without an additional environment-specific confirmation, subject to the general safety rules above.
@@ -94,21 +94,21 @@ The CEO is accountable across all departments:
 
 `worker` may execute bounded packages in any department but owns no department, decision, or fan-in. Functions requiring human expertise remain with the CEO or a named human owner.
 ## Specification-Driven Delivery
-- Active specifications belong to the Arzov Control Task and its versioned plan: `skills/arzov/arz-str-sdd/SKILL.md`.
+- Active specifications belong to the Arzov Org Task and its versioned plan: `skills/arzov/arz-str-sdd/SKILL.md`.
 - In `arz-org`: historical organization specs `.ai/specs/`; historical project specs `.ai/projects/{project}/specs/`; all canonical company and project skills `skills/arzov/{name}/SKILL.md`, frontmatter `key: arzov/{name}`. Project skill bodies explicitly scope to their owning project only. Old `projects/` spec roots are inactive.
 
 ## Delegation
 - The CEO uses dependency graphs and complete work-package envelopes for `worker`. Canonical contract: `skills/arzov/arz-str-core/references/delegation-contract.md`.
 
 ## Central Work
-- Request-to-closure workflow: `skills/arzov/arz-str-work-management/references/task-policy.md`; Arzov Control Tasks own active work/history.
-- `Arzov/arz-org` owns configuration; read its checkout without a worktree when no files there change. Arzov Control record contract: `skills/arzov/arz-str-core/references/work-tracking.md`. GitHub owns repositories, branches, labels, commits, and PRs only; no Issue/Project task automation.
+- Request-to-closure workflow: `skills/arzov/arz-str-work-management/references/task-policy.md`; Arzov Org Tasks own active work/history.
+- `Arzov/arz-org` owns configuration; read its checkout without a worktree when no files there change. Arzov Org record contract: `skills/arzov/arz-str-core/references/work-tracking.md`. GitHub owns repositories, branches, labels, commits, and PRs only; no Issue/Project task automation.
 
 ## Repository-Role GitFlow
 
 Canonical owner: `skills/arzov/arz-tch-technology/references/gitflow-guide.md`.
 
-- Code repositories actually edited: `main`/`dev`, unified GitFlow, own ignored `.ai/.worktrees/{SCOPE}-{task-reference}-{slug}/`; no mandatory central route, bundles, submodules, or gitlinks. Task references come from Arzov Control, not a required numeric GitHub Issue.
+- Code repositories actually edited: `main`/`dev`, unified GitFlow, own ignored `.ai/.worktrees/{SCOPE}-{task-reference}-{slug}/`; no mandatory central route, bundles, submodules, or gitlinks. Task references come from Arzov Org, not a required numeric GitHub Issue.
 - Fastlane Match credentials are the repository-role exception: `Arzov/arz-credentials` keeps administrative `main` plus persistent `{project}-{dev|prd}` branches selected by Match. These branches are environment state, not temporary work, and are excluded from ordinary PR cleanup. LOC has no credentials branch.
 
 ## Environments

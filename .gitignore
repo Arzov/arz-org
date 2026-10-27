@@ -69,7 +69,7 @@ temp/
 !/.codex/agents/ceo.toml
 !/.codex/agents/worker.toml
 
-# Arzov Control local data, test coverage, and build output
+# Arzov Org local data, test coverage, and build output
 /var/
 /.runtime/
 /coverage/

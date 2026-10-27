@@ -1,6 +1,6 @@
 # Local Container Foundation
 
-`compose.yaml` builds a non-root application with a read-only root filesystem, a `/data` volume, an `agent-home` volume (`/home/node`; per-user CLI homes under `/home/node/users/<userId>` with each person's Claude, Codex, OpenCode and GitHub logins) and a `claude-home` volume (former shared Claude login, moved to the bootstrap administrator on first start; then empty). Only loopback port 3000 is published. No Docker socket, provider credentials, host home, or repository worktree is mounted.
+`compose.yaml` builds a non-root application with a read-only root filesystem, a `/data` volume, an `agent-home` volume (`/home/node`; per-user CLI homes under `/home/node/users/<userId>` with each person's Claude, Codex, OpenCode and GitHub logins). Only loopback port 3000 is published. No Docker socket, provider credentials, host home, or repository worktree is mounted.
 
 | Operation | Command / boundary |
 |---|---|
@@ -16,6 +16,6 @@
 | Normal shutdown | `docker compose down`; volume preserved |
 | Destructive reset | Not part of ordinary startup; deleting `app-data` destroys identities and operational data and requires exact confirmation |
 
-The authentication secret is generated once in `/data/auth-secret`, with private file permissions. Preserve it with its database; do not regenerate it on restart. Initial-password files never reset an existing admin. Organization configuration is read from the central repository checkout in `/data/orgs/<orgKey>/central` (`ARZ_ORG_REPOSITORY`, `ARZ_ORG_BRANCH`; the image includes `git`). An administrator syncs it from Projects; the fetch uses that administrator's GitHub login. Until the first sync, or when the checkout is unusable, the configuration copied into the image applies; image-sourced drift beyond content-only edits and added skills still requires a registered reconciliation.
+The authentication secret is generated once in `/data/auth-secret`, with private file permissions. Preserve it with its database; do not regenerate it on restart. Initial-password files never reset an existing admin. Organization configuration comes from the files copied into the image (until it moves to the database); drift beyond content-only edits and added skills requires a registered reconciliation. The image includes `git` for upcoming task worktrees.
 
 The CEO chat spawns the read-only Claude Code CLI inside the container with an allowlisted environment (no application secrets). There are no connectors, file edits, command execution, public TLS endpoint, MFA, or release updater. Do not expose it publicly. Source builds may use native dependency compilers; no project Python tooling is installed in the final image.

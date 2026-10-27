@@ -1,5 +1,5 @@
 /*
- * Arzov Control design tokens — the only place visual values are defined. See apps/web/DESIGN.md.
+ * Arzov Org design tokens — the only place visual values are defined. See apps/web/DESIGN.md.
  *
  * 1. Palette: fixed OKLCH ramps (never used directly by components).
  * 2. Semantic tokens: what a value means (surface, text, line, status); light and dark map the same names.

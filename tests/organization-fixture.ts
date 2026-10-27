@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parse, stringify } from 'yaml';
@@ -50,21 +49,3 @@ export async function addSkill(root: string, name: string): Promise<void> {
 }
 
 const identity = ['-c', 'user.name=Synthetic', '-c', 'user.email=synthetic@example.com', '-c', 'commit.gpgsign=false'];
-export function git(cwd: string, ...args: string[]): string {
-  return execFileSync('git', [...identity, ...args], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
-}
-
-export function commitAll(cwd: string, message: string): string {
-  git(cwd, 'add', '-A');
-  git(cwd, 'commit', '-q', '-m', message);
-  return git(cwd, 'rev-parse', 'HEAD');
-}
-
-/** A local origin with the organization sources on `dev`, standing in for the central GitHub repository. */
-export async function originRepository(directory: string): Promise<{ directory: string; url: string; commit: string }> {
-  await mkdir(directory, { recursive: true });
-  git(directory, 'init', '-q', '-b', 'dev');
-  await copyConfiguration(directory);
-  const commit = commitAll(directory, 'Organization configuration');
-  return { directory, url: `file://${directory}`, commit };
-}

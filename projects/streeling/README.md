@@ -50,7 +50,7 @@ Project acronym `stg`: Streeling; `arz`: organizational Arzov. Work-scope codes 
 
 ## Planning and Skills
 
-Plans, evidence, acceptance, and closure live in Arzov Control Tasks; repository inventory: [registry](../registry.yaml). Knowledge remains under `knowledge/`.
+Plans, evidence, acceptance, and closure live in Arzov Org Tasks; repository inventory: [registry](../registry.yaml). Knowledge remains under `knowledge/`.
 
 | Project-only skill | Canonical source from repository root |
 |---|---|
@@ -61,14 +61,14 @@ These skills apply only to Streeling work. Add or change project skills only thr
 
 ## Repositories
 
-Inventory, layers and purposes: [registry](../registry.yaml); Arzov Control shows them under Projects.
+Inventory, layers and purposes: [registry](../registry.yaml); Arzov Org shows them under Projects.
 
 ## Work and Artifacts
 
 | Artifact | Canonical location |
 |---|---|
-| Canonical work and terminal resolution | Arzov Control Tasks: plan revisions, task thread, evidence, approval, and closure |
+| Canonical work and terminal resolution | Arzov Org Tasks: plan revisions, task thread, evidence, approval, and closure |
 | Product code, configuration, and versioned documentation | The relevant approved Streeling project repository listed above |
-| Durable STG artifacts | An approved Streeling project repository recorded in the Arzov Control Task, as one versioned Markdown or CSV file |
+| Durable STG artifacts | An approved Streeling project repository recorded in the Arzov Org Task, as one versioned Markdown or CSV file |
 
-Resolve independent clones through the registry and `arzov/arz-tch-project-context`. Worktrees only in repositories actually edited: changing `stg-api` alone does not create an `arz-org` route or PR. Follow [Arzov Control Task policy](../../skills/arzov/arz-str-work-management/references/task-policy.md); lifecycle and closure stay in Arzov Control.
+Resolve independent clones through the registry and `arzov/arz-tch-project-context`. Worktrees only in repositories actually edited: changing `stg-api` alone does not create an `arz-org` route or PR. Follow [Arzov Org Task policy](../../skills/arzov/arz-str-work-management/references/task-policy.md); lifecycle and closure stay in Arzov Org.

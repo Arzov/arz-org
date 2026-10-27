@@ -50,7 +50,7 @@ const editable = {
 };
 const tools = {
   list_tasks: {
-    description: 'List Arzov Control tasks, newest first. Filter by project (arzov=ARZ, streeling=STG), status, type, department or text.',
+    description: 'List Arzov Org tasks, newest first. Filter by project (arzov=ARZ, streeling=STG), status, type, department or text.',
     input: z.strictObject({
       projectKey: z.string().optional(), status: z.enum(TASK_STATUSES).optional(), type: z.enum(TASK_TYPES).optional(),
       department: z.enum(DEPARTMENTS).optional(), search: z.string().max(200).optional(), limit: z.number().int().min(1).max(100).optional(),
@@ -106,7 +106,7 @@ export function registerMcpRoutes(server: FastifyInstance, options: { tasks: Tas
     const fail = (code: number, text: string) => ({ jsonrpc: '2.0', id: message.id, error: { code, message: text } });
     switch (message.method) {
       case 'initialize':
-        return respond({ protocolVersion: message.params?.protocolVersion ?? '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'arzov-control', version: '0.1.0' } });
+        return respond({ protocolVersion: message.params?.protocolVersion ?? '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'arzov-org', version: '0.1.0' } });
       case 'ping':
         return respond({});
       case 'tools/list':

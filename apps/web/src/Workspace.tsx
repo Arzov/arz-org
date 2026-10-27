@@ -80,7 +80,7 @@ export function Workspace({ user, onSessionExpired, accountControls }: { user: U
           : route === 'repositories' ? <Repositories onSessionExpired={onSessionExpired} />
           : route === 'collaborators' ? <div className="catalog"><PageHeader title="Collaborators" description="Access is by invitation only." /><InviteCollaborator onSessionExpired={onSessionExpired} /></div>
           : route === 'agents' ? <AgentsPage data={data} user={user} onSessionExpired={onSessionExpired} />
-          : route === 'projects' ? <ProjectsPage data={data} user={user} onSessionExpired={onSessionExpired} onSynced={retry} />
+          : route === 'projects' ? <ProjectsPage data={data} />
           : <SkillsPage data={data} />}
       </main>
     </div>

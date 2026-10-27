@@ -8,7 +8,7 @@
 | Agents | Active source definitions now CEO + Worker, both with three declared harness profiles; Worker runtime policy `inherit_parent` |
 | Runtime inheritance | Tested immutable selection/provenance contract; native chat, subscriptions and delegated execution not implemented |
 | Completion | Collaborator Submit for review action; versioned POST forces `in_review`; only admin with explicit acceptance can set `done` |
-| Git attribution | Tested data-only builder; human author display name suffixed `via Arzov Control`, verified configured service email/committer, stable provenance trailers |
+| Git attribution | Tested data-only builder; human author display name suffixed `via Arzov Org`, verified configured service email/committer, stable provenance trailers |
 | Actual tools | No service credentials, Git executor, real commits, PRs, merges, global Git configuration or provider authentication activated |
 
 ## Test-First and Review

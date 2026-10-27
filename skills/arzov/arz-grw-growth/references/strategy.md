@@ -34,7 +34,7 @@ Every material claim carries exactly one classification:
 ## Growth Strategy Brief
 Each initiative gets only the decision-ready parts required by its approved objective:
 
-- **Work context** — Arzov Control Task reference, registered `ARZ`/`STG` scope, project when applicable, outcome, mission alignment, owner, constraints, dependencies, and decision deadline if supplied.
+- **Work context** — Arzov Org Task reference, registered `ARZ`/`STG` scope, project when applicable, outcome, mission alignment, owner, constraints, dependencies, and decision deadline if supplied.
 - **Audience** — bounded potential-user segments, evidence-backed problem or need, current alternative, trigger, objections, channel behavior, and unresolved assumptions.
 - **Positioning** — value proposition and message hypothesis per chosen segment, including the proof required for every material claim.
 - **Channel portfolio** — channel role, audience evidence, expected funnel stage, format fit, controllability, cost or effort, learning value, risks, and exclusion rationale.
@@ -92,17 +92,17 @@ Metrics connect to the declared funnel rather than optimizing isolated vanity co
 - UTM strings and platform analytics are attribution aids, never proof of causation.
 - if no baseline has been observed yet → record the metric definition, owner, and source, mark every value `not measured`, and defer targets and stop/continue thresholds to the first measured period. Ceremony scales with available evidence (`skills/arzov/arz-str-core/references/standards.md` → *Operational Fluidity*); an unmeasured channel does not earn a full metric contract.
 
-## Arzov Control Task Policy
+## Arzov Org Task Policy
 
 Follow `skills/arzov/arz-str-work-management/references/task-policy.md`; no automatic GitHub Issue/Project tracking.
 
 - Growth agents may create or modify GitHub state when the approved envelope names the exact operation and GitHub permits it.
 - The CEO owns Growth planning completeness, Task decomposition, evidence fan-in, and the acceptance recommendation presented to the declared human approver.
-- Conversation uses Ask mode without records/routes. Production waits for the human-approved Arzov Control plan; routes follow `skills/arzov/arz-tch-technology/references/gitflow-guide.md` only in edited repositories; read `arz-org` as configuration without a worktree. No default commit/push.
+- Conversation uses Ask mode without records/routes. Production waits for the human-approved Arzov Org plan; routes follow `skills/arzov/arz-tch-technology/references/gitflow-guide.md` only in edited repositories; read `arz-org` as configuration without a worktree. No default commit/push.
 
 | Tracked artifact durability | Required location and branch |
 |---|---|
-| Routine plan | Arzov Control Task and its versioned plan; no duplicate repository specification |
+| Routine plan | Arzov Org Task and its versioned plan; no duplicate repository specification |
 | Durable beyond the Task | One versioned Markdown or CSV file in an approved project repository |
 | Durable artifact changing another repository | Approved independent routes under `skills/arzov/arz-tch-technology/references/gitflow-guide.md`; edited-repository worktrees only, no central route prerequisite or gitlinks |
 | Central-only versioned work | The `arz-org` branch alone |
@@ -110,7 +110,7 @@ Follow `skills/arzov/arz-str-work-management/references/task-policy.md`; no auto
 - One calendar contains all post rows; its field contract is owned by `skills/arzov/arz-grw-content-planning/references/planning.md` → *Editorial Calendar*.
 - A Growth repository is justified only for a durable, reusable, reviewable, or machine-validated artifact.
 - A Growth PR is evidence and never closes non-code work.
-- Planning-only work may close after explicit human acceptance, without publication or measurement execution. Additional steps remain in the Arzov Control Task/plan unless they are distinct outcomes.
+- Planning-only work may close after explicit human acceptance, without publication or measurement execution. Additional steps remain in the Arzov Org Task/plan unless they are distinct outcomes.
 - Publication, spend, outreach, and scaling remain separately approved actions for an authorized human/operator.
 
 ## Dependency Graph and Delegation

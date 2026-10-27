@@ -29,7 +29,7 @@ Owner: `packages/domain/src/commit-attribution.ts` · `buildCommitAttribution`.
 | Trailer data | Exactly four ordered trailers below; no command execution or commit creation |
 
 ```text
-GIT_AUTHOR_NAME: <displayName> via Arzov Control
+GIT_AUTHOR_NAME: <displayName> via Arzov Org
 GIT_AUTHOR_EMAIL: <service.email>
 GIT_COMMITTER_NAME: <service.name>
 GIT_COMMITTER_EMAIL: <service.email>

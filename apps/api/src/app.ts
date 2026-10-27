@@ -5,16 +5,16 @@ import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { hashPassword } from 'better-auth/crypto';
 import { z } from 'zod';
+import { loadConfiguration } from '../../../packages/configuration/src/index.ts';
 import { loadReconciliations } from '../../../packages/configuration/src/reconciliation.ts';
 import { openPersistence, schema } from '../../../packages/persistence/src/index.ts';
 import { createCredentialLock } from './credential-lock.ts';
-import type { AgentRunner } from '../../../packages/runner/src/claude.ts';
+import { loadAgentPrompts, type AgentRunner } from '../../../packages/runner/src/claude.ts';
 import { registerChatRoutes } from './chat.ts';
 import { createRunTokens, mcpRunContext, registerMcpRoutes } from './mcp.ts';
 import { registerConnectionRoutes, type UserConnections } from './connections.ts';
 import { registerTaskRoutes } from './tasks.ts';
 import { registerAgentRoutes } from './agents.ts';
-import { openOrganization, type OrganizationOptions } from './organization.ts';
 
 export interface AppOptions {
   databasePath: string;
@@ -30,12 +30,8 @@ export interface AppOptions {
   connections?: UserConnections;
   /** Each person's runtime environment for agent runs, and paths their agents must not read. */
   environment?: (userId: string) => { env: Record<string, string>; deniedPaths: string[] };
-  /** Called once with the bootstrap administrator's id, to hand over logins from a former shared installation. */
-  adoptSharedLogins?: (adminId: string) => Promise<unknown>;
   /** URL agents use to reach this API's MCP endpoint from inside the runtime. */
   mcpUrl?: string;
-  /** Central organization repository. Absent: configuration comes only from `configRoot` and sync answers 503. */
-  organization?: OrganizationOptions;
 }
 
 const email = z.email().max(254).transform((value) => value.toLowerCase());
@@ -70,34 +66,23 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
   }
   if (options.authSecret.length < 32) throw new Error('A persistent authentication secret of at least 32 characters is required.');
   const bootstrapEmail = email.parse(options.bootstrapEmail ?? 'admin@arzov.local');
-  const organization = await openOrganization(options.configRoot, options.organization);
+  const configuration = await loadConfiguration(options.configRoot);
+  const prompts = await loadAgentPrompts(options.configRoot);
   const reconciliations = await loadReconciliations(options.configRoot);
   const now = options.now ?? (() => new Date());
   const persistence = openPersistence(options.databasePath);
   let app: FastifyInstance | undefined;
   try {
-    const { checkout } = organization;
-    const configuration = checkout?.configuration ?? organization.image;
-    let initialized: boolean;
-    // Repository revisions were approved through pull requests: any valid one applies.
-    if (checkout) initialized = persistence.applyRepositoryConfiguration(checkout.configuration, checkout.commit, now()) || persistence.assertSnapshot(configuration);
-    // The image gate only guards image-sourced snapshots; a synced snapshot is kept until the checkout is usable again.
-    else if (persistence.sourceCommit() !== null) initialized = true;
-    else {
-      persistence.reconcileConfiguration(configuration, reconciliations);
-      initialized = persistence.assertSnapshot(configuration);
-    }
-    if (!initialized) {
+    persistence.reconcileConfiguration(configuration, reconciliations);
+    if (!persistence.assertSnapshot(configuration)) {
       const temporaryPassword = randomBytes(32).toString('base64url');
       const hash = await hashPassword(temporaryPassword);
-      persistence.initialize(configuration, bootstrapEmail, hash, options.bootstrapPasswordFile, temporaryPassword, checkout?.commit ?? null);
+      persistence.initialize(configuration, bootstrapEmail, hash, options.bootstrapPasswordFile, temporaryPassword);
     }
     persistence.tasks.initializeCatalog();
-    const admin = persistence.findUser(bootstrapEmail);
-    if (admin) await options.adoptSharedLogins?.(admin.id);
 
     const auth = betterAuth({
-      appName: 'Arzov Control',
+      appName: 'Arzov Org',
       baseURL: base.origin,
       basePath: '/api/auth',
       secret: options.authSecret,
@@ -167,12 +152,11 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
         return repositories?.linkedPullRequests ? { linkedPullRequests: repositories.linkedPullRequests } : undefined;
       },
     });
-    registerAgentRoutes(server, { root: organization.root, catalog: () => persistence.catalog(), tasks: persistence.tasks, authorize: (request, reply) => authorize(request, reply, true), now });
+    registerAgentRoutes(server, { root: () => options.configRoot, catalog: () => persistence.catalog(), tasks: persistence.tasks, authorize: (request, reply) => authorize(request, reply, true), now });
     registerConnectionRoutes(server, { connections: options.connections, authorize: (request, reply) => authorize(request, reply, true) });
     const runTokens = createRunTokens();
     registerMcpRoutes(server, { tasks: persistence.tasks, repositories: (userId) => options.connections?.(userId).repositories, tokens: runTokens, now });
-    registerChatRoutes(server, { persistence, runContext: mcpRunContext(runTokens, options.mcpUrl ?? `${base.origin}/api/mcp`), runner: options.agentRunner, prompts: () => { const prompts = organization.prompts(); return { ceo: { system: prompts.ceo, subagents: { worker: prompts.worker } } }; }, cwd: organization.root, environment: options.environment, authorize: (request, reply) => authorize(request, reply, true), now });
-    organization.register(server, { persistence, now, authorizeUser: (request, reply) => authorize(request, reply, true), authorizeAdmin: (request, reply) => authorize(request, reply, true, true) });
+    registerChatRoutes(server, { persistence, runContext: mcpRunContext(runTokens, options.mcpUrl ?? `${base.origin}/api/mcp`), runner: options.agentRunner, prompts: () => ({ ceo: { system: prompts.ceo, subagents: { worker: prompts.worker } } }), cwd: () => options.configRoot, environment: options.environment, authorize: (request, reply) => authorize(request, reply, true), now });
     server.get('/api/health', async () => ({ status: 'ok' }));
     const sessionHandler = async (request: FastifyRequest, reply: FastifyReply) => {
       const user = await authorize(request, reply);

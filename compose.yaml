@@ -1,4 +1,4 @@
-name: arzov-control
+name: arzov-org
 services:
   app:
     build:
@@ -18,7 +18,6 @@ services:
     volumes:
       - app-data:/data
       - agent-home:/home/node
-      - claude-home:/home/node/.claude
     read_only: true
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=256m
@@ -36,5 +35,4 @@ services:
       retries: 3
 volumes:
   app-data:
-  claude-home:
   agent-home:

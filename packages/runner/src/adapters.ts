@@ -68,7 +68,7 @@ const codex: HarnessAdapter = {
       // A JSON string is a valid TOML basic string, so the instructions never parse as other TOML.
       '-c', `developer_instructions=${JSON.stringify(input.systemPrompt)}`,
       ...(input.mcp ? ['-c', `mcp_servers.${MCP_SERVER}.url="${input.mcp.url}"`, '-c', `mcp_servers.${MCP_SERVER}.bearer_token_env_var="${MCP_TOKEN_ENV}"`,
-        // Only the Arzov Control server is pre-approved; its tools already act with collaborator authority.
+        // Only the Arzov Org server is pre-approved; its tools already act with collaborator authority.
         '-c', `mcp_servers.${MCP_SERVER}.default_tools_approval_mode="approve"`] : []),
       ...(input.resume && input.sessionRef ? ['resume', input.sessionRef] : []),
       '-',

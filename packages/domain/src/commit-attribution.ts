@@ -53,7 +53,7 @@ export function buildCommitAttribution(input: CommitAttributionInput): CommitAtt
 
   return {
     env: {
-      GIT_AUTHOR_NAME: `${displayName} via Arzov Control`,
+      GIT_AUTHOR_NAME: `${displayName} via Arzov Org`,
       GIT_AUTHOR_EMAIL: email,
       GIT_COMMITTER_NAME: name,
       GIT_COMMITTER_EMAIL: email,

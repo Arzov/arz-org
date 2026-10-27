@@ -37,7 +37,7 @@ function proposalTask(input: Proposal, current: Agent | undefined) {
   const description = [
     '## Objective',
     current ? `Update the ${current.name} agent as proposed below.` : `Add a new ${input.name} agent as proposed below.`,
-    'Approving this task approves the change. Agents are versioned in Git, so it takes effect once merged into `agents/' + input.key + '/` on the organization repository\'s tracked branch and an administrator syncs Arzov Control.',
+    'Approving this task approves the change. Agents are versioned in Git, so it takes effect once merged into `agents/' + input.key + '/` on the organization repository\'s tracked branch and an administrator syncs Arzov Org.',
     ...input.rationale ? ['', '## Why', input.rationale] : [],
     '', '## Proposed definition', '',
     '| Field | Value |', '|---|---|',
@@ -50,7 +50,7 @@ function proposalTask(input: Proposal, current: Agent | undefined) {
     '', '## Tasks', '',
     `- [ ] Apply the definition to \`agents/${input.key}/agent.yaml\` and \`agents/${input.key}/AGENTS.md\``,
     ...current ? [] : ['- [ ] Register the agent in `config/instance.yaml`'],
-    '- [ ] Sync the organization in Arzov Control and confirm the agent in the catalog',
+    '- [ ] Sync the organization in Arzov Org and confirm the agent in the catalog',
   ].join('\n');
   return { title: `Agent change: ${current ? `update ${current.name}` : `add ${input.name}`}`, description };
 }

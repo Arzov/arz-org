@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { FolderGit2 } from 'lucide-react';
 import { ApiError, failureMessage, request, type User } from './api';
-import { BranchModelSummary, OrganizationStatusBlock } from './Organization';
+import { BranchModelSummary } from './BranchModel';
 import type { CustomBranchModel } from '../../../packages/domain/src/branch-model';
 import { Badge } from './ui/Badge';
 import { PageHeader } from './ui/PageHeader';
@@ -92,10 +92,9 @@ export function useCatalog(onSessionExpired: () => void) {
 }
 
 /** Projects: what each one is about, what each of its repositories is for and how its branches flow. */
-export function ProjectsPage({ data, user, onSessionExpired, onSynced }: { data: CatalogData; user: User; onSessionExpired: () => void; onSynced?: () => void }) {
+export function ProjectsPage({ data }: { data: CatalogData }) {
   return <div className="catalog">
     <PageHeader title="Projects" description="Each task belongs to one project. Repositories come from the project registry." />
-    <OrganizationStatusBlock user={user} onSessionExpired={onSessionExpired} onSynced={onSynced} />
     <ul className="project-list">{data.projects.map(project => {
       const skills = data.skills.filter(skill => skill.project === project.key).length;
       return <li className="card project-card" key={project.key}>

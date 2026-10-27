@@ -37,7 +37,7 @@ export type SpawnProcess = (command: string, args: string[], options: {
 
 const READ_ONLY_TOOLS = ['Read', 'Grep', 'Glob'];
 const cliNames: Record<string, string> = { claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode', gh: 'GitHub CLI' };
-/** Name of the Arzov Control MCP server inside Claude Code (`mcp__arzov__*` tools). */
+/** Name of the Arzov Org MCP server inside Claude Code (`mcp__arzov__*` tools). */
 export const MCP_SERVER = 'arzov';
 // CLI home/config locations and update switches only; never application secrets or provider keys.
 const ENVIRONMENT = ['PATH', 'HOME', 'LANG', 'TMPDIR', 'CLAUDE_CONFIG_DIR', 'DISABLE_AUTOUPDATER', 'CODEX_HOME', 'GH_CONFIG_DIR', 'GH_NO_UPDATE_NOTIFIER', 'OPENCODE_DISABLE_AUTOUPDATE'];
@@ -168,9 +168,9 @@ export async function loadAgentPrompts(root: string): Promise<{ ceo: string; wor
   const worker = await Promise.all(workerFiles.map(async (path) => `<!-- ${path} -->\n${await read(root, path)}`));
   return {
     ceo: [
-      '# Arzov Control session',
-      'You are the Arzov CEO in an Arzov Control chat session. Canonical skills live under `skills/arzov/{name}/SKILL.md` and project context under `projects/` relative to the working directory; read them on demand.',
-      'Tasks live in Arzov Control. Use the `arzov` MCP tools (`list_tasks`, `get_task`, `create_task`, `update_task`; `list_repositories`, `get_repository` for read-only GitHub repositories) to read and plan work: a task is a title, a markdown description (Objective plus a Tasks checklist), one `type:*` label, a project (ARZ or STG), an optional department, priority and target date. Keep the checklist current as work progresses. You may move a task up to `in_review`; only a human administrator accepts or cancels it with a resolution comment, so propose that resolution in chat.',
+      '# Arzov Org session',
+      'You are the Arzov CEO in an Arzov Org chat session. Canonical skills live under `skills/arzov/{name}/SKILL.md` and project context under `projects/` relative to the working directory; read them on demand.',
+      'Tasks live in Arzov Org. Use the `arzov` MCP tools (`list_tasks`, `get_task`, `create_task`, `update_task`; `list_repositories`, `get_repository` for read-only GitHub repositories) to read and plan work: a task is a title, a markdown description (Objective plus a Tasks checklist), one `type:*` label, a project (ARZ or STG), an optional department, priority and target date. Keep the checklist current as work progresses. You may move a task up to `in_review`; only a human administrator accepts or cancels it with a resolution comment, so propose that resolution in chat.',
       ...ceo,
     ].join('\n\n'),
     worker: worker.join('\n\n'),

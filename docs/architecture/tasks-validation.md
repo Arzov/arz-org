@@ -50,7 +50,7 @@ Uniform location remains each owning primary checkout's ignored `.ai/.worktrees/
 ## Local Docker Update — CEO
 
 1. Notified the user of the local restart and additive migration; no data-volume reset or credential read.
-2. Executed `docker compose ps`, `docker compose build`, then `docker compose up -d --wait` against the existing `arzov-control` project.
+2. Executed `docker compose ps`, `docker compose build`, then `docker compose up -d --wait` against the existing `arzov-org` project.
 3. Build succeeded with new assets `index-hzwU-rVQ.js` and `index-CxBTMsvS.css`; container became healthy on `127.0.0.1:3000`.
 4. `curl --fail --silent http://localhost:3000/api/health` returned `{"status":"ok"}`; root HTML referenced the new asset hashes.
 5. `curl --silent --output /dev/null --write-out '%{http_code}\n' http://localhost:3000/api/tasks` returned 401 without authentication, rather than the former missing route.

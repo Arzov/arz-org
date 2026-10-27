@@ -15,6 +15,9 @@ describe('web first access', () => {
     expect(await screen.findByRole('button', { name: /sign in/i })).toBeTruthy();
     expect(screen.getByLabelText(/^password$/i).getAttribute('type')).toBe('password');
     expect(screen.queryByText(/sign up/i)).toBeNull();
+    // The product is Arzov Org; no trace of its former name remains in the shell.
+    expect(document.querySelector('.brand')?.textContent).toBe('AArzov Org');
+    expect(document.body.textContent).not.toMatch(/Arzov\s*Control/);
   });
 
   it('requires initial rotation before showing the catalog', async () => {

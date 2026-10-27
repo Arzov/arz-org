@@ -1,4 +1,4 @@
-# Arzov Control design system
+# Arzov Org design system
 
 Operator tool: calm, dense, legible. Neutral graphite surfaces, one brand blue, color only for meaning. Adapted from the shadcn new-york theme used by Paperclip; reviewed with `arz-dsn-impeccable`.
 

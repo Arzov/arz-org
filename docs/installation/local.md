@@ -26,8 +26,7 @@ For UI development run Vite separately with `pnpm dev:web` and start the API wit
 | Condition | Action |
 |---|---|
 | Restart | Same definitions and data reuse the installation; no password reset or duplicate identities |
-| Source revision changed | Central repository: an administrator syncs (Projects → **Sync now**); any valid revision applies, invalid ones keep the last good snapshot. Image source: only content-only edits, added skills or a registered from/to reconciliation apply; other drift refuses startup |
-| Checkout missing or invalid | Startup falls back to the image configuration (status `not-synced`) and keeps any synced snapshot; sync again to recover |
+| Source revision changed | Only a registered supported exact from/to migration may apply; the Worker consolidation is registered. Other drift refuses startup; restore the source revision or explicitly authorize a reconciliation |
 | Lost auth secret with existing database | Restore the corresponding original secret; startup does not generate a replacement |
 | Interrupted first initialization | May leave an orphan setup file; inspect authorized installation state before any exact cleanup; never overwrite or reset blindly |
 | Credentials misplaced or forgotten | Recovery UI/CLI not implemented; do not delete production data as an improvised password reset |

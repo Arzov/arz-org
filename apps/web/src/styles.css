@@ -1,5 +1,5 @@
 /*
- * Arzov Control components and layouts. Every value comes from design/tokens.css; see apps/web/DESIGN.md.
+ * Arzov Org components and layouts. Every value comes from design/tokens.css; see apps/web/DESIGN.md.
  */
 /* Base and browser surfaces: selection, caret, scrollbars and focus carry the theme. */
 * { box-sizing: border-box; }

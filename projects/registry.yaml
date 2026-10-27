@@ -8,7 +8,7 @@ central_repository:
   github: Arzov/arz-org
   directory: arz-org
   layer: Company configuration
-  purpose: Canonical agents, skills, policies, project registry and Arzov Control itself.
+  purpose: Canonical agents, skills, policies, project registry and Arzov Org itself.
 projects:
   arzov:
     scope: ARZ
