@@ -8,6 +8,7 @@ import { createApp } from '../../apps/api/src/app.ts';
 import type { Connections } from '../../apps/api/src/connections.ts';
 import type { AgentRunner, RunInput } from '../../packages/runner/src/claude.ts';
 import { openPersistence } from '../../packages/persistence/src/index.ts';
+import { DEFINITIONS } from '../definitions-fixture.ts';
 
 describe('Arzov Org MCP task tools for agent runs', () => {
   let directory: string;
@@ -18,7 +19,7 @@ describe('Arzov Org MCP task tools for agent runs', () => {
   const origin = 'http://localhost:3000';
   const password = 'Synthetic-Mcp-Password-2026!';
   let repositories: Connections['repositories'];
-  const settings = () => ({ connections: repositories ? () => ({ repositories }) : undefined,  databasePath: join(directory, 'app.sqlite'), baseUrl: origin, authSecret: 'synthetic-mcp-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: process.cwd(), agentRunner: runner, mcpUrl: 'http://127.0.0.1:3000/api/mcp' });
+  const settings = () => ({ connections: repositories ? () => ({ repositories }) : undefined,  databasePath: join(directory, 'app.sqlite'), baseUrl: origin, authSecret: 'synthetic-mcp-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, agentRunner: runner, mcpUrl: 'http://127.0.0.1:3000/api/mcp' });
   let organization = '';
   const headers = () => ({ origin, cookie, ...organization ? { 'x-arzov-organization': organization } : {} });
 

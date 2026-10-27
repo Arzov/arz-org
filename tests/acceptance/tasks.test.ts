@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import Database from 'better-sqlite3';
 import { createApp } from '../../apps/api/src/app.ts';
 import { undoOrganizations } from '../migration-fixture.ts';
+import { DEFINITIONS } from '../definitions-fixture.ts';
 
 describe('persisted task board HTTP contract', () => {
   let directory: string;
@@ -12,7 +13,7 @@ describe('persisted task board HTTP contract', () => {
   let cookie: string;
   const origin = 'http://localhost:3000';
   const password = 'Synthetic-Board-Password-2026!';
-  const settings = () => ({ databasePath: join(directory, 'app.sqlite'), baseUrl: origin, authSecret: 'synthetic-board-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: process.cwd() });
+  const settings = () => ({ databasePath: join(directory, 'app.sqlite'), baseUrl: origin, authSecret: 'synthetic-board-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS });
   const headers = () => ({ origin, cookie });
 
   async function login(email: string, secret: string) {

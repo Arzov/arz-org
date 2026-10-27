@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../apps/api/src/app.ts';
+import { DEFINITIONS } from '../definitions-fixture.ts';
 
 const origin = 'http://localhost:3000';
 const password = 'Correct-Horse-Battery-2026!';
@@ -18,7 +19,7 @@ describe('first-slice authenticated application', () => {
     app = await createApp({
       databasePath: ':memory:', baseUrl: origin,
       authSecret, bootstrapEmail: 'admin@arzov.local',
-      bootstrapPasswordFile: join(directory, 'initial-password'), bootstrapImport: process.cwd(),
+      bootstrapPasswordFile: join(directory, 'initial-password'), bootstrapImport: DEFINITIONS,
     });
     await app.ready();
     temporaryPassword = (await readFile(join(directory, 'initial-password'), 'utf8')).trim();
@@ -143,7 +144,7 @@ describe('first-slice authenticated application', () => {
 
   it('restarts without recreating the admin password or losing the initialized catalog', async () => {
     await app.close();
-    const settings = { databasePath: join(directory, 'app.sqlite'), baseUrl: origin, authSecret, bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'persistent-password'), bootstrapImport: process.cwd() };
+    const settings = { databasePath: join(directory, 'app.sqlite'), baseUrl: origin, authSecret, bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'persistent-password'), bootstrapImport: DEFINITIONS };
     app = await createApp(settings);
     await app.ready();
     temporaryPassword = (await readFile(settings.bootstrapPasswordFile, 'utf8')).trim();

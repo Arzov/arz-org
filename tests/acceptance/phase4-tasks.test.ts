@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Database from 'better-sqlite3';
 import { createApp } from '../../apps/api/src/app.ts';
+import { DEFINITIONS } from '../definitions-fixture.ts';
 
 const origin = 'http://localhost:3000';
 const password = 'Synthetic-Phase-Four-2026!';
@@ -12,7 +13,7 @@ describe('phase 4 task labels and explicit attachments', () => {
   let app: Awaited<ReturnType<typeof createApp>>;
   let cookie: string;
   const headers = () => ({ origin, cookie });
-  const settings = () => ({ databasePath: join(directory, 'app.sqlite'), baseUrl: origin, authSecret: 'synthetic-phase-four-not-real-credentials', bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: process.cwd() });
+  const settings = () => ({ databasePath: join(directory, 'app.sqlite'), baseUrl: origin, authSecret: 'synthetic-phase-four-not-real-credentials', bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS });
   const call = (method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: string, payload?: object) => app.inject({ method, url, headers: headers(), ...payload ? { payload } : {} });
   const create = (extra: object = {}) => call('POST', '/api/tasks', { title: 'Phase four', projectKey: 'STG', ...extra });
   const register = (github: string, project = 'STG') => call('POST', `/api/projects/${project}/repositories`, { github, layer: 'Test', purpose: 'Synthetic reference.' });

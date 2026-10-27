@@ -7,6 +7,7 @@ import { loadConfiguration } from '../../packages/configuration/src/index.ts';
 import { openPersistence, schema, writePrivateFile } from '../../packages/persistence/src/index.ts';
 import { getTableConfig } from 'drizzle-orm/sqlite-core';
 import { adminActor, initialize } from '../persistence-fixture.ts';
+import { DEFINITIONS } from '../definitions-fixture.ts';
 
 describe('local SQLite adapter with synthetic in-memory identities', () => {
   let directory: string;
@@ -16,7 +17,7 @@ describe('local SQLite adapter with synthetic in-memory identities', () => {
   it('bootstraps one admin owning the first organization and never overwrites the setup credential', async () => {
     const db = openPersistence(':memory:');
     try {
-      const config = await loadConfiguration(process.cwd());
+      const config = await loadConfiguration(DEFINITIONS);
       expect(db.needsSetup()).toBe(true);
       const file = join(directory, 'setup');
       initialize(db, config, 'admin@example.com', 'synthetic-hash', file, 'synthetic-only');
@@ -35,7 +36,7 @@ describe('local SQLite adapter with synthetic in-memory identities', () => {
   it('never bootstraps over existing identities and rolls back failed invitation consumption', async () => {
     const db = openPersistence(':memory:');
     try {
-      const config = await loadConfiguration(process.cwd());
+      const config = await loadConfiguration(DEFINITIONS);
       const timestamp = new Date();
       db.db.insert(schema.user).values({ id: 'orphan', name: 'Orphan', email: 'orphan@example.com', createdAt: timestamp, updatedAt: timestamp, role: 'collaborator' }).run();
       // A server with accounts never bootstraps another admin nor writes a credential file.
@@ -48,7 +49,7 @@ describe('local SQLite adapter with synthetic in-memory identities', () => {
   it('invites per organization: new accounts join as collaborators, existing accounts join after signing in', async () => {
     const db = openPersistence(':memory:');
     try {
-      const config = await loadConfiguration(process.cwd());
+      const config = await loadConfiguration(DEFINITIONS);
       const timestamp = new Date();
       initialize(db, config, 'admin@example.com', 'synthetic-hash', join(directory, 'setup'), 'synthetic-only');
       const admin = adminActor(db, 'admin@example.com');

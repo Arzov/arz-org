@@ -9,6 +9,7 @@ import { createRunWorkspaces, type RunSkill } from '../../apps/api/src/workspace
 import { assertAgentGraph, assertFileTree, BUILTIN_SKILLS, DefinitionError, skillDescription, validateSkillFiles } from '../../packages/definitions/src/index.ts';
 import { openPersistence } from '../../packages/persistence/src/index.ts';
 import { adminActor, initialize } from '../persistence-fixture.ts';
+import { DEFINITIONS } from '../definitions-fixture.ts';
 
 let directory: string;
 beforeEach(async () => { directory = await mkdtemp(join(tmpdir(), 'arz-workspace-')); });
@@ -120,12 +121,12 @@ describe('importing a definitions folder', () => {
     try {
       initialize(store, { organization: { key: 'ARZ', name: 'Arzov' } } as never, 'admin@example.com', 'hash', join(directory, 'initial'), 'pw');
       const actor = adminActor(store, 'admin@example.com');
-      const first = await importDefinitions(store, { root: process.cwd(), organizationId: actor.organizationId, actorId: actor.id, now: new Date() });
+      const first = await importDefinitions(store, { root: DEFINITIONS, organizationId: actor.organizationId, actorId: actor.id, now: new Date() });
       expect(first).toMatchObject({ projects: 2, agents: 2, skills: 18, task: { identifier: 'ORG-1', status: 'done' } });
       const definitions = store.definitions.in(actor.organizationId);
       expect(definitions.agents().map((entry) => [entry.key, entry.version])).toEqual([['ceo', 2], ['worker', 1]]);
       expect(definitions.agents()[0]!.instructions).toMatch(/^# CEO[\s\S]*# Soul|SOUL/);
-      await importDefinitions(store, { root: process.cwd(), organizationId: actor.organizationId, actorId: actor.id, now: new Date() });
+      await importDefinitions(store, { root: DEFINITIONS, organizationId: actor.organizationId, actorId: actor.id, now: new Date() });
       expect(definitions.agents().map((entry) => entry.version)).toEqual([3, 2]);
       expect(definitions.projects().find((project) => project.key === 'STG')!.repositories).toHaveLength(3);
     } finally { store.close(); }
@@ -136,8 +137,8 @@ describe('importing a definitions folder', () => {
     initialize(store, { organization: { key: 'ARZ', name: 'Arzov' } } as never, 'admin@example.com', 'hash', join(directory, 'initial'), 'pw');
     store.close();
     const cli = (...args: string[]) => execFileSync(process.execPath, ['--import', 'tsx', 'apps/api/src/import-cli.ts', ...args], { env: { ...process.env, ARZ_DATA_DIR: directory }, encoding: 'utf8', stdio: 'pipe' });
-    expect(cli('.', 'ARZ', 'ADMIN@example.com')).toMatch(/^Imported 2 projects, 2 agents and 18 skills into Arzov \(recorded as ORG-1\)\./);
-    expect(() => cli('.', 'other', 'admin@example.com')).toThrow(/not an admin of that organization/);
+    expect(cli(DEFINITIONS, 'ARZ', 'ADMIN@example.com')).toMatch(/^Imported 2 projects, 2 agents and 18 skills into Arzov \(recorded as ORG-1\)\./);
+    expect(() => cli(DEFINITIONS, 'other', 'admin@example.com')).toThrow(/not an admin of that organization/);
     expect(() => cli()).toThrow(/Usage: import-cli/);
   });
 });

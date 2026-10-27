@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp, type AppOptions } from '../../apps/api/src/app.ts';
 import { openPersistence, schema } from '../../packages/persistence/src/index.ts';
+import { DEFINITIONS } from '../definitions-fixture.ts';
 
 const origin = 'http://localhost:3000';
 const password = 'Synthetic-Organizations-2026!';
@@ -152,7 +153,7 @@ describe('organizations: first-run setup, memberships, roles and isolation', () 
     await app.close();
     await rm(directory, { recursive: true, force: true });
     directory = await mkdtemp(join(tmpdir(), 'arz-organizations-'));
-    app = await createApp(settings({ bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: process.cwd(), bootstrapEmail: 'admin@arzov.local' }));
+    app = await createApp(settings({ bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, bootstrapEmail: 'admin@arzov.local' }));
     expect((await call('GET', '/api/setup')).json()).toEqual({ required: false });
     await expect(stat(join(directory, 'setup-token'))).rejects.toThrow();
     const admin = await login('admin@arzov.local', (await readFile(join(directory, 'initial'), 'utf8')).trim());

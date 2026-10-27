@@ -5,6 +5,7 @@ import {
   buildClaudeInvocation, createProcessRunner, loadAgentPrompts, parseClaudeLine, runnerEnvironment,
   type ClaudeEvent, type SpawnProcess,
 } from '../../packages/runner/src/claude.ts';
+import { DEFINITIONS } from '../definitions-fixture.ts';
 
 // Shapes captured from a real `claude -p --output-format stream-json --verbose` run (2.1.311).
 const sessionId = '9b30205b-aa84-4f0c-a86b-4a8570338b19';
@@ -80,7 +81,7 @@ describe('Claude Code invocation', () => {
   });
 
   it('loads the canonical CEO bundle and the Worker contract from the configuration root', async () => {
-    const prompts = await loadAgentPrompts(process.cwd());
+    const prompts = await loadAgentPrompts(DEFINITIONS);
     expect(prompts.ceo).toContain('agents/ceo/SOUL.md');
     expect(prompts.ceo).toContain('Arzov Org');
     expect(prompts.worker).toContain('arz-str-worker');

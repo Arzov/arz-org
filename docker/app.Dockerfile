@@ -31,13 +31,6 @@ COPY --from=build --chown=node:node /app/package.json ./package.json
 COPY --from=build --chown=node:node /app/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/apps ./apps
 COPY --from=build --chown=node:node /app/packages ./packages
-COPY --chown=node:node config ./config
-COPY --chown=node:node organization ./organization
-COPY --chown=node:node projects ./projects
-COPY --chown=node:node agents ./agents
-COPY --chown=node:node skills ./skills
-# Codex discovers the Worker role from the project's .codex/agents directory.
-COPY --chown=node:node .codex/agents/worker.toml ./.codex/agents/worker.toml
 USER node
 EXPOSE 3000
 CMD ["node", "--import", "tsx", "apps/api/src/main.ts"]

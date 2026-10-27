@@ -11,7 +11,7 @@ export const GITFLOW: BranchModel = {
   branches: [
     { pattern: 'main', purpose: 'Production' },
     { pattern: 'dev', purpose: 'Integration; pull requests target it by default' },
-    // Names follow skills/arzov/arz-tch-technology/references/gitflow-guide.md.
+    // Names follow the GitFlow convention.
     { pattern: 'feat/{scope}-{task}-{slug}', purpose: 'New work', base: 'dev', target: 'dev' },
     { pattern: 'fix/{scope}-{task}-{slug}', purpose: 'Fixes for dev', base: 'dev', target: 'dev' },
     { pattern: 'chore/{scope}-{task}-{slug}', purpose: 'Maintenance', base: 'dev', target: 'dev' },

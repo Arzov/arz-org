@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../apps/api/src/app.ts';
 import type { AgentRunner, ClaudeEvent, RunInput } from '../../packages/runner/src/claude.ts';
 import { undoOrganizations } from '../migration-fixture.ts';
+import { DEFINITIONS } from '../definitions-fixture.ts';
 
 type Script = (input: RunInput) => Promise<{ exitCode: number | null; failure: string | null; stopped?: boolean }>;
 
@@ -23,7 +24,7 @@ describe('chat sessions with a primary agent through Claude Code', () => {
   const runner: AgentRunner = { run: (input) => { calls.push(input); return script(input); } };
   const origin = 'http://localhost:3000';
   const password = 'Synthetic-Chat-Password-2026!';
-  const settings = (agentRunner?: AgentRunner) => ({ databasePath: join(directory, 'app.sqlite'), baseUrl: origin, authSecret: 'synthetic-chat-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: process.cwd(), agentRunner,
+  const settings = (agentRunner?: AgentRunner) => ({ databasePath: join(directory, 'app.sqlite'), baseUrl: origin, authSecret: 'synthetic-chat-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, agentRunner,
     environment: (userId: string) => ({ env: { HOME: `/homes/${userId}`, PATH: '/bin' }, deniedPaths: ['/homes'] }) });
   const headers = () => ({ origin, cookie });
 

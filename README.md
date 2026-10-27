@@ -42,14 +42,13 @@ Profiles are metadata, not authenticated or running providers. Opening the catal
 |---|---|
 | Organization definitions and runtime instructions | Per-organization SQLite records; versioned agents/skills and definition-change `ORG` tasks, not Git files |
 | System definitions | `packages/definitions/builtins/`: immutable `org-*` skills included on every agent; default CEO |
-| Optional import sources | `config/`, `organization/`, `projects/`, `agents/`, `skills/arzov/`; explicit admin import, never automatic Git synchronization |
+| Import source | A folder with `config/`, `organization/`, `projects/`, `agents/`, `skills/` (the layout of `Arzov/arz-ai`); explicit operator import, never automatic Git synchronization |
 | Web/backend | `apps/web/`, `apps/api/` |
 | Definitions, import validation and SQLite adapters | `packages/definitions/`, `packages/configuration/`, `packages/persistence/` |
 | Operational data | Private data volume: accounts, sessions, invitation digests, tasks and organization definitions |
 | Persistence contract | [Ownership](docs/architecture/persistence-ownership.md); Git is not a bidirectional sync target |
 | Acceptance and evidence | `tests/acceptance/`; [first-slice contract](docs/architecture/first-slice.md) and [validation](docs/architecture/validation.md) are historical slice records, not current verification |
-| Task workflow | [Task policy](skills/arzov/arz-str-work-management/references/task-policy.md); [workspace contract](docs/architecture/tasks-slice.md) and [validation](docs/architecture/tasks-validation.md) retain historical evidence |
-| Direct client compatibility | `.agents/`, `.claude/`, `.codex/`, `.opencode/`; thin redirects, never loaded as application definitions |
+| Task workflow | [Task policy](packages/definitions/builtins/skills/org-tasks/references/task-policy.md); [workspace contract](docs/architecture/tasks-slice.md) and [validation](docs/architecture/tasks-validation.md) retain historical evidence |
 
 ## Organization Definitions
 
@@ -64,7 +63,7 @@ The database is the source of truth per organization. Startup does not reconcile
 | Concurrent edits | Current `version` required; stale writes return `409`. Reload before retrying; no blind overwrite |
 | File layout | File/ancestor conflicts rejected; generated runtime paths preflighted before writes, including personal and imported compatibility namespaces |
 
-Branch models default to [GitFlow](skills/arzov/arz-tch-technology/references/gitflow-guide.md). Admins may store an override on a project's repository; Projects shows the effective model. This metadata never authorizes Git writes or branch deletion.
+Branch models default to GitFlow. Admins may store an override on a project's repository; Projects shows the effective model. This metadata never authorizes Git writes or branch deletion.
 
 Prior snapshots/reconciliation records are historical, not upgrade/recovery guarantees. Back up before upgrades/imports. Deployed migrations `0013_definitions.sql` and `0014_publication_targets.sql` remain unchanged; forward `0015_task_attachments.sql` adds `labels` and `pull_requests` JSON arrays defaulting to `[]`, preserving existing tasks, references, versions, events and counters. Definition transfer stays explicit import; no reset or automatic snapshot recovery.
 
@@ -100,7 +99,7 @@ Coverage thresholds: 95% configured statements, branches, functions and lines. E
 - Saves require the current version and an effective change. Conflict responses do not overwrite another editor or produce phantom activity; reload before retrying.
 - Offset pagination may observe concurrent collection changes. Loaded counts are explicit; exhausted pages offer reconciliation by reloading, not an infinite Load more loop.
 - Labels supplement governed type/status/permissions: ≤20 raw entries, each 1–40 JavaScript characters after NFKC/trim/collapsed spaces/lowercase; control/format characters rejected, first-order deduplication, exact normalized `label` filter.
-- `repositories` in HTTP/MCP use registered full `owner/name`; legacy short names only if unambiguous. Ordinary tasks use their project's repositories; `ORG` uses the active organization's registry union. Manual `pullRequests: { repository, number }[]`: ≤20, positive safe-integer numbers, registered AND attached repository, case-insensitive deduplication. Saving offline is unverified; detaching requires removing dependent PR refs in the same versioned patch, without discarding stranded historical refs. [Task policy](skills/arzov/arz-str-work-management/references/task-policy.md#task-record).
+- `repositories` in HTTP/MCP use registered full `owner/name`; legacy short names only if unambiguous. Ordinary tasks use their project's repositories; `ORG` uses the active organization's registry union. Manual `pullRequests: { repository, number }[]`: ≤20, positive safe-integer numbers, registered AND attached repository, case-insensitive deduplication. Saving offline is unverified; detaching requires removing dependent PR refs in the same versioned patch, without discarding stranded historical refs. [Task policy](packages/definitions/builtins/skills/org-tasks/references/task-policy.md#task-record).
 
 ## Managed Identity and Review
 

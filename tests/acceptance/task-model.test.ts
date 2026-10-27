@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../apps/api/src/app.ts';
 import { TASK_TYPES, DEPARTMENTS, validateTransition } from '../../packages/domain/src/tasks.ts';
+import { DEFINITIONS } from '../definitions-fixture.ts';
 
 describe('task model: markdown description, one type label, tags and a closing resolution', () => {
   let directory: string;
@@ -11,7 +12,7 @@ describe('task model: markdown description, one type label, tags and a closing r
   let cookie: string;
   const origin = 'http://localhost:3000';
   const password = 'Synthetic-Model-Password-2026!';
-  const settings = () => ({ databasePath: join(directory, 'app.sqlite'), baseUrl: origin, authSecret: 'synthetic-model-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: process.cwd() });
+  const settings = () => ({ databasePath: join(directory, 'app.sqlite'), baseUrl: origin, authSecret: 'synthetic-model-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS });
   const headers = () => ({ origin, cookie });
   const create = (payload: object) => app.inject({ method: 'POST', url: '/api/tasks', headers: headers(), payload: { title: 'Launch website', projectKey: 'ARZ', ...payload } });
   const patch = (id: string, payload: object) => app.inject({ method: 'PATCH', url: `/api/tasks/${id}`, headers: headers(), payload });

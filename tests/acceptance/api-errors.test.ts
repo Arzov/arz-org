@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../apps/api/src/app.ts';
+import { DEFINITIONS } from '../definitions-fixture.ts';
 
 describe('HTTP validation and security boundaries', () => {
   let directory: string;
@@ -10,7 +11,7 @@ describe('HTTP validation and security boundaries', () => {
   const origin = 'https://control.example.test';
   beforeEach(async () => { directory = await mkdtemp(join(tmpdir(), 'arz-http-test-')); });
   afterEach(async () => { await app?.close(); await rm(directory, { recursive: true, force: true }); });
-  function options() { return { databasePath: ':memory:', baseUrl: origin, authSecret: 'synthetic-long-enough-key-only-for-tests', bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: process.cwd() }; }
+  function options() { return { databasePath: ':memory:', baseUrl: origin, authSecret: 'synthetic-long-enough-key-only-for-tests', bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS }; }
 
   it('rejects unsafe base URLs, short keys and inaccessible setup paths before serving', async () => {
     for (const baseUrl of ['file:///tmp', 'https://user:pass@example.test', 'https://example.test/path', 'https://example.test/?secret=x', 'https://example.test/#fragment']) {

@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../apps/api/src/app.ts';
+import { DEFINITIONS } from '../definitions-fixture.ts';
 
 const origin = 'http://localhost:3000';
 const password = 'Synthetic-Definitions-2026!';
@@ -23,7 +24,7 @@ describe('organization definitions in the database', () => {
 
   beforeEach(async () => {
     directory = await mkdtemp(join(tmpdir(), 'arz-definitions-'));
-    app = await createApp({ databasePath: join(directory, 'app.sqlite'), baseUrl: origin, authSecret: 'synthetic-definitions-key-not-real-credentials', bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: process.cwd() });
+    app = await createApp({ databasePath: join(directory, 'app.sqlite'), baseUrl: origin, authSecret: 'synthetic-definitions-key-not-real-credentials', bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS });
     const initial = (await readFile(join(directory, 'initial'), 'utf8')).trim();
     admin = await login('admin@arzov.local', initial);
     await call('POST', '/api/account/password', admin, { currentPassword: initial, newPassword: password });

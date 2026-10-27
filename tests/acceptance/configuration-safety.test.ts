@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { loadConfiguration } from '../../packages/configuration/src/index.ts';
 import { frontmatter, parseYaml, SourceReader } from '../../packages/configuration/src/sources.ts';
+import { DEFINITIONS } from '../definitions-fixture.ts';
 
 describe('configuration source boundary', () => {
   let root: string;
@@ -12,7 +13,7 @@ describe('configuration source boundary', () => {
 
   async function fixture() {
     for (const directory of ['config', 'organization', 'projects', 'agents', 'skills']) {
-      await cp(join(process.cwd(), directory), join(root, directory), { recursive: true });
+      await cp(join(DEFINITIONS, directory), join(root, directory), { recursive: true });
     }
   }
 

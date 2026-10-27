@@ -1,12 +1,13 @@
 import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parse, stringify } from 'yaml';
+import { DEFINITIONS } from './definitions-fixture.ts';
 
 /** Configuration sources the loader reads; copied so tests can edit a private organization. */
 const SOURCES = ['config', 'organization', 'projects', 'agents', 'skills'];
 
 export async function copyConfiguration(root: string): Promise<void> {
-  for (const directory of SOURCES) await cp(join(process.cwd(), directory), join(root, directory), { recursive: true });
+  for (const directory of SOURCES) await cp(join(DEFINITIONS, directory), join(root, directory), { recursive: true });
 }
 
 export async function editYaml(root: string, path: string, edit: (value: Record<string, any>) => void): Promise<void> {

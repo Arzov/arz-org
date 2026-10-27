@@ -22,4 +22,4 @@ Tasks: organization work record; read/write only through `arzov` MCP `list_tasks
 
 - `get_task` first; update current `version`, never duplicate; conflict → reread/reapply.
 - Decisions/evidence in Task, not chat alone.
-- Limits, normalization, attachment and viewer-only read-only GitHub lookup rules: [task policy](../../../../../skills/arzov/arz-str-work-management/references/task-policy.md#task-record).
+- Limits, normalization, attachment and viewer-only read-only GitHub lookup rules: [task policy](references/task-policy.md#task-record).

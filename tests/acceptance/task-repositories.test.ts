@@ -6,6 +6,7 @@ import { createApp } from '../../apps/api/src/app.ts';
 import type { Connections } from '../../apps/api/src/connections.ts';
 import type { CommandRunner } from '../../packages/runner/src/command.ts';
 import { createGitHub, GitHubError } from '../../packages/runner/src/github.ts';
+import { DEFINITIONS } from '../definitions-fixture.ts';
 
 const pull = (number: number, extra: Record<string, unknown>) => ({ number, title: `PR ${number}`, body: null, html_url: `https://github.com/Arzov/stg-api/pull/${number}`, state: 'open', draft: false, merged_at: null, updated_at: '2026-10-27T00:00:00Z', head: { ref: `feat/x-${number}` }, ...extra });
 
@@ -45,7 +46,7 @@ describe('task repositories and their pull requests', () => {
     return response.cookies.map((entry) => `${entry.name}=${entry.value}`).join('; ');
   }
   async function start(connections?: Connections) {
-    app = await createApp({ databasePath: join(directory, 'app.sqlite'), baseUrl: origin, authSecret: 'synthetic-repos-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: process.cwd(), connections: connections && (() => connections) });
+    app = await createApp({ databasePath: join(directory, 'app.sqlite'), baseUrl: origin, authSecret: 'synthetic-repos-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, connections: connections && (() => connections) });
   }
   beforeEach(async () => {
     directory = await mkdtemp(join(tmpdir(), 'arz-task-repos-'));
