@@ -24,13 +24,14 @@ describe('web first access', () => {
     expect(screen.queryByRole('heading', { name: /^projects$/i })).toBeNull();
   });
 
-  it('renders actual catalog and clearly labels unfinished execution features', async () => {
+  it('renders the actual catalog with section counts linking to each page', async () => {
     vi.stubGlobal('fetch', vi.fn().mockImplementation((url: string) => Promise.resolve(new Response(JSON.stringify(url === '/api/session'
       ? { user: { email: 'admin@arzov.local', role: 'admin', mustChangePassword: false } }
       : { organization: { key: 'arzov', name: 'Arzov' }, projects: [{ key: 'streeling', name: 'Streeling' }], agents: [{ key: 'ceo', name: 'CEO', role: 'ceo' }], skills: [{ key: 'arzov/arz-str-core', name: 'arz-str-core' }], revision: 'abc' }), { status: 200 }))));
     render(<App />);
     expect(await screen.findByText('Streeling')).toBeTruthy();
-    expect(screen.getByText(/not yet available/i)).toBeTruthy();
+    expect(screen.queryByText(/not yet available/i)).toBeNull();
+    expect(screen.getByRole('link', { name: /^Projects\s*1$/ })).toHaveProperty('hash', '#projects');
   });
 
   it('submits credentials to the native auth endpoint and reports a rejected sign-in', async () => {

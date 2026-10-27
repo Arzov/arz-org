@@ -60,6 +60,7 @@ describe('Codex adapter', () => {
     ].flatMap((line) => codex.parse(JSON.stringify(line)));
     expect(lines).toEqual([
       { kind: 'session', sessionId: 'thread-1' },
+      { kind: 'thinking', agent: 'ceo', text: 'thinking' },
       { kind: 'text', agent: 'ceo', text: 'Here is the plan.' },
       { kind: 'result', isError: false, text: '', costUsd: null },
     ]);
@@ -87,7 +88,7 @@ describe('OpenCode adapter', () => {
   it('runs opencode with a config-defined read-only CEO and worker, MCP header, variant and session', () => {
     const first = opencode.invocation({ ...base, model: 'opencode/big-pickle', effort: 'high', sessionRef: null, resume: false });
     expect(first.command).toBe('opencode');
-    expect(first.args).toEqual(['run', '--format', 'json', '--agent', 'ceo', '-m', 'opencode/big-pickle', '--variant', 'high', '--', base.prompt]);
+    expect(first.args).toEqual(['run', '--format', 'json', '--thinking', '--agent', 'ceo', '-m', 'opencode/big-pickle', '--variant', 'high', '--', base.prompt]);
     expect(first.stdin).toBe('');
     const config = JSON.parse(first.env.OPENCODE_CONFIG_CONTENT!);
     expect(config.autoupdate).toBe(false);
@@ -97,7 +98,7 @@ describe('OpenCode adapter', () => {
     expect(config.permission).toMatchObject({ edit: 'deny', bash: 'deny', webfetch: 'deny', question: 'deny', external_directory: 'deny' });
     expect(config.mcp.arzov).toEqual({ type: 'remote', url: base.mcp.url, enabled: true, headers: { Authorization: 'Bearer run-token' } });
     const resumed = opencode.invocation({ ...base, model: 'openai/gpt-4.1', effort: null, sessionRef: session, resume: true, mcp: undefined });
-    expect(resumed.args).toEqual(['run', '--format', 'json', '--agent', 'ceo', '-m', 'openai/gpt-4.1', '--session', session, '--', base.prompt]);
+    expect(resumed.args).toEqual(['run', '--format', 'json', '--thinking', '--agent', 'ceo', '-m', 'openai/gpt-4.1', '--session', session, '--', base.prompt]);
     expect(JSON.parse(resumed.env.OPENCODE_CONFIG_CONTENT!).mcp).toEqual({});
   });
 
@@ -188,7 +189,7 @@ describe('activity and failure classification', () => {
     for (const text of ["You've hit your usage limit. Try again at 5:00 PM.", 'Claude AI usage limit reached|1793070000', 'Rate limit exceeded (429)', 'Insufficient balance: add credits to continue', 'You have run out of credits', 'quota exceeded']) {
       expect(classifyRunError(text)).toBe('limit');
     }
-    for (const text of ['Not logged in · Please run /login', 'Not signed in', '401 Unauthorized', 'Invalid API key']) expect(classifyRunError(text)).toBe('auth');
+    for (const text of ['Not logged in · Please run /login', 'Not signed in', '401 Unauthorized', 'Invalid API key', 'Upstream request failed: Invalid credential']) expect(classifyRunError(text)).toBe('auth');
     expect(classifyRunError('Model is unavailable.')).toBeNull();
     expect(classifyRunError(null)).toBeNull();
   });
@@ -204,5 +205,27 @@ describe('codex activity fallbacks', () => {
     expect(parse({ id: 'e', type: 'collab_tool_call', tool: 'wait', status: 'failed' }, 'item.completed')).toEqual([{ kind: 'delegation-finished', ref: 'e', succeeded: false, summary: '' }]);
     expect(parse({ id: 'f', type: 'collab_tool_call', tool: 'wait' }, 'item.updated')).toEqual([]);
     expect(parse({ id: 'g', type: 'command_execution' }, 'item.completed')).toEqual([]);
+  });
+});
+
+describe('thinking and delegation timeline events', () => {
+  it('reports provider thinking for each runtime', () => {
+    // Claude Code emits thinking blocks; their content may be withheld by the provider (observed: empty text).
+    expect(adapters.claude.parse(JSON.stringify({ type: 'assistant', parent_tool_use_id: null, message: { content: [{ type: 'thinking', thinking: '' }, { type: 'text', text: '0.625' }] } })))
+      .toEqual([{ kind: 'thinking', agent: 'ceo', text: '' }, { kind: 'text', agent: 'ceo', text: '0.625' }]);
+    expect(adapters.claude.parse(JSON.stringify({ type: 'assistant', parent_tool_use_id: 'toolu_1', message: { content: [{ type: 'thinking', thinking: 'Check the file first.' }] } })))
+      .toEqual([{ kind: 'thinking', agent: 'worker', text: 'Check the file first.' }]);
+    // Codex reasoning summaries arrive as `reasoning` items with model_reasoning_summary enabled.
+    expect(adapters.codex.parse(JSON.stringify({ type: 'item.completed', item: { id: 'r', type: 'reasoning', text: '**Checking number factorization**' } })))
+      .toEqual([{ kind: 'thinking', agent: 'ceo', text: '**Checking number factorization**' }]);
+    // OpenCode `--thinking` emits `reasoning` parts.
+    expect(adapters.opencode.parse(JSON.stringify({ type: 'reasoning', sessionID: 's', part: { type: 'reasoning', text: '1001 = 7*11*13' } })))
+      .toEqual([{ kind: 'thinking', agent: 'ceo', text: '1001 = 7*11*13' }]);
+  });
+
+  it('asks Codex and OpenCode to expose their reasoning', () => {
+    const base2 = { ...base, model: 'opencode/big-pickle', effort: null, sessionRef: null, resume: false };
+    expect(adapters.codex.invocation({ ...base2, model: 'default' }).args).toEqual(expect.arrayContaining(['-c', 'model_reasoning_summary="concise"']));
+    expect(adapters.opencode.invocation(base2).args).toContain('--thinking');
   });
 });

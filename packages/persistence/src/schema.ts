@@ -97,6 +97,8 @@ export const task = sqliteTable('task', {
   department: text('department', { enum: DEPARTMENTS }),
   targetDate: text('target_date'),
   resolution: text('resolution'),
+  /** Archived tasks are hidden from the default list and read-only until restored. */
+  archivedAt: integer('archived_at', { mode: 'timestamp_ms' }),
   status: text('status', { enum: TASK_STATUSES }).notNull().default('backlog'),
   version: integer('version').notNull().default(1),
   createdBy: text('created_by').notNull().references(() => user.id),
@@ -147,6 +149,8 @@ export const chatRun = sqliteTable('chat_run', {
   description: text('description').notNull().default(''),
   error: text('error'),
   errorKind: text('error_kind', { enum: ['limit', 'auth'] }),
+  /** True when a user stopped the run. */
+  stopped: integer('stopped', { mode: 'boolean' }).notNull().default(false),
   initiatedBy: text('initiated_by').notNull().references(() => user.id),
   startedAt: integer('started_at', { mode: 'timestamp_ms' }).notNull(),
   finishedAt: integer('finished_at', { mode: 'timestamp_ms' }),
@@ -169,6 +173,7 @@ export const chatActivity = sqliteTable('chat_activity', {
   runId: text('run_id').notNull().references(() => chatRun.id),
   seq: integer('seq').notNull(),
   agent: text('agent', { enum: ['ceo', 'worker'] }).notNull(),
+  kind: text('kind', { enum: ['tool', 'thinking', 'delegation'] }).notNull().default('tool'),
   text: text('text').notNull(),
   createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
 }, (table) => [uniqueIndex('chat_activity_seq_idx').on(table.sessionId, table.seq)]);

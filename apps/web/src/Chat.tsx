@@ -1,10 +1,20 @@
+import { CircleAlert, SquarePen } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import type { ChatSession } from '../../../packages/domain/src/chat';
-import type { RuntimeOption } from '../../../packages/domain/src/runtimes';
-import { defaultChoice, RuntimePicker, type RuntimeChoice } from './RuntimePicker';
+import { HARNESS_NAMES, type RuntimeOption } from '../../../packages/domain/src/runtimes';
 import { ApiError, failureMessage, request } from './api';
 import type { CatalogData } from './Catalog';
 import { ChatThread } from './ChatThread';
+import { Composer } from './Composer';
+import { defaultChoice, type RuntimeChoice } from './RuntimePicker';
+
+function ago(iso: string) {
+  const minutes = Math.round((Date.now() - Date.parse(iso)) / 60000);
+  if (minutes < 1) return 'now';
+  if (minutes < 60) return `${minutes}m`;
+  if (minutes < 60 * 24) return `${Math.round(minutes / 60)}h`;
+  return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
 
 export function Chat({ catalog, onSessionExpired, pollMs }: { catalog: CatalogData; onSessionExpired: () => void; pollMs?: number }) {
   // Subagents (agents that report to another agent) are reached only through delegation.
@@ -13,6 +23,7 @@ export function Chat({ catalog, onSessionExpired, pollMs }: { catalog: CatalogDa
   const [selected, setSelected] = useState<string | null>(null);
   const [runtimes, setRuntimes] = useState<RuntimeOption[]>([]);
   const [choice, setChoice] = useState<RuntimeChoice>({ agentKey: primary[0]?.key ?? '', harness: '', model: '', effort: '' });
+  const [body, setBody] = useState('');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
 
@@ -25,45 +36,58 @@ export function Chat({ catalog, onSessionExpired, pollMs }: { catalog: CatalogDa
     try {
       const data = await (await request('/api/chat/sessions')).json() as { sessions: ChatSession[] };
       setSessions(data.sessions);
-    } catch (caught) { fail(caught, 'Unable to load your sessions.'); }
+    } catch (caught) { fail(caught, 'Unable to load your chats.'); }
   }, [fail]);
 
   useEffect(() => { void refresh(); }, [refresh]);
   useEffect(() => {
-    // Options are advisory: without them the start button stays disabled rather than failing loudly.
+    // Options are advisory: without them sending stays disabled rather than failing loudly.
     void request('/api/runtime/options').then(response => response.json() as Promise<{ runtimes: RuntimeOption[] }>)
       .then(data => setRuntimes(data.runtimes)).catch(() => setRuntimes([]));
   }, []);
   useEffect(() => { if (runtimes.length) setChoice(current => current.harness ? current : defaultChoice(catalog.agents, runtimes)); }, [runtimes, catalog.agents]);
   const select = (id: string | null) => { setError(''); setSelected(id); };
 
+  /** A new chat starts with its first message: create the session, then send. */
   async function start() {
     setPending(true); setError('');
     try {
-      const { session } = await (await request('/api/chat/sessions', { ...choice, effort: choice.effort || null })).json() as { session: ChatSession };
+      const picked = { ...choice, effort: choice.effort || null };
+      const { session } = await (await request('/api/chat/sessions', picked)).json() as { session: ChatSession };
       setSessions(current => [session, ...(current ?? [])]);
+      try { await request(`/api/chat/sessions/${encodeURIComponent(session.id)}/messages`, { body, ...picked }); }
+      catch (caught) { fail(caught, 'The chat was created but the message was not sent.'); }
+      setBody('');
       setSelected(session.id);
-    } catch (caught) { fail(caught, 'Unable to start a session.'); }
+      void refresh();
+    } catch (caught) { fail(caught, 'Unable to start a chat.'); }
     finally { setPending(false); }
   }
 
-  return <div className="chat-page">
-    <aside className="chat-sessions" aria-label="Sessions">
-      <div className="chat-sessions-header"><h1>Chat</h1><button type="button" aria-label="Start a new session" onClick={() => select(null)}>＋</button></div>
-      {sessions && (sessions.length ? <ul>{sessions.map(session => <li key={session.id}>
+  return <div className={`chat-page${selected ? ' has-selection' : ''}`}>
+    <aside className="chat-sessions" aria-label="Chats">
+      <div className="chat-sessions-header"><h1>Chats</h1>
+        <button type="button" className="ghost icon-button" aria-label="New chat" onClick={() => select(null)}><SquarePen size={16} aria-hidden="true" /></button></div>
+      {sessions && (sessions.length ? <ul className="chat-session-list">{sessions.map(session => <li key={session.id}>
         <button type="button" aria-current={selected === session.id || undefined} onClick={() => select(session.id)}>
-          <strong>{session.title}</strong><span className="muted">{catalog.agents.find(entry => entry.key === session.agentKey)?.name ?? session.agentKey} · {session.harness} · {session.model}{session.effort ? ` · ${session.effort}` : ''}</span>
+          <strong>{session.title}</strong>
+          <span className="session-meta">{catalog.agents.find(entry => entry.key === session.agentKey)?.name ?? session.agentKey} · {HARNESS_NAMES[session.harness]} · {session.model}{session.effort ? ` · ${session.effort}` : ''} · {ago(session.updatedAt)}</span>
         </button></li>)}</ul>
-        : <p className="muted">No sessions yet.</p>)}
+        : <p className="chat-sessions-empty">No chats yet.</p>)}
     </aside>
     <div className="chat-main">
-      {selected ? <ChatThread key={selected} sessionId={selected} agents={catalog.agents} runtimes={runtimes} onSessionExpired={onSessionExpired} onUpdated={refresh} pollMs={pollMs} />
-        : <section className="chat-start" aria-label="New session"><h2>New session</h2>
-          <p className="muted">Work happens in sessions. Choose a primary agent; it delegates to its subagents on its own.</p>
-          <RuntimePicker agents={catalog.agents} runtimes={runtimes} value={choice} onChange={setChoice} idPrefix="chat-new" />
-          <div className="form-actions"><button className="primary" type="button" disabled={pending || !choice.agentKey || !choice.harness || !choice.model} onClick={() => void start()}>New session</button></div>
+      {selected ? <ChatThread key={selected} sessionId={selected} agents={catalog.agents} runtimes={runtimes} pollMs={pollMs} onSessionExpired={onSessionExpired} onUpdated={refresh} onBack={() => select(null)}
+        onDeleted={() => { select(null); void refresh(); }} />
+        : <section className="chat-thread" aria-label="New chat">
+          <div className="chat-empty"><h2>What should we work on?</h2><p>The CEO reads the repositories, plans with tasks and delegates to its Worker.</p></div>
+          <div className="composer-dock">
+            {error && <p className="error" role="alert"><CircleAlert size={16} aria-hidden="true" />{error}</p>}
+            <Composer body={body} onBody={setBody} choice={choice} onChoice={setChoice} agents={catalog.agents} runtimes={runtimes}
+              running={false} sending={pending} onSend={() => void start()} placeholder="Ask the CEO anything about the company or a task" />
+            <p className="composer-hint">Enter to send · Shift+Enter for a new line</p>
+          </div>
         </section>}
-      {error && <p className="error" role="alert">{error}</p>}
+      {selected && error && <p className="error" role="alert"><CircleAlert size={16} aria-hidden="true" />{error}</p>}
     </div>
   </div>;
 }

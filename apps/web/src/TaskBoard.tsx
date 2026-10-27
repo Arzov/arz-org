@@ -1,11 +1,14 @@
+import { Plus, RefreshCw, Search } from 'lucide-react';
 import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { ApiError, type User } from './api';
 import type { CatalogData } from './Catalog';
 import { NewTask, TaskDetails } from './TaskForms';
+import { Checkbox } from './ui/Checkbox';
+import { Select } from './ui/Select';
 import { TASK_STATUSES, dragTransition, isTask, statusNames, taskFailure, taskJson, taskRecord, type Task, type TaskStatus } from './tasks';
 
 export function TaskBoard({ catalog, user, onSessionExpired }: { catalog: CatalogData; user: User; onSessionExpired: () => void }) {
-  const [query, setQuery] = useState({ search: '', projectKey: '', status: '' as TaskStatus | '', offset: 0 });
+  const [query, setQuery] = useState({ search: '', projectKey: '', status: '' as TaskStatus | '', archived: false, offset: 0 });
   const [tasks, setTasks] = useState<Task[]>([]);
   const [total, setTotal] = useState(0);
   const [pageExhausted, setPageExhausted] = useState(false);
@@ -28,6 +31,7 @@ export function TaskBoard({ catalog, user, onSessionExpired }: { catalog: Catalo
     const params = new URLSearchParams({ limit: '100', offset: String(query.offset) });
     if (query.projectKey) params.set('projectKey', query.projectKey);
     if (query.status) params.set('status', query.status);
+    if (query.archived) params.set('archived', 'true');
     if (query.search.trim()) params.set('search', query.search.trim());
     void taskJson<{ tasks: Task[]; total: number }>(`/api/tasks?${params}`, undefined, controller.signal).then(data => {
       if (!Array.isArray(data.tasks) || !data.tasks.every(isTask) || !Number.isInteger(data.total) || data.total < 0) throw new Error('Invalid collection response');
@@ -89,15 +93,15 @@ export function TaskBoard({ catalog, user, onSessionExpired }: { catalog: Catalo
   const project = (task: Task) => catalog.projects.find(project => project.key === task.projectKey)?.name ?? task.projectKey;
 
   return <div className="tasks-page">
-    <div className="page-heading"><div><h1>Tasks</h1><p className="muted">A shared view of the work, from idea to acceptance.</p></div><button className="primary new-task" type="button" onClick={() => setCreating(true)}><span aria-hidden="true">＋ </span>New task</button></div>
+    <div className="page-heading"><div><h1>Tasks</h1><p className="muted">A shared view of the work, from idea to acceptance.</p></div><button className="primary new-task" type="button" onClick={() => setCreating(true)}><Plus size={16} aria-hidden="true" />New task</button></div>
     <div className="task-toolbar"><div className="view-switch" aria-label="Task view"><button type="button" aria-pressed={view === 'board'} onClick={() => setView('board')}>Board</button><button type="button" aria-pressed={view === 'list'} onClick={() => setView('list')}>List</button></div>
-      <div className="task-filters"><label className="sr-only" htmlFor="search-tasks">Search tasks</label><input id="search-tasks" type="search" placeholder="Search tasks…" value={query.search} onChange={event => setQuery({ ...query, search: event.target.value, offset: 0 })} />
-        <label className="sr-only" htmlFor="filter-project">Filter by project</label><select id="filter-project" value={query.projectKey} onChange={event => setQuery({ ...query, projectKey: event.target.value, offset: 0 })}><option value="">All projects</option>{catalog.projects.map(project => <option key={project.key} value={project.key}>{project.name}</option>)}</select>
-
-        <label className="sr-only" htmlFor="filter-status">Filter by status</label><select id="filter-status" value={query.status} onChange={event => setQuery({ ...query, status: event.target.value as TaskStatus | '', offset: 0 })}><option value="">All statuses</option>{TASK_STATUSES.map(status => <option key={status} value={status}>{statusNames[status]}</option>)}</select>
-        <button type="button" disabled={loading} onClick={refresh} aria-label="Reload tasks">↻</button>
+      <div className="task-filters"><label className="sr-only" htmlFor="search-tasks">Search tasks</label><span className="search-field"><Search size={14} aria-hidden="true" /><input id="search-tasks" type="search" placeholder="Search tasks" value={query.search} onChange={event => setQuery({ ...query, search: event.target.value, offset: 0 })} /></span>
+        <label className="sr-only" htmlFor="filter-project">Filter by project</label><Select id="filter-project" value={query.projectKey} onChange={value => setQuery({ ...query, projectKey: value, offset: 0 })} options={[{ value: '', label: 'All projects' }, ...catalog.projects.map(project => ({ value: project.key, label: project.name }))]} />
+        <label className="sr-only" htmlFor="filter-status">Filter by status</label><Select id="filter-status" value={query.status} onChange={value => setQuery({ ...query, status: value as TaskStatus | '', offset: 0 })} options={[{ value: '', label: 'All statuses' }, ...TASK_STATUSES.map(status => ({ value: status, label: statusNames[status] }))]} />
+        <Checkbox id="show-archived" label="Show archived" checked={query.archived} onChange={archived => setQuery({ ...query, archived, offset: 0 })} />
+        <button type="button" className="ghost icon-button" disabled={loading} onClick={refresh} aria-label="Reload tasks"><RefreshCw size={15} aria-hidden="true" /></button>
       </div></div>
-    <div className="collection-summary"><span>{tasks.length} loaded / {total} reported matching tasks · lane counts show loaded tasks</span>{loading && <span role="status">Loading tasks…</span>}</div>
+    <div className="collection-summary"><span>{tasks.length === total ? `${total} ${total === 1 ? 'task' : 'tasks'}` : `Showing ${tasks.length} of ${total} tasks`}</span>{loading && <span role="status">Loading tasks…</span>}</div>
     {error && <div className="collection-error"><p className="error" role="alert">{error}</p><button type="button" onClick={refresh}>Retry tasks</button></div>}
     {moving && <p className="move-status muted" role="status">Saving task move… The card stays in its current lane until the server confirms.</p>}
     {moveError && <div className="collection-error"><p className="error" role="alert">{moveError}</p><button type="button" disabled={!!moving || loading} onClick={refresh}>Reload collection</button></div>}
@@ -116,8 +120,8 @@ export function TaskBoard({ catalog, user, onSessionExpired }: { catalog: Catalo
     </tbody></table>{!tasks.length && !loading && <p className="empty-collection">No matching tasks. Create a task or adjust your filters.</p>}</div>}
     {total > tasks.length && !pageExhausted && <div className="load-more"><button type="button" disabled={loading || !!error} onClick={() => setQuery({ ...query, offset: query.offset + 100 })}>{loading ? 'Loading…' : 'Load more tasks'}</button></div>}
     {pageExhausted && total > tasks.length && !loading && !error && <div className="collection-error"><p className="muted" role="status">Paging ended with {tasks.length} unique tasks loaded, but the server reported {total}. The collection may have changed while paging. Reload to reconcile the collection.</p><button type="button" onClick={refresh}>Reload collection</button></div>}
-    <p className="task-footnote">Drag cards between allowed nonterminal lanes, or use the keyboard-accessible status selector in Task details. Terminal changes require exact administrator confirmation there. Assignment never runs an agent.</p>
+    <p className="task-footnote">Drag cards between lanes, or change the status in task details. Accepting or cancelling a task needs an administrator and a resolution comment.</p>
     {creating && <NewTask catalog={catalog} onClose={() => setCreating(false)} onCreated={refresh} onSessionExpired={onSessionExpired} />}
-    {selected && <TaskDetails initialTask={selected} catalog={catalog} user={user} onClose={() => setSelected(null)} onSaved={refresh} onSessionExpired={onSessionExpired} />}
+    {selected && <TaskDetails initialTask={selected} catalog={catalog} user={user} onClose={() => setSelected(null)} onSaved={refresh} onSessionExpired={onSessionExpired} onDeleted={() => { setSelected(null); refresh(); }} />}
   </div>;
 }

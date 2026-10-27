@@ -115,6 +115,24 @@ describe('process runner', () => {
     expect(events.map((event) => event.kind)).toEqual(['session', 'text', 'result']);
   });
 
+  it('stops a run when its signal aborts', async () => {
+    const child = fakeChild();
+    const controller = new AbortController();
+    const done = createProcessRunner({ spawn: (() => child) as unknown as SpawnProcess, env: {} })
+      .run({ invocation, prompt: 'x', onEvent: () => undefined, signal: controller.signal });
+    controller.abort();
+    expect(child.kill).toHaveBeenCalledWith('SIGTERM');
+    child.emit('close', null);
+    await expect(done).resolves.toEqual({ exitCode: null, failure: 'Stopped by the user', stopped: true });
+    const already = new AbortController();
+    already.abort();
+    const early = fakeChild();
+    const pending = createProcessRunner({ spawn: (() => early) as unknown as SpawnProcess, env: {} }).run({ invocation, prompt: 'x', onEvent: () => undefined, signal: already.signal });
+    expect(early.kill).toHaveBeenCalledWith('SIGTERM');
+    early.emit('close', null);
+    expect((await pending).stopped).toBe(true);
+  });
+
   it('parses output with the parser of the runtime that produced it', async () => {
     const child = fakeChild();
     const events: ClaudeEvent[] = [];

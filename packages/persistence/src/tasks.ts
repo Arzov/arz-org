@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type Database from 'better-sqlite3';
-import { and, asc, count, desc, eq, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
 import type { SeedConfiguration } from '../../configuration/src/index.ts';
 import {
@@ -11,7 +11,7 @@ import * as schema from './schema.ts';
 
 // `assignee_agent_key` is a retired column kept only as history; tasks are not assigned to agents.
 const taskDTO = ({ assigneeAgentKey: _retired, ...row }: typeof schema.task.$inferSelect): Task => ({
-  ...row, createdAt: row.createdAt.toISOString(), updatedAt: row.updatedAt.toISOString(),
+  ...row, archivedAt: row.archivedAt ? row.archivedAt.toISOString() : null, createdAt: row.createdAt.toISOString(), updatedAt: row.updatedAt.toISOString(),
 });
 const eventDTO = (row: typeof schema.taskEvent.$inferSelect): TaskEvent => ({ ...row, createdAt: row.createdAt.toISOString() });
 
@@ -51,6 +51,7 @@ export function createTaskStore(sqlite: Database.Database, db: BetterSQLite3Data
       const where = and(
         input.projectKey === undefined ? undefined : eq(schema.task.projectKey, input.projectKey),
         input.status === undefined ? undefined : eq(schema.task.status, input.status),
+        input.archived ? isNotNull(schema.task.archivedAt) : isNull(schema.task.archivedAt),
         input.type === undefined ? undefined : eq(schema.task.type, input.type),
         input.department === undefined ? undefined : eq(schema.task.department, input.department),
         input.search === undefined ? undefined : or(
@@ -88,6 +89,7 @@ export function createTaskStore(sqlite: Database.Database, db: BetterSQLite3Data
       return sqlite.transaction(() => {
         const current = find(id);
         if (current.version !== input.version) throw new TaskError(409, 'Task version conflict');
+        if (current.archivedAt) throw new TaskError(409, 'Restore the task before editing it');
         if (input.status !== undefined) {
           validateTransition({ from: current.status, to: input.status, role: actor.role, confirmation: input.confirmation, resolution: input.resolution });
         }
@@ -110,6 +112,29 @@ export function createTaskStore(sqlite: Database.Database, db: BetterSQLite3Data
           fromStatus: current.status, toStatus: row.status, version: row.version, note: closing ? row.resolution : null, createdAt: now,
         }).run();
         return taskDTO(row);
+      }).immediate();
+    },
+    /** Archive (or restore) with an audited event; the task keeps its identifier and history. */
+    setArchived(id: string, archived: boolean, version: number, actor: TaskActor, now: Date): Task {
+      return sqlite.transaction(() => {
+        const current = find(id);
+        if (current.version !== version) throw new TaskError(409, 'Task version conflict');
+        if (!!current.archivedAt === archived) throw new TaskError(409, archived ? 'Task is already archived' : 'Task is not archived');
+        const row = db.update(schema.task).set({ archivedAt: archived ? now : null, version: version + 1, updatedAt: now })
+          .where(and(eq(schema.task.id, id), eq(schema.task.version, version))).returning().get()!;
+        db.insert(schema.taskEvent).values({
+          id: randomUUID(), taskId: id, actorId: actor.id, agentKey: actor.agentKey ?? null, action: 'updated',
+          fromStatus: current.status, toStatus: row.status, version: row.version, note: archived ? 'Archived' : 'Restored', createdAt: now,
+        }).run();
+        return taskDTO(row);
+      }).immediate();
+    },
+    /** Permanent deletion of the task and its activity; identifiers are never reused. */
+    remove(id: string) {
+      sqlite.transaction(() => {
+        find(id);
+        db.delete(schema.taskEvent).where(eq(schema.taskEvent.taskId, id)).run();
+        db.delete(schema.task).where(eq(schema.task.id, id)).run();
       }).immediate();
     },
     events(id: string): TaskEvent[] {

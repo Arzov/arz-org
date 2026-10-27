@@ -23,6 +23,8 @@ export interface Task {
   targetDate: string | null;
   /** Closing comment recorded when the task is accepted or cancelled. */
   resolution: string | null;
+  /** ISO timestamp when archived; archived tasks are hidden by default and read-only until restored. */
+  archivedAt: string | null;
   status: TaskStatus;
   version: number;
   createdBy: string;
@@ -73,6 +75,8 @@ export interface TaskQuery {
   status?: TaskStatus;
   type?: TaskType;
   department?: Department;
+  /** `true` lists only archived tasks; otherwise archived tasks are excluded. */
+  archived?: boolean;
   limit: number;
   offset: number;
 }

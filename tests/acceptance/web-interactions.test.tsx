@@ -101,6 +101,7 @@ describe('complete first-slice browser flows with mocked HTTP boundary', () => {
 
   it('creates a fragment-only private invitation and dismisses its token from the page', async () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string) => url === '/api/session' ? json({ user }) : url === '/api/catalog' ? json(catalog) : json({ invitationToken: 'synthetic-invite', expiresAt: '2026-10-27T00:00:00Z' }, 201)));
+    window.history.replaceState({}, '', '/#collaborators');
     render(<App />);
     await screen.findByRole('heading', { name: 'Invite a collaborator' });
     await userEvent.type(screen.getByLabelText('Collaborator name'), 'Friend');
@@ -115,6 +116,7 @@ describe('complete first-slice browser flows with mocked HTTP boundary', () => {
 
   it('handles invitation API errors and never shows admin controls to collaborators', async () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string) => url === '/api/session' ? json({ user }) : url === '/api/catalog' ? json(catalog) : json({}, 429)));
+    window.history.replaceState({}, '', '/#collaborators');
     const view = render(<App />);
     await screen.findByRole('heading', { name: 'Invite a collaborator' });
     await userEvent.type(screen.getByLabelText('Collaborator name'), 'Friend');
@@ -123,6 +125,7 @@ describe('complete first-slice browser flows with mocked HTTP boundary', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Too many requests');
     view.unmount();
     vi.stubGlobal('fetch', vi.fn(async (url: string) => url === '/api/session' ? json({ user: { ...user, role: 'collaborator' } }) : json(catalog)));
+    window.history.replaceState({}, '', '/#overview');
     render(<App />);
     await screen.findByText('Streeling');
     expect(screen.queryByRole('button', { name: 'Create invitation' })).toBeNull();
@@ -220,6 +223,7 @@ describe('complete first-slice browser flows with mocked HTTP boundary', () => {
     const pending = new Promise<Response>((resolve) => { complete = resolve; });
     const fetchMock = vi.fn((url: string) => url === '/api/session' ? Promise.resolve(json({ user })) : url === '/api/catalog' ? Promise.resolve(json(catalog)) : pending);
     vi.stubGlobal('fetch', fetchMock);
+    window.history.replaceState({}, '', '/#collaborators');
     render(<App />);
     await screen.findByRole('button', { name: 'Create invitation' });
     const form = screen.getByRole('button', { name: 'Create invitation' }).closest('form')!;

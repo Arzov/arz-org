@@ -5,10 +5,11 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NewTask, TaskDetails } from '../../apps/web/src/TaskForms.tsx';
+import { choose } from '../ui.ts';
 import type { Task } from '../../packages/domain/src/tasks.ts';
 
 const catalog = { organization: { key: 'arzov', name: 'Arzov' }, revision: 'test', projects: [{ key: 'arzov', name: 'Arzov' }], agents: [{ key: 'ceo', name: 'CEO', role: 'ceo' }], skills: [] };
-const base: Task = { id: 'task', identifier: 'ARZ-1', title: 'Synthetic task', description: 'Description', projectKey: 'arzov', priority: 'medium', type: 'task', department: null, targetDate: null, resolution: null, status: 'backlog', version: 1, createdBy: 'admin', createdAt: '2026-10-26T00:00:00Z', updatedAt: '2026-10-26T00:00:00Z' };
+const base: Task = { id: 'task', identifier: 'ARZ-1', title: 'Synthetic task', description: 'Description', projectKey: 'arzov', priority: 'medium', type: 'task', department: null, targetDate: null, resolution: null, archivedAt: null, status: 'backlog', version: 1, createdBy: 'admin', createdAt: '2026-10-26T00:00:00Z', updatedAt: '2026-10-26T00:00:00Z' };
 const user = { id: 'admin', email: 'admin@example.com', role: 'admin' as const, mustChangePassword: false };
 const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
@@ -53,7 +54,7 @@ describe('new task and details forms', () => {
     render(<NewTask catalog={catalog} {...props} />);
     await userEvent.type(screen.getByLabelText('Title'), 'New work');
     await userEvent.type(screen.getByLabelText('Description'), 'New description');
-    await userEvent.selectOptions(screen.getByLabelText('Priority'), 'urgent');
+    await choose(userEvent, 'Priority', 'Urgent');
     await userEvent.click(screen.getByRole('button', { name: 'Create task' }));
     if (status === 401) await waitFor(() => expect(props.onSessionExpired).toHaveBeenCalled());
     else expect(await screen.findByRole('alert')).toBeTruthy();
@@ -84,7 +85,7 @@ describe('new task and details forms', () => {
     const task = { ...base, status: from };
     const fetchMock = server(task);
     await details(task);
-    await userEvent.selectOptions(screen.getByLabelText('Status'), to);
+    await choose(userEvent, 'Status', { in_review: 'In review', done: 'Done', cancelled: 'Cancelled', todo: 'Todo', backlog: 'Backlog' }[to]!);
     expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
     fireEvent.submit(screen.getByRole('button', { name: 'Save changes' }).closest('form')!);
     expect(await screen.findByRole('alert')).toHaveTextContent(`Type ${word}`);
@@ -105,12 +106,12 @@ describe('new task and details forms', () => {
     await details(task);
     await userEvent.click(screen.getByRole('button', { name: 'Preview' }));
     expect(screen.getByRole('heading', { name: 'Objective' })).toBeInTheDocument();
-    expect(screen.getAllByRole('checkbox').map((box) => (box as HTMLInputElement).checked)).toEqual([false, true]);
+    expect(screen.getAllByRole('checkbox').map((box) => box.getAttribute('aria-checked'))).toEqual(['false', 'true']);
     await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
     expect(screen.getByLabelText('Project')).toBeDisabled();
-    expect(screen.getByLabelText('Project')).toHaveDisplayValue('Arzov');
-    await userEvent.selectOptions(screen.getByLabelText('Type'), 'bug');
-    await userEvent.selectOptions(screen.getByLabelText('Department'), 'tch');
+    expect(screen.getByLabelText('Project')).toHaveTextContent('Arzov');
+    await choose(userEvent, 'Type', 'type:bug');
+    await choose(userEvent, 'Department', 'Technology');
     fireEvent.change(screen.getByLabelText('Target date'), { target: { value: '2026-12-01' } });
     await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(await screen.findByText('Changes saved.')).toBeTruthy();
@@ -124,7 +125,7 @@ describe('new task and details forms', () => {
     render(<NewTask catalog={catalog} {...props} />);
     expect(screen.getByLabelText('Description')).toHaveValue('## Objective\n\n\n## Tasks\n- [ ] ');
     await userEvent.type(screen.getByLabelText('Title'), 'New feature');
-    await userEvent.selectOptions(screen.getByLabelText('Type'), 'feature');
+    await choose(userEvent, 'Type', 'type:feature');
     await userEvent.click(screen.getByRole('button', { name: 'Create task' }));
     await waitFor(() => expect(props.onCreated).toHaveBeenCalled());
     const body = JSON.parse(String((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body));
@@ -145,7 +146,7 @@ describe('new task and details forms', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Enter a title');
     await userEvent.type(screen.getByLabelText('Title'), 'Edited title');
     await userEvent.type(screen.getByLabelText('Description'), ' edited');
-    await userEvent.selectOptions(screen.getByLabelText('Priority'), 'high');
+    await choose(userEvent, 'Priority', 'High');
     await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(await screen.findByText('Changes saved.')).toBeTruthy();
     expect(fetchMock.mock.calls.some(([, init]) => init?.body && String(init.body).includes('"priority":"high"'))).toBe(true);
@@ -161,7 +162,7 @@ describe('new task and details forms', () => {
     expect(props.onSaved).not.toHaveBeenCalled();
     if (status === 409) {
       expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
-      await userEvent.click(screen.getByRole('button', { name: /Reload task/ }));
+      await userEvent.click(screen.getByRole('button', { name: /Reload task|Discard changes/ }));
       await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
     }
   });
@@ -207,5 +208,68 @@ describe('new task and details forms', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Retry activity' }));
     expect(await screen.findByText('transitioned')).toBeTruthy();
     expect(screen.getByText(/by human/)).toBeTruthy();
+  });
+
+  it('archives and restores a task, keeping archived tasks read-only', async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url.endsWith('/events')) return json({ events: [] });
+      if (url.endsWith('/archive')) return json({ task: { ...base, version: 2, archivedAt: '2026-10-27T00:00:00Z' } });
+      if (url.endsWith('/restore')) return json({ task: { ...base, version: 3, archivedAt: null } });
+      return json({ task: base });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const { props } = await details(base, callbacks(), 'collaborator');
+    await userEvent.click(screen.getByRole('button', { name: 'Task actions' }));
+    expect(screen.queryByRole('menuitem', { name: 'Delete task' })).toBeNull();
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Archive' }));
+    expect(fetchMock).toHaveBeenCalledWith('/api/tasks/task/archive', expect.objectContaining({ method: 'POST', body: JSON.stringify({ version: 1 }) }));
+    expect(await screen.findByText(/This task is archived/)).toBeInTheDocument();
+    expect(screen.getByLabelText('Title')).toBeDisabled();
+    expect(props.onSaved).toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Task actions' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Restore' }));
+    expect(fetchMock).toHaveBeenCalledWith('/api/tasks/task/restore', expect.objectContaining({ body: JSON.stringify({ version: 2 }) }));
+    await waitFor(() => expect(screen.getByLabelText('Title')).not.toBeDisabled());
+  });
+
+  it('lets an administrator delete a task permanently only after typing delete', async () => {
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith('/events')) return json({ events: [] });
+      if (init?.method === 'DELETE') return json({ deleted: true });
+      return json({ task: base });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const props = { ...callbacks(), onDeleted: vi.fn() };
+    render(<TaskDetails initialTask={base} catalog={catalog} user={user} {...props} />);
+    await waitFor(() => expect(screen.queryByText('Loading current details…')).toBeNull());
+    await userEvent.click(screen.getByRole('button', { name: 'Task actions' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Delete task' }));
+    const confirm = screen.getByRole('button', { name: 'Delete permanently' });
+    expect(confirm).toBeDisabled();
+    await userEvent.type(screen.getByLabelText('Type delete to confirm'), 'delete');
+    await userEvent.click(confirm);
+    expect(fetchMock).toHaveBeenCalledWith('/api/tasks/task', expect.objectContaining({ method: 'DELETE', body: JSON.stringify({ confirmation: 'delete' }) }));
+    await waitFor(() => expect(props.onDeleted).toHaveBeenCalled());
+  });
+
+  it('reports failed archive and delete requests', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith('/events')) return json({ events: [] });
+      if (url.endsWith('/archive') || init?.method === 'DELETE') return json({ error: 'conflict' }, 409);
+      return json({ task: base });
+    }));
+    render(<TaskDetails initialTask={base} catalog={catalog} user={user} {...callbacks()} onDeleted={vi.fn()} />);
+    await waitFor(() => expect(screen.queryByText('Loading current details…')).toBeNull());
+    await userEvent.click(screen.getByRole('button', { name: 'Task actions' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Archive' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/changed since you opened it/);
+    await userEvent.click(screen.getByRole('button', { name: /Reload task|Discard changes/ }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Task actions' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Delete task' }));
+    await userEvent.type(screen.getByLabelText('Type delete to confirm'), 'delete');
+    await userEvent.click(screen.getByRole('button', { name: 'Delete permanently' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/changed since you opened it/);
+    await userEvent.click(screen.getByRole('button', { name: 'Keep task' }));
+    expect(screen.queryByLabelText('Type delete to confirm')).toBeNull();
   });
 });

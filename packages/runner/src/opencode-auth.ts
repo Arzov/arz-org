@@ -30,7 +30,9 @@ export function createOpenCodeCredentials(home: string) {
       return Object.entries(await read()).map(([provider, entry]) => ({ provider, type: typeof entry?.type === 'string' ? entry.type : 'unknown' }))
         .sort((left, right) => left.provider.localeCompare(right.provider));
     },
-    async setApiKey(provider: string, key: string) {
+    async setApiKey(provider: string, raw: string) {
+      // Keys are often pasted with surrounding spaces or a trailing newline.
+      const key = raw.trim();
       if (!PROVIDER.test(provider) || !API_KEY.test(key)) throw new Error('Invalid provider or API key');
       await write({ ...await read(), [provider]: { type: 'api', key } });
     },

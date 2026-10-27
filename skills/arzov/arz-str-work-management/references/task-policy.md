@@ -12,6 +12,7 @@ Arzov Control Tasks are the sole operational record for plans, evidence, status,
 | Project / scope | `ARZ` (Arzov organization, governance and products) or `STG` (Streeling); drives the identifier `ARZ-n`/`STG-n` |
 | Tags | Optional department (`str`, `tch`, `grw`, `dsn`, `lgl`, `fin`), priority, target date |
 | Resolution | Required comment to accept (`done`) or cancel: outcome, validation, references, omissions, residual risk |
+| Archive / delete | Archive hides a task from the board and makes it read-only until restored (any collaborator; history kept). Delete is permanent, administrator-only, with typed `delete`; prefer archive to keep the record. Agents can do neither |
 
 Work happens in Chat sessions with a primary agent (the CEO); a Task has no chat of its own. Agents read and update Tasks through the Arzov Control MCP tools and may move them up to `in_review`; only a human administrator accepts or cancels.
 

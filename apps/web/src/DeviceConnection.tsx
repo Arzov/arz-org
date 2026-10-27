@@ -1,10 +1,12 @@
+import { ExternalLink, LoaderCircle, Plug, type LucideIcon } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import type { ConnectionStatus } from '../../../packages/runner/src/device-login';
 import { ApiError, failureMessage, request } from './api';
+import { ConnectorCard } from './ui/ConnectorCard';
 
 /** Device-code sign-in (Codex, GitHub): the user opens a link and types the code shown here. */
-export function DeviceConnection({ name, title, description, note, onSessionExpired, pollMs = 3000 }: {
-  name: 'codex' | 'github'; title: string; description: string; note?: string; onSessionExpired: () => void; pollMs?: number;
+export function DeviceConnection({ name, title, icon, description, note, onSessionExpired, pollMs = 3000 }: {
+  name: 'codex' | 'github'; title: string; icon?: LucideIcon; description: string; note?: string; onSessionExpired: () => void; pollMs?: number;
 }) {
   const base = `/api/runtime/${name}`;
   const [status, setStatus] = useState<ConnectionStatus | null>(null);
@@ -37,21 +39,21 @@ export function DeviceConnection({ name, title, description, note, onSessionExpi
     if (data?.url && data.code) setLogin({ url: data.url, code: data.code });
   }
 
-  return <section className="runtime-card" aria-labelledby={`${name}-title`}><h2 id={`${name}-title`}>{title}</h2>
+  const state = !status ? null : !status.installed ? { label: 'Not installed', tone: 'warning' as const }
+    : status.connected ? { label: `Connected as ${status.account ?? 'an account'}`, tone: 'success' as const } : { label: 'Not connected', tone: 'neutral' as const };
+  return <ConnectorCard id={name} icon={icon ?? Plug} title={title} state={state}>
     <p className="muted">{description}</p>
     {note && <p className="form-note">{note}</p>}
-    {status && (!status.installed ? <p className="notice">{title} CLI is not installed in this runtime. Rebuild the container image.</p>
-      : status.connected ? <p className="notice" role="status">Connected as {status.account ?? 'an account'}</p>
-      : <p className="notice" role="status">Not connected</p>)}
+    {status && !status.installed && <p className="notice is-warning">{title} CLI is not installed in this runtime. Rebuild the container image.</p>}
     {login && !status?.connected ? <div className="device-code">
-      <p>1. <a href={login.url} target="_blank" rel="noopener noreferrer">Open sign-in page</a></p>
-      <p>2. Enter this code: <code className="device-code-value">{login.code}</code></p>
-      <p className="muted">Waiting for authorization…</p>
-      <div className="form-actions"><button type="button" disabled={pending} onClick={() => { void act(`${base}/login/cancel`, {}, 'Unable to cancel the sign-in.'); setLogin(null); }}>Cancel sign-in</button></div>
+      <ol><li><a href={login.url} target="_blank" rel="noopener noreferrer">Open sign-in page <ExternalLink size={12} aria-hidden="true" /></a></li>
+        <li>Enter this code: <code className="device-code-value">{login.code}</code></li></ol>
+      <div className="form-actions is-split"><span className="device-waiting"><LoaderCircle className="spinner" size={14} aria-hidden="true" />Waiting for authorization…</span>
+        <button type="button" className="ghost" disabled={pending} onClick={() => { void act(`${base}/login/cancel`, {}, 'Unable to cancel the sign-in.'); setLogin(null); }}>Cancel sign-in</button></div>
     </div> : status?.installed && <div className="form-actions">
       {status.connected ? <button type="button" disabled={pending} onClick={() => void act(`${base}/logout`, {}, `Unable to disconnect ${title}.`)}>Disconnect</button>
         : <button className="primary" type="button" disabled={pending} onClick={() => void connect()}>Connect {title}</button>}
     </div>}
     {error && <p className="error" role="alert">{error}</p>}
-  </section>;
+  </ConnectorCard>;
 }

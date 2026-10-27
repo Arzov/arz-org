@@ -1,4 +1,6 @@
+import { Bot, Cpu, Gauge, Sparkles } from 'lucide-react';
 import { HARNESSES, type Harness, type RuntimeOption } from '../../../packages/domain/src/runtimes';
+import { Select } from './ui/Select';
 import type { CatalogData } from './Catalog';
 
 export interface RuntimeChoice { agentKey: string; harness: Harness | ''; model: string; effort: string }
@@ -39,23 +41,14 @@ export function RuntimePicker({ agents, runtimes, value, onChange, idPrefix }: {
   }
 
   return <div className="runtime-picker">
-    <div><label htmlFor={`${idPrefix}-agent`}>Agent</label>
-      <select id={`${idPrefix}-agent`} value={value.agentKey} onChange={event => chooseAgent(event.target.value)}>
-        {primary.map(agent => <option key={agent.key} value={agent.key}>{agent.name}</option>)}
-      </select></div>
-    <div><label htmlFor={`${idPrefix}-runtime`}>Runtime</label>
-      <select id={`${idPrefix}-runtime`} value={value.harness} onChange={event => chooseRuntime(event.target.value as Harness)}>
-        {offered.map(entry => <option key={entry.harness} value={entry.harness} disabled={!entry.installed}>
-          {entry.name}{!entry.installed ? ' (not installed)' : !entry.connected ? ' (not connected)' : ''}</option>)}
-      </select></div>
-    <div><label htmlFor={`${idPrefix}-model`}>Model</label>
-      <select id={`${idPrefix}-model`} value={value.model} onChange={event => onChange({ ...value, model: event.target.value, effort: '' })}>
-        {models.map(entry => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
-      </select></div>
-    <div><label htmlFor={`${idPrefix}-effort`}>Effort</label>
-      <select id={`${idPrefix}-effort`} value={value.effort} onChange={event => onChange({ ...value, effort: event.target.value })}>
-        <option value="">Default</option>
-        {efforts.map(entry => <option key={entry} value={entry}>{entry}</option>)}
-      </select></div>
+    <label className="sr-only" htmlFor={`${idPrefix}-agent`}>Agent</label>
+    <Select id={`${idPrefix}-agent`} compact icon={Bot} value={value.agentKey} onChange={chooseAgent} options={primary.map(agent => ({ value: agent.key, label: agent.name }))} />
+    <label className="sr-only" htmlFor={`${idPrefix}-runtime`}>Runtime</label>
+    <Select id={`${idPrefix}-runtime`} compact icon={Cpu} value={value.harness} onChange={next => chooseRuntime(next as Harness)}
+      options={offered.map(entry => ({ value: entry.harness, label: `${entry.name}${!entry.installed ? ' (not installed)' : !entry.connected ? ' (not connected)' : ''}`, disabled: !entry.installed }))} />
+    <label className="sr-only" htmlFor={`${idPrefix}-model`}>Model</label>
+    <Select id={`${idPrefix}-model`} compact icon={Sparkles} value={value.model} onChange={model => onChange({ ...value, model, effort: '' })} options={models.map(entry => ({ value: entry.id, label: entry.label }))} />
+    <label className="sr-only" htmlFor={`${idPrefix}-effort`}>Effort</label>
+    <Select id={`${idPrefix}-effort`} compact icon={Gauge} value={value.effort} onChange={effort => onChange({ ...value, effort })} options={[{ value: '', label: 'Auto effort' }, ...efforts.map(entry => ({ value: entry, label: entry }))]} />
   </div>;
 }

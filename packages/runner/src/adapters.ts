@@ -61,6 +61,8 @@ const codex: HarnessAdapter = {
       ...(input.model === 'default' ? [] : ['-m', input.model]),
       ...(input.effort ? ['-c', `model_reasoning_effort="${input.effort}"`] : []),
       '-c', 'approval_policy="never"', '-c', 'check_for_update_on_startup=false',
+      // Concise reasoning summaries feed the collapsible thinking timeline.
+      '-c', 'model_reasoning_summary="concise"',
       // A JSON string is a valid TOML basic string, so the instructions never parse as other TOML.
       '-c', `developer_instructions=${JSON.stringify(input.systemPrompt)}`,
       ...(input.mcp ? ['-c', `mcp_servers.${MCP_SERVER}.url="${input.mcp.url}"`, '-c', `mcp_servers.${MCP_SERVER}.bearer_token_env_var="${MCP_TOKEN_ENV}"`,
@@ -80,6 +82,7 @@ const codex: HarnessAdapter = {
     if (data.type === 'turn.failed') return [failure(text(record(data.error)?.message) ?? 'Codex run failed')];
     if (data.type === 'error') return [failure(text(data.message) ?? 'Codex run failed')];
     const item = record(data.item);
+    if (data.type === 'item.completed' && item?.type === 'reasoning' && text(item.text)?.trim()) return [{ kind: 'thinking', agent: 'ceo', text: item.text as string }];
     if (data.type === 'item.completed' && item?.type === 'agent_message' && text(item.text)?.trim()) {
       return [{ kind: 'text', agent: 'ceo', text: item.text as string }];
     }
@@ -108,7 +111,7 @@ const opencode: HarnessAdapter = {
     command: 'opencode',
     cwd: input.cwd,
     args: [
-      'run', '--format', 'json', '--agent', 'ceo', '-m', input.model,
+      'run', '--format', 'json', '--thinking', '--agent', 'ceo', '-m', input.model,
       ...(input.effort ? ['--variant', input.effort] : []),
       ...(input.resume && input.sessionRef ? ['--session', input.sessionRef] : []),
       '--', input.prompt,
@@ -138,6 +141,7 @@ const opencode: HarnessAdapter = {
     if (data.type === 'step_start') return text(data.sessionID) ? [{ kind: 'session', sessionId: data.sessionID as string }] : [];
     const part = record(data.part);
     if (data.type === 'text') return text(part?.text)?.trim() ? [{ kind: 'text', agent: 'ceo', text: part!.text as string }] : [];
+    if (data.type === 'reasoning') return text(part?.text)?.trim() ? [{ kind: 'thinking', agent: 'ceo', text: part!.text as string }] : [];
     if (data.type !== 'tool_use' || !text(part?.tool) || !text(part!.callID)) return [];
     const state = record(part!.state);
     if (part!.tool !== 'task') return [{ kind: 'activity', agent: 'ceo', text: describeTool(part!.tool as string, record(state?.input)) }];

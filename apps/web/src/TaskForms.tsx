@@ -1,9 +1,12 @@
+import { Archive, ArchiveRestore, Eye, Pencil, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ApiError, type User } from './api';
+import { ApiError, request, type User } from './api';
 import type { CatalogData } from './Catalog';
 import { Modal } from './Modal';
 import { DEPARTMENTS, TASK_TYPES, type Department, type TaskType } from '../../../packages/domain/src/tasks';
 import { Markdown } from './Markdown';
+import { Menu } from './ui/Menu';
+import { Select } from './ui/Select';
 import { departmentNames, requiredConfirmation, statusChoices, statusNames, taskFailure, taskJson, taskRecord, type Task, type TaskEvent, type TaskPriority, type TaskStatus, type PatchTaskInput } from './tasks';
 
 interface Draft { title: string; description: string; priority: TaskPriority; type: TaskType; department: Department | ''; targetDate: string }
@@ -19,19 +22,14 @@ function TaskFields({ draft, setDraft, catalog }: { draft: Draft; setDraft: (dra
     <input id="task-title" required maxLength={180} value={draft.title} onChange={event => setDraft({ ...draft, title: event.target.value })} />
     <DescriptionField value={draft.description} onChange={description => setDraft({ ...draft, description })} />
     <div className="field-pair"><div><label htmlFor="task-type">Type</label>
-      <select id="task-type" value={draft.type} onChange={event => setDraft({ ...draft, type: event.target.value as TaskType })}>
-        {TASK_TYPES.map(type => <option key={type} value={type}>type:{type}</option>)}
-      </select></div><div><label htmlFor="task-department">Department</label>
-      <select id="task-department" value={draft.department} onChange={event => setDraft({ ...draft, department: event.target.value as Department | '' })}>
-        <option value="">None</option>
-        {DEPARTMENTS.map(department => <option key={department} value={department}>{departmentNames[department]}</option>)}
-      </select></div></div>
+      <Select id="task-type" value={draft.type} onChange={value => setDraft({ ...draft, type: value as TaskType })} options={TASK_TYPES.map(type => ({ value: type, label: `type:${type}` }))} />
+      </div><div><label htmlFor="task-department">Department</label>
+      <Select id="task-department" value={draft.department} onChange={value => setDraft({ ...draft, department: value as Department | '' })} options={[{ value: '', label: 'None' }, ...DEPARTMENTS.map(department => ({ value: department, label: departmentNames[department] }))]} />
+      </div></div>
     <label htmlFor="task-target-date">Target date</label>
     <input id="task-target-date" type="date" value={draft.targetDate} onChange={event => setDraft({ ...draft, targetDate: event.target.value })} />
     <label htmlFor="task-priority">Priority</label>
-      <select id="task-priority" value={draft.priority} onChange={event => setDraft({ ...draft, priority: event.target.value as TaskPriority })}>
-        {(['low', 'medium', 'high', 'urgent'] as const).map(priority => <option key={priority} value={priority}>{priority[0]!.toUpperCase() + priority.slice(1)}</option>)}
-      </select>
+      <Select id="task-priority" value={draft.priority} onChange={value => setDraft({ ...draft, priority: value as TaskPriority })} options={(['low', 'medium', 'high', 'urgent'] as const).map(priority => ({ value: priority, label: priority[0]!.toUpperCase() + priority.slice(1) }))} />
     <p className="form-note">Tasks are not assigned to agents. Work on them in Chat sessions.</p>
   </>;
 }
@@ -40,7 +38,7 @@ function DescriptionField({ value, onChange }: { value: string; onChange: (value
   const [preview, setPreview] = useState(false);
   return <div className="description-field">
     <div className="description-toolbar"><label htmlFor="task-description">Description</label>
-      <button type="button" onClick={() => setPreview(!preview)}>{preview ? 'Edit' : 'Preview'}</button></div>
+      <button type="button" className="ghost" onClick={() => setPreview(!preview)}>{preview ? <Pencil size={14} aria-hidden="true" /> : <Eye size={14} aria-hidden="true" />}{preview ? 'Edit' : 'Preview'}</button></div>
     {preview ? <div className="description-preview"><Markdown>{value || '_No description._'}</Markdown></div>
       : <textarea id="task-description" rows={8} maxLength={8000} value={value} onChange={event => onChange(event.target.value)} />}
   </div>;
@@ -75,17 +73,16 @@ export function NewTask({ catalog, onClose, onCreated, onSessionExpired }: {
     <p className="muted">Define the work. New tasks start in Backlog.</p>
     <form onSubmit={submit} aria-busy={pending}><fieldset disabled={pending}>
       <TaskFields draft={draft} setDraft={setDraft} catalog={catalog} />
-      <label htmlFor="task-project">Project</label><select id="task-project" required value={projectKey} onChange={event => setProjectKey(event.target.value)}>
-        {!catalog.projects.length && <option value="">No approved projects available</option>}
-        {catalog.projects.map(project => <option key={project.key} value={project.key}>{project.name}</option>)}
-      </select>
+      <label htmlFor="task-project">Project</label>
+      <Select id="task-project" value={projectKey} onChange={setProjectKey} disabled={!catalog.projects.length}
+        options={catalog.projects.length ? catalog.projects.map(project => ({ value: project.key, label: project.name })) : [{ value: '', label: 'No approved projects available' }]} />
       <div className="form-actions"><button type="button" onClick={onClose}>Cancel</button><button className="primary" type="submit" disabled={!catalog.projects.length}>{pending ? 'Creating…' : 'Create task'}</button></div>
     </fieldset>{error && <p className="error" role="alert">{error}</p>}</form>
   </Modal>;
 }
 
-export function TaskDetails({ initialTask, catalog, user, onClose, onSaved, onSessionExpired }: {
-  initialTask: Task; catalog: CatalogData; user: User; onClose: () => void; onSaved: () => void; onSessionExpired: () => void;
+export function TaskDetails({ initialTask, catalog, user, onClose, onSaved, onSessionExpired, onDeleted }: {
+  initialTask: Task; catalog: CatalogData; user: User; onClose: () => void; onSaved: () => void; onSessionExpired: () => void; onDeleted?: () => void;
 }) {
   const [task, setTask] = useState(initialTask);
   const [draft, setDraft] = useState(() => draftFrom(initialTask));
@@ -98,6 +95,8 @@ export function TaskDetails({ initialTask, catalog, user, onClose, onSaved, onSe
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [reload, setReload] = useState(0);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteConfirmation, setDeleteConfirmation] = useState('');
   const [auditReload, setAuditReload] = useState(0);
   const [events, setEvents] = useState<TaskEvent[] | null>(null);
   const [auditError, setAuditError] = useState('');
@@ -105,7 +104,8 @@ export function TaskDetails({ initialTask, catalog, user, onClose, onSaved, onSe
   const active = useRef(true);
   useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
   const path = `/api/tasks/${encodeURIComponent(task.id)}`;
-  const readOnly = user.role !== 'admin' && (task.status === 'done' || task.status === 'cancelled');
+  const archived = !!task.archivedAt;
+  const readOnly = archived || (user.role !== 'admin' && (task.status === 'done' || task.status === 'cancelled'));
 
   useEffect(() => {
     const controller = new AbortController();
@@ -167,6 +167,18 @@ export function TaskDetails({ initialTask, catalog, user, onClose, onSaved, onSe
     await persistTask(`${path}/request-review`, { version: task.version });
   }
 
+  async function removeTask() {
+    setPending(true); setError('');
+    try {
+      await request(path, { confirmation: 'delete' }, undefined, 'DELETE');
+      if (active.current) onDeleted?.();
+    } catch (error) {
+      if (!active.current) return;
+      if (error instanceof ApiError && error.status === 401) onSessionExpired();
+      else setError(taskFailure(error, 'Unable to delete the task.'));
+    } finally { if (active.current) setPending(false); }
+  }
+
   async function persistTask(endpoint: string, input: PatchTaskInput, method?: 'PATCH') {
     inFlight.current = true;
     setPending(true); setNotice(''); setError('');
@@ -188,19 +200,21 @@ export function TaskDetails({ initialTask, catalog, user, onClose, onSaved, onSe
     }
   }
 
-  return <Modal title="Task details" detail onClose={onClose} busy={pending}>
+  const taskActions = [
+    { label: archived ? 'Restore' : 'Archive', icon: archived ? ArchiveRestore : Archive, onSelect: () => void persistTask(`${path}/${archived ? 'restore' : 'archive'}`, { version: task.version }) },
+    ...(user.role === 'admin' ? [{ label: 'Delete task', icon: Trash2, danger: true, onSelect: () => { setDeleting(true); setDeleteConfirmation(''); } }] : []),
+  ];
+  return <Modal title="Task details" detail onClose={onClose} busy={pending} actions={!loading && !stale && <Menu label="Task actions" actions={taskActions} />}>
     <div className="task-context"><code>{task.identifier}</code><span>{catalog.projects.find(project => project.key === task.projectKey)?.name ?? task.projectKey}</span><span>Version {task.version}</span></div>
     {loading && <p role="status" className="muted">Loading current details…</p>}
     <form onSubmit={save} aria-busy={pending || loading}><fieldset disabled={pending || loading || readOnly}>
       <label htmlFor="task-project">Project</label>
-      <select id="task-project" value={task.projectKey} disabled aria-describedby="task-project-note">
-        <option value={task.projectKey}>{catalog.projects.find(project => project.key === task.projectKey)?.name ?? task.projectKey}</option>
-      </select>
+      <Select id="task-project" value={task.projectKey} onChange={() => undefined} disabled ariaDescribedBy="task-project-note"
+        options={[{ value: task.projectKey, label: catalog.projects.find(project => project.key === task.projectKey)?.name ?? task.projectKey }]} />
       <p id="task-project-note" className="form-note">The project defines the task identifier and cannot change.</p>
       <TaskFields draft={draft} setDraft={setDraft} catalog={catalog} />
-      <label htmlFor="task-status">Status</label><select id="task-status" value={status} onChange={event => { setStatus(event.target.value as TaskStatus); setConfirmation(''); setNotice(''); }}>
-        {statusChoices(task, user.role).map(value => <option key={value} value={value}>{statusNames[value]}</option>)}
-      </select>
+      <label htmlFor="task-status">Status</label>
+      <Select id="task-status" value={status} onChange={value => { setStatus(value as TaskStatus); setConfirmation(''); setNotice(''); }} options={statusChoices(task, user.role).map(value => ({ value, label: statusNames[value] }))} />
       {required && <div className="confirmation-panel"><h3>Administrator confirmation</h3>
         <p>This will {required === 'accept' ? 'accept completed work' : required === 'cancel' ? 'cancel this task' : 'reopen terminal work'}. No action is sent until you confirm and save.</p>
         <label htmlFor="task-confirmation">Type {required} to confirm</label><input id="task-confirmation" autoComplete="off" value={confirmation} onChange={event => setConfirmation(event.target.value)} />
@@ -209,12 +223,20 @@ export function TaskDetails({ initialTask, catalog, user, onClose, onSaved, onSe
       </div>}
       {user.role !== 'admin' && <p className="form-note">Only administrators can accept, cancel, or reopen tasks.</p>}
     </fieldset>
-      {readOnly && <p className="notice">Terminal tasks are read-only for collaborators.</p>}
+      {archived ? <p className="notice">This task is archived. Restore it to edit.</p> : readOnly && <p className="notice">Terminal tasks are read-only for collaborators.</p>}
       {canRequestReview && !loading && unsavedEdits && <p id="review-save-note" className="form-note">Save or discard your changes before submitting for review.</p>}
-      <div className="form-actions"><button type="button" disabled={pending || loading} onClick={() => { setLoading(true); setReload(value => value + 1); }}>Reload task (discard edits)</button><button className="primary" type="submit" disabled={pending || loading || readOnly || stale || !dirty || (required !== undefined && confirmation !== required) || (closing && !resolution.trim())}>{pending ? 'Saving…' : 'Save changes'}</button>
-        {canRequestReview && !loading && <button type="button" onClick={requestReview} disabled={pending || stale || unsavedEdits} aria-describedby={unsavedEdits ? 'review-save-note' : undefined}>Submit for review</button>}
+      <div className="form-actions is-split"><button type="button" className="ghost" disabled={pending || loading} onClick={() => { setLoading(true); setReload(value => value + 1); }}>{stale ? 'Reload task' : 'Discard changes'}</button>
+        <span className="button-group">{canRequestReview && !loading && <button type="button" onClick={requestReview} disabled={pending || stale || unsavedEdits} aria-describedby={unsavedEdits ? 'review-save-note' : undefined}>Submit for review</button>}
+        <button className="primary" type="submit" disabled={pending || loading || readOnly || stale || !dirty || (required !== undefined && confirmation !== required) || (closing && !resolution.trim())}>{pending ? 'Saving…' : 'Save changes'}</button></span>
       </div>
     </form>
+    {deleting && <div className="confirmation-panel is-danger"><h3>Delete permanently</h3>
+      <p>The task and its activity are removed for everyone. Its identifier is not reused. Archive it instead to keep the record.</p>
+      <label htmlFor="task-delete-confirmation">Type delete to confirm</label>
+      <input id="task-delete-confirmation" autoComplete="off" value={deleteConfirmation} onChange={event => setDeleteConfirmation(event.target.value)} />
+      <div className="form-actions"><button type="button" onClick={() => setDeleting(false)}>Keep task</button>
+        <button type="button" className="danger solid" disabled={pending || deleteConfirmation !== 'delete'} onClick={() => void removeTask()}>Delete permanently</button></div>
+    </div>}
     {error && <p className="error" role="alert">{error}</p>}
     {(awaitingApproval || notice) && <p className="notice" role="status">{awaitingApproval ? 'This task is awaiting administrator approval.' : notice}</p>}
     {task.resolution && <section className="task-resolution" aria-labelledby="resolution-title"><h3 id="resolution-title">Resolution</h3><Markdown>{task.resolution}</Markdown></section>}

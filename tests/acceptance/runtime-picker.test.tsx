@@ -5,6 +5,7 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import { defaultChoice, RuntimePicker, type RuntimeChoice } from '../../apps/web/src/RuntimePicker.tsx';
+import { choose, optionsOf } from '../ui.ts';
 import type { RuntimeOption } from '../../packages/domain/src/runtimes.ts';
 
 afterEach(cleanup);
@@ -26,26 +27,26 @@ function Harness({ initial }: { initial: RuntimeChoice }) {
 const output = (): RuntimeChoice => JSON.parse(document.querySelector('output')!.textContent!);
 
 describe('runtime picker', () => {
-  it('picks a default, marks disconnected runtimes and keeps an unlisted previous model and effort', () => {
+  it('picks a default, marks disconnected runtimes and keeps an unlisted previous model and effort', async () => {
     expect(defaultChoice(agents, runtimes)).toEqual({ agentKey: 'ceo', harness: 'claude', model: 'opus', effort: '' });
     expect(defaultChoice([], [])).toEqual({ agentKey: '', harness: '', model: '', effort: '' });
     render(<Harness initial={{ agentKey: 'ceo', harness: 'claude', model: 'legacy-model', effort: 'max' }} />);
-    expect(within(screen.getByLabelText('Agent')).getAllByRole('option').map((option) => option.textContent)).toEqual(['CEO', 'Designer']);
-    expect(within(screen.getByLabelText('Runtime')).getAllByRole('option').map((option) => option.textContent)).toEqual(['Claude Code (not connected)', 'Codex']);
-    expect(within(screen.getByLabelText('Model')).getAllByRole('option').map((option) => option.textContent)).toEqual(['legacy-model', 'opus']);
-    expect(within(screen.getByLabelText('Effort')).getAllByRole('option').map((option) => option.textContent)).toEqual(['Default', 'max']);
+    expect((await optionsOf(userEvent, 'Agent')).labels).toEqual(['CEO', 'Designer']);
+    expect((await optionsOf(userEvent, 'Runtime')).labels).toEqual(['Claude Code (not connected)', 'Codex']);
+    expect((await optionsOf(userEvent, 'Model')).labels).toEqual(['legacy-model', 'opus']);
+    expect((await optionsOf(userEvent, 'Effort')).labels).toEqual(['Auto effort', 'max']);
   });
 
   it('keeps the runtime when the new agent supports it and otherwise moves to its first installed runtime', async () => {
     render(<Harness initial={{ agentKey: 'ceo', harness: 'codex', model: 'default', effort: '' }} />);
-    await userEvent.selectOptions(screen.getByLabelText('Effort'), 'low');
+    await choose(userEvent, 'Effort', 'low');
     expect(output()).toMatchObject({ effort: 'low' });
-    await userEvent.selectOptions(screen.getByLabelText('Agent'), 'designer');
+    await choose(userEvent, 'Agent', 'Designer');
     expect(output()).toEqual({ agentKey: 'designer', harness: 'opencode', model: '', effort: '' });
-    await userEvent.selectOptions(screen.getByLabelText('Agent'), 'ceo');
+    await choose(userEvent, 'Agent', 'CEO');
     expect(output()).toEqual({ agentKey: 'ceo', harness: 'claude', model: 'opus', effort: '' });
-    await userEvent.selectOptions(screen.getByLabelText('Agent'), 'ceo');
-    await userEvent.selectOptions(screen.getByLabelText('Model'), 'opus');
+    await choose(userEvent, 'Agent', 'CEO');
+    await choose(userEvent, 'Model', 'opus');
     expect(output()).toMatchObject({ agentKey: 'ceo', harness: 'claude', model: 'opus' });
   });
 });

@@ -9,6 +9,8 @@ export type ClaudeEvent =
   | { kind: 'text'; agent: 'ceo' | 'worker'; text: string }
   /** What the agent is doing (tool use), for the live activity log. */
   | { kind: 'activity'; agent: 'ceo' | 'worker'; text: string }
+  /** Provider reasoning; the text may be empty when the provider withholds it. */
+  | { kind: 'thinking'; agent: 'ceo' | 'worker'; text: string }
   | { kind: 'delegation-started'; ref: string; agentType: string; description: string }
   | { kind: 'delegation-finished'; ref: string; succeeded: boolean; summary: string }
   | { kind: 'result'; isError: boolean; text: string; costUsd: number | null };
@@ -16,8 +18,9 @@ export type ClaudeEvent =
 /** `env` adds run-specific variables to the allowlisted environment; `stdin` overrides the prompt written to stdin. */
 export interface Invocation { command: string; args: string[]; cwd: string; env?: Record<string, string>; stdin?: string }
 /** `parse` turns one output line of the invoked CLI into events (defaults to Claude Code's stream-json). */
-export interface RunInput { invocation: Invocation; prompt: string; onEvent: (event: ClaudeEvent) => void; parse?: (line: string) => ClaudeEvent[] }
-export interface RunOutcome { exitCode: number | null; failure: string | null }
+export interface RunInput { invocation: Invocation; prompt: string; onEvent: (event: ClaudeEvent) => void; parse?: (line: string) => ClaudeEvent[]; signal?: AbortSignal }
+/** `stopped` is set when the run ended because its signal aborted (user stop). */
+export interface RunOutcome { exitCode: number | null; failure: string | null; stopped?: boolean }
 export interface AgentRunner { run(input: RunInput): Promise<RunOutcome> }
 
 interface ChildProcess {
@@ -78,6 +81,7 @@ export function parseClaudeLine(line: string): ClaudeEvent[] {
   return content.flatMap((block): ClaudeEvent[] => {
     const entry = record(block);
     if (entry?.type === 'tool_use' && string(entry.name)) return [{ kind: 'activity', agent, text: describeTool(entry.name as string, record(entry.input)) }];
+    if (entry?.type === 'thinking') return [{ kind: 'thinking', agent, text: string(entry.thinking) ?? '' }];
     const text = entry?.type === 'text' ? string(entry.text) : undefined;
     return text?.trim() ? [{ kind: 'text', agent, text }] : [];
   });
@@ -116,12 +120,15 @@ export function createProcessRunner(options: { spawn?: SpawnProcess; env?: NodeJ
   const env = runnerEnvironment(options.env ?? process.env);
   const timeoutMs = options.timeoutMs ?? 15 * 60 * 1000;
   return {
-    run({ invocation, prompt, onEvent, parse = parseClaudeLine }) {
+    run({ invocation, prompt, onEvent, parse = parseClaudeLine, signal }) {
       return new Promise((resolve) => {
         let failure: string | null = null;
         let buffer = '';
         const child = spawn(invocation.command, invocation.args, { cwd: invocation.cwd, env: { ...env, ...invocation.env }, stdio: ['pipe', 'pipe', 'pipe'] });
+        let stopped = false;
         const timer = setTimeout(() => { failure = `${cliNames[invocation.command] ?? invocation.command} run timed out`; child.kill('SIGTERM'); }, timeoutMs);
+        const stop = () => { stopped = true; failure = 'Stopped by the user'; child.kill('SIGTERM'); };
+        if (signal?.aborted) stop(); else signal?.addEventListener('abort', stop, { once: true });
         const flush = (text: string) => { for (const event of parse(text)) onEvent(event); };
         child.stdout.setEncoding('utf8');
         child.stdout.on('data', (chunk: string) => {
@@ -140,7 +147,8 @@ export function createProcessRunner(options: { spawn?: SpawnProcess; env?: NodeJ
         child.on('close', (code) => {
           clearTimeout(timer);
           flush(buffer);
-          resolve({ exitCode: code, failure: failure ?? (code === 0 ? null : `${cliNames[invocation.command] ?? invocation.command} exited with code ${code}`) });
+          signal?.removeEventListener('abort', stop);
+          resolve({ exitCode: code, failure: failure ?? (code === 0 ? null : `${cliNames[invocation.command] ?? invocation.command} exited with code ${code}`), ...(stopped ? { stopped } : {}) });
         });
         child.stdin.end(invocation.stdin ?? prompt);
       });

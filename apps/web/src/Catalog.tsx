@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { ApiError, failureMessage, request, type User } from './api';
+import { ApiError, failureMessage, request } from './api';
 
 interface Definition { key: string; name: string }
 export interface CatalogData {
@@ -41,14 +41,14 @@ export function InviteCollaborator({ onSessionExpired }: { onSessionExpired: () 
   }
 
   return <section className="invite-panel" aria-labelledby="invite-title">
-    <div><p className="eyebrow">Administrator access</p><h2 id="invite-title">Invite a collaborator</h2><p className="muted">Create a one-use invitation. The server verifies your permission.</p></div>
+    <div><h2 id="invite-title">Invite a collaborator</h2><p className="muted">Create a single-use link. Share it privately; it expires and works once.</p></div>
     <form onSubmit={submit} aria-busy={pending}>
       <fieldset disabled={pending}>
         <label htmlFor="invite-name">Collaborator name</label>
         <input id="invite-name" autoComplete="off" required value={name} onChange={event => setName(event.target.value)} />
         <label htmlFor="invite-email">Collaborator email</label>
         <input id="invite-email" type="email" autoComplete="off" required value={email} onChange={event => setEmail(event.target.value)} />
-        <button type="submit">{pending ? 'Creating invitation…' : 'Create invitation'}</button>
+        <button type="submit" className="primary">{pending ? 'Creating invitation…' : 'Create invitation'}</button>
       </fieldset>
       {error && <p className="error" role="alert">{error}</p>}
     </form>
@@ -88,37 +88,30 @@ export function useCatalog(onSessionExpired: () => void) {
 
 export type DefinitionView = 'overview' | 'projects' | 'agents' | 'skills';
 
-export function Catalog({ user, onSessionExpired, data, view = 'overview' }: {
-  user: User; onSessionExpired: () => void; data: CatalogData; view?: DefinitionView;
-}) {
+export function Catalog({ data, view = 'overview' }: { data: CatalogData; view?: DefinitionView }) {
   const SectionTitle = view === 'overview' ? 'h2' : 'h1';
+  const counts = [['projects', 'Projects', data.projects.length], ['agents', 'Agents', data.agents.length], ['skills', 'Skills', data.skills.length]] as const;
   return <div className="catalog">
-    {view === 'overview' && <><section className="overview" aria-labelledby="workspace-title">
-      <div><p className="eyebrow">{data.organization.key} / Active snapshot</p><h1 id="workspace-title">{data.organization.name} workspace</h1><p className="muted">Your people, projects, and reusable capabilities, in one place.</p></div>
-      <dl className="metrics"><div><dt>Projects</dt><dd>{data.projects.length}</dd></div><div><dt>Agents</dt><dd>{data.agents.length}</dd></div><div><dt>Skills</dt><dd>{data.skills.length}</dd></div></dl>
-    </section>
-    <nav className="section-nav" aria-label="Catalog sections"><a href="#projects">Projects</a><a href="#agents">Agents</a><a href="#skills">Skills</a></nav></>}
-    {(view === 'overview' || view === 'projects') && <section id="projects" aria-labelledby="projects-title"><div className="section-heading"><SectionTitle id="projects-title">Projects</SectionTitle><span>Approved scope</span></div>
-      <ul className="card-grid project-grid">{data.projects.map(project => <li className="card" key={project.key}><span className="project-icon" aria-hidden="true">{(project.acronym ?? project.name).slice(0, 3)}</span><h3>{project.name}</h3><code>{project.key}</code>{project.acronym && <p className="muted">{project.acronym}</p>}</li>)}</ul>
-      {!data.projects.length && <p className="muted">No projects in this snapshot.</p>}
-      <p className="form-note">Active collaborators share these projects. Restricted project membership is not implemented.</p>
+    {view === 'overview' && <section className="overview" aria-labelledby="workspace-title">
+      <div><h1 id="workspace-title">{data.organization.name} workspace</h1><p className="muted">The projects, agents and skills the CEO works with.</p></div>
+      <ul className="metric-links" aria-label="Catalog sections">{counts.map(([key, label, count]) => <li key={key}><a href={`#${key}`}><span>{label}</span><strong>{count}</strong></a></li>)}</ul>
     </section>}
-    {(view === 'overview' || view === 'agents') && <section id="agents" aria-labelledby="agents-title"><div className="section-heading"><SectionTitle id="agents-title">Agents</SectionTitle><span>Definitions, not running sessions</span></div>
-      <ul className="card-grid">{data.agents.map(agent => <li className="card" key={agent.key}><span className="role-badge">{agent.role}</span><h3>{agent.name}</h3><code>{agent.key}</code><dl className="metadata">
-        {agent.reportsTo && <div><dt>Reports to</dt><dd>{agent.reportsTo}</dd></div>}
-        {agent.profiles && <div><dt>Profiles</dt><dd>{agent.profiles.join(', ')}</dd></div>}
-        {agent.skills && <div><dt>Assigned skills</dt><dd>{agent.skills.join(', ')}</dd></div>}
-        {agent.instructionHash && <div><dt>Instruction hash</dt><dd><code>{agent.instructionHash}</code></dd></div>}
+    {(view === 'overview' || view === 'projects') && <section aria-labelledby="projects-title"><div className="section-heading"><SectionTitle id="projects-title">Projects</SectionTitle><span>Task scopes</span></div>
+      <ul className="card-grid project-grid">{data.projects.map(project => <li className="card" key={project.key}><span className="project-icon" aria-hidden="true">{(project.acronym ?? project.name).slice(0, 3).toUpperCase()}</span><h3>{project.name}</h3><code>{project.key}</code></li>)}</ul>
+      {!data.projects.length && <p className="muted">No projects in this snapshot.</p>}
+    </section>}
+    {(view === 'overview' || view === 'agents') && <section aria-labelledby="agents-title"><div className="section-heading"><SectionTitle id="agents-title">Agents</SectionTitle><span>Primary agents run in Chat; subagents only through delegation</span></div>
+      <ul className="card-grid">{data.agents.map(agent => <li className="card" key={agent.key}><div className="card-title"><h3>{agent.name}</h3><span className="role-badge">{agent.reportsTo ? `Subagent of ${agent.reportsTo}` : 'Primary'}</span></div><dl className="metadata">
+        {agent.profiles && <div><dt>Runtimes</dt><dd>{agent.profiles.join(', ')}</dd></div>}
+        {agent.skills && <div><dt>Skills</dt><dd><ul className="chip-list">{agent.skills.map(skill => <li key={skill} className="chip">{skill.split('/').pop()}</li>)}</ul></dd></div>}
+        {agent.instructionHash && <div><dt>Instructions</dt><dd><code className="hash" title={agent.instructionHash}>{agent.instructionHash}</code></dd></div>}
       </dl></li>)}</ul>
       {!data.agents.length && <p className="muted">No agents in this snapshot.</p>}
-      <p className="form-note">Assigning a definition to a task does not start execution.</p>
     </section>}
-    {(view === 'overview' || view === 'skills') && <section id="skills" aria-labelledby="skills-title"><div className="section-heading"><SectionTitle id="skills-title">Skills</SectionTitle><span>Reusable capabilities</span></div>
-      <ul className="skill-list">{data.skills.map(skill => <li className="skill-row" key={skill.key}><div><h3>{skill.name}</h3><code>{skill.key}</code>{skill.description && <p className="muted">{skill.description}</p>}{skill.contentHash && <details><summary>Content hash</summary><code>{skill.contentHash}</code></details>}</div>{skill.project && <span className="role-badge">{skill.project}</span>}</li>)}</ul>
+    {(view === 'overview' || view === 'skills') && <section aria-labelledby="skills-title"><div className="section-heading"><SectionTitle id="skills-title">Skills</SectionTitle><span>Reusable capabilities</span></div>
+      <ul className="skill-list">{data.skills.map(skill => <li className="skill-row" key={skill.key}><div><h3>{skill.name}</h3>{skill.description && <p>{skill.description}</p>}{skill.contentHash && <code className="hash" title={skill.contentHash}>{skill.contentHash}</code>}</div>{skill.project && <span className="role-badge">{skill.project}</span>}</li>)}</ul>
       {!data.skills.length && <p className="muted">No skills in this snapshot.</p>}
     </section>}
-    {view === 'overview' && <><aside className="boundary-note" aria-labelledby="boundary-title"><span className="eyebrow">Workspace boundaries</span><h2 id="boundary-title">Persisted work. Deliberate execution.</h2><p>Chat, execution, and connectors are not yet available.</p><p className="muted">Manage persisted tasks from Tasks. This catalog shows approved definitions only. No agent sessions, task runs, or external connections are started here.</p></aside>
-    {user.role === 'admin' && <InviteCollaborator onSessionExpired={onSessionExpired} />}</>}
-    <div className="revision"><span>Active snapshot revision</span><code>{data.revision}</code></div>
+    <p className="revision">Snapshot <code>{data.revision}</code></p>
   </div>;
 }

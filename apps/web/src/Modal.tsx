@@ -1,3 +1,4 @@
+import { X } from 'lucide-react';
 import { useEffect, useRef, type ReactNode } from 'react';
 
 const scopes: HTMLElement[] = [];
@@ -31,6 +32,11 @@ function isolateBackground(root: HTMLElement) {
   };
 }
 
+/** Popover layers (selects, menus) render in a portal but belong to the dialog that opened them. */
+function inLayer(element: EventTarget | Element | null) {
+  return element instanceof Element && !!element.closest('[data-radix-popper-content-wrapper], [role="listbox"], [role="menu"]');
+}
+
 function available(element: HTMLElement) {
   if (element.matches(':disabled') || element.closest('[inert], [hidden]')) return false;
   let ancestor: HTMLElement | null = element;
@@ -61,11 +67,13 @@ export function useFocusScope(enabled: boolean, onClose: () => void, busy = fals
     function recoverFocus() {
       if (!topmost()) return;
       const current = document.activeElement;
+      if (inLayer(current)) return;
       if (current instanceof HTMLElement && root.contains(current) && available(current)) return;
       (focusable()[0] ?? root).focus();
     }
     function keydown(event: KeyboardEvent) {
-      if (!topmost()) return;
+      // An open select or menu handles its own Escape and Tab first.
+      if (!topmost() || inLayer(event.target)) return;
       if (event.key === 'Escape') {
         event.preventDefault(); event.stopPropagation();
         if (!pending.current) close.current();
@@ -99,14 +107,14 @@ export function useFocusScope(enabled: boolean, onClose: () => void, busy = fals
   return panel;
 }
 
-export function Modal({ title, onClose, children, detail = false, busy = false }: {
-  title: string; onClose: () => void; children: ReactNode; detail?: boolean; busy?: boolean;
+export function Modal({ title, onClose, children, detail = false, busy = false, actions }: {
+  title: string; onClose: () => void; children: ReactNode; detail?: boolean; busy?: boolean; actions?: ReactNode;
 }) {
   const panel = useFocusScope(true, onClose, busy);
 
   return <div className={`modal-backdrop${detail ? ' detail-backdrop' : ''}`} onClick={event => { if (event.target === event.currentTarget && !busy) onClose(); }}>
     <div ref={panel} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} className={`modal${detail ? ' detail-panel' : ''}`}>
-      <div className="modal-heading"><h2>{title}</h2><button type="button" aria-label={`Close ${title}`} disabled={busy} onClick={onClose}>×</button></div>
+      <div className="modal-heading"><h2>{title}</h2><span className="button-group">{actions}<button type="button" className="ghost icon-button" aria-label={`Close ${title}`} disabled={busy} onClick={onClose}><X size={16} aria-hidden="true" /></button></span></div>
       {children}
     </div>
   </div>;

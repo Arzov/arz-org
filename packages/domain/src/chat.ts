@@ -39,11 +39,13 @@ export interface AgentRun {
   description: string;
   error: string | null;
   errorKind: RunErrorKind | null;
+  stopped: boolean;
   startedAt: string;
   finishedAt: string | null;
 }
 
-export interface ChatActivity { id: string; runId: string; agent: 'ceo' | 'worker'; text: string; createdAt: string }
+export type ActivityKind = 'tool' | 'thinking' | 'delegation';
+export interface ChatActivity { id: string; runId: string; agent: 'ceo' | 'worker'; kind: ActivityKind; text: string; createdAt: string }
 
 export interface ChatThread {
   session: ChatSession;

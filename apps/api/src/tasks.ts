@@ -26,10 +26,12 @@ const reviewInput = z.strictObject({ version: patchInput.shape.version });
 const queryInteger = (min: number, max: number) => z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(min).max(max));
 const listInput = z.strictObject({
   projectKey: reference.optional(), search: z.string().optional(), status: z.enum(TASK_STATUSES).optional(),
-  type: type.optional(), department: department.optional(), limit: queryInteger(1, 100).default(100),
+  type: type.optional(), department: department.optional(), archived: z.enum(['true', 'false']).transform((value) => value === 'true').optional(),
+  limit: queryInteger(1, 100).default(100),
   offset: queryInteger(0, Number.MAX_SAFE_INTEGER).default(0),
 });
 const idInput = z.strictObject({ id: z.string().min(1).max(128) });
+const deleteInput = z.strictObject({ confirmation: z.literal('delete') });
 
 export function registerTaskRoutes(server: FastifyInstance, options: {
   tasks: ReturnType<typeof openPersistence>['tasks'];
@@ -65,5 +67,19 @@ export function registerTaskRoutes(server: FastifyInstance, options: {
     task: options.tasks.patch(idInput.parse(request.params).id,
       { ...reviewInput.parse(request.body), status: 'in_review' }, actor, options.now()),
   })));
+  server.post('/api/tasks/:id/archive', route((request, _reply, actor) => ({
+    task: options.tasks.setArchived(idInput.parse(request.params).id, true, reviewInput.parse(request.body).version, actor, options.now()),
+  })));
+  server.post('/api/tasks/:id/restore', route((request, _reply, actor) => ({
+    task: options.tasks.setArchived(idInput.parse(request.params).id, false, reviewInput.parse(request.body).version, actor, options.now()),
+  })));
+  // Permanent deletion is an administrator action with an exact typed confirmation.
+  server.delete('/api/tasks/:id', route((request, _reply, actor) => {
+    const { id } = idInput.parse(request.params);
+    deleteInput.parse(request.body ?? {});
+    if (actor.role !== 'admin') throw new TaskError(403, 'Administrator required to delete tasks');
+    options.tasks.remove(id);
+    return { deleted: true };
+  }));
   server.get('/api/tasks/:id/events', route((request) => ({ events: options.tasks.events(idInput.parse(request.params).id) })));
 }

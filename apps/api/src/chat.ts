@@ -58,6 +58,8 @@ export function registerChatRoutes(server: FastifyInstance, options: {
 }): void {
   const { persistence, now } = options;
   persistence.chat.failInterrupted(now());
+  // Active runs by session, so a user can stop them.
+  const active = new Map<string, AbortController>();
   const route = (operation: (request: FastifyRequest, reply: FastifyReply, actor: ChatActor) => unknown) =>
     async (request: FastifyRequest, reply: FastifyReply) => {
       const actor = await options.authorize(request, reply);
@@ -84,26 +86,32 @@ export function registerChatRoutes(server: FastifyInstance, options: {
     const onEvent = (event: RuntimeEvent) => {
       if (event.kind === 'session') chat.markSessionStarted(run, adapter.presetSession ? undefined : event.sessionId);
       else if (event.kind === 'activity') chat.activity(run, event.agent, event.text, now());
+      else if (event.kind === 'thinking') chat.activity(run, event.agent, event.text, now(), 'thinking');
       else if (event.kind === 'text') chat.append(run.sessionId, event.agent, event.text, run.runId, null, now());
       else if (event.kind === 'delegation-started' && prompts.subagents[event.agentType]) {
         const inherited = inheritRuntimeSelection({ harness: run.harness, model, accountRef: accountRef(run.harness), conversationId: run.sessionId }, [run.harness]);
         chat.startDelegation(run, { ref: event.ref, agentKey: event.agentType, description: event.description, model: inherited.model, origin: inherited.origin, now: now() });
-      } else if (event.kind === 'delegation-finished') chat.finishDelegation(run.runId, event.ref, event.succeeded, now());
+        chat.activity(run, 'worker', `Delegated: ${event.description || event.agentType}`, now(), 'delegation');
+      } else if (event.kind === 'delegation-finished') {
+        if (chat.finishDelegation(run.runId, event.ref, event.succeeded, now())) chat.activity(run, 'worker', event.succeeded ? 'Worker finished' : 'Worker failed', now(), 'delegation');
+      }
       else if (event.kind === 'result') resultError = event.isError ? event.text || 'The runtime reported an error' : null;
     };
     const context = options.runContext?.(run, actor);
+    const controller = new AbortController();
+    active.set(run.sessionId, controller);
     try {
       const invocation = adapter.invocation({
         model, effort: run.effort, sessionRef: run.runtimeSessionId, resume: run.resume, cwd: options.cwd, prompt,
         systemPrompt: `${prompts.system}\n\n${runtimeInstructions(run.harness)}`, workerPrompt: prompts.subagents.worker!, mcp: context?.mcp,
       });
-      const outcome = await runner.run({ invocation, prompt, onEvent, parse: adapter.parse });
-      const error = resultError ?? outcome.failure;
-      chat.finish(run, error, classifyRunError(error), now());
+      const outcome = await runner.run({ invocation, prompt, onEvent, parse: adapter.parse, signal: controller.signal });
+      const error = outcome.stopped ? outcome.failure : resultError ?? outcome.failure;
+      chat.finish(run, error, outcome.stopped ? null : classifyRunError(error), now(), !!outcome.stopped);
     } catch {
       // Persistence may already be closed during shutdown; startup then marks the run interrupted.
       try { chat.finish(run, 'Agent run failed unexpectedly', null, now()); } catch { /* see above */ }
-    } finally { context?.release(); }
+    } finally { active.delete(run.sessionId); context?.release(); }
   }
 
   server.get('/api/chat/sessions', route((_request, _reply, actor) => ({ sessions: persistence.chat.list(actor.id) })));
@@ -113,6 +121,18 @@ export function registerChatRoutes(server: FastifyInstance, options: {
     assertChoice(input.harness, input.model, input.effort);
     const session = persistence.chat.create({ ...input, ownerId: actor.id, now: now() });
     return reply.code(201).send({ session });
+  }));
+  server.delete('/api/chat/sessions/:id', route((request, _reply, actor) => {
+    persistence.chat.remove(idInput.parse(request.params).id, actor.id);
+    return { deleted: true };
+  }));
+  server.post('/api/chat/sessions/:id/stop', route((request, reply, actor) => {
+    const { id } = idInput.parse(request.params);
+    persistence.chat.thread(id, actor.id);
+    const controller = active.get(id);
+    if (!controller) throw new TaskError(409, 'No agent is running in this session');
+    controller.abort();
+    return reply.code(202).send({ stopping: true });
   }));
   server.get('/api/chat/sessions/:id', route((request, _reply, actor) => persistence.chat.thread(idInput.parse(request.params).id, actor.id)));
   server.post('/api/chat/sessions/:id/messages', route((request, reply, actor) => {

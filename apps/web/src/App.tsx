@@ -1,3 +1,4 @@
+import { LogOut } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { ApiError, failureMessage, readSession, request, type User } from './api';
 import { Workspace } from './Workspace';
@@ -36,7 +37,7 @@ function SignIn({ onAuthenticated, notice }: { onAuthenticated: (user: User) => 
   }
 
   return <AuthPanel eyebrow="Your workspace" title="Welcome to Arzov Control">
-    <p className="muted">Sign in to explore your organization’s approved projects, agents, and skills.</p>
+    <p className="muted">Sign in to work with your CEO agent, tasks and repositories.</p>
     {notice && <p className="notice" role="status">{notice}</p>}
     <form onSubmit={submit} aria-busy={pending}>
       <fieldset disabled={pending}>
@@ -192,7 +193,7 @@ export function App() {
   if (session && !session.mustChangePassword && !invitationToken) return <div className="app-shell is-workspace">
     <a className="skip-link" href="#main" onClick={event => { event.preventDefault(); document.getElementById('main')?.focus(); }}>Skip to content</a>
     <Workspace user={session} onSessionExpired={expireSession} accountControls={<>
-      <button className="workspace-signout" type="button" disabled={signingOut} onClick={() => void signOut()}>{signingOut ? 'Signing out…' : 'Sign out'}</button>
+      <button className="workspace-signout" type="button" disabled={signingOut} onClick={() => void signOut()}><LogOut size={16} aria-hidden="true" />{signingOut ? 'Signing out…' : 'Sign out'}</button>
       {signOutError && <p className="error" role="alert">{signOutError}</p>}
     </>} />
   </div>;
@@ -201,7 +202,6 @@ export function App() {
     <a className="skip-link" href="#main">Skip to content</a>
     <header className="topbar">
       <div className="brand"><span className="brand-mark" aria-hidden="true">A</span><span>Arzov <span className="brand-light">Control</span></span></div>
-      <span className="slice-badge">First slice · Local workspace</span>
       {session && !invitationToken && <div className="account"><span>{session.email} <span className="role-badge">{session.role}</span></span><button type="button" disabled={signingOut || rotatingPassword} onClick={() => void signOut()}>{signingOut ? 'Signing out…' : 'Sign out'}</button></div>}
     </header>
     <main id="main" tabIndex={-1}>
@@ -213,6 +213,6 @@ export function App() {
         : session.mustChangePassword ? <ChangePassword user={session} onAuthenticated={setSession} disabled={signingOut} onPendingChange={setRotatingPassword} />
         : null}
     </main>
-    <footer>Arzov Control <span aria-hidden="true">/</span> Approved definitions. A clear starting point.</footer>
+    <footer>Arzov Control</footer>
   </div>;
 }

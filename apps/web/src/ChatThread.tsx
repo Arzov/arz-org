@@ -1,14 +1,13 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import type { AgentRun, ChatThread as Thread } from '../../../packages/domain/src/chat';
+import { Bot, Brain, ChevronLeft, ChevronRight, CircleAlert, FileText, LoaderCircle, Plug, Search, Terminal, Trash2, Wrench, type LucideIcon } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { AgentRun, ChatActivity, ChatMessage, ChatThread as Thread } from '../../../packages/domain/src/chat';
 import { HARNESS_NAMES, type RuntimeOption } from '../../../packages/domain/src/runtimes';
 import { ApiError, failureMessage, request } from './api';
 import type { CatalogData } from './Catalog';
+import { Composer } from './Composer';
 import { Markdown } from './Markdown';
-import { RuntimePicker, type RuntimeChoice } from './RuntimePicker';
-
-const roleNames = { user: 'You', ceo: 'CEO', worker: 'Worker' } as const;
-const LIVE_ACTIVITY = 6;
-const RUN_LOG = 5;
+import type { RuntimeChoice } from './RuntimePicker';
+import { Menu } from './ui/Menu';
 
 function isThread(value: unknown): value is Thread {
   const thread = value as Thread | null;
@@ -29,8 +28,52 @@ function runFailure(run: AgentRun) {
   return `Run failed: ${run.error}`;
 }
 
-export function ChatThread({ sessionId, agents = [], runtimes = [], onSessionExpired, onUpdated, pollMs = 2000 }: {
-  sessionId: string; agents?: CatalogData['agents']; runtimes?: RuntimeOption[]; onSessionExpired: () => void; onUpdated?: () => void; pollMs?: number;
+function stepIcon(entry: ChatActivity): LucideIcon {
+  if (entry.kind === 'thinking') return Brain;
+  if (entry.kind === 'delegation') return Bot;
+  if (/^Read\b/.test(entry.text)) return FileText;
+  if (/^Run\b/.test(entry.text)) return Terminal;
+  if (/^(Grep|Glob|Search|grep|glob)\b/.test(entry.text)) return Search;
+  if (entry.text.includes(' · ')) return Plug;
+  return Wrench;
+}
+
+function duration(run: AgentRun) {
+  if (!run.finishedAt) return '';
+  const seconds = Math.max(1, Math.round((Date.parse(run.finishedAt) - Date.parse(run.startedAt)) / 1000));
+  return seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
+}
+
+/** The provider's work for one run: thinking, tools, delegation and Worker reports, collapsible. */
+function WorkBlock({ run, steps, reports, delegated }: { run: AgentRun; steps: ChatActivity[]; reports: ChatMessage[]; delegated: boolean }) {
+  const running = run.status === 'running';
+  if (!running && !steps.length && !reports.length) return null;
+  const count = `${steps.length} ${steps.length === 1 ? 'step' : 'steps'}`;
+  const label = running ? 'Working' : run.stopped ? 'Stopped' : `Worked for ${duration(run)}`;
+  return <details className="work-block" open={running || undefined}>
+    <summary>
+      {running ? <LoaderCircle className="spinner" size={14} aria-hidden="true" /> : <ChevronRight className="disclosure-chevron" size={14} aria-hidden="true" />}
+      <span>{label}</span>
+      <span className="work-summary-meta">{count}{delegated ? ' · delegated to Worker' : ''}</span>
+    </summary>
+    <ol className="work-steps">
+      {(running ? steps.slice(-12) : steps).map(entry => {
+        const Icon = stepIcon(entry);
+        return <li key={entry.id} className={`work-step is-${entry.kind}${entry.agent === 'worker' && entry.kind !== 'delegation' ? ' is-worker' : ''}`}>
+          <Icon size={14} aria-hidden="true" />
+          <span className={`work-text${entry.kind === 'thinking' ? ' is-clamped' : ''}`} title={entry.kind === 'thinking' ? entry.text : undefined}>
+            {entry.agent === 'worker' && entry.kind !== 'delegation' && <span className="work-agent">Worker · </span>}
+            {entry.kind === 'thinking' && !entry.text ? 'Thinking (content withheld by the provider)' : entry.text}
+          </span>
+        </li>;
+      })}
+    </ol>
+    {reports.map(report => <div key={report.id} className="worker-report"><Markdown>{report.body}</Markdown></div>)}
+  </details>;
+}
+
+export function ChatThread({ sessionId, agents = [], runtimes = [], onSessionExpired, onUpdated, onDeleted, onBack, pollMs = 2000 }: {
+  sessionId: string; onBack?: () => void; agents?: CatalogData['agents']; runtimes?: RuntimeOption[]; onSessionExpired: () => void; onUpdated?: () => void; onDeleted?: () => void; pollMs?: number;
 }) {
   const [thread, setThread] = useState<Thread | null>(null);
   const [loadError, setLoadError] = useState('');
@@ -38,7 +81,10 @@ export function ChatThread({ sessionId, agents = [], runtimes = [], onSessionExp
   const [body, setBody] = useState('');
   const [choice, setChoice] = useState<RuntimeChoice>({ agentKey: '', harness: '', model: '', effort: '' });
   const [sending, setSending] = useState(false);
+  const [stopping, setStopping] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const chosen = useRef(false);
+  const scroller = useRef<HTMLDivElement>(null);
   const path = `/api/chat/sessions/${encodeURIComponent(sessionId)}`;
   const running = !!thread?.runs.some(run => run.status === 'running' && run.parentRunId === null);
 
@@ -59,21 +105,21 @@ export function ChatThread({ sessionId, agents = [], runtimes = [], onSessionExp
     } catch (error) {
       if (signal?.aborted) return;
       if (error instanceof ApiError && error.status === 401) onSessionExpired();
-      else setLoadError('Unable to load this session.');
+      else setLoadError('Unable to load this chat.');
     }
   }, [path, accept, onSessionExpired]);
 
   useEffect(() => {
     const controller = new AbortController();
     chosen.current = false;
-    setThread(null); setBody(''); setSendError('');
+    setThread(null); setBody(''); setSendError(''); setConfirmDelete(false);
     void load(controller.signal);
     return () => controller.abort();
   }, [load]);
 
   const wasRunning = useRef(false);
   useEffect(() => {
-    if (wasRunning.current && !running) onUpdated?.();
+    if (wasRunning.current && !running) { onUpdated?.(); setStopping(false); }
     wasRunning.current = running;
     if (!running) return;
     const controller = new AbortController();
@@ -81,9 +127,11 @@ export function ChatThread({ sessionId, agents = [], runtimes = [], onSessionExp
     return () => { clearInterval(timer); controller.abort(); };
   }, [running, load, pollMs, onUpdated]);
 
-  async function send(event: FormEvent) {
-    event.preventDefault();
-    if (sending || running || !body.trim()) return;
+  // Follow the conversation as it grows, like a terminal.
+  const size = (thread?.messages.length ?? 0) + (thread?.activity.length ?? 0);
+  useEffect(() => { scroller.current?.scrollTo?.({ top: scroller.current.scrollHeight }); }, [size]);
+
+  async function send() {
     setSending(true); setSendError('');
     try {
       const data = await (await request(`${path}/messages`, { body, ...choice, effort: choice.effort || null })).json() as { thread: unknown };
@@ -96,36 +144,73 @@ export function ChatThread({ sessionId, agents = [], runtimes = [], onSessionExp
     } finally { setSending(false); }
   }
 
-  const activity = thread?.activity ?? [];
-  const topRuns = thread?.runs.filter(run => run.parentRunId === null) ?? [];
-  const current = topRuns.find(run => run.status === 'running');
-  const finished = topRuns.filter(run => run.status !== 'running').slice(-RUN_LOG);
-  const delegations = thread?.runs.filter(run => run.parentRunId !== null) ?? [];
-  const steps = (runId: string) => activity.filter(entry => entry.runId === runId);
-  return <section className="chat-thread" aria-label="Chat session">
-    {loadError && <p className="error">{loadError}</p>}
-    {thread && <>
-      <header className="chat-thread-header"><h2>{thread.session.title}</h2><span className="muted">{HARNESS_NAMES[thread.session.harness]} · {thread.session.model} · read files, delegate to Worker, manage tasks and read repositories</span></header>
-      {thread.messages.length ? <ol className="chat-messages">{thread.messages.map(message =>
-        <li key={message.id} className={`chat-${message.role}`}><strong>{roleNames[message.role]}</strong>
-          {message.role === 'user' ? <p>{message.body}</p> : <Markdown>{message.body}</Markdown>}</li>)}</ol>
-        : <p className="muted">No messages yet. Ask the CEO to plan, review or work on a task.</p>}
-      {delegations.length > 0 && <ul className="chat-runs">{delegations.map(run =>
-        <li key={run.id}>Worker · {run.origin} {run.harness}/{run.model}{run.effort ? `/${run.effort}` : ''} · {run.description || 'delegated package'} · {run.status}</li>)}</ul>}
-      {finished.length > 0 && <div className="run-log">{finished.map(run => <div key={run.id}>
-        {run.status === 'failed' && run.error && <p className="error">{runFailure(run)}</p>}
-        {steps(run.id).length > 0 && <details><summary>{HARNESS_NAMES[run.harness]}/{run.model} · {run.status} · Activity · {steps(run.id).length} steps</summary>
-          <ol className="activity-list">{steps(run.id).map(entry => <li key={entry.id}>{roleNames[entry.agent]} · {entry.text}</li>)}</ol></details>}
-      </div>)}</div>}
-      {running && <div className="live-activity"><p role="status" className="notice">CEO is working…</p>
-        {current && <ol className="activity-list">{steps(current.id).slice(-LIVE_ACTIVITY).map(entry => <li key={entry.id}>{roleNames[entry.agent]} · {entry.text}</li>)}</ol>}</div>}
-      <form className="chat-composer" onSubmit={send}>
-        <label htmlFor="chat-body">Message</label>
-        <textarea id="chat-body" rows={3} maxLength={8000} value={body} onChange={event => setBody(event.target.value)} />
-        <RuntimePicker agents={agents} runtimes={runtimes} value={choice} onChange={next => { chosen.current = true; setChoice(next); }} idPrefix="chat" />
-        <div className="form-actions"><button className="primary" type="submit" disabled={sending || running || !body.trim() || !choice.harness || !choice.model}>{sending ? 'Sending…' : 'Send'}</button></div>
-      </form>
-      {sendError && <p className="error" role="alert">{sendError}</p>}
-    </>}
+  async function stop() {
+    setStopping(true); setSendError('');
+    try {
+      await request(`${path}/stop`, {});
+      await load();
+    } catch (error) {
+      setStopping(false);
+      if (error instanceof ApiError && error.status === 401) onSessionExpired();
+      else setSendError(error instanceof ApiError && error.status === 409 ? 'The run already finished.' : failureMessage(error, 'Unable to stop the run.'));
+    }
+  }
+
+  async function remove() {
+    setSendError('');
+    try {
+      await request(path, undefined, undefined, 'DELETE');
+      onDeleted?.();
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) onSessionExpired();
+      else setSendError(error instanceof ApiError && error.status === 409 ? 'Wait for the agent to finish before deleting this chat.' : failureMessage(error, 'Unable to delete the chat.'));
+    }
+  }
+
+  if (!thread) return <section className="chat-thread" aria-label="Chat">{loadError ? <p className="error" role="alert"><CircleAlert size={16} aria-hidden="true" />{loadError}</p> : <p className="loading" role="status">Loading chat…</p>}</section>;
+
+  const topRuns = thread.runs.filter(run => run.parentRunId === null);
+  const shownRuns = new Set(topRuns.map(run => run.id));
+  const orphans = thread.messages.filter(message => !message.runId || !shownRuns.has(message.runId));
+  return <section className="chat-thread" aria-label="Chat">
+    <header className="chat-header">
+      {onBack && <button type="button" className="ghost icon-button chat-back" aria-label="All chats" onClick={onBack}><ChevronLeft size={16} aria-hidden="true" /></button>}
+      <h2>{thread.session.title}</h2>
+      <span className="chat-header-meta">{HARNESS_NAMES[thread.session.harness]} · {thread.session.model}</span>
+      <Menu label="Chat actions" actions={[{ label: 'Delete chat', icon: Trash2, danger: true, onSelect: () => setConfirmDelete(true) }]} />
+    </header>
+    {confirmDelete && <div className="notice is-warning chat-confirm" role="alertdialog" aria-label="Delete chat">
+      <span>Delete this chat and its history? This cannot be undone.</span>
+      <span className="button-group"><button type="button" onClick={() => setConfirmDelete(false)}>Cancel</button>
+        <button type="button" className="danger solid" onClick={() => void remove()}>Delete chat</button></span>
+    </div>}
+    <div className="chat-scroll" ref={scroller}>
+      <div className="chat-column">
+        {!thread.messages.length && !topRuns.length && <p className="muted">No messages yet. Ask the CEO to plan, review or work on a task.</p>}
+        {orphans.map(message => message.role === 'user' ? <div key={message.id} className="turn-user">{message.body}</div> : <div key={message.id} className="turn-answer"><Markdown>{message.body}</Markdown></div>)}
+        {topRuns.map(run => {
+          const messages = thread.messages.filter(message => message.runId === run.id);
+          const delegated = thread.runs.some(entry => entry.parentRunId === run.id);
+          const steps = thread.activity.filter(entry => entry.runId === run.id);
+          return <div key={run.id} className="turn">
+            {messages.filter(message => message.role === 'user').map(message => <div key={message.id} className="turn-user">{message.body}</div>)}
+            <div className="turn-agent">
+              <div className="turn-agent-label"><strong>CEO</strong><span>{HARNESS_NAMES[run.harness]} · {run.model}{run.effort ? ` · ${run.effort}` : ''}</span></div>
+              <WorkBlock run={run} steps={steps} reports={messages.filter(message => message.role === 'worker')} delegated={delegated} />
+              {messages.filter(message => message.role === 'ceo').map(message => <div key={message.id} className="turn-answer"><Markdown>{message.body}</Markdown></div>)}
+              {run.status === 'failed' && run.error && (run.stopped
+                ? <p className="notice">Stopped. Send a new message to continue.</p>
+                : <p className="error"><CircleAlert size={16} aria-hidden="true" />{runFailure(run)}</p>)}
+            </div>
+          </div>;
+        })}
+      </div>
+    </div>
+    <div className="composer-dock">
+      {sendError && <p className="error" role="alert"><CircleAlert size={16} aria-hidden="true" />{sendError}</p>}
+      <Composer body={body} onBody={setBody} choice={choice} onChoice={next => { chosen.current = true; setChoice(next); }} agents={agents} runtimes={runtimes}
+        running={running} sending={sending} stopping={stopping} onSend={() => void send()} onStop={() => void stop()} placeholder="Ask for follow-up changes" />
+      <p className="composer-hint">Enter to send · Shift+Enter for a new line</p>
+    </div>
   </section>;
 }

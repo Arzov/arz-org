@@ -9,7 +9,7 @@ import { Workspace } from '../../apps/web/src/Workspace.tsx';
 import type { Task } from '../../packages/domain/src/tasks.ts';
 
 const catalog = { organization: { key: 'arzov', name: 'Arzov' }, revision: 'test', projects: [{ key: 'arzov', name: 'Arzov' }], agents: [{ key: 'ceo', name: 'CEO', role: 'ceo' }], skills: [] };
-const task: Task = { id: 'task', identifier: 'ARZ-1', title: 'Synthetic task', description: '', projectKey: 'arzov', priority: 'medium', type: 'task', department: null, targetDate: null, resolution: null, status: 'todo', version: 1, createdBy: 'admin', createdAt: '2026-10-26T00:00:00Z', updatedAt: '2026-10-26T00:00:00Z' };
+const task: Task = { id: 'task', identifier: 'ARZ-1', title: 'Synthetic task', description: '', projectKey: 'arzov', priority: 'medium', type: 'task', department: null, targetDate: null, resolution: null, archivedAt: null, status: 'todo', version: 1, createdBy: 'admin', createdAt: '2026-10-26T00:00:00Z', updatedAt: '2026-10-26T00:00:00Z' };
 const user = { id: 'admin', email: 'admin@example.com', role: 'admin' as const, mustChangePassword: false };
 const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); localStorage.clear(); window.history.replaceState({}, '', '/'); });
@@ -161,5 +161,15 @@ describe('workspace navigation and optional preferences', () => {
     expect(document.documentElement.dataset.theme).toBe('dark');
     await userEvent.click(screen.getByRole('button', { name: /Theme/ }));
     expect(document.documentElement.dataset.theme).toBe('light');
+  });
+
+  it('shows archived tasks only when requested', async () => {
+    const fetchMock = vi.fn(async (_url: string) => json({ tasks: [], total: 0 }));
+    vi.stubGlobal('fetch', fetchMock);
+    render(<TaskBoard catalog={catalog} user={user} onSessionExpired={vi.fn()} />);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    expect(fetchMock.mock.calls.every(([url]) => !String(url).includes('archived'))).toBe(true);
+    await userEvent.click(screen.getByLabelText('Show archived'));
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).includes('archived=true'))).toBe(true));
   });
 });

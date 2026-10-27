@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Workspace } from '../../apps/web/src/Workspace.tsx';
+import { choose } from '../ui.ts';
 
 const user = { id: 'synthetic-admin', email: 'admin@arzov.local', role: 'admin' as const, mustChangePassword: false };
 const catalog = {
@@ -15,7 +16,7 @@ const catalog = {
 };
 const task = {
   id: 'synthetic-task', identifier: 'STG-1', title: 'Match filters', description: 'Task details',
-  projectKey: 'streeling', priority: 'medium', type: 'task', department: null, targetDate: null, resolution: null, status: 'backlog', version: 1,
+  projectKey: 'streeling', priority: 'medium', type: 'task', department: null, targetDate: null, resolution: null, archivedAt: null, status: 'backlog', version: 1,
   createdBy: user.id, createdAt: '2026-10-26T00:00:00Z', updatedAt: '2026-10-26T00:00:00Z',
 };
 const response = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status });
@@ -66,7 +67,7 @@ describe('Paperclip-inspired workspace with real task endpoints', () => {
     await userEvent.click(screen.getByRole('button', { name: 'New task' }));
     const dialog = screen.getByRole('dialog', { name: 'New task' });
     await userEvent.type(within(dialog).getByLabelText('Title'), 'Create invitation flow');
-    await userEvent.selectOptions(within(dialog).getByLabelText('Project'), 'streeling');
+    await choose(userEvent, within(dialog).getByLabelText('Project'), 'Streeling');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Create task' }));
     expect(await screen.findByRole('button', { name: /STG-2.*Create invitation flow/i })).toBeTruthy();
     expect(fetchMock).toHaveBeenCalledWith('/api/tasks', expect.objectContaining({ method: 'POST' }));
@@ -79,7 +80,7 @@ describe('Paperclip-inspired workspace with real task endpoints', () => {
     const fetchMock = mockServer();
     render(<Workspace user={user} onSessionExpired={vi.fn()} />);
     await screen.findByRole('button', { name: /STG-1/i });
-    await userEvent.selectOptions(screen.getByLabelText('Filter by project'), 'streeling');
+    await choose(userEvent, 'Filter by project', 'Streeling');
     await userEvent.type(screen.getByLabelText('Search tasks'), 'match');
     await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => url.startsWith('/api/tasks?') && url.includes('projectKey=streeling') && url.includes('search=match'))).toBe(true));
   });
@@ -89,7 +90,7 @@ describe('Paperclip-inspired workspace with real task endpoints', () => {
     render(<Workspace user={user} onSessionExpired={vi.fn()} />);
     await userEvent.click(await screen.findByRole('button', { name: /STG-1.*Match filters/i }));
     const detail = await screen.findByRole('dialog', { name: /Task details/i });
-    await userEvent.selectOptions(within(detail).getByLabelText('Status'), 'todo');
+    await choose(userEvent, within(detail).getByLabelText('Status'), 'Todo');
     await userEvent.click(within(detail).getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/tasks/synthetic-task', expect.objectContaining({ method: 'PATCH', body: expect.stringContaining('"version":1') })));
     expect(await within(detail).findByText(/created/i)).toBeTruthy();
@@ -176,7 +177,7 @@ describe('Paperclip-inspired workspace with real task endpoints', () => {
     render(<Workspace user={user} onSessionExpired={vi.fn()} />);
     await userEvent.click(await screen.findByRole('button', { name: /STG-1.*Match filters/i }));
     const detail = await screen.findByRole('dialog', { name: /Task details/i });
-    const reload = within(detail).getByRole('button', { name: /Reload task/ });
+    const reload = within(detail).getByRole('button', { name: /Reload task|Discard changes/ });
     await waitFor(() => expect(reload).not.toBeDisabled());
     hold = true;
     await userEvent.click(reload);
@@ -201,8 +202,8 @@ describe('Paperclip-inspired workspace with real task endpoints', () => {
     fireEvent.dragOver(screen.getByRole('region', { name: 'Todo' }), { dataTransfer: transfer });
     fireEvent.drop(screen.getByRole('region', { name: 'Todo' }), { dataTransfer: transfer });
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/tasks/synthetic-task', expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ version: 1, status: 'todo' }) })));
-    await userEvent.selectOptions(screen.getByLabelText('Filter by project'), 'streeling');
-    await userEvent.selectOptions(screen.getByLabelText('Filter by status'), 'todo');
+    await choose(userEvent, 'Filter by project', 'Streeling');
+    await choose(userEvent, 'Filter by status', 'Todo');
     await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => url.includes('projectKey=streeling') && url.includes('status=todo'))).toBe(true));
   });
 });

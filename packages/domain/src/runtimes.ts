@@ -28,7 +28,7 @@ export function isValidEffort(harness: Harness, effort: string | null): boolean 
 /** Recognizable runtime failures: exhausted usage, rate limits or credits (`limit`) and missing sign-in (`auth`). */
 export type RunErrorKind = 'limit' | 'auth';
 const LIMIT = /usage limit|rate.?limit|hit your limit|limit reached|quota|insufficient (balance|credits|funds)|credit balance|out of credits|too many requests|\b(402|429)\b/i;
-const AUTH = /not logged in|please run \/login|not signed in|unauthori[sz]ed|\b401\b|invalid api key|authentication (failed|required)/i;
+const AUTH = /not logged in|please run \/login|not signed in|unauthori[sz]ed|\b401\b|invalid (api key|credential)|authentication (failed|required)/i;
 export function classifyRunError(text: string | null): RunErrorKind | null {
   if (!text) return null;
   return LIMIT.test(text) ? 'limit' : AUTH.test(text) ? 'auth' : null;

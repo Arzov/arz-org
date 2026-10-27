@@ -122,6 +122,9 @@ describe('OpenCode credentials', () => {
     const file = join(home, '.local/share/opencode/auth.json');
     expect((await stat(file)).mode & 0o077).toBe(0);
     expect(JSON.parse(await readFile(file, 'utf8')).openai).toEqual({ type: 'api', key: 'sk-synthetic-key-123' });
+    await credentials.setApiKey('opencode-go', '  oc_synthetic_go_key_789\n');
+    expect(JSON.parse(await readFile(file, 'utf8'))['opencode-go']).toEqual({ type: 'api', key: 'oc_synthetic_go_key_789' });
+    await credentials.remove('opencode-go');
     await credentials.remove('openai');
     expect(await credentials.list()).toEqual([{ provider: 'anthropic', type: 'api' }]);
     for (const [provider, key] of [['Bad Provider', 'sk-12345678'], ['openai', 'short'], ['openai', 'has space 12345']]) {

@@ -5,227 +5,254 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Chat } from '../../apps/web/src/Chat.tsx';
-import type { ChatSession, ChatThread } from '../../packages/domain/src/chat.ts';
+import type { ChatActivity, ChatSession, ChatThread } from '../../packages/domain/src/chat.ts';
+import { choose, optionsOf } from '../ui.ts';
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 const catalog = {
   organization: { key: 'arzov', name: 'Arzov' }, revision: 'test', projects: [], skills: [],
-  agents: [{ key: 'ceo', name: 'CEO', role: 'ceo' }, { key: 'worker', name: 'Worker', role: 'general', reportsTo: 'ceo' }],
+  agents: [{ key: 'ceo', name: 'CEO', role: 'ceo', profiles: ['claude', 'codex', 'opencode'] }, { key: 'worker', name: 'Worker', role: 'general', reportsTo: 'ceo' }],
 };
-const session = (id: string, title: string, model: ChatSession['model'] = 'sonnet'): ChatSession => ({ id, agentKey: 'ceo', title, harness: 'claude', model, effort: null, createdAt: '2026-10-26T00:00:00Z', updatedAt: '2026-10-26T00:00:00Z' });
-const run = (status: 'running' | 'succeeded' | 'failed', extra = {}) => ({ id: 'r1', agentKey: 'ceo' as const, harness: 'claude' as const, model: 'sonnet', effort: null, origin: 'selected' as const, parentRunId: null, status, description: '', error: null, errorKind: null, startedAt: '2026-10-26T00:00:00Z', finishedAt: null, ...extra });
-const message = (role: 'user' | 'ceo' | 'worker', body: string, id = role) => ({ id, role, authorId: null, runId: 'r1', body, createdAt: '2026-10-26T00:00:00Z' });
+const at = '2026-10-26T00:00:00Z';
+const session = (id: string, title: string, extra: Partial<ChatSession> = {}): ChatSession => ({ id, agentKey: 'ceo', title, harness: 'claude', model: 'sonnet', effort: null, createdAt: at, updatedAt: at, ...extra });
+const run = (status: 'running' | 'succeeded' | 'failed', extra = {}) => ({ id: 'r1', agentKey: 'ceo' as const, harness: 'claude' as const, model: 'sonnet', effort: null, origin: 'selected' as const, parentRunId: null, status, description: '', error: null, errorKind: null, stopped: false, startedAt: at, finishedAt: status === 'running' ? null : '2026-10-26T00:00:12Z', ...extra });
+const message = (role: 'user' | 'ceo' | 'worker', body: string, id = role) => ({ id, role, authorId: null, runId: 'r1', body, createdAt: at });
+const step = (id: string, kind: ChatActivity['kind'], agent: 'ceo' | 'worker', text: string): ChatActivity => ({ id, runId: 'r1', kind, agent, text, createdAt: at });
 const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status });
-const claudeEfforts = ['low', 'medium', 'high', 'xhigh', 'max'];
 const runtimes = [
-  { harness: 'claude', name: 'Claude Code', installed: true, connected: true, models: ['opus', 'sonnet', 'haiku'].map((id) => ({ id, label: id, efforts: claudeEfforts })) },
+  { harness: 'claude', name: 'Claude Code', installed: true, connected: true, models: ['opus', 'sonnet', 'haiku'].map((id) => ({ id, label: id, efforts: ['low', 'medium', 'high', 'xhigh', 'max'] })) },
   { harness: 'codex', name: 'Codex', installed: false, connected: false, models: [] },
-  { harness: 'opencode', name: 'OpenCode', installed: true, connected: true, models: [{ id: 'opencode/big-pickle', label: 'opencode/big-pickle', efforts: ['minimal', 'high'] }, { id: 'openai/gpt-4.1', label: 'openai/gpt-4.1', efforts: ['minimal', 'high'] }] },
+  { harness: 'opencode', name: 'OpenCode', installed: true, connected: true, models: [{ id: 'opencode/big-pickle', label: 'opencode/big-pickle', efforts: ['minimal', 'high'] }] },
 ];
 /** Every chat test also answers the runtime options request. */
 function stubFetch(handler: (path: string, init?: RequestInit) => Promise<Response>) {
-  vi.stubGlobal('fetch', vi.fn(async (path: string, init?: RequestInit) => path === '/api/runtime/options' ? json({ runtimes }) : handler(path, init)));
+  const mock = vi.fn(async (path: string, init?: RequestInit) => path === '/api/runtime/options' ? json({ runtimes }) : handler(path, init));
+  vi.stubGlobal('fetch', mock);
+  return mock;
 }
+const bodyOf = (mock: ReturnType<typeof vi.fn>, path: string) => mock.mock.calls.filter(([url, init]) => url === path && (init as RequestInit | undefined)?.method === 'POST').map(([, init]) => JSON.parse(String((init as RequestInit).body)));
 
 describe('chat screen', () => {
-  it('starts a session with a primary agent only, then sends and renders markdown replies with delegations', async () => {
-    const created = { ...session('s1', 'New session'), effort: 'high' as const };
-    const running: ChatThread = { session: created, messages: [message('user', 'Plan the release')], runs: [run('running')], activity: [] };
+  it('starts a chat by typing, then shows the answer with a collapsible log of thinking, tools and Worker delegation', async () => {
+    const created = session('s1', 'New session', { effort: 'high' });
     const finished: ChatThread = {
       session: { ...created, title: 'Plan the release' },
       messages: [message('user', 'Plan the release'), message('worker', 'Checked 3 repos'), message('ceo', 'Here is **the plan**:\n\n- [x] Draft\n- [ ] Ship')],
-      runs: [run('succeeded'), run('succeeded', { id: 'r2', agentKey: 'worker', origin: 'inherited', parentRunId: 'r1', description: 'Check repos' })],
-      activity: [],
+      runs: [run('succeeded', { effort: 'high' }), run('succeeded', { id: 'r2', agentKey: 'worker', origin: 'inherited', parentRunId: 'r1', description: 'Check repos' })],
+      activity: [step('a1', 'thinking', 'ceo', ''), step('a2', 'tool', 'ceo', 'Read README.md'), step('a3', 'delegation', 'worker', 'Delegated: Check repos'), step('a4', 'tool', 'worker', 'Grep release')],
     };
-    let threadPolls = 0;
-    const fetchMock = vi.fn(async (path: string, init?: RequestInit) => {
+    let sent = false;
+    const fetchMock = stubFetch(async (path, init) => {
       if (path === '/api/chat/sessions' && init?.method === 'POST') return json({ session: created }, 201);
-      if (path === '/api/chat/sessions') return json({ sessions: threadPolls > 1 ? [finished.session] : [] });
-      if (path.endsWith('/messages')) return json({ thread: running }, 202);
-      threadPolls += 1;
-      return json(threadPolls === 1 ? { session: created, messages: [], runs: [] } : threadPolls === 2 ? running : finished);
+      if (path === '/api/chat/sessions') return json({ sessions: sent ? [finished.session] : [] });
+      if (path.endsWith('/messages')) { sent = true; return json({ thread: finished }, 202); }
+      return json(finished);
     });
-    stubFetch(fetchMock);
-    render(<Chat catalog={catalog} onSessionExpired={vi.fn()} pollMs={10} />);
-    expect(await screen.findByText(/No sessions yet/)).toBeInTheDocument();
-    const agent = screen.getByLabelText('Agent');
-    expect(within(agent).getAllByRole('option').map((option) => option.textContent)).toEqual(['CEO']);
-    await userEvent.selectOptions(agent, 'ceo');
-    await userEvent.selectOptions(screen.getByLabelText('Model'), 'sonnet');
-    expect(within(screen.getByLabelText('Effort')).getAllByRole('option').map((option) => option.textContent)).toEqual(['Default', 'low', 'medium', 'high', 'xhigh', 'max']);
-    await userEvent.selectOptions(screen.getByLabelText('Effort'), 'high');
-    await userEvent.click(screen.getByRole('button', { name: 'New session' }));
-    expect(fetchMock).toHaveBeenCalledWith('/api/chat/sessions', expect.objectContaining({ method: 'POST', body: JSON.stringify({ agentKey: 'ceo', harness: 'claude', model: 'sonnet', effort: 'high' }) }));
-    await userEvent.type(await screen.findByLabelText('Message'), 'Plan the release');
+    render(<Chat catalog={catalog} onSessionExpired={vi.fn()} />);
+    expect(await screen.findByRole('heading', { name: 'What should we work on?' })).toBeInTheDocument();
+    expect(await screen.findByText('No chats yet.')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText('Model')).toHaveTextContent('opus'));
+    expect((await optionsOf(userEvent, 'Agent')).labels).toEqual(['CEO']);
+    await choose(userEvent, 'Model', 'sonnet');
+    await choose(userEvent, 'Effort', 'high');
+    expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled();
+    await userEvent.type(screen.getByLabelText('Message'), 'Plan the release');
     await userEvent.click(screen.getByRole('button', { name: 'Send' }));
-    expect(fetchMock).toHaveBeenCalledWith('/api/chat/sessions/s1/messages', expect.objectContaining({ body: JSON.stringify({ body: 'Plan the release', agentKey: 'ceo', harness: 'claude', model: 'sonnet', effort: 'high' }) }));
+    expect(bodyOf(fetchMock, '/api/chat/sessions')).toEqual([{ agentKey: 'ceo', harness: 'claude', model: 'sonnet', effort: 'high' }]);
+    expect(bodyOf(fetchMock, '/api/chat/sessions/s1/messages')).toEqual([{ body: 'Plan the release', agentKey: 'ceo', harness: 'claude', model: 'sonnet', effort: 'high' }]);
     expect(await screen.findByText('the plan')).toHaveProperty('tagName', 'STRONG');
-    expect(screen.getAllByRole('checkbox')).toHaveLength(2);
+    expect(screen.getAllByRole('checkbox').map((box) => box.getAttribute('aria-checked'))).toEqual(['true', 'false']);
+    expect(screen.getByText('4 steps · delegated to Worker')).toBeInTheDocument();
+    await userEvent.click(screen.getByText('Worked for 12s'));
+    expect(screen.getByText('Thinking (content withheld by the provider)')).toBeInTheDocument();
+    expect(screen.getByText('Read README.md')).toBeInTheDocument();
+    expect(screen.getByText('Delegated: Check repos')).toBeInTheDocument();
+    expect(screen.getByText('Grep release')).toBeInTheDocument();
     expect(screen.getByText('Checked 3 repos')).toBeInTheDocument();
-    expect(screen.getByText(/Worker · inherited claude\/sonnet · Check repos · succeeded/)).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: /Plan the release/ })).toBeInTheDocument();
   });
 
-  it('opens an existing session, keeps raw HTML inert, and shows run errors and send failures', async () => {
-    const existing = session('s2', 'Earlier work', 'opus');
-    stubFetch(vi.fn(async (path: string, init?: RequestInit) => {
+  it('sends on Enter, keeps Shift+Enter for new lines, and keeps the draft when sending fails', async () => {
+    const existing = session('s2', 'Earlier work', { model: 'opus' });
+    const fetchMock = stubFetch(async (path, init) => {
       if (path === '/api/chat/sessions') return json({ sessions: [existing] });
       if (path.endsWith('/messages') && init?.method === 'POST') return json({ error: 'busy' }, 503);
-      return json({ session: existing, messages: [message('ceo', '<img src=x onerror=alert(1)>Hello')], runs: [run('failed', { error: 'Not logged in · Please run /login' })] });
-    }));
+      return json({ session: existing, messages: [message('ceo', '<img src=x onerror=alert(1)>Hello')], runs: [run('failed', { error: 'Model overloaded' })], activity: [] });
+    });
     const view = render(<Chat catalog={catalog} onSessionExpired={vi.fn()} />);
     await userEvent.click(await screen.findByRole('button', { name: /Earlier work/ }));
-    expect(await screen.findByText(/Not logged in · Please run \/login/)).toBeInTheDocument();
+    expect(await screen.findByText(/Run failed: Model overloaded/)).toBeInTheDocument();
     expect(view.container.querySelector('img')).toBeNull();
-    expect(screen.getByLabelText('Model')).toHaveValue('opus');
-    expect(screen.getByLabelText('Effort')).toHaveValue('');
-    await userEvent.type(screen.getByLabelText('Message'), 'Hi');
-    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(screen.getByLabelText('Model')).toHaveTextContent('opus');
+    await userEvent.type(screen.getByLabelText('Message'), 'Line one{Shift>}{Enter}{/Shift}line two');
+    expect(screen.getByLabelText('Message')).toHaveValue('Line one\nline two');
+    expect(bodyOf(fetchMock, '/api/chat/sessions/s2/messages')).toEqual([]);
+    await userEvent.type(screen.getByLabelText('Message'), '{Enter}');
     expect(await screen.findByRole('alert')).toHaveTextContent('Claude Code is not available');
-    expect(screen.getByLabelText('Message')).toHaveValue('Hi');
+    expect(bodyOf(fetchMock, '/api/chat/sessions/s2/messages')).toEqual([{ body: 'Line one\nline two', agentKey: 'ceo', harness: 'claude', model: 'opus', effort: null }]);
+    expect(screen.getByLabelText('Message')).toHaveValue('Line one\nline two');
   });
 
-  it('blocks sending during an active run and reports conflicts, failures and expired sessions', async () => {
+  it('shows live work while the agent runs and stops it on request', async () => {
     const busy = session('s3', 'Busy');
-    stubFetch(vi.fn(async (path: string, init?: RequestInit) => {
+    let stopped = false;
+    const fetchMock = stubFetch(async (path) => {
       if (path === '/api/chat/sessions') return json({ sessions: [busy] });
-      if (init?.method === 'POST') return json({ error: 'conflict' }, 409);
-      return json({ session: busy, messages: [message('user', 'Hi')], runs: [run('running')] });
-    }));
+      if (path.endsWith('/stop')) { stopped = true; return json({ stopping: true }, 202); }
+      return json({ session: busy, messages: [message('user', 'Go')],
+        runs: [stopped ? run('failed', { error: 'Stopped by the user', stopped: true }) : run('running')],
+        activity: [step('a1', 'thinking', 'ceo', 'Plan the steps first'), step('a2', 'tool', 'ceo', 'Run ls skills')] });
+    });
     render(<Chat catalog={catalog} onSessionExpired={vi.fn()} pollMs={60_000} />);
     await userEvent.click(await screen.findByRole('button', { name: /Busy/ }));
-    expect(await screen.findByText(/CEO is working/)).toBeInTheDocument();
-    await userEvent.type(screen.getByLabelText('Message'), 'More');
-    expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled();
-    cleanup();
-
-    stubFetch(vi.fn(async (path: string, init?: RequestInit) => {
-      if (path === '/api/chat/sessions') return json({ sessions: [busy] });
-      if (init?.method === 'POST') return json({ error: 'conflict' }, 409);
-      return json({ session: busy, messages: [], runs: [] });
-    }));
-    render(<Chat catalog={catalog} onSessionExpired={vi.fn()} />);
-    await userEvent.click(await screen.findByRole('button', { name: /Busy/ }));
-    await userEvent.type(await screen.findByLabelText('Message'), 'More');
-    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('already working');
-    cleanup();
-
-    stubFetch(vi.fn(async () => json({ error: 'down' }, 500)));
-    render(<Chat catalog={catalog} onSessionExpired={vi.fn()} />);
-    expect(await screen.findByRole('alert')).toHaveTextContent(/temporarily unavailable/);
-    cleanup();
-
-    const expire = vi.fn();
-    stubFetch(vi.fn(async () => json({ error: 'auth' }, 401)));
-    render(<Chat catalog={catalog} onSessionExpired={expire} />);
-    await waitFor(() => expect(expire).toHaveBeenCalled());
+    expect(await screen.findByText('Working')).toBeInTheDocument();
+    expect(screen.getByText('Plan the steps first')).toBeInTheDocument();
+    expect(screen.getByText('Run ls skills')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Send' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Stop' }));
+    expect(bodyOf(fetchMock, '/api/chat/sessions/s3/stop')).toEqual([{}]);
+    expect(await screen.findByText('Stopped. Send a new message to continue.')).toBeInTheDocument();
+    expect(screen.getByText('Stopped')).toBeInTheDocument();
   });
 
-  it('handles failed session start, unreadable threads, chosen models, unknown agents and returning to a new session', async () => {
-    const legacy = { ...session('s4', 'Legacy agent'), agentKey: 'retired' };
-    const sent: string[] = [];
-    let threadState: 'invalid' | 'ok' | 'expired' = 'invalid';
-    const expire = vi.fn();
-    stubFetch(vi.fn(async (path: string, init?: RequestInit) => {
-      if (path === '/api/chat/sessions' && init?.method === 'POST') return json({ error: 'down' }, 500);
-      if (path === '/api/chat/sessions') return json({ sessions: [legacy] });
-      if (path.endsWith('/messages')) { sent.push(String(init?.body)); return json({ error: 'down' }, 500); }
-      if (threadState === 'expired') return json({ error: 'auth' }, 401);
-      return threadState === 'invalid' ? json({ nope: true }) : json({ session: legacy, messages: [], runs: [] });
-    }));
-    render(<Chat catalog={catalog} onSessionExpired={expire} />);
-    expect(await screen.findByText(/retired · claude · sonnet/)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'New session' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(/temporarily unavailable/);
-    await userEvent.click(screen.getByRole('button', { name: /Legacy agent/ }));
-    expect(await screen.findByText('Unable to load this session.')).toBeInTheDocument();
-    threadState = 'ok';
-    await userEvent.click(screen.getByRole('button', { name: 'Start a new session' }));
-    await userEvent.click(screen.getByRole('button', { name: /Legacy agent/ }));
-    await userEvent.selectOptions(await screen.findByLabelText('Model'), 'haiku');
-    await userEvent.selectOptions(screen.getByLabelText('Effort'), 'low');
-    await userEvent.type(screen.getByLabelText('Message'), 'Hi');
-    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
-    expect(await screen.findByText(/temporarily unavailable/, { selector: '[role="alert"]' })).toBeInTheDocument();
-    expect(sent).toEqual([JSON.stringify({ body: 'Hi', agentKey: 'ceo', harness: 'claude', model: 'haiku', effort: 'low' })]);
-    threadState = 'expired';
-    await userEvent.click(screen.getByRole('button', { name: 'Start a new session' }));
-    await userEvent.click(screen.getByRole('button', { name: /Legacy agent/ }));
-    await waitFor(() => expect(expire).toHaveBeenCalled());
-  });
-
-  it('offers only installed runtimes from the agent profiles and the selected runtime’s models and efforts', async () => {
-    const created = { ...session('s5', 'New session', 'opencode/big-pickle'), harness: 'opencode' as const, effort: 'minimal' };
-    const fetchMock = vi.fn(async (path: string, init?: RequestInit) => {
-      if (path === '/api/chat/sessions' && init?.method === 'POST') return json({ session: created }, 201);
-      if (path === '/api/chat/sessions') return json({ sessions: [] });
-      return json({ session: created, messages: [], runs: [] });
-    });
-    stubFetch(fetchMock);
-    render(<Chat catalog={{ ...catalog, agents: [{ ...catalog.agents[0]!, profiles: ['claude', 'codex', 'opencode'] }, catalog.agents[1]!] }} onSessionExpired={vi.fn()} />);
-    const runtime = await screen.findByLabelText('Runtime');
-    await waitFor(() => expect(within(runtime).getAllByRole('option').map((option) => option.textContent)).toEqual(['Claude Code', 'Codex (not installed)', 'OpenCode']));
-    expect(within(runtime).getByRole('option', { name: 'Codex (not installed)' })).toBeDisabled();
-    await userEvent.selectOptions(runtime, 'opencode');
-    expect(within(screen.getByLabelText('Model')).getAllByRole('option').map((option) => option.textContent)).toEqual(['opencode/big-pickle', 'openai/gpt-4.1']);
-    expect(within(screen.getByLabelText('Effort')).getAllByRole('option').map((option) => option.textContent)).toEqual(['Default', 'minimal', 'high']);
-    await userEvent.selectOptions(screen.getByLabelText('Effort'), 'minimal');
-    await userEvent.click(screen.getByRole('button', { name: 'New session' }));
-    expect(fetchMock).toHaveBeenCalledWith('/api/chat/sessions', expect.objectContaining({ body: JSON.stringify({ agentKey: 'ceo', harness: 'opencode', model: 'opencode/big-pickle', effort: 'minimal' }) }));
-    const model = await screen.findByLabelText('Model');
-    await waitFor(() => expect(within(model).getAllByRole('option').map((option) => option.textContent)).toEqual(['opencode/big-pickle', 'openai/gpt-4.1']));
-    expect(screen.getByText(/OpenCode/, { selector: '.chat-thread-header span' })).toBeInTheDocument();
-  });
-
-  it('keeps New session disabled when runtime options are unavailable or nothing is installed', async () => {
-    vi.stubGlobal('fetch', vi.fn(async (path: string) => path === '/api/runtime/options' ? json({ error: 'x' }, 500) : json({ sessions: [] })));
-    render(<Chat catalog={catalog} onSessionExpired={vi.fn()} />);
-    expect(await screen.findByText(/No sessions yet/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'New session' })).toBeDisabled();
-    cleanup();
-    vi.stubGlobal('fetch', vi.fn(async (path: string) => path === '/api/runtime/options' ? json({ runtimes: runtimes.map((entry) => ({ ...entry, installed: false })) }) : json({ sessions: [] })));
-    render(<Chat catalog={{ ...catalog, agents: [] }} onSessionExpired={vi.fn()} />);
-    await screen.findByText(/No sessions yet/);
-    expect(screen.getByRole('button', { name: 'New session' })).toBeDisabled();
-  });
-
-  it('switches agent runtime and model in the composer, shows live activity and explains limit and sign-in failures', async () => {
-    const current = { ...session('s6', 'Ongoing'), effort: null };
-    let state: 'running' | 'limit' | 'auth' = 'running';
-    const sent: string[] = [];
-    const fetchMock = vi.fn(async (path: string, init?: RequestInit) => {
+  it('explains limit and sign-in failures and continues on another runtime from the composer', async () => {
+    const current = session('s4', 'Ongoing');
+    let kind: 'limit' | 'auth' = 'limit';
+    const fetchMock = stubFetch(async (path, init) => {
       if (path === '/api/chat/sessions') return json({ sessions: [current] });
-      if (path.endsWith('/messages')) { sent.push(String(init?.body)); return json({ thread: { session: current, messages: [], runs: [], activity: [] } }, 202); }
-      const runs = state === 'running' ? [run('running')] : [run('failed', { harness: state === 'limit' ? 'codex' : 'claude', error: state === 'limit' ? "You've hit your usage limit." : 'Not logged in', errorKind: state })];
-      return json({ session: current, messages: [message('user', 'Go')], runs, activity: [
-        { id: 'a1', runId: 'r1', agent: 'ceo', text: 'Read /app/README.md', createdAt: 't' },
-        { id: 'a2', runId: 'r1', agent: 'worker', text: 'Grep worker', createdAt: 't' },
-      ] });
+      if (path.endsWith('/messages') && init?.method === 'POST') return json({ thread: { session: current, messages: [], runs: [], activity: [] } }, 202);
+      return json({ session: current, messages: [message('user', 'Go')], runs: [run('failed', { harness: kind === 'limit' ? 'codex' : 'claude', error: kind === 'limit' ? "You've hit your usage limit." : 'Not logged in', errorKind: kind })], activity: [] });
     });
-    stubFetch(fetchMock);
-    render(<Chat catalog={{ ...catalog, agents: [{ ...catalog.agents[0]!, profiles: ['claude', 'codex', 'opencode'] }, catalog.agents[1]!] }} onSessionExpired={vi.fn()} pollMs={60_000} />);
-    await userEvent.click(await screen.findByRole('button', { name: /Ongoing/ }));
-    expect(await screen.findByText('CEO · Read /app/README.md')).toBeInTheDocument();
-    expect(screen.getByText('Worker · Grep worker')).toBeInTheDocument();
-    cleanup();
-    state = 'limit';
-    render(<Chat catalog={{ ...catalog, agents: [{ ...catalog.agents[0]!, profiles: ['claude', 'codex', 'opencode'] }, catalog.agents[1]!] }} onSessionExpired={vi.fn()} pollMs={60_000} />);
+    render(<Chat catalog={catalog} onSessionExpired={vi.fn()} pollMs={60_000} />);
     await userEvent.click(await screen.findByRole('button', { name: /Ongoing/ }));
     expect(await screen.findByText(/Codex reached its usage or credit limit/)).toBeInTheDocument();
-    expect(screen.getByText(/Switch runtime or model/)).toBeInTheDocument();
-    expect(screen.getByText(/Activity · 2 steps/)).toBeInTheDocument();
-    expect(within(screen.getByLabelText('Agent')).getAllByRole('option').map((option) => option.textContent)).toEqual(['CEO']);
-    await userEvent.selectOptions(screen.getByLabelText('Runtime'), 'opencode');
-    expect(screen.getByLabelText('Model')).toHaveValue('opencode/big-pickle');
+    expect(await optionsOf(userEvent, 'Runtime')).toEqual({ labels: ['Claude Code', 'Codex (not installed)', 'OpenCode'], disabled: ['Codex (not installed)'] });
+    await choose(userEvent, 'Runtime', 'OpenCode');
+    expect(screen.getByLabelText('Model')).toHaveTextContent('opencode/big-pickle');
     await userEvent.type(screen.getByLabelText('Message'), 'Continue on OpenCode');
     await userEvent.click(screen.getByRole('button', { name: 'Send' }));
-    await waitFor(() => expect(sent).toEqual([JSON.stringify({ body: 'Continue on OpenCode', agentKey: 'ceo', harness: 'opencode', model: 'opencode/big-pickle', effort: null })]));
+    await waitFor(() => expect(bodyOf(fetchMock, '/api/chat/sessions/s4/messages')).toEqual([{ body: 'Continue on OpenCode', agentKey: 'ceo', harness: 'opencode', model: 'opencode/big-pickle', effort: null }]));
     cleanup();
-    state = 'auth';
+    kind = 'auth';
     render(<Chat catalog={catalog} onSessionExpired={vi.fn()} pollMs={60_000} />);
     await userEvent.click(await screen.findByRole('button', { name: /Ongoing/ }));
-    expect(await screen.findByText(/Claude Code is not connected/)).toBeInTheDocument();
-    expect(screen.getByText(/connect it in Connectors/)).toBeInTheDocument();
+    expect(await screen.findByText(/Claude Code is not connected .* connect it in Connectors/)).toBeInTheDocument();
+  });
+
+  it('deletes a chat from its menu after confirmation, and refuses while it runs', async () => {
+    const doomed = session('s7', 'Old chat');
+    let deleted = false;
+    let busy = false;
+    const fetchMock = stubFetch(async (path, init) => {
+      if (init?.method === 'DELETE') { if (busy) return json({ error: 'running' }, 409); deleted = true; return json({ deleted: true }); }
+      if (path === '/api/chat/sessions') return json({ sessions: deleted ? [] : [doomed] });
+      return json({ session: doomed, messages: [], runs: [], activity: [] });
+    });
+    render(<Chat catalog={catalog} onSessionExpired={vi.fn()} />);
+    await userEvent.click(await screen.findByRole('button', { name: /Old chat/ }));
+    expect(await screen.findByText(/No messages yet/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Chat actions' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Delete chat' }));
+    await userEvent.click(within(screen.getByRole('alertdialog', { name: 'Delete chat' })).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    busy = true;
+    await userEvent.click(screen.getByRole('button', { name: 'Chat actions' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Delete chat' }));
+    await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete chat' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Wait for the agent to finish before deleting this chat.');
+    busy = false;
+    await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete chat' }));
+    expect(fetchMock).toHaveBeenCalledWith('/api/chat/sessions/s7', expect.objectContaining({ method: 'DELETE' }));
+    expect(await screen.findByRole('heading', { name: 'What should we work on?' })).toBeInTheDocument();
+    expect(await screen.findByText('No chats yet.')).toBeInTheDocument();
+  });
+
+  it('handles failed starts, failed first messages, unreadable chats, stop races and expired sessions', async () => {
+    const legacy = session('s5', 'Legacy agent', { agentKey: 'retired', model: 'haiku' });
+    let thread: 'invalid' | 'ok' | 'expired' | 'running' = 'invalid';
+    let start: 'fail' | 'message-fails' = 'fail';
+    const expire = vi.fn();
+    stubFetch(async (path, init) => {
+      if (path === '/api/chat/sessions' && init?.method === 'POST') return start === 'fail' ? json({ error: 'down' }, 500) : json({ session: legacy }, 201);
+      if (path === '/api/chat/sessions') return json({ sessions: [legacy] });
+      if (path.endsWith('/messages')) return json({ error: 'down' }, 500);
+      if (path.endsWith('/stop')) return json({ error: 'finished' }, 409);
+      if (thread === 'expired') return json({ error: 'auth' }, 401);
+      if (thread === 'running') return json({ session: legacy, messages: [], runs: [run('running')], activity: [] });
+      return thread === 'invalid' ? json({ nope: true }) : json({ session: legacy, messages: [], runs: [], activity: [] });
+    });
+    render(<Chat catalog={catalog} onSessionExpired={expire} pollMs={60_000} />);
+    expect(await screen.findByText(/retired · Claude Code · haiku/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText('Model')).toHaveTextContent('opus'));
+    await userEvent.type(screen.getByLabelText('Message'), 'Hello');
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/temporarily unavailable/);
+    start = 'message-fails';
+    thread = 'ok';
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(await screen.findByText(/No messages yet/)).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(/temporarily unavailable/);
+    thread = 'invalid';
+    await userEvent.click(screen.getByRole('button', { name: 'New chat' }));
+    await userEvent.click(screen.getByRole('button', { name: /Legacy agent/ }));
+    expect(await screen.findByText('Unable to load this chat.')).toBeInTheDocument();
+    thread = 'running';
+    await userEvent.click(screen.getByRole('button', { name: 'New chat' }));
+    await userEvent.click(screen.getByRole('button', { name: /Legacy agent/ }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Stop' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('The run already finished.');
+    thread = 'expired';
+    await userEvent.click(screen.getByRole('button', { name: 'New chat' }));
+    await userEvent.click(screen.getByRole('button', { name: /Legacy agent/ }));
+    await waitFor(() => expect(expire).toHaveBeenCalled());
+  });
+
+  it('lists chats with relative times, labels each kind of step, and switches agents to a runtime they support', async () => {
+    const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+    const recent = session('s8', 'Fresh', { updatedAt: ago(0), effort: 'low' });
+    const sessions = [recent, session('s9', 'Minutes', { updatedAt: ago(5) }), session('s10', 'Hours', { updatedAt: ago(180) }), session('s11', 'Days', { updatedAt: '2026-01-05T12:00:00Z' })];
+    const team = { ...catalog, agents: [...catalog.agents, { key: 'cmo', name: 'CMO', role: 'cmo', profiles: ['opencode'] }] };
+    const fetchMock = stubFetch(async (path, init) => {
+      if (path === '/api/chat/sessions') return json({ sessions });
+      if (path.endsWith('/messages') && init?.method === 'POST') return json({ error: 'busy' }, 409);
+      return json({ session: recent, messages: [{ ...message('user', 'Imported note'), id: 'm0', runId: null }, message('ceo', 'See [the docs](https://example.com/docs)')],
+        runs: [run('succeeded', { finishedAt: '2026-10-26T00:01:05Z' })],
+        activity: [step('a1', 'tool', 'ceo', 'Run npm test'), step('a2', 'tool', 'ceo', 'Glob **/*.md'), step('a3', 'tool', 'ceo', 'arzov · list_tasks'), step('a4', 'tool', 'ceo', 'Edit README.md')] });
+    });
+    render(<Chat catalog={team} onSessionExpired={vi.fn()} pollMs={60_000} />);
+    expect(await screen.findByText(/sonnet · low · now/)).toBeInTheDocument();
+    expect(screen.getByText(/sonnet · 5m/)).toBeInTheDocument();
+    expect(screen.getByText(/sonnet · 3h/)).toBeInTheDocument();
+    expect(screen.getByText(/sonnet · Jan 5/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /Fresh/ }));
+    expect(await screen.findByText('Imported note')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'the docs' })).toHaveAttribute('rel', 'noopener noreferrer');
+    await userEvent.click(screen.getByText('Worked for 1m 5s'));
+    for (const text of ['Run npm test', 'Glob **/*.md', 'arzov · list_tasks', 'Edit README.md']) expect(screen.getByText(text)).toBeInTheDocument();
+    const box = screen.getByLabelText('Message');
+    await userEvent.type(box, '{Enter}');
+    expect(bodyOf(fetchMock, '/api/chat/sessions/s8/messages')).toEqual([]);
+    await userEvent.type(box, 'Next');
+    box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, isComposing: true }));
+    expect(bodyOf(fetchMock, '/api/chat/sessions/s8/messages')).toEqual([]);
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('The agent is already working in this session.');
+    await choose(userEvent, 'Agent', 'CMO');
+    expect(screen.getByLabelText('Runtime')).toHaveTextContent('OpenCode');
+    await choose(userEvent, 'Agent', 'CEO');
+    expect(screen.getByLabelText('Runtime')).toHaveTextContent('OpenCode');    await userEvent.click(screen.getByRole('button', { name: 'All chats' }));
+    expect(screen.getByRole('heading', { name: 'What should we work on?' })).toBeInTheDocument();
+  });
+
+  it('keeps sending disabled when runtime options are unavailable', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (path: string) => path === '/api/runtime/options' ? json({ error: 'x' }, 500) : json({ sessions: [] })));
+    render(<Chat catalog={catalog} onSessionExpired={vi.fn()} />);
+    await userEvent.type(await screen.findByLabelText('Message'), 'Hello');
+    expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled();
+    cleanup();
+    const expire = vi.fn();
+    vi.stubGlobal('fetch', vi.fn(async () => json({ error: 'auth' }, 401)));
+    render(<Chat catalog={catalog} onSessionExpired={expire} />);
+    await waitFor(() => expect(expire).toHaveBeenCalled());
   });
 });

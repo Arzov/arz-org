@@ -82,4 +82,48 @@ describe('task model: markdown description, one type label, tags and a closing r
     expect(() => validateTransition({ from: 'backlog', to: 'done', role: 'admin', confirmation: 'accept', resolution: 'x' })).toThrow('Invalid status transition');
     expect(() => validateTransition({ from: 'todo', to: 'cancelled', role: 'admin', confirmation: 'cancel', resolution: 'Duplicate' })).not.toThrow();
   });
+
+  it('archives and restores tasks, hiding archived work from the default list and from edits', async () => {
+    const task = (await create({ title: 'Old idea' })).json().task;
+    await create({ title: 'Current work' });
+    const archive = (id: string, version: number) => app.inject({ method: 'POST', url: `/api/tasks/${id}/archive`, headers: headers(), payload: { version } });
+    const archived = await archive(task.id, 1);
+    expect(archived.statusCode).toBe(200);
+    expect(archived.json().task).toMatchObject({ archivedAt: expect.any(String), version: 2 });
+    expect((await archive(task.id, 2)).statusCode).toBe(409);
+    const visible = (await app.inject({ url: '/api/tasks', headers: headers() })).json();
+    expect(visible.tasks.map((entry: { title: string }) => entry.title)).toEqual(['Current work']);
+    const hidden = (await app.inject({ url: '/api/tasks?archived=true', headers: headers() })).json();
+    expect(hidden).toMatchObject({ total: 1, tasks: [{ id: task.id }] });
+    const blocked = await patch(task.id, { version: 2, title: 'Edited' });
+    expect(blocked.statusCode).toBe(409);
+    expect(blocked.json().error).toBe('Restore the task before editing it');
+    const restored = await app.inject({ method: 'POST', url: `/api/tasks/${task.id}/restore`, headers: headers(), payload: { version: 2 } });
+    expect(restored.json().task).toMatchObject({ archivedAt: null, version: 3 });
+    expect((await app.inject({ method: 'POST', url: `/api/tasks/${task.id}/restore`, headers: headers(), payload: { version: 3 } })).statusCode).toBe(409);
+    const events = (await app.inject({ url: `/api/tasks/${task.id}/events`, headers: headers() })).json().events;
+    expect(events.map((event: { action: string; note: string | null }) => [event.action, event.note])).toEqual([['created', null], ['updated', 'Archived'], ['updated', 'Restored']]);
+    expect((await app.inject({ method: 'POST', url: `/api/tasks/${task.id}/archive`, headers: headers(), payload: { version: 1 } })).statusCode).toBe(409);
+    expect((await app.inject({ method: 'POST', url: '/api/tasks/missing/archive', headers: headers(), payload: { version: 1 } })).statusCode).toBe(404);
+  });
+
+  it('lets only administrators permanently delete a task after typing delete, without reusing its identifier', async () => {
+    const task = (await create({ title: 'Mistake' })).json().task;
+    const remove = (payload: object) => app.inject({ method: 'DELETE', url: `/api/tasks/${task.id}`, headers: headers(), payload });
+    expect((await remove({})).statusCode).toBe(400);
+    expect((await remove({ confirmation: 'remove' })).statusCode).toBe(400);
+    const invitation = await app.inject({ method: 'POST', url: '/api/invitations', headers: headers(), payload: { email: 'deleter@example.com', name: 'Collaborator' } });
+    await app.inject({ method: 'POST', url: '/api/invitations/accept', headers: { origin }, payload: { token: invitation.json().invitationToken, password } });
+    const adminCookie = cookie;
+    const response = await app.inject({ method: 'POST', url: '/api/auth/sign-in/email', headers: { origin }, payload: { email: 'deleter@example.com', password } });
+    cookie = response.cookies.map((entry) => `${entry.name}=${entry.value}`).join('; ');
+    expect((await remove({ confirmation: 'delete' })).statusCode).toBe(403);
+    expect((await app.inject({ method: 'POST', url: `/api/tasks/${task.id}/archive`, headers: headers(), payload: { version: 1 } })).statusCode).toBe(200);
+    cookie = adminCookie;
+    expect((await remove({ confirmation: 'delete' })).json()).toEqual({ deleted: true });
+    expect((await app.inject({ url: `/api/tasks/${task.id}`, headers: headers() })).statusCode).toBe(404);
+    expect((await app.inject({ url: `/api/tasks/${task.id}/events`, headers: headers() })).statusCode).toBe(404);
+    expect((await remove({ confirmation: 'delete' })).statusCode).toBe(404);
+    expect((await create({ title: 'Next' })).json().task.identifier).toBe('ARZ-2');
+  });
 });

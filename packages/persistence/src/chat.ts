@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type Database from 'better-sqlite3';
-import { and, asc, desc, eq, gt, isNull, max, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, isNotNull, isNull, max, sql } from 'drizzle-orm';
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
-import type { AgentRun, ChatActivity, ChatEffort, ChatMessage, ChatModel, ChatRole, ChatSession, ChatThread } from '../../domain/src/chat.ts';
+import type { ActivityKind, AgentRun, ChatActivity, ChatEffort, ChatMessage, ChatModel, ChatRole, ChatSession, ChatThread } from '../../domain/src/chat.ts';
 import type { Harness, RunErrorKind } from '../../domain/src/runtimes.ts';
 import { TaskError } from '../../domain/src/tasks.ts';
 import * as schema from './schema.ts';
@@ -106,10 +106,10 @@ export function createChatStore(sqlite: Database.Database, db: BetterSQLite3Data
       }).immediate();
     },
     append,
-    activity(run: Pick<BegunRun, 'sessionId' | 'runId'>, agent: 'ceo' | 'worker', text: string, now: Date) {
+    activity(run: Pick<BegunRun, 'sessionId' | 'runId'>, agent: 'ceo' | 'worker', text: string, now: Date, kind: ActivityKind = 'tool') {
       sqlite.transaction(() => {
         const last = db.select({ seq: max(schema.chatActivity.seq) }).from(schema.chatActivity).where(eq(schema.chatActivity.sessionId, run.sessionId)).get()?.seq ?? 0;
-        db.insert(schema.chatActivity).values({ id: randomUUID(), sessionId: run.sessionId, runId: run.runId, seq: last + 1, agent, text: text.slice(0, 400), createdAt: now }).run();
+        db.insert(schema.chatActivity).values({ id: randomUUID(), sessionId: run.sessionId, runId: run.runId, seq: last + 1, agent, kind, text: text.slice(0, kind === 'thinking' ? 20_000 : 400), createdAt: now }).run();
       }).immediate();
     },
     /** Records that the runtime session exists; CLIs that assign their own id report it here. */
@@ -124,19 +124,35 @@ export function createChatStore(sqlite: Database.Database, db: BetterSQLite3Data
         description: input.description, initiatedBy: run.initiatedBy, startedAt: input.now,
       }).run();
     },
-    finishDelegation(parentRunId: string, ref: string, succeeded: boolean, now: Date) {
-      db.update(schema.chatRun).set({ status: succeeded ? 'succeeded' : 'failed', error: succeeded ? null : 'Delegation failed', finishedAt: now })
-        .where(and(eq(schema.chatRun.parentRunId, parentRunId), eq(schema.chatRun.externalRef, ref), eq(schema.chatRun.status, 'running'))).run();
+    /** Returns true when a matching running delegation was finished. */
+    finishDelegation(parentRunId: string, ref: string, succeeded: boolean, now: Date): boolean {
+      return db.update(schema.chatRun).set({ status: succeeded ? 'succeeded' : 'failed', error: succeeded ? null : 'Delegation failed', finishedAt: now })
+        .where(and(eq(schema.chatRun.parentRunId, parentRunId), eq(schema.chatRun.externalRef, ref), eq(schema.chatRun.status, 'running'))).run().changes > 0;
     },
     /** Ends the run; a started runtime session has now seen every message of the chat session. */
-    finish(run: BegunRun, error: string | null, errorKind: RunErrorKind | null, now: Date) {
+    finish(run: BegunRun, error: string | null, errorKind: RunErrorKind | null, now: Date, stopped = false) {
       sqlite.transaction(() => {
         db.update(schema.chatRun).set({ status: 'failed', error: 'Delegation did not finish before the CEO run ended', finishedAt: now })
           .where(and(eq(schema.chatRun.parentRunId, run.runId), eq(schema.chatRun.status, 'running'))).run();
-        db.update(schema.chatRun).set({ status: error ? 'failed' : 'succeeded', error, errorKind: error ? errorKind : null, finishedAt: now })
+        db.update(schema.chatRun).set({ status: error ? 'failed' : 'succeeded', error, errorKind: error ? errorKind : null, stopped, finishedAt: now })
           .where(eq(schema.chatRun.id, run.runId)).run();
         db.update(schema.chatRuntimeSession).set({ syncedSeq: lastSeq(run.sessionId) })
           .where(and(runtimeKey(run), eq(schema.chatRuntimeSession.started, true))).run();
+      }).immediate();
+    },
+    /** Deletes a session with its messages, runs, activity and runtime-session links; never while a run is active. */
+    remove(id: string, ownerId: string) {
+      sqlite.transaction(() => {
+        owned(id, ownerId);
+        if (db.select({ id: schema.chatRun.id }).from(schema.chatRun).where(and(eq(schema.chatRun.sessionId, id), eq(schema.chatRun.status, 'running'))).get()) {
+          throw new TaskError(409, 'Wait for the running agent to finish before deleting this session');
+        }
+        db.delete(schema.chatActivity).where(eq(schema.chatActivity.sessionId, id)).run();
+        db.delete(schema.chatRuntimeSession).where(eq(schema.chatRuntimeSession.sessionId, id)).run();
+        db.delete(schema.chatMessage).where(eq(schema.chatMessage.sessionId, id)).run();
+        db.delete(schema.chatRun).where(and(eq(schema.chatRun.sessionId, id), isNotNull(schema.chatRun.parentRunId))).run();
+        db.delete(schema.chatRun).where(eq(schema.chatRun.sessionId, id)).run();
+        db.delete(schema.chatSession).where(eq(schema.chatSession.id, id)).run();
       }).immediate();
     },
     failInterrupted(now: Date) {

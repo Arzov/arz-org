@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../apps/api/src/app.ts';
 import type { AgentRunner, ClaudeEvent, RunInput } from '../../packages/runner/src/claude.ts';
 
-type Script = (input: RunInput) => Promise<{ exitCode: number | null; failure: string | null }>;
+type Script = (input: RunInput) => Promise<{ exitCode: number | null; failure: string | null; stopped?: boolean }>;
 
 function scripted(events: ClaudeEvent[], result: { exitCode: number | null; failure: string | null } = { exitCode: 0, failure: null }): Script {
   return async ({ onEvent }) => { for (const event of events) onEvent(event); return result; };
@@ -276,6 +276,8 @@ describe('chat sessions with a primary agent through Claude Code', () => {
     database.prepare("INSERT INTO agent_run VALUES ('r1', 'c1', NULL, NULL, 'ceo', 'claude', 'opus', 'selected', 'succeeded', '', NULL, ?, 1000, 2000)").run(owner);
     database.prepare("INSERT INTO agent_run VALUES ('r2', 'c1', 'r1', 'w', 'worker', 'claude', 'opus', 'inherited', 'succeeded', 'Read', NULL, ?, 1500, 1800)").run(owner);
     database.prepare("INSERT INTO agent_message VALUES ('m1', 'c1', 1, 'user', ?, 'r1', 'hola', 1000)").run(owner);
+    // Drizzle applies migrations newer than the last recorded one: undo 0009 too and re-run from 0005.
+    database.exec('DROP INDEX task_archived_idx; ALTER TABLE task DROP COLUMN archived_at;');
     database.prepare('DELETE FROM __drizzle_migrations WHERE created_at >= 1793000000005').run();
     database.close();
     app = await createApp(settings(runner));
@@ -289,6 +291,60 @@ describe('chat sessions with a primary agent through Claude Code', () => {
     await settled('c1');
     expect(calls.at(-1)!.invocation.args).toContain('--resume');
     expect((await thread('c1')).session.title).toBe('ARZ-1 · Legacy chat');
+  });
+
+  it('deletes a session with its messages, runs and activity, but not while it runs or for other users', async () => {
+    const { id } = await session();
+    const keep = await session();
+    script = scripted([{ kind: 'session', sessionId: 's' }, { kind: 'activity', agent: 'ceo', text: 'Read x' }, { kind: 'text', agent: 'ceo', text: 'Done' }]);
+    await send(id, { body: 'Work', model: 'sonnet' });
+    await settled(id);
+    const remove = (target: string) => app.inject({ method: 'DELETE', url: `/api/chat/sessions/${target}`, headers: headers() });
+    let release!: () => void;
+    script = () => new Promise((resolve) => { release = () => resolve({ exitCode: 0, failure: null }); });
+    await send(keep.id, { body: 'Long', model: 'sonnet' });
+    expect((await remove(keep.id)).statusCode).toBe(409);
+    release();
+    await settled(keep.id);
+    expect((await remove(id)).json()).toEqual({ deleted: true });
+    expect((await app.inject({ url: `/api/chat/sessions/${id}`, headers: headers() })).statusCode).toBe(404);
+    expect((await remove(id)).statusCode).toBe(404);
+    expect((await app.inject({ url: '/api/chat/sessions', headers: headers() })).json().sessions.map((entry: { id: string }) => entry.id)).toEqual([keep.id]);
+    const database = new Database(join(directory, 'app.sqlite'));
+    for (const table of ['chat_message', 'chat_run', 'chat_activity', 'chat_runtime_session']) {
+      expect((database.prepare(`SELECT count(*) AS n FROM ${table} WHERE session_id = ?`).get(id) as { n: number }).n).toBe(0);
+    }
+    database.close();
+  });
+
+  it('stops a running agent on request and records the timeline of thinking, tools and delegation', async () => {
+    const { id } = await session();
+    let signal: AbortSignal | undefined;
+    script = (input) => new Promise((resolve) => {
+      input.onEvent({ kind: 'thinking', agent: 'ceo', text: 'Plan the steps' });
+      input.onEvent({ kind: 'delegation-started', ref: 'w1', agentType: 'worker', description: 'Check repos' });
+      input.onEvent({ kind: 'activity', agent: 'worker', text: 'Read README.md' });
+      signal = input.signal;
+      input.signal!.addEventListener('abort', () => resolve({ exitCode: null, failure: 'Stopped by the user', stopped: true }));
+    });
+    await send(id, { body: 'Long job', model: 'sonnet' });
+    await vi.waitFor(() => expect(signal).toBeDefined());
+    const stop = await app.inject({ method: 'POST', url: `/api/chat/sessions/${id}/stop`, headers: headers(), payload: {} });
+    expect(stop.statusCode).toBe(202);
+    const current = await settled(id);
+    expect(signal!.aborted).toBe(true);
+    expect(current.runs[0]).toMatchObject({ status: 'failed', stopped: true, error: 'Stopped by the user', errorKind: null });
+    expect(current.activity.map((entry: { kind: string; agent: string; text: string }) => [entry.kind, entry.agent, entry.text])).toEqual([
+      ['thinking', 'ceo', 'Plan the steps'],
+      ['delegation', 'worker', 'Delegated: Check repos'],
+      ['tool', 'worker', 'Read README.md'],
+    ]);
+    expect((await app.inject({ method: 'POST', url: `/api/chat/sessions/${id}/stop`, headers: headers(), payload: {} })).statusCode).toBe(409);
+    expect((await app.inject({ method: 'POST', url: '/api/chat/sessions/missing/stop', headers: headers(), payload: {} })).statusCode).toBe(404);
+    script = scripted([{ kind: 'delegation-started', ref: 'w2', agentType: 'worker', description: 'Second' }, { kind: 'delegation-finished', ref: 'w2', succeeded: false, summary: '' }]);
+    await send(id, { body: 'Again', model: 'sonnet' });
+    const after = await settled(id);
+    expect(after.activity.slice(-2).map((entry: { kind: string; text: string }) => [entry.kind, entry.text])).toEqual([['delegation', 'Delegated: Second'], ['delegation', 'Worker failed']]);
   });
 
   it('answers 503 without a runtime and marks runs interrupted by a restart as failed', async () => {
