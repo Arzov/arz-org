@@ -3,10 +3,9 @@ import type { openPersistence } from '../packages/persistence/src/index.ts';
 
 type Store = ReturnType<typeof openPersistence>;
 
-/** Installation snapshot plus a first admin (automation path), as the app does at startup with a bootstrap file. */
+/** A first admin (automation path) administering an organization named after the configuration, as the app does with a bootstrap file. */
 export function initialize(store: Store, configuration: SeedConfiguration, email: string, passwordHash: string, credentialFile: string, password: string) {
-  store.ensureInstallation(configuration);
-  store.bootstrap(configuration, email, passwordHash, credentialFile, password);
+  store.bootstrap(configuration.organization, email, passwordHash, credentialFile, password);
 }
 
 /** The organization a bootstrapped admin administers, and an actor acting in it. */

@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import type Database from 'better-sqlite3';
 import { and, asc, count, desc, eq, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
-import type { SeedConfiguration } from '../../configuration/src/index.ts';
 import {
   TaskError, closesTask, validateTransition,
   type CreateTaskInput, type PatchTaskInput, type Task, type TaskActor, type TaskEvent, type TaskQuery,
@@ -18,19 +17,18 @@ const eventDTO = (row: typeof schema.taskEvent.$inferSelect): TaskEvent => ({ ..
 /** The reserved system scope: tasks about the organization and the app itself (skills, agents, connectors, publishing). */
 export const SYSTEM_PROJECT = { key: 'org', prefix: 'ORG' } as const;
 
-export function createTaskStore(sqlite: Database.Database, db: BetterSQLite3Database<typeof schema>, catalog: () => SeedConfiguration) {
-  /** Every organization gets the system scope and the catalog projects, each with its own prefix and counter. */
+export function createTaskStore(sqlite: Database.Database, db: BetterSQLite3Database<typeof schema>) {
+  /** Every organization has the reserved system scope. */
   function initializeCatalog(organizationId?: string) {
     sqlite.transaction(() => {
       const organizations = organizationId ? [organizationId] : db.select({ id: schema.organization.id }).from(schema.organization).all().map((row) => row.id);
       for (const id of organizations) {
-        db.insert(schema.taskProject).values({ organizationId: id, key: SYSTEM_PROJECT.key, prefix: SYSTEM_PROJECT.prefix, system: true }).onConflictDoNothing().run();
-        for (const project of catalog().projects) {
-          db.insert(schema.taskProject).values({ organizationId: id, key: project.key, prefix: project.acronym }).onConflictDoNothing().run();
-        }
+        db.insert(schema.taskProject).values({ organizationId: id, key: SYSTEM_PROJECT.key, prefix: SYSTEM_PROJECT.prefix, system: true, name: 'Organization', description: 'Changes to the organization and the app itself.' }).onConflictDoNothing().run();
       }
     }).immediate();
   }
+  /** Notified inside the closing transaction (skill publications are decided by closing their task). */
+  let onClosed: (organizationId: string, taskId: string, status: 'done' | 'cancelled', now: Date) => void = () => undefined;
 
   /** The task store for one organization: every read and write stays inside it. */
   function scoped(organizationId: string) {
@@ -45,7 +43,8 @@ export function createTaskStore(sqlite: Database.Database, db: BetterSQLite3Data
   /** Only repositories registered for the task's project; order kept, duplicates dropped. */
   function repositoriesFor(projectKey: string, names: string[] | undefined) {
     if (names === undefined) return undefined;
-    const registered = new Set((catalog().projects.find((project) => project.key === projectKey)?.repositories ?? []).map((repository) => repository.github.split('/')[1]));
+    const registered = new Set(db.select({ github: schema.repository.github }).from(schema.repository)
+      .where(and(eq(schema.repository.organizationId, organizationId), eq(schema.repository.projectKey, projectKey))).all().map((row) => row.github.split('/')[1]));
     if (names.some((name) => !registered.has(name))) throw new TaskError(400, 'Repository is not registered for this project');
     return [...new Set(names)];
   }
@@ -97,7 +96,8 @@ export function createTaskStore(sqlite: Database.Database, db: BetterSQLite3Data
           id: randomUUID(), organizationId, identifier: `${project.prefix}-${project.counter}`, title: input.title,
           description: input.description ?? '', projectKey: input.projectKey,
           priority: input.priority ?? 'medium', type: input.type ?? 'task', department: input.department ?? null,
-          targetDate: input.targetDate ?? null, repositories: repositoriesFor(input.projectKey, input.repositories) ?? [], status: input.status ?? 'backlog', version: 1, createdBy: actor.id, createdAt: now, updatedAt: now,
+          targetDate: input.targetDate ?? null, repositories: repositoriesFor(input.projectKey, input.repositories) ?? [], status: input.status ?? 'backlog',
+          resolution: input.status === 'done' ? input.resolution ?? null : null, version: 1, createdBy: actor.id, createdAt: now, updatedAt: now,
         }).returning().get()!;
         db.insert(schema.taskEvent).values({
           id: randomUUID(), taskId: row.id, actorId: actor.id, agentKey: actor.agentKey ?? null, action: 'created', fromStatus: null,
@@ -134,6 +134,7 @@ export function createTaskStore(sqlite: Database.Database, db: BetterSQLite3Data
           id: randomUUID(), taskId: id, actorId: actor.id, agentKey: actor.agentKey ?? null, action: input.status === undefined ? 'updated' : 'transitioned',
           fromStatus: current.status, toStatus: row.status, version: row.version, note: closing ? row.resolution : null, createdAt: now,
         }).run();
+        if (closing) onClosed(organizationId, id, row.status as 'done' | 'cancelled', now);
         return taskDTO(row);
       }).immediate();
     },
@@ -156,6 +157,9 @@ export function createTaskStore(sqlite: Database.Database, db: BetterSQLite3Data
     remove(id: string) {
       sqlite.transaction(() => {
         find(id);
+        if (db.select({ id: schema.skillPublication.id }).from(schema.skillPublication).where(and(
+          eq(schema.skillPublication.organizationId, organizationId), eq(schema.skillPublication.taskId, id), eq(schema.skillPublication.status, 'pending'),
+        )).get()) throw new TaskError(409, 'Cancel or approve the pending publication before deleting its task');
         db.delete(schema.taskEvent).where(eq(schema.taskEvent.taskId, id)).run();
         db.delete(schema.task).where(eq(schema.task.id, id)).run();
       }).immediate();
@@ -168,5 +172,5 @@ export function createTaskStore(sqlite: Database.Database, db: BetterSQLite3Data
   };
   }
 
-  return { initializeCatalog, in: scoped };
+  return { initializeCatalog, in: scoped, onClosed(listener: typeof onClosed) { onClosed = listener; } };
 }

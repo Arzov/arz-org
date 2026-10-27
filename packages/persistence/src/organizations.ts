@@ -16,7 +16,7 @@ export const ORGANIZATION_KEY = /^[a-z][a-z0-9-]{1,31}$/;
 const view = (row: typeof schema.organization.$inferSelect): Organization => ({ id: row.id, key: row.key, name: row.name, description: row.description });
 
 /** Organizations and memberships. Roles live on the membership: a person can be admin in one and collaborator in another. */
-export function createOrganizationStore(sqlite: Database.Database, db: BetterSQLite3Database<typeof schema>, onCreated: (organizationId: string) => void) {
+export function createOrganizationStore(sqlite: Database.Database, db: BetterSQLite3Database<typeof schema>, onCreated: (organizationId: string, createdBy: string, now: Date) => void) {
   const membership = (organizationId: string, userId: string) => db.select().from(schema.membership)
     .where(and(eq(schema.membership.organizationId, organizationId), eq(schema.membership.userId, userId))).get();
   const admins = (organizationId: string) => db.select({ total: count() }).from(schema.membership)
@@ -39,13 +39,20 @@ export function createOrganizationStore(sqlite: Database.Database, db: BetterSQL
     const row = db.insert(schema.organization).values({ id: randomUUID(), key: input.key, name, description: input.description ?? '', createdBy: input.createdBy, createdAt: now }).returning().get()!;
     db.insert(schema.membership).values({ organizationId: row.id, userId: input.createdBy, role: 'admin', createdAt: now }).run();
     db.update(schema.user).set({ lastOrganizationId: row.id }).where(eq(schema.user.id, input.createdBy)).run();
-    onCreated(row.id);
+    onCreated(row.id, input.createdBy, now);
     return view(row);
   }
 
   return {
     /** Creates an organization whose creator becomes its first admin. Callers must already be inside a transaction or none. */
     create: insert,
+    /** Calls `seed` for every organization with an admin, so a store can fill in missing defaults. */
+    ensureAgents(seed: (organizationId: string, adminId: string) => void) {
+      for (const row of db.select().from(schema.organization).all()) {
+        const admin = db.select().from(schema.membership).where(and(eq(schema.membership.organizationId, row.id), eq(schema.membership.role, 'admin'))).orderBy(asc(schema.membership.createdAt)).get();
+        if (admin) seed(row.id, admin.userId);
+      }
+    },
     get(id: string): Organization | undefined {
       const row = db.select().from(schema.organization).where(eq(schema.organization.id, id)).get();
       return row && view(row);

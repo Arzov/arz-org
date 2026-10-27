@@ -1,5 +1,6 @@
 import { foreignKey, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 import { HARNESSES } from '../../domain/src/runtimes.ts';
+import type { CustomBranchModel } from '../../domain/src/branch-model.ts';
 import { DEPARTMENTS, TASK_STATUSES, TASK_TYPES } from '../../domain/src/tasks.ts';
 
 export const user = sqliteTable('user', {
@@ -102,6 +103,8 @@ export const taskProject = sqliteTable('task_project', {
   prefix: text('prefix').notNull(),
   system: integer('system', { mode: 'boolean' }).notNull().default(false),
   counter: integer('counter').notNull().default(0),
+  name: text('name').notNull().default(''),
+  description: text('description').notNull().default(''),
 }, (table) => [primaryKey({ columns: [table.organizationId, table.key] }), uniqueIndex('task_project_prefix_idx').on(table.organizationId, table.prefix)]);
 
 export const taskAgent = sqliteTable('task_agent', {
@@ -215,3 +218,81 @@ export const chatRuntimeSession = sqliteTable('chat_runtime_session', {
   started: integer('started', { mode: 'boolean' }).notNull().default(false),
   syncedSeq: integer('synced_seq').notNull().default(0),
 }, (table) => [primaryKey({ columns: [table.sessionId, table.agentKey, table.harness] })]);
+
+/** Skills: organization-wide (`ownerUserId` null) or personal to one member. Content lives in immutable versions. */
+export const skill = sqliteTable('skill', {
+  id: text('id').primaryKey(),
+  organizationId: text('organization_id').notNull().references(() => organization.id, { onDelete: 'cascade' }),
+  ownerUserId: text('owner_user_id').references(() => user.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  archivedAt: integer('archived_at', { mode: 'timestamp_ms' }),
+  publishedFrom: text('published_from'),
+  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+  updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
+});
+
+export const skillVersion = sqliteTable('skill_version', {
+  id: text('id').primaryKey(),
+  skillId: text('skill_id').notNull().references(() => skill.id, { onDelete: 'cascade' }),
+  number: integer('number').notNull(),
+  description: text('description').notNull(),
+  files: text('files', { mode: 'json' }).$type<Record<string, string>>().notNull(),
+  contentHash: text('content_hash').notNull(),
+  authorId: text('author_id').notNull().references(() => user.id),
+  taskId: text('task_id'),
+  note: text('note').notNull().default(''),
+  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+}, (table) => [uniqueIndex('skill_version_number_idx').on(table.skillId, table.number)]);
+
+export const skillPublication = sqliteTable('skill_publication', {
+  id: text('id').primaryKey(),
+  organizationId: text('organization_id').notNull().references(() => organization.id, { onDelete: 'cascade' }),
+  sourceSkillId: text('source_skill_id').notNull().references(() => skill.id, { onDelete: 'cascade' }),
+  sourceVersionId: text('source_version_id').notNull().references(() => skillVersion.id, { onDelete: 'cascade' }),
+  // Identity is retained even if a target disappears; -1 marks legacy proposals without a target snapshot.
+  targetSkillId: text('target_skill_id'),
+  targetVersion: integer('target_version').notNull().default(-1),
+  taskId: text('task_id').notNull().unique(),
+  status: text('status', { enum: ['pending', 'published', 'rejected'] }).notNull().default('pending'),
+  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+  decidedAt: integer('decided_at', { mode: 'timestamp_ms' }),
+});
+
+/** Agents are organization-wide; their definition lives in immutable versions. */
+export const agent = sqliteTable('agent', {
+  id: text('id').primaryKey(),
+  organizationId: text('organization_id').notNull().references(() => organization.id, { onDelete: 'cascade' }),
+  key: text('key').notNull(),
+  archivedAt: integer('archived_at', { mode: 'timestamp_ms' }),
+  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+  updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
+}, (table) => [uniqueIndex('agent_key_idx').on(table.organizationId, table.key)]);
+
+export const agentVersion = sqliteTable('agent_version', {
+  id: text('id').primaryKey(),
+  agentId: text('agent_id').notNull().references(() => agent.id, { onDelete: 'cascade' }),
+  number: integer('number').notNull(),
+  name: text('name').notNull(),
+  description: text('description').notNull(),
+  reportsTo: text('reports_to'),
+  skills: text('skills', { mode: 'json' }).$type<string[]>().notNull().default([]),
+  instructions: text('instructions').notNull(),
+  authorId: text('author_id').notNull().references(() => user.id),
+  taskId: text('task_id'),
+  note: text('note').notNull().default(''),
+  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+}, (table) => [uniqueIndex('agent_version_number_idx').on(table.agentId, table.number)]);
+
+export const repository = sqliteTable('repository', {
+  id: text('id').primaryKey(),
+  organizationId: text('organization_id').notNull().references(() => organization.id, { onDelete: 'cascade' }),
+  projectKey: text('project_key').notNull(),
+  github: text('github').notNull(),
+  layer: text('layer').notNull(),
+  purpose: text('purpose').notNull(),
+  branchModel: text('branch_model', { mode: 'json' }).$type<CustomBranchModel>(),
+  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+}, (table) => [
+  foreignKey({ columns: [table.organizationId, table.projectKey], foreignColumns: [taskProject.organizationId, taskProject.key] }),
+  uniqueIndex('repository_github_idx').on(table.organizationId, table.github),
+]);

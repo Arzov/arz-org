@@ -1,6 +1,7 @@
 import { LogOut } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
 import { ApiError, failureMessage, readSession, request, setActiveOrganization, type Organization, type User } from './api';
+import { organizationKey } from './Definitions';
 import { Button } from './ui/Button';
 import { Field } from './ui/Field';
 import { Notice } from './ui/Notice';
@@ -147,11 +148,6 @@ function AcceptInvitation({ token, organization, onDone }: { token: string; orga
 }
 
 
-/** Lowercase slug from a name: letters, numbers and single hyphens, starting with a letter, at most 32 characters. */
-export function organizationKey(name: string) {
-  return name.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-').replace(/^[^a-z]+/, '').slice(0, 32).replace(/-+$/, '');
-}
 
 async function setupRequired(signal: AbortSignal) {
   try {

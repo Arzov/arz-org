@@ -50,7 +50,7 @@ describe('Claude Code stream parsing', () => {
 });
 
 describe('Claude Code invocation', () => {
-  const base = { model: 'opus' as const, sessionId, cwd: '/app', ceoPrompt: 'CEO rules', workerPrompt: 'Worker rules' };
+  const base = { model: 'opus' as const, sessionId, cwd: '/app', ceoPrompt: 'CEO rules', subagents: [{ key: 'worker', description: 'Worker', prompt: 'Worker rules' }] };
 
   it('runs headless, read-only, with a Worker that inherits the CEO model and no prompt in argv', () => {
     const first = buildClaudeInvocation({ ...base, resume: false });

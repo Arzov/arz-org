@@ -47,7 +47,7 @@ describe('one private runtime home per person', () => {
 
 describe('agent runs act with the sender\'s logins and cannot read other homes', () => {
   it('denies Claude file tools on the homes root and merges run variables over the personal environment', () => {
-    const input = { model: 'sonnet', effort: null, sessionRef: 's1', resume: false, cwd: '/app', systemPrompt: 'S', workerPrompt: 'W', prompt: 'P', deniedPaths: ['/home/node/users/'] };
+    const input = { model: 'sonnet', effort: null, sessionRef: 's1', resume: false, cwd: '/app', systemPrompt: 'S', subagents: [{ key: 'worker', description: 'Worker', prompt: 'W' }], prompt: 'P', deniedPaths: ['/home/node/users/'] };
     const args = adapters.claude.invocation(input).args;
     expect(args.slice(args.indexOf('--disallowedTools'), args.indexOf('--disallowedTools') + 2)).toEqual(['--disallowedTools', 'Read(//home/node/users/**)']);
     expect(adapters.claude.invocation({ ...input, deniedPaths: [] }).args).not.toContain('--disallowedTools');

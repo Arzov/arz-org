@@ -58,8 +58,10 @@ export interface CreateTaskInput {
   department?: Department | null;
   targetDate?: string | null;
   repositories?: string[];
-  /** Server-side only: proposals that need administrator approval start in review. */
-  status?: 'backlog' | 'in_review';
+  /** Server-side only: proposals that need administrator approval start in review; direct admin changes are recorded done. */
+  status?: 'backlog' | 'in_review' | 'done';
+  /** Server-side only, with `status: 'done'`. */
+  resolution?: string;
 }
 
 export interface PatchTaskInput {

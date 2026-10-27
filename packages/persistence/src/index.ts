@@ -1,18 +1,17 @@
 import { randomUUID } from 'node:crypto';
 import { closeSync, fsyncSync, openSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { isDeepStrictEqual } from 'node:util';
 import Database from 'better-sqlite3';
 import { and, eq, gt } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
-import type { SeedConfiguration } from '../../configuration/src/index.ts';
-import { assertWorkerConsolidation, classifyAutomaticChange, validateRegisteredChanges, type RegisteredConfigurationChange } from '../../configuration/src/reconciliation.ts';
 import * as schema from './schema.ts';
 import { createChatStore } from './chat.ts';
 import { createTaskStore } from './tasks.ts';
 import { createOrganizationStore } from './organizations.ts';
+import { createDefinitionStore } from './definitions.ts';
 
+export { DefinitionError } from '../../definitions/src/index.ts';
 export { OrganizationError, ORGANIZATION_KEY, type Organization, type OrganizationRole, type Member } from './organizations.ts';
 
 export { schema };
@@ -49,19 +48,6 @@ export function openPersistence(path: string) {
     if ((sqlite.pragma('foreign_key_check') as unknown[]).length) throw new Error('Migration left dangling references');
     sqlite.pragma('foreign_keys = ON');
 
-    function currentInstallation() {
-      return db.select().from(schema.installation).where(eq(schema.installation.id, 1)).get();
-    }
-
-    function assertSnapshot(configuration: SeedConfiguration): boolean {
-      const current = currentInstallation();
-      if (!current) return false;
-      if (current.revision !== configuration.revision) {
-        throw new Error('Configuration revision mismatch: restore the initialized source revision or use an explicitly approved reconciliation/migration. The stored catalog and operational data have not been overwritten.');
-      }
-      return true;
-    }
-
     function insertIdentity(email: string, name: string, passwordHash: string, options: { mustChangePassword: boolean; instanceOwner?: boolean }) {
       const id = randomUUID();
       const timestamp = new Date();
@@ -72,60 +58,22 @@ export function openPersistence(path: string) {
     }
     const hasUsers = () => !!db.select({ id: schema.user.id }).from(schema.user).get();
 
-    function catalog(): SeedConfiguration {
-      const current = currentInstallation();
-      if (!current) throw new Error('Installation is not initialized');
-      return JSON.parse(current.snapshot) as SeedConfiguration;
-    }
-
-    const tasks = createTaskStore(sqlite, db, catalog);
-    const organizations = createOrganizationStore(sqlite, db, (organizationId) => tasks.initializeCatalog(organizationId));
+    const tasks = createTaskStore(sqlite, db);
+    const definitions = createDefinitionStore(sqlite, db, tasks);
+    tasks.onClosed((organizationId, taskId, status, now) => definitions.taskClosed(organizationId, taskId, status, now));
+    // A new organization starts with the ORG scope and the default agent.
+    const organizations = createOrganizationStore(sqlite, db, (organizationId, createdBy, now) => {
+      tasks.initializeCatalog(organizationId);
+      definitions.in(organizationId).seedDefaultAgent(createdBy, now);
+    });
 
     return {
       db,
       close: () => sqlite.close(),
-      assertSnapshot,
-      reconcileConfiguration(desired: SeedConfiguration, registeredChanges: RegisteredConfigurationChange[]): boolean {
-        return sqlite.transaction(() => {
-          const current = currentInstallation();
-          if (!current) return false;
-          const beforeSnapshot: unknown = JSON.parse(current.snapshot);
-          if (current.revision === desired.revision) {
-            if (!isDeepStrictEqual(beforeSnapshot, desired)) throw new Error('Configuration snapshot mismatch at the same revision');
-            return false;
-          }
-          const changes = validateRegisteredChanges(registeredChanges);
-          const change = changes.find((entry) => entry.kind === 'consolidate-workers'
-            && entry.fromRevision === current.revision && entry.toRevision === desired.revision);
-          if (change) assertWorkerConsolidation(beforeSnapshot, desired);
-          const automatic = change ? undefined : classifyAutomaticChange(beforeSnapshot, desired);
-          // The stored revision and snapshot must agree before any mutation.
-          if (!beforeSnapshot || typeof beforeSnapshot !== 'object' || !('revision' in beforeSnapshot)
-            || beforeSnapshot.revision !== current.revision) throw new Error('Inconsistent stored configuration revision');
-          db.insert(schema.configurationChange).values({
-            ...(change ?? { key: `${automatic}-${randomUUID()}`, kind: automatic!,
-              fromRevision: current.revision, toRevision: desired.revision }),
-            beforeSnapshot: current.snapshot, appliedAt: new Date(),
-          }).run();
-          db.update(schema.installation).set({ revision: desired.revision, snapshot: JSON.stringify(desired) })
-            .where(eq(schema.installation.id, 1)).run();
-          return true;
-        }).immediate();
-      },
-      configurationChanges() {
-        return db.select().from(schema.configurationChange).all();
-      },
       tasks,
       organizations,
+      definitions,
       chat: createChatStore(sqlite, db),
-      /** Stores the catalog snapshot of a new installation; an existing one must match its revision. */
-      ensureInstallation(configuration: SeedConfiguration) {
-        sqlite.transaction(() => {
-          if (assertSnapshot(configuration)) return;
-          if (hasUsers()) throw new Error('Uninitialized catalog with existing identities: restore a consistent backup before startup.');
-          db.insert(schema.installation).values({ id: 1, revision: configuration.revision, snapshot: JSON.stringify(configuration), initializedAt: new Date() }).run();
-        }).immediate();
-      },
       /** No account exists yet: the server waits for first-run setup. */
       needsSetup: () => !hasUsers(),
       /** First-run setup: the instance owner and the first organization, which they administer. */
@@ -140,15 +88,14 @@ export function openPersistence(path: string) {
        * Programmatic first admin for automation and tests (never the server entry point): one-use password written to a
        * private file, rotated at first sign-in, administering an organization named after the catalog.
        */
-      bootstrap(configuration: SeedConfiguration, email: string, passwordHash: string, credentialFile: string, password: string) {
+      bootstrap(organization: { key: string; name: string }, email: string, passwordHash: string, credentialFile: string, password: string) {
         sqlite.transaction(() => {
           if (hasUsers()) return;
           writePrivateFile(credentialFile, password);
           const admin = insertIdentity(email, 'Administrator', passwordHash, { mustChangePassword: true, instanceOwner: true });
-          organizations.create({ key: configuration.organization.key, name: configuration.organization.name, createdBy: admin }, new Date());
+          organizations.create({ ...organization, createdBy: admin }, new Date());
         }).immediate();
       },
-      catalog,
       findUser(email: string) {
         return db.select().from(schema.user).where(eq(schema.user.email, email)).get();
       },

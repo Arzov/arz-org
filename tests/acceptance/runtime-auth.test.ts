@@ -20,7 +20,7 @@ describe('personal Claude Code login', () => {
     cancel: vi.fn(),
     logout: vi.fn(async () => status),
   } satisfies ClaudeAuth;
-  const settings = (claudeAuth?: ClaudeAuth) => ({ databasePath: join(directory, 'app.sqlite'), configRoot: process.cwd(), baseUrl: origin, authSecret: 'synthetic-runtime-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial'), connections: claudeAuth ? (userId: string) => { if (!adminId) adminId = userId; return { claude: userId === adminId ? claudeAuth : other }; } : undefined });
+  const settings = (claudeAuth?: ClaudeAuth) => ({ databasePath: join(directory, 'app.sqlite'), baseUrl: origin, authSecret: 'synthetic-runtime-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: process.cwd(), connections: claudeAuth ? (userId: string) => { if (!adminId) adminId = userId; return { claude: userId === adminId ? claudeAuth : other }; } : undefined });
   let adminId = '';
   const other = { ...auth, status: vi.fn(async () => ({ ...status, email: 'collaborator@example.com', loggedIn: true })), startLogin: vi.fn(async () => ({ url: 'https://claude.com/cai/oauth/authorize?state=other' })) } satisfies ClaudeAuth;
   const headers = () => ({ origin, cookie });

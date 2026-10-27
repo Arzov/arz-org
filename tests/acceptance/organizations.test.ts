@@ -12,7 +12,7 @@ describe('organizations: first-run setup, memberships, roles and isolation', () 
   let directory: string;
   let app: Awaited<ReturnType<typeof createApp>>;
   const settings = (extra: Partial<AppOptions> = {}): AppOptions => ({
-    databasePath: join(directory, 'app.sqlite'), configRoot: process.cwd(), baseUrl: origin,
+    databasePath: join(directory, 'app.sqlite'), baseUrl: origin,
     authSecret: 'synthetic-organizations-key-not-real-credentials', setupTokenFile: join(directory, 'setup-token'), ...extra,
   });
   const call = (method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', url: string, cookie?: string, payload?: object, organization?: string) =>
@@ -71,10 +71,10 @@ describe('organizations: first-run setup, memberships, roles and isolation', () 
     store.organizations.remove(stranger.id, ownerId);
     store.close();
     // Tasks: identifiers come from each organization's own scopes and counters.
-    const first = (await call('POST', '/api/tasks', owner, { title: 'Arzov work', projectKey: 'arzov' }, arzov)).json().task;
-    const other = (await call('POST', '/api/tasks', owner, { title: 'Acme work', projectKey: 'arzov' }, acme.id)).json().task;
-    expect([first.identifier, other.identifier]).toEqual(['ARZ-1', 'ARZ-1']);
-    expect((await call('POST', '/api/tasks', owner, { title: 'Configure the app', projectKey: 'org' }, acme.id)).json().task.identifier).toBe('ORG-1');
+    const first = (await call('POST', '/api/tasks', owner, { title: 'Arzov work', projectKey: 'org' }, arzov)).json().task;
+    const other = (await call('POST', '/api/tasks', owner, { title: 'Acme work', projectKey: 'org' }, acme.id)).json().task;
+    expect([first.identifier, other.identifier]).toEqual(['ORG-1', 'ORG-1']);
+    expect((await call('POST', '/api/tasks', owner, { title: 'Configure the app', projectKey: 'org' }, acme.id)).json().task.identifier).toBe('ORG-2');
     expect((await call('GET', '/api/tasks', owner, undefined, arzov)).json().tasks.map((task: { title: string }) => task.title)).toEqual(['Arzov work']);
     expect((await call('GET', `/api/tasks/${other.id}`, owner, undefined, arzov)).statusCode).toBe(404);
     expect((await call('GET', `/api/tasks/${other.id}`, owner, undefined, acme.id)).statusCode).toBe(200);
@@ -151,7 +151,7 @@ describe('organizations: first-run setup, memberships, roles and isolation', () 
     await app.close();
     await rm(directory, { recursive: true, force: true });
     directory = await mkdtemp(join(tmpdir(), 'arz-organizations-'));
-    app = await createApp(settings({ bootstrapPasswordFile: join(directory, 'initial'), bootstrapEmail: 'admin@arzov.local' }));
+    app = await createApp(settings({ bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: process.cwd(), bootstrapEmail: 'admin@arzov.local' }));
     expect((await call('GET', '/api/setup')).json()).toEqual({ required: false });
     await expect(stat(join(directory, 'setup-token'))).rejects.toThrow();
     const admin = await login('admin@arzov.local', (await readFile(join(directory, 'initial'), 'utf8')).trim());

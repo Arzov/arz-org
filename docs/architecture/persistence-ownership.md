@@ -2,11 +2,11 @@
 
 | Owner | Data |
 |---|---|
-| Git | Application source, migrations, declarative organization/projects/agents/skills, Docker configuration, policies and tests |
-| SQLite | Authentication identities/sessions, invitation digests/expiry, active immutable configuration snapshot and revision |
-| Private data volume | Database/WAL, persistent auth secret, initial one-time credential file |
-| Future artifact/runner stores | Task artifacts and native client state; not implemented in this slice |
+| Git | Application source, forward migrations, immutable built-in system skills/default CEO, Docker configuration, tests and optional import templates; not active organization definitions |
+| SQLite, per organization | Agents, skills, projects, repositories and their change records; agent/skill version history; tasks, memberships, authentication identities/sessions and invitation digests/expiry |
+| Private data volume | Database/WAL, persistent auth secret and initial one-time setup token |
+| Private agent-home volume | Per-user CLI authentication and native runtime state; never definition source or Git content |
 
-The projection is one versioned JSON snapshot, not independent editable definition tables. Fresh installation initializes once. Reopening with the same revision preserves accounts and invitations. Unregistered drift fails closed; only the explicitly registered Worker consolidation can advance its exact revision pair, preserving the prior snapshot and historical assignments. General activation/reconciliation and normalized searchable projections remain separate work. Revision labels are not cryptographic authentication of stored JSON; reconciliation assumes a trusted stored projection and validates semantic consistency.
+New organizations start with CEO and reserved `ORG` scope. Built-in `org-*` skills are immutable and always included; personal skills remain private and forks never shadow organization runtime skills. Admin direct changes record closed `ORG` tasks; collaborator publication records `in_review`. Admin reviews the immutable submitted snapshot in Task details before closing accept/cancel. Edits require current `version`; stale writes return `409`.
 
-Configuration hashes include declared YAML and canonical instruction/skill contents, never Git HEAD, account IDs, timestamps or secrets. Libraries, public endpoints and code changes do not create reverse database-to-Git synchronization.
+Git folders are [explicit import inputs](../installation/local.md#explicit-definition-import-and-upgrades), not startup reconciliation or a bidirectional sync target. Repeated imports add agent/skill versions, not an idempotent backup. Earlier snapshot/reconciliation records remain historical evidence, not a data-preservation guarantee. Deployed migration `0013_definitions.sql` stays unchanged; upgrades require operator backup and explicit import where definitions must be transferred. No automatic recovery is provided.

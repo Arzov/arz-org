@@ -8,9 +8,10 @@ import { Markdown } from './Markdown';
 import { PullRequestList, RepositoryPicker, usePullRequests } from './TaskLinks';
 import { Menu } from './ui/Menu';
 import { Select } from './ui/Select';
-import { departmentNames, requiredConfirmation, statusChoices, statusNames, taskFailure, taskJson, taskRecord, type Task, type TaskEvent, type TaskPriority, type TaskStatus, type PatchTaskInput } from './tasks';
+import { departmentNames, isTask, requiredConfirmation, statusChoices, statusNames, taskFailure, taskJson, taskRecord, type Task, type TaskEvent, type TaskPriority, type TaskStatus, type PatchTaskInput } from './tasks';
 
 interface Draft { title: string; description: string; priority: TaskPriority; type: TaskType; department: Department | ''; targetDate: string; repositories: string[] }
+interface SubmittedSkill { name: string; description: string; files: Record<string, string>; sourceVersion: number; targetVersion: number | null; status: string }
 const repositoriesOf = (catalog: CatalogData, projectKey: string) => (catalog.projects.find(project => project.key === projectKey)?.repositories ?? []).map(repository => repository.github.split('/')[1]!);
 const draftFrom = (task: Task): Draft => ({
   title: task.title, description: task.description, priority: task.priority,
@@ -88,6 +89,7 @@ export function TaskDetails({ initialTask, catalog, user, onClose, onSaved, onSe
   initialTask: Task; catalog: CatalogData; user: User; onClose: () => void; onSaved: () => void; onSessionExpired: () => void; onDeleted?: () => void;
 }) {
   const [task, setTask] = useState(initialTask);
+  const [publication, setPublication] = useState<SubmittedSkill | null>(null);
   const [draft, setDraft] = useState(() => draftFrom(initialTask));
   const linked = usePullRequests([initialTask.id]);
   const [status, setStatus] = useState(initialTask.status);
@@ -114,9 +116,11 @@ export function TaskDetails({ initialTask, catalog, user, onClose, onSaved, onSe
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true); setError(''); setNotice('');
-    void taskRecord(path, undefined, controller.signal).then(task => {
+    void taskJson<{ task: unknown; publication?: SubmittedSkill | null }>(path, undefined, controller.signal).then(({ task, publication }) => {
+      if (!isTask(task)) throw new Error('Invalid task response');
       if (controller.signal.aborted) return;
       setTask(task); setDraft(draftFrom(task)); setStatus(task.status); setConfirmation(''); setStale(false);
+      setPublication(publication ?? null);
     }).catch(error => {
       if (controller.signal.aborted) return;
       setStale(true);
@@ -212,6 +216,16 @@ export function TaskDetails({ initialTask, catalog, user, onClose, onSaved, onSe
   return <Modal title="Task details" detail onClose={onClose} busy={pending} actions={!loading && !stale && <Menu label="Task actions" actions={taskActions} />}>
     <div className="task-context"><code>{task.identifier}</code><span>{catalog.projects.find(project => project.key === task.projectKey)?.name ?? task.projectKey}</span><span>Version {task.version}</span></div>
     {loading && <p role="status" className="muted">Loading current details…</p>}
+    {!loading && !stale && publication && <section aria-labelledby="submitted-skill-title">
+      <h3 id="submitted-skill-title">Submitted skill version</h3>
+      <p>This immutable snapshot is the exact content submitted for review. Accepting this task reviews these files, not the personal skill's current draft.</p>
+      <dl><dt>Name</dt><dd>{publication.name}</dd><dt>Source version</dt><dd>{publication.sourceVersion}</dd>
+        <dt>Target version</dt><dd>{publication.targetVersion ?? 'New organization skill'}</dd><dt>Publication status</dt><dd>{publication.status}</dd></dl>
+      <p>{publication.description}</p>
+      {Object.entries(publication.files).sort(([left], [right]) => left === 'SKILL.md' ? -1 : right === 'SKILL.md' ? 1 : left.localeCompare(right)).map(([path, content]) => <div key={path}>
+        <h4><code>{path}</code></h4><pre>{content}</pre>
+      </div>)}
+    </section>}
     <form onSubmit={save} aria-busy={pending || loading}><fieldset disabled={pending || loading || readOnly}>
       <label htmlFor="task-project">Project</label>
       <Select id="task-project" value={task.projectKey} onChange={() => undefined} disabled ariaDescribedBy="task-project-note"

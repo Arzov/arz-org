@@ -1,8 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { DEPARTMENTS, TASK_STATUSES, TASK_TYPES, TaskError, isCalendarDate, type TaskActor } from '../../../packages/domain/src/tasks.ts';
-import type { SeedConfiguration } from '../../../packages/configuration/src/index.ts';
-import type { openPersistence } from '../../../packages/persistence/src/index.ts';
+import { DefinitionError, type openPersistence } from '../../../packages/persistence/src/index.ts';
 import { GitHubError, type createGitHub, type LinkedPullRequest } from '../../../packages/runner/src/github.ts';
 
 const title = z.string().trim().min(1).max(180);
@@ -41,8 +40,10 @@ export function registerTaskRoutes(server: FastifyInstance, options: {
   tasks: ReturnType<typeof openPersistence>['tasks'];
   authorize: (request: FastifyRequest, reply: FastifyReply) => Promise<TaskActor | undefined>;
   now: () => Date;
+  publication?: (taskId: string, actor: TaskActor) => ReturnType<ReturnType<ReturnType<typeof openPersistence>['definitions']['in']>['publication']>;
   /** Registered repositories per project and GitHub lookups; absent, linked pull requests answer 503. */
-  catalog?: () => SeedConfiguration;
+  /** Each project's registered repositories (short names) in an organization, for pull request lookups. */
+  projects?: (organizationId: string) => { key: string; repositories: string[] }[];
   /** The viewer's own GitHub access: pull requests appear only where that person can read. */
   github?: (userId: string) => Pick<ReturnType<typeof createGitHub>, 'linkedPullRequests'> | undefined;
 }): void {
@@ -56,7 +57,7 @@ export function registerTaskRoutes(server: FastifyInstance, options: {
       catch (error) {
         // The existing auth error handler intentionally normalizes thrown 4xx errors.
         // Send known task errors locally so genuine 403/404/409 retain their contract.
-        if (error instanceof TaskError) return reply.code(error.statusCode).send({ error: error.message });
+        if (error instanceof TaskError || error instanceof DefinitionError) return reply.code(error.statusCode).send({ error: error.message });
         if (error instanceof z.ZodError) return reply.code(400).send({ error: 'Invalid request' });
         throw error;
       }
@@ -69,14 +70,14 @@ export function registerTaskRoutes(server: FastifyInstance, options: {
     const parsed = pullRequestsInput.safeParse(request.query);
     if (!parsed.success) return reply.code(400).send({ error: 'Invalid request' });
     const github = options.github?.(actor.id);
-    if (!github || !options.catalog) return reply.code(503).send({ error: 'GitHub is not available' });
+    if (!github || !options.projects) return reply.code(503).send({ error: 'GitHub is not available' });
     const tasks = parsed.data.ids.flatMap((id) => { try { return [options.tasks.in(actor.organizationId).get(id)]; } catch { return []; } });
     const pullRequests: Record<string, LinkedPullRequest[]> = {};
     const inaccessible: string[] = [];
     try {
-      for (const project of options.catalog().projects) {
+      for (const project of options.projects(actor.organizationId)) {
         const scoped = tasks.filter((task) => task.projectKey === project.key);
-        const names = (project.repositories ?? []).map((repository) => repository.github.split('/')[1]!);
+        const names = project.repositories;
         if (!scoped.length || !names.length) continue;
         const { linked, inaccessible: hidden } = await github.linkedPullRequests(names, scoped.map((task) => task.identifier));
         inaccessible.push(...hidden);
@@ -93,7 +94,10 @@ export function registerTaskRoutes(server: FastifyInstance, options: {
     const task = options.tasks.in(actor.organizationId).create(createInput.parse(request.body), actor, options.now());
     return reply.code(201).send({ task });
   }));
-  server.get('/api/tasks/:id', route((request, _reply, actor) => ({ task: options.tasks.in(actor.organizationId).get(idInput.parse(request.params).id) })));
+  server.get('/api/tasks/:id', route((request, _reply, actor) => {
+    const task = options.tasks.in(actor.organizationId).get(idInput.parse(request.params).id);
+    return { task, publication: options.publication?.(task.id, actor) ?? null };
+  }));
   server.patch('/api/tasks/:id', route((request, _reply, actor) => ({
     task: options.tasks.in(actor.organizationId).patch(idInput.parse(request.params).id, patchInput.parse(request.body), actor, options.now()),
   })));

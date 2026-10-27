@@ -16,9 +16,9 @@ describe('first-slice authenticated application', () => {
   beforeEach(async () => {
     directory = await mkdtemp(join(tmpdir(), 'arz-test-'));
     app = await createApp({
-      databasePath: ':memory:', configRoot: process.cwd(), baseUrl: origin,
+      databasePath: ':memory:', baseUrl: origin,
       authSecret, bootstrapEmail: 'admin@arzov.local',
-      bootstrapPasswordFile: join(directory, 'initial-password'),
+      bootstrapPasswordFile: join(directory, 'initial-password'), bootstrapImport: process.cwd(),
     });
     await app.ready();
     temporaryPassword = (await readFile(join(directory, 'initial-password'), 'utf8')).trim();
@@ -39,11 +39,11 @@ describe('first-slice authenticated application', () => {
     return login('admin@arzov.local', password);
   }
 
-  it('requires authentication and disables public registration and additional organizations', async () => {
+  it('requires authentication, disables public registration and validates new organizations', async () => {
     expect((await app.inject('/api/catalog')).statusCode).toBe(401);
     expect((await app.inject({ method: 'POST', url: '/api/auth/sign-up/email', headers: { origin }, payload: { name: 'Intruder', email: 'outsider@example.com', password } })).statusCode).toBe(403);
     const cookie = await activateAdmin();
-    expect((await app.inject({ method: 'POST', url: '/api/organizations', headers: { origin, cookie }, payload: { name: 'Other' } })).statusCode).toBe(403);
+    expect((await app.inject({ method: 'POST', url: '/api/organizations', headers: { origin, cookie }, payload: { name: 'Other' } })).statusCode).toBe(400);
   });
 
   it('uses a random initial password and gates every privileged resource until rotation', async () => {
@@ -57,9 +57,10 @@ describe('first-slice authenticated application', () => {
     const catalog = await app.inject({ url: '/api/catalog', headers: { cookie: activeCookie } });
     expect(catalog.statusCode).toBe(200);
     expect(catalog.json().organization.key).toBe('arzov');
-    expect(catalog.json().projects).toHaveLength(2);
+    // The two projects plus the reserved ORG scope; built-in skills plus the 18 imported ones.
+    expect(catalog.json().projects.map((project: { key: string }) => project.key)).toEqual(['arzov', 'streeling', 'org']);
     expect(catalog.json().agents).toHaveLength(2);
-    expect(catalog.json().skills).toHaveLength(18);
+    expect(catalog.json().skills.filter((skill: { scope: string }) => skill.scope === 'organization')).toHaveLength(18);
     const oldLogin = await app.inject({ method: 'POST', url: '/api/auth/sign-in/email', headers: { origin }, payload: { email: 'admin@arzov.local', password: temporaryPassword } });
     expect(oldLogin.statusCode).toBe(401);
   });
@@ -120,7 +121,7 @@ describe('first-slice authenticated application', () => {
   it('expires invitation links after 24 hours', async () => {
     await app.close();
     let time = Date.now();
-    app = await createApp({ databasePath: ':memory:', configRoot: process.cwd(), baseUrl: origin, authSecret, bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'expiry-password'), now: () => new Date(time) });
+    app = await createApp({ databasePath: ':memory:', baseUrl: origin, authSecret, bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'expiry-password'), now: () => new Date(time) });
     await app.ready();
     temporaryPassword = (await readFile(join(directory, 'expiry-password'), 'utf8')).trim();
     const cookie = await activateAdmin();
@@ -142,7 +143,7 @@ describe('first-slice authenticated application', () => {
 
   it('restarts without recreating the admin password or losing the initialized catalog', async () => {
     await app.close();
-    const settings = { databasePath: join(directory, 'app.sqlite'), configRoot: process.cwd(), baseUrl: origin, authSecret, bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'persistent-password') };
+    const settings = { databasePath: join(directory, 'app.sqlite'), baseUrl: origin, authSecret, bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'persistent-password'), bootstrapImport: process.cwd() };
     app = await createApp(settings);
     await app.ready();
     temporaryPassword = (await readFile(settings.bootstrapPasswordFile, 'utf8')).trim();
@@ -154,7 +155,7 @@ describe('first-slice authenticated application', () => {
     await expect(readFile(settings.bootstrapPasswordFile)).rejects.toMatchObject({ code: 'ENOENT' });
     const cookie = await login('admin@arzov.local', password);
     const catalog = await app.inject({ url: '/api/catalog', headers: { cookie } });
-    expect(catalog.json().projects).toHaveLength(2);
+    expect(catalog.json().projects).toHaveLength(3);
     expect((await app.inject({ url: '/api/session', headers: { cookie } })).json().user.mustChangePassword).toBe(false);
   });
 

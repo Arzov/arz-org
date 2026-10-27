@@ -8,6 +8,7 @@ import type { openPersistence } from '../../../packages/persistence/src/index.ts
 import type { BegunRun } from '../../../packages/persistence/src/chat.ts';
 import { adapters, runtimeInstructions, type RuntimeEvent } from '../../../packages/runner/src/adapters.ts';
 import type { AgentRunner } from '../../../packages/runner/src/claude.ts';
+import type { PreparedRun } from './workspace.ts';
 
 const choice = { model: z.string().min(1).max(160), effort: z.string().min(1).max(16).nullable().default(null) };
 const sessionInput = z.strictObject({ agentKey: z.string().min(1).max(64), harness: z.enum(HARNESSES), ...choice });
@@ -49,11 +50,9 @@ function assertChoice(harness: Harness, model: string, effort: string | null) {
 export function registerChatRoutes(server: FastifyInstance, options: {
   persistence: Persistence;
   runner?: AgentRunner;
-  /** Instructions for each primary agent; subagents only appear inside a primary agent's run. */
-  prompts: () => Record<string, { system: string; subagents: Record<string, string> }>;
   runContext?: RunContext;
-  /** Active configuration root; read per run so an organization sync applies without restart. */
-  cwd: () => string;
+  /** The run's private workspace and instructions, built from the organization's current agents and skills. */
+  workspace: (run: BegunRun, actor: ChatActor) => Promise<PreparedRun>;
   /** The acting person's runtime environment (their own home and logins) and paths their agents must not read. */
   environment?: (userId: string) => { env: Record<string, string>; deniedPaths: string[] };
   authorize: (request: FastifyRequest, reply: FastifyReply) => Promise<ChatActor | undefined>;
@@ -75,28 +74,31 @@ export function registerChatRoutes(server: FastifyInstance, options: {
       }
     };
 
-  function primaryAgent(key: string, harness: Harness) {
-    const agent = persistence.catalog().agents.find((entry) => entry.key === key);
-    if (!agent || agent.reportsTo || !options.prompts()[key]) throw new TaskError(400, 'Only primary agents can be selected');
-    if (!agent.profiles.includes(harness)) throw new TaskError(400, 'This agent does not support that runtime');
+  /** Only primary agents (reporting to nobody) talk with people; subagents are reached by delegation. */
+  function primaryAgent(key: string, actor: ChatActor) {
+    const agent = persistence.definitions.in(actor.organizationId).agents().find((entry) => entry.key === key);
+    if (!agent || agent.reportsTo) throw new TaskError(400, 'Only primary agents can be selected');
   }
 
   async function execute(run: BegunRun, model: string, prompt: string, actor: ChatActor, runner: AgentRunner) {
     const { chat } = persistence;
     const adapter = adapters[run.harness];
-    const prompts = options.prompts()[run.agentKey]!;
+    let prepared: PreparedRun | undefined;
     let resultError: string | null = null;
+    // Runtimes that do not name the delegated agent (Codex) delegate to the only subagent there is; other names are ignored.
+    const subagentFor = (type: string) => prepared?.subagents.some((agent) => agent.key === type) ? type : !type && prepared?.subagents.length === 1 ? prepared.subagents[0]!.key : undefined;
     const onEvent = (event: RuntimeEvent) => {
       if (event.kind === 'session') chat.markSessionStarted(run, adapter.presetSession ? undefined : event.sessionId);
       else if (event.kind === 'activity') chat.activity(run, event.agent, event.text, now());
       else if (event.kind === 'thinking') chat.activity(run, event.agent, event.text, now(), 'thinking');
       else if (event.kind === 'text') chat.append(run.sessionId, event.agent, event.text, run.runId, null, now());
-      else if (event.kind === 'delegation-started' && prompts.subagents[event.agentType]) {
+      else if (event.kind === 'delegation-started' && subagentFor(event.agentType)) {
+        const agentKey = subagentFor(event.agentType)!;
         const inherited = inheritRuntimeSelection({ harness: run.harness, model, accountRef: accountRef(actor.id, run.harness), conversationId: run.sessionId }, [run.harness]);
-        chat.startDelegation(run, { ref: event.ref, agentKey: event.agentType, description: event.description, model: inherited.model, origin: inherited.origin, now: now() });
-        chat.activity(run, 'worker', `Delegated: ${event.description || event.agentType}`, now(), 'delegation');
+        chat.startDelegation(run, { ref: event.ref, agentKey, description: event.description, model: inherited.model, origin: inherited.origin, now: now() });
+        chat.activity(run, 'worker', `Delegated to ${agentKey}: ${event.description || 'subagent task'}`, now(), 'delegation');
       } else if (event.kind === 'delegation-finished') {
-        if (chat.finishDelegation(run.runId, event.ref, event.succeeded, now())) chat.activity(run, 'worker', event.succeeded ? 'Worker finished' : 'Worker failed', now(), 'delegation');
+        if (chat.finishDelegation(run.runId, event.ref, event.succeeded, now())) chat.activity(run, 'worker', event.succeeded ? 'Subagent finished' : 'Subagent failed', now(), 'delegation');
       }
       else if (event.kind === 'result') resultError = event.isError ? event.text || 'The runtime reported an error' : null;
     };
@@ -105,9 +107,10 @@ export function registerChatRoutes(server: FastifyInstance, options: {
     active.set(run.sessionId, controller);
     try {
       const personal = options.environment?.(actor.id);
+      prepared = await options.workspace(run, actor);
       const built = adapter.invocation({
-        model, effort: run.effort, sessionRef: run.runtimeSessionId, resume: run.resume, cwd: options.cwd(), prompt,
-        systemPrompt: `${prompts.system}\n\n${runtimeInstructions(run.harness)}`, workerPrompt: prompts.subagents.worker!, mcp: context?.mcp,
+        model, effort: run.effort, sessionRef: run.runtimeSessionId, resume: run.resume, cwd: prepared.cwd, prompt,
+        systemPrompt: `${prepared.systemPrompt}\n\n${runtimeInstructions(run.harness, prepared.subagents.map((agent) => agent.key))}`, subagents: prepared.subagents, mcp: context?.mcp,
         deniedPaths: personal?.deniedPaths,
       });
       // Run-specific variables (MCP token, OpenCode config) win over the person's base environment.
@@ -118,13 +121,13 @@ export function registerChatRoutes(server: FastifyInstance, options: {
     } catch {
       // Persistence may already be closed during shutdown; startup then marks the run interrupted.
       try { chat.finish(run, 'Agent run failed unexpectedly', null, now()); } catch { /* see above */ }
-    } finally { active.delete(run.sessionId); context?.release(); }
+    } finally { active.delete(run.sessionId); context?.release(); await prepared?.release().catch(() => undefined); }
   }
 
   server.get('/api/chat/sessions', route((_request, _reply, actor) => ({ sessions: persistence.chat.list(actor) })));
   server.post('/api/chat/sessions', route((request, reply, actor) => {
     const input = sessionInput.parse(request.body);
-    primaryAgent(input.agentKey, input.harness);
+    primaryAgent(input.agentKey, actor);
     assertChoice(input.harness, input.model, input.effort);
     const session = persistence.chat.create({ ...input, owner: actor, now: now() });
     return reply.code(201).send({ session });
@@ -149,7 +152,7 @@ export function registerChatRoutes(server: FastifyInstance, options: {
     // Agent and runtime may change on any message; omitted values keep the session's last choice.
     const agentKey = input.agentKey ?? session.agentKey;
     const harness = input.harness ?? session.harness;
-    primaryAgent(agentKey, harness);
+    primaryAgent(agentKey, actor);
     assertChoice(harness, input.model, input.effort);
     if (!options.runner) return reply.code(503).send({ error: 'Agent runtime unavailable' });
     const run = persistence.chat.begin({

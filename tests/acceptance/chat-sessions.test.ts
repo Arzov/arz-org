@@ -23,7 +23,7 @@ describe('chat sessions with a primary agent through Claude Code', () => {
   const runner: AgentRunner = { run: (input) => { calls.push(input); return script(input); } };
   const origin = 'http://localhost:3000';
   const password = 'Synthetic-Chat-Password-2026!';
-  const settings = (agentRunner?: AgentRunner) => ({ databasePath: join(directory, 'app.sqlite'), configRoot: process.cwd(), baseUrl: origin, authSecret: 'synthetic-chat-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial'), agentRunner,
+  const settings = (agentRunner?: AgentRunner) => ({ databasePath: join(directory, 'app.sqlite'), baseUrl: origin, authSecret: 'synthetic-chat-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: process.cwd(), agentRunner,
     environment: (userId: string) => ({ env: { HOME: `/homes/${userId}`, PATH: '/bin' }, deniedPaths: ['/homes'] }) });
   const headers = () => ({ origin, cookie });
 
@@ -257,6 +257,7 @@ describe('chat sessions with a primary agent through Claude Code', () => {
     script = () => new Promise((resolve) => { release = () => resolve({ exitCode: 0, failure: null }); });
     expect((await send(id, { body: 'Long', model: 'opus' })).statusCode).toBe(202);
     expect((await send(id, { body: 'Overlap', model: 'opus' })).statusCode).toBe(409);
+    await vi.waitFor(() => expect(release).toBeDefined());
     release();
     await settled(id);
     expect((await send(id, { body: '', model: 'opus' })).statusCode).toBe(400);
@@ -310,6 +311,7 @@ describe('chat sessions with a primary agent through Claude Code', () => {
     script = () => new Promise((resolve) => { release = () => resolve({ exitCode: 0, failure: null }); });
     await send(keep.id, { body: 'Long', model: 'sonnet' });
     expect((await remove(keep.id)).statusCode).toBe(409);
+    await vi.waitFor(() => expect(release).toBeDefined());
     release();
     await settled(keep.id);
     expect((await remove(id)).json()).toEqual({ deleted: true });
@@ -342,7 +344,7 @@ describe('chat sessions with a primary agent through Claude Code', () => {
     expect(current.runs[0]).toMatchObject({ status: 'failed', stopped: true, error: 'Stopped by the user', errorKind: null });
     expect(current.activity.map((entry: { kind: string; agent: string; text: string }) => [entry.kind, entry.agent, entry.text])).toEqual([
       ['thinking', 'ceo', 'Plan the steps'],
-      ['delegation', 'worker', 'Delegated: Check repos'],
+      ['delegation', 'worker', 'Delegated to worker: Check repos'],
       ['tool', 'worker', 'Read README.md'],
     ]);
     expect((await app.inject({ method: 'POST', url: `/api/chat/sessions/${id}/stop`, headers: headers(), payload: {} })).statusCode).toBe(409);
@@ -350,13 +352,15 @@ describe('chat sessions with a primary agent through Claude Code', () => {
     script = scripted([{ kind: 'delegation-started', ref: 'w2', agentType: 'worker', description: 'Second' }, { kind: 'delegation-finished', ref: 'w2', succeeded: false, summary: '' }]);
     await send(id, { body: 'Again', model: 'sonnet' });
     const after = await settled(id);
-    expect(after.activity.slice(-2).map((entry: { kind: string; text: string }) => [entry.kind, entry.text])).toEqual([['delegation', 'Delegated: Second'], ['delegation', 'Worker failed']]);
+    expect(after.activity.slice(-2).map((entry: { kind: string; text: string }) => [entry.kind, entry.text])).toEqual([['delegation', 'Delegated to worker: Second'], ['delegation', 'Subagent failed']]);
   });
 
   it('answers 503 without a runtime and marks runs interrupted by a restart as failed', async () => {
     const { id } = await session();
     script = () => new Promise(() => undefined);
+    const started = calls.length;
     await send(id, { body: 'Never finishes', model: 'opus' });
+    await vi.waitFor(() => expect(calls.length).toBe(started + 1));
     await app.close();
     app = await createApp(settings());
     cookie = await login('admin@arzov.local', password);

@@ -11,7 +11,7 @@ import type { Task } from '../../packages/domain/src/tasks.ts';
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status });
-const repos = (...names: string[]) => names.map((name) => ({ github: `Arzov/${name}`, layer: 'Layer', purpose: 'Purpose' }));
+const repos = (...names: string[]) => names.map((name) => ({ id: `repo-${name}`, github: `Arzov/${name}`, layer: 'Layer', purpose: 'Purpose' }));
 const catalog = {
   organization: { key: 'arzov', name: 'Arzov' }, revision: 'r', agents: [], skills: [],
   projects: [{ key: 'streeling', name: 'Streeling', acronym: 'STG', repositories: repos('stg-api', 'stg-app') }, { key: 'arzov', name: 'Arzov', acronym: 'ARZ' }],

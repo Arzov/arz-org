@@ -1,57 +1,105 @@
 // @vitest-environment jsdom
 import React from 'react';
 import '@testing-library/jest-dom/vitest';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AgentsPage } from '../../apps/web/src/Agents.tsx';
-import { choose } from '../ui.ts';
+import type { CatalogData } from '../../apps/web/src/Catalog.tsx';
+import { choose, json, sent } from '../ui.ts';
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
-const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status });
-const catalog = {
-  organization: { key: 'arzov', name: 'Arzov' }, revision: 'r', projects: [],
-  skills: [{ key: 'arzov/arz-str-sdd', name: 'arz-str-sdd', description: 'Specification-driven delivery' }, { key: 'arzov/arz-dsn-impeccable', name: 'arz-dsn-impeccable', description: 'UI review' }],
+const catalog: CatalogData = {
+  organization: { id: 'org-arzov', key: 'arzov', name: 'Arzov' }, revision: 'r', projects: [],
+  skills: [
+    { id: 'builtin:org-tasks', key: 'org-tasks', name: 'org-tasks', description: 'Task tools', scope: 'builtin', version: 1 },
+    { id: 's-sdd', key: 'sdd', name: 'sdd', description: 'Specification-driven delivery', scope: 'organization', version: 2 },
+    { id: 's-review', key: 'ui-review', name: 'ui-review', description: 'UI review', scope: 'organization', version: 1 },
+    { id: 's-mine', key: 'my-notes', name: 'my-notes', description: 'Private notes', scope: 'personal', ownerId: 'u1', version: 1 },
+  ],
   agents: [
-    { key: 'ceo', name: 'CEO', role: 'ceo', description: 'Plans and delegates.', skills: ['arzov/arz-str-sdd', 'arzov/arz-str-missing'] },
-    { key: 'worker', name: 'Worker', role: 'general', reportsTo: 'ceo' },
+    { key: 'ceo', name: 'CEO', description: 'Plans and delegates.', reportsTo: null, skills: ['sdd', 'gone-skill'], version: 3 },
+    { key: 'worker', name: 'Worker', reportsTo: 'ceo', skills: [], version: 1 },
   ],
 };
 const admin = { id: 'u1', email: 'admin@arzov.local', role: 'admin' as const, mustChangePassword: false, name: 'Synthetic Person', instanceOwner: false, organization: { id: 'org-arzov', key: 'arzov', name: 'Arzov' }, organizations: [{ id: 'org-arzov', key: 'arzov', name: 'Arzov', role: 'admin' as const }] };
-const task = { id: 't1', identifier: 'ARZ-7', title: 'Agent change', status: 'in_review' };
-const posted = (mock: ReturnType<typeof vi.fn>) => mock.mock.calls.filter(([url]) => url === '/api/agents/proposals').map(([, init]) => JSON.parse(String((init as RequestInit).body)));
+const versions = [{ number: 3, authorName: 'Ada Admin', note: 'Clearer brief', createdAt: '2026-10-20T10:00:00Z', task: 'ORG-4' }, { number: 1, authorName: 'Arzov Org', note: '', createdAt: '2026-10-01T10:00:00Z', task: null }];
 
 describe('agents page', () => {
-  it('shows what each agent does and proposes an edit as a task in review', async () => {
-    const fetchMock = vi.fn(async (path: string) => path === '/api/agents/ceo' ? json({ agent: catalog.agents[0], instructions: '# CEO\n\nPlan.' }) : json({ task }, 201));
+  it.each([undefined, 0])('blocks editing a malformed loaded agent version %s', async (version) => {
+    const fetchMock = vi.fn(async () => json({ agent: { ...catalog.agents[1], version }, instructions: '# Worker', versions: [] }));
     vi.stubGlobal('fetch', fetchMock);
-    render(<AgentsPage data={catalog} user={admin} onSessionExpired={vi.fn()} />);
+    render(<AgentsPage data={catalog} user={admin} onSessionExpired={vi.fn()} onChanged={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Edit Worker' }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    const save = screen.getByRole('button', { name: 'Save agent' });
+    expect(save).toBeDisabled();
+    fireEvent.submit(save.closest('form')!);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets an admin edit an agent directly and reports the recorded task', async () => {
+    const fetchMock = vi.fn(async (_path: string, init?: RequestInit) => init?.method === 'PUT'
+      ? json({ agent: catalog.agents[0], task: { identifier: 'ORG-12' } })
+      : json({ agent: catalog.agents[0], instructions: '# CEO\n\nPlan.', versions }));
+    vi.stubGlobal('fetch', fetchMock);
+    const changed = vi.fn();
+    render(<AgentsPage data={catalog} user={admin} onSessionExpired={vi.fn()} onChanged={changed} />);
     expect(screen.getByText('Plans and delegates.')).toBeInTheDocument();
     expect(screen.getByText('No description yet.')).toBeInTheDocument();
     expect(screen.getByText('Primary')).toBeInTheDocument();
     expect(screen.getByText('Reports to CEO')).toBeInTheDocument();
-    expect(screen.getByText('arz-str-sdd')).toHaveAttribute('title', 'Specification-driven delivery');
-    expect(screen.getByText('arzov/arz-str-missing')).toBeInTheDocument();
-    expect(screen.queryByText(/claude|codex|opencode/i)).toBeNull();
+    expect(screen.getByText('sdd')).toHaveAttribute('title', 'Specification-driven delivery');
+    expect(screen.getByText('gone-skill')).toBeInTheDocument();
+    expect(screen.queryByText(/proposal|submit for review/i)).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Edit CEO' }));
     const dialog = screen.getByRole('dialog', { name: 'Edit CEO' });
-    await waitFor(() => expect(within(dialog).getByLabelText('Instructions (AGENTS.md)')).toHaveValue('# CEO\n\nPlan.'));
-    expect(within(dialog).getByLabelText('Key')).toBeDisabled();
+    await waitFor(() => expect(within(dialog).getByLabelText('Instructions')).toHaveValue('# CEO\n\nPlan.'));
+    expect(within(dialog).queryByLabelText('Key')).toBeNull();
+    // Only organization skills can be assigned; built-ins are always active and personal skills never appear.
+    expect(within(dialog).getAllByRole('checkbox').map(box => box.closest('label')?.textContent)).toEqual(['sdd', 'ui-review', 'gone-skill (unavailable)']);
+    const builtins = within(dialog).getByRole('list', { name: 'Always active' });
+    expect(within(builtins).getByText('org-tasks')).toHaveAttribute('title', 'Task tools');
+    expect(within(dialog).queryByText('my-notes')).toBeNull();
+    const history = within(dialog).getByRole('list', { name: 'Version history' });
+    expect(history).toHaveTextContent('Version 3');
+    expect(history).toHaveTextContent('Ada Admin');
+    expect(history).toHaveTextContent('Clearer brief');
+    expect(history).toHaveTextContent('ORG-4');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Preview' }));
+    expect(within(dialog).getByRole('heading', { name: 'CEO' })).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Edit' }));
     await userEvent.clear(within(dialog).getByLabelText('What it does'));
     await userEvent.type(within(dialog).getByLabelText('What it does'), 'Plans, delegates and reports.');
-    await userEvent.click(within(dialog).getByRole('checkbox', { name: 'arz-dsn-impeccable' }));
-    await userEvent.click(within(dialog).getByRole('checkbox', { name: 'arz-str-sdd' }));
-    await userEvent.type(within(dialog).getByLabelText('Why (optional)'), 'Clearer brief');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Submit for review' }));
-    expect(posted(fetchMock)).toEqual([{ key: 'ceo', name: 'CEO', description: 'Plans, delegates and reports.', skills: ['arzov/arz-str-missing', 'arzov/arz-dsn-impeccable'], instructions: '# CEO\n\nPlan.', rationale: 'Clearer brief', baseKey: 'ceo', reportsTo: null }]);
-    expect(await screen.findByRole('status')).toHaveTextContent('Proposal ARZ-7 is waiting for review. Approve it from Tasks when ready.');
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: 'ui-review' }));
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: 'sdd' }));
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: 'gone-skill (unavailable)' }));
+    await userEvent.type(within(dialog).getByLabelText('Change note (optional)'), 'Clearer brief');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save agent' }));
+    expect(sent(fetchMock, '/api/agents/ceo', 'PUT')).toEqual([{ version: 3, name: 'CEO', description: 'Plans, delegates and reports.', reportsTo: null, skills: ['ui-review'], instructions: '# CEO\n\nPlan.', note: 'Clearer brief' }]);
+    expect(await screen.findByRole('status')).toHaveTextContent('Saved. Recorded as ORG-12.');
     expect(screen.queryByRole('dialog')).toBeNull();
+    expect(changed).toHaveBeenCalledTimes(1);
   });
 
-  it('draws the organization chart: subagents nested under the agent they report to, orphans as roots', async () => {
-    const team = { ...catalog, agents: [...catalog.agents, { key: 'designer', name: 'Designer', role: 'general', reportsTo: 'worker' }, { key: 'scout', name: 'Scout', role: 'general', reportsTo: 'ceo' }, { key: 'stray', name: 'Stray', role: 'general', reportsTo: 'gone' }] };
+  it('loads one coherent agent version instead of combining stale catalog fields with current instructions', async () => {
+    const fetchMock = vi.fn(async (_path: string, init?: RequestInit) => init?.method === 'PUT' ? json({ error: 'Agent version conflict. Reload before retrying.' }, 409)
+      : json({ agent: { ...catalog.agents[0], version: 4, name: 'Updated CEO', description: 'Current description.', skills: ['sdd'] }, instructions: '# Current instructions', versions: [] }));
+    vi.stubGlobal('fetch', fetchMock);
+    render(<AgentsPage data={catalog} user={admin} onSessionExpired={vi.fn()} onChanged={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Edit CEO' }));
+    await waitFor(() => expect(screen.getByLabelText('Instructions')).toHaveValue('# Current instructions'));
+    expect(screen.getByLabelText('Name')).toHaveValue('Updated CEO');
+    expect(screen.getByLabelText('What it does')).toHaveValue('Current description.');
+    await userEvent.click(screen.getByRole('button', { name: 'Save agent' }));
+    expect(sent(fetchMock, '/api/agents/ceo', 'PUT')[0]).toMatchObject({ version: 4, name: 'Updated CEO', description: 'Current description.' });
+    expect(await screen.findByRole('alert')).toHaveTextContent(/conflict|Reload/i);
+  });
+
+  it('draws the organization chart: subagents nested under the agent they report to, orphans as roots', () => {
+    const team = { ...catalog, agents: [...catalog.agents, { key: 'designer', name: 'Designer', reportsTo: 'worker' }, { key: 'scout', name: 'Scout', reportsTo: 'ceo' }, { key: 'stray', name: 'Stray', reportsTo: 'gone' }] };
     vi.stubGlobal('fetch', vi.fn());
-    render(<AgentsPage data={team} user={admin} onSessionExpired={vi.fn()} />);
+    render(<AgentsPage data={team} user={admin} onSessionExpired={vi.fn()} onChanged={vi.fn()} />);
     const chart = screen.getByRole('list', { name: 'Organization chart' });
     const roots = within(chart).getAllByRole('heading', { level: 2 }).filter((heading) => heading.closest('ul') === chart);
     expect(roots.map((heading) => heading.textContent)).toEqual(['CEO', 'Stray']);
@@ -63,57 +111,125 @@ describe('agents page', () => {
     expect(screen.getByText('Reports to gone')).toBeInTheDocument();
   });
 
-  it('proposes a new subagent with a derived key and explains conflicts and the review path to collaborators', async () => {
+  it('creates an agent with a derived key and shows the server explanation of conflicts', async () => {
     let conflict = true;
-    const fetchMock = vi.fn(async () => { if (conflict) { conflict = false; return json({ error: 'exists' }, 409); } return json({ task }, 201); });
+    const fetchMock = vi.fn(async () => {
+      if (conflict) { conflict = false; return json({ error: 'An agent with this key already exists.' }, 409); }
+      return json({ agent: { key: 'ux-lead' }, task: { identifier: 'ORG-13' } }, 201);
+    });
     vi.stubGlobal('fetch', fetchMock);
-    render(<AgentsPage data={catalog} user={{ ...admin, role: 'collaborator' }} onSessionExpired={vi.fn()} />);
+    render(<AgentsPage data={catalog} user={admin} onSessionExpired={vi.fn()} onChanged={vi.fn()} />);
     await userEvent.click(screen.getByRole('button', { name: 'New agent' }));
     const dialog = screen.getByRole('dialog', { name: 'New agent' });
-    expect(within(dialog).getByRole('button', { name: 'Submit for review' })).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: 'Save agent' })).toBeDisabled();
+    expect(within(dialog).queryByRole('list', { name: 'Version history' })).toBeNull();
     await userEvent.type(within(dialog).getByLabelText('Name'), 'Diseño UX');
     expect(within(dialog).getByLabelText('Key')).toHaveValue('diseno-ux');
     expect(within(dialog).getByLabelText('Reports to')).toHaveTextContent('CEO (subagent');
     await choose(userEvent, within(dialog).getByLabelText('Reports to'), 'Nobody (primary agent, available in Chat)');
     await userEvent.type(within(dialog).getByLabelText('What it does'), 'Reviews screens.');
-    await userEvent.type(within(dialog).getByLabelText('Instructions (AGENTS.md)'), 'Review UI.');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Submit for review' }));
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent('already exists');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Preview' }));
+    expect(within(dialog).getByText('Nothing yet.')).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Edit' }));
+    await userEvent.type(within(dialog).getByLabelText('Instructions'), 'Review UI.');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save agent' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('An agent with this key already exists.');
     await userEvent.clear(within(dialog).getByLabelText('Key'));
     await userEvent.type(within(dialog).getByLabelText('Key'), 'UX Lead');
     await userEvent.type(within(dialog).getByLabelText('Name'), '!');
     expect(within(dialog).getByLabelText('Key')).toHaveValue('ux-lead');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Submit for review' }));
-    expect(posted(fetchMock)[1]).toMatchObject({ key: 'ux-lead', name: 'Diseño UX!', reportsTo: null, skills: [] });
-    expect(posted(fetchMock)[1]).not.toHaveProperty('baseKey');
-    expect(await screen.findByRole('status')).toHaveTextContent('An administrator will approve or cancel it.');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save agent' }));
+    expect(sent(fetchMock, '/api/agents')[1]).toEqual({ key: 'ux-lead', name: 'Diseño UX!', description: 'Reviews screens.', reportsTo: null, skills: [], instructions: 'Review UI.' });
+    expect(await screen.findByRole('status')).toHaveTextContent('Saved. Recorded as ORG-13.');
   });
 
-  it('reports rejected proposals, unreadable instructions and expired sessions', async () => {
-    let instructions = 500;
-    let proposal = 400;
+  it('keeps the chart read-only for collaborators', () => {
+    vi.stubGlobal('fetch', vi.fn());
+    render(<AgentsPage data={catalog} user={{ ...admin, role: 'collaborator' }} onSessionExpired={vi.fn()} onChanged={vi.fn()} />);
+    expect(screen.getByRole('heading', { name: 'CEO' })).toBeInTheDocument();
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.getByText(/Only admins change agents/)).toBeInTheDocument();
+  });
+
+  it('deletes an agent after confirmation and explains why the server refused', async () => {
+    let refusal = true;
+    const fetchMock = vi.fn(async () => {
+      if (refusal) { refusal = false; return json({ error: 'Reassign its subagents first.' }, 409); }
+      return json({ removed: true, task: { identifier: 'ORG-14' } });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const changed = vi.fn();
+    render(<AgentsPage data={catalog} user={admin} onSessionExpired={vi.fn()} onChanged={changed} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Actions for CEO' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Delete agent' }));
+    const dialog = screen.getByRole('dialog', { name: 'Delete CEO?' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Delete agent' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Reassign its subagents first.');
+    expect(changed).not.toHaveBeenCalled();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Delete agent' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('CEO was deleted. Recorded as ORG-14.');
+    expect(sent(fetchMock, '/api/agents/ceo', 'DELETE')).toEqual([undefined, undefined]);
+    expect(changed).toHaveBeenCalledTimes(1);
+    await userEvent.click(screen.getByRole('button', { name: 'Actions for Worker' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Delete agent' }));
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'Delete Worker?' })).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('reports unreadable definitions, failed saves and expired sessions', async () => {
+    let load = 500;
+    let save = 500;
     const expire = vi.fn();
-    vi.stubGlobal('fetch', vi.fn(async (path: string) => path.startsWith('/api/agents/proposals') ? json({ error: 'x' }, proposal) : instructions === 200 ? json({ instructions: 'Body' }) : json({ error: 'x' }, instructions)));
-    render(<AgentsPage data={catalog} user={admin} onSessionExpired={expire} />);
+    vi.stubGlobal('fetch', vi.fn(async (_path: string, init?: RequestInit) => init?.method !== 'GET'
+      ? json({ error: 'x' }, save)
+      : load === 200 ? json({ agent: catalog.agents[1], instructions: 'Body', versions: [] }) : json({ error: 'x' }, load)));
+    render(<AgentsPage data={catalog} user={admin} onSessionExpired={expire} onChanged={vi.fn()} />);
     await userEvent.click(screen.getByRole('button', { name: 'Edit Worker' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(/temporarily unavailable|Unable to load the current instructions/);
+    expect(await screen.findByRole('alert')).toHaveTextContent('temporarily unavailable');
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    instructions = 200;
+    load = 200;
     await userEvent.click(screen.getByRole('button', { name: 'Edit Worker' }));
     const dialog = screen.getByRole('dialog', { name: 'Edit Worker' });
-    await waitFor(() => expect(within(dialog).getByLabelText('Instructions (AGENTS.md)')).toHaveValue('Body'));
+    await waitFor(() => expect(within(dialog).getByLabelText('Instructions')).toHaveValue('Body'));
+    expect(within(dialog).getByText('No earlier versions.')).toBeInTheDocument();
     await userEvent.type(within(dialog).getByLabelText('What it does'), 'Executes.');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Submit for review' }));
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Check the key, manager and skills');
-    proposal = 500;
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Submit for review' }));
-    await waitFor(() => expect(within(dialog).getByRole('alert')).not.toHaveTextContent('Check the key'));
-    proposal = 401;
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Submit for review' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save agent' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('temporarily unavailable');
+    save = 400;
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save agent' }));
+    await waitFor(() => expect(within(dialog).getByRole('alert')).toHaveTextContent('x'));
+    save = 401;
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save agent' }));
     await waitFor(() => expect(expire).toHaveBeenCalledTimes(1));
     await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-    instructions = 401;
+    load = 401;
     await userEvent.click(screen.getByRole('button', { name: 'Edit CEO' }));
     await waitFor(() => expect(expire).toHaveBeenCalledTimes(2));
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Actions for Worker' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Delete agent' }));
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'Delete Worker?' })).getByRole('button', { name: 'Delete agent' }));
+    await waitFor(() => expect(expire).toHaveBeenCalledTimes(3));
+  });
+
+  it('drops an unfinished definition load when the editor closes', async () => {
+    const expire = vi.fn();
+    vi.stubGlobal('fetch', vi.fn((_path: string, init?: RequestInit) => new Promise<Response>((_resolve, reject) => init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError'))))));
+    render(<AgentsPage data={catalog} user={admin} onSessionExpired={expire} onChanged={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Edit CEO' }));
+    expect(screen.getByText('Loading the current instructions…')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(expire).not.toHaveBeenCalled();
+  });
+
+  it('starts new agents as primary when the organization has none and says when it has no agents', async () => {
+    vi.stubGlobal('fetch', vi.fn());
+    const view = render(<AgentsPage data={{ ...catalog, agents: [] }} user={admin} onSessionExpired={vi.fn()} onChanged={vi.fn()} />);
+    expect(screen.getByText('No agents yet.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'New agent' }));
+    expect(within(screen.getByRole('dialog', { name: 'New agent' })).getByLabelText('Reports to')).toHaveTextContent('Nobody (primary agent');
+    view.unmount();
   });
 });

@@ -379,6 +379,41 @@ button.organization-switcher[data-state="open"] { background: var(--hover); }
 .skill-picker legend { font-size: var(--text-sm); font-weight: var(--weight-medium); margin-bottom: 6px; padding: 0; }
 .skill-picker ul { list-style: none; margin: 0; padding: var(--space-2) var(--space-3); display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--space-2) var(--space-4); max-height: 188px; overflow: auto; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--sidebar); }
 .skill-picker .checkbox-field { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--text); white-space: normal; }
+.builtin-skills { margin-top: var(--space-3); }
+.builtin-skills .card-label { display: flex; align-items: center; gap: var(--space-2); }
+.tabs { display: flex; gap: var(--space-1); margin-bottom: var(--space-4); border-bottom: 1px solid var(--line); }
+.tabs [role="tab"] { min-height: 34px; margin-bottom: -1px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--muted); }
+.tabs [role="tab"]:hover:not(:disabled) { background: transparent; color: var(--text); }
+.tabs [role="tab"].is-active { color: var(--text); border-bottom-color: var(--brand); }
+.tab-count { color: var(--faint); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
+button.link-button { min-height: 0; padding: 0; border: 0; background: transparent; color: var(--text); font: inherit; text-align: left; white-space: normal; }
+button.link-button:hover:not(:disabled) { background: transparent; color: var(--link); text-decoration: underline; }
+.skill-row-meta { display: flex; align-items: center; gap: var(--space-2); flex-shrink: 0; font-size: var(--text-xs); }
+.skill-files { margin-top: var(--space-4); }
+.skill-files legend, .branch-model-editor legend { font-size: var(--text-sm); font-weight: var(--weight-medium); margin-bottom: 6px; padding: 0; }
+.skill-files ul, .branch-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.skill-files li { display: grid; grid-template-columns: 1fr auto auto auto; align-items: center; gap: var(--space-2); }
+.skill-files li .muted { font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
+.skill-files-footer { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-top: var(--space-3); }
+.skill-files-footer .form-note { margin: 0; }
+.skill-references ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); }
+.skill-references pre { overflow-x: auto; max-height: 240px; background: var(--subtle); padding: 10px 12px; border-radius: var(--radius-sm); font-size: var(--text-xs); white-space: pre-wrap; }
+.version-history { margin-top: var(--space-4); }
+.version-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); font-size: var(--text-sm); }
+.version-list p { margin: 2px 0 0; color: var(--muted); font-size: var(--text-xs); }
+.branch-model-editor { margin-top: var(--space-4); }
+.branch-rows { margin: var(--space-3) 0; }
+.branch-rows li { display: grid; grid-template-columns: 1.4fr 1.2fr 0.8fr 0.8fr auto; gap: var(--space-2); align-items: center; }
+.system-scope { margin-top: var(--space-8); }
+.section-title { margin: 0 0 var(--space-3); font-size: var(--text-md); }
+.system-scope h3 { margin: 2px 0 var(--space-1); font-size: var(--text-md); }
+.repository-purposes li:has(.menu-trigger) { grid-template-columns: 16px 1fr auto; }
+.menu-separator { height: 1px; margin: 4px -4px; background: var(--line); }
+@media (max-width: 720px) {
+  .branch-rows li { grid-template-columns: 1fr 1fr; }
+  .skill-files li { grid-template-columns: 1fr auto auto; }
+  .skill-files li .muted { display: none; }
+}
 .field label { margin-top: var(--space-4); }
 textarea.mono, input.mono { font-family: var(--font-mono); font-size: var(--text-sm); }
 .invite-panel { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 20px; margin-top: 20px; }

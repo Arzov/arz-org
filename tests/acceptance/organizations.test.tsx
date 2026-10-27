@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../apps/web/src/App.tsx';
 import { Workspace } from '../../apps/web/src/Workspace.tsx';
 import { activeOrganizationId, readSession, request, setActiveOrganization, type User } from '../../apps/web/src/api.ts';
-import { choose } from '../ui.ts';
+import { choose, sent } from '../ui.ts';
 
 const alpha = { id: 'org-alpha', key: 'alpha', name: 'Alpha Labs' };
 const beta = { id: 'org-beta', key: 'beta', name: 'Beta Works' };
@@ -284,9 +284,9 @@ describe('organization switcher', () => {
     expect(document.querySelector('.breadcrumb-org')).toHaveTextContent('Beta Works');
   });
 
-  it('shows a single organization without a menu and reports failed switches', async () => {
+  it('shows a single organization without a menu to collaborators and reports failed switches', async () => {
     server(() => undefined);
-    const single = render(<Workspace user={{ ...admin, organizations: [{ ...alpha, role: 'admin' }] }} onSessionExpired={vi.fn()} />);
+    const single = render(<Workspace user={{ ...admin, role: 'collaborator', instanceOwner: false, organizations: [{ ...alpha, role: 'collaborator' }] }} onSessionExpired={vi.fn()} />);
     await screen.findByRole('button', { name: 'New task' });
     expect(screen.queryByRole('button', { name: /Switch organization/ })).toBeNull();
     expect(document.querySelector('.workspace-brand')).toHaveTextContent('Alpha Labs');
@@ -312,6 +312,59 @@ describe('organization switcher', () => {
     await userEvent.click(screen.getByRole('button', { name: /Switch organization/ }));
     await userEvent.click(screen.getByRole('menuitemradio', { name: /Alpha Labs/ }));
     expect(changed).not.toHaveBeenCalled();
+  });
+
+  it('lets an admin of a single organization create another one and switches to it', async () => {
+    const gamma = { id: 'org-gamma', key: 'studio', name: 'Gamma Studio' };
+    let creation = 409;
+    const fetchMock = server((url, init) => {
+      if (url === '/api/organizations') return creation === 201 ? json({ organization: gamma }, 201) : json({ error: 'This key is taken.' }, creation);
+      if (url === '/api/session/organization' && init?.method === 'PUT') return json({ user: { ...admin, organization: gamma, organizations: [...admin.organizations, { ...gamma, role: 'admin' }] } });
+    });
+    const changed = vi.fn();
+    render(<Workspace user={{ ...admin, instanceOwner: false, organizations: [{ ...alpha, role: 'admin' }] }} onSessionExpired={vi.fn()} onSessionChange={changed} />);
+    await userEvent.click(await screen.findByRole('button', { name: /Switch organization/ }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Create organization' }));
+    const dialog = screen.getByRole('dialog', { name: 'Create organization' });
+    await userEvent.type(within(dialog).getByLabelText('Organization name'), 'Gamma Studio');
+    expect(within(dialog).getByLabelText('Organization key')).toHaveValue('gamma-studio');
+    await userEvent.clear(within(dialog).getByLabelText('Organization key'));
+    await userEvent.type(within(dialog).getByLabelText('Organization key'), 'studio');
+    await userEvent.type(within(dialog).getByLabelText('Organization name'), ' ');
+    expect(within(dialog).getByLabelText('Organization key')).toHaveValue('studio');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Create organization' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('This key is taken.');
+    creation = 201;
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Create organization' }));
+    await waitFor(() => expect(changed).toHaveBeenCalledWith(expect.objectContaining({ organization: gamma })));
+    expect(sent(fetchMock, '/api/organizations')[1]).toEqual({ name: 'Gamma Studio', key: 'studio' });
+    expect(sent(fetchMock, '/api/session/organization', 'PUT')).toEqual([{ organizationId: 'org-gamma' }]);
+    expect(localStorage.getItem('arz-organization')).toBe('org-gamma');
+  });
+
+  it('offers creation to the instance owner, explains a failed switch and hides it from collaborators', async () => {
+    const expired = vi.fn();
+    let switching = 503;
+    server(url => url === '/api/organizations' ? json({ organization: beta }, 201) : url === '/api/session/organization' ? json({ error: 'x' }, switching) : undefined);
+    const owner = render(<Workspace user={{ ...admin, role: 'collaborator', organizations: [{ ...alpha, role: 'collaborator' }] }} onSessionExpired={expired} />);
+    await userEvent.click(await screen.findByRole('button', { name: /Switch organization/ }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Create organization' }));
+    const dialog = screen.getByRole('dialog', { name: 'Create organization' });
+    await userEvent.type(within(dialog).getByLabelText('Organization name'), 'Beta Works');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Create organization' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Beta Works was created, but switching to it failed. Reload the page to open it.');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    switching = 401;
+    await userEvent.click(screen.getByRole('button', { name: /Switch organization/ }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Create organization' }));
+    await userEvent.type(screen.getByLabelText('Organization name'), 'Beta Works');
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'Create organization' })).getByRole('button', { name: 'Create organization' }));
+    await waitFor(() => expect(expired).toHaveBeenCalledTimes(1));
+    owner.unmount();
+    render(<Workspace user={{ ...admin, role: 'collaborator', instanceOwner: false, organizations: [{ ...alpha, role: 'collaborator' }, { ...beta, role: 'collaborator' }] }} onSessionExpired={vi.fn()} />);
+    await userEvent.click(await screen.findByRole('button', { name: /Switch organization/ }));
+    expect(screen.getByRole('menuitemradio', { name: /Beta Works/ })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Create organization' })).toBeNull();
   });
 });
 

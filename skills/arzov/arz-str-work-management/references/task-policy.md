@@ -9,16 +9,16 @@ Arzov Org Tasks are the sole operational record for plans, evidence, status, and
 | Title | Concise outcome; never prefixes scope or department |
 | Description | Markdown: `## Objective` plus a `## Tasks` checklist; keep the checklist current while working |
 | Type | Exactly one `type:*` label: `feature`, `task`, `bug`, `chore`, `campaign`, `decision`, `skill-candidate` |
-| Project / scope | `ARZ` (Arzov organization, governance and products) or `STG` (Streeling); drives the identifier `ARZ-n`/`STG-n`. `ORG` is reserved by Arzov Org for changes to the organization and the app itself (skills, agents, projects, connectors, publishing); admin changes made directly are recorded as closed `ORG` tasks |
+| Project / scope | Project prefix drives identifiers (`ARZ-n` Arzov, `STG-n` Streeling); changes affect new tasks only. Reserved `ORG`: organization/app definitions, connectors, publishing; admin direct changes record closed `ORG` tasks |
 | Tags | Optional department (`str`, `tch`, `grw`, `dsn`, `lgl`, `fin`), priority, target date |
 | Repositories | Repositories the task touches, chosen from its project's registry entries (short names such as `stg-api`) |
 | Pull requests | Linked automatically: put the task identifier in the PR branch (`feat/stg-12-topic`), title or description |
 | Resolution | Required comment to accept (`done`) or cancel: outcome, validation, references, omissions, residual risk |
 | Archive / delete | Archive hides a task from the board and makes it read-only until restored (any collaborator; history kept). Delete is permanent, administrator-only, with typed `delete`; prefer archive to keep the record. Agents can do neither |
 
-Work happens in Chat sessions with a primary agent (the CEO); a Task has no chat of its own. Agents read and update Tasks through the Arzov Org MCP tools and may move them up to `in_review`; only a human administrator accepts or cancels. Collaborators stop at `in_review`; administrators may close (accept) their work from any open status, always with a resolution comment.
+Work happens in Chat sessions with a selected primary agent; a Task has no chat of its own. Agents read and update Tasks through the Arzov Org MCP tools and may move them up to `in_review`; only a human administrator accepts or cancels. Collaborators stop at `in_review`; administrators may close (accept) their work from any open status, always with a resolution comment.
 
-Agent changes are proposals: saving an agent in Arzov Org (edit or new) files an ARZ `type:chore` (`str`) Task directly in `in_review` with the proposed definition and instructions. Approval (`done`) authorizes applying it to `agents/{key}/` in arz-org by Git; nothing changes before that.
+Database owns definitions/history. Admins directly manage agents/projects/repositories and organization skills; collaborator publication records an `in_review` `ORG` task. Before accept (`done`, publishes)/cancel (rejects), admin reviews immutable submitted snapshot in Task details; personal edits never change it. Current `version` required; stale `409` → reload.
 
 ## Lifecycle
 
@@ -33,7 +33,7 @@ Agent changes are proposals: saving an agent in Arzov Org (edit or new) files an
 | Concern | Rule |
 |---|---|
 | CEO | `ceo` role; selected Claude, Codex, or OpenCode harness; sole decisions, planning, delegation, fan-in, and human routing |
-| Worker | One `worker`, role `general`, reports to CEO; inherits parent's selected harness, model, and account; shared `skills/arzov/arz-str-worker/SKILL.md` |
+| Direct subagents | Optional, nondelegating; inherit primary's harness/model/account; reject deeper graphs. New organizations start with CEO + `ORG`, no required Worker; imported Worker uses `skills/arzov/arz-str-worker/SKILL.md` |
 | Worker bounds | Complete independent package; no nested delegation, lifecycle changes, work acceptance, or inferred merge/deploy/publication/spend/outreach/cleanup authorization |
 | Repository instructions | Assigned roles override default CEO entrypoint; do not promote a worker |
 | Task routes | Repository-local worktree and branch, using the Arzov Org Task reference; no mandatory numeric GitHub Issue or central/child routing |
@@ -41,10 +41,9 @@ Agent changes are proposals: saving an agent in Arzov Org (edit or new) files an
 | Skill/agent edits | Manual user edit or explicit human request/Task only; code work never triggers an incidental `arz-org` change |
 
 ## Skills
-
-- Canonical path `skills/arzov/{project}-{department}-{capability}/SKILL.md`; [catalog](../../../../SKILLS.md) owns routing.
+- Database owns active skills; `skills/arzov/{project}-{department}-{capability}/SKILL.md`/[catalog](../../../../SKILLS.md) are import/library sources. Immutable `org-*` system skills: always included.
 - No candidate registry, automatic creation, promotion, synchronization, or mandatory repository update after project work. Keep task-specific observations in the Task.
-- Requested changes use an `arz-org` worktree and normal authorized review route. Refresh Arzov Org skills/agents only through explicitly requested maintenance; never overwrite canonical source from runtime copies automatically.
+- Requested source edits: `arz-org` worktree/review; database edits: definition controls. Explicit maintenance only; no automatic runtime-to-source overwrite. Personal skills: owner-private; forks never shadow organization runtime skills.
 - Project scope remains explicit: `arz-*` belongs to organizational Arzov; `stg-*` applies only to Streeling.
 
 ## Safety

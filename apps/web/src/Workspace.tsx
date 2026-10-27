@@ -2,9 +2,11 @@ import { Bot, Folder, FolderGit2, Menu as MenuIcon, MessageSquare, Moon, Plug, P
 import { useEffect, useState, type ReactNode } from 'react';
 import type { Role, User } from './api';
 import { AgentsPage } from './Agents';
-import { ProjectsPage, SkillsPage, useCatalog } from './Catalog';
+import { useCatalog } from './Catalog';
 import { MembersPage } from './Members';
 import { OrganizationSwitcher } from './OrganizationSwitcher';
+import { ProjectsPage } from './Projects';
+import { SkillsPage } from './Skills';
 import { Chat } from './Chat';
 import { RuntimePage } from './ClaudeRuntime';
 import { Repositories } from './Repositories';
@@ -77,15 +79,15 @@ export function Workspace({ user, onSessionExpired, onSessionChange, accountCont
     <div className="workspace-body"><header className="workspace-header"><button className="mobile-nav-toggle ghost icon-button" type="button" aria-label="Open sidebar" aria-expanded={sidebarOpen} aria-controls="workspace-sidebar" onClick={() => setSidebarOpen(true)}><MenuIcon size={18} aria-hidden="true" /></button><span className="breadcrumb-org">{user.organization?.name ?? 'Arzov Org'}</span><span className="breadcrumb-divider" aria-hidden="true">/</span><span>{current.label}</span><span className="header-note">Shared workspace</span></header>
       <main id="main" className={`workspace-content${route === 'tasks' ? ' tasks-content' : route === 'chat' ? ' chat-content' : ''}`} tabIndex={-1}>
         {error ? <section className="auth-panel"><h1>Catalog unavailable</h1><p role="alert" className="error">{error}</p><button type="button" onClick={retry}>Retry catalog</button></section>
-          : !data ? <p role="status" className="loading">Loading the approved catalog…</p>
+          : !data ? <p role="status" className="loading">Loading the organization catalog…</p>
           : route === 'tasks' ? <TaskBoard catalog={data} user={user} onSessionExpired={onSessionExpired} />
           : route === 'chat' ? <Chat catalog={data} onSessionExpired={onSessionExpired} />
           : route === 'connectors' ? <RuntimePage onSessionExpired={onSessionExpired} />
           : route === 'repositories' ? <Repositories onSessionExpired={onSessionExpired} />
           : route === 'members' ? <MembersPage user={user} onSessionExpired={onSessionExpired} onRoleChange={changeOwnRole} />
-          : route === 'agents' ? <AgentsPage data={data} user={user} onSessionExpired={onSessionExpired} />
-          : route === 'projects' ? <ProjectsPage data={data} />
-          : <SkillsPage data={data} />}
+          : route === 'agents' ? <AgentsPage data={data} user={user} onSessionExpired={onSessionExpired} onChanged={retry} />
+          : route === 'projects' ? <ProjectsPage data={data} user={user} onSessionExpired={onSessionExpired} onChanged={retry} />
+          : <SkillsPage data={data} user={user} onSessionExpired={onSessionExpired} onChanged={retry} />}
       </main>
     </div>
   </div>;

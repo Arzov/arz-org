@@ -15,6 +15,9 @@ export type ClaudeEvent =
   | { kind: 'delegation-finished'; ref: string; succeeded: boolean; summary: string }
   | { kind: 'result'; isError: boolean; text: string; costUsd: number | null };
 
+/** A subagent as a runtime sees it: its key (the delegation target), when to use it, and its instructions. */
+export interface Subagent { key: string; description: string; prompt: string }
+
 /** `env` adds run-specific variables to the allowlisted environment; `stdin` overrides the prompt written to stdin. */
 export interface Invocation { command: string; args: string[]; cwd: string; env?: Record<string, string>; stdin?: string }
 /** `parse` turns one output line of the invoked CLI into events (defaults to Claude Code's stream-json). */
@@ -88,13 +91,12 @@ export function parseClaudeLine(line: string): ClaudeEvent[] {
 }
 
 export function buildClaudeInvocation(input: {
-  model: ChatModel; effort?: ChatEffort | null; sessionId: string; resume: boolean; cwd: string; ceoPrompt: string; workerPrompt: string; mcpConfigPath?: string;
+  model: ChatModel; effort?: ChatEffort | null; sessionId: string; resume: boolean; cwd: string; ceoPrompt: string; mcpConfigPath?: string;
+  /** The primary agent's subagents, reachable only through delegation; they inherit its model. */
+  subagents?: Subagent[];
   deniedPaths?: string[];
 }): Invocation {
-  const worker = {
-    description: 'Arzov Worker: executes one bounded, read-only package delegated by the CEO and reports evidence.',
-    prompt: input.workerPrompt, tools: READ_ONLY_TOOLS, model: 'inherit',
-  };
+  const subagents = Object.fromEntries((input.subagents ?? []).map((agent) => [agent.key, { description: agent.description, prompt: agent.prompt, tools: READ_ONLY_TOOLS, model: 'inherit' }]));
   return {
     command: 'claude',
     cwd: input.cwd,
@@ -102,12 +104,12 @@ export function buildClaudeInvocation(input: {
       '-p', '--output-format', 'stream-json', '--verbose', '--model', input.model,
       ...(input.effort ? ['--effort', input.effort] : []),
       ...(input.resume ? ['--resume', input.sessionId] : ['--session-id', input.sessionId]),
-      '--tools', ...READ_ONLY_TOOLS, 'Agent',
+      '--tools', ...READ_ONLY_TOOLS, ...input.subagents?.length ? ['Agent'] : [],
       '--strict-mcp-config', '--setting-sources', '',
       ...(input.mcpConfigPath ? ['--mcp-config', input.mcpConfigPath, '--allowedTools', `mcp__${MCP_SERVER}`] : []),
       // Absolute-path deny rules (`//path/**`) apply to every file-reading tool, for the CEO and its Worker.
       ...(input.deniedPaths?.length ? ['--disallowedTools', ...input.deniedPaths.map((path) => `Read(/${path.replace(/\/+$/, '')}/**)`)] : []),
-      '--agents', JSON.stringify({ worker }),
+      ...input.subagents?.length ? ['--agents', JSON.stringify(subagents)] : [],
       '--append-system-prompt', input.ceoPrompt,
     ],
   };

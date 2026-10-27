@@ -20,3 +20,12 @@ export async function optionsOf(user: User, label: string | HTMLElement) {
   await user.keyboard('{Escape}');
   return { labels, disabled };
 }
+
+export const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status });
+
+/** Parsed bodies of the requests sent to `path` with `method` (bodiless requests appear as `undefined`). */
+export function sent(fetchMock: { mock: { calls: unknown[][] } }, path: string, method = 'POST') {
+  return fetchMock.mock.calls
+    .filter(([url, init]) => url === path && ((init as RequestInit | undefined)?.method ?? 'GET') === method)
+    .map(([, init]) => (init as RequestInit).body ? JSON.parse(String((init as RequestInit).body)) : undefined);
+}

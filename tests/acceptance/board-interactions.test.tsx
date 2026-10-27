@@ -142,10 +142,10 @@ describe('workspace navigation and optional preferences', () => {
     expect(screen.queryByRole('dialog', { name: 'Workspace sidebar' })).toBeNull();
   });
 
-  it('supports the members route and unknown-route fallback without a switcher for a single organization', async () => {
+  it('supports the members route and unknown-route fallback without a switcher for a collaborator in a single organization', async () => {
     window.history.replaceState({}, '', '/#members');
     vi.stubGlobal('fetch', vi.fn(async (url: string) => url === '/api/catalog' ? json(catalog) : json({ tasks: [], total: 0 })));
-    render(<Workspace user={user} onSessionExpired={vi.fn()} />);
+    render(<Workspace user={{ ...user, role: 'collaborator', organizations: [{ ...user.organizations[0]!, role: 'collaborator' }] }} onSessionExpired={vi.fn()} />);
     expect(await screen.findByRole('heading', { name: 'Members' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Switch organization/ })).toBeNull();
     window.history.replaceState({}, '', '/#unknown');

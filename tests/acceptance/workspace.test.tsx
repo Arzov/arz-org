@@ -9,10 +9,10 @@ import { choose } from '../ui.ts';
 
 const user = { id: 'synthetic-admin', email: 'admin@arzov.local', role: 'admin' as const, mustChangePassword: false, name: 'Synthetic Person', instanceOwner: false, organization: { id: 'org-arzov', key: 'arzov', name: 'Arzov' }, organizations: [{ id: 'org-arzov', key: 'arzov', name: 'Arzov', role: 'admin' as const }] };
 const catalog = {
-  organization: { key: 'arzov', name: 'Arzov' }, revision: 'synthetic',
-  projects: [{ key: 'arzov', name: 'Arzov', acronym: 'arz' }, { key: 'streeling', name: 'Streeling', acronym: 'stg' }],
-  agents: [{ key: 'ceo', name: 'CEO', role: 'ceo', skills: ['arzov/arz-str-core'], profiles: ['codex', 'claude'] }],
-  skills: [{ key: 'arzov/arz-str-core', name: 'arz-str-core', description: 'Shared rules', project: 'arzov' }],
+  organization: { id: 'org-arzov', key: 'arzov', name: 'Arzov' }, revision: 'synthetic',
+  projects: [{ key: 'arzov', name: 'Arzov', acronym: 'ARZ', repositories: [] }, { key: 'streeling', name: 'Streeling', acronym: 'STG', repositories: [] }],
+  agents: [{ key: 'ceo', name: 'CEO', reportsTo: null, skills: ['arz-str-core'], version: 1, profiles: ['codex', 'claude'] }],
+  skills: [{ id: 's-core', key: 'arz-str-core', name: 'arz-str-core', description: 'Shared rules', scope: 'organization', version: 1 }],
 };
 const task = {
   id: 'synthetic-task', identifier: 'STG-1', title: 'Match filters', description: 'Task details',
@@ -191,6 +191,28 @@ describe('Paperclip-inspired workspace with real task endpoints', () => {
     release(response({ task }));
     await waitFor(() => expect(reload).not.toBeDisabled());
     document.body.removeAttribute('tabindex');
+  });
+
+  it('refreshes the catalog after a definition changes so every page reflects it', async () => {
+    window.history.replaceState({}, '', '/#projects');
+    let projects = catalog.projects;
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/api/catalog') return response({ ...catalog, projects });
+      if (url === '/api/projects' && init?.method === 'POST') {
+        projects = [...projects, { key: 'web', name: 'Website', acronym: 'WEB', repositories: [] }];
+        return response({ project: projects[2], task: { identifier: 'ORG-30' } }, 201);
+      }
+      return response({}, 404);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<Workspace user={user} onSessionExpired={vi.fn()} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'New project' }));
+    const dialog = screen.getByRole('dialog', { name: 'New project' });
+    await userEvent.type(within(dialog).getByLabelText('Name'), 'Website');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save project' }));
+    expect(await screen.findByRole('heading', { name: 'Website' })).toBeTruthy();
+    expect(screen.getByRole('status')).toHaveTextContent('Saved. Recorded as ORG-30.');
+    expect(fetchMock.mock.calls.filter(([url]) => url === '/api/catalog')).toHaveLength(2);
   });
 
   it('moves a dragged card through the versioned API and exposes server-backed project/status filters', async () => {

@@ -5,27 +5,31 @@ import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { hashPassword } from 'better-auth/crypto';
 import { z } from 'zod';
-import { loadConfiguration } from '../../../packages/configuration/src/index.ts';
-import { loadReconciliations } from '../../../packages/configuration/src/reconciliation.ts';
 import { openPersistence, schema, writePrivateFile } from '../../../packages/persistence/src/index.ts';
 import { readFile, rm } from 'node:fs/promises';
 import { createCredentialLock } from './credential-lock.ts';
-import { loadAgentPrompts, type AgentRunner } from '../../../packages/runner/src/claude.ts';
+import type { AgentRunner } from '../../../packages/runner/src/claude.ts';
+import { dirname, join } from 'node:path';
 import { registerChatRoutes } from './chat.ts';
 import { createRunTokens, mcpRunContext, registerMcpRoutes } from './mcp.ts';
 import { registerConnectionRoutes, type UserConnections } from './connections.ts';
 import { registerTaskRoutes } from './tasks.ts';
-import { registerAgentRoutes } from './agents.ts';
+import { registerDefinitionRoutes } from './definitions.ts';
+import { createRunWorkspaces } from './workspace.ts';
+import { importDefinitions } from './import.ts';
 import { publicUser, registerOrganizationRoutes, resolveOrganization, type Actor } from './organizations.ts';
 
 export interface AppOptions {
   databasePath: string;
-  configRoot: string;
   baseUrl: string;
   authSecret: string;
   /** Automation and tests only: create a first admin with a one-use password file. Servers use first-run setup instead. */
   bootstrapEmail?: string;
   bootstrapPasswordFile?: string;
+  /** Organization created with the programmatic bootstrap admin (default Arzov). */
+  bootstrapOrganization?: { key: string; name: string };
+  /** Definitions folder imported into that organization when it is bootstrapped (automation and tests). */
+  bootstrapImport?: string;
   /** First-run setup token file, written (mode 0600) while the server has no accounts. */
   setupTokenFile?: string;
   now?: () => Date;
@@ -68,20 +72,22 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
   }
   if (options.authSecret.length < 32) throw new Error('A persistent authentication secret of at least 32 characters is required.');
   const bootstrapEmail = email.parse(options.bootstrapEmail ?? 'admin@arzov.local');
-  const configuration = await loadConfiguration(options.configRoot);
-  const prompts = await loadAgentPrompts(options.configRoot);
-  const reconciliations = await loadReconciliations(options.configRoot);
   const now = options.now ?? (() => new Date());
   const persistence = openPersistence(options.databasePath);
+  // Each agent run gets a throwaway workspace next to the database.
+  const workspaces = createRunWorkspaces(join(dirname(options.databasePath), 'runs'));
+  await workspaces.clear();
   let app: FastifyInstance | undefined;
   try {
-    persistence.reconcileConfiguration(configuration, reconciliations);
-    persistence.ensureInstallation(configuration);
     if (options.bootstrapPasswordFile && persistence.needsSetup()) {
       const temporaryPassword = randomBytes(32).toString('base64url');
-      persistence.bootstrap(configuration, bootstrapEmail, await hashPassword(temporaryPassword), options.bootstrapPasswordFile, temporaryPassword);
+      persistence.bootstrap(options.bootstrapOrganization ?? { key: 'arzov', name: 'Arzov' }, bootstrapEmail, await hashPassword(temporaryPassword), options.bootstrapPasswordFile, temporaryPassword);
+      const admin = persistence.findUser(bootstrapEmail)!;
+      if (options.bootstrapImport) await importDefinitions(persistence, { root: options.bootstrapImport, organizationId: persistence.organizations.of(admin.id)[0]!.id, actorId: admin.id, now: now(), seed: true });
     }
     persistence.tasks.initializeCatalog();
+    // An organization is never without agents (also for organizations that predate stored definitions).
+    persistence.organizations.ensureAgents((organizationId, adminId) => persistence.definitions.in(organizationId).seedDefaultAgent(adminId, now()));
     // A server without accounts waits for its owner: the one-time token is only readable on the host.
     let setupToken: string | undefined;
     if (persistence.needsSetup() && options.setupTokenFile) {
@@ -163,17 +169,24 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
     }
 
     registerTaskRoutes(server, {
-      tasks: persistence.tasks, authorize: (request, reply) => authorize(request, reply, true), now, catalog: () => persistence.catalog(),
+      tasks: persistence.tasks, authorize: (request, reply) => authorize(request, reply, true), now,
+      publication: (taskId, actor) => persistence.definitions.in(actor.organizationId).publication(taskId, actor),
+      projects: (organizationId) => persistence.definitions.in(organizationId).projects().map((project) => ({ key: project.key, repositories: project.repositories.map((repository) => repository.github.split('/')[1]!) })),
       github: (userId) => {
         const repositories = options.connections?.(userId).repositories;
         return repositories?.linkedPullRequests ? { linkedPullRequests: repositories.linkedPullRequests } : undefined;
       },
     });
-    registerAgentRoutes(server, { root: () => options.configRoot, catalog: () => persistence.catalog(), tasks: persistence.tasks, authorize: (request, reply) => authorize(request, reply, true), now });
+    registerDefinitionRoutes(server, { persistence, authorize: (request, reply) => authorize(request, reply, true), now });
     registerConnectionRoutes(server, { connections: options.connections, authorize: (request, reply) => authorize(request, reply, true) });
     const runTokens = createRunTokens();
     registerMcpRoutes(server, { tasks: persistence.tasks, repositories: (userId) => options.connections?.(userId).repositories, tokens: runTokens, now });
-    registerChatRoutes(server, { persistence, runContext: mcpRunContext(runTokens, options.mcpUrl ?? `${base.origin}/api/mcp`), runner: options.agentRunner, prompts: () => ({ ceo: { system: prompts.ceo, subagents: { worker: prompts.worker } } }), cwd: () => options.configRoot, environment: options.environment, authorize: (request, reply) => authorize(request, reply, true), now });
+    registerChatRoutes(server, { persistence, runContext: mcpRunContext(runTokens, options.mcpUrl ?? `${base.origin}/api/mcp`), runner: options.agentRunner, workspace: (run, actor) => {
+      const definitions = persistence.definitions.in(actor.organizationId);
+      return workspaces.prepare({
+        runId: run.runId, organization: persistence.organizations.get(actor.organizationId)!.name, agents: definitions.agents(), primaryKey: run.agentKey, skills: definitions.runtimeSkills(actor.id),
+      });
+    }, environment: options.environment, authorize: (request, reply) => authorize(request, reply, true), now });
     server.get('/api/health', async () => ({ status: 'ok' }));
     const sessionHandler = async (request: FastifyRequest, reply: FastifyReply) => {
       const user = await authenticate(request, reply);
@@ -226,11 +239,6 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
         return { success: true };
       });
     });
-    server.get('/api/catalog', async (request, reply) => {
-      if (!await authorize(request, reply, true)) return;
-      return persistence.catalog();
-    });
-    server.post('/api/organizations', async (_request, reply) => fail(reply, 403, 'Creating organizations is not available yet'));
     registerOrganizationRoutes(server, {
       persistence, now, setupToken: () => setupToken,
       authorize: (request, reply, admin = false) => authorize(request, reply, true, admin),

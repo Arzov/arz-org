@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { HARNESS_EFFORTS, isValidEffort, isValidModel } from '../../packages/domain/src/runtimes.ts';
 import { adapters, runtimeInstructions } from '../../packages/runner/src/adapters.ts';
 
-const base = { cwd: '/app', systemPrompt: 'CEO rules', workerPrompt: 'Worker rules', prompt: 'Message from a@b.c:\nHi', mcp: { url: 'http://127.0.0.1:3000/api/mcp', token: 'run-token' } };
+const base = { cwd: '/app', systemPrompt: 'CEO rules', subagents: [{ key: 'worker', description: 'Worker', prompt: 'Worker rules' }], prompt: 'Message from a@b.c:\nHi', mcp: { url: 'http://127.0.0.1:3000/api/mcp', token: 'run-token' } };
 
 describe('runtime model and effort validation', () => {
   it('validates models and efforts per harness', () => {
@@ -73,6 +73,15 @@ describe('Codex adapter', () => {
 
 describe('OpenCode adapter', () => {
   const opencode = adapters.opencode;
+  it('keeps a distinct primary configuration when subagent keys resemble the internal primary name', () => {
+    const subagents = ['arzov-primary', 'arzov-primary-1'].map(key => ({ key, description: key, prompt: `${key} instructions` }));
+    const invocation = opencode.invocation({ ...base, subagents, model: 'opencode/big-pickle', effort: null, sessionRef: null, resume: false });
+    const config = JSON.parse(invocation.env.OPENCODE_CONFIG_CONTENT!);
+    const selected = invocation.args[invocation.args.indexOf('--agent') + 1]!;
+    expect(subagents.map(agent => agent.key)).not.toContain(selected);
+    expect(config.agent[selected]).toMatchObject({ mode: 'primary', prompt: 'CEO rules' });
+    for (const agent of subagents) expect(config.agent[agent.key]).toMatchObject({ mode: 'subagent', prompt: agent.prompt, tools: { task: false } });
+  });
   // Shapes captured from a real `opencode run --format json` (1.19.0) with a `worker` subagent.
   const session = 'ses_parent';
   const events = [
@@ -88,17 +97,17 @@ describe('OpenCode adapter', () => {
   it('runs opencode with a config-defined read-only CEO and worker, MCP header, variant and session', () => {
     const first = opencode.invocation({ ...base, model: 'opencode/big-pickle', effort: 'high', sessionRef: null, resume: false });
     expect(first.command).toBe('opencode');
-    expect(first.args).toEqual(['run', '--format', 'json', '--thinking', '--agent', 'ceo', '-m', 'opencode/big-pickle', '--variant', 'high', '--', base.prompt]);
+    expect(first.args).toEqual(['run', '--format', 'json', '--thinking', '--agent', 'arzov-primary', '-m', 'opencode/big-pickle', '--variant', 'high', '--', base.prompt]);
     expect(first.stdin).toBe('');
     const config = JSON.parse(first.env.OPENCODE_CONFIG_CONTENT!);
     expect(config.autoupdate).toBe(false);
     expect(config.share).toBe('disabled');
-    expect(config.agent.ceo).toMatchObject({ mode: 'primary', prompt: 'CEO rules', tools: { write: false, edit: false, bash: false, patch: false } });
+    expect(config.agent['arzov-primary']).toMatchObject({ mode: 'primary', prompt: 'CEO rules', tools: { write: false, edit: false, bash: false, patch: false } });
     expect(config.agent.worker).toMatchObject({ mode: 'subagent', prompt: 'Worker rules', tools: { write: false, edit: false, bash: false, task: false } });
     expect(config.permission).toMatchObject({ edit: 'deny', bash: 'deny', webfetch: 'deny', question: 'deny', external_directory: 'deny' });
     expect(config.mcp.arzov).toEqual({ type: 'remote', url: base.mcp.url, enabled: true, headers: { Authorization: 'Bearer run-token' } });
     const resumed = opencode.invocation({ ...base, model: 'openai/gpt-4.1', effort: null, sessionRef: session, resume: true, mcp: undefined });
-    expect(resumed.args).toEqual(['run', '--format', 'json', '--thinking', '--agent', 'ceo', '-m', 'openai/gpt-4.1', '--session', session, '--', base.prompt]);
+    expect(resumed.args).toEqual(['run', '--format', 'json', '--thinking', '--agent', 'arzov-primary', '-m', 'openai/gpt-4.1', '--session', session, '--', base.prompt]);
     expect(JSON.parse(resumed.env.OPENCODE_CONFIG_CONTENT!).mcp).toEqual({});
   });
 
@@ -142,9 +151,11 @@ describe('Claude adapter through the shared interface', () => {
 describe('runtime-specific instructions', () => {
   it('tell each CLI how to read and delegate, and forbid pausing for human input', () => {
     expect(runtimeInstructions('codex')).toMatch(/read-only shell commands/);
-    expect(runtimeInstructions('codex')).toMatch(/`worker` agent role/);
+    expect(runtimeInstructions('codex', ['worker'])).toMatch(/subagents \(`worker`\) by spawning their agent role/);
+    expect(runtimeInstructions('claude', ['worker', 'designer'])).toMatch(/`worker`, `designer`\) with the Agent tool/);
+    expect(runtimeInstructions('codex')).toMatch(/You have no subagents/);
     expect(runtimeInstructions('claude')).toMatch(/Read, Grep and Glob/);
-    expect(runtimeInstructions('opencode')).toMatch(/task tool/);
+    expect(runtimeInstructions('opencode', ['worker'])).toMatch(/task tool/);
     for (const harness of ['claude', 'codex', 'opencode'] as const) expect(runtimeInstructions(harness)).toMatch(/never ask the user questions or wait for confirmation/);
   });
 });
@@ -174,7 +185,7 @@ describe('activity and failure classification', () => {
     expect(codex).toEqual([
       { kind: 'activity', agent: 'ceo', text: "Run bash -lc 'cat projects/registry.yaml'" },
       { kind: 'activity', agent: 'ceo', text: 'arzov · list_tasks' },
-      { kind: 'delegation-started', ref: 'i3', agentType: 'worker', description: 'Worker sub-agent' },
+      { kind: 'delegation-started', ref: 'i3', agentType: '', description: 'Subagent' },
       { kind: 'delegation-finished', ref: 'i3', succeeded: true, summary: '' },
       { kind: 'activity', agent: 'ceo', text: 'Search arzov' },
     ]);

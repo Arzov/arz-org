@@ -80,10 +80,13 @@ React primitives live in `src/ui/`; class names are the styling contract.
 | Checkbox | `ui/Checkbox.tsx` (Radix) | Always with a visible label |
 | Menu | `ui/Menu.tsx` (Radix) | Row/entity actions behind `…`; destructive items marked |
 | Modal / sheet | `Modal.tsx` | Focus trapped; Escape closes unless busy; sheet for task details |
-| Organization switcher | `OrganizationSwitcher.tsx`, `.organization-switcher` | Sidebar brand: active organization and your role; Radix radio menu only when you belong to several |
+| Organization switcher | `OrganizationSwitcher.tsx`, `.organization-switcher` | Sidebar brand: active organization and your role; Radix radio menu when you belong to several or may create one (admins, instance owner): "Create organization" opens a dialog and switches to the new organization |
 | Member row | `Members.tsx`, `.member-list > .member-row` | Name, email, "You", joined date; admins get a role select and a `…` remove action with confirmation |
 | Card | `.card`, `.card-title`, `.card-description`, `.card-section`, `.card-label`, `.card-actions` | Bordered, radius-lg; actions in a bottom row |
 | Chip | `.chip-list > .chip` | Mono identifiers (skills) |
+| Tabs | `.tabs > [role="tab"]` | Sections of one page (Skills: Organization · Mine · Built-in); active tab underlined in brand, count in `.tab-count` |
+| Definition editors | `Definitions.tsx` (`MarkdownField`, `Confirm`, `VersionHistory`) | Markdown with Edit/Preview, destructive confirmation keeping the server's refusal in the dialog, version list; success notices name the recorded `ORG` task |
+| Branch model editor | `BranchModel.tsx`, `.branch-model-editor`, `.branch-rows` | GitFlow by default; custom rows of pattern, purpose, base, target |
 | Usage meter | `ui/UsageMeter.tsx` | `role="meter"`; warning ≥75%, danger ≥90% |
 | Connector card | `ui/ConnectorCard.tsx` | Icon, title, state badge, body, provider usage |
 | Work block | `ChatThread.tsx`, `.work-block` | Collapsible run log: thinking, tools, delegation |

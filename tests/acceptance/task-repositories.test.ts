@@ -45,7 +45,7 @@ describe('task repositories and their pull requests', () => {
     return response.cookies.map((entry) => `${entry.name}=${entry.value}`).join('; ');
   }
   async function start(connections?: Connections) {
-    app = await createApp({ databasePath: join(directory, 'app.sqlite'), configRoot: process.cwd(), baseUrl: origin, authSecret: 'synthetic-repos-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial'), connections: connections && (() => connections) });
+    app = await createApp({ databasePath: join(directory, 'app.sqlite'), baseUrl: origin, authSecret: 'synthetic-repos-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: process.cwd(), connections: connections && (() => connections) });
   }
   beforeEach(async () => {
     directory = await mkdtemp(join(tmpdir(), 'arz-task-repos-'));
@@ -79,7 +79,7 @@ describe('task repositories and their pull requests', () => {
     expect(Object.keys(response.json().pullRequests)).toEqual([arzov.id, streeling.id]);
     expect(response.json().inaccessible).toEqual(['stg-infra']);
     expect(linkedPullRequests).toHaveBeenCalledWith(['stg-api', 'stg-app', 'stg-infra'], ['STG-1']);
-    expect(linkedPullRequests).toHaveBeenCalledWith(['arz-org', 'arz-credentials'], ['ARZ-1']);
+    expect(linkedPullRequests).toHaveBeenCalledWith(['arz-credentials', 'arz-org'], ['ARZ-1']);
     expect((await app.inject({ url: '/api/tasks/pull-requests', headers: headers() })).statusCode).toBe(400);
     expect((await app.inject({ url: `/api/tasks/pull-requests?ids=${streeling.id}`, headers: { origin } })).statusCode).toBe(401);
     linkedPullRequests.mockRejectedValueOnce(new GitHubError(503, 'GitHub is not connected'));

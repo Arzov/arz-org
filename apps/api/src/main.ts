@@ -5,7 +5,6 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import fastifyStatic from '@fastify/static';
 import { writePrivateFile } from '../../../packages/persistence/src/index.ts';
-import { parse as parseYaml } from 'yaml';
 import { createProcessRunner } from '../../../packages/runner/src/claude.ts';
 import { createUserHomes } from '../../../packages/runner/src/homes.ts';
 import { createApp } from './app.ts';
@@ -29,16 +28,13 @@ async function main() {
   }
   const port = Number(process.env.ARZ_PORT ?? '3000');
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('ARZ_PORT must be an integer between 1 and 65535.');
-  const configRoot = resolve(process.env.ARZ_CONFIG_ROOT ?? process.cwd());
-  // The GitHub owner comes from the central repository in the project registry (for example `Arzov/arz-org`).
-  const registry = parseYaml(await readFile(resolve(configRoot, 'projects/registry.yaml'), 'utf8')) as { central_repository?: { github?: string } };
-  const owner = registry.central_repository?.github?.split('/')[0] ?? 'Arzov';
+  // GitHub owner for repository reads until each organization links its own GitHub organization.
+  const owner = process.env.ARZ_GITHUB_OWNER || 'Arzov';
   const home = process.env.HOME ?? '/home/node';
   const homes = createUserHomes(resolve(home, 'users'));
   const personal = createPersonalServices({ homes, owner });
   const app = await createApp({
     databasePath,
-    configRoot,
     baseUrl: process.env.ARZ_BASE_URL ?? 'http://localhost:3000',
     authSecret,
     // A server without accounts waits for first-run setup, protected by this one-time token.

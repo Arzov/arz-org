@@ -11,8 +11,8 @@ const user = { id: 'synthetic-admin', email: 'admin@arzov.local', role: 'admin',
 const catalog = {
   organization: { key: 'arzov', name: 'Arzov' }, revision: 'synthetic-revision',
   projects: [{ key: 'streeling', name: 'Streeling', acronym: 'stg' }],
-  agents: [{ key: 'worker-codex', name: 'Worker-Codex', role: 'general', reportsTo: 'ceo', profiles: ['codex'], skills: ['arzov/arz-str-worker'], instructionHash: 'instruction-hash', description: 'Runs bounded packages.' }],
-  skills: [{ key: 'arzov/arz-str-worker', name: 'arz-str-worker', project: 'arzov', description: 'Bounded execution', contentHash: 'content-hash' }],
+  agents: [{ key: 'worker-codex', name: 'Worker-Codex', reportsTo: 'ceo', profiles: ['codex'], skills: ['arz-str-worker'], version: 1, description: 'Runs bounded packages.' }],
+  skills: [{ id: 's-worker', key: 'arz-str-worker', name: 'arz-str-worker', scope: 'organization', description: 'Bounded execution', version: 1 }],
 };
 function json(value: unknown, status = 200) { return new Response(JSON.stringify(value), { status }); }
 const newAccountInvitation = { organization: { name: 'Arzov' }, email: 'friend@example.com', existingAccount: false };
@@ -148,11 +148,11 @@ describe('complete first-slice browser flows with mocked HTTP boundary', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Retry session check' }));
     await screen.findByRole('heading', { name: 'Catalog unavailable' });
     await userEvent.click(screen.getByRole('button', { name: 'Retry catalog' }));
-    expect(await screen.findByText('No projects in this snapshot.')).toBeTruthy();
+    expect(await screen.findByText('No projects yet.')).toBeTruthy();
     await userEvent.click(screen.getByRole('link', { name: 'Agents' }));
-    expect(await screen.findByText('No agents in this snapshot.')).toBeTruthy();
+    expect(await screen.findByText('No agents yet.')).toBeTruthy();
     await userEvent.click(screen.getByRole('link', { name: 'Skills' }));
-    expect(await screen.findByText('No skills in this snapshot.')).toBeTruthy();
+    expect(await screen.findByText('No organization skills yet.')).toBeTruthy();
   });
 
   it('returns to sign-in when catalog authorization expires and handles sign-out errors', async () => {

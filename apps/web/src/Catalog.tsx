@@ -1,20 +1,24 @@
 import { useEffect, useState } from 'react';
-import { FolderGit2 } from 'lucide-react';
 import { ApiError, failureMessage, request } from './api';
-import { BranchModelSummary } from './BranchModel';
 import type { CustomBranchModel } from '../../../packages/domain/src/branch-model';
-import { Badge } from './ui/Badge';
-import { PageHeader } from './ui/PageHeader';
 
-interface Definition { key: string; name: string }
+export interface Repository { id: string; github: string; layer: string; purpose: string; branchModel?: CustomBranchModel }
+/** `acronym` is the task prefix; the `ORG` system project is reserved for organization and app changes. */
+export interface Project { key: string; name: string; acronym?: string; description?: string; system?: boolean; repositories?: Repository[] }
+/** `profiles` limits the runtimes an agent runs on; every runtime when absent. */
+export interface Agent { key: string; name: string; description?: string; reportsTo?: string | null; skills?: string[]; version?: number; profiles?: string[] }
+export type SkillScope = 'builtin' | 'organization' | 'personal';
+/** `key` equals `name`; personal skills are only ever the signed-in person's own. */
+export interface Skill { id: string; key: string; name: string; description?: string; scope: SkillScope; ownerId?: string; version?: number; publishedTo?: string; pendingTask?: string }
 export interface CatalogData {
-  organization: Definition;
+  organization: { id?: string; key: string; name: string };
   revision: string;
-  projects: (Definition & { acronym?: string; description?: string; repositories?: { github: string; layer: string; purpose: string; branchModel?: CustomBranchModel }[] })[];
-  agents: (Definition & { role: string; reportsTo?: string; description?: string; profiles?: string[]; skills?: string[]; instructionHash?: string })[];
-  skills: (Definition & { description?: string; project?: string; contentHash?: string })[];
+  projects: Project[];
+  agents: Agent[];
+  skills: Skill[];
 }
 
+/** Everything the organization defines. `retry` reloads it, also after a successful change. */
 export function useCatalog(onSessionExpired: () => void) {
   const [data, setData] = useState<CatalogData | null>(null);
   const [error, setError] = useState('');
@@ -30,42 +34,10 @@ export function useCatalog(onSessionExpired: () => void) {
     }).catch(error => {
       if (controller.signal.aborted) return;
       if (error instanceof ApiError && error.status === 401) onSessionExpired();
-      else setError(failureMessage(error, 'Unable to load the approved catalog. Check your connection and access, then try again.'));
+      else setError(failureMessage(error, 'Unable to load the organization catalog. Check your connection and access, then try again.'));
     });
     return () => controller.abort();
   }, [attempt, onSessionExpired]);
 
   return { data, error, retry: () => setAttempt(value => value + 1) };
-}
-
-/** Projects: what each one is about, what each of its repositories is for and how its branches flow. */
-export function ProjectsPage({ data }: { data: CatalogData }) {
-  return <div className="catalog">
-    <PageHeader title="Projects" description="Each task belongs to one project. Repositories come from the project registry." />
-    <ul className="project-list">{data.projects.map(project => {
-      const skills = data.skills.filter(skill => skill.project === project.key).length;
-      return <li className="card project-card" key={project.key}>
-        <div className="project-card-header">
-          <span className="project-icon" aria-hidden="true">{(project.acronym ?? project.name).slice(0, 3).toUpperCase()}</span>
-          <div><h2>{project.name}</h2><p>{project.description ?? 'No description yet.'}</p></div>
-          <a className="project-skills" href="#skills">{skills} {skills === 1 ? 'skill' : 'skills'}</a>
-        </div>
-        {project.repositories?.length ? <ul className="repository-purposes" aria-label={`${project.name} repositories`}>{project.repositories.map(repository => <li key={repository.github}>
-          <FolderGit2 size={16} aria-hidden="true" />
-          <div><a href={`https://github.com/${repository.github}`} target="_blank" rel="noopener noreferrer">{repository.github.split('/')[1]}</a> <Badge tone="solid">{repository.layer}</Badge><p>{repository.purpose}</p><BranchModelSummary model={repository.branchModel} /></div>
-        </li>)}</ul> : <p className="muted">No repositories registered.</p>}
-      </li>;
-    })}</ul>
-    {!data.projects.length && <p className="muted">No projects in this snapshot.</p>}
-  </div>;
-}
-
-/** Skills the agents can load, with what each is for. */
-export function SkillsPage({ data }: { data: CatalogData }) {
-  return <div className="catalog">
-    <PageHeader title="Skills" description="Reusable capabilities agents load on demand." />
-    <ul className="skill-list">{data.skills.map(skill => <li className="skill-row" key={skill.key}><div><h2>{skill.name}</h2>{skill.description && <p>{skill.description}</p>}</div>{skill.project && <Badge tone="solid">{data.projects.find(project => project.key === skill.project)?.acronym ?? skill.project}</Badge>}</li>)}</ul>
-    {!data.skills.length && <p className="muted">No skills in this snapshot.</p>}
-    <p className="revision">Snapshot <code title={data.revision}>{data.revision.slice(0, 12)}</code></p>
-  </div>;
 }

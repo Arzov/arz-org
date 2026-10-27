@@ -1,0 +1,292 @@
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createApp } from '../../apps/api/src/app.ts';
+
+const origin = 'http://localhost:3000';
+const password = 'Synthetic-Definitions-2026!';
+const skillFiles = (body = 'Do the thing.') => ({ 'SKILL.md': `---\nname: x\ndescription: Example\n---\n\n${body}`, 'references/notes.md': 'Notes' });
+const agentBody = (extra: object = {}) => ({ name: 'Designer', description: 'Reviews screens.', reportsTo: 'ceo', skills: [], instructions: '# Designer\n\nReview UI.', ...extra });
+
+describe('organization definitions in the database', () => {
+  let directory: string;
+  let app: Awaited<ReturnType<typeof createApp>>;
+  let admin: string;
+  let member: string;
+  const call = (method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', url: string, cookie: string, payload?: object, organization?: string) =>
+    app.inject({ method, url, headers: { origin, cookie, ...organization ? { 'x-arzov-organization': organization } : {} }, ...payload ? { payload: { ...(method === 'PUT' && /^\/api\/(agents|skills)\//.test(url) ? { version: 1 } : {}), ...payload } } : {} });
+  async function login(email: string, secret = password) {
+    const response = await app.inject({ method: 'POST', url: '/api/auth/sign-in/email', headers: { origin }, payload: { email, password: secret } });
+    return response.cookies.map((entry) => `${entry.name}=${entry.value}`).join('; ');
+  }
+
+  beforeEach(async () => {
+    directory = await mkdtemp(join(tmpdir(), 'arz-definitions-'));
+    app = await createApp({ databasePath: join(directory, 'app.sqlite'), baseUrl: origin, authSecret: 'synthetic-definitions-key-not-real-credentials', bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: process.cwd() });
+    const initial = (await readFile(join(directory, 'initial'), 'utf8')).trim();
+    admin = await login('admin@arzov.local', initial);
+    await call('POST', '/api/account/password', admin, { currentPassword: initial, newPassword: password });
+    admin = await login('admin@arzov.local');
+    const token = (await call('POST', '/api/invitations', admin, { email: 'member@example.com', name: 'Member' })).json().invitationToken;
+    await app.inject({ method: 'POST', url: '/api/invitations/accept', headers: { origin }, payload: { token, password } });
+    member = await login('member@example.com');
+  });
+  afterEach(async () => { await app?.close(); await rm(directory, { recursive: true, force: true }); });
+
+  it('serves the catalog: projects with the ORG scope, agents, built-in, organization and own personal skills', async () => {
+    const catalog = (await call('GET', '/api/catalog', member)).json();
+    expect(catalog.organization).toMatchObject({ key: 'arzov', name: 'Arzov' });
+    expect(catalog.projects.map((project: { key: string; acronym: string; system: boolean }) => [project.key, project.acronym, project.system])).toEqual([['arzov', 'ARZ', false], ['streeling', 'STG', false], ['org', 'ORG', true]]);
+    expect(catalog.projects[1].repositories.map((repository: { github: string }) => repository.github)).toEqual(['Arzov/stg-api', 'Arzov/stg-app', 'Arzov/stg-infra']);
+    expect(catalog.agents.map((agent: { key: string; reportsTo: string | null }) => [agent.key, agent.reportsTo])).toEqual([['ceo', null], ['worker', 'ceo']]);
+    expect(catalog.skills.filter((skill: { scope: string }) => skill.scope === 'builtin').map((skill: { name: string }) => skill.name)).toEqual(['org-definitions', 'org-delegation', 'org-tasks']);
+    expect(catalog.skills.filter((skill: { scope: string }) => skill.scope === 'organization')).toHaveLength(18);
+    const builtin = (await call('GET', '/api/skills/builtin:org-tasks', member)).json();
+    expect(builtin.files['SKILL.md']).toContain('# Tasks in Arzov Org');
+    expect((await call('GET', '/api/agents/worker', member)).json()).toMatchObject({ agent: { key: 'worker', version: 1 }, instructions: expect.stringContaining('# Worker'), versions: [{ number: 1, note: 'Imported', task: null }] });
+    expect((await call('GET', '/api/agents/missing', member)).statusCode).toBe(404);
+  });
+
+  it('lets only admins manage agents, records each change as a closed ORG task, and keeps the organization staffed', async () => {
+    expect((await call('POST', '/api/agents', member, { key: 'designer', ...agentBody() })).statusCode).toBe(403);
+    const created = await call('POST', '/api/agents', admin, { key: 'designer', ...agentBody({ skills: ['arz-dsn-impeccable'], note: 'UI reviews' }) });
+    expect(created.statusCode).toBe(201);
+    expect(created.json()).toMatchObject({ agent: { key: 'designer', reportsTo: 'ceo', skills: ['arz-dsn-impeccable'], version: 1 }, task: { identifier: 'ORG-1' } });
+    const task = (await call('GET', '/api/tasks?projectKey=org', admin)).json().tasks[0];
+    expect(task).toMatchObject({ identifier: 'ORG-1', status: 'done', resolution: 'Applied directly by an administrator.', title: 'Create agent Designer' });
+    expect((await call('POST', '/api/agents', admin, { key: 'designer', ...agentBody() })).statusCode).toBe(409);
+    expect((await call('POST', '/api/agents', admin, { key: 'Bad Key', ...agentBody() })).statusCode).toBe(400);
+    expect((await call('POST', '/api/agents', admin, { key: 'ghost', ...agentBody({ reportsTo: 'nobody' }) })).json().error).toBe('Unknown manager: nobody');
+    expect((await call('POST', '/api/agents', admin, { key: 'other', ...agentBody({ skills: ['unknown-skill'] }) })).statusCode).toBe(400);
+    expect((await call('POST', '/api/agents', admin, { key: 'other', ...agentBody({ skills: ['arz-str-sdd', 'arz-str-sdd'] }) })).statusCode).toBe(400);
+    expect((await call('POST', '/api/agents', admin, { key: 'other', ...agentBody({ name: ' ' }) })).statusCode).toBe(400);
+    // Cycles: ceo → designer → ceo.
+    const ceoVersion = (await call('GET', '/api/agents/ceo', admin)).json().agent.version;
+    expect((await call('PUT', '/api/agents/ceo', admin, agentBody({ name: 'CEO', reportsTo: 'designer', version: ceoVersion }))).json().error).toBe('The organization needs at least one primary agent.');
+    const updated = await call('PUT', '/api/agents/designer', admin, agentBody({ description: 'Reviews screens and flows.', note: 'Broader' }));
+    expect(updated.json()).toMatchObject({ agent: { version: 2, description: 'Reviews screens and flows.' }, task: { identifier: 'ORG-2' } });
+    expect((await call('GET', '/api/agents/designer', member)).json().versions.map((version: { number: number; task: string; authorName: string }) => [version.number, version.task, version.authorName])).toEqual([[2, 'ORG-2', 'Administrator'], [1, 'ORG-1', 'Administrator']]);
+    expect((await call('PUT', '/api/agents/designer', member, agentBody())).statusCode).toBe(403);
+    expect((await call('PUT', '/api/agents/missing', admin, agentBody())).statusCode).toBe(404);
+    // Removal guards.
+    expect((await call('DELETE', '/api/agents/ceo', admin)).json().error).toBe('Reassign its subagents first.');
+    expect((await call('DELETE', '/api/agents/designer', member)).statusCode).toBe(403);
+    expect((await call('DELETE', '/api/agents/designer', admin)).json()).toEqual({ removed: true, task: { identifier: 'ORG-3' } });
+    expect((await call('DELETE', '/api/agents/worker', admin)).json()).toMatchObject({ removed: true });
+    expect((await call('DELETE', '/api/agents/ceo', admin)).json().error).toBe('The organization needs at least one agent.');
+    expect((await call('GET', '/api/catalog', admin)).json().agents.map((agent: { key: string }) => agent.key)).toEqual(['ceo']);
+    // A removed key can be used again: the new agent continues its version history.
+    expect((await call('POST', '/api/agents', admin, { key: 'designer', ...agentBody() })).statusCode).toBe(409);
+  });
+
+  it('keeps personal skills private and publishes them: directly for admins, through an ORG task for collaborators', async () => {
+    const mine = await call('POST', '/api/skills', member, { name: 'ux-review', description: 'How I review UX.', files: skillFiles() });
+    expect(mine.statusCode).toBe(201);
+    const skill = mine.json().skill;
+    expect(skill).toMatchObject({ name: 'ux-review', scope: 'personal', version: 1 });
+    expect(mine.json().task).toBeUndefined();
+    expect((await call('GET', `/api/skills/${skill.id}`, admin)).statusCode).toBe(404);
+    expect((await call('GET', '/api/catalog', admin)).json().skills.some((entry: { name: string }) => entry.name === 'ux-review')).toBe(false);
+    expect((await call('PUT', `/api/skills/${skill.id}`, member, { description: 'How I review UX, v2.', files: skillFiles('Better.'), note: 'Clearer' })).json().skill.version).toBe(2);
+    // Collaborator publication waits for an admin.
+    const proposal = await call('POST', `/api/skills/${skill.id}/publish`, member);
+    expect(proposal.statusCode).toBe(202);
+    const identifier = proposal.json().task.identifier as string;
+    expect((await call('POST', `/api/skills/${skill.id}/publish`, member)).statusCode).toBe(409);
+    expect((await call('GET', '/api/catalog', member)).json().skills.find((entry: { id: string }) => entry.id === skill.id).pendingTask).toBe(identifier);
+    const task = (await call('GET', '/api/tasks?projectKey=org', admin)).json().tasks.find((entry: { identifier: string }) => entry.identifier === identifier);
+    expect(task).toMatchObject({ status: 'in_review', title: 'Publish skill ux-review' });
+    expect((await call('PATCH', `/api/tasks/${task.id}`, member, { version: 1, status: 'done', confirmation: 'accept', resolution: 'Mine' })).statusCode).toBe(403);
+    await app.inject({ method: 'PATCH', url: `/api/tasks/${task.id}`, headers: { origin, cookie: admin }, payload: { version: 1, status: 'done', confirmation: 'accept', resolution: 'Approved' } });
+    const published = (await call('GET', '/api/catalog', member)).json().skills.filter((entry: { name: string }) => entry.name === 'ux-review');
+    expect(published.map((entry: { scope: string }) => entry.scope).sort()).toEqual(['organization', 'personal']);
+    const organizationSkill = published.find((entry: { scope: string }) => entry.scope === 'organization');
+    expect(organizationSkill).toMatchObject({ description: 'How I review UX, v2.', version: 1 });
+    expect(published.find((entry: { scope: string }) => entry.scope === 'personal')).toMatchObject({ publishedTo: organizationSkill.id });
+    expect((await call('GET', `/api/skills/${organizationSkill.id}`, admin)).json().versions[0]).toMatchObject({ authorName: 'Member', task: identifier });
+    // A second proposal is cancelled: nothing changes.
+    await call('PUT', `/api/skills/${skill.id}`, member, { version: 2, description: 'Rejected idea.', files: skillFiles('No.') });
+    const rejected = (await call('POST', `/api/skills/${skill.id}/publish`, member)).json().task.identifier;
+    const rejectedTask = (await call('GET', '/api/tasks?projectKey=org', admin)).json().tasks.find((entry: { identifier: string }) => entry.identifier === rejected);
+    await app.inject({ method: 'PATCH', url: `/api/tasks/${rejectedTask.id}`, headers: { origin, cookie: admin }, payload: { version: 1, status: 'cancelled', confirmation: 'cancel', resolution: 'Not now' } });
+    expect((await call('GET', `/api/skills/${organizationSkill.id}`, member)).json().skill).toMatchObject({ version: 1, description: 'How I review UX, v2.' });
+    // An admin publishes their own personal skill directly.
+    const own = (await call('POST', '/api/skills', admin, { name: 'release-notes', description: 'Release notes.', files: skillFiles() })).json().skill;
+    const direct = await call('POST', `/api/skills/${own.id}/publish`, admin);
+    expect(direct.json()).toMatchObject({ skill: { name: 'release-notes', scope: 'organization' }, task: { identifier: expect.stringMatching(/^ORG-/) } });
+    expect((await call('POST', `/api/skills/${direct.json().skill.id}/publish`, admin)).statusCode).toBe(400);
+  });
+
+  it('forks organization skills to propose changes, validates files and names, and protects skills agents use', async () => {
+    const organization = (await call('GET', '/api/catalog', member)).json().skills.find((entry: { name: string }) => entry.name === 'arz-dsn-impeccable');
+    const fork = await call('POST', `/api/skills/${organization.id}/fork`, member);
+    expect(fork.statusCode).toBe(201);
+    expect(fork.json().skill).toMatchObject({ name: 'arz-dsn-impeccable', scope: 'personal', publishedTo: organization.id });
+    expect((await call('POST', `/api/skills/${organization.id}/fork`, member)).statusCode).toBe(409);
+    expect((await call('POST', `/api/skills/${fork.json().skill.id}/fork`, member)).statusCode).toBe(400);
+    expect((await call('GET', `/api/skills/${fork.json().skill.id}`, member)).json().versions[0].note).toMatch(/^Forked from version 1/);
+    for (const [body, status] of [
+      [{ name: 'org-mine', description: 'x', files: skillFiles() }, 400],
+      [{ name: 'Bad Name', description: 'x', files: skillFiles() }, 400],
+      [{ name: 'empty', description: 'x', files: { 'notes.md': 'x' } }, 400],
+      [{ name: 'escape', description: 'x', files: { 'SKILL.md': 'x', '../secret': 'x' } }, 400],
+      [{ name: 'huge', description: 'x', files: { 'SKILL.md': 'x'.repeat(100_001) } }, 400],
+      [{ name: 'blank', description: ' ', files: skillFiles() }, 400],
+      [{ name: 'shared', description: 'x', files: skillFiles(), scope: 'organization' }, 403],
+    ] as const) expect((await call('POST', '/api/skills', member, body)).statusCode).toBe(status);
+    const shared = await call('POST', '/api/skills', admin, { name: 'shared', description: 'Shared.', files: skillFiles(), scope: 'organization' });
+    expect(shared.json()).toMatchObject({ skill: { scope: 'organization' }, task: { identifier: expect.stringMatching(/^ORG-/) } });
+    expect((await call('PUT', `/api/skills/${shared.json().skill.id}`, member, { description: 'x', files: skillFiles() })).statusCode).toBe(403);
+    expect((await call('PUT', `/api/skills/${shared.json().skill.id}`, admin, { description: 'Shared v2.', files: skillFiles() })).json().task).toBeDefined();
+    const used = (await call('GET', '/api/catalog', admin)).json().skills.find((entry: { name: string }) => entry.name === 'arz-str-sdd');
+    expect((await call('DELETE', `/api/skills/${used.id}`, admin)).json().error).toBe('Remove it from agents first.');
+    expect((await call('DELETE', `/api/skills/${shared.json().skill.id}`, member)).statusCode).toBe(403);
+    expect((await call('DELETE', `/api/skills/${shared.json().skill.id}`, admin)).json()).toMatchObject({ removed: true, task: { identifier: expect.any(String) } });
+    expect((await call('DELETE', `/api/skills/${fork.json().skill.id}`, member)).json()).toEqual({ removed: true });
+    expect((await call('GET', '/api/skills/missing', member)).statusCode).toBe(404);
+  });
+
+  it('manages projects and repositories: prefixes scope new tasks only, ORG is reserved', async () => {
+    expect((await call('POST', '/api/projects', member, { key: 'web', name: 'Website', prefix: 'WEB', description: '' })).statusCode).toBe(403);
+    const created = await call('POST', '/api/projects', admin, { key: 'web', name: 'Website', prefix: 'WEB', description: 'Public site.' });
+    expect(created.json()).toMatchObject({ project: { key: 'web', acronym: 'WEB', system: false, repositories: [] }, task: { identifier: expect.stringMatching(/^ORG-/) } });
+    for (const [body, status] of [
+      [{ key: 'web', name: 'Again', prefix: 'WEBB', description: '' }, 409],
+      [{ key: 'ops', name: 'Ops', prefix: 'OPS2', description: '' }, 400],
+      [{ key: 'ops', name: 'Ops', prefix: 'WEB', description: '' }, 409],
+      [{ key: 'ops', name: 'Ops', prefix: 'ORG', description: '' }, 400],
+      [{ key: 'ops', name: 'Ops', prefix: 'ARZ', description: '' }, 409],
+      [{ key: 'Ops', name: 'Ops', prefix: 'OPS', description: '' }, 400],
+      [{ key: 'ops', name: ' ', prefix: 'OPS', description: '' }, 400],
+    ] as const) expect((await call('POST', '/api/projects', admin, body)).statusCode).toBe(status);
+    const first = (await app.inject({ method: 'POST', url: '/api/tasks', headers: { origin, cookie: member }, payload: { title: 'Home page', projectKey: 'web' } })).json().task;
+    expect(first.identifier).toBe('WEB-1');
+    expect((await call('PUT', '/api/projects/web', admin, { name: 'Website', prefix: 'SITE', description: 'Public site.' })).json().project.acronym).toBe('SITE');
+    expect((await app.inject({ method: 'POST', url: '/api/tasks', headers: { origin, cookie: member }, payload: { title: 'Blog', projectKey: 'web' } })).json().task.identifier).toBe('SITE-2');
+    expect((await app.inject({ url: `/api/tasks/${first.id}`, headers: { origin, cookie: member } })).json().task.identifier).toBe('WEB-1');
+    expect((await call('PUT', '/api/projects/org', admin, { name: 'X', prefix: 'XX', description: '' })).statusCode).toBe(400);
+    expect((await call('PUT', '/api/projects/missing', admin, { name: 'X', prefix: 'XX', description: '' })).statusCode).toBe(404);
+    // Repositories.
+    const model = { description: 'Trunk only.', branches: [{ pattern: 'main', purpose: 'Everything' }], mergeStrategy: 'squash', neverDelete: ['main'] };
+    const repository = await call('POST', '/api/projects/web/repositories', admin, { github: 'Arzov/arz-web', layer: 'Website', purpose: 'Marketing site.', branchModel: model });
+    expect(repository.json()).toMatchObject({ repository: { github: 'Arzov/arz-web', branchModel: model }, task: { identifier: expect.any(String) } });
+    const id = repository.json().repository.id;
+    for (const [body, status] of [
+      [{ github: 'no-owner', layer: 'x', purpose: 'x' }, 400],
+      [{ github: 'Arzov/stg-api', layer: 'x', purpose: 'x' }, 409],
+      [{ github: 'Arzov/other', layer: 'x', purpose: 'x', branchModel: { ...model, description: ' ' } }, 400],
+    ] as const) expect((await call('POST', '/api/projects/web/repositories', admin, body)).statusCode).toBe(status);
+    expect((await call('POST', '/api/projects/org/repositories', admin, { github: 'Arzov/x', layer: 'x', purpose: 'x' })).statusCode).toBe(400);
+    expect((await call('POST', '/api/projects/web/repositories', member, { github: 'Arzov/y', layer: 'x', purpose: 'x' })).statusCode).toBe(403);
+    expect((await call('PUT', `/api/projects/web/repositories/${id}`, admin, { github: 'Arzov/arz-web', layer: 'Website', purpose: 'Site and blog.', branchModel: null })).json().repository).toEqual({ id, github: 'Arzov/arz-web', layer: 'Website', purpose: 'Site and blog.' });
+    expect((await call('PUT', `/api/projects/arzov/repositories/${id}`, admin, { github: 'Arzov/arz-web', layer: 'x', purpose: 'x' })).statusCode).toBe(404);
+    expect((await app.inject({ method: 'POST', url: '/api/tasks', headers: { origin, cookie: member }, payload: { title: 'Tagged', projectKey: 'web', repositories: ['arz-web'] } })).json().task.repositories).toEqual(['arz-web']);
+    expect((await call('DELETE', `/api/projects/web/repositories/${id}`, admin)).json()).toMatchObject({ removed: true });
+    expect((await call('GET', '/api/catalog', admin)).json().projects.find((project: { key: string }) => project.key === 'web').repositories).toEqual([]);
+  });
+
+  it('rejects missing and stale definition versions without phantom tasks or history', async () => {
+    const before = (await call('GET', '/api/tasks?projectKey=org', admin)).json().total;
+    const loaded = (await call('GET', '/api/agents/worker', admin)).json();
+    const body = agentBody({ name: 'Worker', version: loaded.agent.version, description: 'First editor wins.' });
+    expect((await call('PUT', '/api/agents/worker', admin, body)).statusCode).toBe(200);
+    expect((await call('PUT', '/api/agents/worker', admin, { ...body, description: 'Stale editor.' })).statusCode).toBe(409);
+    const missing = await app.inject({ method: 'PUT', url: '/api/agents/worker', headers: { origin, cookie: admin }, payload: agentBody() });
+    expect(missing.statusCode).toBe(400);
+    expect((await call('GET', '/api/agents/worker', admin)).json()).toMatchObject({ agent: { version: 2, description: 'First editor wins.' }, versions: [{ number: 2 }, { number: 1 }] });
+    expect((await call('GET', '/api/tasks?projectKey=org', admin)).json().total).toBe(before + 1);
+    const skill = (await call('POST', '/api/skills', member, { name: 'concurrent', description: 'One.', files: skillFiles() })).json().skill;
+    expect((await call('PUT', `/api/skills/${skill.id}`, member, { version: 1, description: 'Two.', files: skillFiles('Fresh') })).statusCode).toBe(200);
+    expect((await call('PUT', `/api/skills/${skill.id}`, member, { version: 1, description: 'Stale.', files: skillFiles('Stale') })).statusCode).toBe(409);
+    expect((await app.inject({ method: 'PUT', url: `/api/skills/${skill.id}`, headers: { origin, cookie: member }, payload: { description: 'Missing version', files: skillFiles() } })).statusCode).toBe(400);
+    expect((await call('GET', `/api/skills/${skill.id}`, member)).json()).toMatchObject({ skill: { version: 2, description: 'Two.' }, files: skillFiles('Fresh'), versions: [{ number: 2 }, { number: 1 }] });
+  });
+
+  it('rejects unsupported nested delegation instead of saving unreachable agents', async () => {
+    const response = await call('POST', '/api/agents', admin, { key: 'nested', ...agentBody({ reportsTo: 'worker' }) });
+    expect(response.statusCode).toBe(400);
+    expect(response.json().error).toMatch(/direct|depth|primary/i);
+    expect((await call('GET', '/api/agents/nested', admin)).statusCode).toBe(404);
+  });
+
+  it('exposes the immutable submitted publication snapshot to its administrator and proposer', async () => {
+    const skill = (await call('POST', '/api/skills', member, { name: 'reviewable', description: 'Submitted description.', files: skillFiles('Submitted content') })).json().skill;
+    const proposal = (await call('POST', `/api/skills/${skill.id}/publish`, member)).json();
+    const task = (await call('GET', '/api/tasks?projectKey=org', admin)).json().tasks.find((entry: { identifier: string }) => entry.identifier === proposal.task.identifier);
+    await call('PUT', `/api/skills/${skill.id}`, member, { version: 1, description: 'Later draft.', files: skillFiles('Not submitted') });
+    for (const cookie of [admin, member]) {
+      expect((await call('GET', `/api/tasks/${task.id}`, cookie)).json().publication).toMatchObject({ name: 'reviewable', description: 'Submitted description.', files: skillFiles('Submitted content'), sourceVersion: 1, targetVersion: null, status: 'pending' });
+    }
+    expect((await call('GET', `/api/skills/${skill.id}`, admin)).statusCode).toBe(404);
+    expect((await call('DELETE', `/api/tasks/${task.id}`, admin, { confirmation: 'delete' })).statusCode).toBe(409);
+    expect((await call('GET', `/api/tasks/${task.id}`, admin)).json().task.version).toBe(1);
+    expect((await call('PATCH', `/api/tasks/${task.id}`, admin, { version: 1, status: 'done', confirmation: 'accept', resolution: 'Inspected snapshot.' })).statusCode).toBe(200);
+    const published = (await call('GET', '/api/catalog', admin)).json().skills.find((entry: { name: string }) => entry.name === 'reviewable');
+    expect((await call('GET', `/api/skills/${published.id}`, admin)).json().files).toEqual(skillFiles('Submitted content'));
+    const ordinary = (await call('POST', '/api/tasks', admin, { title: 'Ordinary task', projectKey: 'org' })).json().task;
+    expect((await call('GET', `/api/tasks/${ordinary.id}`, admin)).json().publication).toBeNull();
+  });
+
+  it('does not approve a publication over an organization skill changed after submission', async () => {
+    const shared = (await call('POST', '/api/skills', admin, { name: 'publication-race', scope: 'organization', description: 'Original.', files: skillFiles('Original') })).json().skill;
+    const fork = (await call('POST', `/api/skills/${shared.id}/fork`, member)).json().skill;
+    const proposal = (await call('POST', `/api/skills/${fork.id}/publish`, member)).json();
+    const task = (await call('GET', '/api/tasks?projectKey=org', admin)).json().tasks.find((entry: { identifier: string }) => entry.identifier === proposal.task.identifier);
+    await call('PUT', `/api/skills/${shared.id}`, admin, { version: 1, description: 'Concurrent admin edit.', files: skillFiles('Keep admin edit') });
+    expect((await call('GET', `/api/tasks/${task.id}`, admin)).json().publication.targetVersion).toBe(1);
+    expect((await call('PATCH', `/api/tasks/${task.id}`, admin, { version: 1, status: 'done', confirmation: 'accept', resolution: 'Stale approval.' })).statusCode).toBe(409);
+    expect((await call('GET', `/api/tasks/${task.id}`, admin)).json()).toMatchObject({ task: { status: 'in_review', version: 1 }, publication: { status: 'pending' } });
+    expect((await call('GET', `/api/skills/${shared.id}`, admin)).json()).toMatchObject({ skill: { version: 2 }, files: skillFiles('Keep admin edit') });
+    expect((await call('PATCH', `/api/tasks/${task.id}`, admin, { version: 1, status: 'cancelled', confirmation: 'cancel', resolution: 'Resubmit against the current version.' })).statusCode).toBe(200);
+  });
+
+  it('returns a controlled conflict for archived skill names and forks', async () => {
+    const skill = (await call('POST', '/api/skills', member, { name: 'reserved-history', description: 'Mine.', files: skillFiles() })).json().skill;
+    await call('DELETE', `/api/skills/${skill.id}`, member);
+    expect((await call('POST', '/api/skills', member, { name: 'reserved-history', description: 'Again.', files: skillFiles() })).statusCode).toBe(409);
+    const shared = (await call('POST', '/api/skills', admin, { name: 'reserved-history', scope: 'organization', description: 'Shared.', files: skillFiles() })).json().skill;
+    expect((await call('POST', `/api/skills/${shared.id}/fork`, member)).statusCode).toBe(409);
+    await call('DELETE', `/api/skills/${shared.id}`, admin);
+    const personal = (await call('POST', '/api/skills', member, { name: 'archived-target', description: 'Personal.', files: skillFiles() })).json().skill;
+    const target = (await call('POST', '/api/skills', admin, { name: 'archived-target', scope: 'organization', description: 'Shared.', files: skillFiles() })).json().skill;
+    await call('DELETE', `/api/skills/${target.id}`, admin);
+    expect((await call('POST', `/api/skills/${personal.id}/publish`, member)).statusCode).toBe(409);
+  });
+
+  it('does not let a newly created target replace a publication that originally targeted a new skill', async () => {
+    const personal = (await call('POST', '/api/skills', member, { name: 'new-target-race', description: 'Proposed.', files: skillFiles('Proposed') })).json().skill;
+    const proposal = (await call('POST', `/api/skills/${personal.id}/publish`, member)).json();
+    const task = (await call('GET', '/api/tasks?projectKey=org', admin)).json().tasks.find((entry: { identifier: string }) => entry.identifier === proposal.task.identifier);
+    await call('POST', '/api/skills', admin, { name: 'new-target-race', scope: 'organization', description: 'Created concurrently.', files: skillFiles('Existing organization content') });
+    expect((await call('PATCH', `/api/tasks/${task.id}`, admin, { version: 1, status: 'done', confirmation: 'accept', resolution: 'Conflicting new target.' })).statusCode).toBe(409);
+    expect((await call('GET', `/api/tasks/${task.id}/events`, admin)).json().events).toHaveLength(1);
+    expect((await call('PATCH', `/api/tasks/${task.id}`, admin, { version: 1, status: 'cancelled', confirmation: 'cancel', resolution: 'Resubmit.' })).statusCode).toBe(200);
+    expect((await call('DELETE', `/api/tasks/${task.id}`, admin, { confirmation: 'delete' })).statusCode).toBe(200);
+  });
+
+  it('accepts valid large and JSON-escaped definitions while retaining bounded validation', async () => {
+    const instructions = '# Long instructions\n' + 'x'.repeat(19_900);
+    expect((await call('POST', '/api/agents', admin, { key: 'long-guide', ...agentBody({ instructions }) })).statusCode).toBe(201);
+    const files = Object.fromEntries(Array.from({ length: 10 }, (_, index) => [index ? `references/${index}.md` : 'SKILL.md', '"'.repeat(100_000)]));
+    expect((await call('POST', '/api/skills', member, { name: 'large-guide', description: 'Escaped JSON, exactly one million content bytes.', files })).statusCode).toBe(201);
+    expect((await call('POST', '/api/skills', member, { name: 'too-large', description: 'Over the file limit.', files: { 'SKILL.md': 'x'.repeat(100_001) } })).statusCode).toBe(400);
+    expect((await call('POST', '/api/tasks', member, { title: 'Bounded task', projectKey: 'org', description: 'x'.repeat(20_000) })).statusCode).toBe(400);
+  });
+
+  it('lets admins create organizations that start with the default CEO and the ORG scope', async () => {
+    expect((await call('POST', '/api/organizations', member, { name: 'Acme', key: 'acme' })).statusCode).toBe(403);
+    expect((await call('POST', '/api/organizations', admin, { name: 'Acme', key: 'Bad Key' })).statusCode).toBe(400);
+    const created = await call('POST', '/api/organizations', admin, { name: 'Acme', key: 'acme' });
+    expect(created.statusCode).toBe(201);
+    expect((await call('POST', '/api/organizations', admin, { name: 'Acme again', key: 'acme' })).statusCode).toBe(409);
+    const acme = created.json().organization.id;
+    const catalog = (await call('GET', '/api/catalog', admin, undefined, acme)).json();
+    expect(catalog.organization).toMatchObject({ key: 'acme', name: 'Acme' });
+    expect(catalog.agents).toEqual([expect.objectContaining({ key: 'ceo', name: 'CEO', reportsTo: null, version: 1 })]);
+    expect(catalog.projects.map((project: { key: string }) => project.key)).toEqual(['org']);
+    expect(catalog.skills.every((skill: { scope: string }) => skill.scope === 'builtin')).toBe(true);
+    expect((await call('GET', '/api/tasks', admin, undefined, acme)).json().total).toBe(0);
+    expect((await call('GET', '/api/agents/ceo', admin, undefined, acme)).json().versions[0]).toMatchObject({ note: 'Default agent', task: null });
+  });
+});

@@ -1,5 +1,5 @@
 import type { Harness } from '../../domain/src/runtimes.ts';
-import { buildClaudeInvocation, describeTool, MCP_SERVER, parseClaudeLine, type ClaudeEvent, type Invocation } from './claude.ts';
+import { buildClaudeInvocation, describeTool, MCP_SERVER, parseClaudeLine, type ClaudeEvent, type Invocation, type Subagent } from './claude.ts';
 
 export type RuntimeEvent = ClaudeEvent;
 export interface HarnessRunInput {
@@ -10,7 +10,8 @@ export interface HarnessRunInput {
   resume: boolean;
   cwd: string;
   systemPrompt: string;
-  workerPrompt: string;
+  /** The primary agent's subagents (organization agents reporting to it). */
+  subagents: Subagent[];
   prompt: string;
   mcp?: { url: string; token: string; claudeConfigPath?: string };
   /** Directories the agent's file tools must not read, such as other people's runtime homes. */
@@ -32,7 +33,8 @@ function json(line: string) {
 }
 const failure = (message: string): RuntimeEvent => ({ kind: 'result', isError: true, text: message, costUsd: null });
 const MCP_TOKEN_ENV = 'ARZ_MCP_TOKEN';
-const WORKER_DESCRIPTION = 'Arzov Worker: executes one bounded, read-only package delegated by the CEO and reports evidence.';
+/** Preferred OpenCode primary name; collisions select an unused suffix, retaining organization subagent keys. */
+const PRIMARY = 'arzov-primary';
 
 const claude: HarnessAdapter = {
   harness: 'claude',
@@ -40,14 +42,14 @@ const claude: HarnessAdapter = {
   invocation: (input) => ({
     ...buildClaudeInvocation({
       model: input.model as never, effort: input.effort as never, sessionId: input.sessionRef!, resume: input.resume, cwd: input.cwd,
-      ceoPrompt: input.systemPrompt, workerPrompt: input.workerPrompt, mcpConfigPath: input.mcp?.claudeConfigPath, deniedPaths: input.deniedPaths,
+      ceoPrompt: input.systemPrompt, subagents: input.subagents, mcpConfigPath: input.mcp?.claudeConfigPath, deniedPaths: input.deniedPaths,
     }),
     env: {}, stdin: input.prompt,
   }),
   parse: parseClaudeLine,
 };
 
-/** `codex exec --json`: read-only sandbox, no approvals; the Worker is the `worker` agent role shipped in `.codex/agents`. */
+/** `codex exec --json`: read-only sandbox, no approvals; each subagent is an agent role whose file the run workspace provides in `.codex/agents`. */
 const codex: HarnessAdapter = {
   harness: 'codex',
   presetSession: false,
@@ -58,8 +60,8 @@ const codex: HarnessAdapter = {
       'exec', '--json', '--skip-git-repo-check', '-C', input.cwd, '-s', 'read-only',
       // Non-interactive and local only: no connector apps, browser or computer use.
       '--disable', 'apps', '--disable', 'browser_use', '--disable', 'computer_use',
-      // The Worker is a declared agent role; its instructions live in the shipped role file.
-      '-c', `agents.worker.description=${JSON.stringify(WORKER_DESCRIPTION)}`, '-c', `agents.worker.config_file="${input.cwd}/.codex/agents/worker.toml"`,
+      // Each subagent is a declared agent role; its instructions live in the role file written into the run workspace.
+      ...input.subagents.flatMap((agent) => ['-c', `agents.${agent.key}.description=${JSON.stringify(agent.description)}`, '-c', `agents.${agent.key}.config_file="${input.cwd}/.codex/agents/${agent.key}.toml"`]),
       ...(input.model === 'default' ? [] : ['-m', input.model]),
       ...(input.effort ? ['-c', `model_reasoning_effort="${input.effort}"`] : []),
       '-c', 'approval_policy="never"', '-c', 'check_for_update_on_startup=false',
@@ -91,7 +93,7 @@ const codex: HarnessAdapter = {
     // `exec --json` reports a sub-agent through the collaboration `wait` call, not the spawn itself.
     if (item?.type === 'collab_tool_call' && item.tool === 'wait' && text(item.id)) {
       return data.type === 'item.started'
-        ? [{ kind: 'delegation-started', ref: item.id as string, agentType: 'worker', description: 'Worker sub-agent' }]
+        ? [{ kind: 'delegation-started', ref: item.id as string, agentType: '', description: 'Subagent' }]
         : data.type === 'item.completed' ? [{ kind: 'delegation-finished', ref: item.id as string, succeeded: item.status === 'completed', summary: '' }] : [];
     }
     if (data.type !== 'item.started') return [];
@@ -109,30 +111,32 @@ const NON_INTERACTIVE = { edit: 'deny', bash: 'deny', webfetch: 'deny', question
 const opencode: HarnessAdapter = {
   harness: 'opencode',
   presetSession: false,
-  invocation: (input) => ({
-    command: 'opencode',
-    cwd: input.cwd,
-    args: [
-      'run', '--format', 'json', '--thinking', '--agent', 'ceo', '-m', input.model,
-      ...(input.effort ? ['--variant', input.effort] : []),
-      ...(input.resume && input.sessionRef ? ['--session', input.sessionRef] : []),
-      '--', input.prompt,
-    ],
-    env: {
-      OPENCODE_CONFIG_CONTENT: JSON.stringify({
-        $schema: 'https://opencode.ai/config.json', autoupdate: false, share: 'disabled', permission: NON_INTERACTIVE,
-        agent: {
-          ceo: { mode: 'primary', description: 'Arzov CEO', prompt: input.systemPrompt, tools: READ_ONLY },
-          worker: {
-            mode: 'subagent', description: WORKER_DESCRIPTION,
-            prompt: input.workerPrompt, tools: { ...READ_ONLY, task: false },
+  invocation: (input) => {
+    const keys = new Set(input.subagents.map((agent) => agent.key));
+    let primary = PRIMARY;
+    for (let suffix = 1; keys.has(primary); suffix++) primary = `${PRIMARY}-${suffix}`;
+    return {
+      command: 'opencode',
+      cwd: input.cwd,
+      args: [
+        'run', '--format', 'json', '--thinking', '--agent', primary, '-m', input.model,
+        ...(input.effort ? ['--variant', input.effort] : []),
+        ...(input.resume && input.sessionRef ? ['--session', input.sessionRef] : []),
+        '--', input.prompt,
+      ],
+      env: {
+        OPENCODE_CONFIG_CONTENT: JSON.stringify({
+          $schema: 'https://opencode.ai/config.json', autoupdate: false, share: 'disabled', permission: NON_INTERACTIVE,
+          agent: {
+            [primary]: { mode: 'primary', description: 'Arzov Org primary agent', prompt: input.systemPrompt, tools: READ_ONLY },
+            ...Object.fromEntries(input.subagents.map((agent) => [agent.key, { mode: 'subagent', description: agent.description, prompt: agent.prompt, tools: { ...READ_ONLY, task: false } }])),
           },
-        },
-        mcp: input.mcp ? { [MCP_SERVER]: { type: 'remote', url: input.mcp.url, enabled: true, headers: { Authorization: `Bearer ${input.mcp.token}` } } } : {},
-      }),
-    },
-    stdin: '',
-  }),
+          mcp: input.mcp ? { [MCP_SERVER]: { type: 'remote', url: input.mcp.url, enabled: true, headers: { Authorization: `Bearer ${input.mcp.token}` } } } : {},
+        }),
+      },
+      stdin: '',
+    };
+  },
   parse(line) {
     const data = json(line);
     if (!data) return [];
@@ -162,16 +166,19 @@ const opencode: HarnessAdapter = {
 
 export const adapters: Record<Harness, HarnessAdapter> = { claude, codex, opencode };
 
-const TOOLING: Record<Harness, string> = {
-  claude: 'Read files with Read, Grep and Glob. Delegate bounded read-only packages to the `worker` subagent with the Agent tool.',
-  codex: 'Read files with read-only shell commands (`cat`, `ls`, `rg`, `sed -n`) inside the read-only sandbox; never modify files. Delegate bounded read-only packages by spawning the `worker` agent role.',
-  opencode: 'Read files with the read, grep and glob tools. Delegate bounded read-only packages to the `worker` subagent with the task tool.',
+const TOOLING: Record<Harness, { read: string; delegate: string }> = {
+  claude: { read: 'Read files with Read, Grep and Glob.', delegate: 'with the Agent tool' },
+  codex: { read: 'Read files with read-only shell commands (`cat`, `ls`, `rg`, `sed -n`) inside the read-only sandbox; never modify files.', delegate: 'by spawning their agent role' },
+  opencode: { read: 'Read files with the read, grep and glob tools.', delegate: 'with the task tool' },
 };
 
 /** Runtime-specific operating rules appended to the agent's own instructions. */
-export function runtimeInstructions(harness: Harness): string {
+export function runtimeInstructions(harness: Harness, subagents: string[] = []): string {
+  const delegation = subagents.length
+    ? ` Delegate bounded read-only packages to your subagents (${subagents.map((key) => `\`${key}\``).join(', ')}) ${TOOLING[harness].delegate}; they inherit your runtime, model and account.`
+    : ' You have no subagents; do the work yourself.';
   return [
-    `Runtime: ${harness}. ${TOOLING[harness]} The worker inherits your runtime, model and account.`,
+    `Runtime: ${harness}. ${TOOLING[harness].read}${delegation}`,
     'The chat is asynchronous: never ask the user questions or wait for confirmation in the middle of a run. Make reasonable assumptions, state them, and finish the turn with your answer.',
     'You cannot edit repository files, create worktrees, commit, or reach other external services yet; say so when a request needs that.',
   ].join('\n');

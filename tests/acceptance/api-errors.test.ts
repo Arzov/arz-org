@@ -10,7 +10,7 @@ describe('HTTP validation and security boundaries', () => {
   const origin = 'https://control.example.test';
   beforeEach(async () => { directory = await mkdtemp(join(tmpdir(), 'arz-http-test-')); });
   afterEach(async () => { await app?.close(); await rm(directory, { recursive: true, force: true }); });
-  function options() { return { databasePath: ':memory:', configRoot: process.cwd(), baseUrl: origin, authSecret: 'synthetic-long-enough-key-only-for-tests', bootstrapPasswordFile: join(directory, 'initial') }; }
+  function options() { return { databasePath: ':memory:', baseUrl: origin, authSecret: 'synthetic-long-enough-key-only-for-tests', bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: process.cwd() }; }
 
   it('rejects unsafe base URLs, short keys and inaccessible setup paths before serving', async () => {
     for (const baseUrl of ['file:///tmp', 'https://user:pass@example.test', 'https://example.test/path', 'https://example.test/?secret=x', 'https://example.test/#fragment']) {

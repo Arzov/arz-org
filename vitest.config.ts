@@ -9,7 +9,8 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       include: ['apps/api/src/**/*.ts', 'apps/web/src/**/*.{ts,tsx}', 'packages/**/src/**/*.ts'],
-      exclude: ['**/main.ts', '**/main.tsx'],
+      // Process entry points run in child processes (startup, operator commands); their behavior is tested end to end.
+      exclude: ['**/main.ts', '**/main.tsx', '**/import-cli.ts'],
       reporter: ['text', 'json', 'json-summary'],
       thresholds: { statements: 95, branches: 95, functions: 95, lines: 95 },
     },

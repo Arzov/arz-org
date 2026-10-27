@@ -12,7 +12,7 @@ describe('persisted task board HTTP contract', () => {
   let cookie: string;
   const origin = 'http://localhost:3000';
   const password = 'Synthetic-Board-Password-2026!';
-  const settings = () => ({ databasePath: join(directory, 'app.sqlite'), configRoot: process.cwd(), baseUrl: origin, authSecret: 'synthetic-board-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial') });
+  const settings = () => ({ databasePath: join(directory, 'app.sqlite'), baseUrl: origin, authSecret: 'synthetic-board-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: process.cwd() });
   const headers = () => ({ origin, cookie });
 
   async function login(email: string, secret: string) {
@@ -177,9 +177,9 @@ describe('persisted task board HTTP contract', () => {
     database.close();
     app = await createApp(settings());
     expect((await app.inject({ url: '/api/session', headers: headers() })).json().user).toMatchObject({ role: 'admin', mustChangePassword: false });
-    expect((await app.inject({ url: '/api/catalog', headers: headers() })).json().skills).toHaveLength(18);
+    expect((await app.inject({ url: '/api/catalog', headers: headers() })).json().agents.map((agent: { key: string }) => agent.key)).toContain('ceo');
     expect((await app.inject({ url: '/api/tasks', headers: headers() })).json()).toEqual({ tasks: [], total: 0 });
-    expect((await create('Created after migration', 'arzov')).identifier).toBe('ARZ-1');
+    expect((await create('Created after migration', 'org')).identifier).toBe('ORG-1');
   });
 
   it('sanitizes unexpected storage failures rather than leaking SQL details', async () => {

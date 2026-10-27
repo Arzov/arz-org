@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -12,20 +13,17 @@ describe('local SQLite adapter with synthetic in-memory identities', () => {
   beforeEach(async () => { directory = await mkdtemp(join(tmpdir(), 'arz-db-test-')); });
   afterEach(async () => { await rm(directory, { recursive: true, force: true }); });
 
-  it('preserves a snapshot, rejects source drift and never overwrites the setup credential', async () => {
+  it('bootstraps one admin owning the first organization and never overwrites the setup credential', async () => {
     const db = openPersistence(':memory:');
     try {
       const config = await loadConfiguration(process.cwd());
-      expect(() => db.catalog()).toThrow('not initialized');
-      expect(db.assertSnapshot(config)).toBe(false);
+      expect(db.needsSetup()).toBe(true);
       const file = join(directory, 'setup');
       initialize(db, config, 'admin@example.com', 'synthetic-hash', file, 'synthetic-only');
       expect((await stat(file)).mode & 0o777).toBe(0o600);
       initialize(db, config, 'other@example.com', 'synthetic-hash', file, 'must-not-overwrite');
       expect(await readFile(file, 'utf8')).toBe('synthetic-only\n');
-      expect(db.assertSnapshot(config)).toBe(true);
-      expect(() => db.assertSnapshot({ ...config, revision: 'different' })).toThrow('revision mismatch');
-      expect(db.catalog()).toEqual(config);
+      expect(db.needsSetup()).toBe(false);
       expect(db.findUser('unknown@example.com')).toBeUndefined();
       const owner = db.findUser('admin@example.com')!;
       expect(owner.instanceOwner).toBe(true);
@@ -34,13 +32,16 @@ describe('local SQLite adapter with synthetic in-memory identities', () => {
     } finally { db.close(); }
   });
 
-  it('rejects initialization over orphaned identities and rolls back failed invitation consumption', async () => {
+  it('never bootstraps over existing identities and rolls back failed invitation consumption', async () => {
     const db = openPersistence(':memory:');
     try {
       const config = await loadConfiguration(process.cwd());
       const timestamp = new Date();
       db.db.insert(schema.user).values({ id: 'orphan', name: 'Orphan', email: 'orphan@example.com', createdAt: timestamp, updatedAt: timestamp, role: 'collaborator' }).run();
-      expect(() => initialize(db, config, 'admin@example.com', 'synthetic-hash', join(directory, 'never-created'), 'synthetic')).toThrow('existing identities');
+      // A server with accounts never bootstraps another admin nor writes a credential file.
+      initialize(db, config, 'admin@example.com', 'synthetic-hash', join(directory, 'never-created'), 'synthetic');
+      expect(existsSync(join(directory, 'never-created'))).toBe(false);
+      expect(db.findUser('admin@example.com')).toBeUndefined();
     } finally { db.close(); }
   });
 
