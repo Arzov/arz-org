@@ -3,7 +3,7 @@ import { DropdownMenu } from 'radix-ui';
 import { useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { ApiError, acceptSession, failureMessage, request, roleLabels, type Organization, type User } from './api';
-import { expired, organizationKey, send, writeFailure } from './Definitions';
+import { expired, organizationKey, send, THREE_LETTERS, threeLetters, writeFailure } from './Definitions';
 import { Modal } from './Modal';
 import { Badge } from './ui/Badge';
 import { Button } from './ui/Button';
@@ -40,11 +40,11 @@ function CreateOrganization({ onClose, onSessionChange, onSessionExpired }: { on
     <form onSubmit={submit} aria-busy={pending}><fieldset disabled={pending}>
       <Field id="new-organization-name" label="Organization name"><input id="new-organization-name" maxLength={80} required value={name}
         onChange={event => { const value = event.target.value; setName(value); if (!keyEdited) setKey(organizationKey(value)); }} /></Field>
-      <Field id="new-organization-key" label="Organization key" hint="Lowercase letters, numbers and hyphens; starts with a letter.">
-        <input id="new-organization-key" className="mono" required minLength={2} maxLength={32} pattern="[a-z][a-z0-9\-]{1,31}" aria-describedby="new-organization-key-hint" value={key}
-          onChange={event => { setKeyEdited(true); setKey(event.target.value); }} /></Field>
+      <Field id="new-organization-key" label="Organization key" hint="Three uppercase letters, like ARZ.">
+        <input id="new-organization-key" className="mono" required minLength={3} maxLength={3} pattern="[A-Z]{3}" aria-describedby="new-organization-key-hint" value={key}
+          onChange={event => { setKeyEdited(true); setKey(threeLetters(event.target.value)); }} /></Field>
       {error && <Notice tone="error">{error}</Notice>}
-      <div className="form-actions"><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" type="submit" disabled={!name.trim() || !key}>{pending ? 'Creating…' : 'Create organization'}</Button></div>
+      <div className="form-actions"><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" type="submit" disabled={!name.trim() || !THREE_LETTERS.test(key)}>{pending ? 'Creating…' : 'Create organization'}</Button></div>
     </fieldset></form>
   </Modal>;
 }

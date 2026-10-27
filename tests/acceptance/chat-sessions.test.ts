@@ -272,7 +272,7 @@ describe('chat sessions with a primary agent through Claude Code', () => {
   });
 
   it('migrates task-bound conversations into titled CEO sessions that keep their Claude session', async () => {
-    const task = (await app.inject({ method: 'POST', url: '/api/tasks', headers: headers(), payload: { title: 'Legacy chat', projectKey: 'arzov' } })).json().task;
+    const task = (await app.inject({ method: 'POST', url: '/api/tasks', headers: headers(), payload: { title: 'Legacy chat', projectKey: 'ARZ' } })).json().task;
     await app.close();
     const database = new Database(join(directory, 'app.sqlite'));
     undoOrganizations(database);

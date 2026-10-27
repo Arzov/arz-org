@@ -5,22 +5,21 @@ description: How to work with Arzov Org tasks through the `arzov` MCP tools. Alw
 
 # Tasks in Arzov Org
 
-Tasks are the organization's record of work. Read and write them only through the `arzov` MCP tools: `list_tasks`, `get_task`, `create_task`, `update_task`.
+Tasks: organization work record; read/write only through `arzov` MCP `list_tasks`, `get_task`, `create_task`, `update_task`.
 
 | Field | Rule |
 |---|---|
-| Title | Short, outcome-oriented |
-| Description | Markdown: `## Objective` (why and what done means) and `## Tasks` (a `- [ ]` checklist kept current) |
-| Scope | The project key (`projectKey`); its prefix forms the identifier (`ARZ-12`). `org` is reserved for changes to the organization and the app itself (skills, agents, projects, connectors, publishing) |
-| Type, department, priority, target date | Set when known; never invent dates |
-| Repositories | Short names registered for the task's project |
+| Title | Short outcome |
+| Description | Markdown `## Objective`: why/done; `## Tasks`: current `- [ ]` checklist |
+| Scope | `projectKey` prefix → identifier (`ARZ-12`); reserved `org`: organization/app skills, agents, projects, connectors, publishing |
+| Type/department/priority/target date | When known; never invent dates |
+| Labels | Optional normalized `labels`; exact `label` filter; never changes type/status/permissions |
+| Repositories | Registered full `owner/name`; legacy short only if unambiguous; own project, `org` organization-wide |
+| PRs | Manual `pullRequests: { repository, number }[]`; registered AND attached repository; offline save unverified; remove dependent refs when detaching, preserve historical refs |
 
 ## Status
+`backlog` → `todo` → `in_progress` → `in_review`; may advance through `in_review`, update checklist, never accept (`done`)/cancel. Human admin only, resolution required; propose in chat: outcome, validation, references, remainder.
 
-`backlog` → `todo` → `in_progress` → `in_review`. You may move a task up to `in_review` and keep its checklist current. Never accept (`done`) or cancel a task: only a human administrator does, with a resolution comment. Propose that resolution in the chat (outcome, validation, references, what is left).
-
-## Working rules
-
-- Update the task you are working on (with its current `version`) instead of creating duplicates; read it first with `get_task`.
-- Record decisions and evidence in the task, not only in the chat.
-- If a write fails with a version conflict, read the task again and reapply your change.
+- `get_task` first; update current `version`, never duplicate; conflict → reread/reapply.
+- Decisions/evidence in Task, not chat alone.
+- Limits, normalization, attachment and viewer-only read-only GitHub lookup rules: [task policy](../../../../../skills/arzov/arz-str-work-management/references/task-policy.md#task-record).

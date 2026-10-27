@@ -8,9 +8,9 @@ import { NewTask, TaskDetails } from '../../apps/web/src/TaskForms.tsx';
 import { choose } from '../ui.ts';
 import type { Task } from '../../packages/domain/src/tasks.ts';
 
-const catalog = { organization: { key: 'arzov', name: 'Arzov' }, revision: 'test', projects: [{ key: 'arzov', name: 'Arzov' }], agents: [{ key: 'ceo', name: 'CEO', role: 'ceo' }], skills: [] };
-const base: Task = { id: 'task', identifier: 'ARZ-1', title: 'Synthetic task', description: 'Description', projectKey: 'arzov', priority: 'medium', type: 'task', department: null, targetDate: null, repositories: [], resolution: null, archivedAt: null, status: 'backlog', version: 1, createdBy: 'admin', createdAt: '2026-10-26T00:00:00Z', updatedAt: '2026-10-26T00:00:00Z' };
-const user = { id: 'admin', email: 'admin@example.com', role: 'admin' as const, mustChangePassword: false, name: 'Synthetic Person', instanceOwner: false, organization: { id: 'org-arzov', key: 'arzov', name: 'Arzov' }, organizations: [{ id: 'org-arzov', key: 'arzov', name: 'Arzov', role: 'admin' as const }] };
+const catalog = { organization: { key: 'ARZ', name: 'Arzov' }, revision: 'test', projects: [{ key: 'ARZ', name: 'Arzov' }], agents: [{ key: 'ceo', name: 'CEO', role: 'ceo' }], skills: [] };
+const base: Task = { id: 'task', identifier: 'ARZ-1', title: 'Synthetic task', description: 'Description', projectKey: 'ARZ', priority: 'medium', type: 'task', department: null, targetDate: null, repositories: [], resolution: null, archivedAt: null, status: 'backlog', version: 1, createdBy: 'admin', createdAt: '2026-10-26T00:00:00Z', updatedAt: '2026-10-26T00:00:00Z' };
+const user = { id: 'admin', email: 'admin@example.com', role: 'admin' as const, mustChangePassword: false, name: 'Synthetic Person', instanceOwner: false, organization: { id: 'org-arzov', key: 'ARZ', name: 'Arzov' }, organizations: [{ id: 'org-arzov', key: 'ARZ', name: 'Arzov', role: 'admin' as const }] };
 const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 const callbacks = () => ({ onClose: vi.fn(), onSaved: vi.fn(), onSessionExpired: vi.fn() });
@@ -129,7 +129,7 @@ describe('new task and details forms', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Create task' }));
     await waitFor(() => expect(props.onCreated).toHaveBeenCalled());
     const body = JSON.parse(String((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body));
-    expect(body).toMatchObject({ title: 'New feature', type: 'feature', department: null, targetDate: null, projectKey: 'arzov' });
+    expect(body).toMatchObject({ title: 'New feature', type: 'feature', department: null, targetDate: null, projectKey: 'ARZ' });
     cleanup();
     server({ ...base, status: 'done', resolution: 'Shipped **v1**' });
     await details({ ...base, status: 'done', resolution: 'Shipped **v1**' });

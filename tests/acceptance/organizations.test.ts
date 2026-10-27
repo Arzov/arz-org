@@ -23,7 +23,7 @@ describe('organizations: first-run setup, memberships, roles and isolation', () 
   }
   async function setUp() {
     const token = (await readFile(join(directory, 'setup-token'), 'utf8')).trim();
-    const response = await call('POST', '/api/setup', undefined, { token, name: 'Owner', email: 'owner@example.com', password, organization: { name: 'Arzov', key: 'arzov' } });
+    const response = await call('POST', '/api/setup', undefined, { token, name: 'Owner', email: 'owner@example.com', password, organization: { name: 'Arzov', key: 'ARZ' } });
     return { response, owner: await login('owner@example.com') };
   }
   async function invite(cookie: string, email: string, organization?: string) {
@@ -39,17 +39,17 @@ describe('organizations: first-run setup, memberships, roles and isolation', () 
   it('waits for first-run setup with a private one-time token, then creates the owner and the first organization', async () => {
     expect((await call('GET', '/api/setup')).json()).toEqual({ required: true });
     expect((await stat(join(directory, 'setup-token'))).mode & 0o777).toBe(0o600);
-    expect((await call('POST', '/api/setup', undefined, { token: 'wrong', name: 'X', email: 'x@example.com', password, organization: { name: 'X', key: 'x-org' } })).statusCode).toBe(403);
+    expect((await call('POST', '/api/setup', undefined, { token: 'wrong', name: 'X', email: 'x@example.com', password, organization: { name: 'X', key: 'XOR' } })).statusCode).toBe(403);
     expect((await call('POST', '/api/setup', undefined, { token: 'x', name: 'X', email: 'x@example.com', password: 'short', organization: { name: 'X', key: 'Bad Key' } })).statusCode).toBe(400);
     const { response, owner } = await setUp();
     expect(response.statusCode).toBe(201);
-    expect(response.json().organization).toMatchObject({ key: 'arzov', name: 'Arzov' });
+    expect(response.json().organization).toMatchObject({ key: 'ARZ', name: 'Arzov' });
     await expect(stat(join(directory, 'setup-token'))).rejects.toThrow();
     expect((await call('GET', '/api/setup')).json()).toEqual({ required: false });
-    expect((await call('POST', '/api/setup', undefined, { token: 'any', name: 'X', email: 'x@example.com', password, organization: { name: 'X', key: 'x-org' } })).statusCode).toBe(409);
+    expect((await call('POST', '/api/setup', undefined, { token: 'any', name: 'X', email: 'x@example.com', password, organization: { name: 'X', key: 'XOR' } })).statusCode).toBe(409);
     const user = (await call('GET', '/api/session', owner)).json().user;
-    expect(user).toMatchObject({ email: 'owner@example.com', name: 'Owner', instanceOwner: true, role: 'admin', mustChangePassword: false, organization: { key: 'arzov', name: 'Arzov' } });
-    expect(user.organizations).toEqual([{ id: user.organization.id, key: 'arzov', name: 'Arzov', role: 'admin' }]);
+    expect(user).toMatchObject({ email: 'owner@example.com', name: 'Owner', instanceOwner: true, role: 'admin', mustChangePassword: false, organization: { key: 'ARZ', name: 'Arzov' } });
+    expect(user.organizations).toEqual([{ id: user.organization.id, key: 'ARZ', name: 'Arzov', role: 'admin' }]);
     // A restart of a set-up server never recreates a token.
     await app.close();
     app = await createApp(settings());
@@ -62,8 +62,8 @@ describe('organizations: first-run setup, memberships, roles and isolation', () 
     const arzov = (await call('GET', '/api/session', owner)).json().user.organization.id as string;
     const store = openPersistence(join(directory, 'app.sqlite'));
     const ownerId = store.findUser('owner@example.com')!.id;
-    const acme = store.organizations.create({ key: 'acme', name: 'Acme', createdBy: ownerId }, new Date());
-    const stranger = store.organizations.create({ key: 'stranger', name: 'Stranger', createdBy: ownerId }, new Date());
+    const acme = store.organizations.create({ key: 'ACM', name: 'Acme', createdBy: ownerId }, new Date());
+    const stranger = store.organizations.create({ key: 'STR', name: 'Stranger', createdBy: ownerId }, new Date());
     // Another person administers `stranger`; the owner then leaves it.
     const now = new Date();
     store.db.insert(schema.user).values({ id: 'stranger-admin', name: 'Stranger', email: 'stranger@example.com', createdAt: now, updatedAt: now }).run();
@@ -71,10 +71,10 @@ describe('organizations: first-run setup, memberships, roles and isolation', () 
     store.organizations.remove(stranger.id, ownerId);
     store.close();
     // Tasks: identifiers come from each organization's own scopes and counters.
-    const first = (await call('POST', '/api/tasks', owner, { title: 'Arzov work', projectKey: 'org' }, arzov)).json().task;
-    const other = (await call('POST', '/api/tasks', owner, { title: 'Acme work', projectKey: 'org' }, acme.id)).json().task;
+    const first = (await call('POST', '/api/tasks', owner, { title: 'Arzov work', projectKey: 'ORG' }, arzov)).json().task;
+    const other = (await call('POST', '/api/tasks', owner, { title: 'Acme work', projectKey: 'ORG' }, acme.id)).json().task;
     expect([first.identifier, other.identifier]).toEqual(['ORG-1', 'ORG-1']);
-    expect((await call('POST', '/api/tasks', owner, { title: 'Configure the app', projectKey: 'org' }, acme.id)).json().task.identifier).toBe('ORG-2');
+    expect((await call('POST', '/api/tasks', owner, { title: 'Configure the app', projectKey: 'ORG' }, acme.id)).json().task.identifier).toBe('ORG-2');
     expect((await call('GET', '/api/tasks', owner, undefined, arzov)).json().tasks.map((task: { title: string }) => task.title)).toEqual(['Arzov work']);
     expect((await call('GET', `/api/tasks/${other.id}`, owner, undefined, arzov)).statusCode).toBe(404);
     expect((await call('GET', `/api/tasks/${other.id}`, owner, undefined, acme.id)).statusCode).toBe(200);
@@ -90,10 +90,11 @@ describe('organizations: first-run setup, memberships, roles and isolation', () 
     expect((await call('PUT', '/api/session/organization', owner, { organizationId: stranger.id })).statusCode).toBe(403);
     expect((await call('PUT', '/api/session/organization', owner, { nope: true })).statusCode).toBe(400);
     const switched = (await call('PUT', '/api/session/organization', owner, { organizationId: acme.id })).json().user;
-    expect(switched).toMatchObject({ organization: { key: 'acme' }, role: 'admin' });
-    expect(switched.organizations.map((entry: { key: string }) => entry.key)).toEqual(['arzov', 'acme']);
+    expect(switched).toMatchObject({ organization: { key: 'ACM' }, role: 'admin' });
+    expect(switched.organizations.map((entry: { key: string }) => entry.key)).toEqual(['ARZ', 'ACM']);
     expect((await call('GET', '/api/tasks', owner)).json().tasks.map((task: { title: string }) => task.title)).toEqual(['Configure the app', 'Acme work']);
-    expect((await call('GET', '/api/session', owner, undefined, 'missing')).json().user.organization).toBeNull();
+    // A stale organization remembered by the browser falls back to the person's own active one.
+    expect((await call('GET', '/api/session', owner, undefined, 'missing')).json().user.organization).toMatchObject({ key: 'ACM' });
   });
 
   it('invites as collaborator, manages roles, and always keeps one admin', async () => {
@@ -103,7 +104,7 @@ describe('organizations: first-run setup, memberships, roles and isolation', () 
     expect((await call('GET', `/api/invitations/${'x'.repeat(40)}`)).statusCode).toBe(404);
     expect((await call('POST', '/api/invitations/accept', undefined, { token, password })).statusCode).toBe(201);
     const member = await login('member@example.com');
-    expect((await call('GET', '/api/session', member)).json().user).toMatchObject({ role: 'collaborator', organization: { key: 'arzov' }, instanceOwner: false });
+    expect((await call('GET', '/api/session', member)).json().user).toMatchObject({ role: 'collaborator', organization: { key: 'ARZ' }, instanceOwner: false });
     expect((await call('POST', '/api/invitations', owner, { email: 'member@example.com', name: 'Again' })).statusCode).toBe(409);
     const members = (await call('GET', '/api/organization/members', member)).json().members;
     expect(members.map((entry: { email: string; role: string; you: boolean }) => [entry.email, entry.role, entry.you])).toEqual([['owner@example.com', 'admin', false], ['member@example.com', 'collaborator', true]]);
@@ -131,7 +132,7 @@ describe('organizations: first-run setup, memberships, roles and isolation', () 
     const memberToken = await invite(owner, 'member@example.com');
     await call('POST', '/api/invitations/accept', undefined, { token: memberToken, password });
     const store = openPersistence(join(directory, 'app.sqlite'));
-    const acme = store.organizations.create({ key: 'acme', name: 'Acme', createdBy: store.findUser('owner@example.com')!.id }, new Date());
+    const acme = store.organizations.create({ key: 'ACM', name: 'Acme', createdBy: store.findUser('owner@example.com')!.id }, new Date());
     store.close();
     const token = await invite(owner, 'member@example.com', acme.id);
     expect((await call('GET', `/api/invitations/${token}`)).json()).toEqual({ organization: { name: 'Acme' }, email: 'member@example.com', existingAccount: true });
@@ -140,11 +141,11 @@ describe('organizations: first-run setup, memberships, roles and isolation', () 
     expect((await call('POST', '/api/invitations/join', owner, { token })).statusCode).toBe(403);
     const member = await login('member@example.com');
     expect((await call('POST', '/api/invitations/join', member, { nope: true })).statusCode).toBe(400);
-    expect((await call('POST', '/api/invitations/join', member, { token })).json()).toEqual({ organization: { id: acme.id, key: 'acme', name: 'Acme' } });
+    expect((await call('POST', '/api/invitations/join', member, { token })).json()).toEqual({ organization: { id: acme.id, key: 'ACM', name: 'Acme' } });
     expect((await call('POST', '/api/invitations/join', member, { token })).statusCode).toBe(400);
     const user = (await call('GET', '/api/session', member)).json().user;
-    expect(user).toMatchObject({ organization: { key: 'acme' }, role: 'collaborator' });
-    expect(user.organizations.map((entry: { key: string; role: string }) => [entry.key, entry.role])).toEqual([['arzov', 'collaborator'], ['acme', 'collaborator']]);
+    expect(user).toMatchObject({ organization: { key: 'ACM' }, role: 'collaborator' });
+    expect(user.organizations.map((entry: { key: string; role: string }) => [entry.key, entry.role])).toEqual([['ARZ', 'collaborator'], ['ACM', 'collaborator']]);
   });
 
   it('keeps the programmatic bootstrap admin for automation and never writes a setup token then', async () => {
@@ -155,7 +156,7 @@ describe('organizations: first-run setup, memberships, roles and isolation', () 
     expect((await call('GET', '/api/setup')).json()).toEqual({ required: false });
     await expect(stat(join(directory, 'setup-token'))).rejects.toThrow();
     const admin = await login('admin@arzov.local', (await readFile(join(directory, 'initial'), 'utf8')).trim());
-    expect((await call('GET', '/api/session', admin)).json().user).toMatchObject({ instanceOwner: true, role: 'admin', mustChangePassword: true, organization: { key: 'arzov' } });
+    expect((await call('GET', '/api/session', admin)).json().user).toMatchObject({ instanceOwner: true, role: 'admin', mustChangePassword: true, organization: { key: 'ARZ' } });
     expect((await call('GET', '/api/tasks', admin)).statusCode).toBe(403);
     expect((await call('POST', '/api/organizations', admin, {})).statusCode).toBe(403);
   });

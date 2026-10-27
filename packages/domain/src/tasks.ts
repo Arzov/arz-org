@@ -11,6 +11,8 @@ export type TaskConfirmation = 'accept' | 'cancel' | 'reopen';
 /** `role` is the person's role in `organizationId`, the organization the request acts in. `agentKey` marks an agent acting for them. */
 export interface TaskActor { id: string; role: 'admin' | 'collaborator'; organizationId: string; agentKey?: string }
 
+export interface TaskPullRequest { repository: string; number: number }
+
 export interface Task {
   id: string;
   identifier: string;
@@ -22,8 +24,11 @@ export interface Task {
   department: Department | null;
   /** ISO calendar date `YYYY-MM-DD`. */
   targetDate: string | null;
-  /** Repositories the task touches: short GitHub names registered for its project. */
+  /** Registered full GitHub identities; historical short names remain readable. */
   repositories: string[];
+  /** Optional only for legacy transport fixtures; persistence always returns arrays. */
+  labels?: string[];
+  pullRequests?: TaskPullRequest[];
   /** Closing comment recorded when the task is accepted or cancelled. */
   resolution: string | null;
   /** ISO timestamp when archived; archived tasks are hidden by default and read-only until restored. */
@@ -58,6 +63,8 @@ export interface CreateTaskInput {
   department?: Department | null;
   targetDate?: string | null;
   repositories?: string[];
+  labels?: string[];
+  pullRequests?: TaskPullRequest[];
   /** Server-side only: proposals that need administrator approval start in review; direct admin changes are recorded done. */
   status?: 'backlog' | 'in_review' | 'done';
   /** Server-side only, with `status: 'done'`. */
@@ -73,6 +80,8 @@ export interface PatchTaskInput {
   department?: Department | null;
   targetDate?: string | null;
   repositories?: string[];
+  labels?: string[];
+  pullRequests?: TaskPullRequest[];
   status?: TaskStatus;
   confirmation?: TaskConfirmation;
   resolution?: string;
@@ -84,6 +93,7 @@ export interface TaskQuery {
   status?: TaskStatus;
   type?: TaskType;
   department?: Department;
+  label?: string;
   /** `true` lists only archived tasks; otherwise archived tasks are excluded. */
   archived?: boolean;
   limit: number;
@@ -95,6 +105,27 @@ export class TaskError extends Error {
     super(message);
     this.name = 'TaskError';
   }
+}
+
+export function normalizeTaskLabels(labels: string[]): string[] {
+  if (!Array.isArray(labels) || labels.length > 20) throw new TaskError(400, 'At most 20 labels are allowed');
+  const normalized = Array.from(labels, (label) => {
+    if (typeof label !== 'string' || /[\p{Cc}\p{Cf}]/u.test(label)) throw new TaskError(400, 'Invalid label');
+    const value = label.normalize('NFKC').trim().replace(/\s+/gu, ' ').toLowerCase();
+    if (!value.length || value.length > 40) throw new TaskError(400, 'Labels must contain 1–40 characters');
+    return value;
+  });
+  return [...new Set(normalized)];
+}
+
+/** Resolve only registered identities; never bind a legacy short name to a global owner. */
+export function resolveTaskRepository(name: string, registered: readonly string[]): string | undefined {
+  if (typeof name !== 'string') return undefined;
+  const full = name.includes('/');
+  if (!(full ? /^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9._-]{1,100}$/ : /^[A-Za-z0-9._-]{1,100}$/).test(name)
+    || ['.', '..'].includes(name.split('/').at(-1)!)) return undefined;
+  const matches = registered.filter((repository) => (full ? repository : repository.split('/')[1])?.toLowerCase() === name.toLowerCase());
+  return matches.length === 1 ? matches[0] : undefined;
 }
 
 const destinations: Record<TaskStatus, readonly TaskStatus[]> = {

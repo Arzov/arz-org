@@ -5,6 +5,34 @@ export class GitHubError extends Error {
 }
 const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 type Json = Record<string, unknown>;
+type ManualPullRequest = { repository: string; number: number };
+type RepositoryScope = { repository: string; fullName: string; key: string };
+type CacheEntry<T> = { at: number; value: Promise<T> };
+const MAX_REPOSITORIES = 100;
+const MAX_IDENTIFIERS = 100;
+const MAX_MANUAL_REFS = 20;
+const MAX_CACHE_ENTRIES = 500;
+const READ_CONCURRENCY = 5;
+const isObject = (value: unknown): value is Json => value !== null && typeof value === 'object' && !Array.isArray(value);
+const validNumber = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
+const unreadable = () => new GitHubError(503, 'Unreadable GitHub response');
+
+function validatePull(value: unknown): Json {
+  if (!isObject(value) || !validNumber(value.number) || typeof value.title !== 'string' || typeof value.html_url !== 'string'
+    || !['open', 'closed'].includes(value.state as string) || typeof value.updated_at !== 'string'
+    || typeof value.draft !== 'boolean' || !(value.body === null || typeof value.body === 'string')
+    || !(value.merged_at === null || typeof value.merged_at === 'string')
+    || !(value.head === null || (isObject(value.head) && typeof value.head.ref === 'string'))) throw unreadable();
+  return value;
+}
+
+function linkedDTO(repository: string, pull: Json): LinkedPullRequest {
+  return {
+    repository, number: pull.number as number, title: pull.title as string, url: pull.html_url as string,
+    branch: (pull.head as Json | null)?.ref as string ?? null,
+    state: pull.merged_at ? 'merged' : pull.state === 'closed' ? 'closed' : pull.draft === true ? 'draft' : 'open', updatedAt: pull.updated_at as string,
+  };
+}
 
 const repositoryDTO = (repo: Json) => ({
   name: repo.name as string, description: (repo.description as string | null) ?? null, private: repo.private === true,
@@ -16,62 +44,172 @@ export interface LinkedPullRequest { repository: string; number: number; title: 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** Read-only GitHub access through the signed-in `gh` CLI: only GET requests, never writes. */
-export function createGitHub(options: { run: CommandRunner; owner: string; ttlMs?: number }) {
-  const { run, owner } = options;
+export function createGitHub(options: { run: CommandRunner; owner: string; ttlMs?: number; identity?: () => Promise<string | null> }) {
+  const { run, owner, identity } = options;
   const ttlMs = options.ttlMs ?? 60_000;
-  const recent = new Map<string, { at: number; value: Promise<Json[]> }>();
+  const recent = new Map<string, CacheEntry<Json[]>>();
+  const explicit = new Map<string, CacheEntry<Json>>();
+  let account: string | null = null;
+  let generation = 0;
+  let identityChecks = Promise.resolve();
   if (!NAME.test(owner)) throw new Error('Invalid GitHub owner');
+  const identityError = () => new GitHubError(503, 'GitHub connection changed or is unavailable. Try again.');
+  function clearCaches(nextAccount: string | null) {
+    recent.clear();
+    explicit.clear();
+    account = nextAccount;
+    generation++;
+  }
+  function assertGeneration(expected: number) {
+    if (expected !== generation) throw identityError();
+  }
+  function checkIdentity(): Promise<number> {
+    if (!identity) return Promise.resolve(generation);
+    // Serialize status reads so a slower, older check cannot restore an earlier account.
+    const check = identityChecks.then(async () => {
+      let current: string | null;
+      try { current = await identity(); }
+      catch { clearCaches(null); throw identityError(); }
+      if (typeof current !== 'string' || !current.trim()) { clearCaches(null); throw identityError(); }
+      if (current !== account) clearCaches(current);
+      return generation;
+    });
+    identityChecks = check.then(() => {}, () => {});
+    return check;
+  }
+  function scope(repository: string): RepositoryScope {
+    if (typeof repository !== 'string') throw new GitHubError(400, 'Invalid repository name');
+    const parts = repository.split('/');
+    if (parts.length > 2 || !parts.every((part) => NAME.test(part))) throw new GitHubError(400, 'Invalid repository name');
+    const fullName = parts.length === 1 ? `${owner}/${repository}` : repository;
+    return { repository, fullName, key: fullName.toLowerCase() };
+  }
+  function cached<T>(cache: Map<string, CacheEntry<T>>, key: string, expected: number, load: () => Promise<T>): Promise<T> {
+    assertGeneration(expected);
+    const now = Date.now();
+    const entry = cache.get(key);
+    if (entry && now - entry.at <= ttlMs) return entry.value;
+    for (const [cachedKey, candidate] of cache) if (now - candidate.at > ttlMs) cache.delete(cachedKey);
+    // A late response remains owned by its original generation, never the new account's cache.
+    const value = load().then((result) => { assertGeneration(expected); return result; });
+    cache.delete(key);
+    while (cache.size >= MAX_CACHE_ENTRIES) cache.delete(cache.keys().next().value!);
+    cache.set(key, { at: now, value });
+    void value.catch(() => { if (cache.get(key)?.value === value) cache.delete(key); });
+    return value;
+  }
   /** Requests run with the person's own GitHub login, so failures name what that person lacks. */
-  async function api(args: string[], subject = `the ${owner} organization`): Promise<unknown> {
-    const result = await run('gh', ['api', ...args]);
+  async function api(args: string[], subject = `the ${owner} organization`, missingIsUnavailable = false): Promise<unknown> {
+    const result = await run('gh', ['api', ...args]).catch(() => { throw new GitHubError(503, 'GitHub could not be reached. Try again later.'); });
     if (!result) throw new GitHubError(503, 'GitHub CLI is not installed');
     if (result.code !== 0) {
       const detail = `${result.stderr ?? ''}\n${result.stdout}`;
       if (/not logged in|gh auth login|authentication required|HTTP 401/i.test(detail)) throw new GitHubError(503, 'Connect GitHub in My connections to see repositories.');
+      if (/rate.?limit|secondary limit|abuse detection|retry-after|HTTP (429|5\d\d)/i.test(detail)) throw new GitHubError(503, 'GitHub could not be reached. Try again later.');
+      if (missingIsUnavailable && /HTTP 404|Not Found/i.test(detail)) throw new GitHubError(404, `Pull request unavailable in ${subject} on GitHub.`);
       // GitHub answers 404 for private repositories a person cannot see.
       if (/HTTP 40[34]|Not Found|Resource not accessible/i.test(detail)) throw new GitHubError(403, `You don't have access to ${subject} on GitHub.`);
       throw new GitHubError(503, 'GitHub could not be reached. Try again later.');
     }
-    try { return JSON.parse(result.stdout); } catch { throw new Error('Unreadable GitHub response'); }
+    try { return JSON.parse(result.stdout); } catch { throw unreadable(); }
   }
   /** The 100 most recently updated pull requests of a repository, any state; cached briefly. */
-  function pulls(name: string) {
-    const cached = recent.get(name);
-    if (cached && Date.now() - cached.at <= ttlMs) return cached.value;
-    const value = api([`/repos/${owner}/${name}/pulls?state=all&sort=updated&direction=desc&per_page=100`], `${owner}/${name}`) as Promise<Json[]>;
-    recent.set(name, { at: Date.now(), value });
-    value.catch(() => recent.delete(name));
-    return value;
+  function pulls(repository: RepositoryScope, expected: number) {
+    return cached(recent, repository.key, expected, async () => {
+      const value = await api([`/repos/${repository.fullName}/pulls?state=all&sort=updated&direction=desc&per_page=100`], repository.fullName);
+      if (!Array.isArray(value) || value.length > 100) throw unreadable();
+      return value.map(validatePull);
+    });
+  }
+  function exactPull(repository: RepositoryScope, number: number, expected: number) {
+    return cached(explicit, `${repository.key}#${number}`, expected, async () => {
+      const value = validatePull(await api([`/repos/${repository.fullName}/pulls/${number}`], repository.fullName, true));
+      if (value.number !== number) throw unreadable();
+      return value;
+    });
   }
   return {
     /**
      * Pull requests that mention a task identifier (for example ARZ-12) in their branch, title or body,
      * by identifier. Branches follow `type/arz-12-topic`, so matching ignores case.
      */
-    async linkedPullRequests(repositories: string[], identifiers: string[]): Promise<{ linked: Record<string, LinkedPullRequest[]>; inaccessible: string[] }> {
-      const names = [...new Set(repositories)].filter((name) => NAME.test(name));
-      const patterns = identifiers.map((identifier) => [identifier, new RegExp(`(^|[^a-z0-9])${escape(identifier)}(?![0-9])`, 'i')] as const);
-      const linked: Record<string, LinkedPullRequest[]> = Object.fromEntries(identifiers.map((identifier) => [identifier, []]));
+    async linkedPullRequests(repositories: string[], identifiers: string[], manualByIdentifier: Record<string, ManualPullRequest[]> = {}): Promise<{ linked: Record<string, LinkedPullRequest[]>; inaccessible: string[]; limited?: string[]; unavailable?: string[] }> {
+      // Validate the entire request before any provider read, including references for later tasks.
+      if (!Array.isArray(repositories) || repositories.length > MAX_REPOSITORIES || !Array.isArray(identifiers) || identifiers.length > MAX_IDENTIFIERS
+        || identifiers.some((identifier) => typeof identifier !== 'string' || !identifier.trim() || identifier.length > 100 || /[\p{Cc}\p{Cf}]/u.test(identifier))
+        || !isObject(manualByIdentifier) || Object.keys(manualByIdentifier).length > MAX_IDENTIFIERS) throw new GitHubError(400, 'Invalid pull request lookup');
+      const supplied = repositories.map(scope);
+      const ambiguous = (repository: RepositoryScope) => !repository.repository.includes('/') && supplied.some((candidate) => candidate.key !== repository.key && candidate.key.split('/')[1] === repository.key.split('/')[1]);
+      if (supplied.some(ambiguous)) throw new GitHubError(400, 'Ambiguous repository name');
+      const names = [...new Map(supplied.map((repository) => [repository.key, repository])).values()];
+      const byKey = new Map(names.map((repository) => [repository.key, repository]));
+      const patterns = [...new Set(identifiers)].map((identifier) => [identifier, new RegExp(`(^|[^a-z0-9])${escape(identifier)}(?![0-9])`, 'i')] as const);
+      const manual = new Map<string, { repository: RepositoryScope; number: number }[]>();
+      for (const [identifier, refs] of Object.entries(manualByIdentifier)) {
+        if (!identifiers.includes(identifier) || !Array.isArray(refs) || refs.length > MAX_MANUAL_REFS) throw new GitHubError(400, 'Invalid manual pull request references');
+        manual.set(identifier, refs.map((ref: unknown) => {
+          if (!isObject(ref) || typeof ref.repository !== 'string' || !validNumber(ref.number)) throw new GitHubError(400, 'Invalid manual pull request reference');
+          const reference = scope(ref.repository);
+          const repository = byKey.get(reference.key);
+          if (!repository || ambiguous(reference)) throw new GitHubError(400, 'Pull request repository is outside the supplied scope or ambiguous');
+          return { repository, number: ref.number };
+        }));
+      }
+      const requestGeneration = await checkIdentity();
+      const linked: Record<string, LinkedPullRequest[]> = Object.fromEntries(patterns.map(([identifier]) => [identifier, []]));
       const inaccessible: string[] = [];
+      const limited: string[] = [];
+      const unavailable = new Set<string>();
+      const denied = new Set<string>();
+      const available = new Map<string, Json>();
+      const seen = new Map(patterns.map(([identifier]) => [identifier, new Set<string>()]));
+      const append = (identifier: string, repository: RepositoryScope, pull: Json) => {
+        const key = `${repository.key}#${pull.number}`;
+        if (seen.get(identifier)!.has(key)) return;
+        seen.get(identifier)!.add(key);
+        linked[identifier]!.push(linkedDTO(repository.repository, pull));
+      };
       // A repository this person cannot read is reported, not fatal: other repositories still link.
-      const lists = await Promise.all(names.map((name) => pulls(name).catch((error: unknown) => {
-        if (error instanceof GitHubError && error.statusCode === 403) { inaccessible.push(name); return []; }
-        throw error;
-      })));
-      for (const [index, list] of lists.entries()) {
-        for (const pull of list) {
-          const branch = ((pull.head as Json | null)?.ref as string | undefined) ?? null;
-          const haystack = [branch ?? '', pull.title, pull.body ?? ''].join('\n');
-          for (const [identifier, pattern] of patterns) {
-            if (!pattern.test(haystack)) continue;
-            linked[identifier]!.push({
-              repository: names[index]!, number: pull.number as number, title: pull.title as string, url: pull.html_url as string, branch,
-              state: pull.merged_at ? 'merged' : pull.state === 'closed' ? 'closed' : pull.draft === true ? 'draft' : 'open', updatedAt: pull.updated_at as string,
-            });
+      for (let offset = 0; patterns.length && offset < names.length; offset += READ_CONCURRENCY) {
+        const batch = names.slice(offset, offset + READ_CONCURRENCY);
+        const lists = await Promise.all(batch.map((repository) => pulls(repository, requestGeneration).catch((error: unknown) => {
+          if (error instanceof GitHubError && error.statusCode === 403) return null;
+          throw error;
+        })));
+        for (const [index, list] of lists.entries()) {
+          const repository = batch[index]!;
+          if (list === null) { inaccessible.push(repository.repository); denied.add(repository.key); continue; }
+          if (list.length === 100) limited.push(repository.repository);
+          for (const pull of list) {
+            available.set(`${repository.key}#${pull.number}`, pull);
+            const haystack = [(pull.head as Json | null)?.ref ?? '', pull.title, pull.body ?? ''].join('\n');
+            for (const [identifier, pattern] of patterns) if (pattern.test(haystack)) append(identifier, repository, pull);
           }
         }
       }
-      return { linked, inaccessible };
+      // Automatic matches always precede explicit references, including across repositories.
+      for (const [identifier] of patterns) {
+        for (const { repository, number } of manual.get(identifier) ?? []) {
+          if (denied.has(repository.key)) continue;
+          const key = `${repository.key}#${number}`;
+          if (seen.get(identifier)!.has(key) || unavailable.has(key)) continue;
+          try {
+            const pull = available.get(key) ?? await exactPull(repository, number, requestGeneration);
+            available.set(key, pull);
+            append(identifier, repository, pull);
+          } catch (error) {
+            if (!(error instanceof GitHubError) || error.statusCode !== 404) throw error;
+            unavailable.add(key);
+          }
+        }
+      }
+      const unavailableRefs = [...unavailable].map((key) => {
+        const [repository, number] = key.split('#');
+        return `${byKey.get(repository!)!.fullName}#${number}`;
+      });
+      await checkIdentity();
+      assertGeneration(requestGeneration);
+      return { linked, inaccessible, ...(limited.length ? { limited } : {}), ...(unavailableRefs.length ? { unavailable: unavailableRefs } : {}) };
     },
     async repositories() {
       const pages = await api(['--paginate', '--slurp', `/orgs/${owner}/repos?per_page=100&sort=updated`]) as Json[][];

@@ -118,7 +118,7 @@ describe('importing a definitions folder', () => {
   it('loads projects, repositories, skills and agents, records the import as a closed ORG task and versions repeats', async () => {
     const store = openPersistence(join(directory, 'app.sqlite'));
     try {
-      initialize(store, { organization: { key: 'arzov', name: 'Arzov' } } as never, 'admin@example.com', 'hash', join(directory, 'initial'), 'pw');
+      initialize(store, { organization: { key: 'ARZ', name: 'Arzov' } } as never, 'admin@example.com', 'hash', join(directory, 'initial'), 'pw');
       const actor = adminActor(store, 'admin@example.com');
       const first = await importDefinitions(store, { root: process.cwd(), organizationId: actor.organizationId, actorId: actor.id, now: new Date() });
       expect(first).toMatchObject({ projects: 2, agents: 2, skills: 18, task: { identifier: 'ORG-1', status: 'done' } });
@@ -127,16 +127,16 @@ describe('importing a definitions folder', () => {
       expect(definitions.agents()[0]!.instructions).toMatch(/^# CEO[\s\S]*# Soul|SOUL/);
       await importDefinitions(store, { root: process.cwd(), organizationId: actor.organizationId, actorId: actor.id, now: new Date() });
       expect(definitions.agents().map((entry) => entry.version)).toEqual([3, 2]);
-      expect(definitions.projects().find((project) => project.key === 'streeling')!.repositories).toHaveLength(3);
+      expect(definitions.projects().find((project) => project.key === 'STG')!.repositories).toHaveLength(3);
     } finally { store.close(); }
   });
 
   it('runs as an operator command against the data directory', async () => {
     const store = openPersistence(join(directory, 'app.sqlite'));
-    initialize(store, { organization: { key: 'arzov', name: 'Arzov' } } as never, 'admin@example.com', 'hash', join(directory, 'initial'), 'pw');
+    initialize(store, { organization: { key: 'ARZ', name: 'Arzov' } } as never, 'admin@example.com', 'hash', join(directory, 'initial'), 'pw');
     store.close();
     const cli = (...args: string[]) => execFileSync(process.execPath, ['--import', 'tsx', 'apps/api/src/import-cli.ts', ...args], { env: { ...process.env, ARZ_DATA_DIR: directory }, encoding: 'utf8', stdio: 'pipe' });
-    expect(cli('.', 'arzov', 'ADMIN@example.com')).toMatch(/^Imported 2 projects, 2 agents and 18 skills into Arzov \(recorded as ORG-1\)\./);
+    expect(cli('.', 'ARZ', 'ADMIN@example.com')).toMatch(/^Imported 2 projects, 2 agents and 18 skills into Arzov \(recorded as ORG-1\)\./);
     expect(() => cli('.', 'other', 'admin@example.com')).toThrow(/not an admin of that organization/);
     expect(() => cli()).toThrow(/Usage: import-cli/);
   });

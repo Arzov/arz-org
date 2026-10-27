@@ -3,7 +3,7 @@ import { useState, type FormEvent } from 'react';
 import type { User } from './api';
 import { BranchModelEditor, BranchModelSummary, branchModelProblem, cleanBranchModel } from './BranchModel';
 import type { CatalogData, Project, Repository } from './Catalog';
-import { Confirm, keyFrom, recorded, send, typedKey, useWrite, type RecordedTask } from './Definitions';
+import { Confirm, recorded, send, THREE_LETTERS, threeLetters, useWrite, type RecordedTask } from './Definitions';
 import { Modal } from './Modal';
 import type { CustomBranchModel } from '../../../packages/domain/src/branch-model';
 import { Badge } from './ui/Badge';
@@ -15,25 +15,23 @@ import { PageHeader } from './ui/PageHeader';
 
 const RESERVED_PREFIX = 'ORG';
 const projectPath = (project: Project) => `/api/projects/${encodeURIComponent(project.key)}`;
-const prefixFrom = (name: string) => name.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3);
-
 function prefixProblem(prefix: string) {
   if (prefix === RESERVED_PREFIX) return 'ORG is reserved for organization and app changes.';
-  if (!/^[A-Z]{2,5}$/.test(prefix)) return 'Use 2 to 5 uppercase letters.';
+  if (!THREE_LETTERS.test(prefix)) return 'Use 3 uppercase letters.';
   return '';
 }
 
 function ProjectEditor({ project, onClose, onSaved, onSessionExpired }: { project?: Project; onClose: () => void; onSaved: (message: string) => void; onSessionExpired: () => void }) {
   const [draft, setDraft] = useState({ name: project?.name ?? '', key: project?.key ?? '', prefix: project?.acronym ?? '', description: project?.description ?? '' });
-  const [edited, setEdited] = useState({ key: false, prefix: false });
+  const [edited, setEdited] = useState(false);
   const { pending, error, run } = useWrite(onSessionExpired);
-  const keyProblem = project || /^[a-z][a-z0-9-]{1,31}$/.test(draft.key) ? '' : 'Use 2 to 32 lowercase letters, numbers or hyphens, starting with a letter.';
-  const problem = prefixProblem(draft.prefix);
-  const ready = !!draft.name.trim() && !keyProblem && !problem;
+  // A new project's key is its first task prefix; afterwards only the prefix can change.
+  const problem = prefixProblem(project ? draft.prefix : draft.key);
+  const ready = !!draft.name.trim() && !problem;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    const body = { name: draft.name.trim(), prefix: draft.prefix, description: draft.description.trim() };
+    const body = { name: draft.name.trim(), prefix: project ? draft.prefix : draft.key, description: draft.description.trim() };
     const result = await run(() => project ? send<{ task: RecordedTask }>(projectPath(project), body, 'PUT') : send<{ task: RecordedTask }>('/api/projects', { key: draft.key, ...body }), 'Unable to save the project.');
     if (result) onSaved(recorded('Saved.', result.task));
   }
@@ -43,15 +41,15 @@ function ProjectEditor({ project, onClose, onSaved, onSessionExpired }: { projec
       <div className="field-pair">
         <Field id="project-name" label="Name"><input id="project-name" maxLength={80} required value={draft.name} onChange={event => {
           const name = event.target.value;
-          setDraft(current => ({ ...current, name, key: project || edited.key ? current.key : keyFrom(name, 32), prefix: project || edited.prefix ? current.prefix : prefixFrom(name) }));
+          setDraft(current => ({ ...current, name, key: project || edited ? current.key : threeLetters(name) }));
         }} /></Field>
-        {!project && <Field id="project-key" label="Key" hint={keyProblem || 'Lowercase identifier; it cannot change later.'}>
-          <input id="project-key" className="mono" maxLength={32} required aria-describedby="project-key-hint" value={draft.key}
-            onChange={event => { const key = typedKey(event.target.value, 32); setEdited(current => ({ ...current, key: true })); setDraft(current => ({ ...current, key })); }} /></Field>}
+        {!project && <Field id="project-key" label="Key" hint={<>{problem || <>Three uppercase letters; also the task prefix. Next task: <code>{draft.key}-1</code></>}</>}>
+          <input id="project-key" className="mono" minLength={3} maxLength={3} pattern="[A-Z]{3}" required aria-describedby="project-key-hint" value={draft.key}
+            onChange={event => { const key = threeLetters(event.target.value); setEdited(true); setDraft(current => ({ ...current, key })); }} /></Field>}
       </div>
-      <Field id="project-prefix" label="Task prefix" hint={<>{problem || <>Next task: <code>{draft.prefix}-{project ? 'n' : '1'}</code></>}{project && ' Changing the prefix applies to new tasks; issued identifiers never change.'}</>}>
-        <input id="project-prefix" className="mono" maxLength={5} required aria-describedby="project-prefix-hint" value={draft.prefix}
-          onChange={event => { const prefix = event.target.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 5); setEdited(current => ({ ...current, prefix: true })); setDraft(current => ({ ...current, prefix })); }} /></Field>
+      {project && <Field id="project-prefix" label="Task prefix" hint={<>{problem || <>Next task: <code>{draft.prefix}-n</code></>} Changing the prefix applies to new tasks; issued identifiers never change.</>}>
+        <input id="project-prefix" className="mono" minLength={3} maxLength={3} pattern="[A-Z]{3}" required aria-describedby="project-prefix-hint" value={draft.prefix}
+          onChange={event => { const prefix = threeLetters(event.target.value); setDraft(current => ({ ...current, prefix })); }} /></Field>}
       <Field id="project-description" label="Description"><textarea id="project-description" rows={3} maxLength={400} value={draft.description} onChange={event => setDraft({ ...draft, description: event.target.value })} /></Field>
       {error && <Notice tone="error">{error}</Notice>}
       <div className="form-actions"><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" type="submit" disabled={!ready}>{pending ? 'Saving…' : 'Save project'}</Button></div>
@@ -90,7 +88,7 @@ function RepositoryEditor({ project, repository, onClose, onSaved, onSessionExpi
   </Modal>;
 }
 
-/** Projects: the task prefix, what each is about and what each repository is for. Admins change them; ORG is reserved. */
+/** ORG's project identity is reserved; administrators may manage its registered repositories. */
 export function ProjectsPage({ data, user, onSessionExpired, onChanged }: { data: CatalogData; user: User; onSessionExpired: () => void; onChanged: () => void }) {
   const admin = user.role === 'admin';
   const [notice, setNotice] = useState('');
@@ -98,14 +96,28 @@ export function ProjectsPage({ data, user, onSessionExpired, onChanged }: { data
   const [repository, setRepository] = useState<{ project: Project; repository?: Repository } | null>(null);
   const [removing, setRemoving] = useState<{ project: Project; repository: Repository } | null>(null);
   const removal = useWrite(onSessionExpired);
-  const projects = data.projects.filter(project => !project.system);
-  const system = data.projects.find(project => project.system) ?? { key: 'org', name: 'Organization', acronym: RESERVED_PREFIX };
+  const projects = data.projects.filter(project => !project.system && project.key !== 'ORG');
+  const system: Project = data.projects.find(project => project.system || project.key === 'ORG') ?? { key: 'ORG', name: 'Organization', acronym: RESERVED_PREFIX };
 
   function saved(message: string) { setEditing(null); setRepository(null); setRemoving(null); setNotice(message); onChanged(); }
   const open = <T,>(set: (value: T) => void) => (value: T) => { setNotice(''); set(value); };
   async function remove(target: { project: Project; repository: Repository }) {
     const result = await removal.run(() => send<{ task: RecordedTask }>(`${projectPath(target.project)}/repositories/${encodeURIComponent(target.repository.id)}`, undefined, 'DELETE'), 'Unable to remove the repository.');
     if (result) saved(recorded(`${target.repository.github} was removed.`, result.task));
+  }
+
+  function repositoryControls(project: Project, showEmpty = true) {
+    return <>
+      {project.repositories?.length ? <ul className="repository-purposes" aria-label={`${project.name} repositories`}>{project.repositories.map(entry => <li key={entry.id}>
+        <FolderGit2 size={16} aria-hidden="true" />
+        <div><a href={`https://github.com/${entry.github}`} target="_blank" rel="noopener noreferrer">{entry.github.split('/')[1]}</a> <Badge tone="solid">{entry.layer}</Badge><p>{entry.purpose}</p><BranchModelSummary model={entry.branchModel} /></div>
+        {admin && <Menu label={`Actions for ${entry.github}`} actions={[
+          { label: 'Edit repository', icon: Pencil, onSelect: () => open(setRepository)({ project, repository: entry }) },
+          { label: 'Remove repository', icon: Trash2, danger: true, onSelect: () => { removal.setError(''); open(setRemoving)({ project, repository: entry }); } },
+        ]} />}
+      </li>)}</ul> : showEmpty && <p className="muted">No repositories registered.</p>}
+      {admin && <div className="card-actions"><Button icon={Plus} aria-label={`Add repository to ${project.name}`} onClick={() => open(setRepository)({ project })}>Add repository</Button></div>}
+    </>;
   }
 
   return <div className="catalog">
@@ -118,15 +130,7 @@ export function ProjectsPage({ data, user, onSessionExpired, onChanged }: { data
         <div><h2>{project.name}</h2><p>{project.description || 'No description yet.'}</p></div>
         {admin && <Button icon={Pencil} aria-label={`Edit ${project.name}`} onClick={() => open(setEditing)({ project })}>Edit</Button>}
       </div>
-      {project.repositories?.length ? <ul className="repository-purposes" aria-label={`${project.name} repositories`}>{project.repositories.map(entry => <li key={entry.id}>
-        <FolderGit2 size={16} aria-hidden="true" />
-        <div><a href={`https://github.com/${entry.github}`} target="_blank" rel="noopener noreferrer">{entry.github.split('/')[1]}</a> <Badge tone="solid">{entry.layer}</Badge><p>{entry.purpose}</p><BranchModelSummary model={entry.branchModel} /></div>
-        {admin && <Menu label={`Actions for ${entry.github}`} actions={[
-          { label: 'Edit repository', icon: Pencil, onSelect: () => open(setRepository)({ project, repository: entry }) },
-          { label: 'Remove repository', icon: Trash2, danger: true, onSelect: () => { removal.setError(''); open(setRemoving)({ project, repository: entry }); } },
-        ]} />}
-      </li>)}</ul> : <p className="muted">No repositories registered.</p>}
-      {admin && <div className="card-actions"><Button icon={Plus} aria-label={`Add repository to ${project.name}`} onClick={() => open(setRepository)({ project })}>Add repository</Button></div>}
+      {repositoryControls(project)}
     </li>)}</ul>
     {!projects.length && <p className="muted">No projects yet.</p>}
     <section className="system-scope" aria-labelledby="system-scope-title">
@@ -134,8 +138,8 @@ export function ProjectsPage({ data, user, onSessionExpired, onChanged }: { data
       <div className="card project-card"><div className="project-card-header">
         <code className="project-icon">{system.acronym}</code>
         <div><h3>{system.name}</h3><p>Reserved for organization and app changes</p></div>
-        <Badge>Read-only</Badge>
-      </div></div>
+        <Badge>Project identity read-only</Badge>
+      </div>{repositoryControls(system, false)}</div>
     </section>
     {editing && <ProjectEditor project={editing.project} onSessionExpired={onSessionExpired} onClose={() => setEditing(null)} onSaved={saved} />}
     {repository && <RepositoryEditor project={repository.project} repository={repository.repository} onSessionExpired={onSessionExpired} onClose={() => setRepository(null)} onSaved={saved} />}

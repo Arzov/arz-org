@@ -46,13 +46,16 @@ const date = z.string().refine(isCalendarDate, 'Invalid date');
 const editable = {
   description: z.string().max(8000).optional(), type: z.enum(TASK_TYPES).optional(), department: z.enum(DEPARTMENTS).nullable().optional(),
   priority: z.enum(['low', 'medium', 'high', 'urgent']).optional(), targetDate: date.nullable().optional(),
-  repositories: z.array(z.string().max(100)).max(20).optional().describe('Short repository names registered for the task project, for example stg-api'),
+  repositories: z.array(z.string().min(1).max(140)).max(20).optional().describe('Registered owner/name identities, for example Arzov/stg-api; unambiguous legacy short names are accepted'),
+  labels: z.array(z.string()).max(20).optional().describe('Free labels, normalized and deduplicated; 1–40 characters each'),
+  pullRequests: z.array(z.strictObject({ repository: z.string().min(1).max(140), number: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER) })).max(20).optional().describe('Explicit PR numbers in repositories attached to the task'),
 };
 const tools = {
   list_tasks: {
-    description: 'List Arzov Org tasks, newest first. Filter by project (arzov=ARZ, streeling=STG), status, type, department or text.',
+    description: 'List Arzov Org tasks, newest first. Filter by project key (three letters, e.g. ARZ; ORG for organization and app changes), status, type, department, exact normalized label or text.',
     input: z.strictObject({
       projectKey: z.string().optional(), status: z.enum(TASK_STATUSES).optional(), type: z.enum(TASK_TYPES).optional(),
+      label: z.string().optional(),
       department: z.enum(DEPARTMENTS).optional(), search: z.string().max(200).optional(), limit: z.number().int().min(1).max(100).optional(),
     }),
   },
@@ -92,7 +95,7 @@ export function registerMcpRoutes(server: FastifyInstance, options: { tasks: Tas
   }
 
   server.get('/api/mcp', async (_request, reply) => reply.code(405).send({ error: 'Streaming is not supported' }));
-  server.post('/api/mcp', { config: { rateLimit: { max: 600, timeWindow: '1 minute' } } }, async (request, reply) => {
+  server.post('/api/mcp', { bodyLimit: 128 * 1024, config: { rateLimit: { max: 600, timeWindow: '1 minute' } } }, async (request, reply) => {
     if (!LOOPBACK.has(request.ip)) return reply.code(403).send({ error: 'Loopback only' });
     const header = request.headers.authorization;
     const actor = header?.startsWith('Bearer ') ? options.tokens.resolve(header.slice(7)) : undefined;

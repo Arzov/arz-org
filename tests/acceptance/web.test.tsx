@@ -20,8 +20,20 @@ describe('web first access', () => {
     expect(document.body.textContent).not.toMatch(/Arzov\s*Control/);
   });
 
+  it('never opens a workspace without an organization: it explains how to join and lets the person sign out', async () => {
+    const user = { id: 'u1', email: 'loner@example.com', name: 'Loner', role: 'collaborator', instanceOwner: false, mustChangePassword: false, organization: null, organizations: [] };
+    const fetchMock = vi.fn(async (url: string) => url === '/api/session' ? new Response(JSON.stringify({ user }), { status: 200 }) : new Response('{}', { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    render(<App />);
+    expect(await screen.findByRole('heading', { name: 'No organization yet' })).toBeTruthy();
+    expect(screen.queryByRole('navigation', { name: 'Workspace' })).toBeNull();
+    expect(fetchMock.mock.calls.some(([url]) => url === '/api/catalog')).toBe(false);
+    await userEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/auth/sign-out', expect.objectContaining({ method: 'POST' })));
+  });
+
   it('requires initial rotation before showing the catalog', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ user: { email: 'admin@arzov.local', role: 'admin', mustChangePassword: true, name: 'Admin', instanceOwner: true, organization: { id: 'org-arzov', key: 'arzov', name: 'Arzov' }, organizations: [{ id: 'org-arzov', key: 'arzov', name: 'Arzov', role: 'admin' }] } }), { status: 200 })));
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ user: { email: 'admin@arzov.local', role: 'admin', mustChangePassword: true, name: 'Admin', instanceOwner: true, organization: { id: 'org-arzov', key: 'ARZ', name: 'Arzov' }, organizations: [{ id: 'org-arzov', key: 'ARZ', name: 'Arzov', role: 'admin' }] } }), { status: 200 })));
     render(<App />);
     expect(await screen.findByRole('heading', { name: /change.*password/i })).toBeTruthy();
     expect(screen.queryByRole('heading', { name: /^projects$/i })).toBeNull();
@@ -29,8 +41,8 @@ describe('web first access', () => {
 
   it('renders projects with what they are about and the purpose of each repository', async () => {
     vi.stubGlobal('fetch', vi.fn().mockImplementation((url: string) => Promise.resolve(new Response(JSON.stringify(url === '/api/session'
-      ? { user: { email: 'admin@arzov.local', role: 'admin', mustChangePassword: false, name: 'Admin', instanceOwner: true, organization: { id: 'org-arzov', key: 'arzov', name: 'Arzov' }, organizations: [{ id: 'org-arzov', key: 'arzov', name: 'Arzov', role: 'admin' }] } }
-      : { organization: { key: 'arzov', name: 'Arzov' }, projects: [{ key: 'streeling', name: 'Streeling', acronym: 'STG', description: 'Football social network.', repositories: [{ github: 'Arzov/stg-api', layer: 'Backend API', purpose: 'Ktor REST API.' }] }, { key: 'arzov', name: 'Arzov' }], agents: [{ key: 'ceo', name: 'CEO', role: 'ceo' }], skills: [{ key: 'arzov/arz-str-core', name: 'arz-str-core' }], revision: 'abc' }), { status: 200 }))));
+      ? { user: { email: 'admin@arzov.local', role: 'admin', mustChangePassword: false, name: 'Admin', instanceOwner: true, organization: { id: 'org-arzov', key: 'ARZ', name: 'Arzov' }, organizations: [{ id: 'org-arzov', key: 'ARZ', name: 'Arzov', role: 'admin' }] } }
+      : { organization: { key: 'ARZ', name: 'Arzov' }, projects: [{ key: 'STG', name: 'Streeling', acronym: 'STG', description: 'Football social network.', repositories: [{ github: 'Arzov/stg-api', layer: 'Backend API', purpose: 'Ktor REST API.' }] }, { key: 'ARZ', name: 'Arzov' }], agents: [{ key: 'ceo', name: 'CEO', role: 'ceo' }], skills: [{ key: 'arzov/arz-str-core', name: 'arz-str-core' }], revision: 'abc' }), { status: 200 }))));
     render(<App />);
     expect(await screen.findByText('Streeling')).toBeTruthy();
     expect(screen.getByText('Football social network.')).toBeTruthy();

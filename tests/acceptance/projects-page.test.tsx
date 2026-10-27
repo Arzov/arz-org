@@ -11,17 +11,17 @@ import { choose, json, sent } from '../ui.ts';
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 const custom = { description: 'Signing branches.', branches: [{ pattern: 'main', purpose: 'Administrative' }, { pattern: '{project}-dev', purpose: 'DEV signing state', base: 'main' }], mergeStrategy: 'direct', neverDelete: ['main'] };
 const catalog: CatalogData = {
-  organization: { id: 'org-arzov', key: 'arzov', name: 'Arzov' }, revision: 'r', agents: [], skills: [],
+  organization: { id: 'org-arzov', key: 'ARZ', name: 'Arzov' }, revision: 'r', agents: [], skills: [],
   projects: [
-    { key: 'org', name: 'Organization', acronym: 'ORG', description: 'Organization changes', system: true, repositories: [] },
-    { key: 'arzov', name: 'Arzov', acronym: 'ARZ', description: 'Company configuration.', system: false, repositories: [
+    { key: 'ORG', name: 'Organization', acronym: 'ORG', description: 'Organization changes', system: true, repositories: [] },
+    { key: 'ARZ', name: 'Arzov', acronym: 'ARZ', description: 'Company configuration.', system: false, repositories: [
       { id: 'r1', github: 'Arzov/arz-org', layer: 'Configuration', purpose: 'Agents and skills.' },
       { id: 'r2', github: 'Arzov/arz-credentials', layer: 'Signing', purpose: 'Match.', branchModel: custom },
     ] },
     { key: 'empty', name: 'Empty', acronym: 'EMP', system: false, repositories: [] },
   ],
 };
-const admin = { id: 'u1', email: 'admin@arzov.local', role: 'admin' as const, mustChangePassword: false, name: 'Synthetic Person', instanceOwner: false, organization: { id: 'org-arzov', key: 'arzov', name: 'Arzov' }, organizations: [{ id: 'org-arzov', key: 'arzov', name: 'Arzov', role: 'admin' as const }] };
+const admin = { id: 'u1', email: 'admin@arzov.local', role: 'admin' as const, mustChangePassword: false, name: 'Synthetic Person', instanceOwner: false, organization: { id: 'org-arzov', key: 'ARZ', name: 'Arzov' }, organizations: [{ id: 'org-arzov', key: 'ARZ', name: 'Arzov', role: 'admin' as const }] };
 type Route = (path: string, init?: RequestInit) => Response | undefined;
 function server(route: Route = () => undefined) {
   const fetchMock = vi.fn(async (path: string, init?: RequestInit) => route(path, init) ?? json({ error: 'Not found' }, 404));
@@ -50,34 +50,33 @@ describe('projects page', () => {
   });
 
   it('lets an admin create a project with a live identifier preview', async () => {
-    const fetchMock = server(() => json({ project: { key: 'streeling' }, task: { identifier: 'ORG-21' } }, 201));
+    const fetchMock = server(() => json({ project: { key: 'STG' }, task: { identifier: 'ORG-21' } }, 201));
     const changed = vi.fn();
     render(<ProjectsPage data={catalog} user={admin} onSessionExpired={vi.fn()} onChanged={changed} />);
     await userEvent.click(screen.getByRole('button', { name: 'New project' }));
     const dialog = screen.getByRole('dialog', { name: 'New project' });
     await userEvent.type(within(dialog).getByLabelText('Name'), 'Streeling App');
-    expect(within(dialog).getByLabelText('Key')).toHaveValue('streeling-app');
-    expect(within(dialog).getByLabelText('Task prefix')).toHaveValue('STR');
+    // One three-letter key, derived from the name and forced to uppercase letters; it is also the first prefix.
+    expect(within(dialog).getByLabelText('Key')).toHaveValue('STR');
+    expect(within(dialog).queryByLabelText('Task prefix')).toBeNull();
     expect(within(dialog).getByText('STR-1')).toBeInTheDocument();
-    await userEvent.clear(within(dialog).getByLabelText('Task prefix'));
-    await userEvent.type(within(dialog).getByLabelText('Task prefix'), 'org');
-    expect(within(dialog).getByLabelText('Task prefix')).toHaveValue('ORG');
+    await userEvent.clear(within(dialog).getByLabelText('Key'));
+    await userEvent.type(within(dialog).getByLabelText('Key'), 'org');
+    expect(within(dialog).getByLabelText('Key')).toHaveValue('ORG');
     expect(within(dialog).getByText(/ORG is reserved/)).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Save project' })).toBeDisabled();
-    await userEvent.clear(within(dialog).getByLabelText('Task prefix'));
-    await userEvent.type(within(dialog).getByLabelText('Task prefix'), 's-1');
-    expect(within(dialog).getByLabelText('Task prefix')).toHaveValue('S');
-    expect(within(dialog).getByText(/2 to 5 uppercase letters/)).toBeInTheDocument();
-    await userEvent.type(within(dialog).getByLabelText('Task prefix'), 'tg');
-    expect(within(dialog).getByText('STG-1')).toBeInTheDocument();
     await userEvent.clear(within(dialog).getByLabelText('Key'));
-    await userEvent.type(within(dialog).getByLabelText('Key'), 'Streeling');
+    await userEvent.type(within(dialog).getByLabelText('Key'), 's-1');
+    expect(within(dialog).getByLabelText('Key')).toHaveValue('S');
+    expect(within(dialog).getByText(/3 uppercase letters/)).toBeInTheDocument();
+    await userEvent.type(within(dialog).getByLabelText('Key'), 'tgx');
+    expect(within(dialog).getByLabelText('Key')).toHaveValue('STG');
+    expect(within(dialog).getByText('STG-1')).toBeInTheDocument();
     await userEvent.type(within(dialog).getByLabelText('Name'), '!');
-    expect(within(dialog).getByLabelText('Key')).toHaveValue('streeling');
-    expect(within(dialog).getByLabelText('Task prefix')).toHaveValue('STG');
+    expect(within(dialog).getByLabelText('Key')).toHaveValue('STG');
     await userEvent.type(within(dialog).getByLabelText('Description'), 'Football social network.');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save project' }));
-    expect(sent(fetchMock, '/api/projects')).toEqual([{ key: 'streeling', name: 'Streeling App!', prefix: 'STG', description: 'Football social network.' }]);
+    expect(sent(fetchMock, '/api/projects')).toEqual([{ key: 'STG', name: 'Streeling App!', prefix: 'STG', description: 'Football social network.' }]);
     expect(await screen.findByRole('status')).toHaveTextContent('Saved. Recorded as ORG-21.');
     expect(changed).toHaveBeenCalledTimes(1);
   });
@@ -95,8 +94,9 @@ describe('projects page', () => {
     expect(within(dialog).queryByLabelText('Key')).toBeNull();
     expect(within(dialog).getByText(/issued identifiers never change/)).toBeInTheDocument();
     await userEvent.clear(within(dialog).getByLabelText('Task prefix'));
-    await userEvent.type(within(dialog).getByLabelText('Task prefix'), 'AZ');
-    expect(within(dialog).getByText('AZ-n')).toBeInTheDocument();
+    await userEvent.type(within(dialog).getByLabelText('Task prefix'), 'azrx');
+    expect(within(dialog).getByLabelText('Task prefix')).toHaveValue('AZR');
+    expect(within(dialog).getByText('AZR-n')).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save project' }));
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('Another project uses this prefix.');
     status = 403;
@@ -107,7 +107,7 @@ describe('projects page', () => {
     await waitFor(() => expect(expire).toHaveBeenCalledTimes(1));
     status = 200;
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save project' }));
-    expect(sent(fetchMock, '/api/projects/arzov', 'PUT')[3]).toEqual({ name: 'Arzov', prefix: 'AZ', description: 'Company configuration.' });
+    expect(sent(fetchMock, '/api/projects/ARZ', 'PUT')[3]).toEqual({ name: 'Arzov', prefix: 'AZR', description: 'Company configuration.' });
     expect(await screen.findByRole('status')).toHaveTextContent('Saved. Recorded as ORG-22.');
   });
 
@@ -170,7 +170,7 @@ describe('projects page', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save repository' }));
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('Repository already registered.');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save repository' }));
-    expect(sent(fetchMock, '/api/projects/arzov/repositories/r2', 'PUT')[1]).toEqual({ github: 'Arzov/arz-signing', layer: 'Signing', purpose: 'Match.' });
+    expect(sent(fetchMock, '/api/projects/ARZ/repositories/r2', 'PUT')[1]).toEqual({ github: 'Arzov/arz-signing', layer: 'Signing', purpose: 'Match.' });
     expect(await screen.findByRole('status')).toHaveTextContent('Saved. Recorded as ORG-24.');
     await act('Actions for Arzov/arz-org', 'Edit repository');
     await userEvent.click(within(screen.getByRole('dialog', { name: 'Edit Arzov/arz-org' })).getByRole('button', { name: 'Cancel' }));
@@ -184,7 +184,7 @@ describe('projects page', () => {
     expect(within(screen.getByRole('dialog', { name: 'Remove Arzov/arz-org?' })).queryByRole('alert')).toBeNull();
     await userEvent.click(within(screen.getByRole('dialog', { name: 'Remove Arzov/arz-org?' })).getByRole('button', { name: 'Remove repository' }));
     expect(await screen.findByRole('status')).toHaveTextContent('Arzov/arz-org was removed. Recorded as ORG-25.');
-    expect(sent(fetchMock, '/api/projects/arzov/repositories/r1', 'DELETE')).toEqual([undefined, undefined]);
+    expect(sent(fetchMock, '/api/projects/ARZ/repositories/r1', 'DELETE')).toEqual([undefined, undefined]);
     expect(changed).toHaveBeenCalledTimes(2);
   });
 

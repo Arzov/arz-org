@@ -54,7 +54,7 @@ describe('Arzov Org MCP task tools for agent runs', () => {
     const session = (await app.inject({ method: 'POST', url: '/api/chat/sessions', headers: headers(), payload: { agentKey: 'ceo', harness: 'claude', model: 'sonnet' } })).json().session;
     let configPath = '';
     let token = '';
-    const finished = new Promise<void>((resolve) => {
+    const finished = new Promise<void>((resolve, reject) => {
       duringRun = async (input) => {
         configPath = input.invocation.args[input.invocation.args.indexOf('--mcp-config') + 1]!;
         expect(statSync(configPath).mode & 0o077).toBe(0);
@@ -62,8 +62,8 @@ describe('Arzov Org MCP task tools for agent runs', () => {
         expect(config.mcpServers.arzov).toMatchObject({ type: 'http', url: 'http://127.0.0.1:3000/api/mcp' });
         expect(input.invocation.args).toEqual(expect.arrayContaining(['--allowedTools', 'mcp__arzov']));
         token = config.mcpServers.arzov.headers.Authorization.replace('Bearer ', '');
-        await test(token, input);
-        resolve();
+        try { await test(token, input); resolve(); }
+        catch (error) { reject(error); }
       };
     });
     await app.inject({ method: 'POST', url: `/api/chat/sessions/${session.id}/messages`, headers: headers(), payload: { body: 'Work the tasks', model: 'sonnet' } });
@@ -93,9 +93,21 @@ describe('Arzov Org MCP task tools for agent runs', () => {
     });
   });
 
+  it('round-trips labels and explicit PR attachments through the same versioned task rules', async () => {
+    await withRunToken(async token => {
+      const created = await call(token, 'create_task', { title: 'Linked work', projectKey: 'STG', labels: [' UX ', 'ux'], repositories: ['Arzov/stg-api'], pullRequests: [{ repository: 'Arzov/stg-api', number: 1001 }] });
+      expect(created).toMatchObject({ isError: false, data: { labels: ['ux'], repositories: ['Arzov/stg-api'], pullRequests: [{ repository: 'Arzov/stg-api', number: 1001 }] } });
+      expect((await call(token, 'list_tasks', { label: 'UX' })).data.total).toBe(1);
+      expect((await call(token, 'update_task', { identifier: created.data.identifier, version: 1, labels: ['ready'] })).data).toMatchObject({ version: 2, labels: ['ready'] });
+      expect((await call(token, 'update_task', { identifier: created.data.identifier, version: 1, labels: ['stale'] })).isError).toBe(true);
+      expect((await call(token, 'update_task', { identifier: created.data.identifier, version: 2, repositories: [] })).isError).toBe(true);
+      expect((await call(token, 'update_task', { identifier: created.data.identifier, version: 2, repositories: [], pullRequests: [] })).data).toMatchObject({ version: 3, repositories: [], pullRequests: [] });
+    });
+  });
+
   it('lets the CEO create, read, list and update tasks as a collaborator acting for the human', async () => {
     await withRunToken(async (token) => {
-      const created = await call(token, 'create_task', { title: 'Write launch plan', projectKey: 'arzov', type: 'feature', department: 'grw', description: '## Objective\nLaunch\n\n## Tasks\n- [ ] Plan' });
+      const created = await call(token, 'create_task', { title: 'Write launch plan', projectKey: 'ARZ', type: 'feature', department: 'grw', description: '## Objective\nLaunch\n\n## Tasks\n- [ ] Plan' });
       expect(created).toMatchObject({ isError: false, data: { identifier: 'ARZ-1', type: 'feature', department: 'grw', status: 'backlog' } });
       expect((await call(token, 'get_task', { identifier: 'ARZ-1' })).data.description).toContain('- [ ] Plan');
       expect((await call(token, 'list_tasks', { department: 'grw' })).data).toMatchObject({ total: 1, tasks: [{ identifier: 'ARZ-1', title: 'Write launch plan' }] });
@@ -118,7 +130,7 @@ describe('Arzov Org MCP task tools for agent runs', () => {
       const database = new Database(join(directory, 'app.sqlite'));
       database.exec('DROP TABLE task_event;');
       database.close();
-      const broken = await rpc(token, { jsonrpc: '2.0', id: 10, method: 'tools/call', params: { name: 'create_task', arguments: { title: 'x', projectKey: 'arzov' } } });
+      const broken = await rpc(token, { jsonrpc: '2.0', id: 10, method: 'tools/call', params: { name: 'create_task', arguments: { title: 'x', projectKey: 'ARZ' } } });
       expect(broken.statusCode).toBe(500);
       expect(broken.body).not.toContain('task_event');
     });
@@ -129,14 +141,14 @@ describe('Arzov Org MCP task tools for agent runs', () => {
     const store = openPersistence(join(directory, 'app.sqlite'));
     const admin = store.findUser('admin@arzov.local')!;
     const home = store.organizations.of(admin.id)[0]!.id;
-    const acme = store.organizations.create({ key: 'acme', name: 'Acme', createdBy: admin.id }, new Date());
+    const acme = store.organizations.create({ key: 'ACM', name: 'Acme', createdBy: admin.id }, new Date());
     store.close();
     organization = home;
-    await app.inject({ method: 'POST', url: '/api/tasks', headers: headers(), payload: { title: 'Home work', projectKey: 'arzov' } });
+    await app.inject({ method: 'POST', url: '/api/tasks', headers: headers(), payload: { title: 'Home work', projectKey: 'ARZ' } });
     organization = acme.id;
     await withRunToken(async (token) => {
       expect((await call(token, 'list_tasks')).data).toEqual({ total: 0, tasks: [] });
-      expect((await call(token, 'create_task', { title: 'Acme work', projectKey: 'org' })).data).toMatchObject({ identifier: 'ORG-1' });
+      expect((await call(token, 'create_task', { title: 'Acme work', projectKey: 'ORG' })).data).toMatchObject({ identifier: 'ORG-1' });
       expect((await call(token, 'get_task', { identifier: 'ARZ-1' })).isError).toBe(true);
     });
     expect((await app.inject({ url: '/api/tasks', headers: headers() })).json().tasks.map((task: { title: string }) => task.title)).toEqual(['Acme work']);

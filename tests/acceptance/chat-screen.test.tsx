@@ -10,7 +10,7 @@ import { choose, optionsOf } from '../ui.ts';
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 const catalog = {
-  organization: { key: 'arzov', name: 'Arzov' }, revision: 'test', projects: [], skills: [],
+  organization: { key: 'ARZ', name: 'Arzov' }, revision: 'test', projects: [], skills: [],
   agents: [{ key: 'ceo', name: 'CEO', role: 'ceo', profiles: ['claude', 'codex', 'opencode'] }, { key: 'worker', name: 'Worker', role: 'general', reportsTo: 'ceo' }],
 };
 const at = '2026-10-26T00:00:00Z';

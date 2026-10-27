@@ -78,3 +78,81 @@
 | Merge, closure, deployment, public exposure, worktree cleanup | NOT PERFORMED |
 
 The CEO authored regression tests before production fixes. Workers implemented bounded path-disjoint runtime/API/UI/documentation packages; the CEO performed fan-in and review fixes. Test databases and mocked CLI/network/DOM boundaries do not prove live harness compatibility or deployed data preservation. The running container still uses its previous image; these changes require a separately authorized deployment.
+
+## Phase 4 — Task Labels and Attachments
+
+| Field | Contract |
+|---|---|
+| Start | Human confirmed phases 2–3 work in the browser and requested the next phase; 2026-10-27 |
+| Route / owner | Existing ORG-280 worktree and PR #281; CEO accountable; human acceptance remains required |
+| Goal | Free task labels and explicitly attached repositories/PRs without GitHub writes or loss of previous work |
+| Delivery | Source, forward migration `0015_task_attachments.sql`, CEO-owned tests and updated documentation; no deployment/reset/merge/cleanup; no automatic commit/push in this phase |
+| Assumptions | Keep governed `type` metadata for compatibility; free labels supplement it and never change type/status/permissions |
+
+### Frozen Acceptance
+
+| Concern | Behavior |
+|---|---|
+| Labels | `labels: string[]`; max 20 raw entries; each normalized with NFKC, trim, collapsed spaces and lowercase; 1–40 JavaScript characters after normalization; reject control/format characters; deduplicate preserving first order |
+| Filtering | Exact normalized `label` filter in HTTP/MCP/list UI; no dynamic GitHub-label operations |
+| PR references | `pullRequests: { repository: string, number: number }[]`; max 20; safe positive integer; full `owner/name`; case-insensitive identity deduplication |
+| Repository identity | New supplied references stored using registered full identity; legacy short names accepted only when unambiguous within eligible organization registry. No global-owner rebinding |
+| Eligibility | Ordinary scopes: own registered repositories; reserved ORG scope: union of active organization's registered repositories. Admins may register repositories directly under ORG; its prefix/project identity stays read-only |
+| Consistency | Manual PR repository must be registered and attached to the effective task; reject detaching it unless dependent PR refs are removed in the same versioned write. Preserve stranded historical refs; unrelated edits stay possible |
+| Offline writes | References can be saved without GitHub connectivity; recording a reference is not proof that a PR exists or that its author can access it |
+| Provider reads | Extend `linkedPullRequests(repositories, identifiers, manualByIdentifier?)`; canonical full repository inputs, explicit GET outside the 100-recent automatic window, merge/deduplicate per repository+number |
+| Lookup result | `linked`, `inaccessible`, optional `limited` repositories and `unavailable` PR references. Missing explicit PR is not proof of repository denial; rate-limit/auth/outage is not successful emptiness |
+| Isolation | Every provider read uses the viewer's own connection; per-viewer caches; fixed validated GET paths, no persisted private metadata or raw credential-bearing errors |
+| UI | Labels editor/filter/chips; full repository picker; add/remove PR URL controls; show saved references even offline; loading/error/retry/partial/recent-window states never masquerade as complete zero results; refresh after task-version changes |
+| Migration | Add JSON-array columns with `[]` defaults; retain old tasks/refs/versions/events/counters. Synthetic upgrade fixtures must remove markers and columns newer than the schema they reconstruct |
+| Compatibility | HTTP/MCP responses always include both arrays; domain/UI accepts omitted new fields from legacy fixtures/clients and treats them as empty; no weakened existing auth, terminal, archive or stale-version checks |
+
+### Work DAG and Evidence
+
+1. CEO writes HTTP/store/MCP, GitHub fake-runner and DOM regressions; records focused Red.
+2. Independent production packages: persistence/domain/API/MCP; GitHub adapter; web UI. No worker writes tests, shared spec or another package's paths.
+3. CEO repairs legacy fixture expectations, reviews integration/security and runs full coverage/typecheck/build.
+4. Fresh worker static review; CEO fixes findings test-first and reports deployment/browser gaps truthfully.
+
+| Evidence | Frozen source |
+|---|---|
+| Task behavior / offline / scoped refs | `tests/acceptance/phase4-tasks.test.ts` |
+| Provider merge / full identity / limits / errors | `tests/acceptance/phase4-github.test.ts` |
+| UI labels / attachment editing / failure states | `tests/acceptance/phase4-ui.test.tsx` |
+| Agent tools / upgrade / old behavior | Existing MCP, migration and task acceptance files; CEO-owned |
+| Required full validation | `pnpm test:coverage`, `pnpm typecheck`, `pnpm build`, diff checks; all configured coverage metrics >=95%, baseline comparison reported |
+
+Phases 5–7 remain excluded. Manual browser acceptance of phase 2/3 is human-reported, not agent browser execution; the authorized local reset and its receipts are retained in PR #281.
+
+## Phase 4 Fan-In — 2026-10-27
+
+| Evidence | Result |
+|---|---|
+| Human acceptance | User reported the phases 2–3 browser flow works, then requested phase 4; not independent agent browser evidence |
+| CEO-authored Red | `pnpm test tests/acceptance/phase4-tasks.test.ts tests/acceptance/phase4-github.test.ts tests/acceptance/phase4-ui.test.tsx tests/acceptance/mcp-tasks.test.ts` initially reproduced missing labels, full identities, manual refs, error states and ORG repository eligibility |
+| Full tests and coverage | `pnpm test:coverage`: 51 files, 394 tests passed; statements 97.03%, branches 95.15%, functions 97.13%, lines 98.92%; every configured threshold >=95% |
+| Typecheck | `pnpm typecheck`: passed |
+| Build | `pnpm build`: passed; Vite large-chunk warning remains (640.10 kB minified main bundle) |
+| Diff validation | `git diff --check`; `git diff --cached --check`: passed |
+| Worker verification | Runtime/API/GitHub/UI/docs packages returned bounded evidence; their outputs are recorded in conversation. Provider usage limits prevented an additional fresh static-review worker after Phase 4 fan-in; CEO reviewed critical source paths directly |
+| Browser / live GitHub | NOT PERFORMED; HTTP/CLI tests use synthetic data and command fakes |
+| Migration / deployment at code fan-in | Migration 0015 applied in synthetic SQLite upgrade test only; deployed data migration and backup/restore NOT PERFORMED. The subsequent human-authorized clean reset is recorded below |
+| Commit / push / merge | NOT PERFORMED; phase 4 specification intentionally excludes these mutations |
+
+At code fan-in, Phase 4 source and evidence were local and uncommitted on the existing ORG-280 route; commit/push remain NOT PERFORMED. The later authorized local container rebuild/reset and startup evidence follow.
+
+## Authorized Clean Container Reset — 2026-10-27
+
+| Evidence | Result |
+|---|---|
+| Authorization | Human explicitly requested replacing the old container and deleting its data to start over; no backup requested |
+| Route / image source | `feat/org-280-port-paperclip`, source HEAD `d13ede98d441a925d1936f3d2288bf5ef24da3a7` plus the uncommitted Phase 4 working-tree changes |
+| Build | CEO: `docker compose build app`; success, Vite large-chunk warning remains (640.10 kB main JS) |
+| Destructive scope | CEO: `docker compose down --volumes`; removed only `arzov-org-app-1`, `arzov-org_app-data`, `arzov-org_agent-home` and its Compose network; old SQLite/WAL data and container-local runtime connections intentionally deleted; repository/worktrees preserved |
+| Fresh start | CEO: `docker compose up --no-build -d --wait --wait-timeout 90`; success; new container ID `4049eaf602dc`, healthy |
+| Image | `sha256:4c442941dcafaaae5f6b53254b8c75515bbf178d1fa97f5af751c1c790551d5a` |
+| First-run checks | `GET /api/health` → `{"status":"ok"}`; `GET /api/setup` → `{"required":true}`; `/` HTTP 200; setup-token file existence checked without reading its contents |
+| Boundary | Read-only root filesystem retained; port only `127.0.0.1:3000`; no external exposure |
+| Remaining proof | Human first-run setup, provider reconnection and Phase 4 browser acceptance are not claimed. No deployed-data migration/backup/restore test |
+
+Phase 4 code remains uncommitted and unpushed; the fresh local Docker image includes the working-tree implementation. Phase 5–7 remain deferred.

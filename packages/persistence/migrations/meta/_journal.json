@@ -16,6 +16,8 @@
     { "idx": 11, "version": "6", "when": 1793000000011, "tag": "0011_task_repositories", "breakpoints": true },
     { "idx": 12, "version": "6", "when": 1793000000012, "tag": "0012_organizations", "breakpoints": true },
     { "idx": 13, "version": "6", "when": 1793000000013, "tag": "0013_definitions", "breakpoints": true },
-    { "idx": 14, "version": "6", "when": 1793000000014, "tag": "0014_publication_targets", "breakpoints": true }
+    { "idx": 14, "version": "6", "when": 1793000000014, "tag": "0014_publication_targets", "breakpoints": true },
+    { "idx": 15, "version": "6", "when": 1793000000015, "tag": "0015_task_attachments", "breakpoints": true },
+    { "idx": 16, "version": "6", "when": 1793000000016, "tag": "0016_uppercase_keys", "breakpoints": true }
   ]
 }

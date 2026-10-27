@@ -44,13 +44,14 @@ export async function importDefinitions(persistence: Persistence, input: { root:
   return definitions.importRaw.transaction(() => {
     const task = input.seed ? undefined : definitions.importRaw.record(actor, `Import definitions from ${configuration.organization.name}`, [
       '## Objective', `Load the organization definitions from \`${input.root}\`.`, '',
-      `- Projects: ${configuration.projects.map((project) => project.key).join(', ')}`,
+      `- Projects: ${configuration.projects.map((project) => project.acronym).join(', ')}`,
       `- Agents: ${agents.map((agent) => agent.key).join(', ')}`,
       `- Skills: ${skills.length}`,
     ].join('\n'), input.now);
     for (const project of configuration.projects) {
-      definitions.importRaw.project(project.key, { name: project.name, prefix: project.acronym, description: project.description ?? '' });
-      for (const repository of project.repositories ?? []) definitions.importRaw.repository(project.key, repository, input.now);
+      // Project keys are their three-letter acronym (ARZ, STG); the folder's lowercase keys are file names only.
+      definitions.importRaw.project(project.acronym, { name: project.name, prefix: project.acronym, description: project.description ?? '' });
+      for (const repository of project.repositories ?? []) definitions.importRaw.repository(project.acronym, repository, input.now);
     }
     for (const skill of skills) definitions.importRaw.skill(skill.name, { description: skill.description, files: skill.files, note: 'Imported' }, input.actorId, task?.id ?? null, input.now);
     for (const agent of agents) definitions.importRaw.agent(agent.key, { ...agent, note: 'Imported' }, input.actorId, task?.id ?? null, input.now);

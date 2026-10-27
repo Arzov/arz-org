@@ -15,8 +15,8 @@ const sdd = { id: 's-sdd', key: 'sdd', name: 'sdd', description: 'Specification-
 const notes = { id: 's-notes', key: 'my-notes', name: 'my-notes', description: 'Private notes', scope: 'personal' as const, ownerId: 'u1', version: 1 };
 const pending = { id: 's-pending', key: 'draft-review', name: 'draft-review', scope: 'personal' as const, ownerId: 'u1', version: 1, pendingTask: 'ORG-7' };
 const shared = { id: 's-shared', key: 'shared-notes', name: 'shared-notes', description: 'Already shared', scope: 'personal' as const, ownerId: 'u1', version: 2, publishedTo: 's-sdd' };
-const catalog: CatalogData = { organization: { id: 'org-arzov', key: 'arzov', name: 'Arzov' }, revision: 'r', projects: [], agents: [], skills: [builtin, sdd, notes, pending, shared] };
-const admin = { id: 'u1', email: 'admin@arzov.local', role: 'admin' as const, mustChangePassword: false, name: 'Synthetic Person', instanceOwner: false, organization: { id: 'org-arzov', key: 'arzov', name: 'Arzov' }, organizations: [{ id: 'org-arzov', key: 'arzov', name: 'Arzov', role: 'admin' as const }] };
+const catalog: CatalogData = { organization: { id: 'org-arzov', key: 'ARZ', name: 'Arzov' }, revision: 'r', projects: [], agents: [], skills: [builtin, sdd, notes, pending, shared] };
+const admin = { id: 'u1', email: 'admin@arzov.local', role: 'admin' as const, mustChangePassword: false, name: 'Synthetic Person', instanceOwner: false, organization: { id: 'org-arzov', key: 'ARZ', name: 'Arzov' }, organizations: [{ id: 'org-arzov', key: 'ARZ', name: 'Arzov', role: 'admin' as const }] };
 const collaborator = { ...admin, role: 'collaborator' as const };
 const versions = [{ number: 2, authorName: 'Ada Admin', note: 'Tighter steps', createdAt: '2026-10-20T10:00:00Z', task: 'ORG-3' }];
 type Route = (path: string, init?: RequestInit) => Response | undefined;

@@ -15,7 +15,7 @@ const admin: User = {
   id: 'u-admin', email: 'admin@example.com', name: 'Ada Admin', mustChangePassword: false, instanceOwner: true,
   role: 'admin', organization: alpha, organizations: [{ ...alpha, role: 'admin' }, { ...beta, role: 'collaborator' }],
 };
-const catalog = { organization: { key: 'alpha', name: 'Alpha Labs' }, revision: 'synthetic', projects: [{ key: 'streeling', name: 'Streeling' }], agents: [], skills: [] };
+const catalog = { organization: { key: 'alpha', name: 'Alpha Labs' }, revision: 'synthetic', projects: [{ key: 'STG', name: 'Streeling' }], agents: [], skills: [] };
 const members = [
   { userId: 'u-admin', name: 'Ada Admin', email: 'admin@example.com', role: 'admin', joinedAt: '2026-10-01T00:00:00Z', you: true },
   { userId: 'u-bob', name: 'Bob Builder', email: 'bob@example.com', role: 'collaborator', joinedAt: '2026-10-02T00:00:00Z', you: false },
@@ -88,7 +88,7 @@ describe('first-run setup', () => {
   it('creates the owner and first organization, deriving the key until it is edited', async () => {
     const fetchMock = server((url, init) => {
       if (url === '/api/session') return json({}, 401);
-      if (url === '/api/setup' && init?.method === 'POST') return json({ organization: { id: 'org-new', key: 'acme', name: 'Acme' } }, 201);
+      if (url === '/api/setup' && init?.method === 'POST') return json({ organization: { id: 'org-new', key: 'ACM', name: 'Acme' } }, 201);
       if (url === '/api/setup') return json({ required: true });
     });
     render(<App />);
@@ -96,16 +96,16 @@ describe('first-run setup', () => {
     expect(screen.getByText(/docker compose exec app cat \/data\/setup-token/)).toBeTruthy();
     expect(screen.getByLabelText('Setup token')).toHaveAttribute('aria-describedby', 'setup-token-hint');
     await fillSetup();
-    expect(screen.getByLabelText('Organization key')).toHaveValue('acme-labs-2');
+    expect(screen.getByLabelText('Organization key')).toHaveValue('ACM');
     await userEvent.clear(screen.getByLabelText('Organization key'));
-    await userEvent.type(screen.getByLabelText('Organization key'), 'acme');
+    await userEvent.type(screen.getByLabelText('Organization key'), 'acmx');
     await userEvent.type(screen.getByLabelText('Organization name'), ' Inc');
-    expect(screen.getByLabelText('Organization key')).toHaveValue('acme');
+    expect(screen.getByLabelText('Organization key')).toHaveValue('ACM');
     await userEvent.click(screen.getByRole('button', { name: 'Set up Arzov Org' }));
     expect(await screen.findByText('Arzov Org is ready. Sign in with the account you just created.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeTruthy();
     const call = fetchMock.mock.calls.find(([url, init]) => url === '/api/setup' && init?.method === 'POST')!;
-    expect(body(call[1])).toEqual({ token: 'synthetic-setup-token', name: 'Olivia Owner', email: 'owner@example.com', password: 'owner-synthetic-password', organization: { name: 'Ácme Labs 2! Inc', key: 'acme' } });
+    expect(body(call[1])).toEqual({ token: 'synthetic-setup-token', name: 'Olivia Owner', email: 'owner@example.com', password: 'owner-synthetic-password', organization: { name: 'Ácme Labs 2! Inc', key: 'ACM' } });
   });
 
   it('checks the confirmation locally and explains token, input, conflict and server failures', async () => {
@@ -118,7 +118,7 @@ describe('first-run setup', () => {
     render(<App />);
     await screen.findByRole('heading', { name: 'Set up Arzov Org' });
     await fillSetup('9 Lives');
-    expect(screen.getByLabelText('Organization key')).toHaveValue('lives');
+    expect(screen.getByLabelText('Organization key')).toHaveValue('LIV');
     await userEvent.type(screen.getByLabelText('Confirm password'), 'x');
     await userEvent.click(screen.getByRole('button', { name: 'Set up Arzov Org' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('The passwords do not match.');
@@ -327,17 +327,17 @@ describe('organization switcher', () => {
     await userEvent.click(screen.getByRole('menuitem', { name: 'Create organization' }));
     const dialog = screen.getByRole('dialog', { name: 'Create organization' });
     await userEvent.type(within(dialog).getByLabelText('Organization name'), 'Gamma Studio');
-    expect(within(dialog).getByLabelText('Organization key')).toHaveValue('gamma-studio');
+    expect(within(dialog).getByLabelText('Organization key')).toHaveValue('GAM');
     await userEvent.clear(within(dialog).getByLabelText('Organization key'));
     await userEvent.type(within(dialog).getByLabelText('Organization key'), 'studio');
     await userEvent.type(within(dialog).getByLabelText('Organization name'), ' ');
-    expect(within(dialog).getByLabelText('Organization key')).toHaveValue('studio');
+    expect(within(dialog).getByLabelText('Organization key')).toHaveValue('STU');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Create organization' }));
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('This key is taken.');
     creation = 201;
     await userEvent.click(within(dialog).getByRole('button', { name: 'Create organization' }));
     await waitFor(() => expect(changed).toHaveBeenCalledWith(expect.objectContaining({ organization: gamma })));
-    expect(sent(fetchMock, '/api/organizations')[1]).toEqual({ name: 'Gamma Studio', key: 'studio' });
+    expect(sent(fetchMock, '/api/organizations')[1]).toEqual({ name: 'Gamma Studio', key: 'STU' });
     expect(sent(fetchMock, '/api/session/organization', 'PUT')).toEqual([{ organizationId: 'org-gamma' }]);
     expect(localStorage.getItem('arz-organization')).toBe('org-gamma');
   });

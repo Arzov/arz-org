@@ -8,7 +8,7 @@ import {
   AGENT_KEY, assertAgentGraph, assertSkillName, BUILTIN_SKILLS, DEFAULT_AGENT, DefinitionError, PROJECT_KEY, PROJECT_PREFIX, RESERVED_PREFIX, validateSkillFiles,
 } from '../../definitions/src/index.ts';
 import * as schema from './schema.ts';
-import type { createTaskStore } from './tasks.ts';
+import { SYSTEM_PROJECT, type createTaskStore } from './tasks.ts';
 
 type Tasks = ReturnType<typeof createTaskStore>;
 type Actor = TaskActor & { name?: string };
@@ -43,7 +43,7 @@ export function createDefinitionStore(sqlite: Database.Database, db: BetterSQLit
     const orgTasks = tasks.in(organizationId);
     /** A direct admin change, recorded on the board as a closed ORG task. */
     const record = (actor: Actor, title: string, description: string, now: Date): Task => orgTasks.create({
-      title: title.slice(0, 180), description, projectKey: 'org', type: 'chore', status: 'done', resolution: 'Applied directly by an administrator.',
+      title: title.slice(0, 180), description, projectKey: SYSTEM_PROJECT.key, type: 'chore', status: 'done', resolution: 'Applied directly by an administrator.',
     }, actor, now);
 
     // Agents ----------------------------------------------------------------------------------------------------------
@@ -156,7 +156,7 @@ export function createDefinitionStore(sqlite: Database.Database, db: BetterSQLit
     }
     function checkProject(input: ProjectInput, key: string) {
       const name = text(input.name, 80, 'name');
-      if (!PROJECT_PREFIX.test(input.prefix)) throw new DefinitionError(400, 'Prefixes are 2–5 uppercase letters');
+      if (!PROJECT_PREFIX.test(input.prefix)) throw new DefinitionError(400, 'Prefixes are 3 uppercase letters');
       if (input.prefix === RESERVED_PREFIX) throw new DefinitionError(400, 'ORG is reserved for organization and app changes');
       if (projectRows().some((row) => row.prefix === input.prefix && row.key !== key)) throw new DefinitionError(409, 'Another project uses this prefix');
       if (input.description.length > 2000) throw new DefinitionError(400, 'Invalid description');
@@ -314,7 +314,7 @@ export function createDefinitionStore(sqlite: Database.Database, db: BetterSQLit
             const targetId = applyPublication(row, version, actor.id, task.id, now);
             return { status: 'published' as const, skill: skillView(skillRows().find((entry) => entry.id === targetId)!), task };
           }
-          const task = orgTasks.create({ title: `Publish skill ${row.name}`, description: `${summary}\n\n## Tasks\n- [ ] Review the skill content\n- [ ] Accept (done) to publish, or cancel`, projectKey: 'org', type: 'chore', status: 'in_review' }, actor, now);
+          const task = orgTasks.create({ title: `Publish skill ${row.name}`, description: `${summary}\n\n## Tasks\n- [ ] Review the skill content\n- [ ] Accept (done) to publish, or cancel`, projectKey: SYSTEM_PROJECT.key, type: 'chore', status: 'in_review' }, actor, now);
           db.insert(schema.skillPublication).values({
             id: randomUUID(), organizationId, sourceSkillId: row.id, sourceVersionId: version.id,
             targetSkillId: target?.id ?? null, targetVersion: target ? latestSkill(target.id).number : 0,
@@ -366,7 +366,8 @@ export function createDefinitionStore(sqlite: Database.Database, db: BetterSQLit
       projects: () => projectRows().map(projectView),
       createProject(key: string, input: ProjectInput, actor: Actor, now: Date) {
         admin(actor);
-        if (!PROJECT_KEY.test(key)) throw new DefinitionError(400, 'Project keys are lowercase slugs');
+        if (!PROJECT_KEY.test(key)) throw new DefinitionError(400, 'Project keys are 3 uppercase letters');
+        if (key === RESERVED_PREFIX) throw new DefinitionError(400, 'ORG is reserved for organization and app changes');
         return transaction(() => {
           if (projectRows().some((row) => row.key === key)) throw new DefinitionError(409, 'A project with this key already exists');
           const values = checkProject(input, key);
@@ -389,8 +390,7 @@ export function createDefinitionStore(sqlite: Database.Database, db: BetterSQLit
       addRepository(projectKey: string, input: RepositoryInput, actor: Actor, now: Date) {
         admin(actor);
         return transaction(() => {
-          const project = findProject(projectKey);
-          if (project.system) throw new DefinitionError(400, 'The ORG scope has no repositories');
+          findProject(projectKey);
           const values = checkRepository(input);
           const task = record(actor, `Add repository ${values.github}`, `## Objective\nRegister \`${values.github}\` (${values.layer}) in the project \`${projectKey}\`: ${values.purpose}`, now);
           const id = randomUUID();

@@ -33,9 +33,9 @@ const sameSecret = (left: string, right: string) => {
  * The organization a request acts in: the `X-Arzov-Organization` header, else the person's last organization,
  * else their first membership. A header naming an organization they do not belong to is refused.
  */
-export function resolveOrganization(persistence: Persistence, user: User, request: FastifyRequest): { organizationId: string; role: OrganizationRole } | 'forbidden' | undefined {
+export function resolveOrganization(persistence: Persistence, user: User, request: FastifyRequest, ignoreHeader = false): { organizationId: string; role: OrganizationRole } | 'forbidden' | undefined {
   const requested = request.headers[ORGANIZATION_HEADER];
-  if (typeof requested === 'string' && requested) {
+  if (!ignoreHeader && typeof requested === 'string' && requested) {
     const role = persistence.organizations.role(requested, user.id);
     return role ? { organizationId: requested, role } : 'forbidden';
   }

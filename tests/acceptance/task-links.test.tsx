@@ -13,11 +13,11 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status });
 const repos = (...names: string[]) => names.map((name) => ({ id: `repo-${name}`, github: `Arzov/${name}`, layer: 'Layer', purpose: 'Purpose' }));
 const catalog = {
-  organization: { key: 'arzov', name: 'Arzov' }, revision: 'r', agents: [], skills: [],
-  projects: [{ key: 'streeling', name: 'Streeling', acronym: 'STG', repositories: repos('stg-api', 'stg-app') }, { key: 'arzov', name: 'Arzov', acronym: 'ARZ' }],
+  organization: { key: 'ARZ', name: 'Arzov' }, revision: 'r', agents: [], skills: [],
+  projects: [{ key: 'STG', name: 'Streeling', acronym: 'STG', repositories: repos('stg-api', 'stg-app') }, { key: 'ARZ', name: 'Arzov', acronym: 'ARZ' }],
 };
-const user = { id: 'admin', email: 'admin@example.com', role: 'admin' as const, mustChangePassword: false, name: 'Synthetic Person', instanceOwner: false, organization: { id: 'org-arzov', key: 'arzov', name: 'Arzov' }, organizations: [{ id: 'org-arzov', key: 'arzov', name: 'Arzov', role: 'admin' as const }] };
-const task: Task = { id: 't1', identifier: 'STG-1', title: 'Teams', description: '', projectKey: 'streeling', priority: 'medium', type: 'task', department: null, targetDate: null, repositories: ['stg-api'], resolution: null, archivedAt: null, status: 'todo', version: 1, createdBy: 'admin', createdAt: '2026-10-26T00:00:00Z', updatedAt: '2026-10-26T00:00:00Z' };
+const user = { id: 'admin', email: 'admin@example.com', role: 'admin' as const, mustChangePassword: false, name: 'Synthetic Person', instanceOwner: false, organization: { id: 'org-arzov', key: 'ARZ', name: 'Arzov' }, organizations: [{ id: 'org-arzov', key: 'ARZ', name: 'Arzov', role: 'admin' as const }] };
+const task: Task = { id: 't1', identifier: 'STG-1', title: 'Teams', description: '', projectKey: 'STG', priority: 'medium', type: 'task', department: null, targetDate: null, repositories: ['stg-api'], resolution: null, archivedAt: null, status: 'todo', version: 1, createdBy: 'admin', createdAt: '2026-10-26T00:00:00Z', updatedAt: '2026-10-26T00:00:00Z' };
 const pr = (number: number, state: string, branch: string | null = `feat/stg-1-${number}`) => ({ repository: 'stg-api', number, title: `PR ${number}`, url: `https://github.com/Arzov/stg-api/pull/${number}`, state, branch, updatedAt: 'now' });
 
 describe('task repositories and linked pull requests', () => {
@@ -44,15 +44,15 @@ describe('task repositories and linked pull requests', () => {
     const props = { onClose: vi.fn(), onCreated: vi.fn(), onSessionExpired: vi.fn() };
     render(<NewTask catalog={catalog} {...props} />);
     await userEvent.type(screen.getByLabelText('Title'), 'Teams');
-    await userEvent.click(screen.getByRole('checkbox', { name: 'stg-app' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Arzov/stg-app' }));
     await choose(userEvent, 'Project', 'Arzov');
     expect(screen.queryByRole('group', { name: 'Repositories' })).toBeNull();
     await choose(userEvent, 'Project', 'Streeling');
-    expect(screen.getByRole('checkbox', { name: 'stg-app' })).toHaveAttribute('aria-checked', 'false');
-    await userEvent.click(screen.getByRole('checkbox', { name: 'stg-api' }));
+    expect(screen.getByRole('checkbox', { name: 'Arzov/stg-app' })).toHaveAttribute('aria-checked', 'false');
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Arzov/stg-api' }));
     await userEvent.click(screen.getByRole('button', { name: 'Create task' }));
     await waitFor(() => expect(props.onCreated).toHaveBeenCalled());
-    expect(JSON.parse(String((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body))).toMatchObject({ projectKey: 'streeling', repositories: ['stg-api'] });
+    expect(JSON.parse(String((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body))).toMatchObject({ projectKey: 'STG', repositories: ['Arzov/stg-api'] });
   });
 
   it('edits task repositories and lists linked pull requests in details, or explains how they link', async () => {
@@ -71,18 +71,18 @@ describe('task repositories and linked pull requests', () => {
     expect(within(list).getByText('stg-api#1')).toBeInTheDocument();
     expect(within(list).getByText('Draft')).toBeInTheDocument();
     expect(within(list).getByText("You don't have access to stg-infra on GitHub, so pull requests there are not shown.")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('checkbox', { name: 'stg-app' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Arzov/stg-app' }));
     await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(fetchMock.mock.calls.some(([, init]) => (init as RequestInit | undefined)?.method === 'PATCH')).toBe(true));
     const patch = fetchMock.mock.calls.find(([, init]) => (init as RequestInit | undefined)?.method === 'PATCH')!;
-    expect(JSON.parse(String((patch[1] as RequestInit).body))).toEqual({ version: 1, repositories: ['stg-api', 'stg-app'] });
+    expect(JSON.parse(String((patch[1] as RequestInit).body))).toEqual({ version: 1, repositories: ['stg-api', 'Arzov/stg-app'] });
     view.unmount();
     pulls = 'down';
     render(<TaskDetails initialTask={task} catalog={catalog} user={user} onClose={vi.fn()} onSaved={vi.fn()} onSessionExpired={vi.fn()} />);
-    expect(await screen.findByText(/Pull requests link automatically/)).toBeInTheDocument();
+    expect(await screen.findByText(/Unable to load pull requests/)).toBeInTheDocument();
     cleanup();
     pulls = undefined;
     render(<TaskDetails initialTask={task} catalog={catalog} user={user} onClose={vi.fn()} onSaved={vi.fn()} onSessionExpired={vi.fn()} />);
-    expect(await screen.findByText(/Pull requests link automatically/)).toBeInTheDocument();
+    expect(await screen.findByText(/Unable to load pull requests/)).toBeInTheDocument();
   });
 });

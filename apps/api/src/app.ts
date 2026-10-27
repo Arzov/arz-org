@@ -81,7 +81,7 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
   try {
     if (options.bootstrapPasswordFile && persistence.needsSetup()) {
       const temporaryPassword = randomBytes(32).toString('base64url');
-      persistence.bootstrap(options.bootstrapOrganization ?? { key: 'arzov', name: 'Arzov' }, bootstrapEmail, await hashPassword(temporaryPassword), options.bootstrapPasswordFile, temporaryPassword);
+      persistence.bootstrap(options.bootstrapOrganization ?? { key: 'ARZ', name: 'Arzov' }, bootstrapEmail, await hashPassword(temporaryPassword), options.bootstrapPasswordFile, temporaryPassword);
       const admin = persistence.findUser(bootstrapEmail)!;
       if (options.bootstrapImport) await importDefinitions(persistence, { root: options.bootstrapImport, organizationId: persistence.organizations.of(admin.id)[0]!.id, actorId: admin.id, now: now(), seed: true });
     }
@@ -171,7 +171,11 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
     registerTaskRoutes(server, {
       tasks: persistence.tasks, authorize: (request, reply) => authorize(request, reply, true), now,
       publication: (taskId, actor) => persistence.definitions.in(actor.organizationId).publication(taskId, actor),
-      projects: (organizationId) => persistence.definitions.in(organizationId).projects().map((project) => ({ key: project.key, repositories: project.repositories.map((repository) => repository.github.split('/')[1]!) })),
+      projects: (organizationId) => {
+        const projects = persistence.definitions.in(organizationId).projects();
+        const all = projects.flatMap((project) => project.repositories.map((repository) => repository.github));
+        return projects.map((project) => ({ key: project.key, repositories: project.system ? all : project.repositories.map((repository) => repository.github) }));
+      },
       github: (userId) => {
         const repositories = options.connections?.(userId).repositories;
         return repositories?.linkedPullRequests ? { linkedPullRequests: repositories.linkedPullRequests } : undefined;
@@ -191,7 +195,9 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
     const sessionHandler = async (request: FastifyRequest, reply: FastifyReply) => {
       const user = await authenticate(request, reply);
       if (!user) return;
-      const active = resolveOrganization(persistence, user, request);
+      // A stale or foreign organization remembered by the browser falls back to the person's own default.
+      const requested = resolveOrganization(persistence, user, request);
+      const active = requested === 'forbidden' ? resolveOrganization(persistence, user, request, true) : requested;
       return { user: publicUser(persistence, user, active === 'forbidden' ? undefined : active) };
     };
     server.get('/api/session', sessionHandler);

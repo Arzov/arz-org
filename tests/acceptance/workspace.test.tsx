@@ -7,16 +7,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Workspace } from '../../apps/web/src/Workspace.tsx';
 import { choose } from '../ui.ts';
 
-const user = { id: 'synthetic-admin', email: 'admin@arzov.local', role: 'admin' as const, mustChangePassword: false, name: 'Synthetic Person', instanceOwner: false, organization: { id: 'org-arzov', key: 'arzov', name: 'Arzov' }, organizations: [{ id: 'org-arzov', key: 'arzov', name: 'Arzov', role: 'admin' as const }] };
+const user = { id: 'synthetic-admin', email: 'admin@arzov.local', role: 'admin' as const, mustChangePassword: false, name: 'Synthetic Person', instanceOwner: false, organization: { id: 'org-arzov', key: 'ARZ', name: 'Arzov' }, organizations: [{ id: 'org-arzov', key: 'ARZ', name: 'Arzov', role: 'admin' as const }] };
 const catalog = {
-  organization: { id: 'org-arzov', key: 'arzov', name: 'Arzov' }, revision: 'synthetic',
-  projects: [{ key: 'arzov', name: 'Arzov', acronym: 'ARZ', repositories: [] }, { key: 'streeling', name: 'Streeling', acronym: 'STG', repositories: [] }],
+  organization: { id: 'org-arzov', key: 'ARZ', name: 'Arzov' }, revision: 'synthetic',
+  projects: [{ key: 'ARZ', name: 'Arzov', acronym: 'ARZ', repositories: [] }, { key: 'STG', name: 'Streeling', acronym: 'STG', repositories: [] }],
   agents: [{ key: 'ceo', name: 'CEO', reportsTo: null, skills: ['arz-str-core'], version: 1, profiles: ['codex', 'claude'] }],
   skills: [{ id: 's-core', key: 'arz-str-core', name: 'arz-str-core', description: 'Shared rules', scope: 'organization', version: 1 }],
 };
 const task = {
   id: 'synthetic-task', identifier: 'STG-1', title: 'Match filters', description: 'Task details',
-  projectKey: 'streeling', priority: 'medium', type: 'task', department: null, targetDate: null, repositories: [], resolution: null, archivedAt: null, status: 'backlog', version: 1,
+  projectKey: 'STG', priority: 'medium', type: 'task', department: null, targetDate: null, repositories: [], resolution: null, archivedAt: null, status: 'backlog', version: 1,
   createdBy: user.id, createdAt: '2026-10-26T00:00:00Z', updatedAt: '2026-10-26T00:00:00Z',
 };
 const response = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status });
@@ -82,7 +82,7 @@ describe('Paperclip-inspired workspace with real task endpoints', () => {
     await screen.findByRole('button', { name: /STG-1/i });
     await choose(userEvent, 'Filter by project', 'Streeling');
     await userEvent.type(screen.getByLabelText('Search tasks'), 'match');
-    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => url.startsWith('/api/tasks?') && url.includes('projectKey=streeling') && url.includes('search=match'))).toBe(true));
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => url.startsWith('/api/tasks?') && url.includes('projectKey=STG') && url.includes('search=match'))).toBe(true));
   });
 
   it('opens task details, updates status with a version and renders audit events', async () => {
@@ -199,7 +199,7 @@ describe('Paperclip-inspired workspace with real task endpoints', () => {
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
       if (url === '/api/catalog') return response({ ...catalog, projects });
       if (url === '/api/projects' && init?.method === 'POST') {
-        projects = [...projects, { key: 'web', name: 'Website', acronym: 'WEB', repositories: [] }];
+        projects = [...projects, { key: 'WEB', name: 'Website', acronym: 'WEB', repositories: [] }];
         return response({ project: projects[2], task: { identifier: 'ORG-30' } }, 201);
       }
       return response({}, 404);
@@ -228,6 +228,6 @@ describe('Paperclip-inspired workspace with real task endpoints', () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/tasks/synthetic-task', expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ version: 1, status: 'todo' }) })));
     await choose(userEvent, 'Filter by project', 'Streeling');
     await choose(userEvent, 'Filter by status', 'Todo');
-    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => url.includes('projectKey=streeling') && url.includes('status=todo'))).toBe(true));
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => url.includes('projectKey=STG') && url.includes('status=todo'))).toBe(true));
   });
 });

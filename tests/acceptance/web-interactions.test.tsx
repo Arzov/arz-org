@@ -7,10 +7,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../apps/web/src/App.tsx';
 import { ApiError, failureMessage, readSession } from '../../apps/web/src/api.ts';
 
-const user = { id: 'synthetic-admin', email: 'admin@arzov.local', role: 'admin', mustChangePassword: false, name: 'Synthetic Person', instanceOwner: false, organization: { id: 'org-arzov', key: 'arzov', name: 'Arzov' }, organizations: [{ id: 'org-arzov', key: 'arzov', name: 'Arzov', role: 'admin' as const }] };
+const user = { id: 'synthetic-admin', email: 'admin@arzov.local', role: 'admin', mustChangePassword: false, name: 'Synthetic Person', instanceOwner: false, organization: { id: 'org-arzov', key: 'ARZ', name: 'Arzov' }, organizations: [{ id: 'org-arzov', key: 'ARZ', name: 'Arzov', role: 'admin' as const }] };
 const catalog = {
-  organization: { key: 'arzov', name: 'Arzov' }, revision: 'synthetic-revision',
-  projects: [{ key: 'streeling', name: 'Streeling', acronym: 'stg' }],
+  organization: { key: 'ARZ', name: 'Arzov' }, revision: 'synthetic-revision',
+  projects: [{ key: 'STG', name: 'Streeling', acronym: 'stg' }],
   agents: [{ key: 'worker-codex', name: 'Worker-Codex', reportsTo: 'ceo', profiles: ['codex'], skills: ['arz-str-worker'], version: 1, description: 'Runs bounded packages.' }],
   skills: [{ id: 's-worker', key: 'arz-str-worker', name: 'arz-str-worker', scope: 'organization', description: 'Bounded execution', version: 1 }],
 };

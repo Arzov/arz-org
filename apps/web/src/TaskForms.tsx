@@ -5,21 +5,24 @@ import type { CatalogData } from './Catalog';
 import { Modal } from './Modal';
 import { DEPARTMENTS, TASK_TYPES, type Department, type TaskType } from '../../../packages/domain/src/tasks';
 import { Markdown } from './Markdown';
-import { PullRequestList, RepositoryPicker, usePullRequests } from './TaskLinks';
+import { PullRequestList, usePullRequests } from './TaskLinks';
+import { attachmentEditorBlocked, attachmentProblem, eligibleRepositories, emptyAttachmentEditor, TaskAttachments, type Attachments, type AttachmentEditorState, type SetAttachmentEditor } from './TaskAttachments';
 import { Menu } from './ui/Menu';
 import { Select } from './ui/Select';
 import { departmentNames, isTask, requiredConfirmation, statusChoices, statusNames, taskFailure, taskJson, taskRecord, type Task, type TaskEvent, type TaskPriority, type TaskStatus, type PatchTaskInput } from './tasks';
 
-interface Draft { title: string; description: string; priority: TaskPriority; type: TaskType; department: Department | ''; targetDate: string; repositories: string[] }
+interface Draft extends Attachments { title: string; description: string; priority: TaskPriority; type: TaskType; department: Department | ''; targetDate: string }
 interface SubmittedSkill { name: string; description: string; files: Record<string, string>; sourceVersion: number; targetVersion: number | null; status: string }
-const repositoriesOf = (catalog: CatalogData, projectKey: string) => (catalog.projects.find(project => project.key === projectKey)?.repositories ?? []).map(repository => repository.github.split('/')[1]!);
 const draftFrom = (task: Task): Draft => ({
   title: task.title, description: task.description, priority: task.priority,
   type: task.type, department: task.department ?? '', targetDate: task.targetDate ?? '', repositories: task.repositories,
+  labels: task.labels ?? [], pullRequests: task.pullRequests ?? [],
 });
 const DESCRIPTION_TEMPLATE = '## Objective\n\n\n## Tasks\n- [ ] ';
 
-function TaskFields({ draft, setDraft, catalog, projectKey }: { draft: Draft; setDraft: (draft: Draft) => void; catalog: CatalogData; projectKey: string }) {
+function TaskFields({ draft, setDraft, catalog, projectKey, attachmentEditor, setAttachmentEditor }: {
+  draft: Draft; setDraft: (draft: Draft) => void; catalog: CatalogData; projectKey: string; attachmentEditor: AttachmentEditorState; setAttachmentEditor: SetAttachmentEditor;
+}) {
   return <>
     <label htmlFor="task-title">Title</label>
     <input id="task-title" required maxLength={180} value={draft.title} onChange={event => setDraft({ ...draft, title: event.target.value })} />
@@ -33,7 +36,7 @@ function TaskFields({ draft, setDraft, catalog, projectKey }: { draft: Draft; se
     <input id="task-target-date" type="date" value={draft.targetDate} onChange={event => setDraft({ ...draft, targetDate: event.target.value })} />
     <label htmlFor="task-priority">Priority</label>
       <Select id="task-priority" value={draft.priority} onChange={value => setDraft({ ...draft, priority: value as TaskPriority })} options={(['low', 'medium', 'high', 'urgent'] as const).map(priority => ({ value: priority, label: priority[0]!.toUpperCase() + priority.slice(1) }))} />
-    <RepositoryPicker options={repositoriesOf(catalog, projectKey)} value={draft.repositories} onChange={repositories => setDraft({ ...draft, repositories })} />
+    <TaskAttachments options={eligibleRepositories(catalog, projectKey)} value={draft} onChange={attachments => setDraft({ ...draft, ...attachments })} editor={attachmentEditor} setEditor={setAttachmentEditor} />
     <p className="form-note">Tasks are not assigned to agents. Work on them in Chat sessions.</p>
   </>;
 }
@@ -51,8 +54,10 @@ function DescriptionField({ value, onChange }: { value: string; onChange: (value
 export function NewTask({ catalog, onClose, onCreated, onSessionExpired }: {
   catalog: CatalogData; onClose: () => void; onCreated: () => void; onSessionExpired: () => void;
 }) {
-  const [draft, setDraft] = useState<Draft>({ title: '', description: DESCRIPTION_TEMPLATE, priority: 'medium', type: 'task', department: '', targetDate: '', repositories: [] });
+  const [draft, setDraft] = useState<Draft>({ title: '', description: DESCRIPTION_TEMPLATE, priority: 'medium', type: 'task', department: '', targetDate: '', repositories: [], labels: [], pullRequests: [] });
   const [projectKey, setProjectKey] = useState(catalog.projects[0]?.key ?? '');
+  const [attachmentEditor, setAttachmentEditor] = useState(emptyAttachmentEditor);
+  const attachmentsBlocked = attachmentEditorBlocked(attachmentEditor);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const active = useRef(true);
@@ -60,8 +65,10 @@ export function NewTask({ catalog, onClose, onCreated, onSessionExpired }: {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (pending) return;
+    if (pending || attachmentsBlocked) return;
     if (!draft.title.trim() || !projectKey) { setError('Enter a title and choose an approved project.'); return; }
+    const problem = attachmentProblem(draft, eligibleRepositories(catalog, projectKey));
+    if (problem) { setError(problem); return; }
     setPending(true); setError('');
     try {
       await taskRecord('/api/tasks', { ...draft, title: draft.title.trim(), projectKey, department: draft.department || null, targetDate: draft.targetDate || null });
@@ -77,21 +84,29 @@ export function NewTask({ catalog, onClose, onCreated, onSessionExpired }: {
     <p className="muted">Define the work. New tasks start in Backlog.</p>
     <form onSubmit={submit} aria-busy={pending}><fieldset disabled={pending}>
       <label htmlFor="task-project">Project</label>
-      <Select id="task-project" value={projectKey} onChange={key => { setProjectKey(key); setDraft(current => ({ ...current, repositories: [] })); }} disabled={!catalog.projects.length}
+      <Select id="task-project" value={projectKey} onChange={key => { setProjectKey(key); setDraft(current => ({ ...current, repositories: [], pullRequests: [] })); setAttachmentEditor(emptyAttachmentEditor()); }} disabled={!catalog.projects.length}
         options={catalog.projects.length ? catalog.projects.map(project => ({ value: project.key, label: project.name })) : [{ value: '', label: 'No approved projects available' }]} />
-      <TaskFields draft={draft} setDraft={setDraft} catalog={catalog} projectKey={projectKey} />
-      <div className="form-actions"><button type="button" onClick={onClose}>Cancel</button><button className="primary" type="submit" disabled={!catalog.projects.length}>{pending ? 'Creating…' : 'Create task'}</button></div>
+      <TaskFields draft={draft} setDraft={setDraft} catalog={catalog} projectKey={projectKey} attachmentEditor={attachmentEditor} setAttachmentEditor={setAttachmentEditor} />
+      <div className="form-actions"><button type="button" onClick={onClose}>Cancel</button><button className="primary" type="submit" disabled={!catalog.projects.length || attachmentsBlocked} aria-describedby={attachmentsBlocked ? 'attachment-edit-note' : undefined}>{pending ? 'Creating…' : 'Create task'}</button></div>
     </fieldset>{error && <p className="error" role="alert">{error}</p>}</form>
   </Modal>;
 }
 
-export function TaskDetails({ initialTask, catalog, user, onClose, onSaved, onSessionExpired, onDeleted }: {
+interface TaskDetailsProps {
   initialTask: Task; catalog: CatalogData; user: User; onClose: () => void; onSaved: () => void; onSessionExpired: () => void; onDeleted?: () => void;
-}) {
+}
+
+export function TaskDetails(props: TaskDetailsProps) {
+  return <TaskDetailsForm key={`${props.catalog.organization.id ?? props.catalog.organization.key}:${props.user.id}:${props.initialTask.id}`} {...props} />;
+}
+
+function TaskDetailsForm({ initialTask, catalog, user, onClose, onSaved, onSessionExpired, onDeleted }: TaskDetailsProps) {
   const [task, setTask] = useState(initialTask);
   const [publication, setPublication] = useState<SubmittedSkill | null>(null);
   const [draft, setDraft] = useState(() => draftFrom(initialTask));
-  const linked = usePullRequests([initialTask.id]);
+  const [attachmentEditor, setAttachmentEditor] = useState(emptyAttachmentEditor);
+  const attachmentsBlocked = attachmentEditorBlocked(attachmentEditor);
+  const linked = usePullRequests([task.id], `${catalog.organization.id ?? catalog.organization.key}:${user.id}:${catalog.revision}:${task.version}`, onSessionExpired);
   const [status, setStatus] = useState(initialTask.status);
   const [confirmation, setConfirmation] = useState('');
   const [resolution, setResolution] = useState('');
@@ -120,6 +135,7 @@ export function TaskDetails({ initialTask, catalog, user, onClose, onSaved, onSe
       if (!isTask(task)) throw new Error('Invalid task response');
       if (controller.signal.aborted) return;
       setTask(task); setDraft(draftFrom(task)); setStatus(task.status); setConfirmation(''); setStale(false);
+      setAttachmentEditor(emptyAttachmentEditor());
       setPublication(publication ?? null);
     }).catch(error => {
       if (controller.signal.aborted) return;
@@ -152,18 +168,22 @@ export function TaskDetails({ initialTask, catalog, user, onClose, onSaved, onSe
   if ((draft.department || null) !== task.department) changes.department = draft.department || null;
   if ((draft.targetDate || null) !== task.targetDate) changes.targetDate = draft.targetDate || null;
   if (JSON.stringify(draft.repositories) !== JSON.stringify(task.repositories)) changes.repositories = draft.repositories;
+  if (JSON.stringify(draft.labels) !== JSON.stringify(task.labels ?? [])) changes.labels = draft.labels;
+  if (JSON.stringify(draft.pullRequests) !== JSON.stringify(task.pullRequests ?? [])) changes.pullRequests = draft.pullRequests;
   if (status !== task.status) changes.status = status;
   const dirty = Object.keys(changes).length > 1;
-  const unsavedEdits = dirty || draft.title !== task.title;
+  const unsavedEdits = dirty || draft.title !== task.title || attachmentsBlocked;
   const canRequestReview = user.role !== 'admin' && task.status === 'in_progress';
   const awaitingApproval = user.role !== 'admin' && task.status === 'in_review';
   const required = requiredConfirmation(task.status, status);
   const closing = status !== task.status && (status === 'done' || status === 'cancelled');
   async function save(event: FormEvent) {
     event.preventDefault();
-    if (inFlight.current || pending || loading || stale || readOnly || !dirty) return;
+    if (inFlight.current || pending || loading || stale || readOnly || !dirty || attachmentsBlocked) return;
     setNotice(''); setError('');
     if (!draft.title.trim()) { setError('Enter a title.'); return; }
+    const problem = attachmentProblem(draft, eligibleRepositories(catalog, task.projectKey), { repositories: task.repositories, pullRequests: task.pullRequests ?? [] });
+    if (problem) { setError(problem); return; }
     if (required && confirmation !== required) { setError(`Type ${required} exactly to confirm this administrator action.`); return; }
     const input: PatchTaskInput = { ...changes };
     if (required) input.confirmation = required;
@@ -195,6 +215,7 @@ export function TaskDetails({ initialTask, catalog, user, onClose, onSaved, onSe
       const saved = await taskRecord(endpoint, input, undefined, method);
       if (!active.current) return;
       setTask(saved); setDraft(draftFrom(saved)); setStatus(saved.status); setConfirmation(''); setResolution('');
+      setAttachmentEditor(emptyAttachmentEditor());
       setNotice('Changes saved.'); setAuditReload(value => value + 1); onSaved();
     } catch (error) {
       if (!active.current) return;
@@ -231,7 +252,7 @@ export function TaskDetails({ initialTask, catalog, user, onClose, onSaved, onSe
       <Select id="task-project" value={task.projectKey} onChange={() => undefined} disabled ariaDescribedBy="task-project-note"
         options={[{ value: task.projectKey, label: catalog.projects.find(project => project.key === task.projectKey)?.name ?? task.projectKey }]} />
       <p id="task-project-note" className="form-note">The project defines the task identifier and cannot change.</p>
-      <TaskFields draft={draft} setDraft={setDraft} catalog={catalog} projectKey={task.projectKey} />
+      <TaskFields draft={draft} setDraft={setDraft} catalog={catalog} projectKey={task.projectKey} attachmentEditor={attachmentEditor} setAttachmentEditor={setAttachmentEditor} />
       <label htmlFor="task-status">Status</label>
       <Select id="task-status" value={status} onChange={value => { setStatus(value as TaskStatus); setConfirmation(''); setNotice(''); }} options={statusChoices(task, user.role).map(value => ({ value, label: statusNames[value] }))} />
       {required && <div className="confirmation-panel"><h3>Administrator confirmation</h3>
@@ -244,9 +265,9 @@ export function TaskDetails({ initialTask, catalog, user, onClose, onSaved, onSe
     </fieldset>
       {archived ? <p className="notice">This task is archived. Restore it to edit.</p> : readOnly && <p className="notice">Terminal tasks are read-only for collaborators.</p>}
       {canRequestReview && !loading && unsavedEdits && <p id="review-save-note" className="form-note">Save or discard your changes before submitting for review.</p>}
-      <div className="form-actions is-split"><button type="button" className="ghost" disabled={pending || loading} onClick={() => { setLoading(true); setReload(value => value + 1); }}>{stale ? 'Reload task' : 'Discard changes'}</button>
+      <div className="form-actions is-split"><button type="button" className="ghost" disabled={pending || loading} onClick={() => { setAttachmentEditor(emptyAttachmentEditor()); setLoading(true); setReload(value => value + 1); }}>{stale ? 'Reload task' : 'Discard changes'}</button>
         <span className="button-group">{canRequestReview && !loading && <button type="button" onClick={requestReview} disabled={pending || stale || unsavedEdits} aria-describedby={unsavedEdits ? 'review-save-note' : undefined}>Submit for review</button>}
-        <button className="primary" type="submit" disabled={pending || loading || readOnly || stale || !dirty || (required !== undefined && confirmation !== required) || (closing && !resolution.trim())}>{pending ? 'Saving…' : 'Save changes'}</button></span>
+        <button className="primary" type="submit" disabled={pending || loading || readOnly || stale || !dirty || attachmentsBlocked || (required !== undefined && confirmation !== required) || (closing && !resolution.trim())} aria-describedby={attachmentsBlocked ? 'attachment-edit-note' : undefined}>{pending ? 'Saving…' : 'Save changes'}</button></span>
       </div>
     </form>
     {deleting && <div className="confirmation-panel is-danger"><h3>Delete permanently</h3>
@@ -258,7 +279,7 @@ export function TaskDetails({ initialTask, catalog, user, onClose, onSaved, onSe
     </div>}
     {error && <p className="error" role="alert">{error}</p>}
     {(awaitingApproval || notice) && <p className="notice" role="status">{awaitingApproval ? 'This task is awaiting administrator approval.' : notice}</p>}
-    <PullRequestList pulls={linked.pulls[task.id]} inaccessible={linked.inaccessible} />
+    <PullRequestList {...linked} pulls={linked.pulls[task.id]} />
     {task.resolution && <section className="task-resolution" aria-labelledby="resolution-title"><h3 id="resolution-title">Resolution</h3><Markdown>{task.resolution}</Markdown></section>}
     <section className="task-audit" aria-labelledby="activity-title"><h3 id="activity-title">Activity</h3>
       {auditError ? <><p className="error" role="alert">{auditError}</p><button type="button" onClick={() => setAuditReload(value => value + 1)}>Retry activity</button></>

@@ -9,9 +9,9 @@ import { ProjectsPage } from '../../apps/web/src/Projects.tsx';
 import { json, sent } from '../ui.ts';
 
 const catalog: CatalogData = {
-  organization: { id: 'org-arzov', key: 'arzov', name: 'Arzov' }, revision: 'synthetic',
+  organization: { id: 'org-arzov', key: 'ARZ', name: 'Arzov' }, revision: 'synthetic',
   projects: [{
-    key: 'arzov', name: 'Arzov', acronym: 'ARZ', repositories: [
+    key: 'ARZ', name: 'Arzov', acronym: 'ARZ', repositories: [
       { id: 'r1', github: 'Arzov/arz-org', layer: 'Company configuration', purpose: 'Agents and skills.' },
       { id: 'r2', github: 'Arzov/arz-credentials', layer: 'iOS signing', purpose: 'Match.', branchModel: {
         description: 'Fastlane Match signing branches.', branches: [{ pattern: 'main', purpose: 'Administrative' }, { pattern: '{project}-dev', purpose: 'DEV signing state' }],
@@ -21,7 +21,7 @@ const catalog: CatalogData = {
   }],
   agents: [], skills: [],
 };
-const collaborator = { id: 'u1', email: 'person@arzov.local', role: 'collaborator' as const, mustChangePassword: false, name: 'Synthetic Person', instanceOwner: false, organization: { id: 'org-arzov', key: 'arzov', name: 'Arzov' }, organizations: [{ id: 'org-arzov', key: 'arzov', name: 'Arzov', role: 'collaborator' as const }] };
+const collaborator = { id: 'u1', email: 'person@arzov.local', role: 'collaborator' as const, mustChangePassword: false, name: 'Synthetic Person', instanceOwner: false, organization: { id: 'org-arzov', key: 'ARZ', name: 'Arzov' }, organizations: [{ id: 'org-arzov', key: 'ARZ', name: 'Arzov', role: 'collaborator' as const }] };
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe('branch models on the Projects page', () => {
@@ -44,7 +44,7 @@ describe('branch models on the Projects page', () => {
     const dialog = screen.getByRole('dialog', { name: 'Edit Arzov/arz-credentials' });
     expect(within(dialog).getByLabelText('Merge strategy')).toHaveTextContent('no-ff');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save repository' }));
-    expect(sent(fetchMock, '/api/projects/arzov/repositories/r2', 'PUT')[0].branchModel).toEqual({
+    expect(sent(fetchMock, '/api/projects/ARZ/repositories/r2', 'PUT')[0].branchModel).toEqual({
       description: 'Fastlane Match signing branches.', branches: [{ pattern: 'main', purpose: 'Administrative' }, { pattern: '{project}-dev', purpose: 'DEV signing state' }],
       mergeStrategy: 'no-ff', neverDelete: ['main', '{project}-dev'],
     });

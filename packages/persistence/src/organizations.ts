@@ -12,7 +12,8 @@ export class OrganizationError extends Error {
   constructor(readonly statusCode: 400 | 403 | 404 | 409, message: string) { super(message); }
 }
 
-export const ORGANIZATION_KEY = /^[a-z][a-z0-9-]{1,31}$/;
+/** Organization keys are three uppercase letters, like `ARZ`. */
+export const ORGANIZATION_KEY = /^[A-Z]{3}$/;
 const view = (row: typeof schema.organization.$inferSelect): Organization => ({ id: row.id, key: row.key, name: row.name, description: row.description });
 
 /** Organizations and memberships. Roles live on the membership: a person can be admin in one and collaborator in another. */
@@ -30,7 +31,7 @@ export function createOrganizationStore(sqlite: Database.Database, db: BetterSQL
   }
 
   function insert(input: { key: string; name: string; description?: string; createdBy: string }, now: Date): Organization {
-    if (!ORGANIZATION_KEY.test(input.key)) throw new OrganizationError(400, 'Invalid organization key');
+    if (!ORGANIZATION_KEY.test(input.key)) throw new OrganizationError(400, 'Organization keys are 3 uppercase letters');
     const name = input.name.trim();
     if (!name || name.length > 80) throw new OrganizationError(400, 'Invalid organization name');
     if (db.select().from(schema.organization).where(eq(schema.organization.key, input.key)).get()) {

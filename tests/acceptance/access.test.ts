@@ -56,9 +56,9 @@ describe('first-slice authenticated application', () => {
     const activeCookie = await activateAdmin();
     const catalog = await app.inject({ url: '/api/catalog', headers: { cookie: activeCookie } });
     expect(catalog.statusCode).toBe(200);
-    expect(catalog.json().organization.key).toBe('arzov');
+    expect(catalog.json().organization.key).toBe('ARZ');
     // The two projects plus the reserved ORG scope; built-in skills plus the 18 imported ones.
-    expect(catalog.json().projects.map((project: { key: string }) => project.key)).toEqual(['arzov', 'streeling', 'org']);
+    expect(catalog.json().projects.map((project: { key: string }) => project.key)).toEqual(['ARZ', 'STG', 'ORG']);
     expect(catalog.json().agents).toHaveLength(2);
     expect(catalog.json().skills.filter((skill: { scope: string }) => skill.scope === 'organization')).toHaveLength(18);
     const oldLogin = await app.inject({ method: 'POST', url: '/api/auth/sign-in/email', headers: { origin }, payload: { email: 'admin@arzov.local', password: temporaryPassword } });

@@ -20,10 +20,14 @@ export function createPersonalServices(options: { homes: ReturnType<typeof creat
     if (!mine) {
       const env = options.homes.env(userId);
       const run = createCommandRunner({ env, spawn: options.spawn });
+      const github = githubLogin({ env, spawn: options.spawn });
       mine = {
         claude: createClaudeAuth({ env, spawn: options.spawn }), catalog: createRuntimeCatalog({ run }),
-        codex: codexLogin({ env, spawn: options.spawn }), github: githubLogin({ env, spawn: options.spawn }),
-        opencode: createOpenCodeCredentials(env.HOME!), repositories: createGitHub({ run, owner: options.owner }), usage: createUsageReader({ run }),
+        codex: codexLogin({ env, spawn: options.spawn }), github,
+        opencode: createOpenCodeCredentials(env.HOME!), repositories: createGitHub({ run, owner: options.owner, identity: async () => {
+          const status = await github.status();
+          return status.connected ? status.account : null;
+        } }), usage: createUsageReader({ run }),
       };
       services.set(userId, mine);
     }

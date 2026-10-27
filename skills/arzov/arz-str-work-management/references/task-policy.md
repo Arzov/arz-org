@@ -1,53 +1,52 @@
 # Arzov Org Task Policy
 
-Arzov Org Tasks are the sole operational record for plans, evidence, status, and closure; tasks are not assigned to agents. GitHub is the repository/PR authority, not a parallel task lifecycle.
+Arzov Org Tasks: sole plans/evidence/status/closure record, never agent-assigned; GitHub: repository/PR authority, not Task lifecycle.
 
 ## Task Record
-
 | Field | Rule |
 |---|---|
-| Title | Concise outcome; never prefixes scope or department |
-| Description | Markdown: `## Objective` plus a `## Tasks` checklist; keep the checklist current while working |
+| Title | Concise outcome; no scope/department prefix |
+| Description | Markdown `## Objective` + current `## Tasks` checklist |
 | Type | Exactly one `type:*` label: `feature`, `task`, `bug`, `chore`, `campaign`, `decision`, `skill-candidate` |
-| Project / scope | Project prefix drives identifiers (`ARZ-n` Arzov, `STG-n` Streeling); changes affect new tasks only. Reserved `ORG`: organization/app definitions, connectors, publishing; admin direct changes record closed `ORG` tasks |
+| Project / scope | Prefix drives new identifiers only (`ARZ-n` Arzov, `STG-n` Streeling). Reserved `ORG`: organization/app definitions, connectors, publishing; admin direct changes record closed `ORG` tasks |
 | Tags | Optional department (`str`, `tch`, `grw`, `dsn`, `lgl`, `fin`), priority, target date |
-| Repositories | Repositories the task touches, chosen from its project's registry entries (short names such as `stg-api`) |
-| Pull requests | Linked automatically: put the task identifier in the PR branch (`feat/stg-12-topic`), title or description |
-| Resolution | Required comment to accept (`done`) or cancel: outcome, validation, references, omissions, residual risk |
-| Archive / delete | Archive hides a task from the board and makes it read-only until restored (any collaborator; history kept). Delete is permanent, administrator-only, with typed `delete`; prefer archive to keep the record. Agents can do neither |
+| Labels | Optional `labels`: ≤20 raw entries; NFKC, trim, collapse spaces, lowercase; 1–40 JavaScript characters after normalization; reject control/format characters; deduplicate in first order. Exact normalized `label` filter; no type/status/permission changes |
+| Repositories | Touched, registered full `owner/name`; legacy short names only if unambiguous in eligible registry, never rebind owners. Ordinary scopes: own repositories; `ORG`: active organization's registry union. Admins may register directly under `ORG`; prefix/project identity immutable |
+| Pull requests | Automatic identifier matching: branch, title or body. Manual `pullRequests: { repository, number }[]`: ≤20, positive safe-integer numbers; repository registered AND attached; case-insensitive identity deduplication. Offline save is unverified. Detach only with dependent refs removed in the same versioned patch; preserve historical stranded refs and unrelated edits |
+| Resolution | Accept (`done`)/cancel requires comment: outcome, validation, references, omissions, residual risk |
+| Archive / delete | Any collaborator: archive hides/read-only until restored, history retained. Prefer archive; deletion permanent, admin-only, typed `delete`. Agents: neither |
 
-Work happens in Chat sessions with a selected primary agent; a Task has no chat of its own. Agents read and update Tasks through the Arzov Org MCP tools and may move them up to `in_review`; only a human administrator accepts or cancels. Collaborators stop at `in_review`; administrators may close (accept) their work from any open status, always with a resolution comment.
+Chat: selected primary, no Task-owned chat. Agents: Arzov Org MCP read/update through `in_review`; collaborators stop there. Human admins alone accept/cancel; may accept own work from any open status with resolution.
 
-Database owns definitions/history. Admins directly manage agents/projects/repositories and organization skills; collaborator publication records an `in_review` `ORG` task. Before accept (`done`, publishes)/cancel (rejects), admin reviews immutable submitted snapshot in Task details; personal edits never change it. Current `version` required; stale `409` → reload.
+Database: definitions/history. Admins manage agents/projects/repositories/organization skills; collaborator publication creates `in_review` `ORG` task. Admin reviews immutable submitted snapshot in Task details before accept (`done`, publishes)/cancel (rejects); personal edits cannot change it. Current `version` required; stale `409` → reload.
 
 ## Lifecycle
 
-1. Use conversation for Ask-mode planning; no automatic repository worktree. A started Task defines intent, scope, acceptance, evidence, dependencies, and human gates in Arzov Org.
-2. CEO prepares the delivery plan and independent packages; production waits for approved scope and acceptance.
-3. Create the worktree only when work on the Task starts (`in_progress`), and only in repositories whose files will change. Read agents/skills from a verified `arz-org` checkout without creating a central route. An explicit change to `arz-org` uses its own worktree like any other repository.
-4. Implement only the approved package; record actual results and skipped checks. Commit, push, and open PRs only when requested or explicitly authorized.
-5. CEO reconciles evidence in the Task/plan, links relevant PRs, and requests applicable human acceptance. Close, cancel, or reopen in Arzov Org only under the applicable human decision; never infer closure from a GitHub PR or Issue state.
+1. Ask-mode: conversation, no automatic worktree. Started Task: intent, scope, acceptance, evidence, dependencies, human gates.
+2. CEO: delivery plan/independent packages; production awaits approved scope/acceptance.
+3. Worktrees: only at `in_progress`, only edited repositories. Read agents/skills from verified `arz-org` without central route; explicit `arz-org` edits use its own worktree.
+4. Approved package only; record actual results/skips. Commit/push/open PR only if requested/explicitly authorized.
+5. CEO: reconcile Task/plan evidence, link PRs, request human acceptance. Close/cancel/reopen only by applicable human decision in Arzov Org; never infer from GitHub PR/Issue state.
 
 ## Roles and Repository Scope
 
 | Concern | Rule |
 |---|---|
-| CEO | `ceo` role; selected Claude, Codex, or OpenCode harness; sole decisions, planning, delegation, fan-in, and human routing |
-| Direct subagents | Optional, nondelegating; inherit primary's harness/model/account; reject deeper graphs. New organizations start with CEO + `ORG`, no required Worker; imported Worker uses `skills/arzov/arz-str-worker/SKILL.md` |
-| Worker bounds | Complete independent package; no nested delegation, lifecycle changes, work acceptance, or inferred merge/deploy/publication/spend/outreach/cleanup authorization |
-| Repository instructions | Assigned roles override default CEO entrypoint; do not promote a worker |
-| Task routes | Repository-local worktree and branch, using the Arzov Org Task reference; no mandatory numeric GitHub Issue or central/child routing |
-| GitHub | Repositories, branches, commits, labels, PRs; links support Task evidence but do not own resolution |
-| Skill/agent edits | Manual user edit or explicit human request/Task only; code work never triggers an incidental `arz-org` change |
+| CEO | `ceo`; Claude/Codex/OpenCode; sole decisions/planning/delegation/fan-in/human routing |
+| Direct subagents | Optional, nondelegating; inherit harness/model/account; no deeper graphs. New organizations: CEO + `ORG`, Worker optional; imported Worker: `skills/arzov/arz-str-worker/SKILL.md` |
+| Worker | Complete independent package; no delegation/lifecycle/acceptance or inferred merge/deploy/publication/spend/outreach/cleanup |
+| Repository instructions | Assigned role overrides default CEO; never promotes Worker |
+| Routes | Repository-local worktree/branch with Task reference; no mandatory numeric GitHub Issue/central/child routes |
+| GitHub | Owns repositories/branches/commits/labels/PRs; links support evidence, not Task resolution. Viewer connection/cache only; read-only, no writes/account pooling. Automatic: 100 recent PRs/repository, identifier matches; explicit lookup beyond window, merged/deduplicated by repository+number. Show loading/error/retry/limited/inaccessible/unavailable states, never false “None found”; missing PR ≠ repository denial. Refresh on task-version changes; no persisted private metadata or credential-bearing errors |
+| Skill/agent edits | Manual user edit/explicit human request/Task only; no incidental `arz-org` changes |
 
 ## Skills
-- Database owns active skills; `skills/arzov/{project}-{department}-{capability}/SKILL.md`/[catalog](../../../../SKILLS.md) are import/library sources. Immutable `org-*` system skills: always included.
-- No candidate registry, automatic creation, promotion, synchronization, or mandatory repository update after project work. Keep task-specific observations in the Task.
-- Requested source edits: `arz-org` worktree/review; database edits: definition controls. Explicit maintenance only; no automatic runtime-to-source overwrite. Personal skills: owner-private; forks never shadow organization runtime skills.
-- Project scope remains explicit: `arz-*` belongs to organizational Arzov; `stg-*` applies only to Streeling.
+- Database: active skills; `skills/arzov/{project}-{department}-{capability}/SKILL.md`/[catalog](../../../../SKILLS.md): import/library. Immutable `org-*`: always included.
+- No candidate registry/automatic creation/promotion/sync/mandatory post-project repository update; observations stay in Task.
+- Explicit maintenance: source → `arz-org` worktree/review; database → definition controls; no automatic runtime-to-source overwrite. Personal skills owner-private; forks never shadow organization runtime skills.
+- Explicit scope: `arz-*` organizational Arzov; `stg-*` Streeling only.
 
 ## Safety
-
-- Secrets remain in the approved runtime store, never repository files, Task comments, prompts, or PRs.
-- Use least necessary permissions, connector access, budgets, and actual provider capability; availability is not authorization.
-- Applicable exact approvals remain required for irreversible, broad, credential-exposing, production, deployment, publication, outreach, and spend actions.
+- Secrets: approved runtime store, never repository/Task comments/prompts/PRs.
+- Least permissions/connector access/budgets; actual provider capability; availability ≠ authorization.
+- Exact approvals: irreversible/broad/credential-exposing/production/deployment/publication/outreach/spend.

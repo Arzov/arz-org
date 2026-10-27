@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { DEPARTMENTS, TASK_STATUSES, TASK_TYPES, TaskError, isCalendarDate, type TaskActor } from '../../../packages/domain/src/tasks.ts';
+import { DEPARTMENTS, TASK_STATUSES, TASK_TYPES, TaskError, isCalendarDate, resolveTaskRepository, type Task, type TaskActor, type TaskPullRequest } from '../../../packages/domain/src/tasks.ts';
 import { DefinitionError, type openPersistence } from '../../../packages/persistence/src/index.ts';
 import { GitHubError, type createGitHub, type LinkedPullRequest } from '../../../packages/runner/src/github.ts';
 
@@ -11,29 +11,34 @@ const priority = z.enum(['low', 'medium', 'high', 'urgent']);
 const type = z.enum(TASK_TYPES);
 const department = z.enum(DEPARTMENTS);
 const targetDate = z.string().refine(isCalendarDate, 'Invalid date').nullable();
-const repositories = z.array(z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/)).max(20);
+const repositories = z.array(z.string().min(1).max(140)).max(20);
+const labels = z.array(z.string()).max(20);
+const pullRequests = z.array(z.strictObject({ repository: z.string().min(1).max(140), number: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER) })).max(20);
 const createInput = z.strictObject({
   title, projectKey: reference, description: description.optional(),
   priority: priority.optional(),
   type: type.optional(), department: department.nullable().optional(), targetDate: targetDate.optional(), repositories: repositories.optional(),
+  labels: labels.optional(), pullRequests: pullRequests.optional(),
 });
 const patchInput = z.strictObject({
   version: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER - 1), title: title.optional(), description: description.optional(),
   priority: priority.optional(), status: z.enum(TASK_STATUSES).optional(),
   type: type.optional(), department: department.nullable().optional(), targetDate: targetDate.optional(), repositories: repositories.optional(),
+  labels: labels.optional(), pullRequests: pullRequests.optional(),
   confirmation: z.enum(['accept', 'cancel', 'reopen']).optional(), resolution: description.optional(),
-}).refine((input) => ['title', 'description', 'priority', 'type', 'department', 'targetDate', 'repositories', 'status'].some((key) => key in input), 'Empty patch')
+}).refine((input) => ['title', 'description', 'priority', 'type', 'department', 'targetDate', 'repositories', 'labels', 'pullRequests', 'status'].some((key) => key in input), 'Empty patch')
   .refine((input) => input.confirmation === undefined || input.status !== undefined, 'Confirmation requires status');
 const reviewInput = z.strictObject({ version: patchInput.shape.version });
 const queryInteger = (min: number, max: number) => z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(min).max(max));
 const listInput = z.strictObject({
   projectKey: reference.optional(), search: z.string().optional(), status: z.enum(TASK_STATUSES).optional(),
   type: type.optional(), department: department.optional(), archived: z.enum(['true', 'false']).transform((value) => value === 'true').optional(),
+  label: z.string().optional(),
   limit: queryInteger(1, 100).default(100),
   offset: queryInteger(0, Number.MAX_SAFE_INTEGER).default(0),
 });
 const idInput = z.strictObject({ id: z.string().min(1).max(128) });
-const pullRequestsInput = z.strictObject({ ids: z.string().max(20_000).transform((value) => value.split(',').filter(Boolean)).pipe(z.array(z.string().max(128)).min(1).max(100)) });
+const pullRequestsInput = z.strictObject({ ids: z.string().max(20_000).transform((value) => [...new Set(value.split(',').filter(Boolean))]).pipe(z.array(z.string().max(128)).min(1).max(100)) });
 const deleteInput = z.strictObject({ confirmation: z.literal('delete') });
 
 export function registerTaskRoutes(server: FastifyInstance, options: {
@@ -41,8 +46,7 @@ export function registerTaskRoutes(server: FastifyInstance, options: {
   authorize: (request: FastifyRequest, reply: FastifyReply) => Promise<TaskActor | undefined>;
   now: () => Date;
   publication?: (taskId: string, actor: TaskActor) => ReturnType<ReturnType<ReturnType<typeof openPersistence>['definitions']['in']>['publication']>;
-  /** Registered repositories per project and GitHub lookups; absent, linked pull requests answer 503. */
-  /** Each project's registered repositories (short names) in an organization, for pull request lookups. */
+  /** Each project's full registered identities; ORG includes the organization's union. */
   projects?: (organizationId: string) => { key: string; repositories: string[] }[];
   /** The viewer's own GitHub access: pull requests appear only where that person can read. */
   github?: (userId: string) => Pick<ReturnType<typeof createGitHub>, 'linkedPullRequests'> | undefined;
@@ -71,26 +75,71 @@ export function registerTaskRoutes(server: FastifyInstance, options: {
     if (!parsed.success) return reply.code(400).send({ error: 'Invalid request' });
     const github = options.github?.(actor.id);
     if (!github || !options.projects) return reply.code(503).send({ error: 'GitHub is not available' });
-    const tasks = parsed.data.ids.flatMap((id) => { try { return [options.tasks.in(actor.organizationId).get(id)]; } catch { return []; } });
+    const tasks = [...new Set(parsed.data.ids)].flatMap((id) => { try { return [options.tasks.in(actor.organizationId).get(id)]; } catch { return []; } });
     const pullRequests: Record<string, LinkedPullRequest[]> = {};
     const inaccessible: string[] = [];
+    const limited: string[] = [];
+    const unavailable: string[] = [];
+    // Request-wide distinct identities: reused repositories/references do not spend the budget twice.
+    const selectedRepositories = new Set<string>();
+    const selectedPullRequests = new Set<string>();
     try {
       for (const project of options.projects(actor.organizationId)) {
         const scoped = tasks.filter((task) => task.projectKey === project.key);
-        const names = project.repositories;
-        if (!scoped.length || !names.length) continue;
-        const { linked, inaccessible: hidden } = await github.linkedPullRequests(names, scoped.map((task) => task.identifier));
-        inaccessible.push(...hidden);
-        for (const task of scoped) pullRequests[task.id] = linked[task.identifier] ?? [];
+        const groups = new Map<string, { names: string[]; tasks: Task[]; manual: Record<string, TaskPullRequest[]> }>();
+        for (const task of scoped) {
+          pullRequests[task.id] = [];
+          const eligible = task.repositories.length ? task.repositories.flatMap((name) => {
+            const canonical = resolveTaskRepository(name, project.repositories);
+            if (!canonical) unavailable.push(name);
+            return canonical ? [canonical] : [];
+          }) : project.repositories;
+          const names = [...new Map(eligible.map((name) => [name.toLowerCase(), name])).values()].filter((name) => {
+            const key = name.toLowerCase();
+            if (!selectedRepositories.has(key) && selectedRepositories.size >= 100) {
+              unavailable.push(name);
+              return false;
+            }
+            selectedRepositories.add(key);
+            return true;
+          });
+          const manual = (task.pullRequests ?? []).flatMap((ref) => {
+            const repository = resolveTaskRepository(ref.repository, project.repositories);
+            if (!repository || !names.includes(repository)) { unavailable.push(`${ref.repository}#${ref.number}`); return []; }
+            const key = `${repository.toLowerCase()}#${ref.number}`;
+            if (!selectedPullRequests.has(key) && selectedPullRequests.size >= 100) {
+              unavailable.push(`${repository}#${ref.number}`);
+              return [];
+            }
+            selectedPullRequests.add(key);
+            return [{ repository, number: ref.number }];
+          });
+          if (!names.length) continue;
+          const key = JSON.stringify([...names].sort());
+          const group = groups.get(key) ?? { names, tasks: [], manual: {} };
+          group.tasks.push(task);
+          if (manual.length) group.manual[task.identifier] = manual;
+          groups.set(key, group);
+        }
+        for (const { names, tasks: grouped, manual } of groups.values()) {
+          const identifiers = grouped.map((task) => task.identifier);
+          const result = Object.keys(manual).length ? await github.linkedPullRequests(names, identifiers, manual)
+            : await github.linkedPullRequests(names, identifiers);
+          inaccessible.push(...result.inaccessible);
+          limited.push(...result.limited ?? []);
+          unavailable.push(...result.unavailable ?? []);
+          for (const task of grouped) pullRequests[task.id] = result.linked[task.identifier] ?? [];
+        }
       }
     } catch (error) {
       if (error instanceof GitHubError) return reply.code(error.statusCode).send({ error: error.message });
       throw error;
     }
-    return { pullRequests, inaccessible };
+    return { pullRequests, inaccessible: [...new Set(inaccessible)],
+      ...limited.length ? { limited: [...new Set(limited)] } : {}, ...unavailable.length ? { unavailable: [...new Set(unavailable)] } : {} };
   });
   server.get('/api/tasks', route((request, _reply, actor) => options.tasks.in(actor.organizationId).list(listInput.parse(request.query))));
-  server.post('/api/tasks', route((request, reply, actor) => {
+  server.post('/api/tasks', { bodyLimit: 128 * 1024 }, route((request, reply, actor) => {
     const task = options.tasks.in(actor.organizationId).create(createInput.parse(request.body), actor, options.now());
     return reply.code(201).send({ task });
   }));
@@ -98,7 +147,7 @@ export function registerTaskRoutes(server: FastifyInstance, options: {
     const task = options.tasks.in(actor.organizationId).get(idInput.parse(request.params).id);
     return { task, publication: options.publication?.(task.id, actor) ?? null };
   }));
-  server.patch('/api/tasks/:id', route((request, _reply, actor) => ({
+  server.patch('/api/tasks/:id', { bodyLimit: 128 * 1024 }, route((request, _reply, actor) => ({
     task: options.tasks.in(actor.organizationId).patch(idInput.parse(request.params).id, patchInput.parse(request.body), actor, options.now()),
   })));
   server.post('/api/tasks/:id/request-review', route((request, _reply, actor) => ({

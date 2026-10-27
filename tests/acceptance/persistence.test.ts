@@ -27,7 +27,7 @@ describe('local SQLite adapter with synthetic in-memory identities', () => {
       expect(db.findUser('unknown@example.com')).toBeUndefined();
       const owner = db.findUser('admin@example.com')!;
       expect(owner.instanceOwner).toBe(true);
-      expect(db.organizations.of(owner.id)).toEqual([expect.objectContaining({ key: config.organization.key, role: 'admin' })]);
+      expect(db.organizations.of(owner.id)).toEqual([expect.objectContaining({ key: 'ARZ', role: 'admin' })]);
       expect(() => writePrivateFile(file, 'cannot-replace')).toThrow('exclusively create');
     } finally { db.close(); }
   });
@@ -64,14 +64,14 @@ describe('local SQLite adapter with synthetic in-memory identities', () => {
       expect(member.lastOrganizationId).toBe(admin.organizationId);
       expect(db.acceptInvitation('token-hash', 'synthetic-hash', timestamp)).toBe(false);
       // A second organization invites the existing account: joining needs that account, signed in.
-      const other = db.organizations.create({ key: 'acme', name: 'Acme', createdBy: admin.id }, timestamp);
+      const other = db.organizations.create({ key: 'ACM', name: 'Acme', createdBy: admin.id }, timestamp);
       expect(db.issueInvitation(other.id, 'new@example.com', 'New', 'join-hash', later, admin.id)).toBe(true);
       expect(db.invitation('join-hash', timestamp)?.existingAccount).toBe(true);
       expect(db.acceptInvitation('join-hash', 'synthetic-hash', timestamp)).toBe(false);
       expect(db.joinInvitation('join-hash', { id: admin.id, email: 'admin@example.com' }, timestamp)).toBe('mismatch');
       expect(db.joinInvitation('join-hash', { id: member.id, email: 'NEW@example.com' }, timestamp)).toBe('joined');
       expect(db.joinInvitation('join-hash', { id: member.id, email: 'new@example.com' }, timestamp)).toBe('invalid');
-      expect(db.organizations.of(member.id).map((entry) => [entry.key, entry.role])).toEqual([[config.organization.key, 'collaborator'], ['acme', 'collaborator']]);
+      expect(db.organizations.of(member.id).map((entry) => [entry.key, entry.role])).toEqual([['ARZ', 'collaborator'], ['ACM', 'collaborator']]);
     } finally { db.close(); }
   });
 

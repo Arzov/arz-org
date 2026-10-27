@@ -28,7 +28,10 @@ export function keyFrom(name: string, max: number) {
   return name.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
     .replace(/[^a-z0-9]+/g, '-').replace(/^[^a-z]+/, '').slice(0, max).replace(/-+$/, '');
 }
-export const organizationKey = (name: string) => keyFrom(name, 32);
+/** Organization and project keys: three uppercase letters, typed or derived from the name's letters. */
+export const threeLetters = (value: string) => value.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3);
+export const organizationKey = threeLetters;
+export const THREE_LETTERS = /^[A-Z]{3}$/;
 /** Keeps what the person types as a key, replacing characters keys cannot hold. */
 export const typedKey = (value: string, max: number) => value.toLowerCase().replace(/[^a-z0-9-]+/g, '-').slice(0, max);
 

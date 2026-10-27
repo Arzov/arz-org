@@ -18,7 +18,7 @@ it('upgrades synthetic 0013 pending proposals without inferring approval targets
   let memberId: string;
   const now = new Date();
   try {
-    organizationId = store.setup({ email: 'admin@example.com', name: 'Admin', passwordHash: 'synthetic-only', organization: { key: 'test', name: 'Test' } }, now)!.id;
+    organizationId = store.setup({ email: 'admin@example.com', name: 'Admin', passwordHash: 'synthetic-only', organization: { key: 'TST', name: 'Test' } }, now)!.id;
     adminId = store.findUser('admin@example.com')!.id;
     store.issueInvitation(organizationId, 'member@example.com', 'Member', 'synthetic-token-hash', new Date(now.getTime() + 60_000), adminId);
     store.acceptInvitation('synthetic-token-hash', 'synthetic-only', now);
@@ -35,8 +35,8 @@ it('upgrades synthetic 0013 pending proposals without inferring approval targets
   } finally { store.close(); }
   const legacy = new Database(path);
   try {
-    legacy.exec('ALTER TABLE skill_publication DROP COLUMN target_skill_id; ALTER TABLE skill_publication DROP COLUMN target_version;');
-    legacy.prepare('DELETE FROM __drizzle_migrations WHERE created_at = ?').run(1793000000014);
+    legacy.exec('ALTER TABLE skill_publication DROP COLUMN target_skill_id; ALTER TABLE skill_publication DROP COLUMN target_version; ALTER TABLE task DROP COLUMN labels; ALTER TABLE task DROP COLUMN pull_requests;');
+    legacy.prepare('DELETE FROM __drizzle_migrations WHERE created_at >= ?').run(1793000000014);
   } finally { legacy.close(); }
   store = openPersistence(path);
   try {
@@ -52,7 +52,7 @@ it('upgrades synthetic 0013 pending proposals without inferring approval targets
     const skill = definitions.catalog(member).skills.find(entry => entry.name === 'legacy-review')!;
     const fresh = definitions.publishSkill(skill.id, member, now).task;
     expect(tasks.patch(fresh.id, { version: 1, status: 'done', confirmation: 'accept', resolution: 'Reviewed resubmitted snapshot.' }, admin, now)).toMatchObject({ status: 'done' });
-    const other = store.organizations.create({ key: 'other', name: 'Other', createdBy: adminId! }, now);
+    const other = store.organizations.create({ key: 'OTH', name: 'Other', createdBy: adminId! }, now);
     expect(store.definitions.in(other.id).publication(fresh.id, { ...admin, organizationId: other.id })).toBeNull();
   } finally { store.close(); }
 });

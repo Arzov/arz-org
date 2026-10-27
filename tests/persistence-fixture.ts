@@ -5,7 +5,8 @@ type Store = ReturnType<typeof openPersistence>;
 
 /** A first admin (automation path) administering an organization named after the configuration, as the app does with a bootstrap file. */
 export function initialize(store: Store, configuration: SeedConfiguration, email: string, passwordHash: string, credentialFile: string, password: string) {
-  store.bootstrap(configuration.organization, email, passwordHash, credentialFile, password);
+  // Configuration files name the organization in lowercase (`arzov`); stored keys are three uppercase letters.
+  store.bootstrap({ key: configuration.organization.key.replace(/[^a-z]/gi, '').slice(0, 3).toUpperCase(), name: configuration.organization.name }, email, passwordHash, credentialFile, password);
 }
 
 /** The organization a bootstrapped admin administers, and an actor acting in it. */

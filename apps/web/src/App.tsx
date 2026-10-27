@@ -1,7 +1,7 @@
 import { LogOut } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
 import { ApiError, failureMessage, readSession, request, setActiveOrganization, type Organization, type User } from './api';
-import { organizationKey } from './Definitions';
+import { organizationKey, threeLetters } from './Definitions';
 import { Button } from './ui/Button';
 import { Field } from './ui/Field';
 import { Notice } from './ui/Notice';
@@ -204,9 +204,9 @@ function Setup({ onDone }: { onDone: (notice: string) => void }) {
           <input id="setup-organization" autoComplete="organization" required value={form.organization}
             onChange={event => { const organization = event.target.value; setForm(current => ({ ...current, organization, key: keyEdited ? current.key : organizationKey(organization) })); }} />
         </Field>
-        <Field id="setup-key" label="Organization key" hint="Lowercase letters, numbers and hyphens; starts with a letter.">
-          <input id="setup-key" className="mono" autoComplete="off" required minLength={2} maxLength={32} pattern="[a-z][a-z0-9\-]{1,31}" aria-describedby="setup-key-hint" value={form.key}
-            onChange={event => { setKeyEdited(true); update('key')(event); }} />
+        <Field id="setup-key" label="Organization key" hint="Three uppercase letters, like ARZ.">
+          <input id="setup-key" className="mono" autoComplete="off" required minLength={3} maxLength={3} pattern="[A-Z]{3}" aria-describedby="setup-key-hint" value={form.key}
+            onChange={event => { const key = threeLetters(event.target.value); setKeyEdited(true); setForm(current => ({ ...current, key })); }} />
         </Field>
         <button className="primary" type="submit">{pending ? 'Setting up…' : 'Set up Arzov Org'}</button>
       </fieldset>
@@ -336,6 +336,16 @@ export function App() {
       setSigningOut(false);
     }
   }
+
+  // Everyone works inside an organization: without one there is no workspace to show.
+  if (session && !session.mustChangePassword && !invitationToken && !session.organization) return <div className="app-shell">
+    <main id="main" className="auth-panel" tabIndex={-1}>
+      <h1>No organization yet</h1>
+      <p className="muted">You don't belong to any organization in Arzov Org. Ask an admin to invite you, then open the invitation link.</p>
+      <button type="button" disabled={signingOut} onClick={() => void signOut()}><LogOut size={16} aria-hidden="true" />{signingOut ? 'Signing out…' : 'Sign out'}</button>
+      {signOutError && <p className="error" role="alert">{signOutError}</p>}
+    </main>
+  </div>;
 
   if (session && !session.mustChangePassword && !invitationToken) return <div className="app-shell is-workspace">
     <a className="skip-link" href="#main" onClick={event => { event.preventDefault(); document.getElementById('main')?.focus(); }}>Skip to content</a>

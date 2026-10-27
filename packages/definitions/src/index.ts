@@ -6,8 +6,9 @@ import { parseDocument } from 'yaml';
 /** Skill names: lowercase slug. `org-` is reserved for the built-in skills shipped with the app. */
 export const SKILL_NAME = /^[a-z][a-z0-9-]{1,63}$/;
 export const AGENT_KEY = /^[a-z][a-z0-9-]{1,39}$/;
-export const PROJECT_KEY = /^[a-z][a-z0-9-]{1,31}$/;
-export const PROJECT_PREFIX = /^[A-Z]{2,5}$/;
+/** Project keys are three uppercase letters; a new project's key is also its first task prefix. */
+export const PROJECT_KEY = /^[A-Z]{3}$/;
+export const PROJECT_PREFIX = /^[A-Z]{3}$/;
 export const RESERVED_PREFIX = 'ORG';
 const FILE_PATH = /^(?!\.)[A-Za-z0-9._-]+(?:\/(?!\.)[A-Za-z0-9._-]+)*$/;
 export const FILE_LIMITS = { files: 100, fileBytes: 100_000, totalBytes: 1_000_000 } as const;

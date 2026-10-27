@@ -19,7 +19,7 @@ describe('linked pull requests from GitHub', () => {
       pull(5, { title: 'Refs STG-3', state: 'closed', head: null }),
     ] : []) })) as unknown as CommandRunner;
     const github = createGitHub({ run, owner: 'Arzov' });
-    const { linked, inaccessible } = await github.linkedPullRequests(['stg-api', 'stg-app', 'stg-infra', 'bad name'], ['STG-12', 'STG-3', 'STG-9']);
+    const { linked, inaccessible } = await github.linkedPullRequests(['stg-api', 'stg-app', 'stg-infra'], ['STG-12', 'STG-3', 'STG-9']);
     expect(inaccessible).toEqual(['stg-infra']);
     expect(linked['STG-12']!.map((entry) => [entry.number, entry.state])).toEqual([[1, 'open'], [2, 'draft'], [3, 'merged']]);
     expect(linked['STG-3']).toEqual([{ repository: 'stg-api', number: 5, title: 'Refs STG-3', url: 'https://github.com/Arzov/stg-api/pull/5', state: 'closed', branch: null, updatedAt: '2026-10-27T00:00:00Z' }]);
@@ -39,7 +39,7 @@ describe('task repositories and their pull requests', () => {
   const origin = 'http://localhost:3000';
   const password = 'Synthetic-Repos-Password-2026!';
   const headers = () => ({ origin, cookie });
-  const create = (payload: object) => app.inject({ method: 'POST', url: '/api/tasks', headers: headers(), payload: { title: 'Teams', projectKey: 'streeling', ...payload } });
+  const create = (payload: object) => app.inject({ method: 'POST', url: '/api/tasks', headers: headers(), payload: { title: 'Teams', projectKey: 'STG', ...payload } });
   async function login(secret: string) {
     const response = await app.inject({ method: 'POST', url: '/api/auth/sign-in/email', headers: { origin }, payload: { email: 'admin@arzov.local', password: secret } });
     return response.cookies.map((entry) => `${entry.name}=${entry.value}`).join('; ');
@@ -49,7 +49,7 @@ describe('task repositories and their pull requests', () => {
   }
   beforeEach(async () => {
     directory = await mkdtemp(join(tmpdir(), 'arz-task-repos-'));
-    linkedPullRequests = vi.fn(async (names: string[], identifiers: string[]) => ({ inaccessible: names.filter((name) => name === 'stg-infra'), linked: Object.fromEntries(identifiers.map((identifier) => [identifier, [{ repository: 'stg-api', number: 7, title: identifier, url: 'u', state: 'open', branch: null, updatedAt: 'now' }]])) }));
+    linkedPullRequests = vi.fn(async (names: string[], identifiers: string[]) => ({ inaccessible: names.filter((name) => name === 'Arzov/stg-infra'), linked: Object.fromEntries(identifiers.map((identifier) => [identifier, [{ repository: 'Arzov/stg-api', number: 7, title: identifier, url: 'https://github.com/Arzov/stg-api/pull/7', state: 'open', branch: null, updatedAt: 'now' }]])) }));
     await start({ repositories: { repositories: vi.fn(), repository: vi.fn(), linkedPullRequests } as never });
     const initial = (await readFile(join(directory, 'initial'), 'utf8')).trim();
     cookie = await login(initial);
@@ -60,26 +60,26 @@ describe('task repositories and their pull requests', () => {
 
   it('tags tasks only with repositories registered for their project and updates them', async () => {
     const task = (await create({ repositories: ['stg-api', 'stg-app', 'stg-api'] })).json().task;
-    expect(task.repositories).toEqual(['stg-api', 'stg-app']);
+    expect(task.repositories).toEqual(['Arzov/stg-api', 'Arzov/stg-app']);
     expect((await create({})).json().task.repositories).toEqual([]);
     expect((await create({ repositories: ['arz-org'] })).statusCode).toBe(400);
     expect((await create({ repositories: ['../etc'] })).statusCode).toBe(400);
     const patched = await app.inject({ method: 'PATCH', url: `/api/tasks/${task.id}`, headers: headers(), payload: { version: 1, repositories: ['stg-infra'] } });
-    expect(patched.json().task).toMatchObject({ repositories: ['stg-infra'], version: 2 });
+    expect(patched.json().task).toMatchObject({ repositories: ['Arzov/stg-infra'], version: 2 });
     const same = await app.inject({ method: 'PATCH', url: `/api/tasks/${task.id}`, headers: headers(), payload: { version: 2, repositories: ['stg-infra'] } });
     expect(same.statusCode).toBe(400);
   });
 
   it('returns pull requests per task id from its project repositories', async () => {
     const streeling = (await create({})).json().task;
-    const arzov = (await create({ projectKey: 'arzov' })).json().task;
+    const arzov = (await create({ projectKey: 'ARZ' })).json().task;
     const response = await app.inject({ url: `/api/tasks/pull-requests?ids=${streeling.id},${arzov.id},missing`, headers: headers() });
     expect(response.statusCode).toBe(200);
     expect(response.json().pullRequests[streeling.id][0]).toMatchObject({ number: 7, title: 'STG-1' });
     expect(Object.keys(response.json().pullRequests)).toEqual([arzov.id, streeling.id]);
-    expect(response.json().inaccessible).toEqual(['stg-infra']);
-    expect(linkedPullRequests).toHaveBeenCalledWith(['stg-api', 'stg-app', 'stg-infra'], ['STG-1']);
-    expect(linkedPullRequests).toHaveBeenCalledWith(['arz-credentials', 'arz-org'], ['ARZ-1']);
+    expect(response.json().inaccessible).toEqual(['Arzov/stg-infra']);
+    expect(linkedPullRequests).toHaveBeenCalledWith(['Arzov/stg-api', 'Arzov/stg-app', 'Arzov/stg-infra'], ['STG-1']);
+    expect(linkedPullRequests).toHaveBeenCalledWith(['Arzov/arz-credentials', 'Arzov/arz-org'], ['ARZ-1']);
     expect((await app.inject({ url: '/api/tasks/pull-requests', headers: headers() })).statusCode).toBe(400);
     expect((await app.inject({ url: `/api/tasks/pull-requests?ids=${streeling.id}`, headers: { origin } })).statusCode).toBe(401);
     linkedPullRequests.mockRejectedValueOnce(new GitHubError(503, 'GitHub is not connected'));

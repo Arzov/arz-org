@@ -242,6 +242,19 @@ button.organization-switcher[data-state="open"] { background: var(--hover); }
 .card-topline code { font-size: var(--text-xs); }
 .task-card strong { font-size: var(--text-sm); line-height: 1.45; font-weight: 550; overflow-wrap: anywhere; }
 .card-tags { display: flex; gap: 4px; flex-wrap: wrap; }
+.free-label { display: inline-flex; align-items: center; gap: 5px; padding: 1px 7px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); color: var(--muted); font-size: var(--text-2xs); overflow-wrap: anywhere; }
+.free-label button { padding: 0 3px; min-height: 24px; border: 0; background: transparent; }
+.label-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: var(--space-2); }
+.attachment-input { display: flex; align-items: center; gap: 8px; }
+.attachment-input input { min-width: 0; flex: 1; }
+.attachment-input button { flex-shrink: 0; }
+.task-attachments > fieldset { margin-top: var(--space-3); }
+.manual-pull-list { list-style: none; padding: 0; display: grid; gap: 6px; }
+.manual-pull-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; overflow-wrap: anywhere; }
+.manual-pull-list a, .manual-pull-list code { min-width: 0; }
+.manual-pull-list button { flex-shrink: 0; }
+.task-filters .label-filter { width: 150px; }
+.collection-pull-notices:empty { display: none; }
 .card-project { color: var(--faint); font-size: var(--text-xs); }
 .task-links { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
 .repo-tag { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 6px; border: 1px solid var(--line); border-radius: var(--radius-sm); font-family: var(--font-mono); font-size: var(--text-2xs); color: var(--muted); background: var(--surface); }

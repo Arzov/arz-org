@@ -1,7 +1,7 @@
 import { foreignKey, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 import { HARNESSES } from '../../domain/src/runtimes.ts';
 import type { CustomBranchModel } from '../../domain/src/branch-model.ts';
-import { DEPARTMENTS, TASK_STATUSES, TASK_TYPES } from '../../domain/src/tasks.ts';
+import { DEPARTMENTS, TASK_STATUSES, TASK_TYPES, type TaskPullRequest } from '../../domain/src/tasks.ts';
 
 export const user = sqliteTable('user', {
   id: text('id').primaryKey(),
@@ -123,8 +123,10 @@ export const task = sqliteTable('task', {
   type: text('type', { enum: TASK_TYPES }).notNull().default('task'),
   department: text('department', { enum: DEPARTMENTS }),
   targetDate: text('target_date'),
-  /** Short GitHub repository names from the task project's registry. */
+  /** Full registered GitHub identities; historical short names remain readable. */
   repositories: text('repositories', { mode: 'json' }).$type<string[]>().notNull().default([]),
+  labels: text('labels', { mode: 'json' }).$type<string[]>().notNull().default([]),
+  pullRequests: text('pull_requests', { mode: 'json' }).$type<TaskPullRequest[]>().notNull().default([]),
   resolution: text('resolution'),
   /** Archived tasks are hidden from the default list and read-only until restored. */
   archivedAt: integer('archived_at', { mode: 'timestamp_ms' }),

@@ -17,6 +17,8 @@ const version = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER - 1);
 const agentBodyLimit = 256 * 1024;
 const skillBodyLimit = 6_000_000 + 256 * 1024;
 const projectInput = z.strictObject({ name: z.string().max(80), prefix: z.string().max(5), description: z.string().max(2000) });
+// A new project's key is its first prefix unless one is given.
+const newProjectInput = projectInput.extend({ key: z.string().max(5), prefix: z.string().max(5).optional() });
 const branchModel = z.strictObject({
   description: z.string().max(2000),
   branches: z.array(z.strictObject({ pattern: z.string().min(1).max(120), purpose: z.string().max(200).optional(), base: z.string().max(120).optional(), target: z.string().max(120).optional() })).max(30),
@@ -87,8 +89,8 @@ export function registerDefinitionRoutes(server: FastifyInstance, options: {
   server.post('/api/skills/:id/fork', route((request, reply, actor, definitions) => reply.code(201).send(definitions.forkSkill(idParams.parse(request.params).id, actor, now()))));
 
   server.post('/api/projects', route((request, reply, actor, definitions) => {
-    const { key, ...input } = projectInput.extend({ key: slug }).parse(request.body);
-    const result = definitions.createProject(key, input, actor, now());
+    const { key, prefix, ...input } = newProjectInput.parse(request.body);
+    const result = definitions.createProject(key, { ...input, prefix: prefix ?? key }, actor, now());
     return reply.code(201).send({ project: result.project, task: task(result.task) });
   }));
   server.put('/api/projects/:key', route((request, _reply, actor, definitions) => {

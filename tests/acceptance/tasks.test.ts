@@ -30,7 +30,7 @@ describe('persisted task board HTTP contract', () => {
   });
   afterEach(async () => { await app?.close(); await rm(directory, { recursive: true, force: true }); });
 
-  async function create(title = 'Implement match filters', projectKey = 'streeling') {
+  async function create(title = 'Implement match filters', projectKey = 'STG') {
     const response = await app.inject({ method: 'POST', url: '/api/tasks', headers: headers(), payload: { title, projectKey, description: 'Synthetic task description' } });
     expect(response.statusCode).toBe(201);
     return response.json().task;
@@ -44,7 +44,7 @@ describe('persisted task board HTTP contract', () => {
     expect(empty.statusCode).toBe(200);
     expect(empty.json()).toEqual({ tasks: [], total: 0 });
     const task = await create();
-    expect(task).toMatchObject({ identifier: 'STG-1', title: 'Implement match filters', projectKey: 'streeling', status: 'backlog', priority: 'medium', version: 1 });
+    expect(task).toMatchObject({ identifier: 'STG-1', title: 'Implement match filters', projectKey: 'STG', status: 'backlog', priority: 'medium', version: 1 });
     expect(task).not.toHaveProperty('assigneeAgentKey');
     expect(task.id).toBeTruthy();
     expect(task.createdBy).toBeTruthy();
@@ -59,12 +59,12 @@ describe('persisted task board HTTP contract', () => {
   it('filters, searches and paginates one collection without mixing project sequences', async () => {
     const first = await create('Match filters');
     const second = await create('Team invitation');
-    const org = await create('Write governance documentation', 'arzov');
+    const org = await create('Write governance documentation', 'ARZ');
     expect(second.identifier).toBe('STG-2');
     expect(org.identifier).toBe('ARZ-1');
-    const selected = await app.inject({ url: '/api/tasks?projectKey=streeling&search=match&status=backlog', headers: headers() });
+    const selected = await app.inject({ url: '/api/tasks?projectKey=STG&search=match&status=backlog', headers: headers() });
     expect(selected.json()).toMatchObject({ total: 1, tasks: [{ id: first.id }] });
-    const page = await app.inject({ url: '/api/tasks?projectKey=streeling&limit=1&offset=0', headers: headers() });
+    const page = await app.inject({ url: '/api/tasks?projectKey=STG&limit=1&offset=0', headers: headers() });
     expect(page.json().total).toBe(2);
     expect(page.json().tasks).toHaveLength(1);
     expect((await app.inject({ url: '/api/tasks?search=%25', headers: headers() })).json().total).toBe(0);
@@ -105,12 +105,12 @@ describe('persisted task board HTTP contract', () => {
 
   it('validates references, prevents forced fields and enforces same-origin authentication', async () => {
     expect((await app.inject('/api/tasks')).statusCode).toBe(401);
-    expect((await app.inject({ method: 'POST', url: '/api/tasks', headers: { cookie }, payload: { title: 'No origin', projectKey: 'arzov' } })).statusCode).toBe(403);
+    expect((await app.inject({ method: 'POST', url: '/api/tasks', headers: { cookie }, payload: { title: 'No origin', projectKey: 'ARZ' } })).statusCode).toBe(403);
     for (const extra of [{ projectKey: 'unknown' }, { assigneeAgentKey: 'unknown' }, { status: 'done' }, { createdBy: 'another' }, { title: '' }]) {
-      expect((await app.inject({ method: 'POST', url: '/api/tasks', headers: headers(), payload: { title: 'Invalid', projectKey: 'arzov', ...extra } })).statusCode).toBe(400);
+      expect((await app.inject({ method: 'POST', url: '/api/tasks', headers: headers(), payload: { title: 'Invalid', projectKey: 'ARZ', ...extra } })).statusCode).toBe(400);
     }
     const task = await create();
-    expect((await patch(task.id, { version: 1, projectKey: 'arzov' })).statusCode).toBe(400);
+    expect((await patch(task.id, { version: 1, projectKey: 'ARZ' })).statusCode).toBe(400);
     expect((await patch(task.id, { version: 1, assigneeAgentKey: 'unknown' })).statusCode).toBe(400);
     expect((await app.inject({ url: '/api/tasks?status=unknown', headers: headers() })).statusCode).toBe(400);
     expect((await app.inject({ url: '/api/tasks?limit=1000', headers: headers() })).statusCode).toBe(400);
@@ -151,7 +151,7 @@ describe('persisted task board HTTP contract', () => {
   });
 
   it('applies optional defaults, validates filter references and requires confirmation to accompany a transition', async () => {
-    const created = await app.inject({ method: 'POST', url: '/api/tasks', headers: headers(), payload: { title: 'Minimal', projectKey: 'arzov' } });
+    const created = await app.inject({ method: 'POST', url: '/api/tasks', headers: headers(), payload: { title: 'Minimal', projectKey: 'ARZ' } });
     expect(created.statusCode).toBe(201);
     const task = created.json().task;
     expect(task).toMatchObject({ description: '', priority: 'medium' });
@@ -179,7 +179,7 @@ describe('persisted task board HTTP contract', () => {
     expect((await app.inject({ url: '/api/session', headers: headers() })).json().user).toMatchObject({ role: 'admin', mustChangePassword: false });
     expect((await app.inject({ url: '/api/catalog', headers: headers() })).json().agents.map((agent: { key: string }) => agent.key)).toContain('ceo');
     expect((await app.inject({ url: '/api/tasks', headers: headers() })).json()).toEqual({ tasks: [], total: 0 });
-    expect((await create('Created after migration', 'org')).identifier).toBe('ORG-1');
+    expect((await create('Created after migration', 'ORG')).identifier).toBe('ORG-1');
   });
 
   it('sanitizes unexpected storage failures rather than leaking SQL details', async () => {
