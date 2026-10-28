@@ -180,6 +180,15 @@ describe('the sandbox around an agent run', () => {
     expect(wrapped).toMatchObject({ cwd: '/data/runs/s1', env: { HOME: '/home/node/users/ada', TMPDIR: '/data/runs/s1/tmp' }, stdin: 'x' });
   });
 
+  it('gives the run back only the single files it was handed, read-only, after the hidden places were emptied', () => {
+    const wrapped = sandboxed({ command: 'claude', args: [], cwd: '/x', env: {} }, { ...plan, share: ['/tmp/arz-mcp-run.json'] });
+    const args = wrapped.args;
+    expect(args.indexOf('--ro-bind', args.indexOf('--tmpfs'))).toBeGreaterThan(args.lastIndexOf('--tmpfs'));
+    const at = args.findIndex((_, i) => args[i] === '--ro-bind' && args[i + 1] === '/tmp/arz-mcp-run.json' && args[i + 2] === '/tmp/arz-mcp-run.json');
+    expect(at).toBeGreaterThan(args.indexOf('/tmp'));
+    expect(() => sandboxed({ command: 'claude', args: [], cwd: '/x', env: {} }, { ...plan, share: ['relative.json'] })).toThrow(/Unsafe sandbox folder/);
+  });
+
   it('refuses folders that are not absolute or could be mistaken for options, so a path can never add a mount', () => {
     for (const bad of ['relative/path', '-x', '/a\nb', '']) {
       expect(() => sandboxed({ command: 'claude', args: [], cwd: '/x', env: {} }, { ...plan, home: bad })).toThrow(/Unsafe sandbox folder/);

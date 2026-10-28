@@ -1,4 +1,4 @@
-import type { Harness } from '../../domain/src/runtimes.ts';
+import { classifyRunError, type Harness } from '../../domain/src/runtimes.ts';
 import { buildClaudeInvocation, describeTool, MCP_SERVER, parseClaudeLine, type ClaudeEvent, type Invocation, type Subagent } from './claude.ts';
 
 export type RuntimeEvent = ClaudeEvent;
@@ -25,6 +25,8 @@ export interface HarnessAdapter {
   presetSession: boolean;
   invocation(input: HarnessRunInput): Invocation & { env: Record<string, string>; stdin: string };
   parse(line: string): RuntimeEvent[];
+  /** A line of the CLI's log output that says the run cannot continue (for example an exhausted usage limit), as a readable message. */
+  diagnose?(line: string): string | undefined;
 }
 
 const record = (value: unknown): Record<string, unknown> | undefined =>
@@ -125,7 +127,7 @@ const opencode: HarnessAdapter = {
       command: 'opencode',
       cwd: input.cwd,
       args: [
-        'run', '--format', 'json', '--thinking', '--agent', primary, '-m', input.model,
+        'run', '--format', 'json', '--print-logs', '--log-level', 'ERROR', '--thinking', '--agent', primary, '-m', input.model,
         ...(input.effort ? ['--variant', input.effort] : []),
         ...(input.resume && input.sessionRef ? ['--session', input.sessionRef] : []),
         '--', input.prompt,
@@ -143,6 +145,11 @@ const opencode: HarnessAdapter = {
       },
       stdin: '',
     };
+  },
+  // OpenCode keeps retrying a provider refusal without printing anything, so its error log (stderr) is the only place that says why.
+  diagnose(line) {
+    const message = /level=ERROR .*error\.error="(?:AI_\w+: )?(?:Failed after \d+ attempts\. Last error: )?([^"]+)"/.exec(line)?.[1];
+    return message && classifyRunError(message) ? message.slice(0, 240) : undefined;
   },
   parse(line) {
     const data = json(line);

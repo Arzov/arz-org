@@ -29,19 +29,22 @@ export interface SandboxPlan {
   cwd: string;
   /** Folders that hold other people's data or the app's own secrets: replaced by empty ones. */
   hide: string[];
+  /** Single files the run needs from a hidden place (its MCP configuration), brought back read-only. */
+  share?: string[];
 }
 
 const safe = (path: string) => /^\/[^\0\n]*$/.test(path) && !path.split('/').includes('..');
 
 /** The same command, run inside the sandbox. Arguments, folder, environment and input are unchanged. */
 export function sandboxed(invocation: Invocation, plan: SandboxPlan): Invocation {
-  for (const path of [plan.home, plan.workspace, plan.cwd, ...plan.hide]) if (!safe(path)) throw new Error(`Unsafe sandbox folder: ${JSON.stringify(path)}`);
+  for (const path of [plan.home, plan.workspace, plan.cwd, ...plan.hide, ...plan.share ?? []]) if (!safe(path)) throw new Error(`Unsafe sandbox folder: ${JSON.stringify(path)}`);
   const args = [
     '--die-with-parent', '--new-session', '--unshare-user', '--unshare-ipc', '--unshare-uts',
     '--uid', String(plan.uid), '--gid', String(plan.gid),
     '--ro-bind', '/', '/',
     '--dev', '/dev',
     ...plan.hide.flatMap((path) => ['--tmpfs', path]),
+    ...(plan.share ?? []).flatMap((path) => ['--ro-bind', path, path]),
     // Back, writable, only what this run may use: the order matters, the hidden places were emptied first.
     '--bind', plan.home, plan.home,
     '--bind', plan.workspace, plan.workspace,

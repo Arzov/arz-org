@@ -116,6 +116,43 @@ describe('process runner', () => {
     expect(events.map((event) => event.kind)).toEqual(['session', 'text', 'result']);
   });
 
+  it('ends the run with the CLI\'s own message when a diagnosis of its log output says it cannot continue', async () => {
+    const child = fakeChild();
+    const diagnose = (line: string) => line.includes('limit') ? 'Free usage limit reached' : undefined;
+    const done = createProcessRunner({ spawn: (() => child) as unknown as SpawnProcess, env: {} })
+      .run({ invocation: { ...invocation, command: 'opencode' }, prompt: 'x', onEvent: () => undefined, diagnose });
+    child.stderr.write('fine\nlimit hit');
+    expect(child.kill).not.toHaveBeenCalled();
+    child.stderr.write(' now\nlimit again\n');
+    await vi.waitFor(() => expect(child.kill).toHaveBeenCalledWith('SIGTERM'));
+    expect(child.kill).toHaveBeenCalledTimes(1);
+    child.emit('close', null);
+    await expect(done).resolves.toEqual({ exitCode: null, failure: 'OpenCode: Free usage limit reached' });
+  });
+
+  it('ignores log output when nothing diagnoses it, and keeps an earlier stop reason', async () => {
+    const quiet = fakeChild();
+    const first = createProcessRunner({ spawn: (() => quiet) as unknown as SpawnProcess, env: {} }).run({ invocation, prompt: 'x', onEvent: () => undefined });
+    quiet.stderr.write('limit reached\n');
+    quiet.emit('close', 0);
+    await expect(first).resolves.toEqual({ exitCode: 0, failure: null });
+    const child = fakeChild();
+    const controller = new AbortController();
+    const second = createProcessRunner({ spawn: (() => child) as unknown as SpawnProcess, env: {} })
+      .run({ invocation: { ...invocation, command: 'unknown-cli' }, prompt: 'x', onEvent: () => undefined, diagnose: () => 'late', signal: controller.signal });
+    controller.abort();
+    child.stderr.write('limit reached\n');
+    child.emit('close', null);
+    await expect(second).resolves.toEqual({ exitCode: null, failure: 'Stopped by the user', stopped: true });
+    const third = fakeChild();
+    const unnamed = createProcessRunner({ spawn: (() => third) as unknown as SpawnProcess, env: {} })
+      .run({ invocation: { ...invocation, command: 'unknown-cli' }, prompt: 'x', onEvent: () => undefined, diagnose: () => 'stop' });
+    third.stderr.write('x\n');
+    await vi.waitFor(() => expect(third.kill).toHaveBeenCalled());
+    third.emit('close', null);
+    await expect(unnamed).resolves.toEqual({ exitCode: null, failure: 'unknown-cli: stop' });
+  });
+
   it('stops a run when its signal aborts', async () => {
     const child = fakeChild();
     const controller = new AbortController();

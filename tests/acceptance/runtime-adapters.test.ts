@@ -73,6 +73,20 @@ describe('Codex adapter', () => {
 
 describe('OpenCode adapter', () => {
   const opencode = adapters.opencode;
+  it('turns OpenCode provider-limit logs into a readable failure and ignores anything else', () => {
+    const log = (message: string) => `timestamp=2026-10-28T04:26:40.440Z level=ERROR run=e53d5fc1 message="stream error" providerID=opencode modelID=x agent=arzov-primary mode=primary error.error="${message}"`;
+    const limit = 'Free usage limit reached. Free models work in OpenCode (https://opencode.ai); subscribe to OpenCode Go to keep going: https://opencode.ai/go';
+    expect(opencode.diagnose!(log(`AI_APICallError: ${limit}`))).toBe(limit);
+    expect(opencode.diagnose!(log(`AI_RetryError: Failed after 3 attempts. Last error: ${limit}`))).toBe(limit);
+    expect(opencode.diagnose!(log('AI_APICallError: Invalid API key'))).toBe('Invalid API key');
+    expect(opencode.diagnose!(log(`AI_APICallError: ${'quota exceeded '.repeat(40)}`))).toHaveLength(240);
+    // Momentary provider errors are the CLI's to retry; unrelated lines and non-errors are ignored.
+    expect(opencode.diagnose!(log('AI_APICallError: Unexpected server error'))).toBeUndefined();
+    expect(opencode.diagnose!('timestamp=x level=INFO message=ok')).toBeUndefined();
+    expect(opencode.diagnose!('level=ERROR message="stream error"')).toBeUndefined();
+    expect(opencode.invocation({ ...base, subagents: [], model: 'opencode/big-pickle', effort: null, sessionRef: null, resume: false }).args).toEqual(expect.arrayContaining(['--print-logs', '--log-level', 'ERROR']));
+  });
+
   it('keeps a distinct primary configuration when subagent keys resemble the internal primary name', () => {
     const subagents = ['arzov-primary', 'arzov-primary-1'].map(key => ({ key, description: key, prompt: `${key} instructions` }));
     const invocation = opencode.invocation({ ...base, subagents, model: 'opencode/big-pickle', effort: null, sessionRef: null, resume: false });
@@ -97,7 +111,7 @@ describe('OpenCode adapter', () => {
   it('runs opencode with a config-defined read-only CEO and worker, MCP header, variant and session', () => {
     const first = opencode.invocation({ ...base, model: 'opencode/big-pickle', effort: 'high', sessionRef: null, resume: false });
     expect(first.command).toBe('opencode');
-    expect(first.args).toEqual(['run', '--format', 'json', '--thinking', '--agent', 'arzov-primary', '-m', 'opencode/big-pickle', '--variant', 'high', '--', base.prompt]);
+    expect(first.args).toEqual(['run', '--format', 'json', '--print-logs', '--log-level', 'ERROR', '--thinking', '--agent', 'arzov-primary', '-m', 'opencode/big-pickle', '--variant', 'high', '--', base.prompt]);
     expect(first.stdin).toBe('');
     // OpenCode unpacks a native library into its temp directory on every run: that is the run's own throwaway folder, not the shared /tmp.
     expect(first.env.TMPDIR).toBe('/app/tmp');
@@ -109,7 +123,7 @@ describe('OpenCode adapter', () => {
     expect(config.permission).toMatchObject({ edit: 'deny', bash: 'deny', webfetch: 'deny', question: 'deny', external_directory: 'deny' });
     expect(config.mcp.arzov).toEqual({ type: 'remote', url: base.mcp.url, enabled: true, headers: { Authorization: 'Bearer run-token' } });
     const resumed = opencode.invocation({ ...base, model: 'openai/gpt-4.1', effort: null, sessionRef: session, resume: true, mcp: undefined });
-    expect(resumed.args).toEqual(['run', '--format', 'json', '--thinking', '--agent', 'arzov-primary', '-m', 'openai/gpt-4.1', '--session', session, '--', base.prompt]);
+    expect(resumed.args).toEqual(['run', '--format', 'json', '--print-logs', '--log-level', 'ERROR', '--thinking', '--agent', 'arzov-primary', '-m', 'openai/gpt-4.1', '--session', session, '--', base.prompt]);
     expect(JSON.parse(resumed.env.OPENCODE_CONFIG_CONTENT!).mcp).toEqual({});
   });
 

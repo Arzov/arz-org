@@ -130,11 +130,13 @@ export function registerChatRoutes(server: FastifyInstance, options: {
       const invocation = write ? sandboxed(plain, {
         uid: process.getuid?.() ?? 1000, gid: process.getgid?.() ?? 1000, home: home!, workspace: prepared.cwd, cwd: prepared.cwd,
         hide: [...options.dataRoot ? [options.dataRoot] : [], dirname(home!), '/tmp'],
+        // Claude reads its MCP configuration from a file in the shared temp folder, which the sandbox hides.
+        share: context?.mcp?.claudeConfigPath ? [context.mcp.claudeConfigPath] : [],
       }) : plain;
       // A momentary provider error before any output is tried again (up to three times in all): nothing was done yet, so repeating is safe.
       let tries = 0;
       let produced = false;
-      const attempt = () => runner.run({ invocation, prompt, parse: adapter.parse, signal: controller.signal, onEvent: (event) => {
+      const attempt = () => runner.run({ invocation, prompt, parse: adapter.parse, diagnose: adapter.diagnose, signal: controller.signal, onEvent: (event) => {
         if (event.kind !== 'session' && event.kind !== 'result') produced = true;
         onEvent(event);
       } });

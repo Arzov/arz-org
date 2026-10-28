@@ -21,7 +21,7 @@ export interface Subagent { key: string; description: string; prompt: string }
 /** `env` adds run-specific variables to the allowlisted environment; `stdin` overrides the prompt written to stdin. */
 export interface Invocation { command: string; args: string[]; cwd: string; env?: Record<string, string>; stdin?: string }
 /** `parse` turns one output line of the invoked CLI into events (defaults to Claude Code's stream-json). */
-export interface RunInput { invocation: Invocation; prompt: string; onEvent: (event: ClaudeEvent) => void; parse?: (line: string) => ClaudeEvent[]; signal?: AbortSignal }
+export interface RunInput { invocation: Invocation; prompt: string; onEvent: (event: ClaudeEvent) => void; parse?: (line: string) => ClaudeEvent[]; diagnose?: (line: string) => string | undefined; signal?: AbortSignal }
 /** `stopped` is set when the run ended because its signal aborted (user stop). */
 export interface RunOutcome { exitCode: number | null; failure: string | null; stopped?: boolean }
 export interface AgentRunner { run(input: RunInput): Promise<RunOutcome> }
@@ -131,7 +131,7 @@ export function createProcessRunner(options: { spawn?: SpawnProcess; env?: NodeJ
   const env = runnerEnvironment(options.env ?? process.env);
   const timeoutMs = options.timeoutMs ?? 15 * 60 * 1000;
   return {
-    run({ invocation, prompt, onEvent, parse = parseClaudeLine, signal }) {
+    run({ invocation, prompt, onEvent, parse = parseClaudeLine, diagnose, signal }) {
       return new Promise((resolve) => {
         let failure: string | null = null;
         let buffer = '';
@@ -148,8 +148,18 @@ export function createProcessRunner(options: { spawn?: SpawnProcess; env?: NodeJ
           buffer = lines.pop()!;
           lines.forEach(flush);
         });
-        // Drain stderr so the process cannot block; never persist it (it may echo credentials).
-        child.stderr.resume();
+        // Drain stderr so the process cannot block; never persist it (it may echo credentials). Only a diagnosis the adapter extracts
+        // from a line (such as an exhausted usage limit) is kept, and it ends the run with that message.
+        let logged = '';
+        child.stderr.setEncoding('utf8');
+        child.stderr.on('data', (chunk: string) => {
+          if (!diagnose) return;
+          logged += chunk;
+          const lines = logged.split('\n');
+          logged = lines.pop()!.slice(-4000);
+          const message = failure ? undefined : lines.map(diagnose).find(Boolean);
+          if (message) { failure = `${cliNames[invocation.command] ?? invocation.command}: ${message}`; child.kill('SIGTERM'); }
+        });
         child.on('error', (error) => {
           clearTimeout(timer);
           const name = cliNames[invocation.command] ?? invocation.command;
