@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import type { RuntimeOption, RuntimeUsage } from '../../../packages/domain/src/runtimes.ts';
+import { HARNESSES, type Harness, type RuntimeOption, type RuntimeUsage } from '../../../packages/domain/src/runtimes.ts';
 import { ConnectionError, type DeviceLogin } from '../../../packages/runner/src/device-login.ts';
 import { GitHubError, type createGitHub, type createGitHubMembership } from '../../../packages/runner/src/github.ts';
 import type { createOpenCodeCredentials } from '../../../packages/runner/src/opencode-auth.ts';
@@ -25,7 +25,7 @@ export interface Connections {
   githubMembership?: ReturnType<typeof createGitHubMembership>;
   opencode?: Pick<ReturnType<typeof createOpenCodeCredentials>, 'list' | 'setApiKey' | 'remove'>;
   repositories?: Pick<ReturnType<typeof createGitHub>, 'repositories' | 'repository'> & Partial<Pick<ReturnType<typeof createGitHub>, 'linkedPullRequests'>>;
-  usage?: { usage(refresh?: boolean): Promise<RuntimeUsage[]> };
+  usage?: { usage(refresh?: boolean, harness?: Harness): Promise<RuntimeUsage[]> };
 }
 /** Connections are personal: every signed-in user connects and uses their own subscriptions and GitHub. */
 export type UserConnections = (userId: string) => Connections;
@@ -34,6 +34,7 @@ const providerInput = z.strictObject({ provider: z.string().min(1).max(64) });
 const keyInput = z.strictObject({ apiKey: z.string().min(1).max(512) });
 const nameInput = z.strictObject({ name: z.string().min(1).max(128) });
 const codeInput = z.strictObject({ code: z.string().max(4096) });
+const usageQuery = z.object({ refresh: z.string().optional(), harness: z.enum(HARNESSES).optional() });
 const identityInput = z.strictObject({ name: z.string().max(200), email: z.string().max(300) });
 type Authorize = (request: FastifyRequest, reply: FastifyReply) => Promise<{ id: string; name?: string; organizationId?: string; role?: string } | undefined>;
 type Service = keyof Connections;
@@ -72,8 +73,11 @@ export function registerConnectionRoutes(server: FastifyInstance, options: {
   server.post('/api/runtime/claude/login/code', route('claude', async (auth, request, mine) => { const status = await auth.submitCode(codeInput.parse(request.body).code); changed(mine); return { status }; }));
   server.post('/api/runtime/claude/login/cancel', route('claude', async (auth) => { auth.cancel(); return { status: await auth.status() }; }));
   server.post('/api/runtime/claude/logout', route('claude', async (auth, _request, mine) => { const status = await auth.logout(); changed(mine); return { status }; }));
-  server.get('/api/runtime/usage', route('usage', async (reader, request) =>
-    ({ usage: await reader.usage((request.query as { refresh?: unknown }).refresh === 'true') })));
+  // One provider at a time (`?harness=`), so a slow one never holds back the others.
+  server.get('/api/runtime/usage', route('usage', async (reader, request) => {
+    const { refresh, harness } = usageQuery.parse(request.query);
+    return { usage: await reader.usage(refresh === 'true', harness) };
+  }));
   server.get('/api/runtime/options', route('catalog', async (catalog) => ({ runtimes: await catalog.options() })));
   for (const name of ['codex', 'github'] as const) {
     server.get(`/api/runtime/${name}`, route(name, async (service) => ({ status: await service.status() })));

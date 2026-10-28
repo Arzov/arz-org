@@ -17,7 +17,7 @@ function ago(iso: string) {
   return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 
-export function Chat({ catalog, onSessionExpired, pollMs }: { catalog: CatalogData; onSessionExpired: () => void; pollMs?: number }) {
+export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500 }: { catalog: CatalogData; onSessionExpired: () => void; pollMs?: number; retryMs?: number }) {
   // Subagents (agents that report to another agent) are reached only through delegation.
   const primary = catalog.agents.filter(agent => !agent.reportsTo);
   const [sessions, setSessions] = useState<ChatSession[] | null>(null);
@@ -51,10 +51,19 @@ export function Chat({ catalog, onSessionExpired, pollMs }: { catalog: CatalogDa
 
   useEffect(() => { void refresh(); }, [refresh]);
   useEffect(() => {
-    // Options are advisory: without them sending stays disabled rather than failing loudly.
-    void request('/api/runtime/options').then(response => response.json() as Promise<{ runtimes: RuntimeOption[] }>)
-      .then(data => setRuntimes(data.runtimes)).catch(() => setRuntimes([]));
-  }, []);
+    // Options are advisory: without them sending stays disabled rather than failing loudly. A failed read is tried again
+    // a couple of times, so a passing hiccup never leaves the runtimes looking disconnected.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let cancelled = false;
+    const attempt = (tries: number) => void request('/api/runtime/options').then(response => response.json() as Promise<{ runtimes: RuntimeOption[] }>)
+      .then(data => { if (!cancelled) setRuntimes(data.runtimes); })
+      .catch(caught => {
+        if (cancelled || caught instanceof ApiError && caught.status === 401) return;
+        if (tries < 3) timer = setTimeout(() => attempt(tries + 1), retryMs * tries);
+      });
+    attempt(1);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [retryMs]);
   useEffect(() => { if (runtimes.length) setChoice(current => current.harness ? current : defaultChoice(catalog.agents, runtimes)); }, [runtimes, catalog.agents]);
   const select = (id: string | null) => { setError(''); setSelected(id); };
 

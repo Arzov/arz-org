@@ -1,5 +1,7 @@
-import type { Harness, RuntimeUsage, UsageWindow } from '../../domain/src/runtimes.ts';
+import { HARNESSES, type Harness, type RuntimeUsage, type UsageWindow } from '../../domain/src/runtimes.ts';
 import type { CommandRunner } from './command.ts';
+import { join } from 'node:path';
+import { fileStore, staleWhileRevalidate } from './stale.ts';
 
 function parse(text: string): unknown {
   try { return JSON.parse(text); } catch { return undefined; }
@@ -56,16 +58,19 @@ async function opencode(run: CommandRunner): Promise<RuntimeUsage> {
   };
 }
 
-/** Provider usage for the Connectors page, cached so page visits do not spawn CLIs repeatedly. */
-export function createUsageReader(options: { run: CommandRunner; ttlMs?: number }) {
+/**
+ * Provider usage, one provider at a time: reading Claude's takes seconds, so each provider answers on its own, the last
+ * reading is served at once and refreshed in the background, and `refresh` waits for a new one.
+ */
+export function createUsageReader(options: { run: CommandRunner; ttlMs?: number; cacheDir?: string }) {
   const ttlMs = options.ttlMs ?? 60_000;
-  let cached: { at: number; value: Promise<RuntimeUsage[]> } | undefined;
+  const readers = { claude, codex, opencode } satisfies Record<Harness, (run: CommandRunner) => Promise<RuntimeUsage>>;
+  const checks = Object.fromEntries(HARNESSES.map((harness) => [harness, staleWhileRevalidate(() => readers[harness](options.run), {
+    ttlMs, ...options.cacheDir ? { store: fileStore<RuntimeUsage>(join(options.cacheDir, `usage-${harness}.json`)) } : {},
+  })])) as Record<Harness, ReturnType<typeof staleWhileRevalidate<RuntimeUsage>>>;
   return {
-    usage(refresh = false) {
-      if (refresh || !cached || Date.now() - cached.at > ttlMs) {
-        cached = { at: Date.now(), value: Promise.all([claude(options.run), codex(options.run), opencode(options.run)]) };
-      }
-      return cached.value;
+    usage(refresh = false, harness?: Harness): Promise<RuntimeUsage[]> {
+      return Promise.all((harness ? [harness] : HARNESSES).map((name) => checks[name].get(refresh)));
     },
   };
 }

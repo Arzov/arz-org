@@ -4,6 +4,7 @@ import type { ClaudeStatus } from '../../../packages/runner/src/claude-auth';
 import { ApiError, failureMessage, request } from './api';
 import { DeviceConnection } from './DeviceConnection';
 import { GitIdentityCard } from './GitIdentity';
+import { useProviderUsage } from './providerUsage';
 import { GitHubOrganization, type GitHubLink } from './GitHubOrganization';
 import type { RuntimeUsage } from '../../../packages/domain/src/runtimes';
 import { ClaudeIcon, GitHubIcon, OpenAIIcon } from './ui/BrandIcons';
@@ -83,18 +84,9 @@ export function RuntimePage({ admin = false, onSessionExpired }: { admin?: boole
   const [tab, setTab] = useState<Tab>(admin ? 'organization' : 'mine');
   const [github, setGithub] = useState<GitHubLink | null>(null);
   const [githubConnected, setGithubConnected] = useState<boolean | null>(null);
-  const [usage, setUsage] = useState<RuntimeUsage[] | null>(null);
-  const [loadingUsage, setLoadingUsage] = useState(false);
-  const [usageError, setUsageError] = useState('');
-  const loadUsage = useCallback(async (refresh = false) => {
-    setLoadingUsage(true); setUsageError('');
-    try { setUsage(((await (await request(`/api/runtime/usage${refresh ? '?refresh=true' : ''}`)).json()) as { usage: RuntimeUsage[] }).usage); }
-    catch (caught) {
-      if (caught instanceof ApiError && caught.status === 401) onSessionExpired();
-      else setUsageError(failureMessage(caught, 'Unable to read provider usage.'));
-    } finally { setLoadingUsage(false); }
-  }, [onSessionExpired]);
-  useEffect(() => { void loadUsage(); }, [loadUsage]);
+  // The last reading appears at once; opening the page always asks every provider for a fresh one.
+  const { usage, updating, error: usageError, load: loadUsage, refresh: refreshUsage } = useProviderUsage(onSessionExpired);
+  useEffect(() => { void loadUsage().then(refreshUsage); }, [loadUsage, refreshUsage]);
   // Members never see the organization's GitHub card; they only need to know whether they belong to it.
   useEffect(() => {
     if (admin) return;
@@ -108,7 +100,7 @@ export function RuntimePage({ admin = false, onSessionExpired }: { admin?: boole
     ? `Your GitHub account is not a member of the ${github.login} organization on GitHub, so you may not reach its repositories. You can still connect and work with any repository you can access.` : undefined;
   return <div className="runtime-page">
     <PageHeader title="Connectors" description={`${admin ? "The organization's GitHub, and your" : 'Your'} own subscriptions and GitHub. Agents in your chats run with yours; nobody else can use them.`}
-      actions={tab === 'mine' && <Button icon={RefreshCw} disabled={loadingUsage} onClick={() => void loadUsage(true)}>{loadingUsage ? 'Reading usage…' : 'Refresh usage'}</Button>} />
+      actions={tab === 'mine' && <Button icon={RefreshCw} disabled={updating.length > 0} onClick={() => void refreshUsage()}>{updating.length ? 'Reading usage…' : 'Refresh usage'}</Button>} />
     {admin && <div className="tabs" role="tablist" aria-label="Connector groups">{tabs.map(entry => <button key={entry.key} type="button" role="tab" id={`connectors-tab-${entry.key}`} aria-controls="connectors-panel" aria-selected={tab === entry.key}
       className={tab === entry.key ? 'is-active' : undefined} onClick={() => setTab(entry.key)}>{entry.label}</button>)}</div>}
     <div id="connectors-panel" {...admin ? { role: 'tabpanel', 'aria-labelledby': `connectors-tab-${tab}` } : {}}>

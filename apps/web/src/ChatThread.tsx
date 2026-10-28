@@ -206,10 +206,9 @@ export function ChatThread({ sessionId, agents = [], projects, runtimes = [], on
             {messages.filter(message => message.role === 'user').map(own)}
             <div className="turn-agent">
               <div className="turn-agent-label"><strong>CEO</strong><span>{HARNESS_NAMES[run.harness]} · {run.model}{run.effort ? ` · ${run.effort}` : ''}</span></div>
-              {/* While the agent works, its log follows the text it is writing, so it stays in sight; afterwards it heads the answer. */}
-              {run.status !== 'running' && <WorkBlock run={run} steps={steps} reports={messages.filter(message => message.role === 'worker')} delegated={delegated} />}
               {messages.filter(message => message.role === 'ceo').map(answer)}
-              {run.status === 'running' && <WorkBlock run={run} steps={steps} reports={messages.filter(message => message.role === 'worker')} delegated={delegated} />}
+              {/* The work log always follows the answer: in sight while the agent writes, and kept there afterwards as the trace of its work. */}
+              <WorkBlock run={run} steps={steps} reports={messages.filter(message => message.role === 'worker')} delegated={delegated} />
               {run.status === 'failed' && run.error && (run.stopped
                 ? <p className="notice">Stopped. Send a new message to continue.</p>
                 : <p className="error"><CircleAlert size={16} aria-hidden="true" />{runFailure(run)}</p>)}

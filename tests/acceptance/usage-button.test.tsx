@@ -29,7 +29,8 @@ it('shows the highest provider usage at a glance and every provider in a panel, 
   expect(within(panel).getByRole('region', { name: 'Codex' })).toHaveTextContent('10% used');
   expect(within(panel).getByRole('region', { name: 'OpenCode' })).toHaveTextContent('$0.00');
   await userEvent.click(within(panel).getByRole('button', { name: 'Refresh usage' }));
-  await waitFor(() => expect(fetchMock).toHaveBeenLastCalledWith('/api/runtime/usage?refresh=true', expect.anything()));
+  // Opening the panel already asked each provider for a fresh reading; Refresh asks again.
+  await waitFor(() => expect(fetchMock.mock.calls.filter(call => (call as unknown[])[0] === '/api/runtime/usage?harness=codex&refresh=true').length).toBe(2));
   await userEvent.keyboard('{Escape}');
   expect(screen.queryByRole('dialog', { name: 'Provider usage' })).toBeNull();
   expect(button).toHaveFocus();
@@ -60,4 +61,11 @@ it('shows a warning level, reports a failure in the panel, and ends the session 
   status = 401;
   await userEvent.click(screen.getByRole('button', { name: 'Refresh usage' }));
   await waitFor(() => expect(expired).toHaveBeenCalled());
+});
+
+it('says it is reading while nothing is known yet and every provider is still answering', async () => {
+  vi.stubGlobal('fetch', vi.fn((url: string) => url.includes('refresh=true') ? new Promise(() => undefined) : Promise.resolve(json({ error: 'x' }, 500))));
+  render(<UsageButton onSessionExpired={vi.fn()} />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Provider usage' }));
+  expect(await screen.findByText('Reading usage…')).toBeInTheDocument();
 });

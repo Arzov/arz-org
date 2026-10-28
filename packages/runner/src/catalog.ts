@@ -1,5 +1,7 @@
 import { CLAUDE_MODELS, HARNESS_EFFORTS, HARNESS_NAMES, type RuntimeModel, type RuntimeOption } from '../../domain/src/runtimes.ts';
 import type { CommandRunner } from './command.ts';
+import { join } from 'node:path';
+import { fileStore, staleWhileRevalidate } from './stale.ts';
 
 function parse(text: string): unknown {
   try { return JSON.parse(text); } catch { return undefined; }
@@ -33,17 +35,17 @@ async function opencode(run: CommandRunner): Promise<RuntimeOption> {
   return { harness: 'opencode', name: HARNESS_NAMES.opencode, installed: !!listed, connected: !!listed, models };
 }
 
-/** Installed runtimes, their connection state, and the models/efforts the chat may offer. */
-export function createRuntimeCatalog(options: { run: CommandRunner; ttlMs?: number }) {
-  const ttlMs = options.ttlMs ?? 60_000;
-  let cached: { at: number; value: Promise<RuntimeOption[]> } | undefined;
+/**
+ * Installed runtimes, their connection state, and the models/efforts the chat may offer. Listing models takes seconds
+ * (OpenCode), so the last answer is served at once and refreshed in the background.
+ */
+export function createRuntimeCatalog(options: { run: CommandRunner; ttlMs?: number; cacheDir?: string }) {
+  // Models rarely change, so the list is refreshed every few minutes; it is also kept on disk so a restart shows it at once.
+  const catalog = staleWhileRevalidate(() => Promise.all([claude(options.run), codex(options.run), opencode(options.run)]), {
+    ttlMs: options.ttlMs ?? 10 * 60_000, ...options.cacheDir ? { store: fileStore<RuntimeOption[]>(join(options.cacheDir, 'runtimes.json')) } : {},
+  });
   return {
-    options() {
-      if (!cached || Date.now() - cached.at > ttlMs) {
-        cached = { at: Date.now(), value: Promise.all([claude(options.run), codex(options.run), opencode(options.run)]) };
-      }
-      return cached.value;
-    },
-    invalidate() { cached = undefined; },
+    options: () => catalog.get(),
+    invalidate: () => catalog.clear(),
   };
 }

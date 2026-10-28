@@ -156,8 +156,9 @@ describe('chat screen', () => {
     expect(bodyOf(fetchMock, '/api/chat/sessions/s3/stop')).toEqual([{}]);
     expect(await screen.findByText('Stopped. Send a new message to continue.')).toBeInTheDocument();
     expect(screen.getByText('Stopped')).toBeInTheDocument();
-    // Once finished, the log sits above the answer again, as a summary.
-    expect(screen.getByText('Stopped').compareDocumentPosition(screen.getByText('Here is what I have so far')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Once finished, the log stays where it was, after the answer, with every step kept as the trace of the work.
+    expect(screen.getByText('Here is what I have so far').compareDocumentPosition(screen.getByText('Stopped')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText('2 steps')).toBeInTheDocument();
   });
 
   it('explains limit and sign-in failures and continues on another runtime from the composer', async () => {
@@ -289,11 +290,31 @@ describe('chat screen', () => {
     expect(screen.getByRole('heading', { name: 'What should we work on?' })).toBeInTheDocument();
   });
 
-  it('keeps sending disabled when runtime options are unavailable', async () => {
-    vi.stubGlobal('fetch', vi.fn(async (path: string) => path === '/api/runtime/options' ? json({ error: 'x' }, 500) : json({ sessions: [] })));
-    render(<Chat catalog={catalog} onSessionExpired={vi.fn()} />);
+  it('tries the runtime options again after a passing failure, so runtimes do not look disconnected', async () => {
+    let failures = 2;
+    vi.stubGlobal('fetch', vi.fn(async (path: string) => path === '/api/runtime/options' ? (failures-- > 0 ? json({ error: 'busy' }, 503) : json({ runtimes })) : json({ sessions: [] })));
+    render(<Chat catalog={catalog} onSessionExpired={vi.fn()} retryMs={1} />);
     await userEvent.type(await screen.findByLabelText('Message'), 'Hello');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled());
+  });
+
+  it('keeps sending disabled when runtime options are unavailable', async () => {
+    const options = vi.fn(async () => json({ error: 'x' }, 500));
+    vi.stubGlobal('fetch', vi.fn(async (path: string) => path === '/api/runtime/options' ? options() : json({ sessions: [] })));
+    const { unmount } = render(<Chat catalog={catalog} onSessionExpired={vi.fn()} retryMs={1} />);
+    await userEvent.type(await screen.findByLabelText('Message'), 'Hello');
+    // Three tries, then it stops asking; sending stays disabled.
+    await waitFor(() => expect(options).toHaveBeenCalledTimes(3));
     expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled();
+    unmount();
+    // Leaving the chat stops any try still waiting.
+    const late = vi.fn(async () => json({ error: 'x' }, 500));
+    vi.stubGlobal('fetch', vi.fn(async (path: string) => path === '/api/runtime/options' ? late() : json({ sessions: [] })));
+    const second = render(<Chat catalog={catalog} onSessionExpired={vi.fn()} retryMs={50} />);
+    await waitFor(() => expect(late).toHaveBeenCalledTimes(1));
+    second.unmount();
+    await new Promise(resolve => setTimeout(resolve, 120));
+    expect(late).toHaveBeenCalledTimes(1);
     cleanup();
     const expire = vi.fn();
     vi.stubGlobal('fetch', vi.fn(async () => json({ error: 'auth' }, 401)));

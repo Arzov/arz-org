@@ -47,7 +47,9 @@ describe('provider usage on Connectors', () => {
     expect(opencode.getByText(/not exposed by the CLI/)).toBeInTheDocument();
     expect(within(card('GitHub')).queryByText('Usage')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Refresh usage' }));
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/runtime/usage?refresh=true', expect.anything()));
+    // Opening the page and pressing Refresh both ask each provider on its own for a fresh reading.
+    await waitFor(() => expect(fetchMock.mock.calls.filter(([url]) => url === '/api/runtime/usage?harness=claude&refresh=true').length).toBeGreaterThanOrEqual(2));
+    expect(fetchMock).toHaveBeenCalledWith('/api/runtime/usage?harness=opencode&refresh=true', expect.anything());
   });
 
   it('explains unavailable usage and failures, and returns to sign-in when the session expired', async () => {

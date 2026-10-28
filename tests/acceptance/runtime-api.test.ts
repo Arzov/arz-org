@@ -87,8 +87,12 @@ describe('runtime connections, options and GitHub repositories over HTTP', () =>
   it('shows provider usage to administrators and refreshes it on request', async () => {
     expect((await call('GET', '/api/runtime/usage')).json().usage[0]).toMatchObject({ harness: 'codex', plan: 'Plus' });
     await call('GET', '/api/runtime/usage?refresh=true');
-    expect(connections.usage!.usage).toHaveBeenNthCalledWith(1, false);
-    expect(connections.usage!.usage).toHaveBeenNthCalledWith(2, true);
+    await call('GET', '/api/runtime/usage?harness=claude&refresh=true');
+    expect(connections.usage!.usage).toHaveBeenNthCalledWith(1, false, undefined);
+    expect(connections.usage!.usage).toHaveBeenNthCalledWith(2, true, undefined);
+    // One provider at a time, so a slow one never holds the others back.
+    expect(connections.usage!.usage).toHaveBeenNthCalledWith(3, true, 'claude');
+    expect((await call('GET', '/api/runtime/usage?harness=gemini')).statusCode).toBe(400);
   });
 
   it('stores OpenCode API keys without echoing them and lists providers', async () => {

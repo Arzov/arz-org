@@ -72,6 +72,29 @@ describe('subscription usage on the Connectors page', () => {
     expect(broken[1]!.note).toMatch(/Connect Codex/);
   });
 
+  it('reads one provider at a time, and answers at once from the last reading while a fresh one is taken in the background', async () => {
+    const counting = runner({ claude: JSON.stringify({ result: 'Current session: 5% used' }), opencode: stats, codex: '{"id":2,"result":{"rateLimits":null}}' });
+    const reader = createUsageReader({ run: counting, ttlMs: -1 });
+    expect((await reader.usage(false, 'codex')).map((entry) => entry.harness)).toEqual(['codex']);
+    expect(counting.calls).toHaveLength(1);
+    await reader.usage(false, 'codex');
+    await vi.waitFor(() => expect(counting.calls).toHaveLength(2));
+  });
+
+  it('keeps the last reading of each provider on disk, so a restarted server shows it at once', async () => {
+    const { mkdtemp, rm } = await import('node:fs/promises');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const cacheDir = await mkdtemp(join(tmpdir(), 'arz-usage-cache-'));
+    try {
+      const first = runner({ claude: JSON.stringify({ result: 'Current session: 5% used' }), opencode: stats, codex: '{"id":2,"result":{"rateLimits":null}}' });
+      await createUsageReader({ run: first, cacheDir }).usage(true, 'claude');
+      const later = runner({ claude: JSON.stringify({ result: 'Current session: 9% used' }), opencode: stats, codex: '{"id":2,"result":{"rateLimits":null}}' });
+      const [claude] = await createUsageReader({ run: later, cacheDir }).usage(false, 'claude');
+      expect(claude!.windows[0]!.usedPercent).toBe(5);
+    } finally { await rm(cacheDir, { recursive: true, force: true }); }
+  });
+
   it('keeps stdin open for servers and stops them once the answer arrives', async () => {
     const process = Object.assign(new EventEmitter(), { stdout: new PassThrough(), stderr: new PassThrough(), stdin: new PassThrough(), kill: vi.fn() });
     const spawn = vi.fn(() => process) as unknown as SpawnProcess;

@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import { createClaudeAuth } from '../../../packages/runner/src/claude-auth.ts';
 import { createRuntimeCatalog } from '../../../packages/runner/src/catalog.ts';
 import type { SpawnProcess } from '../../../packages/runner/src/claude.ts';
@@ -26,14 +27,16 @@ export function createPersonalServices(options: { homes: ReturnType<typeof creat
     if (!mine) {
       const env = options.homes.env(userId);
       const run = createCommandRunner({ env, spawn: options.spawn });
+      // Last known runtimes and usage, in the person's own home, so they show at once even right after a restart.
+      const cacheDir = join(env.HOME!, '.cache', 'arzov-org');
       const github = githubLogin({ env, spawn: options.spawn });
       mine = {
-        claude: createClaudeAuth({ env, spawn: options.spawn }), catalog: createRuntimeCatalog({ run }),
+        claude: createClaudeAuth({ env, spawn: options.spawn }), catalog: createRuntimeCatalog({ run, cacheDir }),
         codex: codexLogin({ env, spawn: options.spawn }), github, gitIdentity: createGitIdentity({ run }), access: createRepositoryAccess({ run }), githubMembership: createGitHubMembership({ run }),
         opencode: createOpenCodeCredentials(env.HOME!), repositories: createGitHub({ run, owner: options.owner, identity: async () => {
           const status = await github.status();
           return status.connected ? status.account : null;
-        } }), usage: createUsageReader({ run }),
+        } }), usage: createUsageReader({ run, cacheDir }),
         // Copying a large repository takes far longer than a status check.
         ...mirrors ? (() => {
           const long = createCommandRunner({ env, spawn: options.spawn, timeoutMs: 15 * 60_000 });

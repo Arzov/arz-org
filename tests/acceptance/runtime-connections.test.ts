@@ -165,6 +165,18 @@ describe('runtime catalog', () => {
     await createRuntimeCatalog({ run, ttlMs: 60_000 }).options();
   });
 
+  it('keeps the runtime list on disk, so a restarted server offers the models at once', async () => {
+    const { mkdtemp, rm } = await import('node:fs/promises');
+    const cacheDir = await mkdtemp(join(tmpdir(), 'arz-catalog-cache-'));
+    try {
+      const listed: CommandRunner = vi.fn(async (command: string, args: string[]) => command === 'opencode' ? { code: 0, stdout: 'opencode/big-pickle\n' } : command === 'codex' && args[0] === 'debug' ? { code: 0, stdout: '{"models":[]}' } : { code: 0, stdout: '{"loggedIn":true}' });
+      await createRuntimeCatalog({ run: listed, cacheDir }).options();
+      const slow: CommandRunner = vi.fn(() => new Promise<null>(() => undefined));
+      const [, , opencode] = await createRuntimeCatalog({ run: slow, cacheDir }).options();
+      expect(opencode!.models.map((model) => model.id)).toEqual(['opencode/big-pickle']);
+    } finally { await rm(cacheDir, { recursive: true, force: true }); }
+  });
+
   it('caches results and degrades when CLIs are missing or unreadable', async () => {
     const run: CommandRunner = vi.fn(async (command: string, args: string[]) => command === 'codex' && args[0] === 'debug' ? { code: 0, stdout: 'garbage' } : null);
     const catalog = createRuntimeCatalog({ run, ttlMs: 60_000 });
