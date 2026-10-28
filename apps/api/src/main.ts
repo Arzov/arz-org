@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 import fastifyStatic from '@fastify/static';
 import { writePrivateFile } from '../../../packages/persistence/src/index.ts';
 import { createProcessRunner } from '../../../packages/runner/src/claude.ts';
+import { createCommandRunner } from '../../../packages/runner/src/command.ts';
+import { probeSandbox } from '../../../packages/runner/src/sandbox.ts';
 import { createPublisher } from '../../../packages/runner/src/publisher.ts';
 import { createUserHomes } from '../../../packages/runner/src/homes.ts';
 import { createApp } from './app.ts';
@@ -33,7 +35,13 @@ async function main() {
   const owner = process.env.ARZ_GITHUB_OWNER || 'Arzov';
   const home = process.env.HOME ?? '/home/node';
   const homes = createUserHomes(resolve(home, 'users'));
-  const personal = createPersonalServices({ homes, owner });
+  // The organization's shared, read-only repository mirrors; each person clones from them into their own home.
+  const reposRoot = resolve(process.env.ARZ_REPOS_DIR ?? resolve(dataDirectory, 'repos'));
+  await mkdir(reposRoot, { recursive: true, mode: 0o755 });
+  const personal = createPersonalServices({ homes, owner, reposRoot });
+  // Whether runs can get a private view of the filesystem is proven once, at startup.
+  const sandbox = probeSandbox(createCommandRunner());
+  void sandbox.then((result) => console.info(`Isolation self-test: ${result.available ? 'available' : 'unavailable'}. ${result.detail}`));
   const app = await createApp({
     databasePath,
     baseUrl: process.env.ARZ_BASE_URL ?? 'http://localhost:3000',
@@ -43,6 +51,7 @@ async function main() {
     agentRunner: createProcessRunner(),
     connections: personal.connections,
     publisher: createPublisher({ dataDirectory, port }),
+    sandbox: () => sandbox,
     environment: personal.environment,
     // Agents run inside this runtime and reach the MCP endpoint over loopback.
     mcpUrl: `http://127.0.0.1:${port}/api/mcp`,

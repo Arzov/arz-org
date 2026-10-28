@@ -3,6 +3,7 @@ import { createRuntimeCatalog } from '../../../packages/runner/src/catalog.ts';
 import type { SpawnProcess } from '../../../packages/runner/src/claude.ts';
 import { createCommandRunner } from '../../../packages/runner/src/command.ts';
 import { codexLogin, githubLogin } from '../../../packages/runner/src/device-login.ts';
+import { createClones, createMirrors } from '../../../packages/runner/src/clones.ts';
 import { createGitHub, createGitHubMembership } from '../../../packages/runner/src/github.ts';
 import type { createUserHomes } from '../../../packages/runner/src/homes.ts';
 import { createOpenCodeCredentials } from '../../../packages/runner/src/opencode-auth.ts';
@@ -13,8 +14,10 @@ import type { Connections, UserConnections } from './connections.ts';
  * Personal services: every CLI a person's requests start runs with that person's home, so logins,
  * runtime sessions, usage and GitHub permissions are theirs. Services are created once per user.
  */
-export function createPersonalServices(options: { homes: ReturnType<typeof createUserHomes>; owner: string; spawn?: SpawnProcess }) {
+export function createPersonalServices(options: { homes: ReturnType<typeof createUserHomes>; owner: string; reposRoot?: string; spawn?: SpawnProcess }) {
   const services = new Map<string, Connections>();
+  // The organization's shared, read-only mirrors; every person clones from them into their own home.
+  const mirrors = options.reposRoot ? createMirrors({ root: options.reposRoot }) : undefined;
   const connections: UserConnections = (userId) => {
     let mine = services.get(userId);
     if (!mine) {
@@ -28,6 +31,8 @@ export function createPersonalServices(options: { homes: ReturnType<typeof creat
           const status = await github.status();
           return status.connected ? status.account : null;
         } }), usage: createUsageReader({ run }),
+        // Copying a large repository takes far longer than a status check.
+        ...mirrors ? { clones: createClones({ mirrors, run: createCommandRunner({ env, spawn: options.spawn, timeoutMs: 15 * 60_000 }), home: env.HOME! }) } : {},
       };
       services.set(userId, mine);
     }

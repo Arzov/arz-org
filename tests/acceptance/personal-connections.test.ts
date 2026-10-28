@@ -18,7 +18,7 @@ describe('one private runtime home per person', () => {
     const homes = createUserHomes(join(directory, 'users'), { PATH: '/bin', HOME: '/home/node', CLAUDE_CONFIG_DIR: '/home/node/.claude', SECRET: 'x' });
     const env = homes.env('user-1');
     const home = join(directory, 'users', 'user-1');
-    expect(env).toEqual({ PATH: '/bin', HOME: home, CLAUDE_CONFIG_DIR: join(home, '.claude'), CODEX_HOME: join(home, '.codex'), GH_CONFIG_DIR: join(home, '.config/gh') });
+    expect(env).toEqual({ PATH: '/bin', HOME: home, CLAUDE_CONFIG_DIR: join(home, '.claude'), CODEX_HOME: join(home, '.codex'), GH_CONFIG_DIR: join(home, '.config/gh'), GIT_TERMINAL_PROMPT: '0' });
     expect((await stat(home)).mode & 0o777).toBe(0o700);
     expect(homes.env('user-2').HOME).not.toBe(env.HOME);
     for (const unsafe of ['../root', '', 'a/b']) expect(() => homes.env(unsafe)).toThrow('Invalid user id');
@@ -53,4 +53,19 @@ describe('agent runs act with the sender\'s logins and cannot read other homes',
     expect(adapters.claude.invocation({ ...input, deniedPaths: [] }).args).not.toContain('--disallowedTools');
   });
 
+});
+
+describe('local copies per person', () => {
+  it('offers clones only when a shared repositories folder is configured, each person with their own home', async () => {
+    const homes = createUserHomes(join(directory, 'users'), { PATH: '/bin', HOME: '/home/node' });
+    const spawn = (() => { throw new Error('no process expected'); }) as unknown as SpawnProcess;
+    const without = createPersonalServices({ homes, owner: 'Arzov', spawn });
+    expect(without.connections('ada').clones).toBeUndefined();
+    const withRepos = createPersonalServices({ homes, owner: 'Arzov', reposRoot: join(directory, 'repos'), spawn });
+    expect(withRepos.connections('ada').clones).toBeDefined();
+    // Their copies are listed from their own home: nobody else's folder is ever read.
+    expect(await withRepos.connections('ada').clones!.list()).toEqual([]);
+    expect(withRepos.connections('ada')).toBe(withRepos.connections('ada'));
+    expect(withRepos.connections('grace')).not.toBe(withRepos.connections('ada'));
+  });
 });

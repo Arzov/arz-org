@@ -4,6 +4,7 @@ import type { RuntimeOption, RuntimeUsage } from '../../../packages/domain/src/r
 import { ConnectionError, type DeviceLogin } from '../../../packages/runner/src/device-login.ts';
 import { GitHubError, type createGitHub, type createGitHubMembership } from '../../../packages/runner/src/github.ts';
 import type { createOpenCodeCredentials } from '../../../packages/runner/src/opencode-auth.ts';
+import { CloneError, type createClones } from '../../../packages/runner/src/clones.ts';
 import { ClaudeAuthError, type ClaudeAuth } from '../../../packages/runner/src/claude-auth.ts';
 
 /** One person's runtime and connector services; each one is optional so tests and minimal installs can omit it. */
@@ -12,6 +13,7 @@ export interface Connections {
   catalog?: { options(): Promise<RuntimeOption[]>; invalidate(): void };
   codex?: DeviceLogin;
   github?: DeviceLogin;
+  clones?: ReturnType<typeof createClones>;
   githubMembership?: ReturnType<typeof createGitHubMembership>;
   opencode?: Pick<ReturnType<typeof createOpenCodeCredentials>, 'list' | 'setApiKey' | 'remove'>;
   repositories?: Pick<ReturnType<typeof createGitHub>, 'repositories' | 'repository'> & Partial<Pick<ReturnType<typeof createGitHub>, 'linkedPullRequests'>>;
@@ -24,7 +26,7 @@ const providerInput = z.strictObject({ provider: z.string().min(1).max(64) });
 const keyInput = z.strictObject({ apiKey: z.string().min(1).max(512) });
 const nameInput = z.strictObject({ name: z.string().min(1).max(128) });
 const codeInput = z.strictObject({ code: z.string().max(4096) });
-type Authorize = (request: FastifyRequest, reply: FastifyReply) => Promise<{ id: string; organizationId?: string; role?: string } | undefined>;
+type Authorize = (request: FastifyRequest, reply: FastifyReply) => Promise<{ id: string; name?: string; organizationId?: string; role?: string } | undefined>;
 type Service = keyof Connections;
 
 export function registerConnectionRoutes(server: FastifyInstance, options: {
@@ -32,6 +34,8 @@ export function registerConnectionRoutes(server: FastifyInstance, options: {
   /** A message when the person may not read the organization's GitHub repositories, otherwise nothing. */
   githubBlock?: (actor: { id: string; organizationId?: string }) => Promise<string | undefined>;
   /** A message when the person may not start their personal GitHub sign-in yet, otherwise nothing. */
+  /** The registered spelling of a repository the person may copy in their organization, or why not. */
+  cloneTarget?: (actor: { id: string; organizationId?: string }, repository: string) => { repository: string } | { error: string };
   githubLoginBlock?: (actor: { id: string; organizationId?: string; role?: string }) => string | undefined;
 }): void {
   // Everyone whose services were used, so shutdown can stop their pending logins.
@@ -46,7 +50,7 @@ export function registerConnectionRoutes(server: FastifyInstance, options: {
       used.add(mine);
       try { return await operation(service as NonNullable<Connections[K]>, request, mine); }
       catch (error) {
-        if (error instanceof ConnectionError || error instanceof GitHubError || error instanceof ClaudeAuthError) return reply.code(error.statusCode).send({ error: error.message });
+        if (error instanceof ConnectionError || error instanceof GitHubError || error instanceof ClaudeAuthError || error instanceof CloneError) return reply.code(error.statusCode).send({ error: error.message });
         if (error instanceof z.ZodError) return reply.code(400).send({ error: 'Invalid request' });
         if (error instanceof Error && error.message === 'Invalid provider or API key') return reply.code(400).send({ error: error.message });
         throw error;
@@ -96,6 +100,27 @@ export function registerConnectionRoutes(server: FastifyInstance, options: {
     if (message) return reply.code(403).send({ error: message });
     return handler(request, reply);
   };
+  // Local copies of registered repositories, in the person's own folder (shown relative to it).
+  const shown = <T extends { repository: string; path: string }>(clone: T): T => ({ ...clone, path: `~/repos/${clone.repository}` });
+  const cloneBody = z.strictObject({ repository: z.string().min(1).max(200) });
+  const cloneParams = z.strictObject({ owner: z.string().min(1).max(100), name: z.string().min(1).max(100) });
+  server.get('/api/clones', blocked(route('clones', async (clones) => ({ clones: (await clones.list()).map(shown) }))));
+  server.post('/api/clones', blocked(async (request, reply) => {
+    const user = await options.authorize(request, reply);
+    if (!user) return;
+    const input = cloneBody.safeParse(request.body);
+    if (!input.success) return reply.code(400).send({ error: 'Invalid request' });
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\/[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(input.data.repository)) return reply.code(400).send({ error: 'Use owner/name, for example Arzov/stg-api.' });
+    // Registered repositories are matched case-insensitively and copied under their registered spelling.
+    const target = options.cloneTarget?.(user, input.data.repository) ?? { repository: input.data.repository };
+    if ('error' in target) return reply.code(403).send({ error: target.error });
+    return route('clones', async (clones) => reply.code(201).send({ clone: shown(await clones.ensure(target.repository, user.name ?? '')) }))(request, reply);
+  }));
+  server.delete('/api/clones/:owner/:name', blocked(route('clones', async (clones, request) => {
+    const { owner, name } = cloneParams.parse(request.params);
+    await clones.remove(`${owner}/${name}`);
+    return { removed: true };
+  })));
   server.get('/api/repositories', blocked(route('repositories', async (github) => ({ repositories: await github.repositories() }))));
   server.get('/api/repositories/:name', blocked(route('repositories', (github, request) => github.repository(nameInput.parse(request.params).name))));
 }

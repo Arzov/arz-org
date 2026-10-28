@@ -1,4 +1,4 @@
-import { ChevronLeft, ExternalLink, FolderGit2, GitBranch, GitPullRequest } from 'lucide-react';
+import { ChevronLeft, Download, ExternalLink, FolderGit2, GitBranch, GitPullRequest, RefreshCw, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError, failureMessage, request } from './api';
 import { Markdown } from './Markdown';
@@ -9,11 +9,16 @@ interface Detail {
   pullRequests: { number: number; title: string; author: string | null; url: string; draft: boolean; branch: string | null; updatedAt: string }[];
 }
 
-/** Read-only view of the organization's GitHub repositories through the connected GitHub CLI. */
+interface LocalCopy { repository: string; path: string; branch: string; updatedAt: string; permissions?: { pull: boolean; push: boolean; admin: boolean } }
+
+/** The organization's GitHub repositories through the connected GitHub CLI, and the person's own local copy of each. */
 export function Repositories({ onSessionExpired }: { onSessionExpired: () => void }) {
   const [repositories, setRepositories] = useState<Repository[] | null>(null);
   const [detail, setDetail] = useState<Detail | null>(null);
   const [error, setError] = useState('');
+  const [copies, setCopies] = useState<LocalCopy[]>([]);
+  const [working, setWorking] = useState(false);
+  const [copyError, setCopyError] = useState('');
 
   const load = useCallback(async <T,>(path: string): Promise<T | undefined> => {
     setError('');
@@ -26,13 +31,25 @@ export function Repositories({ onSessionExpired }: { onSessionExpired: () => voi
   }, [onSessionExpired]);
 
   useEffect(() => { void load<{ repositories: Repository[] }>('/api/repositories').then(data => { if (data) setRepositories(data.repositories); }); }, [load]);
+  useEffect(() => { void request('/api/clones').then(async response => setCopies(((await response.json()) as { clones?: LocalCopy[] }).clones ?? [])).catch(() => undefined); }, []);
+  async function changeCopy(full: string, method?: 'DELETE') {
+    setWorking(true); setCopyError('');
+    try {
+      const response = await request(method ? `/api/clones/${full}` : '/api/clones', method ? undefined : { repository: full }, undefined, method);
+      const data = await response.json() as { clone?: LocalCopy };
+      setCopies(current => [...current.filter(copy => copy.repository.toLowerCase() !== full.toLowerCase()), ...data.clone ? [data.clone] : []]);
+    } catch (caught) {
+      if (caught instanceof ApiError && caught.status === 401) onSessionExpired();
+      else setCopyError(caught instanceof ApiError && caught.detail ? caught.detail : failureMessage(caught, 'Unable to change your local copy. Try again.'));
+    } finally { setWorking(false); }
+  }
   async function open(name: string) {
     const data = await load<Detail>(`/api/repositories/${encodeURIComponent(name)}`);
     if (data) setDetail(data);
   }
 
   return <div className="repositories-page">
-    {!detail && <div className="page-header"><div><h1>Repositories</h1><p>Read-only view of the organization's GitHub repositories.</p></div></div>}
+    {!detail && <div className="page-header"><div><h1>Repositories</h1><p>The organization's GitHub repositories, and your own local copy of each.</p></div></div>}
     {error && <p className="notice" role="status">{error}</p>}
     {detail ? <section className="repository-detail" aria-label={detail.repository.name}>
       <button type="button" className="ghost back-link" onClick={() => setDetail(null)}><ChevronLeft size={16} aria-hidden="true" />All repositories</button>
@@ -43,6 +60,25 @@ export function Repositories({ onSessionExpired }: { onSessionExpired: () => voi
       <div className="repository-columns">
         <div className="repository-readme">{detail.readme ? <Markdown>{detail.readme}</Markdown> : <p className="muted">No README.</p>}</div>
         <aside className="repository-side">
+          {(() => {
+            const full = new URL(detail.repository.url).pathname.slice(1);
+            const copy = copies.find(entry => entry.repository.toLowerCase() === full.toLowerCase());
+            return <section aria-label="Local copy">
+              <h3>Local copy</h3>
+              {copy ? <>
+                <p><code>{copy.path}</code></p>
+                <p className="muted">Branch {copy.branch} · updated {new Date(copy.updatedAt).toLocaleString()}{copy.permissions ? (copy.permissions.push ? ' · you can push' : ' · read-only access') : ''}</p>
+                <div className="form-actions">
+                  <button type="button" disabled={working} onClick={() => void changeCopy(full)}><RefreshCw size={14} aria-hidden="true" />Update</button>
+                  <button type="button" className="ghost" disabled={working} onClick={() => void changeCopy(full, 'DELETE')}><Trash2 size={14} aria-hidden="true" />Remove copy</button>
+                </div>
+              </> : <>
+                <p className="muted">Copies the repository into your private folder with your own GitHub login. Others cannot see it.</p>
+                <button type="button" className="primary" disabled={working} onClick={() => void changeCopy(full)}><Download size={14} aria-hidden="true" />{working ? 'Copying…' : 'Clone'}</button>
+              </>}
+              {copyError && <p className="error" role="alert">{copyError}</p>}
+            </section>;
+          })()}
           <h3>Branches</h3><ul>{detail.branches.map(branch => <li key={branch.name}><GitBranch size={14} aria-hidden="true" /><span>{branch.name}{branch.protected ? ' · protected' : ''}</span></li>)}</ul>
           <h3>Open pull requests</h3>
           {detail.pullRequests.length ? <ul>{detail.pullRequests.map(pull => <li key={pull.number}><GitPullRequest size={14} aria-hidden="true" /><a href={pull.url} target="_blank" rel="noopener noreferrer">#{pull.number} {pull.title}</a>

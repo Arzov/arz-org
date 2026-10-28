@@ -47,6 +47,8 @@ export interface AppOptions {
   publisher?: Publisher;
   /** Pause before retrying a momentary runtime failure (tests shorten it). */
   runRetryDelayMs?: number;
+  /** Whether this host can give each run a private view of the filesystem (user and mount namespaces). */
+  sandbox?: () => Promise<{ available: boolean; detail: string }>;
 }
 
 const email = z.email().max(254).transform((value) => value.toLowerCase());
@@ -196,6 +198,14 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
     registerDefinitionRoutes(server, { persistence, authorize: (request, reply) => authorize(request, reply, true), now });
     registerConnectionRoutes(server, {
       connections: options.connections, authorize: (request, reply) => authorize(request, reply, true),
+      // Only repositories registered in the organization (or owned by its linked GitHub organization) may be copied.
+      cloneTarget: (actor, repository) => {
+        const wanted = repository.toLowerCase();
+        const registered = persistence.definitions.in(actor.organizationId!).projects().flatMap((project) => project.repositories).find((entry) => entry.github.toLowerCase() === wanted);
+        if (registered) return { repository: registered.github };
+        const linked = persistence.organizations.get(actor.organizationId!)?.githubOrganization;
+        return linked && wanted.startsWith(`${linked.toLowerCase()}/`) ? { repository } : { error: 'That repository is not registered in this organization. Ask an admin to add it in Projects.' };
+      },
       githubLoginBlock: (actor) => actor.role === 'admin' || (actor.organizationId && persistence.organizations.get(actor.organizationId)?.githubOrganization)
         ? undefined : 'An admin must link the organization\'s GitHub first (Connectors → Organization).',
       githubBlock: async (actor) => {
@@ -277,6 +287,11 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
         copyCookies(response, reply, request);
         return { success: true };
       });
+    });
+    server.get('/api/sandbox', async (request, reply) => {
+      const actor = await authorize(request, reply, true, true);
+      if (!actor) return;
+      return options.sandbox ? options.sandbox() : { available: false, detail: 'The isolation self-test is not configured on this server.' };
     });
     registerPublicationRoutes(server, { persistence, publisher: options.publisher, now, authenticate: (request, reply) => authenticate(request, reply, true) });
     server.addHook('onReady', async () => {

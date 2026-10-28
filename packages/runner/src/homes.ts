@@ -21,7 +21,7 @@ export function createUserHomes(root: string, base: NodeJS.ProcessEnv = process.
     env(userId: string): Record<string, string> {
       const home = path(userId);
       mkdirSync(home, { recursive: true, mode: 0o700 });
-      return { ...shared, HOME: home, CLAUDE_CONFIG_DIR: join(home, '.claude'), CODEX_HOME: join(home, '.codex'), GH_CONFIG_DIR: join(home, '.config/gh') };
+      return { ...shared, HOME: home, CLAUDE_CONFIG_DIR: join(home, '.claude'), CODEX_HOME: join(home, '.codex'), GH_CONFIG_DIR: join(home, '.config/gh'), GIT_TERMINAL_PROMPT: '0' };
     },
   };
 }
