@@ -34,6 +34,9 @@ export function classifyRunError(text: string | null): RunErrorKind | null {
   return LIMIT.test(text) ? 'limit' : AUTH.test(text) ? 'auth' : null;
 }
 
+/** A failure that is usually momentary on the provider's side: OpenCode's hosted free models answer this at random. */
+export const isTransientRunError = (text: string | null): boolean => !!text && /unexpected server error/i.test(text);
+
 export interface RuntimeModel { id: string; label: string; efforts: string[] }
 /** One provider limit window, such as a 5-hour session or a week. `resetsAt` is ISO when known, else the provider's text. */
 export interface UsageWindow { label: string; usedPercent: number; resetsAt: string | null }

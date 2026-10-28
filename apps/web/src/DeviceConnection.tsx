@@ -1,4 +1,5 @@
-import { ExternalLink, LoaderCircle, Plug, type LucideIcon } from 'lucide-react';
+import { ExternalLink, LoaderCircle, Plug } from 'lucide-react';
+import type { IconComponent } from './ui/BrandIcons';
 import { useCallback, useEffect, useState } from 'react';
 import type { ConnectionStatus } from '../../../packages/runner/src/device-login';
 import { ApiError, failureMessage, request } from './api';
@@ -6,8 +7,8 @@ import type { RuntimeUsage } from '../../../packages/domain/src/runtimes';
 import { ConnectorCard } from './ui/ConnectorCard';
 
 /** Device-code sign-in (Codex, GitHub): the user opens a link and types the code shown here. */
-export function DeviceConnection({ name, title, icon, description, note, usage, onSessionExpired, pollMs = 3000 }: {
-  name: 'codex' | 'github'; title: string; icon?: LucideIcon; description: string; note?: string; usage?: RuntimeUsage | null; onSessionExpired: () => void; pollMs?: number;
+export function DeviceConnection({ name, title, icon, description, note, blocked, usage, onSessionExpired, pollMs = 3000 }: {
+  name: 'codex' | 'github'; title: string; icon?: IconComponent; description: string; note?: string; blocked?: string; usage?: RuntimeUsage | null; onSessionExpired: () => void; pollMs?: number;
 }) {
   const base = `/api/runtime/${name}`;
   const [status, setStatus] = useState<ConnectionStatus | null>(null);
@@ -53,7 +54,8 @@ export function DeviceConnection({ name, title, icon, description, note, usage, 
         <button type="button" className="ghost" disabled={pending} onClick={() => { void act(`${base}/login/cancel`, {}, 'Unable to cancel the sign-in.'); setLogin(null); }}>Cancel sign-in</button></div>
     </div> : status?.installed && <div className="form-actions">
       {status.connected ? <button type="button" disabled={pending} onClick={() => void act(`${base}/logout`, {}, `Unable to disconnect ${title}.`)}>Disconnect</button>
-        : <button className="primary" type="button" disabled={pending} onClick={() => void connect()}>Connect {title}</button>}
+        : <button className="primary" type="button" disabled={pending || !!blocked} onClick={() => void connect()}>Connect {title}</button>}
+      {blocked && !status.connected && <p className="form-note">{blocked}</p>}
     </div>}
     {error && <p className="error" role="alert">{error}</p>}
   </ConnectorCard>;

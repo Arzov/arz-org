@@ -1,7 +1,7 @@
 import { foreignKey, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 import { HARNESSES } from '../../domain/src/runtimes.ts';
 import type { CustomBranchModel } from '../../domain/src/branch-model.ts';
-import { DEPARTMENTS, TASK_STATUSES, TASK_TYPES, type TaskPullRequest } from '../../domain/src/tasks.ts';
+import { TASK_STATUSES, type TaskPullRequest } from '../../domain/src/tasks.ts';
 
 export const user = sqliteTable('user', {
   id: text('id').primaryKey(),
@@ -121,8 +121,6 @@ export const task = sqliteTable('task', {
   projectKey: text('project_key').notNull(),
   assigneeAgentKey: text('assignee_agent_key').references(() => taskAgent.key),
   priority: text('priority', { enum: ['low', 'medium', 'high', 'urgent'] }).notNull().default('medium'),
-  type: text('type', { enum: TASK_TYPES }).notNull().default('task'),
-  department: text('department', { enum: DEPARTMENTS }),
   targetDate: text('target_date'),
   /** Full registered GitHub identities; historical short names remain readable. */
   repositories: text('repositories', { mode: 'json' }).$type<string[]>().notNull().default([]),
@@ -299,3 +297,30 @@ export const repository = sqliteTable('repository', {
   foreignKey({ columns: [table.organizationId, table.projectKey], foreignColumns: [taskProject.organizationId, taskProject.key] }),
   uniqueIndex('repository_github_idx').on(table.organizationId, table.github),
 ]);
+
+export const userMfa = sqliteTable('user_mfa', {
+  userId: text('user_id').primaryKey().references(() => user.id, { onDelete: 'cascade' }),
+  /** Encrypted TOTP secret. */
+  secret: text('secret').notNull(),
+  confirmedAt: integer('confirmed_at', { mode: 'timestamp_ms' }),
+  /** Last accepted 30-second step: a code works once. */
+  lastStep: integer('last_step').notNull().default(0),
+  /** JSON array of SHA-256 hashes of unused backup codes. */
+  backupCodes: text('backup_codes').notNull().default('[]'),
+});
+
+export const publication = sqliteTable('publication', {
+  id: integer('id').primaryKey(),
+  mode: text('mode', { enum: ['off', 'cloudflare-quick', 'cloudflare', 'ngrok'] }).notNull(),
+  hostname: text('hostname'),
+  updatedBy: text('updated_by'),
+  updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
+});
+
+/** The labels an organization's tasks may carry: only administrators add or remove them. */
+export const taskLabel = sqliteTable('task_label', {
+  organizationId: text('organization_id').notNull().references(() => organization.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  createdBy: text('created_by'),
+  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+}, (table) => [primaryKey({ columns: [table.organizationId, table.name] })]);

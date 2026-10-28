@@ -1,9 +1,11 @@
-import { FolderGit2, RefreshCw, Sparkles, Terminal } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import type { ClaudeStatus } from '../../../packages/runner/src/claude-auth';
 import { ApiError, failureMessage, request } from './api';
 import { DeviceConnection } from './DeviceConnection';
+import { GitHubOrganization, type GitHubLink } from './GitHubOrganization';
 import type { RuntimeUsage } from '../../../packages/domain/src/runtimes';
+import { ClaudeIcon, GitHubIcon, OpenAIIcon } from './ui/BrandIcons';
 import { Button } from './ui/Button';
 import { ConnectorCard } from './ui/ConnectorCard';
 import { Notice } from './ui/Notice';
@@ -50,7 +52,7 @@ export function ClaudeRuntime({ onSessionExpired, usage }: { onSessionExpired: (
 
   const state = !status ? null : !status.available ? { label: 'Not installed', tone: 'warning' as const }
     : status.loggedIn ? { label: `Connected as ${status.email ?? 'an unknown account'}`, tone: 'success' as const } : { label: 'Not connected', tone: 'neutral' as const };
-  return <ConnectorCard id="claude" icon={Sparkles} title="Claude Code" state={state} usage={usage}>
+  return <ConnectorCard id="claude" icon={ClaudeIcon} title="Claude Code" state={state} usage={usage}>
     <p className="muted">Your Claude subscription, used by the agents in your chats. The login stays in your private runtime home.{status?.loggedIn ? ` ${status.authMethod}${status.subscriptionType ? ` · ${status.subscriptionType}` : ''}.` : ''}</p>
     {status && !status.available && <p className="notice is-warning">Claude Code CLI is not installed in this runtime. Rebuild the container image.</p>}
     {status?.loginPending && !url && <p className="form-note">A sign-in is in progress. Connect again to reopen its link, or cancel it.</p>}
@@ -71,7 +73,13 @@ export function ClaudeRuntime({ onSessionExpired, usage }: { onSessionExpired: (
 }
 
 /** Administrator page: connect the agent runtimes and GitHub. Everything is stored in private runtime volumes. */
-export function RuntimePage({ onSessionExpired }: { onSessionExpired: () => void }) {
+type Tab = 'organization' | 'mine';
+const tabs: { key: Tab; label: string }[] = [{ key: 'organization', label: 'Organization' }, { key: 'mine', label: 'Mine' }];
+
+/** Connectors: the organization's GitHub link (admins) and the person's own subscriptions and GitHub. */
+export function RuntimePage({ admin = false, onSessionExpired }: { admin?: boolean; onSessionExpired: () => void }) {
+  const [tab, setTab] = useState<Tab>('organization');
+  const [github, setGithub] = useState<GitHubLink | null>(null);
   const [usage, setUsage] = useState<RuntimeUsage[] | null>(null);
   const [loadingUsage, setLoadingUsage] = useState(false);
   const [usageError, setUsageError] = useState('');
@@ -85,14 +93,24 @@ export function RuntimePage({ onSessionExpired }: { onSessionExpired: () => void
   }, [onSessionExpired]);
   useEffect(() => { void loadUsage(); }, [loadUsage]);
   const of = (harness: RuntimeUsage['harness']) => usage?.find(entry => entry.harness === harness);
+  // Members connect their own GitHub once the organization's is linked; admins may connect first, to verify the link.
+  const githubBlocked = !admin && github !== null && !github.login ? "An admin must link the organization's GitHub first (Organization tab)." : undefined;
   return <div className="runtime-page">
-    <PageHeader title="My connections" description="Your own subscriptions and GitHub. Agents in your chats run with them; nobody else can use them."
-      actions={<Button icon={RefreshCw} disabled={loadingUsage} onClick={() => void loadUsage(true)}>{loadingUsage ? 'Reading usage…' : 'Refresh usage'}</Button>} />
-    {usageError && <Notice tone="error">{usageError}</Notice>}
-    <ClaudeRuntime onSessionExpired={onSessionExpired} usage={of('claude')} />
-    <DeviceConnection name="codex" title="Codex" icon={Terminal} description="Your ChatGPT plan, signed in with a one-time device code." usage={of('codex')} onSessionExpired={onSessionExpired} />
-    <OpenCodeProviders onSessionExpired={onSessionExpired} usage={of('opencode')} />
-    <DeviceConnection name="github" title="GitHub" icon={FolderGit2} description="Your GitHub account: you and your agents see the repositories you can access."
-      note="The GitHub CLI token includes the repo scope; Arzov Org only performs read requests with it." onSessionExpired={onSessionExpired} />
+    <PageHeader title="Connectors" description="The organization's GitHub, and your own subscriptions and GitHub. Agents in your chats run with yours; nobody else can use them."
+      actions={tab === 'mine' && <Button icon={RefreshCw} disabled={loadingUsage} onClick={() => void loadUsage(true)}>{loadingUsage ? 'Reading usage…' : 'Refresh usage'}</Button>} />
+    <div className="tabs" role="tablist" aria-label="Connector groups">{tabs.map(entry => <button key={entry.key} type="button" role="tab" id={`connectors-tab-${entry.key}`} aria-controls="connectors-panel" aria-selected={tab === entry.key}
+      className={tab === entry.key ? 'is-active' : undefined} onClick={() => setTab(entry.key)}>{entry.label}</button>)}</div>
+    <div id="connectors-panel" role="tabpanel" aria-labelledby={`connectors-tab-${tab}`}>
+      {/* Both panels stay mounted so the organization link is known when the GitHub card is shown. */}
+      <div hidden={tab !== 'organization'}><GitHubOrganization admin={admin} onSessionExpired={onSessionExpired} onLink={setGithub} /></div>
+      <div hidden={tab !== 'mine'}>
+        {usageError && <Notice tone="error">{usageError}</Notice>}
+        <ClaudeRuntime onSessionExpired={onSessionExpired} usage={of('claude')} />
+        <DeviceConnection name="codex" title="Codex" icon={OpenAIIcon} description="Your ChatGPT plan, signed in with a one-time device code." usage={of('codex')} onSessionExpired={onSessionExpired} />
+        <OpenCodeProviders onSessionExpired={onSessionExpired} usage={of('opencode')} />
+        <DeviceConnection name="github" title="GitHub" icon={GitHubIcon} description="Your GitHub account: you and your agents see the repositories you can access."
+          note="The GitHub CLI token includes the repo scope; Arzov Org only performs read requests with it." blocked={githubBlocked} onSessionExpired={onSessionExpired} />
+      </div>
+    </div>
   </div>;
 }

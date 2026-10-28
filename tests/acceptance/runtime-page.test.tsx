@@ -72,7 +72,7 @@ describe('OpenCode Go connection', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
     const view = render(<OpenCodeProviders onSessionExpired={vi.fn()} />);
-    expect(await screen.findByText('Not connected')).toBeInTheDocument();
+    expect(await screen.findByText('Free models only')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /opencode.ai\/auth/ })).toHaveAttribute('href', 'https://opencode.ai/auth');
     expect(screen.getByText(/free OpenCode Zen models/)).toBeInTheDocument();
     await userEvent.type(screen.getByLabelText('OpenCode Go API key'), 'sk-go-synthetic-secret');
@@ -84,7 +84,7 @@ describe('OpenCode Go connection', () => {
     expect(view.container.textContent).not.toContain('sk-go-synthetic-secret');
     await userEvent.click(screen.getByRole('button', { name: 'Disconnect' }));
     expect(fetchMock).toHaveBeenCalledWith('/api/runtime/opencode/providers/opencode-go', expect.objectContaining({ method: 'DELETE' }));
-    expect(await screen.findByText('Not connected')).toBeInTheDocument();
+    expect(await screen.findByText('Free models only')).toBeInTheDocument();
   });
 
   it('reports rejected keys, unavailable runtimes and expired sessions', async () => {
@@ -126,7 +126,7 @@ describe('repositories', () => {
   it('explains how to connect GitHub, handles empty lists, missing READMEs and expired sessions', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => json({ error: 'Runtime connection unavailable' }, 503)));
     render(<Repositories onSessionExpired={vi.fn()} />);
-    expect(await screen.findByText('Connect GitHub in My connections to see repositories.')).toBeInTheDocument();
+    expect(await screen.findByText('Connect GitHub in Connectors to see repositories.')).toBeInTheDocument();
     cleanup();
     vi.stubGlobal('fetch', vi.fn(async () => json({ error: "You don't have access to Arzov/stg-infra on GitHub." }, 403)));
     render(<Repositories onSessionExpired={vi.fn()} />);
@@ -134,7 +134,7 @@ describe('repositories', () => {
     cleanup();
     vi.stubGlobal('fetch', vi.fn(async () => new Response('down', { status: 503 })));
     render(<Repositories onSessionExpired={vi.fn()} />);
-    expect(await screen.findByText('Connect GitHub in My connections to see repositories.')).toBeInTheDocument();
+    expect(await screen.findByText('Connect GitHub in Connectors to see repositories.')).toBeInTheDocument();
     cleanup();
     vi.stubGlobal('fetch', vi.fn(async (path: string) => path === '/api/repositories' ? json({ repositories: [{ ...repo, description: null, language: null, archived: true }] }) : json({ repository: repo, readme: null, branches: [], pullRequests: [] })));
     render(<Repositories onSessionExpired={vi.fn()} />);

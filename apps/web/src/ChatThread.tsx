@@ -7,6 +7,7 @@ import type { CatalogData } from './Catalog';
 import { Composer } from './Composer';
 import { Markdown } from './Markdown';
 import type { RuntimeChoice } from './RuntimePicker';
+import { MessageActions } from './MessageActions';
 import { Menu } from './ui/Menu';
 
 function isThread(value: unknown): value is Thread {
@@ -24,7 +25,7 @@ function sendFailure(error: unknown) {
 function runFailure(run: AgentRun) {
   const name = HARNESS_NAMES[run.harness];
   if (run.errorKind === 'limit') return `${name} reached its usage or credit limit: ${run.error} Switch runtime or model below and send again, or try later.`;
-  if (run.errorKind === 'auth') return `${name} is not connected (${run.error}). Connect it in My connections.`;
+  if (run.errorKind === 'auth') return `${name} is not connected (${run.error}). Connect it in Connectors.`;
   return `Run failed: ${run.error}`;
 }
 
@@ -131,12 +132,13 @@ export function ChatThread({ sessionId, agents = [], runtimes = [], onSessionExp
   const size = (thread?.messages.length ?? 0) + (thread?.activity.length ?? 0);
   useEffect(() => { scroller.current?.scrollTo?.({ top: scroller.current.scrollHeight }); }, [size]);
 
-  async function send() {
+  /** Sends the composer's text, or `again` (a message of yours sent a second time, leaving the draft alone). */
+  async function send(again?: string) {
     setSending(true); setSendError('');
     try {
-      const data = await (await request(`${path}/messages`, { body, ...choice, effort: choice.effort || null })).json() as { thread: unknown };
+      const data = await (await request(`${path}/messages`, { body: again ?? body, ...choice, effort: choice.effort || null })).json() as { thread: unknown };
       if (isThread(data.thread)) setThread(data.thread);
-      setBody('');
+      if (again === undefined) setBody('');
       onUpdated?.();
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) onSessionExpired();
@@ -172,6 +174,10 @@ export function ChatThread({ sessionId, agents = [], runtimes = [], onSessionExp
   const topRuns = thread.runs.filter(run => run.parentRunId === null);
   const shownRuns = new Set(topRuns.map(run => run.id));
   const orphans = thread.messages.filter(message => !message.runId || !shownRuns.has(message.runId));
+  const own = (message: ChatMessage) => <div key={message.id} className="message message-user"><div className="turn-user">{message.body}</div>
+    <MessageActions text={message.body} copyLabel="Copy your message" align="end" resendDisabled={running || sending} onResend={() => void send(message.body)} /></div>;
+  const answer = (message: ChatMessage) => <div key={message.id} className="message message-answer"><div className="turn-answer"><Markdown>{message.body}</Markdown></div>
+    <MessageActions text={message.body} copyLabel="Copy answer" /></div>;
   return <section className="chat-thread" aria-label="Chat">
     <header className="chat-header">
       {onBack && <button type="button" className="ghost icon-button chat-back" aria-label="All chats" onClick={onBack}><ChevronLeft size={16} aria-hidden="true" /></button>}
@@ -187,17 +193,17 @@ export function ChatThread({ sessionId, agents = [], runtimes = [], onSessionExp
     <div className="chat-scroll" ref={scroller}>
       <div className="chat-column">
         {!thread.messages.length && !topRuns.length && <p className="muted">No messages yet. Ask the CEO to plan, review or work on a task.</p>}
-        {orphans.map(message => message.role === 'user' ? <div key={message.id} className="turn-user">{message.body}</div> : <div key={message.id} className="turn-answer"><Markdown>{message.body}</Markdown></div>)}
+        {orphans.map(message => message.role === 'user' ? own(message) : answer(message))}
         {topRuns.map(run => {
           const messages = thread.messages.filter(message => message.runId === run.id);
           const delegated = thread.runs.some(entry => entry.parentRunId === run.id);
           const steps = thread.activity.filter(entry => entry.runId === run.id);
           return <div key={run.id} className="turn">
-            {messages.filter(message => message.role === 'user').map(message => <div key={message.id} className="turn-user">{message.body}</div>)}
+            {messages.filter(message => message.role === 'user').map(own)}
             <div className="turn-agent">
               <div className="turn-agent-label"><strong>CEO</strong><span>{HARNESS_NAMES[run.harness]} · {run.model}{run.effort ? ` · ${run.effort}` : ''}</span></div>
               <WorkBlock run={run} steps={steps} reports={messages.filter(message => message.role === 'worker')} delegated={delegated} />
-              {messages.filter(message => message.role === 'ceo').map(message => <div key={message.id} className="turn-answer"><Markdown>{message.body}</Markdown></div>)}
+              {messages.filter(message => message.role === 'ceo').map(answer)}
               {run.status === 'failed' && run.error && (run.stopped
                 ? <p className="notice">Stopped. Send a new message to continue.</p>
                 : <p className="error"><CircleAlert size={16} aria-hidden="true" />{runFailure(run)}</p>)}

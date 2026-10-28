@@ -1,7 +1,7 @@
-import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { RuntimeUsage } from '../../../../packages/domain/src/runtimes';
 import { Badge } from './Badge';
+import type { IconComponent } from './BrandIcons';
 import { UsageMeter } from './UsageMeter';
 
 export type ConnectorState = { label: string; tone: 'success' | 'neutral' | 'warning' };
@@ -24,7 +24,7 @@ function ProviderUsage({ usage }: { usage: RuntimeUsage }) {
 }
 
 /** One connector: icon, name, connection state badge, its body (description, actions, forms) and provider usage. */
-export function ConnectorCard({ id, icon: Icon, title, state, usage, children }: { id: string; icon: LucideIcon; title: string; state?: ConnectorState | null; usage?: RuntimeUsage | null; children: ReactNode }) {
+export function ConnectorCard({ id, icon: Icon, title, state, usage, children }: { id: string; icon: IconComponent; title: string; state?: ConnectorState | null; usage?: RuntimeUsage | null; children: ReactNode }) {
   return <section className="runtime-card" aria-labelledby={`${id}-title`}>
     <span className="connector-icon" aria-hidden="true"><Icon size={18} /></span>
     <h2 id={`${id}-title`}>{title}</h2>

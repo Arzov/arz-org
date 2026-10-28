@@ -43,7 +43,7 @@ export function createDefinitionStore(sqlite: Database.Database, db: BetterSQLit
     const orgTasks = tasks.in(organizationId);
     /** A direct admin change, recorded on the board as a closed ORG task. */
     const record = (actor: Actor, title: string, description: string, now: Date): Task => orgTasks.create({
-      title: title.slice(0, 180), description, projectKey: SYSTEM_PROJECT.key, type: 'chore', status: 'done', resolution: 'Applied directly by an administrator.',
+      title: title.slice(0, 180), description, projectKey: SYSTEM_PROJECT.key, status: 'done', resolution: 'Applied directly by an administrator.',
     }, actor, now);
 
     // Agents ----------------------------------------------------------------------------------------------------------
@@ -193,6 +193,8 @@ export function createDefinitionStore(sqlite: Database.Database, db: BetterSQLit
           revision, organization: { id: organization.id, key: organization.key, name: organization.name },
           projects: projectRows().sort((a, b) => Number(a.system) - Number(b.system) || a.key.localeCompare(b.key)).map(projectView),
           agents: listedAgents,
+          /** The organization's task label vocabulary. */
+          labels: orgTasks.labels.list(),
           skills: [...BUILTIN_SKILLS.map((skill) => ({ id: skill.id, key: skill.name, name: skill.name, description: skill.description, scope: 'builtin' as const, version: 1 })), ...skills],
         };
       },
@@ -314,7 +316,7 @@ export function createDefinitionStore(sqlite: Database.Database, db: BetterSQLit
             const targetId = applyPublication(row, version, actor.id, task.id, now);
             return { status: 'published' as const, skill: skillView(skillRows().find((entry) => entry.id === targetId)!), task };
           }
-          const task = orgTasks.create({ title: `Publish skill ${row.name}`, description: `${summary}\n\n## Tasks\n- [ ] Review the skill content\n- [ ] Accept (done) to publish, or cancel`, projectKey: SYSTEM_PROJECT.key, type: 'chore', status: 'in_review' }, actor, now);
+          const task = orgTasks.create({ title: `Publish skill ${row.name}`, description: `${summary}\n\n## Tasks\n- [ ] Review the skill content\n- [ ] Accept (done) to publish, or cancel`, projectKey: SYSTEM_PROJECT.key, status: 'in_review' }, actor, now);
           db.insert(schema.skillPublication).values({
             id: randomUUID(), organizationId, sourceSkillId: row.id, sourceVersionId: version.id,
             targetSkillId: target?.id ?? null, targetVersion: target ? latestSkill(target.id).number : 0,

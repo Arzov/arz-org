@@ -97,7 +97,6 @@ export function ProjectsPage({ data, user, onSessionExpired, onChanged }: { data
   const [removing, setRemoving] = useState<{ project: Project; repository: Repository } | null>(null);
   const removal = useWrite(onSessionExpired);
   const projects = data.projects.filter(project => !project.system && project.key !== 'ORG');
-  const system: Project = data.projects.find(project => project.system || project.key === 'ORG') ?? { key: 'ORG', name: 'Organization', acronym: RESERVED_PREFIX };
 
   function saved(message: string) { setEditing(null); setRepository(null); setRemoving(null); setNotice(message); onChanged(); }
   const open = <T,>(set: (value: T) => void) => (value: T) => { setNotice(''); set(value); };
@@ -106,7 +105,7 @@ export function ProjectsPage({ data, user, onSessionExpired, onChanged }: { data
     if (result) saved(recorded(`${target.repository.github} was removed.`, result.task));
   }
 
-  function repositoryControls(project: Project, showEmpty = true) {
+  function repositoryControls(project: Project) {
     return <>
       {project.repositories?.length ? <ul className="repository-purposes" aria-label={`${project.name} repositories`}>{project.repositories.map(entry => <li key={entry.id}>
         <FolderGit2 size={16} aria-hidden="true" />
@@ -115,7 +114,7 @@ export function ProjectsPage({ data, user, onSessionExpired, onChanged }: { data
           { label: 'Edit repository', icon: Pencil, onSelect: () => open(setRepository)({ project, repository: entry }) },
           { label: 'Remove repository', icon: Trash2, danger: true, onSelect: () => { removal.setError(''); open(setRemoving)({ project, repository: entry }); } },
         ]} />}
-      </li>)}</ul> : showEmpty && <p className="muted">No repositories registered.</p>}
+      </li>)}</ul> : <p className="muted">No repositories registered.</p>}
       {admin && <div className="card-actions"><Button icon={Plus} aria-label={`Add repository to ${project.name}`} onClick={() => open(setRepository)({ project })}>Add repository</Button></div>}
     </>;
   }
@@ -133,14 +132,6 @@ export function ProjectsPage({ data, user, onSessionExpired, onChanged }: { data
       {repositoryControls(project)}
     </li>)}</ul>
     {!projects.length && <p className="muted">No projects yet.</p>}
-    <section className="system-scope" aria-labelledby="system-scope-title">
-      <h2 id="system-scope-title" className="section-title">System scope</h2>
-      <div className="card project-card"><div className="project-card-header">
-        <code className="project-icon">{system.acronym}</code>
-        <div><h3>{system.name}</h3><p>Reserved for organization and app changes</p></div>
-        <Badge>Project identity read-only</Badge>
-      </div>{repositoryControls(system, false)}</div>
-    </section>
     {editing && <ProjectEditor project={editing.project} onSessionExpired={onSessionExpired} onClose={() => setEditing(null)} onSaved={saved} />}
     {repository && <RepositoryEditor project={repository.project} repository={repository.repository} onSessionExpired={onSessionExpired} onClose={() => setRepository(null)} onSaved={saved} />}
     {removing && <Confirm title={`Remove ${removing.repository.github}?`} action="Remove repository" pending={removal.pending} error={removal.error} onClose={() => setRemoving(null)} onConfirm={() => void remove(removing)}>

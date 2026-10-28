@@ -3,7 +3,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { loadConfiguration } from '../../packages/configuration/src/index.ts';
-import { effectiveBranchModel, GITFLOW } from '../../packages/domain/src/branch-model.ts';
 import { addAgent, addProject, addSkill, copyConfiguration, editYaml } from '../organization-fixture.ts';
 
 describe('dynamic organization definitions', () => {
@@ -76,7 +75,7 @@ describe('dynamic organization definitions', () => {
     await expect(loadConfiguration(root)).rejects.toThrow('unknown skill project');
   });
 
-  it('projects the arz-credentials custom branch model and leaves other repositories on GitFlow', async () => {
+  it('projects the arz-credentials branch model and leaves other repositories without one', async () => {
     const config = await loadConfiguration(root);
     const arzov = config.projects.find((project) => project.key === 'arzov')!;
     const credentials = arzov.repositories!.find((repository) => repository.github === 'Arzov/arz-credentials')!;
@@ -85,12 +84,8 @@ describe('dynamic organization definitions', () => {
       neverDelete: ['main', '{project}-dev', '{project}-prd'],
       branches: expect.arrayContaining([expect.objectContaining({ pattern: '{project}-dev' }), expect.objectContaining({ pattern: '{project}-prd' })]),
     });
-    expect(effectiveBranchModel(credentials.branchModel)).toMatchObject({ kind: 'custom' });
     const api = config.projects.find((project) => project.key === 'streeling')!.repositories![0]!;
     expect(api.branchModel).toBeUndefined();
-    expect(effectiveBranchModel(api.branchModel)).toBe(GITFLOW);
-    expect(GITFLOW).toMatchObject({ kind: 'gitflow', mergeStrategy: 'no-ff', neverDelete: ['main', 'dev'] });
-    expect(GITFLOW.branches.map((branch) => branch.pattern)).toEqual(['main', 'dev', 'feat/{scope}-{task}-{slug}', 'fix/{scope}-{task}-{slug}', 'chore/{scope}-{task}-{slug}', 'rel/{scope}-{task}-{version}-{slug}', 'hfx/{scope}-{task}-{version}-{slug}']);
   });
 
   it('requires a description for a custom branch model and rejects unknown fields', async () => {

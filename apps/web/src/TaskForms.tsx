@@ -3,19 +3,18 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ApiError, request, type User } from './api';
 import type { CatalogData } from './Catalog';
 import { Modal } from './Modal';
-import { DEPARTMENTS, TASK_TYPES, type Department, type TaskType } from '../../../packages/domain/src/tasks';
 import { Markdown } from './Markdown';
 import { PullRequestList, usePullRequests } from './TaskLinks';
 import { attachmentEditorBlocked, attachmentProblem, eligibleRepositories, emptyAttachmentEditor, TaskAttachments, type Attachments, type AttachmentEditorState, type SetAttachmentEditor } from './TaskAttachments';
 import { Menu } from './ui/Menu';
 import { Select } from './ui/Select';
-import { departmentNames, isTask, requiredConfirmation, statusChoices, statusNames, taskFailure, taskJson, taskRecord, type Task, type TaskEvent, type TaskPriority, type TaskStatus, type PatchTaskInput } from './tasks';
+import { isTask, requiredConfirmation, statusChoices, statusNames, taskFailure, taskJson, taskRecord, type Task, type TaskEvent, type TaskPriority, type TaskStatus, type PatchTaskInput } from './tasks';
 
-interface Draft extends Attachments { title: string; description: string; priority: TaskPriority; type: TaskType; department: Department | ''; targetDate: string }
+interface Draft extends Attachments { title: string; description: string; priority: TaskPriority; targetDate: string }
 interface SubmittedSkill { name: string; description: string; files: Record<string, string>; sourceVersion: number; targetVersion: number | null; status: string }
 const draftFrom = (task: Task): Draft => ({
   title: task.title, description: task.description, priority: task.priority,
-  type: task.type, department: task.department ?? '', targetDate: task.targetDate ?? '', repositories: task.repositories,
+  targetDate: task.targetDate ?? '', repositories: task.repositories,
   labels: task.labels ?? [], pullRequests: task.pullRequests ?? [],
 });
 const DESCRIPTION_TEMPLATE = '## Objective\n\n\n## Tasks\n- [ ] ';
@@ -27,16 +26,11 @@ function TaskFields({ draft, setDraft, catalog, projectKey, attachmentEditor, se
     <label htmlFor="task-title">Title</label>
     <input id="task-title" required maxLength={180} value={draft.title} onChange={event => setDraft({ ...draft, title: event.target.value })} />
     <DescriptionField value={draft.description} onChange={description => setDraft({ ...draft, description })} />
-    <div className="field-pair"><div><label htmlFor="task-type">Type</label>
-      <Select id="task-type" value={draft.type} onChange={value => setDraft({ ...draft, type: value as TaskType })} options={TASK_TYPES.map(type => ({ value: type, label: `type:${type}` }))} />
-      </div><div><label htmlFor="task-department">Department</label>
-      <Select id="task-department" value={draft.department} onChange={value => setDraft({ ...draft, department: value as Department | '' })} options={[{ value: '', label: 'None' }, ...DEPARTMENTS.map(department => ({ value: department, label: departmentNames[department] }))]} />
-      </div></div>
     <label htmlFor="task-target-date">Target date</label>
     <input id="task-target-date" type="date" value={draft.targetDate} onChange={event => setDraft({ ...draft, targetDate: event.target.value })} />
     <label htmlFor="task-priority">Priority</label>
       <Select id="task-priority" value={draft.priority} onChange={value => setDraft({ ...draft, priority: value as TaskPriority })} options={(['low', 'medium', 'high', 'urgent'] as const).map(priority => ({ value: priority, label: priority[0]!.toUpperCase() + priority.slice(1) }))} />
-    <TaskAttachments options={eligibleRepositories(catalog, projectKey)} value={draft} onChange={attachments => setDraft({ ...draft, ...attachments })} editor={attachmentEditor} setEditor={setAttachmentEditor} />
+    <TaskAttachments options={eligibleRepositories(catalog, projectKey)} labelOptions={catalog.labels} value={draft} onChange={attachments => setDraft({ ...draft, ...attachments })} editor={attachmentEditor} setEditor={setAttachmentEditor} />
     <p className="form-note">Tasks are not assigned to agents. Work on them in Chat sessions.</p>
   </>;
 }
@@ -54,8 +48,10 @@ function DescriptionField({ value, onChange }: { value: string; onChange: (value
 export function NewTask({ catalog, onClose, onCreated, onSessionExpired }: {
   catalog: CatalogData; onClose: () => void; onCreated: () => void; onSessionExpired: () => void;
 }) {
-  const [draft, setDraft] = useState<Draft>({ title: '', description: DESCRIPTION_TEMPLATE, priority: 'medium', type: 'task', department: '', targetDate: '', repositories: [], labels: [], pullRequests: [] });
-  const [projectKey, setProjectKey] = useState(catalog.projects[0]?.key ?? '');
+  const [draft, setDraft] = useState<Draft>({ title: '', description: DESCRIPTION_TEMPLATE, priority: 'medium', targetDate: '', repositories: [], labels: [], pullRequests: [] });
+  // The ORG scope is implicit: the app records organization and app changes there, so people never pick it.
+  const choices = catalog.projects.filter(project => !project.system && project.key !== 'ORG');
+  const [projectKey, setProjectKey] = useState(choices[0]?.key ?? '');
   const [attachmentEditor, setAttachmentEditor] = useState(emptyAttachmentEditor);
   const attachmentsBlocked = attachmentEditorBlocked(attachmentEditor);
   const [pending, setPending] = useState(false);
@@ -71,7 +67,7 @@ export function NewTask({ catalog, onClose, onCreated, onSessionExpired }: {
     if (problem) { setError(problem); return; }
     setPending(true); setError('');
     try {
-      await taskRecord('/api/tasks', { ...draft, title: draft.title.trim(), projectKey, department: draft.department || null, targetDate: draft.targetDate || null });
+      await taskRecord('/api/tasks', { ...draft, title: draft.title.trim(), projectKey, targetDate: draft.targetDate || null });
       if (active.current) { onCreated(); onClose(); }
     } catch (error) {
       if (!active.current) return;
@@ -85,9 +81,9 @@ export function NewTask({ catalog, onClose, onCreated, onSessionExpired }: {
     <form onSubmit={submit} aria-busy={pending}><fieldset disabled={pending}>
       <label htmlFor="task-project">Project</label>
       <Select id="task-project" value={projectKey} onChange={key => { setProjectKey(key); setDraft(current => ({ ...current, repositories: [], pullRequests: [] })); setAttachmentEditor(emptyAttachmentEditor()); }} disabled={!catalog.projects.length}
-        options={catalog.projects.length ? catalog.projects.map(project => ({ value: project.key, label: project.name })) : [{ value: '', label: 'No approved projects available' }]} />
+        options={choices.length ? choices.map(project => ({ value: project.key, label: project.name })) : [{ value: '', label: 'No approved projects available' }]} />
       <TaskFields draft={draft} setDraft={setDraft} catalog={catalog} projectKey={projectKey} attachmentEditor={attachmentEditor} setAttachmentEditor={setAttachmentEditor} />
-      <div className="form-actions"><button type="button" onClick={onClose}>Cancel</button><button className="primary" type="submit" disabled={!catalog.projects.length || attachmentsBlocked} aria-describedby={attachmentsBlocked ? 'attachment-edit-note' : undefined}>{pending ? 'Creating…' : 'Create task'}</button></div>
+      <div className="form-actions"><button type="button" onClick={onClose}>Cancel</button><button className="primary" type="submit" disabled={!choices.length || attachmentsBlocked} aria-describedby={attachmentsBlocked ? 'attachment-edit-note' : undefined}>{pending ? 'Creating…' : 'Create task'}</button></div>
     </fieldset>{error && <p className="error" role="alert">{error}</p>}</form>
   </Modal>;
 }
@@ -164,8 +160,6 @@ function TaskDetailsForm({ initialTask, catalog, user, onClose, onSaved, onSessi
   if (draft.title.trim() !== task.title.trim()) changes.title = draft.title.trim();
   if (draft.description !== task.description) changes.description = draft.description;
   if (draft.priority !== task.priority) changes.priority = draft.priority;
-  if (draft.type !== task.type) changes.type = draft.type;
-  if ((draft.department || null) !== task.department) changes.department = draft.department || null;
   if ((draft.targetDate || null) !== task.targetDate) changes.targetDate = draft.targetDate || null;
   if (JSON.stringify(draft.repositories) !== JSON.stringify(task.repositories)) changes.repositories = draft.repositories;
   if (JSON.stringify(draft.labels) !== JSON.stringify(task.labels ?? [])) changes.labels = draft.labels;

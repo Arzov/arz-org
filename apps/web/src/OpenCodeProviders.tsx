@@ -1,7 +1,7 @@
-import { KeyRound } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { ApiError, failureMessage, request } from './api';
 import type { RuntimeUsage } from '../../../packages/domain/src/runtimes';
+import { OpenCodeIcon } from './ui/BrandIcons';
 import { ConnectorCard } from './ui/ConnectorCard';
 
 const GO = '/api/runtime/opencode/providers/opencode-go';
@@ -32,8 +32,8 @@ export function OpenCodeProviders({ onSessionExpired, usage }: { onSessionExpire
     setApiKey('');
   }
 
-  return <ConnectorCard id="opencode" icon={KeyRound} title="OpenCode Go" usage={usage}
-    state={connected === null ? null : connected ? { label: 'Connected to OpenCode Go', tone: 'success' } : { label: 'Not connected', tone: 'neutral' }}>
+  return <ConnectorCard id="opencode" icon={OpenCodeIcon} title="OpenCode Go" usage={usage}
+    state={connected === null ? null : connected ? { label: 'Connected to OpenCode Go', tone: 'success' } : { label: 'Free models only', tone: 'neutral' }}>
     <p className="muted">Create an API key for your OpenCode Go subscription at <a href="https://opencode.ai/auth" target="_blank" rel="noopener noreferrer">opencode.ai/auth</a> and paste it here. Without it, OpenCode can still use the free OpenCode Zen models.</p>
     {connected === true && <div className="form-actions"><button type="button" disabled={pending} onClick={() => void act(GO, undefined, 'DELETE')}>Disconnect</button></div>}
     {connected === false && <form className="inline-form" onSubmit={connect}>

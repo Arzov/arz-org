@@ -1,9 +1,15 @@
 ---
 name: org-tasks
-description: How to work with Arzov Org tasks through the `arzov` MCP tools. Always active. Use whenever a request plans, records, updates or reports work.
+description: How to work with Arzov Org tasks through the `arzov` MCP tools. Always active. Use when the person asks to create, edit or work on a task, never for plain conversation.
 ---
 
 # Tasks in Arzov Org
+
+## When to create a task
+- Only when the person asks you to create, edit or work on a task (or confirms they want one). Then use `create_task` / `update_task`.
+- Greetings, questions, status chats and exploration never create a task: answer in the chat.
+- If a request might be work worth tracking, ask whether they want a task; do not create it on your own.
+- Never create a task to record the conversation itself or to "investigate a message".
 
 Tasks: organization work record; read/write only through `arzov` MCP `list_tasks`, `get_task`, `create_task`, `update_task`.
 
@@ -11,10 +17,10 @@ Tasks: organization work record; read/write only through `arzov` MCP `list_tasks
 |---|---|
 | Title | Short outcome |
 | Description | Markdown `## Objective`: why/done; `## Tasks`: current `- [ ]` checklist |
-| Scope | `projectKey` prefix → identifier (`ARZ-12`); reserved `org`: organization/app skills, agents, projects, connectors, publishing |
-| Type/department/priority/target date | When known; never invent dates |
-| Labels | Optional normalized `labels`; exact `label` filter; never changes type/status/permissions |
-| Repositories | Registered full `owner/name`; legacy short only if unambiguous; own project, `org` organization-wide |
+| Scope | `projectKey` prefix → identifier (`KEY-12`); reserved `ORG`: organization/app skills, agents, projects, connectors, publishing |
+| Priority/target date | When known; never invent dates |
+| Labels | Only the organization's labels (`list_labels`); only admins add them, in the app (Tasks → Configuration), so never invent one: pick from the list or ask. Exact `label` filter; labels never change status/permissions. They replace the old type and department |
+| Repositories | Registered full `owner/name`; legacy short only if unambiguous; own project, `ORG` organization-wide |
 | PRs | Manual `pullRequests: { repository, number }[]`; registered AND attached repository; offline save unverified; remove dependent refs when detaching, preserve historical refs |
 
 ## Status
@@ -22,4 +28,4 @@ Tasks: organization work record; read/write only through `arzov` MCP `list_tasks
 
 - `get_task` first; update current `version`, never duplicate; conflict → reread/reapply.
 - Decisions/evidence in Task, not chat alone.
-- Limits, normalization, attachment and viewer-only read-only GitHub lookup rules: [task policy](references/task-policy.md#task-record).
+- Limits, normalization, attachment and GitHub lookup rules (the viewer's own connection): [task contract](references/task-policy.md#task-record).

@@ -1,4 +1,4 @@
-import { TASK_STATUSES, TaskError, normalizeTaskLabels, validateTransition, type Department, type Task, type TaskConfirmation, type TaskStatus, type TaskPullRequest } from '../../../packages/domain/src/tasks';
+import { TASK_STATUSES, TaskError, normalizeTaskLabels, validateTransition, type Task, type TaskConfirmation, type TaskStatus, type TaskPullRequest } from '../../../packages/domain/src/tasks';
 import { ApiError, failureMessage, request, type User } from './api';
 
 export { TASK_STATUSES, normalizeTaskLabels };
@@ -30,7 +30,6 @@ export function parsePullRequestUrl(value: string): TaskPullRequest | null {
 export const pullRequestKey = (ref: TaskPullRequest) => `${ref.repository.toLowerCase()}#${ref.number}`;
 export const pullRequestUrl = (ref: TaskPullRequest) => `https://github.com/${ref.repository}/pull/${ref.number}`;
 
-export const departmentNames: Record<Department, string> = { str: 'Strategy', tch: 'Technology', grw: 'Growth', dsn: 'Design', lgl: 'Legal', fin: 'Finance' };
 
 export const statusNames: Record<TaskStatus, string> = {
   backlog: 'Backlog', todo: 'Todo', in_progress: 'In progress', in_review: 'In review', blocked: 'Blocked', done: 'Done', cancelled: 'Cancelled',
@@ -82,7 +81,6 @@ export function isTask(value: unknown): value is Task {
     && TASK_STATUSES.includes(task.status as TaskStatus)
     && ['low', 'medium', 'high', 'urgent'].includes(task.priority as string)
     && typeof task.version === 'number' && Number.isSafeInteger(task.version) && task.version >= 1
-    && typeof task.type === 'string' && (task.department === null || typeof task.department === 'string')
     && (task.targetDate === null || typeof task.targetDate === 'string') && Array.isArray(task.repositories) && task.repositories.every(repository => typeof repository === 'string') && (task.resolution === null || typeof task.resolution === 'string');
 }
 

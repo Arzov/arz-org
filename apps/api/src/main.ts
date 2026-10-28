@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import fastifyStatic from '@fastify/static';
 import { writePrivateFile } from '../../../packages/persistence/src/index.ts';
 import { createProcessRunner } from '../../../packages/runner/src/claude.ts';
+import { createPublisher } from '../../../packages/runner/src/publisher.ts';
 import { createUserHomes } from '../../../packages/runner/src/homes.ts';
 import { createApp } from './app.ts';
 import { createPersonalServices } from './personal.ts';
@@ -41,6 +42,7 @@ async function main() {
     setupTokenFile: resolve(dataDirectory, 'setup-token'),
     agentRunner: createProcessRunner(),
     connections: personal.connections,
+    publisher: createPublisher({ dataDirectory, port }),
     environment: personal.environment,
     // Agents run inside this runtime and reach the MCP endpoint over loopback.
     mcpUrl: `http://127.0.0.1:${port}/api/mcp`,

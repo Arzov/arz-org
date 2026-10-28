@@ -1,6 +1,6 @@
 /** `detail` is the server's own explanation, when it sent one (for example a missing GitHub permission). */
 export class ApiError extends Error {
-  constructor(public readonly status: number, public readonly detail?: string) {
+  constructor(public readonly status: number, public readonly detail?: string, public readonly mfaRequired = false) {
     super(`Request failed (${status})`);
   }
 }
@@ -36,8 +36,8 @@ export async function request(path: string, body?: object, signal?: AbortSignal,
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
   if (!response.ok) {
-    const data = await response.json().catch(() => null) as { error?: unknown } | null;
-    throw new ApiError(response.status, typeof data?.error === 'string' ? data.error : undefined);
+    const data = await response.json().catch(() => null) as { error?: unknown; mfaRequired?: unknown } | null;
+    throw new ApiError(response.status, typeof data?.error === 'string' ? data.error : undefined, data?.mfaRequired === true);
   }
   return response;
 }
@@ -54,6 +54,8 @@ export interface User {
   role: Role;
   mustChangePassword: boolean;
   instanceOwner: boolean;
+  /** Two-step verification is on for this person. */
+  mfa?: boolean;
   organization: Organization | null;
   organizations: Membership[];
 }

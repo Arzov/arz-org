@@ -10,8 +10,10 @@ import { createChatStore } from './chat.ts';
 import { createTaskStore } from './tasks.ts';
 import { createOrganizationStore } from './organizations.ts';
 import { createDefinitionStore } from './definitions.ts';
+import { createSecurityStore } from './security.ts';
 
 export { DefinitionError } from '../../definitions/src/index.ts';
+export { type PublicationMode, type PublicationSetting } from './security.ts';
 export { OrganizationError, ORGANIZATION_KEY, type Organization, type OrganizationRole, type Member } from './organizations.ts';
 
 export { schema };
@@ -74,6 +76,7 @@ export function openPersistence(path: string) {
       organizations,
       definitions,
       chat: createChatStore(sqlite, db),
+      security: createSecurityStore(db),
       /** No account exists yet: the server waits for first-run setup. */
       needsSetup: () => !hasUsers(),
       /** First-run setup: the instance owner and the first organization, which they administer. */

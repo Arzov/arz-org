@@ -23,6 +23,7 @@ describe('GitHub organization link: admin-only, verified per member', () => {
       if (!known) return 'not-connected';
       return known[login] ? 'member' : 'not-member';
     } },
+    github: { status: async () => ({ installed: true, connected: false, account: null, loginPending: false }), start: async () => ({ url: 'https://github.com/login/device', code: 'AB12-CD34' }), cancel: () => {}, logout: async () => ({ installed: true, connected: false, account: null, loginPending: false }) },
     repositories: { repositories: async () => [], repository: async () => { throw new Error('unused'); } },
   });
   const settings = (): AppOptions => ({
@@ -87,6 +88,20 @@ describe('GitHub organization link: admin-only, verified per member', () => {
     expect(blocked.json().error).toMatch(/Arzov/);
     github.set(memberId, { Arzov: true });
     expect((await call('GET', '/api/repositories', member)).statusCode).toBe(200);
+  });
+
+  it('lets members connect their own GitHub only once an admin has linked the organization (admins may connect first to verify)', async () => {
+    const early = await call('POST', '/api/runtime/github/login', member, {});
+    expect(early.statusCode).toBe(409);
+    expect(early.json().error).toMatch(/admin.*link/i);
+    expect((await call('POST', '/api/runtime/github/login', admin, {})).statusCode).toBe(200);
+    github.set(adminId, { Arzov: true });
+    await call('PUT', '/api/organization/github', admin, { login: 'Arzov' });
+    expect((await call('POST', '/api/runtime/github/login', member, {})).json()).toEqual({ url: 'https://github.com/login/device', code: 'AB12-CD34' });
+    // Reading status and disconnecting never depend on the link.
+    await call('DELETE', '/api/organization/github', admin);
+    expect((await call('GET', '/api/runtime/github', member)).statusCode).toBe(200);
+    expect((await call('POST', '/api/runtime/github/logout', member, {})).statusCode).toBe(200);
   });
 
   it('lets admins unlink, and leaves repository reads open when nothing is linked', async () => {

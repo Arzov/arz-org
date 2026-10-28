@@ -1,12 +1,13 @@
 import { z } from 'zod';
 import type { CustomBranchModel } from '../../domain/src/branch-model.ts';
-import { DEPARTMENTS } from '../../domain/src/tasks.ts';
+/** Department codes of the skill naming convention (`<acronym>-<department>-<capability>`) used by importable folders. */
+const SKILL_DEPARTMENTS = ['str', 'tch', 'grw', 'dsn', 'lgl', 'fin'] as const;
 
 const text = z.string().refine((value) => value.trim().length > 0, 'Must not be blank');
 /** Lowercase kebab-case identifier for organizations, projects and agents. */
 export const slug = z.string().max(40).regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/);
 /** `<project acronym>-<department>-<capability>`; the acronym must belong to a declared project (checked by the loader). */
-export const skillName = z.string().regex(new RegExp(`^[a-z]{2,5}-(${DEPARTMENTS.join('|')})-[a-z0-9]+(?:-[a-z0-9]+)*$`));
+export const skillName = z.string().regex(new RegExp(`^[a-z]{2,5}-(${SKILL_DEPARTMENTS.join('|')})-[a-z0-9]+(?:-[a-z0-9]+)*$`));
 /** `<organization key>/<skill name>`. */
 const skillKey = z.string().refine((key) => {
   const [organization, name, ...rest] = key.split('/');
@@ -32,7 +33,7 @@ export const organizationSchema = z.strictObject({ key: slug, name: text });
 export const projectSchema = z.strictObject({ key: slug, name: text, acronym: z.string().regex(/^[A-Z]{2,5}$/) });
 
 const branchRule = z.strictObject({ pattern: text, purpose: text.optional(), base: text.optional(), target: text.optional() });
-/** Registry `branch_model`: absent means GitFlow; only administrators register another model. */
+/** Registry `branch_model`: optional; absent means the repository has no registered model. */
 const branchModel = z.strictObject({
   description: text,
   branches: z.array(branchRule).default([]),

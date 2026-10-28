@@ -1,9 +1,11 @@
-import { Bot, Folder, FolderGit2, Menu as MenuIcon, MessageSquare, Moon, Plug, Puzzle, SquareKanban, Sun, Users, X } from 'lucide-react';
+import { Bot, Folder, FolderGit2, Globe, Menu as MenuIcon, MessageSquare, Moon, Plug, Puzzle, ShieldCheck, SquareKanban, Sun, Users, X } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import type { Role, User } from './api';
 import { AgentsPage } from './Agents';
 import { useCatalog } from './Catalog';
 import { MembersPage } from './Members';
+import { PublishingPage } from './Publishing';
+import { SecurityPage } from './Security';
 import { OrganizationSwitcher } from './OrganizationSwitcher';
 import { ProjectsPage } from './Projects';
 import { SkillsPage } from './Skills';
@@ -21,7 +23,9 @@ const routes = [
   { key: 'agents', label: 'Agents', icon: Bot },
   { key: 'skills', label: 'Skills', icon: Puzzle },
   { key: 'members', label: 'Members', icon: Users },
-  { key: 'connectors', label: 'My connections', icon: Plug },
+  { key: 'connectors', label: 'Connectors', icon: Plug },
+  { key: 'security', label: 'Security', icon: ShieldCheck },
+  { key: 'publishing', label: 'Publishing', icon: Globe },
 ] as const;
 type Route = typeof routes[number]['key'];
 function readRoute(): Route {
@@ -34,7 +38,7 @@ function initialTheme(): 'light' | 'dark' {
 }
 
 /** `onSessionChange` receives the session after switching organization or changing your own role. */
-export function Workspace({ user, onSessionExpired, onSessionChange, accountControls }: { user: User; onSessionExpired: () => void; onSessionChange?: (user: User) => void; accountControls?: ReactNode }) {
+export function Workspace({ user, onSessionExpired, onSessionChange, onSessionReload, accountControls }: { user: User; onSessionExpired: () => void; onSessionChange?: (user: User) => void; onSessionReload?: () => void; accountControls?: ReactNode }) {
   const [route, setRoute] = useState<Route>(readRoute);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [theme, setTheme] = useState(initialTheme);
@@ -71,7 +75,7 @@ export function Workspace({ user, onSessionExpired, onSessionChange, accountCont
     <div ref={sidebar} id="workspace-sidebar" className={`workspace-sidebar${sidebarOpen ? ' is-open' : ''}`} role={sidebarOpen ? 'dialog' : 'complementary'} aria-modal={sidebarOpen || undefined} aria-label="Workspace sidebar" tabIndex={-1}>
       <div className="workspace-brand"><OrganizationSwitcher user={user} onSessionChange={onSessionChange} onSessionExpired={onSessionExpired} /><button type="button" className="mobile-nav-close ghost icon-button" aria-label="Close sidebar" onClick={() => setSidebarOpen(false)}><X size={16} aria-hidden="true" /></button></div>
       <p className="nav-caption">Workspace</p>
-      <nav aria-label="Workspace">{routes.map(item => <a key={item.key} href={`#${item.key}`} aria-current={route === item.key ? 'page' : undefined} onClick={() => { setRoute(item.key); setSidebarOpen(false); }}><span className="nav-icon" aria-hidden="true"><item.icon size={16} /></span>{item.label}</a>)}</nav>
+      <nav aria-label="Workspace">{routes.filter(item => item.key !== 'publishing' || user.instanceOwner).map(item => <a key={item.key} href={`#${item.key}`} aria-current={route === item.key ? 'page' : undefined} onClick={() => { setRoute(item.key); setSidebarOpen(false); }}><span className="nav-icon" aria-hidden="true"><item.icon size={16} /></span>{item.label}</a>)}</nav>
       <div className="sidebar-bottom"><p className="sidebar-boundary">Intentional, persisted work.</p><button className="theme-toggle" type="button" onClick={toggleTheme}>{theme === 'light' ? <Sun size={16} aria-hidden="true" /> : <Moon size={16} aria-hidden="true" />} Theme: {theme === 'light' ? 'Light' : 'Dark'}</button>
         <div className="workspace-account"><span className="avatar" aria-hidden="true">{user.email.slice(0, 1).toUpperCase()}</span><div><span className="account-email">{user.email}</span><span className="account-role">{user.role}</span></div></div>{accountControls}
       </div>
@@ -80,9 +84,11 @@ export function Workspace({ user, onSessionExpired, onSessionChange, accountCont
       <main id="main" className={`workspace-content${route === 'tasks' ? ' tasks-content' : route === 'chat' ? ' chat-content' : ''}`} tabIndex={-1}>
         {error ? <section className="auth-panel"><h1>Catalog unavailable</h1><p role="alert" className="error">{error}</p><button type="button" onClick={retry}>Retry catalog</button></section>
           : !data ? <p role="status" className="loading">Loading the organization catalog…</p>
-          : route === 'tasks' ? <TaskBoard catalog={data} user={user} onSessionExpired={onSessionExpired} />
+          : route === 'tasks' ? <TaskBoard catalog={data} user={user} onSessionExpired={onSessionExpired} onCatalogChanged={retry} />
           : route === 'chat' ? <Chat catalog={data} onSessionExpired={onSessionExpired} />
-          : route === 'connectors' ? <RuntimePage onSessionExpired={onSessionExpired} />
+          : route === 'connectors' ? <RuntimePage admin={user.role === 'admin'} onSessionExpired={onSessionExpired} />
+          : route === 'security' ? <SecurityPage user={user} onChanged={() => onSessionReload?.()} onSessionExpired={onSessionExpired} />
+          : route === 'publishing' && user.instanceOwner ? <PublishingPage onSessionExpired={onSessionExpired} />
           : route === 'repositories' ? <Repositories onSessionExpired={onSessionExpired} />
           : route === 'members' ? <MembersPage user={user} onSessionExpired={onSessionExpired} onRoleChange={changeOwnRole} />
           : route === 'agents' ? <AgentsPage data={data} user={user} onSessionExpired={onSessionExpired} onChanged={retry} />

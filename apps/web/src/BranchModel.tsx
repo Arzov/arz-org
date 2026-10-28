@@ -4,23 +4,26 @@ import { Badge } from './ui/Badge';
 import { Button } from './ui/Button';
 import { Field } from './ui/Field';
 import { Select } from './ui/Select';
-import { effectiveBranchModel, type BranchRule, type CustomBranchModel } from '../../../packages/domain/src/branch-model';
+import type { BranchRule, CustomBranchModel } from '../../../packages/domain/src/branch-model';
 
 export const MERGE_STRATEGIES = ['no-ff', 'squash', 'rebase', 'fast-forward', 'direct'] as const;
 const STARTER: CustomBranchModel = { description: '', branches: [{ pattern: 'main', purpose: 'Production' }], mergeStrategy: 'no-ff', neverDelete: ['main'] };
 const RULE_FIELDS = ['pattern', 'purpose', 'base', 'target'] as const;
 
-/** The repository's effective branch model: GitFlow unless an administrator registered another one. */
+/** The branch model an administrator registered for the repository, if any: the product assumes none. */
 export function BranchModelSummary({ model }: { model?: CustomBranchModel }) {
-  const effective = effectiveBranchModel(model);
+  if (!model) return <details className="branch-model">
+    <summary><Badge tone="neutral">No branch model set</Badge></summary>
+    <p>The workflow comes from your organization's skills.</p>
+  </details>;
   return <details className="branch-model">
-    <summary><Badge tone={effective.kind === 'gitflow' ? 'neutral' : 'brand'}>{effective.kind === 'gitflow' ? 'GitFlow' : 'Custom branch model'}</Badge></summary>
-    <p>{effective.description}</p>
-    <ul className="branch-rules">{effective.branches.map(branch => <li key={branch.pattern}>
+    <summary><Badge tone="brand">Custom branch model</Badge></summary>
+    <p>{model.description}</p>
+    <ul className="branch-rules">{model.branches.map(branch => <li key={branch.pattern}>
       <code>{branch.pattern}</code>
       <span>{[branch.purpose, branch.base && `from ${branch.base}`, branch.target && `into ${branch.target}`].filter(Boolean).join(' · ')}</span>
     </li>)}</ul>
-    <p className="branch-meta">{[effective.mergeStrategy && `Merge: ${effective.mergeStrategy}`, effective.neverDelete.length && `Never deleted: ${effective.neverDelete.join(', ')}`].filter(Boolean).join(' · ')}</p>
+    <p className="branch-meta">{[model.mergeStrategy && `Merge: ${model.mergeStrategy}`, model.neverDelete.length && `Never deleted: ${model.neverDelete.join(', ')}`].filter(Boolean).join(' · ')}</p>
   </details>;
 }
 
@@ -39,14 +42,14 @@ export function cleanBranchModel(model: CustomBranchModel): CustomBranchModel {
   return { description: model.description.trim(), branches, mergeStrategy: model.mergeStrategy ?? 'no-ff', neverDelete: model.neverDelete };
 }
 
-/** GitFlow by default; a custom model lists its branches, merge strategy and protected names. */
+/** No branch model by default; one can describe its branches, merge strategy and protected names. */
 export function BranchModelEditor({ value, onChange }: { value?: CustomBranchModel; onChange: (value?: CustomBranchModel) => void }) {
   const [neverDelete, setNeverDelete] = useState((value ?? STARTER).neverDelete.join(', '));
   const rule = (model: CustomBranchModel, index: number, field: typeof RULE_FIELDS[number], text: string) => onChange({ ...model, branches: model.branches.map((branch, at) => at === index ? { ...branch, [field]: text } : branch) });
   return <fieldset className="branch-model-editor"><legend>Branches</legend>
-    <Field id="branch-model-kind" label="Branch model"><Select id="branch-model-kind" value={value ? 'custom' : 'gitflow'}
+    <Field id="branch-model-kind" label="Branch model"><Select id="branch-model-kind" value={value ? 'custom' : 'none'}
       onChange={kind => { setNeverDelete(STARTER.neverDelete.join(', ')); onChange(kind === 'custom' ? { ...STARTER, branches: [...STARTER.branches] } : undefined); }}
-      options={[{ value: 'gitflow', label: 'GitFlow (default)' }, { value: 'custom', label: 'Custom' }]} /></Field>
+      options={[{ value: 'none', label: 'None' }, { value: 'custom', label: 'Describe one' }]} /></Field>
     {value && <>
       <Field id="branch-model-description" label="Model description"><textarea id="branch-model-description" rows={2} value={value.description} onChange={event => onChange({ ...value, description: event.target.value })} /></Field>
       <ul className="branch-rows">{value.branches.map((branch, index) => <li key={index}>

@@ -74,6 +74,8 @@ describe('per-run agent workspaces', () => {
       ],
     });
     expect(run.cwd).toBe(join(directory, 'runs', 'run-1'));
+    // A private temp folder for the runtime, removed with the workspace.
+    expect(existsSync(join(run.cwd, 'tmp'))).toBe(true);
     expect(await readFile(join(run.cwd, 'skills/shared/references/a.md'), 'utf8')).toBe('A');
     expect(await readFile(join(run.cwd, 'skills/org-tasks/SKILL.md'), 'utf8')).toContain('# Tasks in Arzov Org');
     expect(await readFile(join(run.cwd, 'AGENTS.md'), 'utf8')).toBe('# lead\n\nRules.');
@@ -82,6 +84,10 @@ describe('per-run agent workspaces', () => {
     expect(run.systemPrompt).toContain('Your skills:\n- `shared` (skills/shared/SKILL.md): Shared guide');
     expect(run.systemPrompt).toContain("The person's own skills (use when they apply):\n- `mine`");
     expect(run.systemPrompt).toContain('`arzov` MCP tools');
+    // Tasks are never created on their own: not for greetings, questions or exploration.
+    expect(run.systemPrompt).toContain('Create or edit a task only when the person asks you to create, edit or work on one');
+    expect(run.systemPrompt).toContain('Greetings, questions and conversation never create a task');
+    expect(await readFile(join(run.cwd, 'skills/org-tasks/SKILL.md'), 'utf8')).toContain('## When to create a task');
     expect(run.subagents).toEqual([{ key: 'helper', description: 'HELPER: helper work', prompt: expect.stringMatching(/a subagent of Acme/) }]);
     expect(run.subagents[0]!.prompt).not.toContain('The person');
     expect(run.subagents[0]!.prompt).not.toContain('Tasks live in Arzov Org');

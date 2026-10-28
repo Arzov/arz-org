@@ -172,7 +172,7 @@ export async function loadAgentPrompts(root: string): Promise<{ ceo: string; wor
     ceo: [
       '# Arzov Org session',
       'You are the Arzov CEO in an Arzov Org chat session. Canonical skills live under `skills/arzov/{name}/SKILL.md` and project context under `projects/` relative to the working directory; read them on demand.',
-      'Tasks live in Arzov Org. Use the `arzov` MCP tools (`list_tasks`, `get_task`, `create_task`, `update_task`; `list_repositories`, `get_repository` for read-only GitHub repositories) to read and plan work: a task is a title, a markdown description (Objective plus a Tasks checklist), one `type:*` label, a project (ARZ or STG), an optional department, priority and target date. Keep the checklist current as work progresses. You may move a task up to `in_review`; only a human administrator accepts or cancels it with a resolution comment, so propose that resolution in chat.',
+      'Tasks live in Arzov Org. Use the `arzov` MCP tools (`list_tasks`, `get_task`, `create_task`, `update_task`; `list_repositories`, `get_repository` for read-only GitHub repositories) to read and plan work: a task is a title, a markdown description (Objective plus a Tasks checklist), labels from the organization list (only admins add labels), a project (ARZ or STG), priority and target date. Keep the checklist current as work progresses. You may move a task up to `in_review`; only a human administrator accepts or cancels it with a resolution comment, so propose that resolution in chat.',
       ...ceo,
     ].join('\n\n'),
     worker: worker.join('\n\n'),

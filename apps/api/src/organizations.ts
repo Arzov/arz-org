@@ -51,7 +51,9 @@ export function resolveOrganization(persistence: Persistence, user: User, reques
 export function publicUser(persistence: Persistence, user: User, active?: { organizationId: string; role: OrganizationRole }) {
   const organizations = persistence.organizations.of(user.id).map(({ id, key, name, role }) => ({ id, key, name, role }));
   const current = active && organizations.find((entry) => entry.id === active.organizationId);
+  const mfa = persistence.security.mfa.enabled(user.id);
   return {
+    mfa,
     id: user.id, email: user.email, name: user.name, mustChangePassword: user.mustChangePassword, instanceOwner: user.instanceOwner,
     role: current?.role ?? 'collaborator', organization: current ? { id: current.id, key: current.key, name: current.name } : null, organizations,
   };

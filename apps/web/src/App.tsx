@@ -18,6 +18,9 @@ function AuthPanel({ eyebrow, title, children }: { eyebrow: string; title: strin
 function SignIn({ onAuthenticated, notice, initialEmail = '' }: { onAuthenticated: (user: User) => void; notice: string; initialEmail?: string }) {
   const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState('');
+  const [code, setCode] = useState('');
+  /** After a correct password on an account with two-step verification, the code is asked for. */
+  const [needsCode, setNeedsCode] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
 
@@ -26,15 +29,36 @@ function SignIn({ onAuthenticated, notice, initialEmail = '' }: { onAuthenticate
     if (pending) return;
     setPending(true);
     setError('');
-    const credentials = { email: email.trim(), password };
-    setPassword('');
+    const credentials = { email: email.trim(), password, ...needsCode ? { code: code.replace(/\s+/g, '') } : {} };
+    if (!needsCode) setPassword('');
     try {
       await request('/api/auth/sign-in/email', credentials);
+    } catch (error) {
+      setCode('');
+      if (error instanceof ApiError && error.mfaRequired) {
+        // The password was right: ask for the code, and say what was wrong with the last one.
+        setNeedsCode(true);
+        setError(needsCode && error.detail ? error.detail : '');
+      } else if (needsCode && error instanceof ApiError && error.status === 429) {
+        setError(error.detail ?? 'Too many wrong codes. Wait a few minutes and try again.');
+      } else {
+        setNeedsCode(false);
+        setPassword('');
+        setError(failureMessage(error, needsCode ? 'That code is not right. Try again, or use a backup code.' : 'Unable to sign in. Check your email and password, then try again.'));
+      }
+      setPending(false);
+      return;
+    }
+    try {
       const user = await readSession();
       if (!user) throw new Error('Session unavailable');
       onAuthenticated(user);
-    } catch (error) {
-      setError(failureMessage(error, 'Unable to sign in. Check your email and password, then try again.'));
+    } catch {
+      // Signed in, but the browser did not keep the session: not a wrong code.
+      setNeedsCode(false);
+      setPassword('');
+      setCode('');
+      setError('You signed in, but this browser did not keep the session. Check that it accepts cookies for this address, then try again.');
     } finally {
       setPending(false);
     }
@@ -48,7 +72,12 @@ function SignIn({ onAuthenticated, notice, initialEmail = '' }: { onAuthenticate
         <label htmlFor="email">Email</label>
         <input id="email" type="email" autoComplete="username" required value={email} onChange={event => setEmail(event.target.value)} />
         <label htmlFor="password">Password</label>
-        <input id="password" type="password" autoComplete="current-password" required value={password} onChange={event => setPassword(event.target.value)} />
+        <input id="password" type="password" autoComplete="current-password" required readOnly={needsCode} value={password} onChange={event => setPassword(event.target.value)} />
+        {needsCode && <>
+          <label htmlFor="sign-in-code">Verification code</label>
+          <input id="sign-in-code" inputMode="numeric" autoComplete="one-time-code" required autoFocus value={code} onChange={event => setCode(event.target.value)} />
+          <p className="form-note">Enter the 6-digit code from your authenticator app, or a backup code.</p>
+        </>}
         <button className="primary" type="submit">{pending ? 'Signing in…' : 'Sign in'}</button>
       </fieldset>
       {error && <p className="error" role="alert">{error}</p>}
@@ -350,7 +379,7 @@ export function App() {
   if (session && !session.mustChangePassword && !invitationToken) return <div className="app-shell is-workspace">
     <a className="skip-link" href="#main" onClick={event => { event.preventDefault(); document.getElementById('main')?.focus(); }}>Skip to content</a>
     {/* Keyed by organization so every page reloads its data after a switch. */}
-    <Workspace key={session.organization?.id} user={session} onSessionExpired={expireSession} onSessionChange={setSession} accountControls={<>
+    <Workspace key={session.organization?.id} user={session} onSessionExpired={expireSession} onSessionChange={setSession} onSessionReload={() => { void readSession().then(next => setSession(next)).catch(() => expireSession()); }} accountControls={<>
       <button className="workspace-signout" type="button" disabled={signingOut} onClick={() => void signOut()}><LogOut size={16} aria-hidden="true" />{signingOut ? 'Signing out…' : 'Sign out'}</button>
       {signOutError && <p className="error" role="alert">{signOutError}</p>}
     </>} />

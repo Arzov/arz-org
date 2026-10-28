@@ -104,7 +104,7 @@ export function createGitHub(options: { run: CommandRunner; owner: string; ttlMs
     if (!result) throw new GitHubError(503, 'GitHub CLI is not installed');
     if (result.code !== 0) {
       const detail = `${result.stderr ?? ''}\n${result.stdout}`;
-      if (/not logged in|gh auth login|authentication required|HTTP 401/i.test(detail)) throw new GitHubError(503, 'Connect GitHub in My connections to see repositories.');
+      if (/not logged in|gh auth login|authentication required|HTTP 401/i.test(detail)) throw new GitHubError(503, 'Connect GitHub in Connectors to see repositories.');
       if (/rate.?limit|secondary limit|abuse detection|retry-after|HTTP (429|5\d\d)/i.test(detail)) throw new GitHubError(503, 'GitHub could not be reached. Try again later.');
       if (missingIsUnavailable && /HTTP 404|Not Found/i.test(detail)) throw new GitHubError(404, `Pull request unavailable in ${subject} on GitHub.`);
       // GitHub answers 404 for private repositories a person cannot see.

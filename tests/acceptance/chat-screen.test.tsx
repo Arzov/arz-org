@@ -16,7 +16,7 @@ const catalog = {
 const at = '2026-10-26T00:00:00Z';
 const session = (id: string, title: string, extra: Partial<ChatSession> = {}): ChatSession => ({ id, agentKey: 'ceo', title, harness: 'claude', model: 'sonnet', effort: null, createdAt: at, updatedAt: at, ...extra });
 const run = (status: 'running' | 'succeeded' | 'failed', extra = {}) => ({ id: 'r1', agentKey: 'ceo' as const, harness: 'claude' as const, model: 'sonnet', effort: null, origin: 'selected' as const, parentRunId: null, status, description: '', error: null, errorKind: null, stopped: false, startedAt: at, finishedAt: status === 'running' ? null : '2026-10-26T00:00:12Z', ...extra });
-const message = (role: 'user' | 'ceo' | 'worker', body: string, id = role) => ({ id, role, authorId: null, runId: 'r1', body, createdAt: at });
+const message = (role: 'user' | 'ceo' | 'worker', body: string, id: string = role) => ({ id, role, authorId: null, runId: 'r1', body, createdAt: at });
 const step = (id: string, kind: ChatActivity['kind'], agent: 'ceo' | 'worker', text: string): ChatActivity => ({ id, runId: 'r1', kind, agent, text, createdAt: at });
 const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status });
 const runtimes = [
@@ -136,7 +136,7 @@ describe('chat screen', () => {
     kind = 'auth';
     render(<Chat catalog={catalog} onSessionExpired={vi.fn()} pollMs={60_000} />);
     await userEvent.click(await screen.findByRole('button', { name: /Ongoing/ }));
-    expect(await screen.findByText(/Claude Code is not connected .* Connect it in My connections/)).toBeInTheDocument();
+    expect(await screen.findByText(/Claude Code is not connected .* Connect it in Connectors/)).toBeInTheDocument();
   });
 
   it('deletes a chat from its menu after confirmation, and refuses while it runs', async () => {
@@ -254,5 +254,73 @@ describe('chat screen', () => {
     vi.stubGlobal('fetch', vi.fn(async () => json({ error: 'auth' }, 401)));
     render(<Chat catalog={catalog} onSessionExpired={expire} />);
     await waitFor(() => expect(expire).toHaveBeenCalled());
+  });
+});
+
+describe('message actions', () => {
+  const current = session('s9', 'Plan the release');
+  const thread = (status: 'running' | 'succeeded' = 'succeeded'): ChatThread => ({
+    session: current,
+    messages: [message('user', 'Plan the release\nwith two steps', 'u1'), message('ceo', 'Here is **the plan**:\n\n- [x] Draft', 'c1')],
+    runs: [run(status)], activity: [],
+  });
+  const open = async (view: () => ChatThread, onMessage?: (init: RequestInit) => Response) => {
+    const fetchMock = stubFetch(async (path, init) => {
+      if (path === '/api/chat/sessions') return json({ sessions: [current] });
+      if (path.endsWith('/messages') && init?.method === 'POST') return onMessage ? onMessage(init) : json({ thread: view() }, 202);
+      return json(view());
+    });
+    render(<Chat catalog={catalog} onSessionExpired={vi.fn()} pollMs={60_000} />);
+    await userEvent.click(await screen.findByRole('button', { name: /Plan the release/ }));
+    await screen.findByText('the plan');
+    return fetchMock;
+  };
+  const stubClipboard = (write: (text: string) => Promise<void>) => { Object.defineProperty(navigator, 'clipboard', { value: { writeText: vi.fn(write) }, configurable: true }); return navigator.clipboard.writeText as ReturnType<typeof vi.fn>; };
+
+  it('copies a message with an icon button that confirms briefly, the answer as its original markdown', async () => {
+    const writeText = stubClipboard(async () => {});
+    await open(() => thread());
+    const user = screen.getByRole('button', { name: 'Copy your message' });
+    expect(user.querySelector('svg')).not.toBeNull();
+    await userEvent.click(user);
+    expect(writeText).toHaveBeenLastCalledWith('Plan the release\nwith two steps');
+    expect(await screen.findByRole('button', { name: 'Copied' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Copy answer' }));
+    expect(writeText).toHaveBeenLastCalledWith('Here is **the plan**:\n\n- [x] Draft');
+  });
+
+  it('says so when the browser refuses to copy, and still works through the fallback when the clipboard API is missing', async () => {
+    stubClipboard(async () => { throw new Error('denied'); });
+    await open(() => thread());
+    await userEvent.click(screen.getByRole('button', { name: 'Copy your message' }));
+    expect(await screen.findByRole('button', { name: 'Copy failed' })).toBeInTheDocument();
+    cleanup();
+    Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
+    const exec = vi.fn(() => true);
+    Object.defineProperty(document, 'execCommand', { value: exec, configurable: true });
+    await open(() => thread());
+    await userEvent.click(screen.getByRole('button', { name: 'Copy answer' }));
+    expect(exec).toHaveBeenCalledWith('copy');
+    expect(await screen.findByRole('button', { name: 'Copied' })).toBeInTheDocument();
+  });
+
+  it('resends a message of yours as a new message with the runtime currently chosen, without touching the draft', async () => {
+    const fetchMock = await open(() => thread());
+    await userEvent.type(screen.getByLabelText('Message'), 'half-written follow-up');
+    await choose(userEvent, 'Model', 'haiku');
+    await userEvent.click(screen.getByRole('button', { name: 'Resend message' }));
+    await waitFor(() => expect(bodyOf(fetchMock, '/api/chat/sessions/s9/messages')).toEqual([{ body: 'Plan the release\nwith two steps', agentKey: 'ceo', harness: 'claude', model: 'haiku', effort: null }]));
+    expect(screen.getByLabelText('Message')).toHaveValue('half-written follow-up');
+    // Answers can be copied but not resent.
+    expect(screen.getAllByRole('button', { name: 'Resend message' })).toHaveLength(1);
+  });
+
+  it('cannot resend while the agent is running, and reports a failed resend', async () => {
+    await open(() => thread('running'));
+    expect(screen.getByRole('button', { name: 'Resend message' })).toBeDisabled();
+    cleanup();
+    await open(() => thread(), () => json({ error: 'nope' }, 400));
+    await userEvent.click(screen.getByRole('button', { name: 'Resend message' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Unable to send the message/);
   });
 });

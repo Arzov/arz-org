@@ -4,7 +4,7 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
-import { GitHubOrganization } from '../../apps/web/src/Members.tsx';
+import { GitHubOrganization } from '../../apps/web/src/GitHubOrganization.tsx';
 import { json, sent } from '../ui.ts';
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
@@ -65,4 +65,62 @@ it('expires the session on 401 and hides the section when the status cannot be l
   const view = render(<GitHubOrganization admin={false} onSessionExpired={vi.fn()} />);
   await waitFor(() => expect(view.container).toBeEmptyDOMElement());
   expect(container).toBeDefined();
+});
+
+it('groups connectors into Organization and Mine: admins link the organization there, members only see their standing', async () => {
+  const { RuntimePage } = await import('../../apps/web/src/ClaudeRuntime.tsx');
+  vi.stubGlobal('fetch', vi.fn(async (path: string) => path === '/api/organization/github' ? json({ login: null, membership: 'unlinked' }) : json({ status: {}, usage: [], providers: [], runtimes: [] })));
+  const { unmount } = render(<RuntimePage admin onSessionExpired={vi.fn()} />);
+  expect(await screen.findByRole('heading', { name: 'Connectors' })).toBeInTheDocument();
+  expect(screen.getByRole('tab', { name: 'Organization' })).toHaveAttribute('aria-selected', 'true');
+  expect(await screen.findByLabelText('GitHub organization name')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('tab', { name: 'Mine' }));
+  expect(screen.getByLabelText('GitHub organization name')).not.toBeVisible();
+  expect(await screen.findByRole('heading', { name: 'Claude Code' })).toBeInTheDocument();
+  unmount();
+  render(<RuntimePage onSessionExpired={vi.fn()} />);
+  await screen.findByRole('heading', { name: 'Connectors' });
+  await waitFor(() => expect(screen.queryByLabelText('GitHub organization name')).toBeNull());
+});
+
+it('keeps a member from connecting their own GitHub until the organization is linked; admins may connect first', async () => {
+  const { RuntimePage } = await import('../../apps/web/src/ClaudeRuntime.tsx');
+  let linked: string | null = null;
+  vi.stubGlobal('fetch', vi.fn(async (path: string) => path === '/api/organization/github' ? json({ login: linked, membership: linked ? 'member' : 'unlinked' })
+    : path === '/api/runtime/github' ? json({ status: { installed: true, connected: false, account: null, loginPending: false } }) : json({ status: {}, usage: [], providers: [], runtimes: [] })));
+  render(<RuntimePage onSessionExpired={vi.fn()} />);
+  await waitFor(() => expect(screen.getByRole('tab', { name: 'Mine' })).toBeInTheDocument());
+  await userEvent.click(screen.getByRole('tab', { name: 'Mine' }));
+  const connect = await screen.findByRole('button', { name: 'Connect GitHub' });
+  await waitFor(() => expect(connect).toBeDisabled());
+  expect(screen.getByText(/admin must link the organization's GitHub first/i)).toBeInTheDocument();
+  cleanup();
+  render(<RuntimePage admin onSessionExpired={vi.fn()} />);
+  await userEvent.click(screen.getByRole('tab', { name: 'Mine' }));
+  expect(await screen.findByRole('button', { name: 'Connect GitHub' })).toBeEnabled();
+  cleanup();
+  linked = 'Arzov';
+  render(<RuntimePage onSessionExpired={vi.fn()} />);
+  await userEvent.click(screen.getByRole('tab', { name: 'Mine' }));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Connect GitHub' })).toBeEnabled());
+  expect(screen.queryByText(/admin must link/i)).toBeNull();
+});
+
+it('marks each connector with its own brand logo, drawn inline in the current text color', async () => {
+  const { RuntimePage } = await import('../../apps/web/src/ClaudeRuntime.tsx');
+  vi.stubGlobal('fetch', vi.fn(async (path: string) => path === '/api/organization/github' ? json({ login: null, membership: 'unlinked' }) : json({ status: {}, usage: [], providers: [], runtimes: [] })));
+  const { container } = render(<RuntimePage onSessionExpired={vi.fn()} />);
+  await screen.findByRole('heading', { name: 'GitHub organization' });
+  const icons = [...container.querySelectorAll('.connector-icon svg')];
+  // The organization's GitHub link carries the GitHub mark too, the same one as the personal connection.
+  expect(icons).toHaveLength(5);
+  for (const icon of icons) {
+    expect(icon.getAttribute('viewBox')).toBe('0 0 24 24');
+    expect(icon.getAttribute('fill')).toBe('currentColor');
+    expect(icon.getAttribute('aria-hidden')).toBe('true');
+    expect(icon.querySelector('path')?.getAttribute('d')?.length).toBeGreaterThan(20);
+  }
+  // Four different marks; GitHub appears twice (organization link and personal connection).
+  expect(new Set(icons.map(icon => icon.innerHTML)).size).toBe(4);
+  expect(icons[0]!.innerHTML).toBe(icons[4]!.innerHTML);
 });

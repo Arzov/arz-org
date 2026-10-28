@@ -1,11 +1,6 @@
 export const TASK_STATUSES = ['backlog', 'todo', 'in_progress', 'in_review', 'blocked', 'done', 'cancelled'] as const;
 export type TaskStatus = typeof TASK_STATUSES[number];
 export type TaskPriority = 'low' | 'medium' | 'high' | 'urgent';
-/** Exactly one governed `type:*` label per task. */
-export const TASK_TYPES = ['feature', 'task', 'bug', 'chore', 'campaign', 'decision', 'skill-candidate'] as const;
-export type TaskType = typeof TASK_TYPES[number];
-export const DEPARTMENTS = ['str', 'tch', 'grw', 'dsn', 'lgl', 'fin'] as const;
-export type Department = typeof DEPARTMENTS[number];
 export type TaskConfirmation = 'accept' | 'cancel' | 'reopen';
 /** `agentKey` marks an agent acting on behalf of the authenticated human. */
 /** `role` is the person's role in `organizationId`, the organization the request acts in. `agentKey` marks an agent acting for them. */
@@ -20,8 +15,6 @@ export interface Task {
   description: string;
   projectKey: string;
   priority: TaskPriority;
-  type: TaskType;
-  department: Department | null;
   /** ISO calendar date `YYYY-MM-DD`. */
   targetDate: string | null;
   /** Registered full GitHub identities; historical short names remain readable. */
@@ -59,8 +52,6 @@ export interface CreateTaskInput {
   projectKey: string;
   description?: string;
   priority?: TaskPriority;
-  type?: TaskType;
-  department?: Department | null;
   targetDate?: string | null;
   repositories?: string[];
   labels?: string[];
@@ -76,8 +67,6 @@ export interface PatchTaskInput {
   title?: string;
   description?: string;
   priority?: TaskPriority;
-  type?: TaskType;
-  department?: Department | null;
   targetDate?: string | null;
   repositories?: string[];
   labels?: string[];
@@ -91,8 +80,6 @@ export interface TaskQuery {
   projectKey?: string;
   search?: string;
   status?: TaskStatus;
-  type?: TaskType;
-  department?: Department;
   label?: string;
   /** `true` lists only archived tasks; otherwise archived tasks are excluded. */
   archived?: boolean;

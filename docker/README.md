@@ -7,9 +7,9 @@
 | Build and start | `docker compose up --build -d` |
 | Health | `docker compose ps`; `curl --fail http://localhost:3000/api/health` |
 | First-run setup | While the server has no accounts it writes a one-time token to `/data/setup-token` (mode 0600) and logs only where to find it. Operator: `docker compose exec app cat /data/setup-token`, then complete **Set up Arzov Org** in the browser (owner account and first organization). The token file is deleted afterwards. Never paste it into chat, logs, screenshots, or Git |
-| Claude Code login (per person) | **My connections** → Connect Claude: open the sign-in link, paste the `code#state` Claude shows; the CLI stores the login in that person's home. The code is never stored or logged. |
-| Codex / GitHub login (per person) | **My connections** → Connect: open the link and type the one-time code; the CLI finishes the login itself |
-| OpenCode Go (per person) | **My connections** → paste the API key from opencode.ai/auth (stored only in OpenCode's `auth.json`); free OpenCode Zen models work without it |
+| Claude Code login (per person) | **Connectors** → Connect Claude: open the sign-in link, paste the `code#state` Claude shows; the CLI stores the login in that person's home. The code is never stored or logged. |
+| Codex / GitHub login (per person) | **Connectors** → Connect: open the link and type the one-time code; the CLI finishes the login itself |
+| OpenCode Go (per person) | **Connectors** → paste the API key from opencode.ai/auth (stored only in OpenCode's `auth.json`); free OpenCode Zen models work without it |
 | CLI versions | Pinned `@anthropic-ai/claude-code@2.1.296`, `@openai/codex@0.162.1`, `opencode-ai@1.19.0`, GitHub CLI `2.102.0` (release tarball verified against its checksums); auto-updates disabled |
 | Normal shutdown | `docker compose down`; volume preserved |
 | Destructive reset | Not part of ordinary startup; deleting `app-data` destroys identities and operational data and requires exact confirmation |

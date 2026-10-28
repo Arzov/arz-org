@@ -622,3 +622,37 @@ textarea.mono, input.mono { font-family: var(--font-mono); font-size: var(--text
   .composer-dock { padding: 0 12px 12px; }
   .turn-user { max-width: 92%; }
 }
+
+/* Publishing: the radio sits to the left of its option, so it is clear which text it selects. */
+.publish-form { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 20px; margin-top: 20px; max-width: 760px; }
+.publish-form legend { font-weight: 600; margin-bottom: 8px; }
+.publish-option { display: grid; grid-template-columns: auto 1fr; gap: 0 12px; align-items: start; padding: 12px; border: 1px solid transparent; border-radius: var(--radius-md); }
+.publish-option.is-selected { border-color: var(--strong-line); background: var(--subtle); }
+.publish-option input[type="radio"] { margin: 3px 0 0; }
+.publish-option label { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-weight: 600; cursor: pointer; }
+.publish-option .form-note { margin-top: 4px; }
+.publish-more { margin-top: 8px; }
+.publish-more ol { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 6px; font-size: var(--text-sm); color: var(--muted); }
+.publish-more code { font-size: var(--text-xs); }
+
+/* Two-step verification QR: fixed light surface so scanners read it in the dark theme too. */
+.qr-code { display: block; margin: 12px 0; border: 1px solid var(--line); border-radius: var(--radius-sm); max-width: 100%; height: auto; }
+
+/* Task labels: the Configuration dialog, the picker in the task form and the board heading actions. */
+.heading-actions { display: inline-flex; gap: 8px; align-items: center; }
+.label-list { list-style: none; margin: 12px 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.label-list li { display: inline-flex; align-items: center; gap: 2px; }
+.label-add { margin-top: 12px; }
+.label-choices { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+
+/* Message actions: icon buttons under a message, revealed on hover or focus (always shown on touch screens). */
+.message { display: grid; gap: 2px; }
+.message-user { justify-self: end; max-width: 82%; justify-items: end; }
+.message-user .turn-user { max-width: 100%; }
+.message-actions { display: flex; gap: 2px; opacity: 0; transition: opacity var(--duration) var(--ease); }
+.message-actions.is-end { justify-content: flex-end; }
+.message:hover .message-actions, .message:focus-within .message-actions, .message-actions:has([data-state="copied"], [data-state="failed"]) { opacity: 1; }
+.message-actions .icon-button { width: 26px; height: 26px; padding: 0; color: var(--faint); }
+.message-actions .icon-button:hover:not(:disabled) { color: var(--text); }
+.message-actions [data-state="copied"] { color: var(--success, var(--text)); }
+@media (hover: none) { .message-actions { opacity: 1; } }

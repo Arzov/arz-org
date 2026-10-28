@@ -1,12 +1,13 @@
 import type { Dispatch, SetStateAction } from 'react';
 import type { CatalogData } from './Catalog';
 import { RepositoryPicker } from './TaskLinks';
-import { normalizeTaskLabels, parsePullRequestUrl, pullRequestKey, pullRequestUrl, resolveRepository, type TaskPullRequest } from './tasks';
+import { Checkbox } from './ui/Checkbox';
+import { parsePullRequestUrl, pullRequestKey, pullRequestUrl, resolveRepository, type TaskPullRequest } from './tasks';
 
 export interface Attachments { labels: string[]; repositories: string[]; pullRequests: TaskPullRequest[] }
-export interface AttachmentEditorState { label: string; url: string; labelError: string; urlError: string; repositoryError: string }
-export const emptyAttachmentEditor = (): AttachmentEditorState => ({ label: '', url: '', labelError: '', urlError: '', repositoryError: '' });
-export const attachmentEditorBlocked = (editor: AttachmentEditorState) => !!(editor.label || editor.url || editor.labelError || editor.urlError || editor.repositoryError);
+export interface AttachmentEditorState { url: string; urlError: string; repositoryError: string }
+export const emptyAttachmentEditor = (): AttachmentEditorState => ({ url: '', urlError: '', repositoryError: '' });
+export const attachmentEditorBlocked = (editor: AttachmentEditorState) => !!(editor.url || editor.urlError || editor.repositoryError);
 export type SetAttachmentEditor = Dispatch<SetStateAction<AttachmentEditorState>>;
 
 export function eligibleRepositories(catalog: CatalogData, projectKey: string): string[] {
@@ -33,18 +34,15 @@ export function attachmentProblem(value: Attachments, options: string[], previou
   return '';
 }
 
-export function TaskAttachments({ value, onChange, options, editor, setEditor }: {
-  value: Attachments; onChange: (value: Attachments) => void; options: string[]; editor: AttachmentEditorState; setEditor: SetAttachmentEditor;
+export function TaskAttachments({ value, onChange, options, labelOptions = [], editor, setEditor }: {
+  value: Attachments; onChange: (value: Attachments) => void; options: string[]; labelOptions?: string[]; editor: AttachmentEditorState; setEditor: SetAttachmentEditor;
 }) {
-  const { label, url, labelError, urlError, repositoryError } = editor;
+  const { url, urlError, repositoryError } = editor;
   const update = (changes: Partial<AttachmentEditorState>) => setEditor(current => ({ ...current, ...changes }));
 
-  function addLabel() {
-    try {
-      const labels = normalizeTaskLabels([...value.labels, label]);
-      onChange({ ...value, labels }); update({ label: '', labelError: '' });
-    } catch { update({ labelError: 'Use at most 20 labels, each 1–40 characters, without control or format characters.' }); }
-  }
+  // Labels come from the organization's vocabulary; a label a task already has stays listed even if it was removed since.
+  const choices = [...new Set([...labelOptions, ...value.labels])].sort();
+  const toggle = (entry: string, on: boolean) => onChange({ ...value, labels: on ? [...value.labels, entry] : value.labels.filter(label => label !== entry) });
   function attach() {
     const parsed = parsePullRequestUrl(url);
     if (!parsed) { update({ urlError: 'Enter a GitHub pull request URL: https://github.com/owner/repo/pull/123, without a query or fragment.' }); return; }
@@ -61,10 +59,8 @@ export function TaskAttachments({ value, onChange, options, editor, setEditor }:
 
   return <div className="task-attachments">
     <fieldset className="label-editor"><legend>Labels</legend>
-      <div className="attachment-input"><label className="sr-only" htmlFor="task-new-label">New label</label>
-        <input id="task-new-label" value={label} onChange={event => update({ label: event.target.value, labelError: '' })} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); addLabel(); } }} />
-        <button type="button" onClick={addLabel}>Add label</button></div>
-      <div className="label-chips">{value.labels.map(entry => <span className="free-label" key={entry}>{entry}<button type="button" aria-label={`Remove label ${entry}`} onClick={() => { onChange({ ...value, labels: value.labels.filter(label => label !== entry) }); update({ labelError: '' }); }}>×</button></span>)}</div>
+      {choices.length ? <div className="label-choices">{choices.map(entry => <Checkbox key={entry} id={`task-label-${entry}`} label={entry} checked={value.labels.includes(entry)} onChange={on => toggle(entry, on)} />)}</div>
+        : <p className="form-note">No labels yet. An admin can add them from Tasks → Configuration.</p>}
     </fieldset>
     <RepositoryPicker options={options} value={value.repositories} onChange={repositories => {
       const next = { ...value, repositories };
@@ -82,7 +78,7 @@ export function TaskAttachments({ value, onChange, options, editor, setEditor }:
         <button type="button" aria-label={`Remove ${ref.repository}#${ref.number}`} onClick={() => { onChange({ ...value, pullRequests: value.pullRequests.filter(entry => pullRequestKey(entry) !== pullRequestKey(ref)) }); update({ urlError: '', repositoryError: '' }); }}>Remove</button>
       </li>)}</ul>
     </fieldset>
-    {attachmentEditorBlocked(editor) && <p id="attachment-edit-note" className="form-note" role="status">Finish attachment edits before creating, saving or submitting for review: use Add label or Attach pull request, or clear the pending field. Resolve any attachment validation errors.</p>}
-    {[labelError, urlError, repositoryError].filter(Boolean).map(error => <p key={error} className="error" role="alert">{error}</p>)}
+    {attachmentEditorBlocked(editor) && <p id="attachment-edit-note" className="form-note" role="status">Finish attachment edits before creating, saving or submitting for review: use Attach pull request, or clear the pending field. Resolve any attachment validation errors.</p>}
+    {[urlError, repositoryError].filter(Boolean).map(error => <p key={error} className="error" role="alert">{error}</p>)}
   </div>;
 }

@@ -32,7 +32,7 @@ describe('runtime picker', () => {
     expect(defaultChoice([], [])).toEqual({ agentKey: '', harness: '', model: '', effort: '' });
     render(<Harness initial={{ agentKey: 'ceo', harness: 'claude', model: 'legacy-model', effort: 'max' }} />);
     expect((await optionsOf(userEvent, 'Agent')).labels).toEqual(['CEO', 'Designer']);
-    expect(await optionsOf(userEvent, 'Runtime')).toEqual({ labels: ['Claude Code (connect in My connections)', 'Codex'], disabled: ['Claude Code (connect in My connections)'] });
+    expect(await optionsOf(userEvent, 'Runtime')).toEqual({ labels: ['Claude Code (connect in Connectors)', 'Codex'], disabled: ['Claude Code (connect in Connectors)'] });
     expect((await optionsOf(userEvent, 'Model')).labels).toEqual(['legacy-model', 'opus']);
     expect((await optionsOf(userEvent, 'Effort')).labels).toEqual(['Auto effort', 'max']);
   });

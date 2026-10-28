@@ -8,7 +8,7 @@ import { TaskDetails } from '../../apps/web/src/TaskForms.tsx';
 import type { Task } from '../../packages/domain/src/tasks.ts';
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
-const task: Task = { id: 'task', identifier: 'STG-1', title: 'Change by collaborator', description: '', projectKey: 'STG', priority: 'medium', type: 'task', department: null, targetDate: null, repositories: [], resolution: null, archivedAt: null, status: 'in_progress', version: 3, createdBy: 'contributor', createdAt: '2026-10-26T00:00:00Z', updatedAt: '2026-10-26T00:00:00Z' };
+const task: Task = { id: 'task', identifier: 'STG-1', title: 'Change by collaborator', description: '', projectKey: 'STG', priority: 'medium', targetDate: null, repositories: [], resolution: null, archivedAt: null, status: 'in_progress', version: 3, createdBy: 'contributor', createdAt: '2026-10-26T00:00:00Z', updatedAt: '2026-10-26T00:00:00Z' };
 const user = { id: 'contributor', email: 'contributor@example.com', role: 'collaborator' as const, mustChangePassword: false, name: 'Synthetic Person', instanceOwner: false, organization: { id: 'org-arzov', key: 'ARZ', name: 'Arzov' }, organizations: [{ id: 'org-arzov', key: 'ARZ', name: 'Arzov', role: 'admin' as const }] };
 const catalog = { organization: { key: 'ARZ', name: 'Arzov' }, revision: 'test', projects: [{ key: 'STG', name: 'Streeling' }], agents: [{ key: 'worker', name: 'Worker', role: 'general' }], skills: [] };
 

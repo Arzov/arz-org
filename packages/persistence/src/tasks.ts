@@ -81,6 +81,20 @@ export function createTaskStore(sqlite: Database.Database, db: BetterSQLite3Data
     return result;
   }
 
+  /** The organization's label vocabulary, alphabetical. */
+  function vocabulary(): string[] {
+    return db.select({ name: schema.taskLabel.name }).from(schema.taskLabel).where(eq(schema.taskLabel.organizationId, organizationId)).orderBy(schema.taskLabel.name).all().map((row) => row.name);
+  }
+  /** Tasks carry only organization labels; labels a task already has (even removed since) may stay. */
+  function knownLabels(labels: string[], keep: string[] = []): string[] {
+    const allowed = vocabulary();
+    const unknown = labels.find((label) => !allowed.includes(label) && !keep.includes(label));
+    if (unknown !== undefined) {
+      throw new TaskError(400, `"${unknown}" is not an organization label. Ask an admin to add it (Tasks → Configuration). Available: ${allowed.length ? allowed.join(', ') : 'none yet'}`);
+    }
+    return labels;
+  }
+
   function find(id: string) {
     const row = db.select().from(schema.task).where(and(eq(schema.task.id, id), inOrganization)).get();
     if (!row) throw new TaskError(404, 'Task not found');
@@ -88,6 +102,21 @@ export function createTaskStore(sqlite: Database.Database, db: BetterSQLite3Data
   }
 
   return {
+    /** The label vocabulary: everyone reads it, administrators change it (the routes enforce that). */
+    labels: {
+      list: vocabulary,
+      add(name: string, actorId: string, now: Date): string[] {
+        const [label] = normalizeTaskLabels([name]);
+        db.insert(schema.taskLabel).values({ organizationId, name: label!, createdBy: actorId, createdAt: now }).onConflictDoNothing().run();
+        return vocabulary();
+      },
+      remove(name: string): string[] {
+        const [label] = normalizeTaskLabels([name]);
+        const removed = db.delete(schema.taskLabel).where(and(eq(schema.taskLabel.organizationId, organizationId), eq(schema.taskLabel.name, label!))).run().changes;
+        if (!removed) throw new TaskError(404, 'Label not found');
+        return vocabulary();
+      },
+    },
     get(id: string): Task { return taskDTO(find(id)); },
     byIdentifier(identifier: string): Task {
       const row = db.select().from(schema.task).where(and(eq(schema.task.identifier, identifier), inOrganization)).get();
@@ -105,8 +134,6 @@ export function createTaskStore(sqlite: Database.Database, db: BetterSQLite3Data
         input.projectKey === undefined ? undefined : eq(schema.task.projectKey, input.projectKey),
         input.status === undefined ? undefined : eq(schema.task.status, input.status),
         input.archived ? isNotNull(schema.task.archivedAt) : isNull(schema.task.archivedAt),
-        input.type === undefined ? undefined : eq(schema.task.type, input.type),
-        input.department === undefined ? undefined : eq(schema.task.department, input.department),
         label === undefined ? undefined : sql`EXISTS (SELECT 1 FROM json_each(${schema.task.labels}) WHERE json_each.value = ${label})`,
         input.search === undefined ? undefined : or(
           sql`${schema.task.title} LIKE ${pattern} ESCAPE ${'\\'}`,
@@ -124,7 +151,7 @@ export function createTaskStore(sqlite: Database.Database, db: BetterSQLite3Data
       return sqlite.transaction(() => {
         references(input.projectKey);
         const repositories = repositoriesFor(input.projectKey, input.repositories) ?? [];
-        const labels = normalizeTaskLabels(input.labels === undefined ? [] : input.labels);
+        const labels = knownLabels(normalizeTaskLabels(input.labels === undefined ? [] : input.labels));
         const pullRequests = pullRequestsFor(input.projectKey, input.pullRequests === undefined ? [] : input.pullRequests, repositories);
         const project = db.update(schema.taskProject).set({ counter: sql`${schema.taskProject.counter} + 1` })
           .where(and(eq(schema.taskProject.organizationId, organizationId), eq(schema.taskProject.key, input.projectKey))).returning().get();
@@ -132,7 +159,7 @@ export function createTaskStore(sqlite: Database.Database, db: BetterSQLite3Data
         const row = db.insert(schema.task).values({
           id: randomUUID(), organizationId, identifier: `${project.prefix}-${project.counter}`, title: input.title,
           description: input.description ?? '', projectKey: input.projectKey,
-          priority: input.priority ?? 'medium', type: input.type ?? 'task', department: input.department ?? null,
+          priority: input.priority ?? 'medium',
           targetDate: input.targetDate ?? null, repositories, labels, pullRequests, status: input.status ?? 'backlog',
           resolution: input.status === 'done' ? input.resolution ?? null : null, version: 1, createdBy: actor.id, createdAt: now, updatedAt: now,
         }).returning().get()!;
@@ -154,10 +181,10 @@ export function createTaskStore(sqlite: Database.Database, db: BetterSQLite3Data
         const closing = input.status !== undefined && input.status !== current.status && closesTask(input.status);
         if (input.resolution !== undefined && !closing) throw new TaskError(400, 'A resolution is only recorded when closing or cancelling');
         const repositories = repositoriesFor(current.projectKey, input.repositories, current.repositories);
-        const labels = input.labels === undefined ? undefined : normalizeTaskLabels(input.labels);
+        const labels = input.labels === undefined ? undefined : knownLabels(normalizeTaskLabels(input.labels), current.labels);
         const pullRequests = input.pullRequests === undefined && repositories === undefined ? undefined
           : pullRequestsFor(current.projectKey, input.pullRequests === undefined ? current.pullRequests : input.pullRequests, repositories ?? current.repositories, current.pullRequests, current.repositories);
-        const hasChanges = (['title', 'description', 'priority', 'type', 'department', 'targetDate', 'status'] as const)
+        const hasChanges = (['title', 'description', 'priority', 'targetDate', 'status'] as const)
           .some((field) => input[field] !== undefined && input[field] !== current[field])
           || (repositories !== undefined && JSON.stringify(repositories) !== JSON.stringify(current.repositories))
           || (labels !== undefined && JSON.stringify(labels) !== JSON.stringify(current.labels))

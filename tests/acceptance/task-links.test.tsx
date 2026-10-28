@@ -17,7 +17,7 @@ const catalog = {
   projects: [{ key: 'STG', name: 'Streeling', acronym: 'STG', repositories: repos('stg-api', 'stg-app') }, { key: 'ARZ', name: 'Arzov', acronym: 'ARZ' }],
 };
 const user = { id: 'admin', email: 'admin@example.com', role: 'admin' as const, mustChangePassword: false, name: 'Synthetic Person', instanceOwner: false, organization: { id: 'org-arzov', key: 'ARZ', name: 'Arzov' }, organizations: [{ id: 'org-arzov', key: 'ARZ', name: 'Arzov', role: 'admin' as const }] };
-const task: Task = { id: 't1', identifier: 'STG-1', title: 'Teams', description: '', projectKey: 'STG', priority: 'medium', type: 'task', department: null, targetDate: null, repositories: ['stg-api'], resolution: null, archivedAt: null, status: 'todo', version: 1, createdBy: 'admin', createdAt: '2026-10-26T00:00:00Z', updatedAt: '2026-10-26T00:00:00Z' };
+const task: Task = { id: 't1', identifier: 'STG-1', title: 'Teams', description: '', projectKey: 'STG', priority: 'medium', targetDate: null, repositories: ['stg-api'], resolution: null, archivedAt: null, status: 'todo', version: 1, createdBy: 'admin', createdAt: '2026-10-26T00:00:00Z', updatedAt: '2026-10-26T00:00:00Z' };
 const pr = (number: number, state: string, branch: string | null = `feat/stg-1-${number}`) => ({ repository: 'stg-api', number, title: `PR ${number}`, url: `https://github.com/Arzov/stg-api/pull/${number}`, state, branch, updatedAt: 'now' });
 
 describe('task repositories and linked pull requests', () => {

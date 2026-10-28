@@ -42,9 +42,9 @@ describe('projects page', () => {
     expect(screen.getByRole('link', { name: 'arz-org' })).toHaveAttribute('href', 'https://github.com/Arzov/arz-org');
     expect(screen.getByText('No description yet.')).toBeInTheDocument();
     expect(screen.getByText('No repositories registered.')).toBeInTheDocument();
-    const reserved = screen.getByRole('region', { name: 'System scope' });
-    expect(within(reserved).getByText('ORG')).toBeInTheDocument();
-    expect(within(reserved).getByText('Reserved for organization and app changes')).toBeInTheDocument();
+    // The ORG system scope is implicit and never listed.
+    expect(screen.queryByRole('region', { name: 'System scope' })).toBeNull();
+    expect(screen.queryByText('Reserved for organization and app changes')).toBeNull();
     expect(screen.getAllByRole('heading', { level: 2 }).map(heading => heading.textContent)).not.toContain('Organization');
     expect(screen.queryByRole('button')).toBeNull();
   });
@@ -119,8 +119,8 @@ describe('projects page', () => {
     await userEvent.type(within(dialog).getByLabelText('Repository'), 'Arzov/arz-web');
     await userEvent.type(within(dialog).getByLabelText('Layer'), 'Web');
     await userEvent.type(within(dialog).getByLabelText('Purpose'), 'Marketing site.');
-    expect(within(dialog).getByLabelText('Branch model')).toHaveTextContent('GitFlow');
-    await choose(userEvent, within(dialog).getByLabelText('Branch model'), 'Custom');
+    expect(within(dialog).getByLabelText('Branch model')).toHaveTextContent('None');
+    await choose(userEvent, within(dialog).getByLabelText('Branch model'), 'Describe one');
     expect(within(dialog).getByRole('button', { name: 'Save repository' })).toBeDisabled();
     expect(within(dialog).getByText('Describe how branches flow.')).toBeInTheDocument();
     await userEvent.type(within(dialog).getByLabelText('Model description'), 'Trunk based.');
@@ -144,7 +144,7 @@ describe('projects page', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('Saved. Recorded as ORG-23.');
   });
 
-  it('edits and removes repositories, returning a custom model to GitFlow', async () => {
+  it('edits and removes repositories, dropping a branch model back to none', async () => {
     let refuse = true;
     const fetchMock = server((_path, init) => {
       if (refuse) { refuse = false; return json({ error: init?.method === 'DELETE' ? 'Tasks still reference it.' : 'Repository already registered.' }, 409); }
@@ -161,7 +161,7 @@ describe('projects page', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Remove branch 2' }));
     await userEvent.click(within(dialog).getByRole('button', { name: 'Remove branch 1' }));
     expect(within(dialog).getByText('Add at least one branch.')).toBeInTheDocument();
-    await choose(userEvent, within(dialog).getByLabelText('Branch model'), /GitFlow/);
+    await choose(userEvent, within(dialog).getByLabelText('Branch model'), /None/);
     await userEvent.clear(within(dialog).getByLabelText('Repository'));
     await userEvent.type(within(dialog).getByLabelText('Repository'), 'arz-credentials');
     expect(within(dialog).getByText('Use owner/name, for example Arzov/arz-org.')).toBeInTheDocument();
@@ -188,10 +188,10 @@ describe('projects page', () => {
     expect(changed).toHaveBeenCalledTimes(2);
   });
 
-  it('shows a placeholder ORG scope and an empty state when the catalog has no projects', () => {
+  it('shows an empty state when the catalog has no projects and still hides the ORG scope', () => {
     server();
     render(<ProjectsPage data={{ ...catalog, projects: [] }} user={admin} onSessionExpired={vi.fn()} onChanged={vi.fn()} />);
     expect(screen.getByText('No projects yet.')).toBeInTheDocument();
-    expect(within(screen.getByRole('region', { name: 'System scope' })).getByText('ORG')).toBeInTheDocument();
+    expect(screen.queryByText('ORG')).toBeNull();
   });
 });

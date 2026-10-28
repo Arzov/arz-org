@@ -99,6 +99,8 @@ describe('OpenCode adapter', () => {
     expect(first.command).toBe('opencode');
     expect(first.args).toEqual(['run', '--format', 'json', '--thinking', '--agent', 'arzov-primary', '-m', 'opencode/big-pickle', '--variant', 'high', '--', base.prompt]);
     expect(first.stdin).toBe('');
+    // OpenCode unpacks a native library into its temp directory on every run: that is the run's own throwaway folder, not the shared /tmp.
+    expect(first.env.TMPDIR).toBe('/app/tmp');
     const config = JSON.parse(first.env.OPENCODE_CONFIG_CONTENT!);
     expect(config.autoupdate).toBe(false);
     expect(config.share).toBe('disabled');

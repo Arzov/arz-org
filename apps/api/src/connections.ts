@@ -24,13 +24,15 @@ const providerInput = z.strictObject({ provider: z.string().min(1).max(64) });
 const keyInput = z.strictObject({ apiKey: z.string().min(1).max(512) });
 const nameInput = z.strictObject({ name: z.string().min(1).max(128) });
 const codeInput = z.strictObject({ code: z.string().max(4096) });
-type Authorize = (request: FastifyRequest, reply: FastifyReply) => Promise<{ id: string; organizationId?: string } | undefined>;
+type Authorize = (request: FastifyRequest, reply: FastifyReply) => Promise<{ id: string; organizationId?: string; role?: string } | undefined>;
 type Service = keyof Connections;
 
 export function registerConnectionRoutes(server: FastifyInstance, options: {
   connections?: UserConnections; authorize: Authorize;
   /** A message when the person may not read the organization's GitHub repositories, otherwise nothing. */
   githubBlock?: (actor: { id: string; organizationId?: string }) => Promise<string | undefined>;
+  /** A message when the person may not start their personal GitHub sign-in yet, otherwise nothing. */
+  githubLoginBlock?: (actor: { id: string; organizationId?: string; role?: string }) => string | undefined;
 }): void {
   // Everyone whose services were used, so shutdown can stop their pending logins.
   const used = new Set<Connections>();
@@ -64,7 +66,14 @@ export function registerConnectionRoutes(server: FastifyInstance, options: {
   server.get('/api/runtime/options', route('catalog', async (catalog) => ({ runtimes: await catalog.options() })));
   for (const name of ['codex', 'github'] as const) {
     server.get(`/api/runtime/${name}`, route(name, async (service) => ({ status: await service.status() })));
-    server.post(`/api/runtime/${name}/login`, route(name, (service) => service.start()));
+    const start = route(name, (service) => service.start());
+    // Members connect their own GitHub only after an admin has linked the organization's.
+    server.post(`/api/runtime/${name}/login`, name !== 'github' ? start : async (request, reply) => {
+      const user = await options.authorize(request, reply);
+      if (!user) return;
+      const message = options.githubLoginBlock?.(user);
+      return message ? reply.code(409).send({ error: message }) : start(request, reply);
+    });
     server.post(`/api/runtime/${name}/login/cancel`, route(name, async (service, _request, mine) => { service.cancel(); changed(mine); return { status: await service.status() }; }));
     server.post(`/api/runtime/${name}/logout`, route(name, async (service, _request, mine) => { const status = await service.logout(); changed(mine); return { status }; }));
   }

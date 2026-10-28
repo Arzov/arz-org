@@ -111,7 +111,8 @@ describe('runtime connections, options and GitHub repositories over HTTP', () =>
     await app.inject({ method: 'POST', url: '/api/invitations/accept', headers: { origin }, payload: { token: invitation.json().invitationToken, password } });
     cookie = await login('runtime-api@example.com', password);
     expect((await call('GET', '/api/runtime/options')).json()).toEqual({ runtimes: options });
-    expect((await call('POST', '/api/runtime/github/login', {})).json()).toEqual({ url: 'https://github.com/login/device', code: 'AB12-CD34' });
+    // A member's own GitHub waits until an admin links the organization's.
+    expect((await call('POST', '/api/runtime/github/login', {})).statusCode).toBe(409);
     expect(github.start).not.toHaveBeenCalled();
     for (const url of ['/api/runtime/codex', '/api/runtime/opencode', '/api/runtime/usage', '/api/repositories']) expect((await call('GET', url)).statusCode).toBe(503);
     expect(new Set(people).size).toBe(2);

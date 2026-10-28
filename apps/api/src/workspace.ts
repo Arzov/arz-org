@@ -20,7 +20,7 @@ function prompt(agent: RunAgent, organization: string, skills: RunSkill[], prima
     ...BUILTIN_SKILLS.map((skill) => skill.files['SKILL.md']!),
     ...own.length ? [`Your skills:\n${index(own)}`] : [],
     ...personal.length ? [`The person's own skills (use when they apply):\n${index(personal, 'skills/personal')}`] : [],
-    ...primary ? ['Tasks live in Arzov Org: read and update them with the `arzov` MCP tools (`list_tasks`, `get_task`, `create_task`, `update_task`; `list_repositories`, `get_repository` for read-only GitHub).'] : [],
+    ...primary ? ['Tasks live in Arzov Org: read and update them with the `arzov` MCP tools (`list_tasks`, `get_task`, `create_task`, `update_task`, `list_labels`; `list_repositories`, `get_repository` for read-only GitHub). Create or edit a task only when the person asks you to create, edit or work on one. Greetings, questions and conversation never create a task: just answer. If a request might be work worth tracking, ask whether they want a task instead of creating one.'] : [],
     '---',
     agent.instructions,
   ].join('\n\n');
@@ -49,6 +49,8 @@ export function createRunWorkspaces(root: string) {
       assertFileTree(files.map(([path]) => path));
       const cwd = join(root, input.runId);
       await mkdir(cwd, { recursive: true, mode: 0o700 });
+      // The runtime's own temp folder: OpenCode unpacks a native library there on every run, and it goes away with the workspace.
+      await mkdir(join(cwd, 'tmp'), { recursive: true, mode: 0o700 });
       const write = async (path: string, content: string) => {
         await mkdir(dirname(join(cwd, path)), { recursive: true, mode: 0o700 });
         await writeFile(join(cwd, path), content, { mode: 0o600 });

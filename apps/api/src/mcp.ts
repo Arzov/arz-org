@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { DEPARTMENTS, TASK_STATUSES, TASK_TYPES, TaskError, isCalendarDate, type Task, type TaskActor } from '../../../packages/domain/src/tasks.ts';
+import { TASK_STATUSES, TaskError, isCalendarDate, type Task, type TaskActor } from '../../../packages/domain/src/tasks.ts';
 import type { openPersistence } from '../../../packages/persistence/src/index.ts';
 import { MCP_SERVER } from '../../../packages/runner/src/claude.ts';
 import { GitHubError } from '../../../packages/runner/src/github.ts';
@@ -44,24 +44,25 @@ export function mcpRunContext(tokens: RunTokens, url: string): RunContext {
 const text = (max: number) => z.string().trim().min(1).max(max);
 const date = z.string().refine(isCalendarDate, 'Invalid date');
 const editable = {
-  description: z.string().max(8000).optional(), type: z.enum(TASK_TYPES).optional(), department: z.enum(DEPARTMENTS).nullable().optional(),
+  description: z.string().max(8000).optional(),
   priority: z.enum(['low', 'medium', 'high', 'urgent']).optional(), targetDate: date.nullable().optional(),
   repositories: z.array(z.string().min(1).max(140)).max(20).optional().describe('Registered owner/name identities, for example Arzov/stg-api; unambiguous legacy short names are accepted'),
-  labels: z.array(z.string()).max(20).optional().describe('Free labels, normalized and deduplicated; 1–40 characters each'),
+  labels: z.array(z.string()).max(20).optional().describe('Organization labels only (see list_labels); normalized and deduplicated. Only admins add labels, in the app.'),
   pullRequests: z.array(z.strictObject({ repository: z.string().min(1).max(140), number: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER) })).max(20).optional().describe('Explicit PR numbers in repositories attached to the task'),
 };
 const tools = {
   list_tasks: {
-    description: 'List Arzov Org tasks, newest first. Filter by project key (three letters, e.g. ARZ; ORG for organization and app changes), status, type, department, exact normalized label or text.',
+    description: 'List Arzov Org tasks, newest first. Filter by project key (three letters, e.g. ARZ; ORG for organization and app changes), status, exact normalized label or text.',
     input: z.strictObject({
-      projectKey: z.string().optional(), status: z.enum(TASK_STATUSES).optional(), type: z.enum(TASK_TYPES).optional(),
+      projectKey: z.string().optional(), status: z.enum(TASK_STATUSES).optional(),
       label: z.string().optional(),
-      department: z.enum(DEPARTMENTS).optional(), search: z.string().max(200).optional(), limit: z.number().int().min(1).max(100).optional(),
+      search: z.string().max(200).optional(), limit: z.number().int().min(1).max(100).optional(),
     }),
   },
+  list_labels: { description: 'List the organization labels a task may carry. Only administrators add labels, in the app; you cannot create them.', input: z.strictObject({}) },
   get_task: { description: 'Read one task by identifier (for example ARZ-12), including its markdown description and checklist.', input: z.strictObject({ identifier: text(32) }) },
   create_task: {
-    description: 'Create a task in Backlog. Description is markdown with an Objective and a Tasks checklist.',
+    description: 'Create a task in Backlog. Only when the person asks you to create one or to work on something as a task; never for greetings, questions or conversation. Description is markdown with an Objective and a Tasks checklist.',
     input: z.strictObject({ title: text(180), projectKey: z.string(), ...editable }),
   },
   update_task: {
@@ -81,6 +82,7 @@ export function registerMcpRoutes(server: FastifyInstance, options: { tasks: Tas
       const result = tasks.in(actor.organizationId).list({ ...query, limit: limit ?? 50, offset: 0 });
       return { total: result.total, tasks: result.tasks.map(summary) };
     },
+    list_labels: (_input, actor) => ({ labels: tasks.in(actor.organizationId).labels.list() }),
     get_task: ({ identifier }, actor) => tasks.in(actor.organizationId).byIdentifier(identifier),
     create_task: (input, actor) => tasks.in(actor.organizationId).create(input, actor, now()),
     update_task: ({ identifier, ...patch }, actor) => { const scope = tasks.in(actor.organizationId); return scope.patch(scope.byIdentifier(identifier).id, patch, actor, now()); },

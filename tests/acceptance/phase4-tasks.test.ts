@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Database from 'better-sqlite3';
 import { createApp } from '../../apps/api/src/app.ts';
 import { DEFINITIONS } from '../definitions-fixture.ts';
+import { undoLabelCatalog } from '../migration-fixture.ts';
 
 const origin = 'http://localhost:3000';
 const password = 'Synthetic-Phase-Four-2026!';
@@ -15,6 +16,8 @@ describe('phase 4 task labels and explicit attachments', () => {
   const headers = () => ({ origin, cookie });
   const settings = () => ({ databasePath: join(directory, 'app.sqlite'), baseUrl: origin, authSecret: 'synthetic-phase-four-not-real-credentials', bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS });
   const call = (method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: string, payload?: object) => app.inject({ method, url, headers: headers(), ...payload ? { payload } : {} });
+  /** Tasks only carry labels an admin has added to the organization's vocabulary. */
+  const defineLabels = async (...names: string[]) => { for (const name of names) expect((await call('POST', '/api/labels', { name })).statusCode).toBeLessThan(300); };
   const create = (extra: object = {}) => call('POST', '/api/tasks', { title: 'Phase four', projectKey: 'STG', ...extra });
   const register = (github: string, project = 'STG') => call('POST', `/api/projects/${project}/repositories`, { github, layer: 'Test', purpose: 'Synthetic reference.' });
   beforeEach(async () => {
@@ -28,11 +31,12 @@ describe('phase 4 task labels and explicit attachments', () => {
   });
   afterEach(async () => { await app?.close(); await rm(directory, { recursive: true, force: true }); });
 
-  it('persists normalized free labels, filters exactly and rejects no-op or stale label edits', async () => {
+  it('persists normalized organization labels, filters exactly and rejects no-op or stale label edits', async () => {
+    await defineLabels('release ready', 'ux', 'type:custom', 'new', 'stale');
     const response = await create({ labels: ['  Ｒｅｌｅａｓｅ　 Ready ', 'release ready', 'UX', 'type:custom'] });
     expect(response.statusCode).toBe(201);
     const task = response.json().task;
-    expect(task).toMatchObject({ type: 'task', labels: ['release ready', 'ux', 'type:custom'], pullRequests: [] });
+    expect(task).toMatchObject({ labels: ['release ready', 'ux', 'type:custom'], pullRequests: [] });
     expect((await call('GET', '/api/tasks?label=UX')).json()).toMatchObject({ total: 1, tasks: [{ id: task.id }] });
     expect((await call('GET', '/api/tasks?label=release')).json().total).toBe(0);
     expect((await call('PATCH', `/api/tasks/${task.id}`, { version: 1, labels: ['release ready', 'ux', 'type:custom'] })).statusCode).toBe(400);
@@ -42,6 +46,7 @@ describe('phase 4 task labels and explicit attachments', () => {
   });
 
   it('bounds label arrays and rejects blank, expanded, control and invisible labels', async () => {
+    await defineLabels(...Array.from({ length: 20 }, (_, i) => `${i}`), 'x'.repeat(40));
     for (const labels of [[' '], ['x'.repeat(41)], ['bad\nlabel'], ['bad\u200blabel'], Array.from({ length: 21 }, (_, i) => `label-${i}`), [123]]) {
       expect((await create({ labels })).statusCode).toBe(400);
     }
@@ -160,11 +165,13 @@ describe('phase 4 task labels and explicit attachments', () => {
   });
 
   it('upgrades a synthetic 0014 database without changing task versions or audit history', async () => {
+    await defineLabels('old-test');
     const task = (await create({ repositories: ['Arzov/stg-api'], labels: ['old-test'], pullRequests: [] })).json().task;
     await app.close();
     const legacy = new Database(join(directory, 'app.sqlite'));
     try {
-      legacy.exec('ALTER TABLE task DROP COLUMN labels; ALTER TABLE task DROP COLUMN pull_requests;');
+      undoLabelCatalog(legacy);
+      legacy.exec('DROP TABLE user_mfa; DROP TABLE publication; ALTER TABLE task DROP COLUMN labels; ALTER TABLE task DROP COLUMN pull_requests;');
       legacy.prepare('DELETE FROM __drizzle_migrations WHERE created_at >= ?').run(1793000000015);
     } finally { legacy.close(); }
     app = await createApp(settings());

@@ -8,8 +8,8 @@ import { NewTask, TaskDetails } from '../../apps/web/src/TaskForms.tsx';
 import { choose } from '../ui.ts';
 import type { Task } from '../../packages/domain/src/tasks.ts';
 
-const catalog = { organization: { key: 'ARZ', name: 'Arzov' }, revision: 'test', projects: [{ key: 'ARZ', name: 'Arzov' }], agents: [{ key: 'ceo', name: 'CEO', role: 'ceo' }], skills: [] };
-const base: Task = { id: 'task', identifier: 'ARZ-1', title: 'Synthetic task', description: 'Description', projectKey: 'ARZ', priority: 'medium', type: 'task', department: null, targetDate: null, repositories: [], resolution: null, archivedAt: null, status: 'backlog', version: 1, createdBy: 'admin', createdAt: '2026-10-26T00:00:00Z', updatedAt: '2026-10-26T00:00:00Z' };
+const catalog = { organization: { key: 'ARZ', name: 'Arzov' }, revision: 'test', projects: [{ key: 'ARZ', name: 'Arzov' }], agents: [{ key: 'ceo', name: 'CEO', role: 'ceo' }], skills: [], labels: ['bug'] };
+const base: Task = { id: 'task', identifier: 'ARZ-1', title: 'Synthetic task', description: 'Description', projectKey: 'ARZ', priority: 'medium', targetDate: null, repositories: [], resolution: null, archivedAt: null, status: 'backlog', version: 1, createdBy: 'admin', createdAt: '2026-10-26T00:00:00Z', updatedAt: '2026-10-26T00:00:00Z' };
 const user = { id: 'admin', email: 'admin@example.com', role: 'admin' as const, mustChangePassword: false, name: 'Synthetic Person', instanceOwner: false, organization: { id: 'org-arzov', key: 'ARZ', name: 'Arzov' }, organizations: [{ id: 'org-arzov', key: 'ARZ', name: 'Arzov', role: 'admin' as const }] };
 const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
@@ -100,36 +100,41 @@ describe('new task and details forms', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/tasks/task', expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ version: 1, status: to, confirmation: word, ...(closing ? { resolution: 'Outcome recorded' } : {}) }) }));
   });
 
-  it('edits the type label, department and target date and previews the markdown checklist', async () => {
+  it('edits the target date and labels from the organization vocabulary, and previews the markdown checklist', async () => {
     const task = { ...base, description: '## Objective\nShip it\n\n## Tasks\n- [ ] Draft\n- [x] Review' };
     const fetchMock = server(task);
     await details(task);
     await userEvent.click(screen.getByRole('button', { name: 'Preview' }));
     expect(screen.getByRole('heading', { name: 'Objective' })).toBeInTheDocument();
-    expect(screen.getAllByRole('checkbox').map((box) => box.getAttribute('aria-checked'))).toEqual(['false', 'true']);
+    // The checklist boxes of the preview, not the label picker's.
+    expect(screen.getAllByRole('checkbox').filter((box) => !box.id.startsWith('task-label-')).map((box) => box.getAttribute('aria-checked'))).toEqual(['false', 'true']);
     await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
     expect(screen.getByLabelText('Project')).toBeDisabled();
     expect(screen.getByLabelText('Project')).toHaveTextContent('Arzov');
-    await choose(userEvent, 'Type', 'type:bug');
-    await choose(userEvent, 'Department', 'Technology');
+    // Type and department no longer exist: only the vocabulary's labels, picked from a list.
+    expect(screen.queryByLabelText('Type')).toBeNull();
+    expect(screen.queryByLabelText('Department')).toBeNull();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'bug' }));
     fireEvent.change(screen.getByLabelText('Target date'), { target: { value: '2026-12-01' } });
     await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(await screen.findByText('Changes saved.')).toBeTruthy();
-    expect(fetchMock).toHaveBeenCalledWith('/api/tasks/task', expect.objectContaining({ body: JSON.stringify({ version: 1, type: 'bug', department: 'tch', targetDate: '2026-12-01' }) }));
+    expect(fetchMock).toHaveBeenCalledWith('/api/tasks/task', expect.objectContaining({ body: JSON.stringify({ version: 1, targetDate: '2026-12-01', labels: ['bug'] }) }));
   });
 
-  it('creates a task with a type label and a description template, and shows a closed task resolution', async () => {
+  it('creates a task with a description template, and shows a closed task resolution', async () => {
     const fetchMock = vi.fn(async () => json({ task: base }, 201));
     vi.stubGlobal('fetch', fetchMock);
     const props = { onClose: vi.fn(), onCreated: vi.fn(), onSessionExpired: vi.fn() };
     render(<NewTask catalog={catalog} {...props} />);
     expect(screen.getByLabelText('Description')).toHaveValue('## Objective\n\n\n## Tasks\n- [ ] ');
     await userEvent.type(screen.getByLabelText('Title'), 'New feature');
-    await choose(userEvent, 'Type', 'type:feature');
+    expect(screen.queryByLabelText('Type')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Create task' }));
     await waitFor(() => expect(props.onCreated).toHaveBeenCalled());
     const body = JSON.parse(String((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body));
-    expect(body).toMatchObject({ title: 'New feature', type: 'feature', department: null, targetDate: null, projectKey: 'ARZ' });
+    expect(body).toMatchObject({ title: 'New feature', targetDate: null, projectKey: 'ARZ' });
+    expect(body).not.toHaveProperty('type');
+    expect(body).not.toHaveProperty('department');
     cleanup();
     server({ ...base, status: 'done', resolution: 'Shipped **v1**' });
     await details({ ...base, status: 'done', resolution: 'Shipped **v1**' });

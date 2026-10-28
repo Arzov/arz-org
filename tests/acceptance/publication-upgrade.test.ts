@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { openPersistence } from '../../packages/persistence/src/index.ts';
+import { undoLabelCatalog } from '../migration-fixture.ts';
 
 let directory: string;
 beforeEach(async () => { directory = await mkdtemp(join(tmpdir(), 'arz-publication-upgrade-')); });
@@ -35,7 +36,8 @@ it('upgrades synthetic 0013 pending proposals without inferring approval targets
   } finally { store.close(); }
   const legacy = new Database(path);
   try {
-    legacy.exec('ALTER TABLE skill_publication DROP COLUMN target_skill_id; ALTER TABLE skill_publication DROP COLUMN target_version; ALTER TABLE task DROP COLUMN labels; ALTER TABLE task DROP COLUMN pull_requests;');
+    undoLabelCatalog(legacy);
+    legacy.exec('DROP TABLE user_mfa; DROP TABLE publication; ALTER TABLE skill_publication DROP COLUMN target_skill_id; ALTER TABLE skill_publication DROP COLUMN target_version; ALTER TABLE task DROP COLUMN labels; ALTER TABLE task DROP COLUMN pull_requests;');
     legacy.prepare('DELETE FROM __drizzle_migrations WHERE created_at >= ?').run(1793000000014);
   } finally { legacy.close(); }
   store = openPersistence(path);

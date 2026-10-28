@@ -3,7 +3,7 @@ import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest }
 import rateLimit from '@fastify/rate-limit';
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
-import { hashPassword } from 'better-auth/crypto';
+import { hashPassword, verifyPassword } from 'better-auth/crypto';
 import { z } from 'zod';
 import { openPersistence, schema, writePrivateFile } from '../../../packages/persistence/src/index.ts';
 import { readFile, rm } from 'node:fs/promises';
@@ -17,6 +17,8 @@ import { registerTaskRoutes } from './tasks.ts';
 import { registerDefinitionRoutes } from './definitions.ts';
 import { createRunWorkspaces } from './workspace.ts';
 import { importDefinitions } from './import.ts';
+import { createSecondFactor, registerMfaRoutes } from './mfa.ts';
+import { registerPublicationRoutes, type Publisher } from './publication.ts';
 import { publicUser, registerOrganizationRoutes, resolveOrganization, type Actor } from './organizations.ts';
 
 export interface AppOptions {
@@ -41,11 +43,15 @@ export interface AppOptions {
   environment?: (userId: string) => { env: Record<string, string>; deniedPaths: string[] };
   /** URL agents use to reach this API's MCP endpoint from inside the runtime. */
   mcpUrl?: string;
+  /** Publishes the app through Cloudflare. Without one, publishing settings are unavailable. */
+  publisher?: Publisher;
+  /** Pause before retrying a momentary runtime failure (tests shorten it). */
+  runRetryDelayMs?: number;
 }
 
 const email = z.email().max(254).transform((value) => value.toLowerCase());
 const password = z.string().min(12).max(128);
-const signInInput = z.strictObject({ email, password: z.string().min(1).max(128) });
+const signInInput = z.strictObject({ email, password: z.string().min(1).max(128), code: z.string().max(32).transform((value) => value.replace(/\s+/g, '')).pipe(z.string().min(6).max(16)).optional() });
 const passwordInput = z.strictObject({ currentPassword: z.string().min(1).max(128), newPassword: password });
 
 function fail(reply: FastifyReply, status: number, error: string) {
@@ -60,8 +66,10 @@ function authHeaders(request: FastifyRequest): Headers {
   return headers;
 }
 
-function copyCookies(response: Response, reply: FastifyReply): void {
-  const cookies = response.headers.getSetCookie();
+/** Cookies set while someone is on an HTTPS origin (a published address) are Secure, whatever the configured base URL. */
+function copyCookies(response: Response, reply: FastifyReply, request: FastifyRequest): void {
+  const secure = request.headers.origin?.startsWith('https:') ?? false;
+  const cookies = response.headers.getSetCookie().map((cookie) => secure && !/;\s*secure/i.test(cookie) ? `${cookie}; Secure` : cookie);
   if (cookies.length) reply.header('set-cookie', cookies);
 }
 
@@ -100,6 +108,8 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
       console.info(`Arzov Org needs first-run setup. Open the app and enter the one-time token from ${options.setupTokenFile}.`);
     }
 
+    // The configured address, plus the published one while publishing runs.
+    const trustedOrigins = () => [base.origin, ...options.publisher?.status().url ? [new URL(options.publisher.status().url!).origin] : []];
     const auth = betterAuth({
       appName: 'Arzov Org',
       baseURL: base.origin,
@@ -107,7 +117,7 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
       secret: options.authSecret,
       database: drizzleAdapter(persistence.db, { provider: 'sqlite', schema }),
       emailAndPassword: { enabled: true, disableSignUp: true, minPasswordLength: 12, maxPasswordLength: 128 },
-      trustedOrigins: [base.origin],
+      trustedOrigins: () => trustedOrigins(),
       user: {
         additionalFields: {
           role: { type: 'string', required: true, defaultValue: 'collaborator', input: false },
@@ -124,11 +134,13 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
     });
     // Fail startup rather than deferring invalid auth configuration to a login request.
     await auth.$context;
-    app = Fastify({ logger: false, trustProxy: false, bodyLimit: 16 * 1024 });
+    // Behind a tunnel on this host, the client address comes from the tunnel's forwarding header.
+    app = Fastify({ logger: false, trustProxy: options.publisher ? ['127.0.0.1', '::1'] : false, bodyLimit: 16 * 1024 });
     const server = app;
     // One shared fence for verification/session issuance and password rotation.
     // Only one backend process/application instance may access this database.
     const credentialLock = createCredentialLock();
+    const secondFactor = createSecondFactor({ persistence, authSecret: options.authSecret, now });
     server.addHook('onClose', async () => { persistence.close(); });
     server.addHook('onRequest', async (request, reply) => {
       reply.header('cache-control', 'no-store');
@@ -137,9 +149,9 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
       reply.header('referrer-policy', 'no-referrer');
       reply.header('permissions-policy', 'camera=(), microphone=(), geolocation=()');
       reply.header('content-security-policy', "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'");
-      if (base.protocol === 'https:') reply.header('strict-transport-security', 'max-age=31536000');
+      if (base.protocol === 'https:' || options.publisher?.status().state === 'running') reply.header('strict-transport-security', 'max-age=31536000');
       // The MCP endpoint is bearer-authenticated and cookie-free, so browser same-origin rules do not apply.
-      if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method) && request.headers.origin !== base.origin && request.url !== '/api/mcp') {
+      if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method) && !trustedOrigins().includes(request.headers.origin ?? '') && request.url !== '/api/mcp') {
         return fail(reply, 403, 'Same-origin request required');
       }
     });
@@ -184,11 +196,13 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
     registerDefinitionRoutes(server, { persistence, authorize: (request, reply) => authorize(request, reply, true), now });
     registerConnectionRoutes(server, {
       connections: options.connections, authorize: (request, reply) => authorize(request, reply, true),
+      githubLoginBlock: (actor) => actor.role === 'admin' || (actor.organizationId && persistence.organizations.get(actor.organizationId)?.githubOrganization)
+        ? undefined : 'An admin must link the organization\'s GitHub first (Connectors → Organization).',
       githubBlock: async (actor) => {
         const login = actor.organizationId && persistence.organizations.get(actor.organizationId)?.githubOrganization;
         if (!login) return undefined;
         const membership = await options.connections?.(actor.id).githubMembership?.check(login).catch(() => 'not-connected' as const);
-        return membership === 'member' ? undefined : `Repositories are limited to members of the ${login} GitHub organization. Connect your GitHub account in My connections with an account that belongs to it.`;
+        return membership === 'member' ? undefined : `Repositories are limited to members of the ${login} GitHub organization. Connect your GitHub account in Connectors with an account that belongs to it.`;
       },
     });
     const runTokens = createRunTokens();
@@ -196,9 +210,10 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
     registerChatRoutes(server, { persistence, runContext: mcpRunContext(runTokens, options.mcpUrl ?? `${base.origin}/api/mcp`), runner: options.agentRunner, workspace: (run, actor) => {
       const definitions = persistence.definitions.in(actor.organizationId);
       return workspaces.prepare({
-        runId: run.runId, organization: persistence.organizations.get(actor.organizationId)!.name, agents: definitions.agents(), primaryKey: run.agentKey, skills: definitions.runtimeSkills(actor.id),
+        // One folder per chat session (recreated for each run): runtimes remember the folder a conversation started in.
+        runId: run.sessionId, organization: persistence.organizations.get(actor.organizationId)!.name, agents: definitions.agents(), primaryKey: run.agentKey, skills: definitions.runtimeSkills(actor.id),
       });
-    }, environment: options.environment, authorize: (request, reply) => authorize(request, reply, true), now });
+    }, environment: options.environment, retryDelayMs: options.runRetryDelayMs, authorize: (request, reply) => authorize(request, reply, true), now });
     server.get('/api/health', async () => ({ status: 'ok' }));
     const sessionHandler = async (request: FastifyRequest, reply: FastifyReply) => {
       const user = await authenticate(request, reply);
@@ -215,9 +230,19 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
       const input = signInInput.safeParse(request.body);
       if (!input.success) return fail(reply, 400, 'Invalid request');
       return credentialLock.run(input.data.email, async () => {
-        const response = await auth.api.signInEmail({ headers: authHeaders(request), body: input.data, asResponse: true });
+        // With two-step verification on, the code is checked before any session exists, and only after the password is right.
+        const person = persistence.findUser(input.data.email);
+        if (person && secondFactor.enabled(person.id)) {
+          const hash = persistence.security.passwordHash(person.id);
+          if (!hash || !await verifyPassword({ hash, password: input.data.password })) return fail(reply, 401, 'Authentication failed');
+          if (!input.data.code) return reply.code(401).send({ error: 'Authentication failed', mfaRequired: true });
+          // The password was right, so saying what is wrong with the code reveals nothing.
+          if (secondFactor.locked(person.id)) return fail(reply, 429, 'Too many wrong codes. Wait a few minutes and try again.');
+          if (!secondFactor.verify(person.id, input.data.code)) return reply.code(401).send({ error: secondFactor.locked(person.id) ? 'Too many wrong codes. Wait a few minutes and try again.' : 'That code is not right.', mfaRequired: true });
+        }
+        const response = await auth.api.signInEmail({ headers: authHeaders(request), body: { email: input.data.email, password: input.data.password }, asResponse: true });
         if (!response.ok) return fail(reply, response.status === 429 ? 429 : 401, 'Authentication failed');
-        copyCookies(response, reply);
+        copyCookies(response, reply, request);
         return { success: true };
       });
     });
@@ -226,7 +251,7 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
       if (!input.success) return fail(reply, 400, 'Invalid request');
       const response = await auth.api.signOut({ headers: authHeaders(request), asResponse: true });
       if (!response.ok) return fail(reply, 401, 'Authentication failed');
-      copyCookies(response, reply);
+      copyCookies(response, reply, request);
       return { success: true };
     });
     // Never expose the general Better Auth router: only the three routes above are public.
@@ -249,10 +274,18 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
         });
         if (!response.ok) return fail(reply, 400, 'Password change failed');
         persistence.finishPasswordRotation(user.id);
-        copyCookies(response, reply);
+        copyCookies(response, reply, request);
         return { success: true };
       });
     });
+    registerPublicationRoutes(server, { persistence, publisher: options.publisher, now, authenticate: (request, reply) => authenticate(request, reply, true) });
+    server.addHook('onReady', async () => {
+      // A restart brings back whatever was published; failures show in the status, not at startup.
+      const saved = persistence.security.publication.get();
+      if (options.publisher && saved.mode !== 'off') void options.publisher.apply(saved);
+    });
+    server.addHook('onClose', async () => { await options.publisher?.stop(); });
+    registerMfaRoutes(server, { persistence, secondFactor, now, authenticate: (request, reply) => authenticate(request, reply), lock: (key, operation) => credentialLock.run(key, operation) });
     registerOrganizationRoutes(server, {
       persistence, now, setupToken: () => setupToken, connections: options.connections,
       authorize: (request, reply, admin = false) => authorize(request, reply, true, admin),

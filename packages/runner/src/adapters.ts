@@ -125,6 +125,7 @@ const opencode: HarnessAdapter = {
         '--', input.prompt,
       ],
       env: {
+        TMPDIR: `${input.cwd}/tmp`,
         OPENCODE_CONFIG_CONTENT: JSON.stringify({
           $schema: 'https://opencode.ai/config.json', autoupdate: false, share: 'disabled', permission: NON_INTERACTIVE,
           agent: {

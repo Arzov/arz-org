@@ -50,6 +50,9 @@ describe('Arzov Org MCP task tools for agent runs', () => {
     return { isError: !!result.isError, data: JSON.parse(result.content[0]!.text) };
   };
 
+  /** Admins define the label vocabulary in the app; agents can only use it. */
+  const defineLabels = async (...names: string[]) => { for (const name of names) await app.inject({ method: 'POST', url: '/api/labels', headers: headers(), payload: { name } }); };
+
   /** Runs one chat message and hands the test the per-run MCP token while the run is active. */
   async function withRunToken(test: (token: string, input: RunInput) => Promise<void>) {
     const session = (await app.inject({ method: 'POST', url: '/api/chat/sessions', headers: headers(), payload: { agentKey: 'ceo', harness: 'claude', model: 'sonnet' } })).json().session;
@@ -85,7 +88,8 @@ describe('Arzov Org MCP task tools for agent runs', () => {
       expect((await rpc(token, { jsonrpc: '2.0', method: 'notifications/initialized' })).statusCode).toBe(202);
       expect((await rpc(token, { jsonrpc: '2.0', id: 2, method: 'ping' })).json()).toEqual({ jsonrpc: '2.0', id: 2, result: {} });
       const tools = (await rpc(token, { jsonrpc: '2.0', id: 3, method: 'tools/list' })).json().result.tools;
-      expect(tools.map((tool: { name: string }) => tool.name)).toEqual(['list_tasks', 'get_task', 'create_task', 'update_task', 'list_repositories', 'get_repository']);
+      expect(tools.find((tool: { name: string }) => tool.name === 'create_task').description).toMatch(/Only when the person asks/);
+      expect(tools.map((tool: { name: string }) => tool.name)).toEqual(['list_tasks', 'list_labels', 'get_task', 'create_task', 'update_task', 'list_repositories', 'get_repository']);
       expect(await call(token, 'list_repositories')).toEqual({ isError: true, data: { error: 'GitHub is not configured' } });
       for (const tool of tools) expect(tool.inputSchema.type).toBe('object');
       expect((await rpc(token, { jsonrpc: '2.0', id: 4, method: 'resources/list' })).json().error.code).toBe(-32601);
@@ -94,8 +98,13 @@ describe('Arzov Org MCP task tools for agent runs', () => {
     });
   });
 
-  it('round-trips labels and explicit PR attachments through the same versioned task rules', async () => {
+  it('round-trips organization labels and explicit PR attachments through the same versioned task rules', async () => {
+    await defineLabels('ux', 'ready');
     await withRunToken(async token => {
+      expect((await call(token, 'list_labels')).data).toEqual({ labels: ['ready', 'ux'] });
+      const invented = await call(token, 'create_task', { title: 'Nope', projectKey: 'STG', labels: ['invented'] });
+      expect(invented.isError).toBe(true);
+      expect(invented.data.error).toMatch(/not an organization label.*Available: ready, ux/s);
       const created = await call(token, 'create_task', { title: 'Linked work', projectKey: 'STG', labels: [' UX ', 'ux'], repositories: ['Arzov/stg-api'], pullRequests: [{ repository: 'Arzov/stg-api', number: 1001 }] });
       expect(created).toMatchObject({ isError: false, data: { labels: ['ux'], repositories: ['Arzov/stg-api'], pullRequests: [{ repository: 'Arzov/stg-api', number: 1001 }] } });
       expect((await call(token, 'list_tasks', { label: 'UX' })).data.total).toBe(1);
@@ -107,11 +116,12 @@ describe('Arzov Org MCP task tools for agent runs', () => {
   });
 
   it('lets the CEO create, read, list and update tasks as a collaborator acting for the human', async () => {
+    await defineLabels('growth');
     await withRunToken(async (token) => {
-      const created = await call(token, 'create_task', { title: 'Write launch plan', projectKey: 'ARZ', type: 'feature', department: 'grw', description: '## Objective\nLaunch\n\n## Tasks\n- [ ] Plan' });
-      expect(created).toMatchObject({ isError: false, data: { identifier: 'ARZ-1', type: 'feature', department: 'grw', status: 'backlog' } });
+      const created = await call(token, 'create_task', { title: 'Write launch plan', projectKey: 'ARZ', labels: ['growth'], description: '## Objective\nLaunch\n\n## Tasks\n- [ ] Plan' });
+      expect(created).toMatchObject({ isError: false, data: { identifier: 'ARZ-1', labels: ['growth'], status: 'backlog' } });
       expect((await call(token, 'get_task', { identifier: 'ARZ-1' })).data.description).toContain('- [ ] Plan');
-      expect((await call(token, 'list_tasks', { department: 'grw' })).data).toMatchObject({ total: 1, tasks: [{ identifier: 'ARZ-1', title: 'Write launch plan' }] });
+      expect((await call(token, 'list_tasks', { label: 'growth' })).data).toMatchObject({ total: 1, tasks: [{ identifier: 'ARZ-1', title: 'Write launch plan' }] });
       let version = created.data.version;
       for (const status of ['todo', 'in_progress', 'in_review']) {
         const updated = await call(token, 'update_task', { identifier: 'ARZ-1', version, status });

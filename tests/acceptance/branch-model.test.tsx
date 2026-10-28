@@ -25,14 +25,17 @@ const collaborator = { id: 'u1', email: 'person@arzov.local', role: 'collaborato
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe('branch models on the Projects page', () => {
-  it('shows each repository\'s effective branch model: GitFlow by default, or the administrator-registered one', () => {
+  it('shows the branch model an administrator registered, and for the rest says the organization\'s own skills define the workflow', () => {
     render(<ProjectsPage data={catalog} user={collaborator} onSessionExpired={vi.fn()} onChanged={vi.fn()} />);
     const repositories = screen.getByRole('list', { name: 'Arzov repositories' });
-    expect(within(repositories).getAllByText('GitFlow')).toHaveLength(1);
+    // No model is assumed: the product ships no GitFlow or any other way of working.
+    expect(within(repositories).getAllByText(/No branch model set/)).toHaveLength(1);
+    expect(within(repositories).getByText(/workflow comes from your organization's skills/)).toBeInTheDocument();
+    expect(within(repositories).queryByText('GitFlow')).toBeNull();
     expect(within(repositories).getByText('Custom branch model')).toBeInTheDocument();
     expect(within(repositories).getByText('Fastlane Match signing branches.')).toBeInTheDocument();
     expect(within(repositories).getByText('{project}-dev')).toBeInTheDocument();
-    expect(within(repositories).getByText('feat/{scope}-{task}-{slug}')).toBeInTheDocument();
+    expect(within(repositories).queryByText('feat/{scope}-{task}-{slug}')).toBeNull();
   });
 
   it('opens a registered model without a merge strategy as no-ff and saves it explicitly', async () => {

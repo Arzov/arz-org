@@ -25,7 +25,7 @@ describe('chat sessions with a primary agent through Claude Code', () => {
   const origin = 'http://localhost:3000';
   const password = 'Synthetic-Chat-Password-2026!';
   const settings = (agentRunner?: AgentRunner) => ({ databasePath: join(directory, 'app.sqlite'), baseUrl: origin, authSecret: 'synthetic-chat-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, agentRunner,
-    environment: (userId: string) => ({ env: { HOME: `/homes/${userId}`, PATH: '/bin' }, deniedPaths: ['/homes'] }) });
+    environment: (userId: string) => ({ env: { HOME: `/homes/${userId}`, PATH: '/bin' }, deniedPaths: ['/homes'] }), runRetryDelayMs: 1 });
   const headers = () => ({ origin, cookie });
 
   async function login(email: string, secret: string) {
@@ -177,6 +177,82 @@ describe('chat sessions with a primary agent through Claude Code', () => {
     expect(calls[1]!.invocation.args).toEqual(expect.arrayContaining(['--session', 'ses_runtime', '-m', 'openai/gpt-4.1']));
   });
 
+  const transient = { kind: 'result' as const, isError: true, text: 'Unexpected server error. Check server logs for details.', costUsd: null };
+
+  it('retries a momentary OpenCode server error that happens before any output, and answers normally', async () => {
+    const { id } = (await open({ agentKey: 'ceo', harness: 'opencode', model: 'opencode/big-pickle' })).json().session;
+    const attempts = [scripted([{ kind: 'session', sessionId: 'ses_a' }, transient]), scripted([{ kind: 'session', sessionId: 'ses_b' }, { kind: 'text', agent: 'ceo', text: 'Hola, ¿en qué te ayudo?' }])];
+    script = (input) => attempts.shift()!(input);
+    await send(id, { body: 'hola', model: 'opencode/big-pickle', effort: null });
+    const current = await settled(id);
+    expect(calls).toHaveLength(2);
+    expect(current.runs[0]).toMatchObject({ status: 'succeeded', error: null });
+    expect(current.messages.filter((message: { role: string }) => message.role === 'ceo').map((message: { body: string }) => message.body)).toEqual(['Hola, ¿en qué te ayudo?']);
+  });
+
+  it('does not retry once the runtime has produced output or for other failures, and says how many times it tried', async () => {
+    const { id } = (await open({ agentKey: 'ceo', harness: 'opencode', model: 'opencode/big-pickle' })).json().session;
+    // After output (text, tools, thinking) a retry could repeat work: the failure is reported as it is.
+    script = scripted([{ kind: 'text', agent: 'ceo', text: 'Working on it' }, transient]);
+    await send(id, { body: 'one', model: 'opencode/big-pickle', effort: null });
+    expect((await settled(id)).runs[0]).toMatchObject({ status: 'failed', error: 'Unexpected server error. Check server logs for details.' });
+    expect(calls).toHaveLength(1);
+    // Failures that are not momentary are not retried either.
+    calls.length = 0;
+    script = scripted([{ kind: 'result', isError: true, text: 'Not logged in · Please run /login', costUsd: null }]);
+    await send(id, { body: 'two', model: 'opencode/big-pickle', effort: null });
+    await vi.waitFor(async () => expect((await thread(id)).runs.filter((run: { status: string }) => run.status === 'failed')).toHaveLength(2));
+    expect(calls).toHaveLength(1);
+    // A server that keeps failing is tried three times, then the person is told what to do.
+    calls.length = 0;
+    script = scripted([transient]);
+    await send(id, { body: 'three', model: 'opencode/big-pickle', effort: null });
+    await vi.waitFor(async () => expect((await thread(id)).runs.filter((run: { status: string }) => run.status === 'failed')).toHaveLength(3));
+    expect(calls).toHaveLength(3);
+    const last = (await thread(id)).runs.at(-1);
+    expect(last.error).toMatch(/Unexpected server error.*Tried 3 times.*send the message again or choose another model/i);
+  });
+
+  it('gives every run of a chat session the same working directory, so runtimes that remember it can resume', async () => {
+    // OpenCode and Claude Code tie a conversation to the folder it started in: a new random folder per run made every resume fail.
+    const first = (await open({ agentKey: 'ceo', harness: 'opencode', model: 'opencode/big-pickle' })).json().session;
+    const other = (await open({ agentKey: 'ceo', harness: 'opencode', model: 'opencode/big-pickle' })).json().session;
+    script = scripted([{ kind: 'session', sessionId: 'ses_a' }, { kind: 'text', agent: 'ceo', text: 'one' }]);
+    await send(first.id, { body: 'first', model: 'opencode/big-pickle', effort: null });
+    await settled(first.id);
+    await send(first.id, { body: 'second', model: 'opencode/big-pickle', effort: null });
+    await vi.waitFor(async () => expect((await thread(first.id)).runs).toHaveLength(2));
+    await settled(first.id);
+    await send(other.id, { body: 'elsewhere', model: 'opencode/big-pickle', effort: null });
+    await settled(other.id);
+    expect(calls).toHaveLength(3);
+    expect(calls[0]!.invocation.cwd).toBe(calls[1]!.invocation.cwd);
+    expect(calls[0]!.invocation.cwd).toContain(first.id);
+    expect(calls[2]!.invocation.cwd).not.toBe(calls[0]!.invocation.cwd);
+    // The second run does resume the runtime session the first one reported.
+    expect(calls[1]!.invocation.args).toEqual(expect.arrayContaining(['--session', 'ses_a']));
+  });
+
+  it('forgets runtime sessions that were tied to a throwaway folder when upgrading, so the next message starts a working one', async () => {
+    const { id } = (await open({ agentKey: 'ceo', harness: 'opencode', model: 'opencode/big-pickle' })).json().session;
+    script = scripted([{ kind: 'session', sessionId: 'ses_stale' }, { kind: 'text', agent: 'ceo', text: 'hi' }]);
+    await send(id, { body: 'hola', model: 'opencode/big-pickle', effort: null });
+    await settled(id);
+    await app.close();
+    const legacy = new Database(join(directory, 'app.sqlite'));
+    try { legacy.prepare('DELETE FROM __drizzle_migrations WHERE created_at >= ?').run(1793000000022); } finally { legacy.close(); }
+    app = await createApp(settings(runner));
+    cookie = await login('admin@arzov.local', password);
+    calls.length = 0;
+    script = scripted([{ kind: 'session', sessionId: 'ses_fresh' }, { kind: 'text', agent: 'ceo', text: 'again' }]);
+    await send(id, { body: 'sigues ahi?', model: 'opencode/big-pickle', effort: null });
+    await vi.waitFor(async () => expect((await thread(id)).runs).toHaveLength(2));
+    await settled(id);
+    expect(calls[0]!.invocation.args).not.toContain('--session');
+    // The conversation so far is replayed to the new runtime session from the app's own history.
+    expect(calls[0]!.prompt).toContain('hola');
+  });
+
   it('runs Codex sessions without resuming before the CLI reports a thread', async () => {
     const { id } = (await open({ agentKey: 'ceo', harness: 'codex', model: 'default', effort: 'ultra' })).json().session;
     script = scripted([{ kind: 'result', isError: true, text: 'Not signed in', costUsd: null }], { exitCode: 1, failure: 'Codex exited with code 1' });
@@ -297,7 +373,9 @@ describe('chat sessions with a primary agent through Claude Code', () => {
     expect(current.runs.map((run: { id: string; parentRunId: string | null }) => [run.id, run.parentRunId])).toEqual([['r1', null], ['r2', 'r1']]);
     await send('c1', { body: 'Follow-up', model: 'opus' });
     await settled('c1');
-    expect(calls.at(-1)!.invocation.args).toContain('--resume');
+    // Migration 0022 forgets runtime sessions started in throwaway folders: the follow-up starts a fresh one and gets the history.
+    expect(calls.at(-1)!.invocation.args).not.toContain('--resume');
+    expect(calls.at(-1)!.prompt).toContain('hola');
     expect((await thread('c1')).session.title).toBe('ARZ-1 · Legacy chat');
   });
 

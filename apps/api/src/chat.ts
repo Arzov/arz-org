@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { inheritRuntimeSelection } from '../../../packages/domain/src/runtime-selection.ts';
-import { classifyRunError, HARNESSES, isValidEffort, isValidModel, type Harness } from '../../../packages/domain/src/runtimes.ts';
+import { classifyRunError, HARNESSES, isTransientRunError, isValidEffort, isValidModel, type Harness } from '../../../packages/domain/src/runtimes.ts';
 import type { ChatMessage } from '../../../packages/domain/src/chat.ts';
 import { TaskError, type TaskActor } from '../../../packages/domain/src/tasks.ts';
 import type { openPersistence } from '../../../packages/persistence/src/index.ts';
@@ -57,6 +57,8 @@ export function registerChatRoutes(server: FastifyInstance, options: {
   environment?: (userId: string) => { env: Record<string, string>; deniedPaths: string[] };
   authorize: (request: FastifyRequest, reply: FastifyReply) => Promise<ChatActor | undefined>;
   now: () => Date;
+  /** Wait before trying a momentary runtime failure again (milliseconds). */
+  retryDelayMs?: number;
 }): void {
   const { persistence, now } = options;
   persistence.chat.failInterrupted(now());
@@ -80,6 +82,7 @@ export function registerChatRoutes(server: FastifyInstance, options: {
     if (!agent || agent.reportsTo) throw new TaskError(400, 'Only primary agents can be selected');
   }
 
+  const MAX_TRIES = 3;
   async function execute(run: BegunRun, model: string, prompt: string, actor: ChatActor, runner: AgentRunner) {
     const { chat } = persistence;
     const adapter = adapters[run.harness];
@@ -115,8 +118,23 @@ export function registerChatRoutes(server: FastifyInstance, options: {
       });
       // Run-specific variables (MCP token, OpenCode config) win over the person's base environment.
       const invocation = { ...built, env: { ...personal?.env, ...built.env } };
-      const outcome = await runner.run({ invocation, prompt, onEvent, parse: adapter.parse, signal: controller.signal });
-      const error = outcome.stopped ? outcome.failure : resultError ?? outcome.failure;
+      // A momentary provider error before any output is tried again (up to three times in all): nothing was done yet, so repeating is safe.
+      let tries = 0;
+      let produced = false;
+      const attempt = () => runner.run({ invocation, prompt, parse: adapter.parse, signal: controller.signal, onEvent: (event) => {
+        if (event.kind !== 'session' && event.kind !== 'result') produced = true;
+        onEvent(event);
+      } });
+      let outcome = await attempt();
+      for (tries = 1; tries < MAX_TRIES && !outcome.stopped && !produced && isTransientRunError(resultError ?? outcome.failure) && !controller.signal.aborted; tries++) {
+        await new Promise((resolve) => setTimeout(resolve, (options.retryDelayMs ?? 1500) * tries));
+        resultError = null;
+        outcome = await attempt();
+      }
+      let error = outcome.stopped ? outcome.failure : resultError ?? outcome.failure;
+      if (!outcome.stopped && !produced && tries > 1 && isTransientRunError(error)) error = `${error} Tried ${tries} times; the model service may be busy. Send the message again or choose another model.`;
+      // The folder is shared by every run of this session: it must be gone before the run counts as finished and the next one may start.
+      await prepared.release().catch(() => undefined);
       chat.finish(run, error, outcome.stopped ? null : classifyRunError(error), now(), !!outcome.stopped);
     } catch {
       // Persistence may already be closed during shutdown; startup then marks the run interrupted.

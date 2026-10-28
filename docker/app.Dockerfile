@@ -27,6 +27,18 @@ RUN arch="${TARGETARCH:-$(dpkg --print-architecture)}" && cd /tmp \
   && grep " gh_${GH_VERSION}_linux_${arch}.tar.gz\$" "gh_${GH_VERSION}_checksums.txt" | sha256sum -c - \
   && tar -xzf "gh_${GH_VERSION}_linux_${arch}.tar.gz" && install -m 0755 "gh_${GH_VERSION}_linux_${arch}/bin/gh" /usr/local/bin/gh \
   && rm -rf /tmp/gh_* && mkdir -p /home/node/users && chown -R node:node /home/node
+# Publishing: ngrok from the vendor's signed apt repository (no checksum is published for its archives), and Cloudflare Tunnel (a quick link or the person's own domain). Pinned and verified against the published checksums.
+ARG CLOUDFLARED_VERSION=2026.10.5
+RUN arch="${TARGETARCH:-$(dpkg --print-architecture)}" && cd /tmp \
+  && case "$arch" in \
+    amd64) cf_sha=e1bc0cf084fd9e590554fe769a86b1db46701c3f847a43d902f7b974a4e16298 ;; \
+    arm64) cf_sha=72e0d05a67e09da87cf495e409a28c3cc5994dd23fc66a982eebea6a55923b7d ;; \
+    *) echo "unsupported architecture $arch" >&2; exit 1 ;; esac \
+  && curl -fsSLo cloudflared "https://github.com/cloudflare/cloudflared/releases/download/${CLOUDFLARED_VERSION}/cloudflared-linux-${arch}" && echo "${cf_sha}  cloudflared" | sha256sum -c - \
+  && install -m 0755 cloudflared /usr/local/bin/cloudflared && rm -f /tmp/cloudflared
+RUN curl -fsSL https://ngrok-agent.s3.amazonaws.com/ngrok.asc -o /etc/apt/trusted.gpg.d/ngrok.asc \
+  && echo "deb https://ngrok-agent.s3.amazonaws.com bookworm main" > /etc/apt/sources.list.d/ngrok.list \
+  && apt-get update && apt-get install -y --no-install-recommends ngrok && rm -rf /var/lib/apt/lists/*
 COPY --from=build --chown=node:node /app/package.json ./package.json
 COPY --from=build --chown=node:node /app/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/apps ./apps

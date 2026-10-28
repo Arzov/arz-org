@@ -6,10 +6,12 @@ import type Database from 'better-sqlite3';
  */
 export function undoOrganizations(database: Database.Database): void {
   database.pragma('foreign_keys = OFF');
+  // The old task table copy below still carries the type and department columns.
+  undoLabelCatalog(database);
   database.exec(`
     DROP TABLE IF EXISTS skill_publication; DROP TABLE IF EXISTS skill_version; DROP TABLE IF EXISTS skill;
     DROP TABLE IF EXISTS agent_version; DROP TABLE IF EXISTS agent; DROP TABLE IF EXISTS repository;
-    DROP TABLE IF EXISTS membership;
+    DROP TABLE IF EXISTS membership; DROP TABLE IF EXISTS user_mfa; DROP TABLE IF EXISTS publication; DROP TABLE IF EXISTS task_label;
     ALTER TABLE user DROP COLUMN last_organization_id;
     ALTER TABLE user DROP COLUMN instance_owner;
     DROP INDEX IF EXISTS chat_session_organization_idx;
@@ -41,4 +43,13 @@ export function undoOrganizations(database: Database.Database): void {
   // 0012 names the first organization after the installation snapshot, which current installations no longer write.
   database.prepare("INSERT OR IGNORE INTO installation (id, revision, snapshot, initialized_at) VALUES (1, 'legacy', json_object('organization', json_object('key', 'arzov', 'name', 'Arzov')), ?)").run(Date.now());
   database.prepare('DELETE FROM __drizzle_migrations WHERE created_at >= 1793000000012').run();
+}
+
+/** Returns a database to its pre-label-catalog shape (0021): the `type` and `department` columns are back and the vocabulary is gone. */
+export function undoLabelCatalog(database: Database.Database): void {
+  database.exec('DROP TABLE IF EXISTS task_label;');
+  const columns = (database.prepare("SELECT name FROM pragma_table_info('task')").all() as { name: string }[]).map((column) => column.name);
+  if (!columns.includes('type')) database.exec("ALTER TABLE task ADD COLUMN type TEXT NOT NULL DEFAULT 'task';");
+  if (!columns.includes('department')) database.exec('ALTER TABLE task ADD COLUMN department TEXT;');
+  database.prepare('DELETE FROM __drizzle_migrations WHERE created_at >= 1793000000021').run();
 }

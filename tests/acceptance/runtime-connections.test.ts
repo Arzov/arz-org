@@ -220,7 +220,7 @@ describe('GitHub read-only repository access', () => {
     const offline = createGitHub({ owner: 'Arzov', run: vi.fn(async () => null) as unknown as CommandRunner });
     await expect(offline.repositories()).rejects.toMatchObject({ statusCode: 503, message: 'GitHub CLI is not installed' });
     const unauthenticated = createGitHub({ owner: 'Arzov', run: gh({ 'api --paginate --slurp /orgs/Arzov/repos?per_page=100&sort=updated': { code: 4, stdout: '', stderr: 'To get started with GitHub CLI, please run:  gh auth login' } }) });
-    await expect(unauthenticated.repositories()).rejects.toMatchObject({ statusCode: 503, message: 'Connect GitHub in My connections to see repositories.' });
+    await expect(unauthenticated.repositories()).rejects.toMatchObject({ statusCode: 503, message: 'Connect GitHub in Connectors to see repositories.' });
     const garbled = createGitHub({ owner: 'Arzov', run: gh({ 'api --paginate --slurp /orgs/Arzov/repos?per_page=100&sort=updated': { code: 0, stdout: 'nope' } }) });
     await expect(garbled.repositories()).rejects.toThrow('Unreadable GitHub response');
   });

@@ -16,6 +16,8 @@ export interface CatalogData {
   projects: Project[];
   agents: Agent[];
   skills: Skill[];
+  /** The organization's task label vocabulary; only admins change it. */
+  labels?: string[];
 }
 
 /** Everything the organization defines. `retry` reloads it, also after a successful change. */

@@ -46,7 +46,7 @@ export function RuntimePicker({ agents, runtimes, value, onChange, idPrefix }: {
     <Select id={`${idPrefix}-agent`} compact icon={Bot} value={value.agentKey} onChange={chooseAgent} options={primary.map(agent => ({ value: agent.key, label: agent.name }))} />
     <label className="sr-only" htmlFor={`${idPrefix}-runtime`}>Runtime</label>
     <Select id={`${idPrefix}-runtime`} compact icon={Cpu} value={value.harness} onChange={next => chooseRuntime(next as Harness)}
-      options={offered.map(entry => ({ value: entry.harness, label: `${entry.name}${!entry.installed ? ' (not installed)' : !entry.connected ? ' (connect in My connections)' : ''}`, disabled: !entry.installed || !entry.connected }))} />
+      options={offered.map(entry => ({ value: entry.harness, label: `${entry.name}${!entry.installed ? ' (not installed)' : !entry.connected ? ' (connect in Connectors)' : ''}`, disabled: !entry.installed || !entry.connected }))} />
     <label className="sr-only" htmlFor={`${idPrefix}-model`}>Model</label>
     <Select id={`${idPrefix}-model`} compact icon={Sparkles} value={value.model} onChange={model => onChange({ ...value, model, effort: '' })} options={models.map(entry => ({ value: entry.id, label: entry.label }))} />
     <label className="sr-only" htmlFor={`${idPrefix}-effort`}>Effort</label>
