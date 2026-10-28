@@ -35,7 +35,12 @@ export function createClaudeAuth(options: { spawn?: SpawnProcess; env?: NodeJS.P
   const timeoutMs = options.timeoutMs ?? 10 * 60 * 1000;
   let pending: Pending | undefined;
 
-  const launch = (args: string[]) => spawn('claude', args, { cwd: env.HOME ?? '/', env, stdio: ['pipe', 'pipe', 'pipe'] });
+  const launch = (args: string[]) => {
+    const child = spawn('claude', args, { cwd: env.HOME ?? '/', env, stdio: ['pipe', 'pipe', 'pipe'] });
+    // Writing to a CLI that already exited fails (EPIPE); unhandled, that would crash the whole server.
+    child.stdin.on('error', () => undefined);
+    return child;
+  };
 
   /** Runs a short CLI command; resolves stdout regardless of exit code, or null when the CLI is missing. */
   function capture(args: string[]): Promise<string | null> {

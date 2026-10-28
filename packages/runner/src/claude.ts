@@ -171,6 +171,8 @@ export function createProcessRunner(options: { spawn?: SpawnProcess; env?: NodeJ
           signal?.removeEventListener('abort', stop);
           resolve({ exitCode: code, failure: failure ?? (code === 0 ? null : `${cliNames[invocation.command] ?? invocation.command} exited with code ${code}`), ...(stopped ? { stopped } : {}) });
         });
+        // A CLI that exits before reading its input makes the write fail (EPIPE); its exit code already tells the run's outcome.
+        child.stdin.on('error', () => undefined);
         child.stdin.end(invocation.stdin ?? prompt);
       });
     },

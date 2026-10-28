@@ -51,6 +51,8 @@ function createDeviceLogin(spec: Spec, options: Options): DeviceLogin {
         let output = '';
         let started = false;
         const child = spawn(spec.command, spec.loginArgs, { cwd: env.HOME ?? '/', env, stdio: ['pipe', 'pipe', 'pipe'] });
+        // Writing to a CLI that already exited fails (EPIPE); unhandled, that would crash the whole server.
+        child.stdin.on('error', () => undefined);
         const fail = () => { if (!started) reject(new ConnectionError(503, 'Login could not start')); };
         const read = (chunk: string) => {
           output += chunk;

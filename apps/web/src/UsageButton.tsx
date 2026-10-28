@@ -39,12 +39,12 @@ export function UsageButton({ onSessionExpired }: { onSessionExpired: () => void
     </button>
     {open && <div className="usage-panel" role="dialog" aria-label="Provider usage">
       <div className="usage-panel-heading"><strong>Provider usage</strong>
-        <Button variant="ghost" iconOnly icon={RefreshCw} aria-label="Refresh usage" disabled={updating.length > 0} onClick={() => void refresh()} /></div>
-      {error && <p className="error" role="alert">{error}</p>}
+        <Button variant="ghost" iconOnly icon={RefreshCw} aria-label="Refresh usage" aria-busy={updating.length > 0} className={updating.length ? 'is-refreshing' : ''} disabled={updating.length > 0} onClick={() => void refresh()} /></div>
+      {/* With values on screen a failed refresh keeps them quietly; an error shows only when there is nothing to show. */}
+      {error && !usage?.length && <p className="error" role="alert">{error}</p>}
       {usage?.map(entry => <section key={entry.harness} aria-label={NAMES[entry.harness]} className="usage-panel-provider">
-        <h3>{NAMES[entry.harness]}{updating.includes(entry.harness) && <span className="usage-updating"> · updating…</span>}</h3><ProviderUsage usage={entry} />
+        <h3>{NAMES[entry.harness]}</h3><ProviderUsage usage={entry} />
       </section>)}
-      {!usage && updating.length > 0 && <p className="muted" role="status">Reading usage…</p>}
       {usage && !usage.length && <p className="muted">No connected provider reports usage. Connect one in Connectors.</p>}
     </div>}
   </div>;

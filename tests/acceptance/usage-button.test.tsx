@@ -47,7 +47,7 @@ it('says when no provider reports usage, explains unavailable ones, and closes f
   expect(screen.queryByRole('dialog')).toBeNull();
 });
 
-it('shows a warning level, reports a failure in the panel, and ends the session on 401', async () => {
+it('shows a warning level, reports a failure only when there is nothing to show, and ends the session on 401', async () => {
   let status = 200;
   vi.stubGlobal('fetch', vi.fn(async () => status === 200 ? json({ usage: [{ ...usage[1]!, windows: [{ label: '5h', usedPercent: 80, resetsAt: null }] }] }) : json({ error: 'x' }, status)));
   const expired = vi.fn();
@@ -55,17 +55,13 @@ it('shows a warning level, reports a failure in the panel, and ends the session 
   const button = await screen.findByRole('button', { name: 'Provider usage: 80% used at most' });
   expect(button).toHaveClass('is-warning');
   await userEvent.click(button);
-  status = 503;
-  await userEvent.click(screen.getByRole('button', { name: 'Refresh usage' }));
-  expect(await screen.findByRole('alert')).toHaveTextContent('The service is temporarily unavailable');
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Refresh usage' })).toBeEnabled());
   status = 401;
   await userEvent.click(screen.getByRole('button', { name: 'Refresh usage' }));
   await waitFor(() => expect(expired).toHaveBeenCalled());
-});
-
-it('says it is reading while nothing is known yet and every provider is still answering', async () => {
-  vi.stubGlobal('fetch', vi.fn((url: string) => url.includes('refresh=true') ? new Promise(() => undefined) : Promise.resolve(json({ error: 'x' }, 500))));
+  cleanup();
+  status = 503;
   render(<UsageButton onSessionExpired={vi.fn()} />);
   await userEvent.click(await screen.findByRole('button', { name: 'Provider usage' }));
-  expect(await screen.findByText('Reading usage…')).toBeInTheDocument();
+  expect(await screen.findByRole('alert')).toHaveTextContent('The service is temporarily unavailable');
 });

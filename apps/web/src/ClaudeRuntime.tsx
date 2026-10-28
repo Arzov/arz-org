@@ -100,14 +100,15 @@ export function RuntimePage({ admin = false, onSessionExpired }: { admin?: boole
     ? `Your GitHub account is not a member of the ${github.login} organization on GitHub, so you may not reach its repositories. You can still connect and work with any repository you can access.` : undefined;
   return <div className="runtime-page">
     <PageHeader title="Connectors" description={`${admin ? "The organization's GitHub, and your" : 'Your'} own subscriptions and GitHub. Agents in your chats run with yours; nobody else can use them.`}
-      actions={tab === 'mine' && <Button icon={RefreshCw} disabled={updating.length > 0} onClick={() => void refreshUsage()}>{updating.length ? 'Reading usage…' : 'Refresh usage'}</Button>} />
+      actions={tab === 'mine' && <Button icon={RefreshCw} aria-busy={updating.length > 0} className={updating.length ? 'is-refreshing' : ''} disabled={updating.length > 0} onClick={() => void refreshUsage()}>Refresh usage</Button>} />
     {admin && <div className="tabs" role="tablist" aria-label="Connector groups">{tabs.map(entry => <button key={entry.key} type="button" role="tab" id={`connectors-tab-${entry.key}`} aria-controls="connectors-panel" aria-selected={tab === entry.key}
       className={tab === entry.key ? 'is-active' : undefined} onClick={() => setTab(entry.key)}>{entry.label}</button>)}</div>}
     <div id="connectors-panel" {...admin ? { role: 'tabpanel', 'aria-labelledby': `connectors-tab-${tab}` } : {}}>
       {/* Both panels stay mounted so the organization link is known when the GitHub card is shown; members never see this one. */}
       {admin && <div hidden={tab !== 'organization'}><GitHubOrganization admin onSessionExpired={onSessionExpired} onLink={setGithub} /></div>}
       <div hidden={tab !== 'mine'}>
-        {usageError && <Notice tone="error">{usageError}</Notice>}
+        {/* With values on screen a failed refresh keeps them quietly; an error shows only when there is nothing to show. */}
+        {usageError && !usage?.length && <Notice tone="error">{usageError}</Notice>}
         <ClaudeRuntime onSessionExpired={onSessionExpired} usage={of('claude')} />
         <DeviceConnection name="codex" title="Codex" icon={OpenAIIcon} description="Your ChatGPT plan, signed in with a one-time device code." usage={of('codex')} onSessionExpired={onSessionExpired} />
         <OpenCodeProviders onSessionExpired={onSessionExpired} usage={of('opencode')} />

@@ -16,6 +16,8 @@ export function createCommandRunner(options: { spawn?: SpawnProcess; env?: NodeJ
     let stdout = '';
     let stderr = '';
     const child = spawn(command, args, { cwd: env.HOME ?? '/', env, stdio: ['pipe', 'pipe', 'pipe'] });
+    // A CLI that exits before reading its input makes the write fail (EPIPE); unhandled, that would crash the whole server.
+    child.stdin.on('error', () => undefined);
     const timer = setTimeout(() => child.kill('SIGTERM'), timeoutMs);
     child.stdout.setEncoding('utf8');
     child.stdout.on('data', (chunk: string) => { stdout += chunk; if (until?.(stdout)) child.kill('SIGTERM'); });
