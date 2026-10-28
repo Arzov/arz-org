@@ -14,6 +14,8 @@ export interface ChatSession {
   harness: Harness;
   model: ChatModel;
   effort: ChatEffort | null;
+  /** The project this chat works on, or null for none. */
+  projectKey: string | null;
   createdAt: string;
   updatedAt: string;
 }

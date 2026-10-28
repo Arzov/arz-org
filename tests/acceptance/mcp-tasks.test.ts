@@ -175,6 +175,11 @@ describe('Arzov Org MCP task tools for agent runs', () => {
       expect(unconfirmed).toMatchObject({ isError: true, data: { error: 'Explicit confirmation required' } });
       const closing = await call(token, 'update_task', { identifier: 'ARZ-1', version: checklist.data.version, status: 'done', confirmation: 'accept', resolution: 'Done by agent' });
       expect(closing).toMatchObject({ isError: false, data: { status: 'done', resolution: 'Done by agent' } });
+      // Observations are written as the person, marked with the agent that wrote them.
+      const note = await call(token, 'add_task_comment', { identifier: 'ARZ-1', body: 'Checked the plan with the team.' });
+      expect(note).toMatchObject({ isError: false, data: { body: 'Checked the plan with the team.', agentKey: 'ceo' } });
+      expect((await call(token, 'list_task_comments', { identifier: 'ARZ-1' })).data.comments).toHaveLength(1);
+      expect((await call(token, 'add_task_comment', { identifier: 'ARZ-1', body: '' })).data).toEqual({ error: 'Invalid arguments' });
       expect((await call(token, 'get_task', { identifier: 'ARZ-404' })).data).toEqual({ error: 'Task not found' });
       expect((await call(token, 'create_task', { title: '' })).data).toEqual({ error: 'Invalid arguments' });
       const listed = (await app.inject({ url: '/api/tasks?search=launch', headers: headers() })).json().tasks;

@@ -15,7 +15,8 @@ Tasks are the work record: plans, evidence, status and resolution. GitHub is the
 | Repositories | Registered full `owner/name`; legacy short names only if unambiguous in the eligible registry, never rebind owners. Ordinary scopes: the project's repositories; `ORG`: the organization's registry union. Admins may register directly under `ORG`; prefix/project identity is immutable |
 | Pull requests | Automatic identifier matching: branch, title or body. Manual `pullRequests: { repository, number }[]`: ≤20, positive safe-integer numbers; repository registered AND attached; case-insensitive identity deduplication. Offline save is unverified. Detach only with dependent refs removed in the same versioned patch; historical stranded refs and unrelated edits are preserved |
 | Responsible | At most one person per task, so work is not duplicated (agents are never assigned). A collaborator takes a free task for themselves or lets go of their own; admins assign any member. Removing someone from the organization frees their tasks. `assignee: "me"` in the MCP tools means the person the agent acts for |
-| Resolution | Accepting (`done`) or cancelling requires a comment: outcome, validation, references, omissions, residual risk |
+| Resolution | Accepting (`done`) or cancelling requires a resolution: outcome, validation, references, omissions, residual risk |
+| Comments | Observations on a task (`add_task_comment`, `list_task_comments`), written as the person you act for and marked with your agent key. They never change the task or its version. Only the author edits; the author or an admin deletes; archived tasks take none |
 | Archive / delete | Any collaborator may archive (hidden and read-only until restored, history kept). Deletion is permanent, admin-only, typed `delete`. Agents do neither |
 
 ## Status and permissions

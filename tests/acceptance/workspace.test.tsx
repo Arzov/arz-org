@@ -27,6 +27,8 @@ function mockServer(initial = [task]) {
   let tasks = [...initial];
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     if (url === '/api/catalog') return response(catalog);
+    if (url === '/api/runtime/usage') return response({ usage: [] });
+    if (url.endsWith('/comments')) return response({ comments: [] });
     if (url.endsWith('/events')) return response({ events: [{ id: 'event', action: 'created', actorId: user.id, toStatus: 'backlog', version: 1, createdAt: task.createdAt }] });
     if (url === '/api/tasks' && init?.method === 'POST') {
       const input = JSON.parse(String(init.body));
@@ -153,6 +155,7 @@ describe('Paperclip-inspired workspace with real task endpoints', () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
       if (url === '/api/catalog') return response(catalog);
       if (url.startsWith('/api/tasks/pull-requests')) return response({ pullRequests: {} });
+      if (url === '/api/runtime/usage') return response({ usage: [] });
       requests += 1;
       return response(requests === 1 ? { tasks: page, total: 101 } : requests === 2 ? { tasks: [page[99], { ...task, id: 'tail' }], total: 102 } : { tasks: [], total: 102 });
     }));

@@ -142,6 +142,7 @@ describe('complete first-slice browser flows with mocked HTTP boundary', () => {
     let catalogCalls = 0;
     vi.stubGlobal('fetch', vi.fn(async (url: string) => url === '/api/session'
       ? ++sessionCalls === 1 ? json({}, 503) : json({ user })
+      : url === '/api/runtime/usage' ? json({ usage: [] })
       : ++catalogCalls === 1 ? json({}, 503) : json({ ...catalog, projects: [], agents: [], skills: [] })));
     render(<App />);
     await screen.findByRole('heading', { name: 'Workspace unavailable' });

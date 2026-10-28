@@ -5,6 +5,7 @@ import type { CatalogData } from './Catalog';
 import { Modal } from './Modal';
 import { Markdown } from './Markdown';
 import { PullRequestList, usePullRequests } from './TaskLinks';
+import { TaskComments } from './TaskComments';
 import { attachmentEditorBlocked, attachmentProblem, eligibleRepositories, emptyAttachmentEditor, TaskAttachments, type Attachments, type AttachmentEditorState, type SetAttachmentEditor } from './TaskAttachments';
 import { Menu } from './ui/Menu';
 import { Select } from './ui/Select';
@@ -285,6 +286,7 @@ function TaskDetailsForm({ initialTask, catalog, user, onClose, onSaved, onSessi
     {notice && <p className="notice" role="status">{notice}</p>}
     <PullRequestList {...linked} pulls={linked.pulls[task.id]} />
     {task.resolution && <section className="task-resolution" aria-labelledby="resolution-title"><h3 id="resolution-title">Resolution</h3><Markdown>{task.resolution}</Markdown></section>}
+    {!stale && <TaskComments taskId={task.id} user={user} readOnly={readOnly} onSessionExpired={onSessionExpired} />}
     <section className="task-audit" aria-labelledby="activity-title"><h3 id="activity-title">Activity</h3>
       {auditError ? <><p className="error" role="alert">{auditError}</p><button type="button" onClick={() => setAuditReload(value => value + 1)}>Retry activity</button></>
         : events === null ? <p className="muted">Loading activity…</p>

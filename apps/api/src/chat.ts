@@ -13,9 +13,10 @@ import type { AgentRunner } from '../../../packages/runner/src/claude.ts';
 import type { PreparedRun } from './workspace.ts';
 
 const choice = { model: z.string().min(1).max(160), effort: z.string().min(1).max(16).nullable().default(null) };
-const sessionInput = z.strictObject({ agentKey: z.string().min(1).max(64), harness: z.enum(HARNESSES), ...choice });
+const project = { projectKey: z.string().min(1).max(16).nullable().optional() };
+const sessionInput = z.strictObject({ agentKey: z.string().min(1).max(64), harness: z.enum(HARNESSES), ...choice, ...project });
 const messageInput = z.strictObject({
-  body: z.string().trim().min(1).max(8000), agentKey: z.string().min(1).max(64).optional(), harness: z.enum(HARNESSES).optional(), ...choice,
+  body: z.string().trim().min(1).max(8000), agentKey: z.string().min(1).max(64).optional(), harness: z.enum(HARNESSES).optional(), ...choice, ...project,
 });
 const idInput = z.strictObject({ id: z.string().min(1).max(128) });
 // Each person's runs use their own runtime login; the reference names the source, never a credential.
@@ -87,8 +88,19 @@ export function registerChatRoutes(server: FastifyInstance, options: {
     if (!agent || agent.reportsTo) throw new TaskError(400, 'Only primary agents can be selected');
   }
 
+  /** A project of the organization to work on (not the reserved organization scope), described for the agent. */
+  function projectContext(key: string | null | undefined, actor: ChatActor) {
+    if (!key) return '';
+    const found = persistence.definitions.in(actor.organizationId).projects().find((entry) => entry.key === key && !entry.system);
+    if (!found) throw new TaskError(400, 'Unknown project');
+    const repositories = found.repositories.map((repository) => `- ${repository.github} (${repository.layer}): ${repository.purpose}`);
+    return [`## Project`, `This chat works on the project ${found.name} (${found.key}).${found.description ? ` ${found.description}` : ''}`,
+      repositories.length ? `Its repositories:\n${repositories.join('\n')}` : 'It has no registered repositories yet.',
+      `Unless the person says otherwise, create and look for tasks with projectKey "${found.key}" and work in these repositories.`].join('\n\n');
+  }
+
   const MAX_TRIES = 3;
-  async function execute(run: BegunRun, model: string, prompt: string, actor: ChatActor, runner: AgentRunner) {
+  async function execute(run: BegunRun, model: string, prompt: string, actor: ChatActor, runner: AgentRunner, project = '') {
     const { chat } = persistence;
     const adapter = adapters[run.harness];
     let prepared: PreparedRun | undefined;
@@ -121,7 +133,7 @@ export function registerChatRoutes(server: FastifyInstance, options: {
       const write = !!home && !!(await options.sandbox?.())?.available;
       const built = adapter.invocation({
         model, effort: run.effort, sessionRef: run.runtimeSessionId, resume: run.resume, cwd: prepared.cwd, prompt,
-        systemPrompt: `${prepared.systemPrompt}\n\n${runtimeInstructions(run.harness, prepared.subagents.map((agent) => agent.key), { write })}`, subagents: prepared.subagents, mcp: context?.mcp,
+        systemPrompt: `${prepared.systemPrompt}\n\n${runtimeInstructions(run.harness, prepared.subagents.map((agent) => agent.key), { write })}${project ? `\n\n${project}` : ''}`, subagents: prepared.subagents, mcp: context?.mcp,
         // In the sandbox other homes are not even there; deny rules would only risk blocking the person's own folders.
         deniedPaths: write ? undefined : personal?.deniedPaths, write,
       });
@@ -163,6 +175,7 @@ export function registerChatRoutes(server: FastifyInstance, options: {
     const input = sessionInput.parse(request.body);
     primaryAgent(input.agentKey, actor);
     assertChoice(input.harness, input.model, input.effort);
+    projectContext(input.projectKey, actor);
     const session = persistence.chat.create({ ...input, owner: actor, now: now() });
     return reply.code(201).send({ session });
   }));
@@ -188,12 +201,14 @@ export function registerChatRoutes(server: FastifyInstance, options: {
     const harness = input.harness ?? session.harness;
     primaryAgent(agentKey, actor);
     assertChoice(harness, input.model, input.effort);
+    // Omitted keeps the session's project; null works without one.
+    const project = projectContext(input.projectKey === undefined ? session.projectKey : input.projectKey, actor);
     if (!options.runner) return reply.code(503).send({ error: 'Agent runtime unavailable' });
     const run = persistence.chat.begin({
-      id, agentKey, harness, presetSession: adapters[harness].presetSession, model: input.model, effort: input.effort,
+      id, agentKey, harness, presetSession: adapters[harness].presetSession, model: input.model, effort: input.effort, projectKey: input.projectKey,
       actor, body: input.body, now: now(),
     });
-    void execute(run, input.model, promptWithHistory(run.unseen, actor.email, input.body), actor, options.runner);
+    void execute(run, input.model, promptWithHistory(run.unseen, actor.email, input.body), actor, options.runner, project);
     return reply.code(202).send({ thread: persistence.chat.thread(id, actor) });
   }));
 }

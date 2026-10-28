@@ -153,6 +153,16 @@ export const taskEvent = sqliteTable('task_event', {
   createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
 }, (table) => [uniqueIndex('task_event_version_idx').on(table.taskId, table.version)]);
 
+export const taskComment = sqliteTable('task_comment', {
+  id: text('id').primaryKey(),
+  taskId: text('task_id').notNull().references(() => task.id, { onDelete: 'cascade' }),
+  authorId: text('author_id').notNull().references(() => user.id),
+  agentKey: text('agent_key'),
+  body: text('body').notNull(),
+  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+  editedAt: integer('edited_at', { mode: 'timestamp_ms' }),
+}, (table) => [index('task_comment_task_idx').on(table.taskId, table.createdAt)]);
+
 export const chatSession = sqliteTable('chat_session', {
   id: text('id').primaryKey(),
   organizationId: text('organization_id'),
@@ -161,6 +171,8 @@ export const chatSession = sqliteTable('chat_session', {
   harness: text('harness', { enum: HARNESSES }).notNull(),
   model: text('model').notNull(),
   effort: text('effort'),
+  /** The project this chat works on, if any. */
+  projectKey: text('project_key'),
   /** Legacy single-runtime columns (pre-0008); runtime sessions now live in `chat_runtime_session`. */
   runtimeSessionId: text('runtime_session_id').unique(),
   sessionStarted: integer('session_started', { mode: 'boolean' }).notNull().default(false),

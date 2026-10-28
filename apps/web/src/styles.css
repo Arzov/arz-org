@@ -199,7 +199,14 @@ button.organization-switcher[data-state="open"] { background: var(--hover); }
 .workspace-body { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--canvas); }
 .workspace-header { height: 48px; flex: 0 0 48px; display: flex; align-items: center; gap: 8px; padding: 0 24px; border-bottom: 1px solid var(--line); font-size: var(--text-sm); }
 .breadcrumb-org, .breadcrumb-divider { color: var(--muted); }
-.header-note { margin-left: auto; color: var(--faint); font-size: var(--text-xs); }
+/* Provider usage, top right: the closest limit on the button, every provider in the panel. */
+.usage-anchor { position: relative; margin-left: auto; }
+.usage-button { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 8px; font-size: var(--text-xs); }
+.usage-button.is-warning { color: var(--warning, #b45309); }
+.usage-button.is-danger { color: var(--danger, #b91c1c); }
+.usage-panel { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; width: min(360px, calc(100vw - 24px)); max-height: 70vh; overflow: auto; padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); box-shadow: 0 12px 32px rgb(0 0 0 / 0.16); display: grid; gap: var(--space-3); }
+.usage-panel-heading { display: flex; align-items: center; justify-content: space-between; }
+.usage-panel-provider h3 { margin: 0 0 var(--space-1); font-size: var(--text-sm); }
 .workspace-content { flex: 1; min-height: 0; overflow: auto; padding: 28px 32px; scrollbar-gutter: stable; }
 .workspace-content:focus { outline: none; }
 .mobile-nav-toggle, .mobile-nav-close, .sidebar-scrim { display: none; }
@@ -325,6 +332,16 @@ button.organization-switcher[data-state="open"] { background: var(--hover); }
 .task-audit strong { font-weight: 550; text-transform: capitalize; }
 .task-audit p { margin: 3px 0; }
 .task-audit time { color: var(--faint); font-size: var(--text-xs); }
+
+/* Task comments: observations that never edit the task. */
+.task-comments { margin-top: 24px; border-top: 1px solid var(--line); padding-top: 14px; }
+.task-comments ol { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: var(--space-3); }
+.task-comments article { padding: var(--space-2) var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-md, 8px); background: var(--surface); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.comment-heading { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.comment-heading strong { font-weight: 550; }
+.comment-heading .muted { font-size: var(--text-xs); margin-right: auto; }
+.comment-editor textarea, .comment-form textarea { width: 100%; }
+.comment-form { display: grid; gap: var(--space-2); margin-top: var(--space-3); }
 
 /* Catalog: projects, agents and skills. */
 .catalog { max-width: 1100px; margin: 0 auto; }
@@ -576,7 +593,6 @@ textarea.mono, input.mono { font-family: var(--font-mono); font-size: var(--text
   .mobile-nav-toggle, .mobile-nav-close { display: inline-flex; }
   .mobile-nav-close { margin-left: auto; }
   .workspace-header { padding: 0 12px 0 6px; }
-  .header-note { display: none; }
   .workspace-content { padding: 20px 16px; }
   .tasks-content, .chat-content { padding: 0; }
   .page-heading { padding: 18px 16px 14px; }

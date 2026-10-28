@@ -14,6 +14,7 @@ import { RuntimePage } from './ClaudeRuntime';
 import { Repositories } from './Repositories';
 import { TaskBoard } from './TaskBoard';
 import { useFocusScope } from './Modal';
+import { UsageButton } from './UsageButton';
 
 const routes = [
   { key: 'chat', label: 'Chat', icon: MessageSquare },
@@ -80,7 +81,7 @@ export function Workspace({ user, onSessionExpired, onSessionChange, onSessionRe
         <div className="workspace-account"><span className="avatar" aria-hidden="true">{user.email.slice(0, 1).toUpperCase()}</span><div><span className="account-email">{user.email}</span><span className="account-role">{user.role}</span></div></div>{accountControls}
       </div>
     </div>
-    <div className="workspace-body"><header className="workspace-header"><button className="mobile-nav-toggle ghost icon-button" type="button" aria-label="Open sidebar" aria-expanded={sidebarOpen} aria-controls="workspace-sidebar" onClick={() => setSidebarOpen(true)}><MenuIcon size={18} aria-hidden="true" /></button><span className="breadcrumb-org">{user.organization?.name ?? 'Arzov Org'}</span><span className="breadcrumb-divider" aria-hidden="true">/</span><span>{current.label}</span><span className="header-note">Shared workspace</span></header>
+    <div className="workspace-body"><header className="workspace-header"><button className="mobile-nav-toggle ghost icon-button" type="button" aria-label="Open sidebar" aria-expanded={sidebarOpen} aria-controls="workspace-sidebar" onClick={() => setSidebarOpen(true)}><MenuIcon size={18} aria-hidden="true" /></button><span className="breadcrumb-org">{user.organization?.name ?? 'Arzov Org'}</span><span className="breadcrumb-divider" aria-hidden="true">/</span><span>{current.label}</span><UsageButton onSessionExpired={onSessionExpired} /></header>
       <main id="main" className={`workspace-content${route === 'tasks' ? ' tasks-content' : route === 'chat' ? ' chat-content' : ''}`} tabIndex={-1}>
         {error ? <section className="auth-panel"><h1>Catalog unavailable</h1><p role="alert" className="error">{error}</p><button type="button" onClick={retry}>Retry catalog</button></section>
           : !data ? <p role="status" className="loading">Loading the organization catalog…</p>

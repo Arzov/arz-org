@@ -73,14 +73,15 @@ function WorkBlock({ run, steps, reports, delegated }: { run: AgentRun; steps: C
   </details>;
 }
 
-export function ChatThread({ sessionId, agents = [], runtimes = [], onSessionExpired, onUpdated, onDeleted, onBack, pollMs = 2000 }: {
-  sessionId: string; onBack?: () => void; agents?: CatalogData['agents']; runtimes?: RuntimeOption[]; onSessionExpired: () => void; onUpdated?: () => void; onDeleted?: () => void; pollMs?: number;
+export function ChatThread({ sessionId, agents = [], projects, runtimes = [], onSessionExpired, onUpdated, onDeleted, onBack, pollMs = 2000 }: {
+  sessionId: string; onBack?: () => void; agents?: CatalogData['agents']; projects?: { key: string; name: string }[]; runtimes?: RuntimeOption[]; onSessionExpired: () => void; onUpdated?: () => void; onDeleted?: () => void; pollMs?: number;
 }) {
   const [thread, setThread] = useState<Thread | null>(null);
   const [loadError, setLoadError] = useState('');
   const [sendError, setSendError] = useState('');
   const [body, setBody] = useState('');
   const [choice, setChoice] = useState<RuntimeChoice>({ agentKey: '', harness: '', model: '', effort: '' });
+  const [project, setProject] = useState('');
   const [sending, setSending] = useState(false);
   const [stopping, setStopping] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -96,6 +97,7 @@ export function ChatThread({ sessionId, agents = [], runtimes = [], onSessionExp
     const primary = agents.filter(agent => !agent.reportsTo);
     const agentKey = primary.some(agent => agent.key === next.session.agentKey) ? next.session.agentKey : primary[0]?.key ?? next.session.agentKey;
     setChoice({ agentKey, harness: next.session.harness, model: next.session.model, effort: next.session.effort ?? '' });
+    setProject(next.session.projectKey ?? '');
   }, [agents]);
 
   const load = useCallback(async (signal?: AbortSignal) => {
@@ -136,7 +138,9 @@ export function ChatThread({ sessionId, agents = [], runtimes = [], onSessionExp
   async function send(again?: string) {
     setSending(true); setSendError('');
     try {
-      const data = await (await request(`${path}/messages`, { body: again ?? body, ...choice, effort: choice.effort || null })).json() as { thread: unknown };
+      // The project goes only when it changed: omitted keeps the session's, null works without one.
+      const changed = thread && project !== (thread.session.projectKey ?? '') ? { projectKey: project || null } : {};
+      const data = await (await request(`${path}/messages`, { body: again ?? body, ...choice, effort: choice.effort || null, ...changed })).json() as { thread: unknown };
       if (isThread(data.thread)) setThread(data.thread);
       if (again === undefined) setBody('');
       onUpdated?.();
@@ -215,6 +219,7 @@ export function ChatThread({ sessionId, agents = [], runtimes = [], onSessionExp
     <div className="composer-dock">
       {sendError && <p className="error" role="alert"><CircleAlert size={16} aria-hidden="true" />{sendError}</p>}
       <Composer body={body} onBody={setBody} choice={choice} onChoice={next => { chosen.current = true; setChoice(next); }} agents={agents} runtimes={runtimes}
+        projects={projects} project={project} onProject={next => { chosen.current = true; setProject(next); }}
         running={running} sending={sending} stopping={stopping} onSend={() => void send()} onStop={() => void stop()} placeholder="Ask for follow-up changes" />
       <p className="composer-hint">Enter to send · Shift+Enter for a new line</p>
     </div>

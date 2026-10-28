@@ -36,6 +36,19 @@ export interface Task {
   updatedAt: string;
 }
 
+/** An observation written on a task. Comments never change the task or its version. */
+export interface TaskComment {
+  id: string;
+  taskId: string;
+  author: { id: string; name: string };
+  /** Set when an agent wrote it on behalf of the author. */
+  agentKey: string | null;
+  body: string;
+  createdAt: string;
+  editedAt: string | null;
+}
+export const COMMENT_MAX_LENGTH = 10_000;
+
 export interface TaskEvent {
   id: string;
   taskId: string;

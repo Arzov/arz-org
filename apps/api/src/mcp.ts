@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { TASK_STATUSES, TaskError, isCalendarDate, type Task, type TaskActor } from '../../../packages/domain/src/tasks.ts';
+import { COMMENT_MAX_LENGTH, TASK_STATUSES, TaskError, isCalendarDate, type Task, type TaskActor } from '../../../packages/domain/src/tasks.ts';
 import { DefinitionError, OrganizationError } from '../../../packages/persistence/src/index.ts';
 import { agentInput, newProjectInput, projectInput, repositoryInput, skillInput, slug, version } from './definitions.ts';
 import { CloneError } from '../../../packages/runner/src/clones.ts';
@@ -101,6 +101,8 @@ const tools = {
   repository_add: { description: 'Register a GitHub repository (owner/name) on a project (admin only).', input: repositoryInput.extend({ project: slug }) },
   repository_update: { description: 'Change a registered repository (admin only).', input: repositoryInput.extend({ project: slug, id: slug }) },
   repository_remove: { description: 'Unregister a repository from a project (admin only).', input: z.strictObject({ project: slug, id: slug }) },
+  list_task_comments: { description: 'Read the observations people (and agents) wrote on a task, oldest first.', input: z.strictObject({ identifier: text(32) }) },
+  add_task_comment: { description: 'Write an observation on a task, as the person you act for (markdown). Use it for notes, findings or questions about the task; it does not change the task.', input: z.strictObject({ identifier: text(32), body: text(COMMENT_MAX_LENGTH) }) },
   definitions_import: { description: 'Load a definitions folder (the arz-ai layout: config/instance.yaml, agents/, skills/, projects/) into the organization (admin only). The folder must be inside the person\'s own home, for example a repository cloned with the GitHub tools under ~/repos or ~/work. Existing definitions get a new version; the import is recorded as one closed ORG task.', input: z.strictObject({ folder: z.string().min(1).max(500) }) },
 } as const;
 type ToolName = keyof typeof tools;
@@ -145,6 +147,14 @@ export function registerMcpRoutes(server: FastifyInstance, options: { worktrees?
     repository_add: ({ project, ...input }, actor) => withTask(definitions(actor).addRepository(project, input, actor, now()), 'repository'),
     repository_update: ({ project, id, ...input }, actor) => withTask(definitions(actor).updateRepository(project, id, input, actor, now()), 'repository'),
     repository_remove: ({ project, id }, actor) => ({ removed: true, task: task(definitions(actor).removeRepository(project, id, actor, now()).task) }),
+    list_task_comments: ({ identifier }, actor) => {
+      const scope = tasks.in(actor.organizationId);
+      return { comments: scope.comments(scope.byIdentifier(identifier).id) };
+    },
+    add_task_comment: ({ identifier, body }, actor) => {
+      const scope = tasks.in(actor.organizationId);
+      return scope.comment(scope.byIdentifier(identifier).id, body, actor, now());
+    },
     definitions_import: async ({ folder }, actor) => {
       if (actor.role !== 'admin') throw new DefinitionError(403, 'Administrator required');
       const result = await options.importFolder(actor, folder);

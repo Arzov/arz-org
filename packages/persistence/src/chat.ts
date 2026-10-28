@@ -53,9 +53,9 @@ export function createChatStore(sqlite: Database.Database, db: BetterSQLite3Data
   }
 
   return {
-    create(input: { agentKey: string; harness: Harness; model: ChatModel; effort: ChatEffort | null; owner: Owner; now: Date }): ChatSession {
+    create(input: { agentKey: string; harness: Harness; model: ChatModel; effort: ChatEffort | null; projectKey?: string | null; owner: Owner; now: Date }): ChatSession {
       return sessionDTO(db.insert(schema.chatSession).values({
-        id: randomUUID(), organizationId: input.owner.organizationId, agentKey: input.agentKey, title: 'New session', harness: input.harness, model: input.model, effort: input.effort,
+        id: randomUUID(), organizationId: input.owner.organizationId, agentKey: input.agentKey, title: 'New session', harness: input.harness, model: input.model, effort: input.effort, projectKey: input.projectKey ?? null,
         createdBy: input.owner.id, createdAt: input.now, updatedAt: input.now,
       }).returning().get()!);
     },
@@ -79,7 +79,7 @@ export function createChatStore(sqlite: Database.Database, db: BetterSQLite3Data
      * Atomically records the human message and the agent run; one active run per session. The agent and runtime
      * may change on any message: each (agent, runtime) keeps its own CLI session and receives what it has not seen.
      */
-    begin(input: { id: string; agentKey: string; harness: Harness; presetSession: boolean; model: ChatModel; effort: ChatEffort | null; actor: Owner; body: string; now: Date }): BegunRun {
+    begin(input: { id: string; agentKey: string; harness: Harness; presetSession: boolean; model: ChatModel; effort: ChatEffort | null; projectKey?: string | null; actor: Owner; body: string; now: Date }): BegunRun {
       return sqlite.transaction(() => {
         const session = owned(input.id, input.actor);
         const active = db.select({ id: schema.chatRun.id }).from(schema.chatRun).where(and(
@@ -87,7 +87,7 @@ export function createChatStore(sqlite: Database.Database, db: BetterSQLite3Data
         )).get();
         if (active) throw new TaskError(409, 'The agent is already working in this session');
         const title = session.titled ? {} : { title: input.body.replace(/\s+/g, ' ').trim().slice(0, TITLE_LENGTH), titled: true };
-        db.update(schema.chatSession).set({ agentKey: input.agentKey, harness: input.harness, model: input.model, effort: input.effort, ...title })
+        db.update(schema.chatSession).set({ agentKey: input.agentKey, harness: input.harness, model: input.model, effort: input.effort, ...input.projectKey !== undefined ? { projectKey: input.projectKey } : {}, ...title })
           .where(eq(schema.chatSession.id, session.id)).run();
         const key = { sessionId: session.id, agentKey: input.agentKey, harness: input.harness };
         let runtime = db.select().from(schema.chatRuntimeSession).where(runtimeKey(key)).get();

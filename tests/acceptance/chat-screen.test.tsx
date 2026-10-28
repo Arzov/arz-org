@@ -14,7 +14,7 @@ const catalog = {
   agents: [{ key: 'ceo', name: 'CEO', role: 'ceo', profiles: ['claude', 'codex', 'opencode'] }, { key: 'worker', name: 'Worker', role: 'general', reportsTo: 'ceo' }],
 };
 const at = '2026-10-26T00:00:00Z';
-const session = (id: string, title: string, extra: Partial<ChatSession> = {}): ChatSession => ({ id, agentKey: 'ceo', title, harness: 'claude', model: 'sonnet', effort: null, createdAt: at, updatedAt: at, ...extra });
+const session = (id: string, title: string, extra: Partial<ChatSession> = {}): ChatSession => ({ id, agentKey: 'ceo', title, harness: 'claude', model: 'sonnet', effort: null, projectKey: null, createdAt: at, updatedAt: at, ...extra });
 const run = (status: 'running' | 'succeeded' | 'failed', extra = {}) => ({ id: 'r1', agentKey: 'ceo' as const, harness: 'claude' as const, model: 'sonnet', effort: null, origin: 'selected' as const, parentRunId: null, status, description: '', error: null, errorKind: null, stopped: false, startedAt: at, finishedAt: status === 'running' ? null : '2026-10-26T00:00:12Z', ...extra });
 const message = (role: 'user' | 'ceo' | 'worker', body: string, id: string = role) => ({ id, role, authorId: null, runId: 'r1', body, createdAt: at });
 const step = (id: string, kind: ChatActivity['kind'], agent: 'ceo' | 'worker', text: string): ChatActivity => ({ id, runId: 'r1', kind, agent, text, createdAt: at });
@@ -70,6 +70,39 @@ describe('chat screen', () => {
     expect(screen.getByText('Grep release')).toBeInTheDocument();
     expect(screen.getByText('Checked 3 repos')).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: /Plan the release/ })).toBeInTheDocument();
+  });
+
+  it('works on an optional project: chosen for a new chat, shown in the list, and changed or cleared on a later message', async () => {
+    const withProjects = { ...catalog, projects: [{ key: 'STG', name: 'Streeling', acronym: 'STG', repositories: [] }, { key: 'ORG', name: 'Organization', acronym: 'ORG', system: true, repositories: [] }] };
+    const created = session('s1', 'Plan', { projectKey: 'STG' });
+    let current = created;
+    const fetchMock = stubFetch(async (path, init) => {
+      if (path === '/api/chat/sessions' && init?.method === 'POST') return json({ session: created }, 201);
+      if (path === '/api/chat/sessions') return json({ sessions: [current] });
+      if (path.endsWith('/messages')) {
+        const sent = JSON.parse(String(init!.body));
+        if (sent.projectKey !== undefined) current = { ...current, projectKey: sent.projectKey };
+        return json({ thread: { session: current, messages: [], runs: [], activity: [] } }, 202);
+      }
+      return json({ session: current, messages: [], runs: [], activity: [] });
+    });
+    render(<Chat catalog={withProjects} onSessionExpired={vi.fn()} />);
+    await waitFor(() => expect(screen.getByLabelText('Model')).toHaveTextContent('opus'));
+    expect(screen.getByLabelText('Project')).toHaveTextContent('No project');
+    // The reserved organization scope is not offered as a project.
+    expect((await optionsOf(userEvent, 'Project')).labels).toEqual(['No project', 'Streeling']);
+    await choose(userEvent, 'Project', 'Streeling');
+    await userEvent.type(screen.getByLabelText('Message'), 'Plan');
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(bodyOf(fetchMock, '/api/chat/sessions')[0]).toMatchObject({ projectKey: 'STG' });
+    // The session already has it: the first message does not repeat it.
+    expect(bodyOf(fetchMock, '/api/chat/sessions/s1/messages')[0]).not.toHaveProperty('projectKey');
+    expect(await screen.findByText(/Streeling ·/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText('Project')).toHaveTextContent('Streeling'));
+    await choose(userEvent, 'Project', 'No project');
+    await userEvent.type(screen.getByLabelText('Message'), 'Without it');
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(bodyOf(fetchMock, '/api/chat/sessions/s1/messages')[1]).toMatchObject({ body: 'Without it', projectKey: null }));
   });
 
   it('sends on Enter, keeps Shift+Enter for new lines, and keeps the draft when sending fails', async () => {

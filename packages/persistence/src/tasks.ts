@@ -3,8 +3,8 @@ import type Database from 'better-sqlite3';
 import { and, asc, count, desc, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
 import {
-  TaskError, closesTask, normalizeTaskLabels, resolveTaskRepository, validateTransition,
-  type CreateTaskInput, type PatchTaskInput, type Task, type TaskActor, type TaskEvent, type TaskPullRequest, type TaskQuery,
+  COMMENT_MAX_LENGTH, TaskError, closesTask, normalizeTaskLabels, resolveTaskRepository, validateTransition,
+  type CreateTaskInput, type PatchTaskInput, type Task, type TaskActor, type TaskComment, type TaskEvent, type TaskPullRequest, type TaskQuery,
 } from '../../domain/src/tasks.ts';
 import * as schema from './schema.ts';
 
@@ -12,6 +12,15 @@ import * as schema from './schema.ts';
 const taskDTO = ({ assigneeAgentKey: _retired, organizationId: _organization, ...row }: typeof schema.task.$inferSelect): Omit<Task, 'assignee'> => ({
   ...row, archivedAt: row.archivedAt ? row.archivedAt.toISOString() : null, createdAt: row.createdAt.toISOString(), updatedAt: row.updatedAt.toISOString(),
 });
+const commentDTO = (row: typeof schema.taskComment.$inferSelect, name: string): TaskComment => ({
+  id: row.id, taskId: row.taskId, author: { id: row.authorId, name }, agentKey: row.agentKey, body: row.body,
+  createdAt: row.createdAt.toISOString(), editedAt: row.editedAt ? row.editedAt.toISOString() : null,
+});
+function commentBody(value: string) {
+  const body = value.trim();
+  if (!body || body.length > COMMENT_MAX_LENGTH) throw new TaskError(400, `A comment needs between 1 and ${COMMENT_MAX_LENGTH} characters`);
+  return body;
+}
 const eventDTO = (row: typeof schema.taskEvent.$inferSelect): TaskEvent => ({ ...row, createdAt: row.createdAt.toISOString() });
 
 /** The reserved system scope: tasks about the organization and the app itself (skills, agents, connectors, publishing). */
@@ -86,6 +95,13 @@ export function createTaskStore(sqlite: Database.Database, db: BetterSQLite3Data
     return rows.map((row) => ({ ...taskDTO(row), assignee: row.assigneeId && names.has(row.assigneeId) ? { id: row.assigneeId, name: names.get(row.assigneeId)! } : null }));
   }
   const present = (row: typeof schema.task.$inferSelect): Task => presentAll([row])[0]!;
+  const authorName = (userId: string) => db.select({ name: schema.user.name }).from(schema.user).where(eq(schema.user.id, userId)).get()!.name;
+  function ownComment(taskId: string, commentId: string) {
+    find(taskId);
+    const row = db.select().from(schema.taskComment).where(and(eq(schema.taskComment.id, commentId), eq(schema.taskComment.taskId, taskId))).get();
+    if (!row) throw new TaskError(404, 'Comment not found');
+    return row;
+  }
 
   /**
    * Who may become responsible: a collaborator takes a free task for themselves or lets go of their own; admins assign any
@@ -255,8 +271,35 @@ export function createTaskStore(sqlite: Database.Database, db: BetterSQLite3Data
       sqlite.transaction(() => {
         find(id);
         db.delete(schema.taskEvent).where(eq(schema.taskEvent.taskId, id)).run();
+        db.delete(schema.taskComment).where(eq(schema.taskComment.taskId, id)).run();
         db.delete(schema.task).where(eq(schema.task.id, id)).run();
       }).immediate();
+    },
+    /** Observations on a task, oldest first. */
+    comments(id: string): TaskComment[] {
+      find(id);
+      return db.select({ comment: schema.taskComment, name: schema.user.name }).from(schema.taskComment)
+        .innerJoin(schema.user, eq(schema.user.id, schema.taskComment.authorId))
+        .where(eq(schema.taskComment.taskId, id)).orderBy(asc(schema.taskComment.createdAt), asc(schema.taskComment.id)).all()
+        .map(({ comment, name }) => commentDTO(comment, name));
+    },
+    comment(id: string, body: string, actor: TaskActor, now: Date): TaskComment {
+      if (find(id).archivedAt) throw new TaskError(409, 'Restore the task before commenting on it');
+      const row = db.insert(schema.taskComment).values({ id: randomUUID(), taskId: id, authorId: actor.id, agentKey: actor.agentKey ?? null, body: commentBody(body), createdAt: now }).returning().get();
+      return commentDTO(row, authorName(actor.id));
+    },
+    /** Only the author rewrites their own words. */
+    editComment(id: string, commentId: string, body: string, actor: TaskActor, now: Date): TaskComment {
+      const current = ownComment(id, commentId);
+      if (current.authorId !== actor.id) throw new TaskError(403, 'Only the author can edit a comment');
+      const row = db.update(schema.taskComment).set({ body: commentBody(body), editedAt: now }).where(eq(schema.taskComment.id, commentId)).returning().get()!;
+      return commentDTO(row, authorName(row.authorId));
+    },
+    /** The author, or an admin moderating, removes a comment. */
+    removeComment(id: string, commentId: string, actor: TaskActor) {
+      const current = ownComment(id, commentId);
+      if (current.authorId !== actor.id && actor.role !== 'admin') throw new TaskError(403, 'Only the author or an admin can delete a comment');
+      db.delete(schema.taskComment).where(eq(schema.taskComment.id, commentId)).run();
     },
     events(id: string): TaskEvent[] {
       find(id);

@@ -19,6 +19,7 @@ function server(task: Task = base, mutationStatus = 200, auditStatus = 200) {
   let current = task;
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     if (url.endsWith('/events')) return json({ events: [] }, auditStatus);
+    if (url.endsWith('/comments')) return json({ comments: [] });
     if (init?.method === 'PATCH') {
       const input = JSON.parse(String(init.body)); current = { ...current, ...input, version: current.version + 1 };
       return json({ task: current }, mutationStatus);
@@ -204,7 +205,7 @@ describe('new task and details forms', () => {
 
   it('rejects invalid audit data and renders actual transition history', async () => {
     let valid = false;
-    vi.stubGlobal('fetch', vi.fn(async (url: string) => url.endsWith('/events')
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => url.endsWith('/comments') ? json({ comments: [] }) : url.endsWith('/events')
       ? json({ events: valid ? [{ id: 'event', taskId: base.id, actorId: 'human', action: 'transitioned', fromStatus: 'backlog', toStatus: 'todo', version: 2, createdAt: base.createdAt }] : null })
       : json({ task: base })));
     await details();
@@ -260,6 +261,7 @@ describe('new task and details forms', () => {
   it('reports failed archive and delete requests', async () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
       if (url.endsWith('/events')) return json({ events: [] });
+      if (url.endsWith('/comments')) return json({ comments: [] });
       if (url.endsWith('/archive') || init?.method === 'DELETE') return json({ error: 'conflict' }, 409);
       return json({ task: base });
     }));

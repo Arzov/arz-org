@@ -24,6 +24,9 @@ export function Chat({ catalog, onSessionExpired, pollMs }: { catalog: CatalogDa
   const [runtimes, setRuntimes] = useState<RuntimeOption[]>([]);
   const [choice, setChoice] = useState<RuntimeChoice>({ agentKey: primary[0]?.key ?? '', harness: '', model: '', effort: '' });
   const [body, setBody] = useState('');
+  // The reserved organization scope is not a project to work on.
+  const projects = catalog.projects.filter(entry => !entry.system);
+  const [project, setProject] = useState('');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
 
@@ -53,11 +56,11 @@ export function Chat({ catalog, onSessionExpired, pollMs }: { catalog: CatalogDa
     setPending(true); setError('');
     try {
       const picked = { ...choice, effort: choice.effort || null };
-      const { session } = await (await request('/api/chat/sessions', picked)).json() as { session: ChatSession };
+      const { session } = await (await request('/api/chat/sessions', { ...picked, ...project ? { projectKey: project } : {} })).json() as { session: ChatSession };
       setSessions(current => [session, ...(current ?? [])]);
       try { await request(`/api/chat/sessions/${encodeURIComponent(session.id)}/messages`, { body, ...picked }); }
       catch (caught) { fail(caught, 'The chat was created but the message was not sent.'); }
-      setBody('');
+      setBody(''); setProject('');
       setSelected(session.id);
       void refresh();
     } catch (caught) { fail(caught, 'Unable to start a chat.'); }
@@ -71,19 +74,19 @@ export function Chat({ catalog, onSessionExpired, pollMs }: { catalog: CatalogDa
       {sessions && (sessions.length ? <ul className="chat-session-list">{sessions.map(session => <li key={session.id}>
         <button type="button" aria-current={selected === session.id || undefined} onClick={() => select(session.id)}>
           <strong>{session.title}</strong>
-          <span className="session-meta">{catalog.agents.find(entry => entry.key === session.agentKey)?.name ?? session.agentKey} · {HARNESS_NAMES[session.harness]} · {session.model}{session.effort ? ` · ${session.effort}` : ''} · {ago(session.updatedAt)}</span>
+          <span className="session-meta">{session.projectKey ? `${projects.find(entry => entry.key === session.projectKey)?.name ?? session.projectKey} · ` : ''}{catalog.agents.find(entry => entry.key === session.agentKey)?.name ?? session.agentKey} · {HARNESS_NAMES[session.harness]} · {session.model}{session.effort ? ` · ${session.effort}` : ''} · {ago(session.updatedAt)}</span>
         </button></li>)}</ul>
         : <p className="chat-sessions-empty">No chats yet.</p>)}
     </aside>
     <div className="chat-main">
-      {selected ? <ChatThread key={selected} sessionId={selected} agents={catalog.agents} runtimes={runtimes} pollMs={pollMs} onSessionExpired={onSessionExpired} onUpdated={refresh} onBack={() => select(null)}
+      {selected ? <ChatThread key={selected} sessionId={selected} agents={catalog.agents} projects={projects} runtimes={runtimes} pollMs={pollMs} onSessionExpired={onSessionExpired} onUpdated={refresh} onBack={() => select(null)}
         onDeleted={() => { select(null); void refresh(); }} />
         : <section className="chat-thread" aria-label="New chat">
           <div className="chat-empty"><h2>What should we work on?</h2><p>The CEO reads the repositories, plans with tasks and delegates to its Worker.</p></div>
           <div className="composer-dock">
             {error && <p className="error" role="alert"><CircleAlert size={16} aria-hidden="true" />{error}</p>}
             <Composer body={body} onBody={setBody} choice={choice} onChoice={setChoice} agents={catalog.agents} runtimes={runtimes}
-              running={false} sending={pending} onSend={() => void start()} placeholder="Ask the CEO anything about the company or a task" />
+              running={false} sending={pending} projects={projects} project={project} onProject={setProject} onSend={() => void start()} placeholder="Ask the CEO anything about the company or a task" />
             <p className="composer-hint">Enter to send · Shift+Enter for a new line</p>
           </div>
         </section>}

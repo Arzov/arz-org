@@ -2,7 +2,7 @@ import { TASK_STATUSES, TaskError, normalizeTaskLabels, validateTransition, type
 import { ApiError, failureMessage, request, type User } from './api';
 
 export { TASK_STATUSES, normalizeTaskLabels };
-export type { Task, TaskEvent, TaskStatus, TaskPriority, CreateTaskInput, PatchTaskInput, TaskPullRequest } from '../../../packages/domain/src/tasks';
+export type { Task, TaskComment, TaskEvent, TaskStatus, TaskPriority, CreateTaskInput, PatchTaskInput, TaskPullRequest } from '../../../packages/domain/src/tasks';
 
 const repositoryPattern = /^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9._-]{1,100}$/;
 export function isTaskPullRequest(value: unknown): value is TaskPullRequest {

@@ -1,14 +1,17 @@
-import { ArrowUp, Square } from 'lucide-react';
+import { ArrowUp, Folder, Square } from 'lucide-react';
 import type { FormEvent, KeyboardEvent } from 'react';
 import type { RuntimeOption } from '../../../packages/domain/src/runtimes';
 import type { CatalogData } from './Catalog';
 import { RuntimePicker, type RuntimeChoice } from './RuntimePicker';
+import { Select } from './ui/Select';
 
 /** Docked message composer: text, agent/runtime/model/effort pills, and Send that turns into Stop while a run is active. */
-export function Composer({ body, onBody, choice, onChoice, agents, runtimes, running, sending, stopping, onSend, onStop, placeholder }: {
+export function Composer({ body, onBody, choice, onChoice, agents, runtimes, running, sending, stopping, onSend, onStop, placeholder, projects, project = '', onProject }: {
   body: string; onBody: (value: string) => void; choice: RuntimeChoice; onChoice: (choice: RuntimeChoice) => void;
   agents: CatalogData['agents']; runtimes: RuntimeOption[]; running: boolean; sending: boolean; stopping?: boolean;
   onSend: () => void; onStop?: () => void; placeholder: string;
+  /** Optional project the chat works on ('' for none). */
+  projects?: { key: string; name: string }[]; project?: string; onProject?: (key: string) => void;
 }) {
   const ready = !sending && !running && !!body.trim() && !!choice.harness && !!choice.model;
   function submit(event: FormEvent) {
@@ -26,6 +29,8 @@ export function Composer({ body, onBody, choice, onChoice, agents, runtimes, run
     <label className="sr-only" htmlFor="chat-body">Message</label>
     <textarea id="chat-body" rows={2} maxLength={8000} placeholder={placeholder} value={body} onChange={event => onBody(event.target.value)} onKeyDown={keyDown} />
     <div className="composer-bar">
+      {projects && onProject && <><label className="sr-only" htmlFor="chat-project">Project</label>
+        <Select id="chat-project" compact icon={Folder} value={project} onChange={onProject} options={[{ value: '', label: 'No project' }, ...projects.map(entry => ({ value: entry.key, label: entry.name }))]} /></>}
       <RuntimePicker agents={agents} runtimes={runtimes} value={choice} onChange={onChoice} idPrefix="chat" />
       {running && onStop
         ? <button type="button" className="primary composer-send" aria-label="Stop" disabled={stopping} onClick={onStop}><Square size={12} fill="currentColor" aria-hidden="true" /></button>

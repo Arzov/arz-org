@@ -13,7 +13,7 @@ function resets(value: string) {
 }
 
 /** Subscription limits as the provider reports them, or local spend when it exposes no quota. */
-function ProviderUsage({ usage }: { usage: RuntimeUsage }) {
+export function ProviderUsage({ usage }: { usage: RuntimeUsage }) {
   if (!usage.available) return <p className="form-note">{usage.note}</p>;
   return <section className="provider-usage" aria-label="Usage">
     <div className="provider-usage-heading"><span className="card-label">Usage</span>{usage.plan && <Badge tone="brand">{usage.plan}</Badge>}</div>

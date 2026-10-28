@@ -38,6 +38,8 @@ const listInput = z.strictObject({
 });
 const idInput = z.strictObject({ id: z.string().min(1).max(128) });
 const pullRequestsInput = z.strictObject({ ids: z.string().max(20_000).transform((value) => [...new Set(value.split(',').filter(Boolean))]).pipe(z.array(z.string().max(128)).min(1).max(100)) });
+const commentInput = z.strictObject({ body: z.string() });
+const commentParams = z.strictObject({ id: z.string().min(1).max(128), commentId: z.string().min(1).max(128) });
 const deleteInput = z.strictObject({ confirmation: z.literal('delete') });
 const labelInput = z.strictObject({ name: z.string().max(200) });
 const labelParams = z.strictObject({ name: z.string().min(1).max(200) });
@@ -176,6 +178,20 @@ export function registerTaskRoutes(server: FastifyInstance, options: {
     deleteInput.parse(request.body ?? {});
     if (actor.role !== 'admin') throw new TaskError(403, 'Administrator required to delete tasks');
     options.tasks.in(actor.organizationId).remove(id);
+    return { deleted: true };
+  }));
+  // Observations on a task: anyone in the organization writes them; only the author edits, the author or an admin deletes.
+  server.get('/api/tasks/:id/comments', route((request, _reply, actor) => ({ comments: options.tasks.in(actor.organizationId).comments(idInput.parse(request.params).id) })));
+  server.post('/api/tasks/:id/comments', { bodyLimit: 64 * 1024 }, route((request, reply, actor) => reply.code(201).send({
+    comment: options.tasks.in(actor.organizationId).comment(idInput.parse(request.params).id, commentInput.parse(request.body).body, actor, options.now()),
+  })));
+  server.patch('/api/tasks/:id/comments/:commentId', { bodyLimit: 64 * 1024 }, route((request, _reply, actor) => {
+    const { id, commentId } = commentParams.parse(request.params);
+    return { comment: options.tasks.in(actor.organizationId).editComment(id, commentId, commentInput.parse(request.body).body, actor, options.now()) };
+  }));
+  server.delete('/api/tasks/:id/comments/:commentId', route((request, _reply, actor) => {
+    const { id, commentId } = commentParams.parse(request.params);
+    options.tasks.in(actor.organizationId).removeComment(id, commentId, actor);
     return { deleted: true };
   }));
   server.get('/api/tasks/:id/events', route((request, _reply, actor) => ({ events: options.tasks.in(actor.organizationId).events(idInput.parse(request.params).id) })));

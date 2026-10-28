@@ -76,6 +76,43 @@ describe('chat sessions with a primary agent through Claude Code', () => {
     expect(await thread(second.id)).toEqual({ session: expect.objectContaining({ id: second.id }), messages: [], runs: [], activity: [] });
   });
 
+  it('works on an optional project: chosen when opening or on any message, cleared with null, and described to the agent', async () => {
+    const promptOf = () => { const args = calls.at(-1)!.invocation.args; return args[args.indexOf('--append-system-prompt') + 1]!; };
+    expect((await open({ agentKey: 'ceo', harness: 'claude', model: 'sonnet', projectKey: 'NOPE' })).statusCode).toBe(400);
+    // The reserved organization scope is not a project to work on.
+    expect((await open({ agentKey: 'ceo', harness: 'claude', model: 'sonnet', projectKey: 'ORG' })).statusCode).toBe(400);
+    expect((await open()).json().session.projectKey).toBeNull();
+    const created = await open({ agentKey: 'ceo', harness: 'claude', model: 'sonnet', projectKey: 'STG' });
+    expect(created.statusCode).toBe(201);
+    const { id } = created.json().session;
+    expect(created.json().session.projectKey).toBe('STG');
+    await send(id, { body: 'Plan the next release', model: 'sonnet', effort: null });
+    await settled(id);
+    expect(promptOf()).toMatch(/This chat works on the project .* \(STG\)/);
+    expect(promptOf()).toContain('projectKey "STG"');
+    // Omitted keeps the project; another key switches it; null works without one.
+    await send(id, { body: 'Switch', model: 'sonnet', effort: null, projectKey: 'ARZ' });
+    await settled(id);
+    expect((await thread(id)).session.projectKey).toBe('ARZ');
+    expect(promptOf()).toMatch(/\(ARZ\)/);
+    await send(id, { body: 'No project now', model: 'sonnet', effort: null, projectKey: null });
+    await settled(id);
+    expect((await thread(id)).session.projectKey).toBeNull();
+    expect(promptOf()).not.toContain('This chat works on the project');
+    expect((await send(id, { body: 'Bad', model: 'sonnet', effort: null, projectKey: 'ORG' })).statusCode).toBe(400);
+    // Bare projects are described without empty parts.
+    await app.inject({ method: 'POST', url: '/api/projects', headers: headers(), payload: { key: 'WEB', name: 'Website', description: '' } });
+    expect((await app.inject({ method: 'POST', url: '/api/projects/WEB/repositories', headers: headers(), payload: { github: 'Arzov/web', layer: 'App', purpose: 'Site' } })).json()).toMatchObject({ repository: { github: 'Arzov/web' } });
+    await app.inject({ method: 'POST', url: '/api/projects', headers: headers(), payload: { key: 'EMP', name: 'Empty', description: 'Nothing yet.' } });
+    await send(id, { body: 'Web', model: 'sonnet', effort: null, projectKey: 'WEB' });
+    await settled(id);
+    expect(promptOf()).toContain('This chat works on the project Website (WEB).\n');
+    expect(promptOf()).toContain('- Arzov/web (App): Site\n');
+    await send(id, { body: 'Empty', model: 'sonnet', effort: null, projectKey: 'EMP' });
+    await settled(id);
+    expect(promptOf()).toContain('It has no registered repositories yet.');
+  });
+
   it('records the message, CEO reply and an inherited Worker delegation, and titles the session', async () => {
     const { id } = await session();
     script = scripted([
@@ -244,7 +281,7 @@ describe('chat sessions with a primary agent through Claude Code', () => {
     const legacy = new Database(join(directory, 'app.sqlite'));
     try {
       // Later migrations replay too, so what they added goes first.
-      legacy.exec('DROP TABLE IF EXISTS worktree; DROP INDEX IF EXISTS task_assignee_idx; ALTER TABLE task DROP COLUMN assignee_id;');
+      legacy.exec('ALTER TABLE chat_session DROP COLUMN project_key; DROP TABLE IF EXISTS task_comment; DROP TABLE IF EXISTS worktree; DROP INDEX IF EXISTS task_assignee_idx; ALTER TABLE task DROP COLUMN assignee_id;');
       legacy.prepare('DELETE FROM __drizzle_migrations WHERE created_at >= ?').run(1793000000022);
     } finally { legacy.close(); }
     app = await createApp(settings(runner));
