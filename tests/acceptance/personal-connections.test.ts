@@ -44,7 +44,11 @@ describe('one private runtime home per person', () => {
     expect(seen.at(-1)!.HOME).toBe(join(directory, 'users', 'ben'));
     expect(new Set(seen.slice(0, -1).map((env) => env.HOME))).toEqual(new Set([join(directory, 'users', 'ana')]));
     expect(await personal.connections('ana').opencode!.list()).toEqual([]);
-    expect(personal.environment('ana')).toEqual({ env: homes.env('ana'), deniedPaths: [join(directory, 'users')] });
+    // Every other person's home is off limits; the person's own home (their clones and worktrees) is not.
+    expect(personal.environment('ana')).toEqual({ env: homes.env('ana'), deniedPaths: [join(directory, 'users', 'ben')] });
+    expect(personal.environment('ben').deniedPaths).toEqual([join(directory, 'users', 'ana')]);
+    expect(homes.others('ana')).toEqual([join(directory, 'users', 'ben')]);
+    expect(createUserHomes(join(directory, 'missing')).others('ana')).toEqual([]);
   });
 });
 

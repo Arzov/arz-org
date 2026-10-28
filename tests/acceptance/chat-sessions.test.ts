@@ -271,6 +271,8 @@ describe('chat sessions with a primary agent through Claude Code', () => {
     expect(inner[0]).toBe('claude');
     expect(inner).toEqual(expect.arrayContaining(['Edit', 'Write', 'Bash', '--permission-mode', 'bypassPermissions']));
     expect(inner.join(' ')).toContain('run commands and change files');
+    // The sandbox already hides everyone else's home, so no file-tool deny rule may block the person's own clones and worktrees.
+    expect(inner).not.toContain('--disallowedTools');
     expect(args).toEqual(expect.arrayContaining(['--tmpfs', directory, '--tmpfs', '/homes', '--tmpfs', '/tmp']));
     expect(args.join(' ')).toContain(`--bind ${env.HOME} ${env.HOME}`);
     expect(args.join(' ')).toContain(`--bind ${cwd} ${cwd}`);
@@ -281,6 +283,8 @@ describe('chat sessions with a primary agent through Claude Code', () => {
     expect(closed.invocation.command).toBe('claude');
     expect(closed.invocation.args).not.toContain('Bash');
     expect(closed.invocation.args.join(' ')).toContain('cannot edit repository files');
+    // Without the sandbox, file tools are kept out of other people's homes by deny rules instead.
+    expect(closed.invocation.args).toEqual(expect.arrayContaining(['--disallowedTools', 'Read(//homes/**)']));
   });
 
   it('runs Codex sessions without resuming before the CLI reports a thread', async () => {

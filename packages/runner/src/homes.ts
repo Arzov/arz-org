@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { runnerEnvironment } from './claude.ts';
 
@@ -17,6 +17,11 @@ export function createUserHomes(root: string, base: NodeJS.ProcessEnv = process.
   return {
     root,
     path,
+    /** Every other person's home that exists: what this person's agents may never read. */
+    others(userId: string): string[] {
+      if (!existsSync(root)) return [];
+      return readdirSync(root, { withFileTypes: true }).filter((entry) => entry.isDirectory() && entry.name !== userId).map((entry) => join(root, entry.name)).sort();
+    },
     /** Environment for a CLI acting for this user; creates the private home on first use. */
     env(userId: string): Record<string, string> {
       const home = path(userId);

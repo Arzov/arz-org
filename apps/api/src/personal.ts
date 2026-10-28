@@ -45,7 +45,7 @@ export function createPersonalServices(options: { homes: ReturnType<typeof creat
   };
   return {
     connections,
-    /** Agent runs use the person's home; file tools may not read any other person's home. */
-    environment: (userId: string) => ({ env: options.homes.env(userId), deniedPaths: [options.homes.root] }),
+    /** Agent runs use the person's home; file tools may not read any other person's home, but their own stays readable. */
+    environment: (userId: string) => ({ env: options.homes.env(userId), deniedPaths: options.homes.others(userId) }),
   };
 }

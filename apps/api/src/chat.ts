@@ -122,7 +122,8 @@ export function registerChatRoutes(server: FastifyInstance, options: {
       const built = adapter.invocation({
         model, effort: run.effort, sessionRef: run.runtimeSessionId, resume: run.resume, cwd: prepared.cwd, prompt,
         systemPrompt: `${prepared.systemPrompt}\n\n${runtimeInstructions(run.harness, prepared.subagents.map((agent) => agent.key), { write })}`, subagents: prepared.subagents, mcp: context?.mcp,
-        deniedPaths: personal?.deniedPaths, write,
+        // In the sandbox other homes are not even there; deny rules would only risk blocking the person's own folders.
+        deniedPaths: write ? undefined : personal?.deniedPaths, write,
       });
       // Run-specific variables (MCP token, OpenCode config) win over the person's base environment.
       const plain = { ...built, env: { ...personal?.env, ...built.env } };
