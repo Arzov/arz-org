@@ -27,7 +27,6 @@ The server owner opens **Publishing** and picks how the app is reachable; the ap
 | Mode | Reach | Needs |
 |---|---|---|
 | Off | This computer only | — |
-| Cloudflare quick link | The internet, on a random `trycloudflare.com` address that changes on every restart; for trying it out | Nothing: no account, domain or DNS |
 | Cloudflare Tunnel with my domain | The internet, on a stable hostname of your own (for example `org.example.com`) | A domain whose DNS is on Cloudflare, a tunnel token, and a route (hostname → `HTTP 127.0.0.1:3000`) in the tunnel |
 | ngrok (free account) | The internet, on the one fixed address (`your-name.ngrok-free.dev`) your free ngrok account includes, so no domain is needed | An ngrok account, its fixed domain and its authtoken. Free plan: 1 GB transfer and 20,000 requests a month |
 
@@ -46,7 +45,7 @@ The server owner opens **Publishing** and picks how the app is reachable; the ap
 | Hashed, expiring, single-use collaborator invitation tokens | Google Drive, GCP and GitHub write operations |
 | SQLite/Drizzle migrations; agent/skill version history; private personal skills and reviewed organization publication | Automatic import, backup and recovery |
 | Responsive sidebar, light/dark theme, seven-lane board/list and task details | Backups/recovery automation, audit trail |
-| In-app publishing (Cloudflare quick link or Tunnel, ngrok fixed address) and optional TOTP two-step verification | Custom-domain automation |
+| In-app publishing (Cloudflare Tunnel on your own domain, ngrok fixed address) and optional TOTP two-step verification | Custom-domain automation |
 | Tasks: markdown Objective + checklist, organization labels (an admin-managed vocabulary that replaces task type and department; Tasks → Configuration) with filter, registered repository and manual PR references; per-organization scope/counters, priority, target date; acceptance/cancellation requires resolution; comments (observations that never change the task: author edits, author or admin deletes) | Worktree creation when a task starts; connectors and release activation |
 | Chat sessions with a primary agent, runtime (Claude Code, Codex, OpenCode), model and effort; direct native subagents; MCP task and repository tools | Automatic cleanup of idle worktrees |
 | Read-only GitHub: Repositories screen, agent tools and automatic/explicit PR lookups through the viewer's own connected `gh` CLI | Pooled accounts |

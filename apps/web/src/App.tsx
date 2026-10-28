@@ -30,7 +30,6 @@ function SignIn({ onAuthenticated, notice, initialEmail = '' }: { onAuthenticate
     setPending(true);
     setError('');
     const credentials = { email: email.trim(), password, ...needsCode ? { code: code.replace(/\s+/g, '') } : {} };
-    if (!needsCode) setPassword('');
     try {
       await request('/api/auth/sign-in/email', credentials);
     } catch (error) {

@@ -31,7 +31,6 @@ describe('provider usage on Connectors', () => {
   it('shows limit windows with plan and reset, warning and danger levels, and OpenCode local spend', async () => {
     const fetchMock = stub(() => json({ usage }));
     render(<RuntimePage onSessionExpired={vi.fn()} />);
-    await userEvent.click(screen.getByRole('tab', { name: 'Mine' }));
     const session = await screen.findByRole('meter', { name: 'Current session' });
     expect(session).toHaveAttribute('aria-valuenow', '51');
     const claude = within(card('Claude Code'));
@@ -54,12 +53,10 @@ describe('provider usage on Connectors', () => {
   it('explains unavailable usage and failures, and returns to sign-in when the session expired', async () => {
     stub(() => json({ usage: [{ harness: 'claude', available: false, plan: null, windows: [], spend: null, note: 'Connect Claude Code to see its usage.' }] }));
     render(<RuntimePage onSessionExpired={vi.fn()} />);
-    await userEvent.click(screen.getByRole('tab', { name: 'Mine' }));
     expect(await screen.findByText('Connect Claude Code to see its usage.')).toBeInTheDocument();
     cleanup();
     stub(() => json({ error: 'down' }, 500));
     render(<RuntimePage onSessionExpired={vi.fn()} />);
-    await userEvent.click(screen.getByRole('tab', { name: 'Mine' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(/temporarily unavailable|Unable to read provider usage/);
     cleanup();
     const expire = vi.fn();

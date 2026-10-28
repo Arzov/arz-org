@@ -3,12 +3,11 @@ import { chmod, mkdir, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { runnerEnvironment, type SpawnProcess } from './claude.ts';
 
-export type PublishMode = 'off' | 'cloudflare-quick' | 'cloudflare' | 'ngrok';
+export type PublishMode = 'off' | 'cloudflare' | 'ngrok';
 export type Provider = 'cloudflare' | 'ngrok';
 export interface PublishStatus { state: 'stopped' | 'starting' | 'running' | 'error'; url: string | null; error: string | null }
 const HOSTNAME = /^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$/i;
 const SECRET = /^[\x21-\x7e]{8,512}$/;
-const QUICK_URL = /https:\/\/[a-z0-9-]+\.trycloudflare\.com/i;
 const REGISTERED = /Registered tunnel connection/;
 const NGROK_STARTED = /msg="?started tunnel/;
 const NGROK_ERROR = /ERR_NGROK_\d+/;
@@ -19,8 +18,7 @@ const NGROK_TOKEN = /^[A-Za-z0-9_]{20,120}$/;
 class PublishError extends Error {}
 
 /**
- * Publishes the app. Cloudflare: a quick tunnel needs no account or domain and gets a random `trycloudflare.com` address that
- * changes on every start; a named tunnel uses the person's own domain and a tunnel token. ngrok: a free account's fixed domain
+ * Publishes the app. Cloudflare: a named tunnel on the person's own domain, with a tunnel token. ngrok: a free account's fixed domain
  * and authtoken. The agents run inside the container with no extra privileges; tokens live in private files, never in arguments.
  */
 export function createPublisher(options: {
@@ -77,21 +75,6 @@ export function createPublisher(options: {
     }
   }
 
-  async function startQuick(): Promise<PublishStatus> {
-    let url = '';
-    let connected = false;
-    let done!: () => void;
-    const ready = new Promise<void>((resolve) => { done = resolve; });
-    const lost = launch('cloudflared', ['tunnel', '--no-autoupdate', '--url', `http://127.0.0.1:${options.port}`], (text) => {
-      url ||= QUICK_URL.exec(text)?.[0] ?? '';
-      connected ||= REGISTERED.test(text);
-      if (url && connected) done();
-    });
-    await until(ready, lost);
-    await answers(url, 'Cloudflare may still be publishing the address (DNS can take a minute); press Apply to try again.');
-    return { state: 'running', url, error: null };
-  }
-
   async function startNamed(hostname: string | null): Promise<PublishStatus> {
     if (!hostname || !HOSTNAME.test(hostname)) throw new PublishError('Enter the hostname you routed to the tunnel, for example org.example.com.');
     try { await stat(secretFile.cloudflare); } catch { throw new PublishError('Save a Cloudflare tunnel token first.'); }
@@ -141,7 +124,7 @@ export function createPublisher(options: {
         set({ state: 'starting', url: null, error: null });
         try {
           await mkdir(directory, { recursive: true, mode: 0o700 });
-          return set(setting.mode === 'cloudflare-quick' ? await startQuick() : setting.mode === 'ngrok' ? await startNgrok(setting.hostname) : await startNamed(setting.hostname));
+          return set(setting.mode === 'ngrok' ? await startNgrok(setting.hostname) : await startNamed(setting.hostname));
         } catch (error) {
           stopRunning();
           return set({ state: 'error', url: null, error: error instanceof PublishError ? error.message : 'Publishing failed.' });

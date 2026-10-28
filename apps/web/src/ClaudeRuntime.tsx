@@ -76,9 +76,10 @@ export function ClaudeRuntime({ onSessionExpired, usage }: { onSessionExpired: (
 type Tab = 'organization' | 'mine';
 const tabs: { key: Tab; label: string }[] = [{ key: 'organization', label: 'Organization' }, { key: 'mine', label: 'Mine' }];
 
-/** Connectors: the organization's GitHub link (admins) and the person's own subscriptions and GitHub. */
+/** Connectors: the organization's GitHub link (admins only) and the person's own subscriptions and GitHub. */
 export function RuntimePage({ admin = false, onSessionExpired }: { admin?: boolean; onSessionExpired: () => void }) {
-  const [tab, setTab] = useState<Tab>('organization');
+  // Only admins see the organization's GitHub; members see their own connectors directly.
+  const [tab, setTab] = useState<Tab>(admin ? 'organization' : 'mine');
   const [github, setGithub] = useState<GitHubLink | null>(null);
   const [usage, setUsage] = useState<RuntimeUsage[] | null>(null);
   const [loadingUsage, setLoadingUsage] = useState(false);
@@ -92,17 +93,24 @@ export function RuntimePage({ admin = false, onSessionExpired }: { admin?: boole
     } finally { setLoadingUsage(false); }
   }, [onSessionExpired]);
   useEffect(() => { void loadUsage(); }, [loadUsage]);
+  // Members never see the organization's GitHub card; they only need to know whether it is linked yet.
+  useEffect(() => {
+    if (admin) return;
+    void request('/api/organization/github').then(async response => setGithub(await response.json() as GitHubLink)).catch(caught => {
+      if (caught instanceof ApiError && caught.status === 401) onSessionExpired();
+    });
+  }, [admin, onSessionExpired]);
   const of = (harness: RuntimeUsage['harness']) => usage?.find(entry => entry.harness === harness);
   // Members connect their own GitHub once the organization's is linked; admins may connect first, to verify the link.
-  const githubBlocked = !admin && github !== null && !github.login ? "An admin must link the organization's GitHub first (Organization tab)." : undefined;
+  const githubBlocked = !admin && github !== null && !github.login ? "An admin must link the organization's GitHub first." : undefined;
   return <div className="runtime-page">
-    <PageHeader title="Connectors" description="The organization's GitHub, and your own subscriptions and GitHub. Agents in your chats run with yours; nobody else can use them."
+    <PageHeader title="Connectors" description={`${admin ? "The organization's GitHub, and your" : 'Your'} own subscriptions and GitHub. Agents in your chats run with yours; nobody else can use them.`}
       actions={tab === 'mine' && <Button icon={RefreshCw} disabled={loadingUsage} onClick={() => void loadUsage(true)}>{loadingUsage ? 'Reading usage…' : 'Refresh usage'}</Button>} />
-    <div className="tabs" role="tablist" aria-label="Connector groups">{tabs.map(entry => <button key={entry.key} type="button" role="tab" id={`connectors-tab-${entry.key}`} aria-controls="connectors-panel" aria-selected={tab === entry.key}
-      className={tab === entry.key ? 'is-active' : undefined} onClick={() => setTab(entry.key)}>{entry.label}</button>)}</div>
-    <div id="connectors-panel" role="tabpanel" aria-labelledby={`connectors-tab-${tab}`}>
-      {/* Both panels stay mounted so the organization link is known when the GitHub card is shown. */}
-      <div hidden={tab !== 'organization'}><GitHubOrganization admin={admin} onSessionExpired={onSessionExpired} onLink={setGithub} /></div>
+    {admin && <div className="tabs" role="tablist" aria-label="Connector groups">{tabs.map(entry => <button key={entry.key} type="button" role="tab" id={`connectors-tab-${entry.key}`} aria-controls="connectors-panel" aria-selected={tab === entry.key}
+      className={tab === entry.key ? 'is-active' : undefined} onClick={() => setTab(entry.key)}>{entry.label}</button>)}</div>}
+    <div id="connectors-panel" {...admin ? { role: 'tabpanel', 'aria-labelledby': `connectors-tab-${tab}` } : {}}>
+      {/* Both panels stay mounted so the organization link is known when the GitHub card is shown; members never see this one. */}
+      {admin && <div hidden={tab !== 'organization'}><GitHubOrganization admin onSessionExpired={onSessionExpired} onLink={setGithub} /></div>}
       <div hidden={tab !== 'mine'}>
         {usageError && <Notice tone="error">{usageError}</Notice>}
         <ClaudeRuntime onSessionExpired={onSessionExpired} usage={of('claude')} />

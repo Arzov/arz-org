@@ -28,7 +28,7 @@ RUN arch="${TARGETARCH:-$(dpkg --print-architecture)}" && cd /tmp \
   && grep " gh_${GH_VERSION}_linux_${arch}.tar.gz\$" "gh_${GH_VERSION}_checksums.txt" | sha256sum -c - \
   && tar -xzf "gh_${GH_VERSION}_linux_${arch}.tar.gz" && install -m 0755 "gh_${GH_VERSION}_linux_${arch}/bin/gh" /usr/local/bin/gh \
   && rm -rf /tmp/gh_* && mkdir -p /home/node/users && chown -R node:node /home/node
-# Publishing: ngrok from the vendor's signed apt repository (no checksum is published for its archives), and Cloudflare Tunnel (a quick link or the person's own domain). Pinned and verified against the published checksums.
+# Publishing: ngrok from the vendor's signed apt repository (no checksum is published for its archives), and Cloudflare Tunnel (on the person's own domain). Pinned and verified against the published checksums.
 ARG CLOUDFLARED_VERSION=2026.10.5
 RUN arch="${TARGETARCH:-$(dpkg --print-architecture)}" && cd /tmp \
   && case "$arch" in \

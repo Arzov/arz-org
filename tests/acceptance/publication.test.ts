@@ -7,7 +7,8 @@ import type { PublishStatus } from '../../packages/runner/src/publisher.ts';
 import { totp } from '../totp.ts';
 
 const origin = 'http://localhost:3000';
-const published = 'https://synthetic-words.trycloudflare.com';
+const published = 'https://synthetic-words.ngrok-free.dev';
+const onNgrok = { mode: 'ngrok', hostname: 'synthetic-words.ngrok-free.dev' };
 const password = 'Synthetic-Publication-2026!';
 
 describe('publication: owner-only settings, mandatory two-step verification, trusted published origin', () => {
@@ -18,7 +19,7 @@ describe('publication: owner-only settings, mandatory two-step verification, tru
   const publisher = {
     status: () => status,
     apply: vi.fn(async (setting: { mode: string; hostname: string | null }): Promise<PublishStatus> => status = setting.mode === 'off' ? { state: 'stopped', url: null, error: null }
-      : { state: 'running', url: setting.hostname ? `https://${setting.hostname}` : published, error: null }),
+      : { state: 'running', url: `https://${setting.hostname}`, error: null }),
     hasSecret: vi.fn(async (provider: string) => secrets.has(provider)),
     saveSecret: vi.fn(async (provider: string) => { secrets.add(provider); }),
     stop: vi.fn(async () => {}),
@@ -65,9 +66,9 @@ describe('publication: owner-only settings, mandatory two-step verification, tru
   it('publishes without two-step verification, and only warns: who lacks it is reported, nobody is blocked', async () => {
     const before = await call('GET', '/api/publication', owner);
     expect(before.json().mfa).toEqual({ you: false, missing: 2 });
-    const accepted = await call('PUT', '/api/publication', owner, { mode: 'cloudflare-quick' });
+    const accepted = await call('PUT', '/api/publication', owner, onNgrok);
     expect(accepted.statusCode).toBe(200);
-    expect(accepted.json()).toMatchObject({ mode: 'cloudflare-quick', hostname: null, status: { state: 'running', url: published }, mfa: { you: false, missing: 2 } });
+    expect(accepted.json()).toMatchObject({ mode: 'ngrok', hostname: 'synthetic-words.ngrok-free.dev', status: { state: 'running', url: published }, mfa: { you: false, missing: 2 } });
     // Members keep working exactly as before.
     expect((await call('GET', '/api/session', member)).json().user).toMatchObject({ mfa: false });
     expect((await call('GET', '/api/organization/members', member)).statusCode).toBe(200);
@@ -78,13 +79,13 @@ describe('publication: owner-only settings, mandatory two-step verification, tru
     expect((await call('DELETE', '/api/account/mfa', member, { password, code: totp(secret, new Date(Date.now() + 30_000)) })).statusCode).toBe(200);
   });
 
-  it('publishes a named tunnel with a stored token that is never returned, ignores a hostname for quick tunnels, and survives a restart', async () => {
+  it('publishes a named tunnel with a stored token that is never returned, refuses the retired quick link, and survives a restart', async () => {
     const response = await call('PUT', '/api/publication', owner, { mode: 'cloudflare', hostname: 'org.example.com', secret: 'cf-token-synthetic' });
     expect(response.statusCode).toBe(200);
     expect(response.json()).toMatchObject({ mode: 'cloudflare', hostname: 'org.example.com', status: { state: 'running', url: 'https://org.example.com' }, secrets: { cloudflare: true, ngrok: false } });
     expect(JSON.stringify(response.json())).not.toContain('cf-token-synthetic');
     expect(publisher.saveSecret).toHaveBeenCalledWith('cloudflare', 'cf-token-synthetic');
-    expect((await call('PUT', '/api/publication', owner, { mode: 'cloudflare-quick', hostname: 'ignored.example.com', secret: 'cf-token-other' })).json()).toMatchObject({ mode: 'cloudflare-quick', hostname: null });
+    expect((await call('PUT', '/api/publication', owner, { mode: 'cloudflare-quick' })).statusCode).toBe(400);
     expect(publisher.saveSecret).toHaveBeenCalledTimes(1);
     await call('PUT', '/api/publication', owner, { mode: 'cloudflare', hostname: 'org.example.com' });
     publisher.apply.mockClear();
@@ -104,21 +105,30 @@ describe('publication: owner-only settings, mandatory two-step verification, tru
   });
 
   it('turns publishing off, and falls back to off when publishing fails or the token is refused', async () => {
-    await call('PUT', '/api/publication', owner, { mode: 'cloudflare-quick' });
+    await call('PUT', '/api/publication', owner, onNgrok);
     expect((await call('PUT', '/api/publication', owner, { mode: 'off' })).json()).toMatchObject({ mode: 'off', status: { state: 'stopped' } });
+    // Off takes no token or hostname; a method without a hostname is passed on as none, for the publisher to refuse.
+    expect((await call('PUT', '/api/publication', owner, { mode: 'off', hostname: 'x.example.com', secret: 'cf-token-ignored' })).json()).toMatchObject({ mode: 'off', hostname: null });
+    expect(publisher.saveSecret).not.toHaveBeenCalledWith(expect.anything(), 'cf-token-ignored');
+    await call('PUT', '/api/publication', owner, { mode: 'cloudflare' });
+    expect(publisher.apply).toHaveBeenLastCalledWith({ mode: 'cloudflare', hostname: null });
     publisher.apply.mockImplementationOnce(async () => status = { state: 'error', url: null, error: 'The Cloudflare tunnel did not connect. Check the token and the tunnel in Cloudflare.' });
-    const failed = await call('PUT', '/api/publication', owner, { mode: 'cloudflare-quick' });
+    const failed = await call('PUT', '/api/publication', owner, onNgrok);
     expect(failed.statusCode).toBe(502);
     expect(failed.json()).toMatchObject({ error: expect.stringMatching(/did not connect/), status: { state: 'error' } });
     expect((await call('GET', '/api/publication', owner)).json().mode).toBe('off');
     publisher.saveSecret.mockRejectedValueOnce(new Error('That token does not look right.'));
     expect((await call('PUT', '/api/publication', owner, { mode: 'cloudflare', hostname: 'org.example.com', secret: 'x' })).statusCode).toBe(400);
+    publisher.saveSecret.mockRejectedValueOnce('odd');
+    expect((await call('PUT', '/api/publication', owner, { mode: 'cloudflare', hostname: 'org.example.com', secret: 'y' })).json()).toMatchObject({ error: 'Invalid key or token' });
+    publisher.apply.mockImplementationOnce(async () => status = { state: 'error', url: null, error: null });
+    expect((await call('PUT', '/api/publication', owner, onNgrok)).json()).toMatchObject({ error: 'Publishing failed' });
   });
 
   it('accepts the published origin, marks cookies Secure over HTTPS, and sends HSTS only while published', async () => {
     const { backupCodes } = await enroll(owner);
     expect((await signIn('owner@example.com', { code: backupCodes[0] }, published)).statusCode).toBe(403);
-    await call('PUT', '/api/publication', owner, { mode: 'cloudflare-quick' });
+    await call('PUT', '/api/publication', owner, onNgrok);
     const viaTunnel = await signIn('owner@example.com', { code: backupCodes[1] }, published);
     expect(viaTunnel.statusCode).toBe(200);
     expect(viaTunnel.headers['set-cookie']).toEqual(expect.arrayContaining([expect.stringMatching(/; Secure/i)]));

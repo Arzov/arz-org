@@ -2,7 +2,7 @@ import { and, count, eq, isNotNull, isNull, lt } from 'drizzle-orm';
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
 import * as schema from './schema.ts';
 
-export type PublicationMode = 'off' | 'cloudflare-quick' | 'cloudflare' | 'ngrok';
+export type PublicationMode = 'off' | 'cloudflare' | 'ngrok';
 export interface PublicationSetting { mode: PublicationMode; hostname: string | null }
 
 /** Two-step verification per person and the instance publication setting. Secrets arrive already encrypted. */

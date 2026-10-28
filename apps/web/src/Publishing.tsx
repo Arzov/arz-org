@@ -7,7 +7,7 @@ import { CloudflareIcon, NgrokIcon } from './ui/BrandIcons';
 import { Notice } from './ui/Notice';
 import { PageHeader } from './ui/PageHeader';
 
-type Mode = 'off' | 'cloudflare-quick' | 'cloudflare' | 'ngrok';
+type Mode = 'off' | 'cloudflare' | 'ngrok';
 interface Publication {
   mode: Mode; hostname: string | null;
   status: { state: 'stopped' | 'starting' | 'running' | 'error'; url: string | null; error: string | null };
@@ -17,16 +17,9 @@ interface Publication {
 const link = (href: string, text: string) => <a href={href} target="_blank" rel="noopener noreferrer">{text}</a>;
 const choices: { mode: Mode; label: string; hint: string; icon?: IconComponent; steps?: ReactNode[] }[] = [
   { mode: 'off', label: 'Off', hint: 'Only reachable on this computer.' },
-  { mode: 'cloudflare-quick', label: 'Cloudflare quick link (no domain needed)', icon: CloudflareIcon,
-    hint: 'A random public address from Cloudflare, like https://random-words.trycloudflare.com. It changes every time the server restarts.', steps: [
-      <>There is nothing to set up in Cloudflare: no account, domain or DNS.</>,
-      <>Press <strong>Apply</strong>. After a few seconds this page shows the address Cloudflare assigned; open it from anywhere.</>,
-      <>The address is new after every restart (or every time you apply again), so use it to try things out or share it for now. Cloudflare offers these links for testing, with no uptime promise. For a fixed address, use the option with your own domain.</>,
-      <>Anyone on the internet can reach the sign-in page. Two-step verification is recommended (Security) but not required.</>,
-    ] },
   { mode: 'cloudflare', label: 'Cloudflare Tunnel with my domain', icon: CloudflareIcon,
     hint: 'A stable address on a domain you own, like org.example.com. The domain must use Cloudflare for its DNS.', steps: [
-      <>You need a domain added to Cloudflare (a domain costs about US$10 a year at any registrar; adding it to Cloudflare is free). Without a domain, use the quick link instead.</>,
+      <>You need a domain added to Cloudflare (a domain costs about US$10 a year at any registrar; adding it to Cloudflare is free). Without a domain, use ngrok instead.</>,
       <>In {link('https://one.dash.cloudflare.com', 'Cloudflare Zero Trust')} open <strong>Networks → Tunnels</strong>, create a tunnel of type <strong>Cloudflared</strong> and name it, for example <code>arzov-org</code>.</>,
       <>Copy the <strong>tunnel token</strong> (the long string after <code>--token</code> in the install command) and paste it below. After you press Apply, the tunnel's Overview shows one healthy replica.</>,
       <>In the tunnel's <strong>Routes</strong> tab choose <strong>Add route</strong> and pick the option to publish an application with a hostname: subdomain <code>org</code>, your domain, service type <code>HTTP</code>, URL <code>127.0.0.1:3000</code> (the app's port). Cloudflare creates the DNS record for you.</>,
@@ -80,7 +73,7 @@ export function PublishingPage({ onSessionExpired }: { onSessionExpired: () => v
     <PageHeader title="Publishing" description="Choose where this server is reachable from. Only the server owner can change it." />
     {loadError && <Notice tone="error">{loadError}</Notice>}
     {!current ? !loadError && <p role="status" className="loading">Loading publishing settings…</p> : <>
-      {current.status.state === 'running' && <Notice tone="success">Published at <a href={current.status.url!}>{current.status.url}</a>{current.mode === 'cloudflare-quick' && ' (this address changes when the server restarts)'}</Notice>}
+      {current.status.state === 'running' && <Notice tone="success">Published at <a href={current.status.url!}>{current.status.url}</a></Notice>}
       {current.status.state === 'error' && <Notice tone="error">{current.status.error}</Notice>}
       {(mode !== 'off' || current.mode !== 'off') && current.mfa.missing > 0 && <Notice tone="warning">
         Warning: anyone on the internet will be able to reach the sign-in page. {current.mfa.missing === 1 ? '1 account does' : `${current.mfa.missing} accounts do`} not use two-step verification yet{current.mfa.you ? '' : ', including yours'}.

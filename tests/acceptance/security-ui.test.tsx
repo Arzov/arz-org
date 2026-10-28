@@ -33,6 +33,9 @@ it('asks for the code only after the password is right, keeps the password for t
   await userEvent.type(screen.getByLabelText('Password'), 'Synthetic-Passw0rd-2026!');
   await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
   const code = await screen.findByLabelText('Verification code');
+  // The password stays (masked, read-only) while the code is asked for, and goes again with the code.
+  expect(screen.getByLabelText('Password')).toHaveValue('Synthetic-Passw0rd-2026!');
+  expect(screen.getByLabelText('Password')).toHaveAttribute('readonly');
   await userEvent.type(code, '000000');
   await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
   expect(await screen.findByRole('alert')).toHaveTextContent(/code is not right/);
@@ -41,7 +44,7 @@ it('asks for the code only after the password is right, keeps the password for t
   await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
   await userEvent.type(await screen.findByLabelText('Verification code'), '123456');
   await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
-  await waitFor(() => expect(sent(fetchMock, '/api/auth/sign-in/email').at(-1)).toMatchObject({ email: 'owner@example.com', code: '123456' }));
+  await waitFor(() => expect(sent(fetchMock, '/api/auth/sign-in/email').at(-1)).toMatchObject({ email: 'owner@example.com', password: 'Synthetic-Passw0rd-2026!', code: '123456' }));
 });
 
 it('never blocks the workspace for lack of two-step verification, even on a public server', async () => {
@@ -99,7 +102,7 @@ it('tells a wrong code from a lockout and from a browser that did not keep the s
   await userEvent.type(await screen.findByLabelText('Verification code'), '123 456');
   await signIn(false);
   expect(await screen.findByRole('alert')).toHaveTextContent('That code is not right.');
-  expect(sent(fetchMock, '/api/auth/sign-in/email').at(-1)).toMatchObject({ code: '123456' });
+  expect(sent(fetchMock, '/api/auth/sign-in/email').at(-1)).toMatchObject({ password: 'Synthetic-Passw0rd-2026!', code: '123456' });
   mode = 'locked';
   await userEvent.type(screen.getByLabelText('Verification code'), '654321');
   await signIn(false);
@@ -151,21 +154,13 @@ it('shows server reasons, expires the session on 401, and turns two-step verific
 
 const publication = (over: object = {}) => ({ mode: 'off', hostname: null, status: { state: 'stopped', url: null, error: null }, secrets: { cloudflare: false, ngrok: false }, mfa: { you: true, missing: 0 }, ...over });
 
-it('opens a quick link with one click and no fields, showing the address Cloudflare assigned', async () => {
-  let state = publication();
-  const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
-    if (init?.method === 'PUT') state = publication({ mode: 'cloudflare-quick', status: { state: 'running', url: 'https://synthetic-words.trycloudflare.com', error: null } });
-    return json(state);
-  });
-  vi.stubGlobal('fetch', fetchMock);
+it('offers only a Cloudflare Tunnel on your own domain or ngrok: no random quick link', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => json(publication())));
   render(<PublishingPage onSessionExpired={vi.fn()} />);
-  await userEvent.click(await screen.findByLabelText('Cloudflare quick link (no domain needed)'));
-  expect(screen.queryByLabelText('Cloudflare tunnel token')).toBeNull();
-  expect(screen.queryByLabelText('Hostname you routed to the tunnel')).toBeNull();
-  await userEvent.click(screen.getByRole('button', { name: 'Apply' }));
-  expect(await screen.findByRole('link', { name: 'https://synthetic-words.trycloudflare.com' })).toBeInTheDocument();
-  expect(screen.getByText(/changes when the server restarts/)).toBeInTheDocument();
-  expect(sent(fetchMock, '/api/publication', 'PUT')[0]).toEqual({ mode: 'cloudflare-quick' });
+  expect(await screen.findByLabelText('Cloudflare Tunnel with my domain')).toBeInTheDocument();
+  expect(screen.getByLabelText('ngrok (free account, fixed address)')).toBeInTheDocument();
+  expect(screen.queryByLabelText(/quick link/i)).toBeNull();
+  expect(screen.queryByText(/trycloudflare/)).toBeNull();
 });
 
 it('publishes with the own domain: hostname and a write-only token, and keeps a saved token when left blank', async () => {
@@ -195,9 +190,9 @@ it('publishes with the own domain: hostname and a write-only token, and keeps a 
 });
 
 it('warns, without blocking, that a public server has accounts without two-step verification', async () => {
-  let state = publication({ mfa: { you: false, missing: 3 } });
+  let state = publication({ mfa: { you: false, missing: 3 }, secrets: { cloudflare: false, ngrok: true } });
   const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
-    if (init?.method === 'PUT') state = publication({ mode: 'cloudflare-quick', mfa: { you: false, missing: 3 }, status: { state: 'running', url: 'https://x.trycloudflare.com', error: null } });
+    if (init?.method === 'PUT') state = publication({ mode: 'ngrok', hostname: 'x.ngrok-free.dev', mfa: { you: false, missing: 3 }, status: { state: 'running', url: 'https://x.ngrok-free.dev', error: null } });
     return json(state);
   });
   vi.stubGlobal('fetch', fetchMock);
@@ -205,15 +200,16 @@ it('warns, without blocking, that a public server has accounts without two-step 
   await screen.findByLabelText('Off');
   // Nothing to warn about while nothing is public.
   expect(screen.queryByText(/Warning: anyone on the internet/)).toBeNull();
-  await userEvent.click(screen.getByLabelText('Cloudflare quick link (no domain needed)'));
+  await userEvent.click(screen.getByLabelText('ngrok (free account, fixed address)'));
   expect(screen.getByText(/Warning: anyone on the internet/)).toHaveTextContent(/3 accounts do not use two-step verification yet, including yours/);
   expect(screen.getByRole('link', { name: 'Security' })).toHaveAttribute('href', '#security');
   // It is only a warning: Apply still works.
+  await userEvent.type(screen.getByLabelText('Your ngrok domain'), 'x.ngrok-free.dev');
   await userEvent.click(screen.getByRole('button', { name: 'Apply' }));
-  expect(await screen.findByRole('link', { name: 'https://x.trycloudflare.com' })).toBeInTheDocument();
-  expect(sent(fetchMock, '/api/publication', 'PUT')[0]).toEqual({ mode: 'cloudflare-quick' });
+  expect(await screen.findByRole('link', { name: 'https://x.ngrok-free.dev' })).toBeInTheDocument();
+  expect(sent(fetchMock, '/api/publication', 'PUT')[0]).toMatchObject({ mode: 'ngrok', hostname: 'x.ngrok-free.dev' });
   cleanup();
-  vi.stubGlobal('fetch', vi.fn(async () => json(publication({ mode: 'cloudflare-quick', mfa: { you: true, missing: 1 }, status: { state: 'running', url: 'https://x.trycloudflare.com', error: null } }))));
+  vi.stubGlobal('fetch', vi.fn(async () => json(publication({ mode: 'ngrok', hostname: 'x.ngrok-free.dev', mfa: { you: true, missing: 1 }, status: { state: 'running', url: 'https://x.ngrok-free.dev', error: null } }))));
   render(<PublishingPage onSessionExpired={vi.fn()} />);
   expect(await screen.findByText(/Warning: anyone on the internet/)).toHaveTextContent(/1 account does not use two-step verification yet\.\s/);
   expect(screen.getByText(/Warning: anyone on the internet/).textContent).not.toMatch(/including yours/);
@@ -264,7 +260,7 @@ it('shows why publishing failed, and handles load failures and expired sessions'
   vi.stubGlobal('fetch', fetchMock);
   render(<PublishingPage onSessionExpired={vi.fn()} />);
   expect(await screen.findByText(/did not connect/)).toBeInTheDocument();
-  await userEvent.click(screen.getByLabelText('Cloudflare quick link (no domain needed)'));
+  await userEvent.click(screen.getByLabelText('Cloudflare Tunnel with my domain'));
   await userEvent.click(screen.getByRole('button', { name: 'Apply' }));
   await waitFor(() => expect(screen.getAllByRole('alert').some(alert => /did not connect/.test(alert.textContent ?? ''))).toBe(true));
   cleanup();
@@ -293,9 +289,10 @@ it('falls back to plain messages when the server gives no reason', async () => {
 });
 
 it('shows a plain failure when publishing is refused without a reason', async () => {
-  vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => init?.method === 'PUT' ? json({}, 400) : json(publication())));
+  vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => init?.method === 'PUT' ? json({}, 400) : json(publication({ secrets: { cloudflare: true, ngrok: false } }))));
   render(<PublishingPage onSessionExpired={vi.fn()} />);
-  await userEvent.click(await screen.findByLabelText('Cloudflare quick link (no domain needed)'));
+  await userEvent.click(await screen.findByLabelText('Cloudflare Tunnel with my domain'));
+  await userEvent.type(screen.getByLabelText('Hostname you routed to the tunnel'), 'org.example.com');
   await userEvent.click(screen.getByRole('button', { name: 'Apply' }));
   expect(await screen.findByText('Unable to publish. Try again.')).toBeInTheDocument();
 });
@@ -308,13 +305,10 @@ it('puts each radio to the left of its option and explains both methods under Mo
   // The radio and its text are siblings in one row: the radio first, then the label and hint.
   expect(option.firstElementChild).toBe(named);
   expect(option.children[1]).toContainElement(screen.getByText('Cloudflare Tunnel with my domain'));
-  expect(screen.getAllByRole('radio')).toHaveLength(4);
+  expect(screen.getAllByRole('radio')).toHaveLength(3);
   expect(document.body.textContent).not.toMatch(/tailscale/i);
   expect(screen.getByLabelText('Off').closest('.publish-option')!.querySelector('details')).toBeNull();
-  expect(screen.getAllByText('More info')).toHaveLength(3);
-  const quick = screen.getByLabelText('Cloudflare quick link (no domain needed)').closest('.publish-option') as HTMLElement;
-  await userEvent.click(within(quick).getByText('More info'));
-  expect(within(quick).getByText(/no account, domain or DNS/)).toBeVisible();
+  expect(screen.getAllByText('More info')).toHaveLength(2);
   await userEvent.click(within(named.closest('.publish-option') as HTMLElement).getByText('More info'));
   expect(screen.getByText(/tunnel token/, { selector: 'strong' })).toBeVisible();
   expect(screen.getByText('127.0.0.1:3000')).toBeInTheDocument();

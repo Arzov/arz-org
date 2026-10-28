@@ -8,7 +8,7 @@ export type Publisher = ReturnType<typeof createPublisher>;
 type Owner = { id: string; instanceOwner: boolean };
 
 const input = z.strictObject({
-  mode: z.enum(['off', 'cloudflare-quick', 'cloudflare', 'ngrok']),
+  mode: z.enum(['off', 'cloudflare', 'ngrok']),
   hostname: z.string().trim().regex(/^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$/i).nullable().optional(),
   secret: z.string().max(512).optional(),
 });
@@ -44,9 +44,8 @@ export function registerPublicationRoutes(server: FastifyInstance, options: {
     const parsed = input.safeParse(request.body);
     if (!parsed.success) return fail(reply, 400, 'Invalid publication settings');
     const { mode, secret } = parsed.data;
-    // Only a named Cloudflare tunnel and ngrok have a hostname of their own; a quick tunnel's address comes from Cloudflare.
-    const hostname = mode === 'cloudflare' || mode === 'ngrok' ? parsed.data.hostname ?? null : null;
-    if (secret && (mode === 'cloudflare' || mode === 'ngrok')) {
+    const hostname = mode === 'off' ? null : parsed.data.hostname ?? null;
+    if (secret && mode !== 'off') {
       try { await context.publisher.saveSecret(mode, secret); }
       catch (error) { return fail(reply, 400, error instanceof Error ? error.message : 'Invalid key or token'); }
     }

@@ -326,7 +326,7 @@ export const userMfa = sqliteTable('user_mfa', {
 
 export const publication = sqliteTable('publication', {
   id: integer('id').primaryKey(),
-  mode: text('mode', { enum: ['off', 'cloudflare-quick', 'cloudflare', 'ngrok'] }).notNull(),
+  mode: text('mode', { enum: ['off', 'cloudflare', 'ngrok'] }).notNull(),
   hostname: text('hostname'),
   updatedBy: text('updated_by'),
   updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),

@@ -19,33 +19,17 @@ function setup(probe: (url: string) => Promise<string | null> = async () => null
   return { publisher, children, launched };
 }
 const registered = 'INF Registered tunnel connection connIndex=0\n';
-const quickUrl = 'INF |  https://synthetic-words-here.trycloudflare.com  |\n';
 
-it('opens a quick tunnel with no account or domain and reports the address Cloudflare prints, once it is connected', async () => {
-  const { publisher, launched } = setup();
-  const pending = publisher.apply({ mode: 'cloudflare-quick', hostname: null });
-  const tunnel = await launched();
-  expect(tunnel.command).toBe('cloudflared');
-  expect(tunnel.args).toEqual(['tunnel', '--no-autoupdate', '--url', 'http://127.0.0.1:3000']);
-  tunnel.child.stderr.write(quickUrl);
-  expect(publisher.status().state).toBe('starting');
-  tunnel.child.stderr.write(registered);
-  expect(await pending).toEqual({ state: 'running', url: 'https://synthetic-words-here.trycloudflare.com', error: null });
-  // A quick tunnel needs no secret at all.
-  expect(await publisher.hasSecret('cloudflare')).toBe(false);
-});
+/** A named tunnel ready to start: token saved, own hostname. */
+async function named(publisher: ReturnType<typeof createPublisher>) {
+  await publisher.saveSecret('cloudflare', 'cf-token-synthetic');
+  return publisher.apply({ mode: 'cloudflare', hostname: 'org.example.com' });
+}
 
-it('reports a quick tunnel that never produces an address, or is not installed', async () => {
-  const silent = setup();
-  expect((await silent.publisher.apply({ mode: 'cloudflare-quick', hostname: null })).error).toMatch(/did not connect/);
-  const half = setup();
-  const pending = half.publisher.apply({ mode: 'cloudflare-quick', hostname: null });
-  (await half.launched()).child.stderr.write(registered);
-  expect((await pending).error).toMatch(/did not connect/);
-  const absent = setup();
-  const missing = absent.publisher.apply({ mode: 'cloudflare-quick', hostname: null });
-  (await absent.launched()).child.emit('error', Object.assign(new Error('spawn'), { code: 'ENOENT' }));
-  expect((await missing).error).toMatch(/not installed/);
+it('refuses the retired quick link: only a named tunnel or ngrok publish', async () => {
+  const { publisher, children } = setup();
+  expect((await publisher.apply({ mode: 'cloudflare-quick' as never, hostname: null })).error).toMatch(/hostname/i);
+  expect(children).toHaveLength(0);
 });
 
 it('runs a named tunnel with the token read from a file and your own hostname', async () => {
@@ -80,14 +64,18 @@ it('reports named-tunnel failures: no hostname or token, never registering, exit
   tunnel.child.emit('close', 1);
   expect(dying.publisher.status()).toMatchObject({ state: 'error', error: expect.stringMatching(/stopped unexpectedly/) });
   await expect(dying.publisher.saveSecret('cloudflare', 'short')).rejects.toThrow(/does not look right/);
+  const absent = setup();
+  const missing = named(absent.publisher);
+  (await absent.launched()).child.emit('error', Object.assign(new Error('spawn'), { code: 'ENOENT' }));
+  expect((await missing).error).toMatch(/cloudflared is not installed/);
 });
 
 it('replaces what was published before, stops everything it started, and ignores output it does not need', async () => {
   const { publisher, children, launched } = setup();
-  const first = publisher.apply({ mode: 'cloudflare-quick', hostname: null });
+  const first = named(publisher);
   const tunnel = await launched();
   tunnel.child.stdout.write('some unrelated line\n');
-  tunnel.child.stderr.write(quickUrl + registered);
+  tunnel.child.stderr.write(registered);
   await first;
   expect(await publisher.apply({ mode: 'off', hostname: null })).toEqual({ state: 'stopped', url: null, error: null });
   expect(tunnel.child.kill).toHaveBeenCalled();
@@ -154,27 +142,26 @@ it('only reports the address once it answers from outside, retrying while DNS ca
   const answers = ['getaddrinfo ENOTFOUND', 'HTTP 530', null];
   const probe = vi.fn(async (_url: string) => answers.shift() ?? null);
   const { publisher, launched } = setup(probe);
-  const pending = publisher.apply({ mode: 'cloudflare-quick', hostname: null });
-  (await launched()).child.stderr.write(quickUrl + registered);
-  expect(await pending).toEqual({ state: 'running', url: 'https://synthetic-words-here.trycloudflare.com', error: null });
+  const pending = named(publisher);
+  (await launched()).child.stderr.write(registered);
+  expect(await pending).toEqual({ state: 'running', url: 'https://org.example.com', error: null });
   expect(probe).toHaveBeenCalledTimes(3);
-  expect(probe).toHaveBeenCalledWith('https://synthetic-words-here.trycloudflare.com');
+  expect(probe).toHaveBeenCalledWith('https://org.example.com');
 });
 
 it('says what the public address answers when it never works, and leaves nothing running', async () => {
-  const quick = setup(async () => 'HTTP 530');
-  const pending = quick.publisher.apply({ mode: 'cloudflare-quick', hostname: null });
-  const tunnel = await quick.launched();
-  tunnel.child.stderr.write(quickUrl + registered);
+  const unreachable = setup(async () => 'HTTP 530');
+  const pending = named(unreachable.publisher);
+  const tunnel = await unreachable.launched();
+  tunnel.child.stderr.write(registered);
   const result = await pending;
   expect(result).toMatchObject({ state: 'error', url: null });
   expect(result.error).toMatch(/does not answer.*HTTP 530/);
   expect(tunnel.child.kill).toHaveBeenCalled();
-  const named = setup(async () => 'HTTP 404');
-  await named.publisher.saveSecret('cloudflare', 'cf-token-synthetic');
-  const namedPending = named.publisher.apply({ mode: 'cloudflare', hostname: 'org.example.com' });
-  (await named.launched()).child.stderr.write(registered);
-  expect((await namedPending).error).toMatch(/org\.example\.com.*HTTP 404.*route/s);
+  const routed = setup(async () => 'HTTP 404');
+  const routedPending = named(routed.publisher);
+  (await routed.launched()).child.stderr.write(registered);
+  expect((await routedPending).error).toMatch(/org\.example\.com.*HTTP 404.*route/s);
 });
 
 it('checks the public address with a real request to /api/health, naming DNS failures and bad answers', async () => {
@@ -189,11 +176,11 @@ it('checks the public address with a real request to /api/health, naming DNS fai
     const children: ReturnType<typeof child>[] = [];
     const spawn = vi.fn(() => { const entry = child(); children.push(entry); return entry; });
     const publisher = createPublisher({ dataDirectory: directory, port: 3000, spawn: spawn as never, readyTimeoutMs: 50, probeTimeoutMs: 2000, probeIntervalMs: 5 });
-    const pending = publisher.apply({ mode: 'cloudflare-quick', hostname: null });
+    const pending = named(publisher);
     await vi.waitFor(() => expect(children).toHaveLength(1));
-    children[0]!.stderr.write(quickUrl + registered);
+    children[0]!.stderr.write(registered);
     expect((await pending).state).toBe('running');
     expect(fetchMock).toHaveBeenCalledTimes(5);
-    expect(fetchMock.mock.calls[0]![0]).toBe('https://synthetic-words-here.trycloudflare.com/api/health');
+    expect(fetchMock.mock.calls[0]![0]).toBe('https://org.example.com/api/health');
   } finally { vi.unstubAllGlobals(); }
 });
