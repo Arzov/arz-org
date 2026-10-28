@@ -1,5 +1,7 @@
 # Unified Worker and Managed Identity — Evidence
 
+> **Superseded (2026-10-28).** The commit attribution builder (`<name> via Arzov Org`, a corporate service email) was never wired in and has been removed: commits use each person's own Git identity from their GitHub account, and email policies belong to each organization's skills. Kept as a historical record.
+
 ## Delivery Boundary
 
 | Concern | Result |

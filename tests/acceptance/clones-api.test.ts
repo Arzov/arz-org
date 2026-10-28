@@ -10,12 +10,12 @@ import { DEFINITIONS } from '../definitions-fixture.ts';
 const origin = 'http://localhost:3000';
 const password = 'Synthetic-Clones-Passw0rd-2026!';
 
-describe('clones over HTTP: registered repositories only, personal, with the isolation self-test', () => {
+describe('clones over HTTP: any repository the person can reach, personal, with the isolation self-test', () => {
   let directory: string;
   let app: Awaited<ReturnType<typeof createApp>>;
   let admin: string;
   let member: string;
-  const ensure = vi.fn(async (full: string, name: string) => ({ repository: full, path: `/home/node/users/u1/repos/${full}`, branch: 'main', updatedAt: '2026-10-28T00:00:00.000Z', permissions: { pull: true, push: name !== 'Reader', admin: false } }));
+  const ensure = vi.fn(async (full: string) => ({ repository: full, path: `/home/node/users/u1/repos/${full}`, branch: 'main', updatedAt: '2026-10-28T00:00:00.000Z', permissions: { pull: true, push: true, admin: false } }));
   const list = vi.fn(async () => [{ repository: 'Arzov/stg-api', path: '/home/node/users/u1/repos/Arzov/stg-api', branch: 'main', updatedAt: '2026-10-28T00:00:00.000Z' }]);
   const remove = vi.fn(async (full: string) => { if (full === 'Arzov/stg-app') throw new CloneError(409, 'Arzov/stg-app has uncommitted changes. Commit and push or discard them first.'); });
   const connections = (): Connections => ({ clones: { ensure, list, remove } as never });
@@ -38,15 +38,14 @@ describe('clones over HTTP: registered repositories only, personal, with the iso
   });
   afterEach(async () => { await app?.close(); await rm(directory, { recursive: true, force: true }); });
 
-  it('clones only repositories registered in the organization, as the person, and shows paths relative to their home', async () => {
+  it('clones registered repositories under their registered spelling, and any other the person reaches on GitHub, showing paths relative to their home', async () => {
     const response = await call(member, 'POST', '/api/clones', { repository: 'arzov/STG-api' });
     expect(response.statusCode).toBe(201);
-    expect(ensure).toHaveBeenCalledWith('Arzov/stg-api', 'Dev Person');
+    expect(ensure).toHaveBeenCalledWith('Arzov/stg-api');
     expect(response.json().clone).toEqual({ repository: 'Arzov/stg-api', path: '~/repos/Arzov/stg-api', branch: 'main', updatedAt: '2026-10-28T00:00:00.000Z', permissions: { pull: true, push: true, admin: false } });
-    const refused = await call(member, 'POST', '/api/clones', { repository: 'Somebody/else' });
-    expect(refused.statusCode).toBe(403);
-    expect(refused.json().error).toMatch(/not registered in this organization/);
-    expect(ensure).toHaveBeenCalledTimes(1);
+    // Not registered: still allowed, it is just work without a project; GitHub decides whether the person may copy it.
+    expect((await call(member, 'POST', '/api/clones', { repository: 'Somebody/else' })).statusCode).toBe(201);
+    expect(ensure).toHaveBeenLastCalledWith('Somebody/else');
     expect((await call(member, 'POST', '/api/clones', { repository: 'bad' })).statusCode).toBe(400);
     expect((await call(member, 'POST', '/api/clones', {})).statusCode).toBe(400);
   });

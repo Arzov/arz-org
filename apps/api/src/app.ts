@@ -187,9 +187,8 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
     const repositoryTarget = (actor: { id: string; organizationId: string }, repository: string): { repository: string } | { error: string } => {
       const wanted = repository.toLowerCase();
       const registered = persistence.definitions.in(actor.organizationId).projects().flatMap((project) => project.repositories).find((entry) => entry.github.toLowerCase() === wanted);
-      if (registered) return { repository: registered.github };
-      const linked = persistence.organizations.get(actor.organizationId)?.githubOrganization;
-      return linked && wanted.startsWith(`${linked.toLowerCase()}/`) ? { repository } : { error: 'That repository is not registered in this organization. Ask an admin to add it in Projects.' };
+      // Registered repositories keep their registered spelling; any other is work without a project, and GitHub decides access.
+      return { repository: registered?.github ?? repository };
     };
     const worktreeActions = createWorktreeActions({ persistence, connections: options.connections, now, target: repositoryTarget });
     registerWorktreeRoutes(server, { actions: worktreeActions, authorize: (request, reply) => authorize(request, reply, true) });
@@ -209,25 +208,18 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
     registerDefinitionRoutes(server, { persistence, authorize: (request, reply) => authorize(request, reply, true), now });
     registerConnectionRoutes(server, {
       connections: options.connections, authorize: (request, reply) => authorize(request, reply, true),
+      registered: (actor) => [...new Set(persistence.definitions.in(actor.organizationId!).projects().flatMap((project) => project.repositories.map((repository) => repository.github)))],
       cloneTarget: (actor, repository) => repositoryTarget({ id: actor.id, organizationId: actor.organizationId! }, repository),
-      githubLoginBlock: (actor) => actor.role === 'admin' || (actor.organizationId && persistence.organizations.get(actor.organizationId)?.githubOrganization)
-        ? undefined : 'An admin must link the organization\'s GitHub first (Connectors → Organization).',
-      githubBlock: async (actor) => {
-        const login = actor.organizationId && persistence.organizations.get(actor.organizationId)?.githubOrganization;
-        if (!login) return undefined;
-        const membership = await options.connections?.(actor.id).githubMembership?.check(login).catch(() => 'not-connected' as const);
-        return membership === 'member' ? undefined : `Repositories are limited to members of the ${login} GitHub organization. Connect your GitHub account in Connectors with an account that belongs to it.`;
-      },
     });
     const runTokens = createRunTokens();
-    registerMcpRoutes(server, { worktrees: worktreeActions, tasks: persistence.tasks, definitions: persistence.definitions, importFolder: (actor, folder) => importFromHome(persistence, actor, folder, options.environment?.(actor.id).env.HOME, now()), repositories: (userId) => options.connections?.(userId).repositories, tokens: runTokens, now });
+    registerMcpRoutes(server, { worktrees: worktreeActions, tasks: persistence.tasks, definitions: persistence.definitions, importFolder: (actor, folder) => importFromHome(persistence, actor, folder, options.environment?.(actor.id).env.HOME, now()), repositories: (userId) => options.connections?.(userId).repositories, identity: (userId) => options.connections?.(userId).gitIdentity, tokens: runTokens, now });
     registerChatRoutes(server, { persistence, runContext: mcpRunContext(runTokens, options.mcpUrl ?? `${base.origin}/api/mcp`), runner: options.agentRunner, workspace: (run, actor) => {
       const definitions = persistence.definitions.in(actor.organizationId);
       return workspaces.prepare({
         // One folder per chat session (recreated for each run): runtimes remember the folder a conversation started in.
         runId: run.sessionId, organization: persistence.organizations.get(actor.organizationId)!.name, agents: definitions.agents(), primaryKey: run.agentKey, skills: definitions.runtimeSkills(actor.id),
       });
-    }, environment: options.environment, retryDelayMs: options.runRetryDelayMs, sandbox: options.sandbox, dataRoot: dirname(options.databasePath), authorize: (request, reply) => authorize(request, reply, true), now });
+    }, environment: options.environment, access: (userId, repositories) => options.connections?.(userId).access?.check(repositories), retryDelayMs: options.runRetryDelayMs, sandbox: options.sandbox, dataRoot: dirname(options.databasePath), authorize: (request, reply) => authorize(request, reply, true), now });
     server.get('/api/health', async () => ({ status: 'ok' }));
     const sessionHandler = async (request: FastifyRequest, reply: FastifyReply) => {
       const user = await authenticate(request, reply);

@@ -87,24 +87,30 @@ it('groups connectors into Organization and Mine: admins link the organization t
   expect(screen.queryByLabelText('GitHub organization name')).toBeNull();
 });
 
-it('keeps a member from connecting their own GitHub until the organization is linked; admins may connect first', async () => {
+it('lets everyone connect their own GitHub, and only warns a member who is outside the linked GitHub organization', async () => {
   const { RuntimePage } = await import('../../apps/web/src/ClaudeRuntime.tsx');
   let linked: string | null = null;
-  vi.stubGlobal('fetch', vi.fn(async (path: string) => path === '/api/organization/github' ? json({ login: linked, membership: linked ? 'member' : 'unlinked' })
+  let membership = 'unlinked';
+  vi.stubGlobal('fetch', vi.fn(async (path: string) => path === '/api/organization/github' ? json({ login: linked, membership })
     : path === '/api/runtime/github' ? json({ status: { installed: true, connected: false, account: null, loginPending: false } }) : json({ status: {}, usage: [], providers: [], runtimes: [] })));
   render(<RuntimePage onSessionExpired={vi.fn()} />);
-  const connect = await screen.findByRole('button', { name: 'Connect GitHub' });
-  await waitFor(() => expect(connect).toBeDisabled());
-  expect(screen.getByText(/admin must link the organization's GitHub first/i)).toBeInTheDocument();
+  expect(await screen.findByRole('button', { name: 'Connect GitHub' })).toBeEnabled();
+  expect(screen.queryByText(/admin must link/i)).toBeNull();
   cleanup();
   render(<RuntimePage admin onSessionExpired={vi.fn()} />);
   await userEvent.click(screen.getByRole('tab', { name: 'Mine' }));
   expect(await screen.findByRole('button', { name: 'Connect GitHub' })).toBeEnabled();
   cleanup();
   linked = 'Arzov';
+  membership = 'not-member';
   render(<RuntimePage onSessionExpired={vi.fn()} />);
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Connect GitHub' })).toBeEnabled());
-  expect(screen.queryByText(/admin must link/i)).toBeNull();
+  expect(await screen.findByText(/not a member of the Arzov organization on GitHub/)).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Connect GitHub' })).toBeEnabled();
+  cleanup();
+  membership = 'member';
+  render(<RuntimePage onSessionExpired={vi.fn()} />);
+  await screen.findByRole('button', { name: 'Connect GitHub' });
+  expect(screen.queryByText(/not a member/)).toBeNull();
 });
 
 it('marks each connector with its own brand logo, drawn inline in the current text color', async () => {

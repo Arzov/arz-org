@@ -1,5 +1,7 @@
 # Managed Execution and Human Attribution
 
+> **Superseded (2026-10-28).** The commit attribution builder (`<name> via Arzov Org`, a corporate service email) was never wired in and has been removed: commits use each person's own Git identity from their GitHub account, and email policies belong to each organization's skills. Kept as a historical record.
+
 Approved change: replace harness-specific Workers with one logical `Worker`; inherit the CEO conversation's selected harness, model and authorized account reference. A delegated run freezes that selection; later chat changes affect future delegations, not an active run. Unsupported selection fails rather than silently choosing another account/model. Native chat/execution is not implemented yet; this slice adds tested contracts, not simulated sessions.
 
 | Boundary | Rule |

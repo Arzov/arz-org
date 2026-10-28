@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import type { ClaudeStatus } from '../../../packages/runner/src/claude-auth';
 import { ApiError, failureMessage, request } from './api';
 import { DeviceConnection } from './DeviceConnection';
+import { GitIdentityCard } from './GitIdentity';
 import { GitHubOrganization, type GitHubLink } from './GitHubOrganization';
 import type { RuntimeUsage } from '../../../packages/domain/src/runtimes';
 import { ClaudeIcon, GitHubIcon, OpenAIIcon } from './ui/BrandIcons';
@@ -81,6 +82,7 @@ export function RuntimePage({ admin = false, onSessionExpired }: { admin?: boole
   // Only admins see the organization's GitHub; members see their own connectors directly.
   const [tab, setTab] = useState<Tab>(admin ? 'organization' : 'mine');
   const [github, setGithub] = useState<GitHubLink | null>(null);
+  const [githubConnected, setGithubConnected] = useState<boolean | null>(null);
   const [usage, setUsage] = useState<RuntimeUsage[] | null>(null);
   const [loadingUsage, setLoadingUsage] = useState(false);
   const [usageError, setUsageError] = useState('');
@@ -93,7 +95,7 @@ export function RuntimePage({ admin = false, onSessionExpired }: { admin?: boole
     } finally { setLoadingUsage(false); }
   }, [onSessionExpired]);
   useEffect(() => { void loadUsage(); }, [loadUsage]);
-  // Members never see the organization's GitHub card; they only need to know whether it is linked yet.
+  // Members never see the organization's GitHub card; they only need to know whether they belong to it.
   useEffect(() => {
     if (admin) return;
     void request('/api/organization/github').then(async response => setGithub(await response.json() as GitHubLink)).catch(caught => {
@@ -101,8 +103,9 @@ export function RuntimePage({ admin = false, onSessionExpired }: { admin?: boole
     });
   }, [admin, onSessionExpired]);
   const of = (harness: RuntimeUsage['harness']) => usage?.find(entry => entry.harness === harness);
-  // Members connect their own GitHub once the organization's is linked; admins may connect first, to verify the link.
-  const githubBlocked = !admin && github !== null && !github.login ? "An admin must link the organization's GitHub first." : undefined;
+  // Nothing waits for the organization's GitHub: GitHub decides access. A member outside the linked organization is only warned.
+  const githubWarning = github?.login && github.membership === 'not-member'
+    ? `Your GitHub account is not a member of the ${github.login} organization on GitHub, so you may not reach its repositories. You can still connect and work with any repository you can access.` : undefined;
   return <div className="runtime-page">
     <PageHeader title="Connectors" description={`${admin ? "The organization's GitHub, and your" : 'Your'} own subscriptions and GitHub. Agents in your chats run with yours; nobody else can use them.`}
       actions={tab === 'mine' && <Button icon={RefreshCw} disabled={loadingUsage} onClick={() => void loadUsage(true)}>{loadingUsage ? 'Reading usage…' : 'Refresh usage'}</Button>} />
@@ -117,7 +120,9 @@ export function RuntimePage({ admin = false, onSessionExpired }: { admin?: boole
         <DeviceConnection name="codex" title="Codex" icon={OpenAIIcon} description="Your ChatGPT plan, signed in with a one-time device code." usage={of('codex')} onSessionExpired={onSessionExpired} />
         <OpenCodeProviders onSessionExpired={onSessionExpired} usage={of('opencode')} />
         <DeviceConnection name="github" title="GitHub" icon={GitHubIcon} description="Your GitHub account: you and your agents see the repositories you can access."
-          note="The GitHub CLI token includes the repo scope; Arzov Org only performs read requests with it." blocked={githubBlocked} onSessionExpired={onSessionExpired} />
+          note="You and your agents use this login for git and gh, with exactly your permissions on GitHub." warning={githubWarning} onSessionExpired={onSessionExpired} onConnected={connected => setGithubConnected(connected)} />
+        {/* Connecting GitHub takes that account's name and email, so the card reads them again. */}
+        <GitIdentityCard key={String(githubConnected)} onSessionExpired={onSessionExpired} />
       </div>
     </div>
   </div>;

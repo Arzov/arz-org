@@ -19,7 +19,7 @@ beforeEach(async () => {
 afterEach(async () => { await rm(directory, { recursive: true, force: true }); });
 
 /** A pretend `git` and `gh`: they record every command and create the folders the real ones would. */
-function fakes(options: { permissions?: string; gh?: 'ok' | 'logged-out' | 'no-access' | 'missing' | 'broken'; mirrorFails?: boolean; dirty?: boolean; unpushed?: boolean; setupFails?: boolean; userFails?: boolean; localCloneFails?: boolean; fetchFails?: boolean; updateFails?: boolean; noBranch?: boolean } = {}) {
+function fakes(options: { permissions?: string; gh?: 'ok' | 'logged-out' | 'no-access' | 'missing' | 'broken'; mirrorFails?: boolean; dirty?: boolean; unpushed?: boolean; setupFails?: boolean; userFails?: boolean; noName?: boolean; localCloneFails?: boolean; fetchFails?: boolean; updateFails?: boolean; noBranch?: boolean } = {}) {
   const commands: string[] = [];
   const run: CommandRunner = async (command, args) => {
     const line = [command, ...args].join(' ');
@@ -31,7 +31,8 @@ function fakes(options: { permissions?: string; gh?: 'ok' | 'logged-out' | 'no-a
       if (options.gh === 'no-access') return { code: 1, stdout: '', stderr: 'HTTP 404: Not Found' };
       return { code: 0, stdout: `${options.permissions ?? 'true true false'}\n` };
     }
-    if (command === 'gh' && args[0] === 'api' && args[1] === 'user') return options.userFails ? { code: 1, stdout: '' } : { code: 0, stdout: '42 octo-dev\n' };
+    if (command === 'gh' && args[0] === 'api' && args[1] === 'user') return options.userFails ? { code: 1, stdout: '' } : { code: 0, stdout: `42\tocto-dev\t${options.noName ? '' : 'Ada Lovelace'}\t\n` };
+    if (command === 'gh' && args[0] === 'api' && args[1] === 'user/emails') return { code: 1, stdout: '' };
     if (command === 'gh' && args[0] === 'auth' && args[1] === 'setup-git') return { code: options.setupFails ? 1 : 0, stdout: '' };
     if (command !== 'git') return null;
     if (args[0] === 'clone') {
@@ -58,12 +59,13 @@ function fakes(options: { permissions?: string; gh?: 'ok' | 'logged-out' | 'no-a
 describe('shared mirrors and personal clones', () => {
   it('mirrors the repository once for everyone, clones it into the person\'s own folder, and sets up git with their GitHub login', async () => {
     const { clones, commands } = fakes();
-    const info = await clones.ensure('Arzov/stg-api', 'Ada Lovelace');
+    const info = await clones.ensure('Arzov/stg-api');
     expect(info).toMatchObject({ repository: 'Arzov/stg-api', branch: 'main', permissions: { pull: true, push: true, admin: false } });
     expect(info.path).toBe(join(home, 'repos', 'Arzov', 'stg-api'));
     expect(existsSync(join(mirrorRoot, 'Arzov', 'stg-api.git'))).toBe(true);
     expect(commands).toContain('gh auth setup-git');
-    expect(commands).toContain('git config --global user.name Ada Lovelace via Arzov Org');
+    // The person's own GitHub identity, without the product's name in it.
+    expect(commands).toContain('git config --global user.name Ada Lovelace');
     expect(commands).toContain('git config --global user.email 42+octo-dev@users.noreply.github.com');
     const mirror = commands.find((line) => line.startsWith('git clone --mirror'))!;
     expect(mirror).toContain('https://github.com/Arzov/stg-api.git');
@@ -75,11 +77,11 @@ describe('shared mirrors and personal clones', () => {
 
   it('updates instead of cloning again, and never clones the same mirror twice when asked at once', async () => {
     const { clones, commands } = fakes();
-    await Promise.all([clones.ensure('Arzov/stg-api', 'Ada'), clones.ensure('Arzov/stg-api', 'Ada')]);
+    await Promise.all([clones.ensure('Arzov/stg-api'), clones.ensure('Arzov/stg-api')]);
     expect(commands.filter((line) => line.startsWith('git clone --mirror'))).toHaveLength(1);
     expect(commands.filter((line) => line.startsWith('git clone ') && !line.includes('--mirror'))).toHaveLength(1);
     commands.length = 0;
-    await clones.ensure('Arzov/stg-api', 'Ada');
+    await clones.ensure('Arzov/stg-api');
     expect(commands.some((line) => line.startsWith('git clone'))).toBe(false);
     expect(commands.some((line) => line.includes('remote update --prune'))).toBe(true);
     expect(commands.some((line) => line.includes('fetch origin --prune'))).toBe(true);
@@ -87,28 +89,28 @@ describe('shared mirrors and personal clones', () => {
 
   it('refuses names that are not owner/name, people without access, and a GitHub that is not connected', async () => {
     for (const name of ['stg-api', '../etc/passwd', 'a/b/c', 'Arzov/..', 'Arzov/a b', '']) {
-      await expect(fakes().clones.ensure(name, 'Ada')).rejects.toMatchObject({ statusCode: 400 });
+      await expect(fakes().clones.ensure(name)).rejects.toMatchObject({ statusCode: 400 });
     }
-    await expect(fakes({ gh: 'no-access' }).clones.ensure('Arzov/private', 'Ada')).rejects.toMatchObject({ statusCode: 403, message: expect.stringMatching(/access to Arzov\/private/) });
-    await expect(fakes({ gh: 'logged-out' }).clones.ensure('Arzov/stg-api', 'Ada')).rejects.toMatchObject({ statusCode: 503, message: expect.stringMatching(/Connect GitHub in Connectors/) });
+    await expect(fakes({ gh: 'no-access' }).clones.ensure('Arzov/private')).rejects.toMatchObject({ statusCode: 403, message: expect.stringMatching(/access to Arzov\/private/) });
+    await expect(fakes({ gh: 'logged-out' }).clones.ensure('Arzov/stg-api')).rejects.toMatchObject({ statusCode: 503, message: expect.stringMatching(/Connect GitHub in Connectors/) });
     // Someone who can only read gets a clone, with their permission reported.
-    expect((await fakes({ permissions: 'true false false' }).clones.ensure('Arzov/stg-api', 'Ada')).permissions).toEqual({ pull: true, push: false, admin: false });
+    expect((await fakes({ permissions: 'true false false' }).clones.ensure('Arzov/stg-api')).permissions).toEqual({ pull: true, push: false, admin: false });
     // Without even read access nothing is mirrored.
     const { clones, commands } = fakes({ permissions: 'false false false' });
-    await expect(clones.ensure('Arzov/stg-api', 'Ada')).rejects.toBeInstanceOf(CloneError);
+    await expect(clones.ensure('Arzov/stg-api')).rejects.toBeInstanceOf(CloneError);
     expect(commands.some((line) => line.startsWith('git clone'))).toBe(false);
   });
 
   it('leaves no half-made mirror behind when cloning fails, and says why', async () => {
     const { clones } = fakes({ mirrorFails: true });
-    await expect(clones.ensure('Arzov/stg-api', 'Ada')).rejects.toMatchObject({ statusCode: 503, message: expect.stringMatching(/Could not copy Arzov\/stg-api/) });
+    await expect(clones.ensure('Arzov/stg-api')).rejects.toMatchObject({ statusCode: 503, message: expect.stringMatching(/Could not copy Arzov\/stg-api/) });
     expect(existsSync(join(mirrorRoot, 'Arzov', 'stg-api.git'))).toBe(false);
   });
 
   it('lists only the person\'s own clones, and removes one only when nothing would be lost', async () => {
     const { clones } = fakes();
     expect(await clones.list()).toEqual([]);
-    await clones.ensure('Arzov/stg-api', 'Ada');
+    await clones.ensure('Arzov/stg-api');
     await mkdir(join(home, 'repos', 'Arzov', 'not-a-clone'), { recursive: true });
     expect((await clones.list()).map((entry) => entry.repository)).toEqual(['Arzov/stg-api']);
     await expect(fakes({ dirty: true }).clones.remove('Arzov/stg-api')).rejects.toMatchObject({ statusCode: 409, message: expect.stringMatching(/uncommitted changes/) });
@@ -125,21 +127,21 @@ describe('shared mirrors and personal clones', () => {
 
 describe('what goes wrong while copying', () => {
   it('names the failing step: GitHub missing or unreachable, git login setup, the mirror update, the local copy and the fetch', async () => {
-    await expect(fakes({ gh: 'missing' }).clones.ensure('Arzov/stg-api', 'Ada')).rejects.toMatchObject({ statusCode: 503, message: 'GitHub CLI is not installed' });
-    await expect(fakes({ gh: 'broken' }).clones.ensure('Arzov/stg-api', 'Ada')).rejects.toMatchObject({ statusCode: 503, message: expect.stringMatching(/could not be reached/) });
-    await expect(fakes({ setupFails: true }).clones.ensure('Arzov/stg-api', 'Ada')).rejects.toMatchObject({ message: expect.stringMatching(/set up git with your GitHub login/) });
-    await expect(fakes({ userFails: true }).clones.ensure('Arzov/stg-api', 'Ada')).rejects.toMatchObject({ message: expect.stringMatching(/read your GitHub account/) });
-    await expect(fakes({ localCloneFails: true }).clones.ensure('Arzov/stg-api', 'Ada')).rejects.toMatchObject({ message: expect.stringMatching(/into your folder/) });
+    await expect(fakes({ gh: 'missing' }).clones.ensure('Arzov/stg-api')).rejects.toMatchObject({ statusCode: 503, message: 'GitHub CLI is not installed' });
+    await expect(fakes({ gh: 'broken' }).clones.ensure('Arzov/stg-api')).rejects.toMatchObject({ statusCode: 503, message: expect.stringMatching(/could not be reached/) });
+    await expect(fakes({ setupFails: true }).clones.ensure('Arzov/stg-api')).rejects.toMatchObject({ message: expect.stringMatching(/set up git with your GitHub login/) });
+    await expect(fakes({ userFails: true }).clones.ensure('Arzov/stg-api')).rejects.toMatchObject({ message: expect.stringMatching(/read your GitHub account/) });
+    await expect(fakes({ localCloneFails: true }).clones.ensure('Arzov/stg-api')).rejects.toMatchObject({ message: expect.stringMatching(/into your folder/) });
     expect(existsSync(join(home, 'repos', 'Arzov', 'stg-api'))).toBe(false);
-    await expect(fakes({ fetchFails: true }).clones.ensure('Arzov/stg-api', 'Ada')).rejects.toMatchObject({ message: expect.stringMatching(/Could not fetch/) });
+    await expect(fakes({ fetchFails: true }).clones.ensure('Arzov/stg-api')).rejects.toMatchObject({ message: expect.stringMatching(/Could not fetch/) });
   });
 
-  it('reports a failed mirror update, signs commits with the login when the person has no display name, and tolerates an unreadable branch', async () => {
-    await fakes().clones.ensure('Arzov/stg-api', 'Ada');
-    await expect(fakes({ updateFails: true }).clones.ensure('Arzov/stg-api', 'Ada')).rejects.toMatchObject({ message: expect.stringMatching(/Could not update the shared copy/) });
-    const { clones, commands } = fakes({ noBranch: true });
-    const info = await clones.ensure('Arzov/stg-api', '   ');
-    expect(commands).toContain('git config --global user.name octo-dev via Arzov Org');
+  it('reports a failed mirror update, signs commits with the login when the GitHub profile has no name, and tolerates an unreadable branch', async () => {
+    await fakes().clones.ensure('Arzov/stg-api');
+    await expect(fakes({ updateFails: true }).clones.ensure('Arzov/stg-api')).rejects.toMatchObject({ message: expect.stringMatching(/Could not update the shared copy/) });
+    const { clones, commands } = fakes({ noBranch: true, noName: true });
+    const info = await clones.ensure('Arzov/stg-api');
+    expect(commands).toContain('git config --global user.name octo-dev');
     expect(info.branch).toBe('unknown');
   });
 });

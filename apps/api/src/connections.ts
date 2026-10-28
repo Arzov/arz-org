@@ -7,6 +7,8 @@ import type { createOpenCodeCredentials } from '../../../packages/runner/src/ope
 import { CloneError, type createClones } from '../../../packages/runner/src/clones.ts';
 import type { createWorktrees } from '../../../packages/runner/src/worktrees.ts';
 import { ClaudeAuthError, type ClaudeAuth } from '../../../packages/runner/src/claude-auth.ts';
+import { IdentityError, type createGitIdentity } from '../../../packages/runner/src/git-identity.ts';
+import type { createRepositoryAccess } from '../../../packages/runner/src/repository-access.ts';
 
 /** One person's runtime and connector services; each one is optional so tests and minimal installs can omit it. */
 export interface Connections {
@@ -14,6 +16,10 @@ export interface Connections {
   catalog?: { options(): Promise<RuntimeOption[]>; invalidate(): void };
   codex?: DeviceLogin;
   github?: DeviceLogin;
+  /** The person's Git identity: their GitHub account's, then whatever they choose. */
+  gitIdentity?: ReturnType<typeof createGitIdentity>;
+  /** What the person may do in each repository, as GitHub tells them. */
+  access?: ReturnType<typeof createRepositoryAccess>;
   clones?: ReturnType<typeof createClones>;
   worktrees?: ReturnType<typeof createWorktrees>;
   githubMembership?: ReturnType<typeof createGitHubMembership>;
@@ -28,17 +34,16 @@ const providerInput = z.strictObject({ provider: z.string().min(1).max(64) });
 const keyInput = z.strictObject({ apiKey: z.string().min(1).max(512) });
 const nameInput = z.strictObject({ name: z.string().min(1).max(128) });
 const codeInput = z.strictObject({ code: z.string().max(4096) });
+const identityInput = z.strictObject({ name: z.string().max(200), email: z.string().max(300) });
 type Authorize = (request: FastifyRequest, reply: FastifyReply) => Promise<{ id: string; name?: string; organizationId?: string; role?: string } | undefined>;
 type Service = keyof Connections;
 
 export function registerConnectionRoutes(server: FastifyInstance, options: {
   connections?: UserConnections; authorize: Authorize;
-  /** A message when the person may not read the organization's GitHub repositories, otherwise nothing. */
-  githubBlock?: (actor: { id: string; organizationId?: string }) => Promise<string | undefined>;
-  /** A message when the person may not start their personal GitHub sign-in yet, otherwise nothing. */
+  /** Every repository registered in the person's organization. */
+  registered?: (actor: { id: string; organizationId?: string }) => string[];
   /** The registered spelling of a repository the person may copy in their organization, or why not. */
   cloneTarget?: (actor: { id: string; organizationId?: string }, repository: string) => { repository: string } | { error: string };
-  githubLoginBlock?: (actor: { id: string; organizationId?: string; role?: string }) => string | undefined;
 }): void {
   // Everyone whose services were used, so shutdown can stop their pending logins.
   const used = new Set<Connections>();
@@ -52,7 +57,7 @@ export function registerConnectionRoutes(server: FastifyInstance, options: {
       used.add(mine);
       try { return await operation(service as NonNullable<Connections[K]>, request, mine); }
       catch (error) {
-        if (error instanceof ConnectionError || error instanceof GitHubError || error instanceof ClaudeAuthError || error instanceof CloneError) return reply.code(error.statusCode).send({ error: error.message });
+        if (error instanceof ConnectionError || error instanceof GitHubError || error instanceof ClaudeAuthError || error instanceof CloneError || error instanceof IdentityError) return reply.code(error.statusCode).send({ error: error.message });
         if (error instanceof z.ZodError) return reply.code(400).send({ error: 'Invalid request' });
         if (error instanceof Error && error.message === 'Invalid provider or API key') return reply.code(400).send({ error: error.message });
         throw error;
@@ -72,17 +77,16 @@ export function registerConnectionRoutes(server: FastifyInstance, options: {
   server.get('/api/runtime/options', route('catalog', async (catalog) => ({ runtimes: await catalog.options() })));
   for (const name of ['codex', 'github'] as const) {
     server.get(`/api/runtime/${name}`, route(name, async (service) => ({ status: await service.status() })));
-    const start = route(name, (service) => service.start());
-    // Members connect their own GitHub only after an admin has linked the organization's.
-    server.post(`/api/runtime/${name}/login`, name !== 'github' ? start : async (request, reply) => {
-      const user = await options.authorize(request, reply);
-      if (!user) return;
-      const message = options.githubLoginBlock?.(user);
-      return message ? reply.code(409).send({ error: message }) : start(request, reply);
-    });
+    server.post(`/api/runtime/${name}/login`, route(name, (service) => service.start()));
     server.post(`/api/runtime/${name}/login/cancel`, route(name, async (service, _request, mine) => { service.cancel(); changed(mine); return { status: await service.status() }; }));
     server.post(`/api/runtime/${name}/logout`, route(name, async (service, _request, mine) => { const status = await service.logout(); changed(mine); return { status }; }));
   }
+  // Taken from the GitHub account once it is connected (never over the person's own choice), and editable by them.
+  server.get('/api/runtime/github/identity', route('gitIdentity', async (identity, _request, mine) => {
+    const connected = (await mine.github?.status().catch(() => null))?.connected;
+    return { identity: connected ? await identity.adopt().catch(() => identity.get()) : await identity.get() };
+  }));
+  server.put('/api/runtime/github/identity', route('gitIdentity', async (identity, request) => ({ identity: await identity.set(identityInput.parse(request.body)) })));
   server.get('/api/runtime/opencode', route('opencode', async (credentials) => ({ providers: await credentials.list() })));
   server.put('/api/runtime/opencode/providers/:provider', route('opencode', async (credentials, request, mine) => {
     await credentials.setApiKey(providerInput.parse(request.params).provider, keyInput.parse(request.body).apiKey);
@@ -94,20 +98,12 @@ export function registerConnectionRoutes(server: FastifyInstance, options: {
     changed(mine);
     return { providers: await credentials.list() };
   }));
-  // Repositories are the linked GitHub organization's: members outside it, or without GitHub, are blocked.
-  const blocked = (handler: (request: FastifyRequest, reply: FastifyReply) => Promise<unknown>) => async (request: FastifyRequest, reply: FastifyReply) => {
-    const user = await options.authorize(request, reply);
-    if (!user) return;
-    const message = await options.githubBlock?.(user);
-    if (message) return reply.code(403).send({ error: message });
-    return handler(request, reply);
-  };
-  // Local copies of registered repositories, in the person's own folder (shown relative to it).
+  // Local copies of any repository the person reaches on GitHub, in their own folder (shown relative to it).
   const shown = <T extends { repository: string; path: string }>(clone: T): T => ({ ...clone, path: `~/repos/${clone.repository}` });
   const cloneBody = z.strictObject({ repository: z.string().min(1).max(200) });
   const cloneParams = z.strictObject({ owner: z.string().min(1).max(100), name: z.string().min(1).max(100) });
-  server.get('/api/clones', blocked(route('clones', async (clones) => ({ clones: (await clones.list()).map(shown) }))));
-  server.post('/api/clones', blocked(async (request, reply) => {
+  server.get('/api/clones', route('clones', async (clones) => ({ clones: (await clones.list()).map(shown) })));
+  server.post('/api/clones', async (request, reply) => {
     const user = await options.authorize(request, reply);
     if (!user) return;
     const input = cloneBody.safeParse(request.body);
@@ -116,13 +112,19 @@ export function registerConnectionRoutes(server: FastifyInstance, options: {
     // Registered repositories are matched case-insensitively and copied under their registered spelling.
     const target = options.cloneTarget?.(user, input.data.repository) ?? { repository: input.data.repository };
     if ('error' in target) return reply.code(403).send({ error: target.error });
-    return route('clones', async (clones) => reply.code(201).send({ clone: shown(await clones.ensure(target.repository, user.name ?? '')) }))(request, reply);
-  }));
-  server.delete('/api/clones/:owner/:name', blocked(route('clones', async (clones, request) => {
+    return route('clones', async (clones) => reply.code(201).send({ clone: shown(await clones.ensure(target.repository)) }))(request, reply);
+  });
+  server.delete('/api/clones/:owner/:name', route('clones', async (clones, request) => {
     const { owner, name } = cloneParams.parse(request.params);
     await clones.remove(`${owner}/${name}`);
     return { removed: true };
-  })));
-  server.get('/api/repositories', blocked(route('repositories', async (github) => ({ repositories: await github.repositories() }))));
-  server.get('/api/repositories/:name', blocked(route('repositories', (github, request) => github.repository(nameInput.parse(request.params).name))));
+  }));
+  // Per person: registering a repository never grants access; GitHub decides, and the app shows it.
+  server.get('/api/projects/access', async (request, reply) => {
+    const user = await options.authorize(request, reply);
+    if (!user) return;
+    return route('access', async (access) => ({ access: await access.check(options.registered?.(user) ?? [], (request.query as { refresh?: unknown }).refresh === 'true') }))(request, reply);
+  });
+  server.get('/api/repositories', route('repositories', async (github) => ({ repositories: await github.repositories() })));
+  server.get('/api/repositories/:name', route('repositories', (github, request) => github.repository(nameInput.parse(request.params).name)));
 }

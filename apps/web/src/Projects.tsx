@@ -1,4 +1,4 @@
-import { FolderGit2, Pencil, Plus, Trash2 } from 'lucide-react';
+import { FolderGit2, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import type { User } from './api';
 import { BranchModelEditor, BranchModelSummary, branchModelProblem, cleanBranchModel } from './BranchModel';
@@ -6,6 +6,7 @@ import type { CatalogData, Project, Repository } from './Catalog';
 import { Confirm, recorded, send, THREE_LETTERS, threeLetters, useWrite, type RecordedTask } from './Definitions';
 import { Modal } from './Modal';
 import type { CustomBranchModel } from '../../../packages/domain/src/branch-model';
+import { ACCESS_LABELS, useRepositoryAccess } from './access';
 import { Badge } from './ui/Badge';
 import { Button } from './ui/Button';
 import { Field } from './ui/Field';
@@ -96,6 +97,8 @@ export function ProjectsPage({ data, user, onSessionExpired, onChanged }: { data
   const [repository, setRepository] = useState<{ project: Project; repository?: Repository } | null>(null);
   const [removing, setRemoving] = useState<{ project: Project; repository: Repository } | null>(null);
   const removal = useWrite(onSessionExpired);
+  // Registering a repository never grants access: each person sees what GitHub lets them do.
+  const access = useRepositoryAccess(onSessionExpired);
   const projects = data.projects.filter(project => !project.system && project.key !== 'ORG');
 
   function saved(message: string) { setEditing(null); setRepository(null); setRemoving(null); setNotice(message); onChanged(); }
@@ -109,7 +112,7 @@ export function ProjectsPage({ data, user, onSessionExpired, onChanged }: { data
     return <>
       {project.repositories?.length ? <ul className="repository-purposes" aria-label={`${project.name} repositories`}>{project.repositories.map(entry => <li key={entry.id}>
         <FolderGit2 size={16} aria-hidden="true" />
-        <div><a href={`https://github.com/${entry.github}`} target="_blank" rel="noopener noreferrer">{entry.github.split('/')[1]}</a> <Badge tone="solid">{entry.layer}</Badge><p>{entry.purpose}</p><BranchModelSummary model={entry.branchModel} /></div>
+        <div><a href={`https://github.com/${entry.github}`} target="_blank" rel="noopener noreferrer">{entry.github.split('/')[1]}</a> <Badge tone="solid">{entry.layer}</Badge>{ACCESS_LABELS[access.access[entry.github]!] && <> <Badge tone={ACCESS_LABELS[access.access[entry.github]!]!.tone}>{ACCESS_LABELS[access.access[entry.github]!]!.label}</Badge></>}<p>{entry.purpose}</p><BranchModelSummary model={entry.branchModel} /></div>
         {admin && <Menu label={`Actions for ${entry.github}`} actions={[
           { label: 'Edit repository', icon: Pencil, onSelect: () => open(setRepository)({ project, repository: entry }) },
           { label: 'Remove repository', icon: Trash2, danger: true, onSelect: () => { removal.setError(''); open(setRemoving)({ project, repository: entry }); } },
@@ -121,7 +124,7 @@ export function ProjectsPage({ data, user, onSessionExpired, onChanged }: { data
 
   return <div className="catalog">
     <PageHeader title="Projects" description="Each task belongs to one project; its prefix starts the task identifier."
-      actions={admin && <Button variant="primary" icon={Plus} onClick={() => open(setEditing)({})}>New project</Button>} />
+      actions={<><Button icon={RefreshCw} disabled={access.checking} onClick={access.refresh}>Check my access</Button>{admin && <Button variant="primary" icon={Plus} onClick={() => open(setEditing)({})}>New project</Button>}</>} />
     {notice && <Notice tone="success">{notice}</Notice>}
     <ul className="project-list">{projects.map(project => <li className="card project-card" key={project.key}>
       <div className="project-card-header">

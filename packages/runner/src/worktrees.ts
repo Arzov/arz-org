@@ -37,10 +37,10 @@ export function createWorktrees(options: { run: CommandRunner; home: string; clo
 
   return {
     /** A folder on a branch of the person's own copy (made and refreshed here if needed). */
-    async add(input: { repository: string; branch: string; base?: string; displayName: string }): Promise<Worktree> {
+    async add(input: { repository: string; branch: string; base?: string }): Promise<Worktree> {
       checkName(input.branch, 'branch name');
       if (input.base !== undefined) checkName(input.base, 'base');
-      const copy = await clones.ensure(input.repository, input.displayName);
+      const copy = await clones.ensure(input.repository);
       const folder = copy.path;
       const checked = await run('git', ['-C', folder, 'check-ref-format', '--branch', input.branch]);
       if (checked?.code !== 0) throw new CloneError(400, `"${input.branch}" is not a valid branch name.`);

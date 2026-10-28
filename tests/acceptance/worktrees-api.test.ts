@@ -24,7 +24,7 @@ describe('parallel work: who works where, and a warning instead of a collision',
   let counter = 0;
   const connections = (userId: string): Connections => ({
     worktrees: {
-      add: vi.fn(async (input: { repository: string; branch: string; displayName: string }) => {
+      add: vi.fn(async (input: { repository: string; branch: string }) => {
         added.push({ user: userId, input });
         const id = `wt${++counter}`;
         const path = join(directory, 'users', userId, 'work', input.repository, id);
@@ -61,14 +61,17 @@ describe('parallel work: who works where, and a warning instead of a collision',
   it('opens a worktree for the person, as them, for a registered repository, and lists it for the whole organization', async () => {
     const response = await open(ada, { branch: 'topic-a' });
     expect(response.statusCode).toBe(201);
-    expect(added[0]).toMatchObject({ user: adaId, input: { repository: 'Arzov/stg-api', branch: 'topic-a', displayName: 'Ada Lovelace' } });
+    expect(added[0]).toMatchObject({ user: adaId, input: { repository: 'Arzov/stg-api', branch: 'topic-a' } });
     expect(response.json().worktree).toMatchObject({ repository: 'Arzov/stg-api', branch: 'topic-a', path: expect.stringMatching(/^~\/work\/Arzov\/stg-api\/wt1$/), person: { id: adaId, name: 'Ada Lovelace' }, mine: true, task: null });
     // Everyone sees who works on what; only the owner sees the folder.
     const seen = (await call(grace, 'GET', '/api/worktrees')).json().worktrees;
     expect(seen).toHaveLength(1);
     expect(seen[0]).toMatchObject({ branch: 'topic-a', person: { name: 'Ada Lovelace' }, mine: false });
     expect(seen[0]).not.toHaveProperty('path');
-    expect((await open(ada, { repository: 'Somebody/else', branch: 'x' })).statusCode).toBe(403);
+    // A repository nobody registered is still workable: work without a project, as far as GitHub lets the person.
+    const unregistered = await open(ada, { repository: 'Somebody/else', branch: 'x' });
+    expect(unregistered.statusCode).toBe(201);
+    expect(unregistered.json().worktree).toMatchObject({ repository: 'Somebody/else' });
     expect((await open(ada, { branch: '' })).statusCode).toBe(400);
     expect((await call(ada, 'POST', '/api/worktrees', { repository: 'Arzov/stg-api' })).statusCode).toBe(400);
   });

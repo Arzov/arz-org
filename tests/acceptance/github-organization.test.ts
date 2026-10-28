@@ -75,25 +75,21 @@ describe('GitHub organization link: admin-only, verified per member', () => {
     expect(linked.json()).toEqual({ login: 'Arzov', membership: 'member' });
   });
 
-  it('warns members who are not in the GitHub organization, or have not connected GitHub, and blocks repository reads', async () => {
+  it('warns members who are not in the GitHub organization, or have not connected GitHub, without blocking anything: GitHub decides access', async () => {
     github.set(adminId, { Arzov: true });
     await call('PUT', '/api/organization/github', admin, { login: 'Arzov' });
     github.set(memberId, null);
     expect((await call('GET', '/api/organization/github', member)).json()).toEqual({ login: 'Arzov', membership: 'not-connected' });
-    expect((await call('GET', '/api/repositories', member)).statusCode).toBe(403);
+    expect((await call('GET', '/api/repositories', member)).statusCode).toBe(200);
     github.set(memberId, { Arzov: false });
     expect((await call('GET', '/api/organization/github', member)).json()).toEqual({ login: 'Arzov', membership: 'not-member' });
-    const blocked = await call('GET', '/api/repositories', member);
-    expect(blocked.statusCode).toBe(403);
-    expect(blocked.json().error).toMatch(/Arzov/);
+    expect((await call('GET', '/api/repositories', member)).statusCode).toBe(200);
     github.set(memberId, { Arzov: true });
     expect((await call('GET', '/api/repositories', member)).statusCode).toBe(200);
   });
 
-  it('lets members connect their own GitHub only once an admin has linked the organization (admins may connect first to verify)', async () => {
-    const early = await call('POST', '/api/runtime/github/login', member, {});
-    expect(early.statusCode).toBe(409);
-    expect(early.json().error).toMatch(/admin.*link/i);
+  it('lets anyone connect their own GitHub whether or not an organization is linked: a company may have no GitHub organization', async () => {
+    expect((await call('POST', '/api/runtime/github/login', member, {})).json()).toEqual({ url: 'https://github.com/login/device', code: 'AB12-CD34' });
     expect((await call('POST', '/api/runtime/github/login', admin, {})).statusCode).toBe(200);
     github.set(adminId, { Arzov: true });
     await call('PUT', '/api/organization/github', admin, { login: 'Arzov' });
@@ -113,16 +109,15 @@ describe('GitHub organization link: admin-only, verified per member', () => {
     expect((await call('GET', '/api/repositories', member)).statusCode).toBe(200);
   });
 
-  it('reports GitHub outages without unlinking, treats an outage as blocked, and a missing checker as not connected', async () => {
+  it('reports GitHub outages without unlinking or blocking, and a missing checker as not connected', async () => {
     github.set(adminId, { Arzov: true });
     await call('PUT', '/api/organization/github', admin, { login: 'Arzov' });
     unreachable = true;
     expect((await call('GET', '/api/organization/github', admin)).statusCode).toBe(503);
     expect((await call('PUT', '/api/organization/github', admin, { login: 'Arzov' })).statusCode).toBe(503);
-    expect((await call('GET', '/api/repositories', member)).statusCode).toBe(403);
+    expect((await call('GET', '/api/repositories', member)).statusCode).toBe(200);
     unreachable = false;
     withoutChecker = true;
     expect((await call('GET', '/api/organization/github', member)).json()).toEqual({ login: 'Arzov', membership: 'not-connected' });
-    expect((await call('GET', '/api/repositories', member)).statusCode).toBe(403);
   });
 });

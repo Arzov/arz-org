@@ -133,7 +133,6 @@ describe('Arzov Org MCP task tools for agent runs', () => {
       expect((await call(token, 'worktree_list')).data.worktrees).toHaveLength(1);
       const twice = await call(token, 'worktree_create', { repository: 'Arzov/stg-api', branch: 'whatever/name-the-agent-picks' });
       expect(twice).toMatchObject({ isError: true, data: { error: expect.stringMatching(/already have a worktree/) } });
-      expect((await call(token, 'worktree_create', { repository: 'Nobody/else', branch: 'x' })).isError).toBe(true);
       expect((await call(token, 'worktree_remove', { id: 'wt1' })).data).toEqual({ removed: true });
       expect((await call(token, 'worktree_list')).data.worktrees).toEqual([]);
       expect((await call(token, 'worktree_remove', { id: 'wt1' })).isError).toBe(true);

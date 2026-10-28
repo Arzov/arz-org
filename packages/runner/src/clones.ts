@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, readdir, rename, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { CommandRunner } from './command.ts';
+import { createGitIdentity } from './git-identity.ts';
 
 const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 
@@ -60,6 +61,7 @@ export function createMirrors(options: { root: string }) {
 /** One person's clones, made with their own `git` and `gh` login inside their private home. */
 export function createClones(options: { mirrors: ReturnType<typeof createMirrors>; run: CommandRunner; home: string }) {
   const { mirrors, run, home } = options;
+  const identity = createGitIdentity({ run });
   const clonePath = (owner: string, name: string) => join(home, 'repos', owner, name);
 
   /** What this person may do on GitHub, which is also the authorization to copy the repository. */
@@ -77,15 +79,11 @@ export function createClones(options: { mirrors: ReturnType<typeof createMirrors
     return { pull: true, push: !!push, admin: !!admin };
   }
 
-  /** `git` authenticates through `gh`, and commits are authored as the person, marked as made through the app. */
-  async function setUpGit(displayName: string) {
+  /** `git` authenticates through `gh`; commits use the person's own identity, taken from their GitHub account only if they have none. */
+  async function setUpGit() {
     const helper = await run('gh', ['auth', 'setup-git']);
     if (helper?.code !== 0) throw new CloneError(503, 'Could not set up git with your GitHub login.');
-    const who = await run('gh', ['api', 'user', '--jq', '"\\(.id) \\(.login)"']);
-    const [id, login] = (who?.code === 0 ? who.stdout.trim() : '').split(' ');
-    if (!id || !login) throw new CloneError(503, 'Could not read your GitHub account. Try again.');
-    await run('git', ['config', '--global', 'user.name', `${displayName.trim() || login} via Arzov Org`]);
-    await run('git', ['config', '--global', 'user.email', `${id}+${login}@users.noreply.github.com`]);
+    await identity.adopt().catch(() => { throw new CloneError(503, 'Could not read your GitHub account. Try again.'); });
   }
 
   async function describe(full: string, folder: string): Promise<Clone> {
@@ -95,10 +93,10 @@ export function createClones(options: { mirrors: ReturnType<typeof createMirrors
 
   return {
     /** Copies the repository into the person's folder (mirroring it first for everyone), or brings their copy up to date. */
-    async ensure(full: string, displayName: string): Promise<Clone & { permissions: ClonePermissions }> {
+    async ensure(full: string): Promise<Clone & { permissions: ClonePermissions }> {
       const { owner, name, url } = parse(full);
       const permissions = await access(`${owner}/${name}`);
-      await setUpGit(displayName);
+      await setUpGit();
       await mirrors.sync(owner, name, url, run);
       const folder = clonePath(owner, name);
       await mirrors.locked(folder, async () => {

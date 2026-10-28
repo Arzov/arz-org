@@ -1,5 +1,7 @@
 # Runtime Identity and Commit Attribution
 
+> **Superseded (2026-10-28).** The commit attribution builder (`<name> via Arzov Org`, a corporate service email) was never wired in and has been removed: commits use each person's own Git identity from their GitHub account, and email policies belong to each organization's skills. Kept as a historical record.
+
 These pure domain contracts prepare provenance data only. Runtime execution, chat, account authentication, Git execution, and provider integration are absent from this implementation.
 
 ## Runtime Selection

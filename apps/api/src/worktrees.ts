@@ -72,8 +72,7 @@ export function createWorktreeActions(options: {
       if (conflicts.length && !input.force) {
         throw new WorktreeConflict(`${conflicts.map((conflict) => conflict.message).join(' ')} Tell the person you act for and let them decide; open it anyway only with force once they confirm.`, conflicts);
       }
-      const name = persistence.findUserById(actor.id)?.name ?? '';
-      const made = await service.add({ repository, branch: input.branch, ...input.base ? { base: input.base } : {}, displayName: name });
+      const made = await service.add({ repository, branch: input.branch, ...input.base ? { base: input.base } : {} });
       const id = made.id;
       store.add({ id, userId: actor.id, repository: made.repository, branch: made.branch, taskId: task?.id ?? null, path: made.path }, now());
       const entry = store.get(id)!;

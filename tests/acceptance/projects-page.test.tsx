@@ -46,7 +46,8 @@ describe('projects page', () => {
     expect(screen.queryByRole('region', { name: 'System scope' })).toBeNull();
     expect(screen.queryByText('Reserved for organization and app changes')).toBeNull();
     expect(screen.getAllByRole('heading', { level: 2 }).map(heading => heading.textContent)).not.toContain('Organization');
-    expect(screen.queryByRole('button')).toBeNull();
+    // Collaborators can only check their own access; nothing here edits projects.
+    expect(screen.getAllByRole('button').map(button => button.textContent)).toEqual(['Check my access']);
   });
 
   it('lets an admin create a project with a live identifier preview', async () => {
@@ -146,7 +147,8 @@ describe('projects page', () => {
 
   it('edits and removes repositories, dropping a branch model back to none', async () => {
     let refuse = true;
-    const fetchMock = server((_path, init) => {
+    const fetchMock = server((path, init) => {
+      if (path.startsWith('/api/projects/access')) return json({ access: {} });
       if (refuse) { refuse = false; return json({ error: init?.method === 'DELETE' ? 'Tasks still reference it.' : 'Repository already registered.' }, 409); }
       return init?.method === 'DELETE' ? json({ removed: true, task: { identifier: 'ORG-25' } }) : json({ repository: {}, task: { identifier: 'ORG-24' } });
     });
@@ -193,5 +195,33 @@ describe('projects page', () => {
     render(<ProjectsPage data={{ ...catalog, projects: [] }} user={admin} onSessionExpired={vi.fn()} onChanged={vi.fn()} />);
     expect(screen.getByText('No projects yet.')).toBeInTheDocument();
     expect(screen.queryByText('ORG')).toBeNull();
+  });
+});
+
+describe('what the person may do in each repository', () => {
+  it('marks each repository with the person\'s own GitHub access, never hiding a project, and checks again on request', async () => {
+    let access: Record<string, string> = { 'Arzov/arz-org': 'write', 'Arzov/arz-credentials': 'none' };
+    const fetchMock = server(path => path.startsWith('/api/projects/access') ? json({ access }) : undefined);
+    render(<ProjectsPage data={catalog} user={{ ...admin, role: 'collaborator' }} onSessionExpired={vi.fn()} onChanged={vi.fn()} />);
+    const list = screen.getByRole('list', { name: 'Arzov repositories' });
+    await waitFor(() => expect(within(list).getAllByRole('listitem')[0]).toHaveTextContent('You can push'));
+    expect(within(list).getAllByRole('listitem')[1]).toHaveTextContent('No access');
+    access = { 'Arzov/arz-org': 'read', 'Arzov/arz-credentials': 'disconnected' };
+    await userEvent.click(screen.getByRole('button', { name: 'Check my access' }));
+    await waitFor(() => expect(within(list).getAllByRole('listitem')[0]).toHaveTextContent('Read only'));
+    expect(within(list).getAllByRole('listitem')[1]).toHaveTextContent('Connect GitHub');
+    expect(fetchMock).toHaveBeenLastCalledWith('/api/projects/access?refresh=true', expect.anything());
+  });
+
+  it('shows nothing about access when the server cannot tell, and ends the session on 401', async () => {
+    server(path => path.startsWith('/api/projects/access') ? json({ error: 'Runtime connection unavailable' }, 503) : undefined);
+    const { unmount } = render(<ProjectsPage data={catalog} user={admin} onSessionExpired={vi.fn()} onChanged={vi.fn()} />);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Check my access' })).toBeEnabled());
+    expect(screen.queryByText(/You can push|No access|Read only/)).toBeNull();
+    unmount();
+    const expired = vi.fn();
+    server(path => path.startsWith('/api/projects/access') ? json({}, 401) : undefined);
+    render(<ProjectsPage data={catalog} user={admin} onSessionExpired={expired} onChanged={vi.fn()} />);
+    await waitFor(() => expect(expired).toHaveBeenCalled());
   });
 });

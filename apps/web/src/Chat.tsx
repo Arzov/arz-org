@@ -7,6 +7,7 @@ import type { CatalogData } from './Catalog';
 import { ChatThread } from './ChatThread';
 import { Composer } from './Composer';
 import { defaultChoice, type RuntimeChoice } from './RuntimePicker';
+import { reachable, useRepositoryAccess } from './access';
 
 function ago(iso: string) {
   const minutes = Math.round((Date.now() - Date.parse(iso)) / 60000);
@@ -24,8 +25,14 @@ export function Chat({ catalog, onSessionExpired, pollMs }: { catalog: CatalogDa
   const [runtimes, setRuntimes] = useState<RuntimeOption[]>([]);
   const [choice, setChoice] = useState<RuntimeChoice>({ agentKey: primary[0]?.key ?? '', harness: '', model: '', effort: '' });
   const [body, setBody] = useState('');
-  // The reserved organization scope is not a project to work on.
-  const projects = catalog.projects.filter(entry => !entry.system);
+  // The reserved organization scope is not a project to work on. Each one says how many of its repositories the person reaches.
+  const { access } = useRepositoryAccess(onSessionExpired);
+  const projects = catalog.projects.filter(entry => !entry.system).map(entry => {
+    const repositories = entry.repositories ?? [];
+    const known = repositories.some(repository => access[repository.github] && access[repository.github] !== 'unknown');
+    const open = repositories.filter(repository => reachable(access[repository.github])).length;
+    return { key: entry.key, name: known ? `${entry.name} · ${open} of ${repositories.length} repositories` : entry.name, plain: entry.name };
+  });
   const [project, setProject] = useState('');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
@@ -74,7 +81,7 @@ export function Chat({ catalog, onSessionExpired, pollMs }: { catalog: CatalogDa
       {sessions && (sessions.length ? <ul className="chat-session-list">{sessions.map(session => <li key={session.id}>
         <button type="button" aria-current={selected === session.id || undefined} onClick={() => select(session.id)}>
           <strong>{session.title}</strong>
-          <span className="session-meta">{session.projectKey ? `${projects.find(entry => entry.key === session.projectKey)?.name ?? session.projectKey} · ` : ''}{catalog.agents.find(entry => entry.key === session.agentKey)?.name ?? session.agentKey} · {HARNESS_NAMES[session.harness]} · {session.model}{session.effort ? ` · ${session.effort}` : ''} · {ago(session.updatedAt)}</span>
+          <span className="session-meta">{session.projectKey ? `${projects.find(entry => entry.key === session.projectKey)?.plain ?? session.projectKey} · ` : ''}{catalog.agents.find(entry => entry.key === session.agentKey)?.name ?? session.agentKey} · {HARNESS_NAMES[session.harness]} · {session.model}{session.effort ? ` · ${session.effort}` : ''} · {ago(session.updatedAt)}</span>
         </button></li>)}</ul>
         : <p className="chat-sessions-empty">No chats yet.</p>)}
     </aside>

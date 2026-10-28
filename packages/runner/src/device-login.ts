@@ -96,7 +96,8 @@ export const codexLogin = (options: Options = {}) => createDeviceLogin({
 /** `gh auth login --web` device flow; the token stays in the CLI's private config. */
 export const githubLogin = (options: Options = {}) => createDeviceLogin({
   command: 'gh', pressEnter: true,
-  loginArgs: ['auth', 'login', '--hostname', 'github.com', '--git-protocol', 'https', '--web', '--skip-ssh-key'],
+  // user:email lets the person's Git identity use their primary email (see git-identity.ts).
+  loginArgs: ['auth', 'login', '--hostname', 'github.com', '--git-protocol', 'https', '--web', '--skip-ssh-key', '--scopes', 'user:email'],
   logoutArgs: ['auth', 'logout', '--hostname', 'github.com'],
   async check(run) {
     const result = await run('gh', ['api', 'user', '--jq', '.login']);

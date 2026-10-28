@@ -8,6 +8,7 @@ import { COMMENT_MAX_LENGTH, TASK_STATUSES, TaskError, isCalendarDate, type Task
 import { DefinitionError, OrganizationError } from '../../../packages/persistence/src/index.ts';
 import { agentInput, newProjectInput, projectInput, repositoryInput, skillInput, slug, version } from './definitions.ts';
 import { CloneError } from '../../../packages/runner/src/clones.ts';
+import { IdentityError } from '../../../packages/runner/src/git-identity.ts';
 import { WorktreeConflict, type WorktreeActions } from './worktrees.ts';
 import type { openPersistence } from '../../../packages/persistence/src/index.ts';
 import { MCP_SERVER } from '../../../packages/runner/src/claude.ts';
@@ -67,8 +68,8 @@ const tools = {
   },
   list_labels: { description: 'List the organization labels a task may carry. Only administrators add labels, in the app; you cannot create them.', input: z.strictObject({}) },
   worktree_create: {
-    description: 'Open a folder (a git worktree) on a branch of the person\'s own copy of a registered repository, so several agents can work in the same repository in parallel. You choose the branch name: the product imposes no convention, so follow your organization\'s skills. Optionally link a task (task: "KEY-12"). If someone else already works on that branch or task you get a conflict: tell the person you act for and retry with force only once they confirm. Returns the folder to work in (under ~/work).',
-    input: z.strictObject({ repository: z.string().min(1).max(200).describe('owner/name of a registered repository'), branch: z.string().min(1).max(200), base: z.string().min(1).max(200).optional().describe('Where a new branch starts; defaults to the repository\'s default branch'), task: text(32).optional(), force: z.boolean().optional() }),
+    description: 'Open a folder (a git worktree) on a branch of the person\'s own copy of a repository (registered or not: GitHub decides whether they may), so several agents can work in the same repository in parallel. You choose the branch name: the product imposes no convention, so follow your organization\'s skills. Optionally link a task (task: "KEY-12"). If someone else already works on that branch or task you get a conflict: tell the person you act for and retry with force only once they confirm. Returns the folder to work in (under ~/work).',
+    input: z.strictObject({ repository: z.string().min(1).max(200).describe('owner/name of a repository the person can reach on GitHub'), branch: z.string().min(1).max(200), base: z.string().min(1).max(200).optional().describe('Where a new branch starts; defaults to the repository\'s default branch'), task: text(32).optional(), force: z.boolean().optional() }),
   },
   worktree_list: { description: 'List every worktree in the organization: who works on which repository, branch and task. Use it to avoid colliding with someone else.', input: z.strictObject({}) },
   worktree_remove: { description: 'Remove one of the person\'s own worktrees once its work is pushed (refused otherwise unless force is true).', input: z.strictObject({ id: text(64), force: z.boolean().optional() }) },
@@ -101,6 +102,8 @@ const tools = {
   repository_add: { description: 'Register a GitHub repository (owner/name) on a project (admin only).', input: repositoryInput.extend({ project: slug }) },
   repository_update: { description: 'Change a registered repository (admin only).', input: repositoryInput.extend({ project: slug, id: slug }) },
   repository_remove: { description: 'Unregister a repository from a project (admin only).', input: z.strictObject({ project: slug, id: slug }) },
+  git_identity_get: { description: 'Read the Git name and email the person\'s commits use (from their GitHub account unless they changed it).', input: z.strictObject({}) },
+  git_identity_set: { description: 'Change the Git name and email the person\'s commits use, in their own environment only. Only when the person asks or agrees; their organization\'s skills may say which email to use.', input: z.strictObject({ name: text(100), email: text(254) }) },
   list_task_comments: { description: 'Read the observations people (and agents) wrote on a task, oldest first.', input: z.strictObject({ identifier: text(32) }) },
   add_task_comment: { description: 'Write an observation on a task, as the person you act for (markdown). Use it for notes, findings or questions about the task; it does not change the task.', input: z.strictObject({ identifier: text(32), body: text(COMMENT_MAX_LENGTH) }) },
   definitions_import: { description: 'Load a definitions folder (the arz-ai layout: config/instance.yaml, agents/, skills/, projects/) into the organization (admin only). The folder must be inside the person\'s own home, for example a repository cloned with the GitHub tools under ~/repos or ~/work. Existing definitions get a new version; the import is recorded as one closed ORG task.', input: z.strictObject({ folder: z.string().min(1).max(500) }) },
@@ -108,7 +111,7 @@ const tools = {
 type ToolName = keyof typeof tools;
 const summary = ({ id: _id, description: _description, createdBy: _by, ...task }: Task) => task;
 
-export function registerMcpRoutes(server: FastifyInstance, options: { worktrees?: WorktreeActions; tasks: Tasks; definitions: Definitions; importFolder: (actor: TaskActor, folder: string) => Promise<{ task?: { identifier: string }; projects: number; agents: number; skills: number }>; repositories?: (userId: string) => Connections['repositories']; tokens: RunTokens; now: () => Date }): void {
+export function registerMcpRoutes(server: FastifyInstance, options: { worktrees?: WorktreeActions; tasks: Tasks; definitions: Definitions; importFolder: (actor: TaskActor, folder: string) => Promise<{ task?: { identifier: string }; projects: number; agents: number; skills: number }>; repositories?: (userId: string) => Connections['repositories']; identity?: (userId: string) => Connections['gitIdentity']; tokens: RunTokens; now: () => Date }): void {
   const { tasks, now } = options;
   const needWorktrees = () => { if (!options.worktrees) throw new CloneError(503, 'Worktrees are not available on this server.'); return options.worktrees; };
   const handlers: { [name in ToolName]: (input: z.infer<typeof tools[name]['input']>, actor: TaskActor) => unknown } = {
@@ -147,6 +150,11 @@ export function registerMcpRoutes(server: FastifyInstance, options: { worktrees?
     repository_add: ({ project, ...input }, actor) => withTask(definitions(actor).addRepository(project, input, actor, now()), 'repository'),
     repository_update: ({ project, id, ...input }, actor) => withTask(definitions(actor).updateRepository(project, id, input, actor, now()), 'repository'),
     repository_remove: ({ project, id }, actor) => ({ removed: true, task: task(definitions(actor).removeRepository(project, id, actor, now()).task) }),
+    git_identity_get: async (_input, actor) => {
+      const identity = gitIdentity(actor);
+      return { identity: await identity.adopt().catch(() => identity.get()) };
+    },
+    git_identity_set: async (input, actor) => ({ identity: await gitIdentity(actor).set(input) }),
     list_task_comments: ({ identifier }, actor) => {
       const scope = tasks.in(actor.organizationId);
       return { comments: scope.comments(scope.byIdentifier(identifier).id) };
@@ -167,6 +175,11 @@ export function registerMcpRoutes(server: FastifyInstance, options: { worktrees?
   const definitions = (actor: TaskActor) => options.definitions.in(actor.organizationId);
   const task = (value: { identifier: string } | undefined) => value && { identifier: value.identifier };
   const withTask = <Name extends string, Result extends { task?: { identifier: string } } & { [key in Name]?: unknown }>(result: Result, name: Name) => ({ [name]: result[name], ...result.task ? { task: task(result.task) } : {} });
+  function gitIdentity(actor: TaskActor) {
+    const identity = options.identity?.(actor.id);
+    if (!identity) throw new IdentityError(503, 'Git is not available on this server.');
+    return identity;
+  }
   // Agents read GitHub with the person's own login, so they see exactly what that person may see.
   function github(actor: TaskActor) {
     const repositories = options.repositories?.(actor.id);
@@ -202,7 +215,7 @@ export function registerMcpRoutes(server: FastifyInstance, options: { worktrees?
         if (!input.success) return output({ error: 'Invalid arguments' }, true);
         try { return output(await handlers[name](input.data as never, actor)); }
         catch (error) {
-          if (error instanceof DefinitionError || error instanceof OrganizationError || error instanceof TaskError || error instanceof GitHubError || error instanceof CloneError) return output({ error: error.message }, true);
+          if (error instanceof DefinitionError || error instanceof OrganizationError || error instanceof TaskError || error instanceof GitHubError || error instanceof CloneError || error instanceof IdentityError) return output({ error: error.message }, true);
           if (error instanceof WorktreeConflict) return output({ error: error.message, conflicts: error.conflicts }, true);
           throw error;
         }

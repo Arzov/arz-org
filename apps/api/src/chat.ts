@@ -10,6 +10,7 @@ import { dirname } from 'node:path';
 import { sandboxed } from '../../../packages/runner/src/sandbox.ts';
 import { adapters, runtimeInstructions, type RuntimeEvent } from '../../../packages/runner/src/adapters.ts';
 import type { AgentRunner } from '../../../packages/runner/src/claude.ts';
+import type { RepositoryAccess } from '../../../packages/runner/src/repository-access.ts';
 import type { PreparedRun } from './workspace.ts';
 
 const choice = { model: z.string().min(1).max(160), effort: z.string().min(1).max(16).nullable().default(null) };
@@ -65,6 +66,8 @@ export function registerChatRoutes(server: FastifyInstance, options: {
   /** Whether this host can run agents in a sandbox, and the app's own data folder, which a sandboxed agent never sees. */
   sandbox?: () => Promise<{ available: boolean }>;
   dataRoot?: string;
+  /** What the person may do in each repository, as GitHub tells them. */
+  access?: (userId: string, repositories: string[]) => Promise<Record<string, RepositoryAccess>> | undefined;
 }): void {
   const { persistence, now } = options;
   persistence.chat.failInterrupted(now());
@@ -88,19 +91,29 @@ export function registerChatRoutes(server: FastifyInstance, options: {
     if (!agent || agent.reportsTo) throw new TaskError(400, 'Only primary agents can be selected');
   }
 
-  /** A project of the organization to work on (not the reserved organization scope), described for the agent. */
-  function projectContext(key: string | null | undefined, actor: ChatActor) {
-    if (!key) return '';
+  /** A project of the organization to work on (not the reserved organization scope). */
+  function findProject(key: string | null | undefined, actor: ChatActor) {
+    if (!key) return undefined;
     const found = persistence.definitions.in(actor.organizationId).projects().find((entry) => entry.key === key && !entry.system);
     if (!found) throw new TaskError(400, 'Unknown project');
-    const repositories = found.repositories.map((repository) => `- ${repository.github} (${repository.layer}): ${repository.purpose}`);
+    return found;
+  }
+  type Project = NonNullable<ReturnType<typeof findProject>>;
+  // GitHub decides access; the agent is told, so it says what is missing instead of failing on it.
+  const ACCESS: Partial<Record<RepositoryAccess, string>> = {
+    write: 'you can push', read: 'read only: you cannot push', none: 'no access on GitHub: tell the person and suggest they ask for it', disconnected: 'GitHub is not connected: ask the person to connect it in Connectors',
+  };
+  /** The project described for the agent, with what the person may do in each repository when known. */
+  function projectContext(found: Project | undefined, access: Record<string, RepositoryAccess> = {}) {
+    if (!found) return '';
+    const repositories = found.repositories.map((repository) => `- ${repository.github} (${repository.layer}): ${repository.purpose}${ACCESS[access[repository.github]!] ? ` — ${ACCESS[access[repository.github]!]}` : ''}`);
     return [`## Project`, `This chat works on the project ${found.name} (${found.key}).${found.description ? ` ${found.description}` : ''}`,
       repositories.length ? `Its repositories:\n${repositories.join('\n')}` : 'It has no registered repositories yet.',
       `Unless the person says otherwise, create and look for tasks with projectKey "${found.key}" and work in these repositories.`].join('\n\n');
   }
 
   const MAX_TRIES = 3;
-  async function execute(run: BegunRun, model: string, prompt: string, actor: ChatActor, runner: AgentRunner, project = '') {
+  async function execute(run: BegunRun, model: string, prompt: string, actor: ChatActor, runner: AgentRunner, found?: Project) {
     const { chat } = persistence;
     const adapter = adapters[run.harness];
     let prepared: PreparedRun | undefined;
@@ -127,6 +140,7 @@ export function registerChatRoutes(server: FastifyInstance, options: {
     active.set(run.sessionId, controller);
     try {
       const personal = options.environment?.(actor.id);
+      const project = projectContext(found, found && await options.access?.(actor.id, found.repositories.map((repository) => repository.github))?.catch(() => undefined));
       prepared = await options.workspace(run, actor);
       // Agents may run commands and change files wherever this host proves it can sandbox them; otherwise they stay read-only.
       const home = personal?.env.HOME;
@@ -175,7 +189,7 @@ export function registerChatRoutes(server: FastifyInstance, options: {
     const input = sessionInput.parse(request.body);
     primaryAgent(input.agentKey, actor);
     assertChoice(input.harness, input.model, input.effort);
-    projectContext(input.projectKey, actor);
+    findProject(input.projectKey, actor);
     const session = persistence.chat.create({ ...input, owner: actor, now: now() });
     return reply.code(201).send({ session });
   }));
@@ -202,7 +216,7 @@ export function registerChatRoutes(server: FastifyInstance, options: {
     primaryAgent(agentKey, actor);
     assertChoice(harness, input.model, input.effort);
     // Omitted keeps the session's project; null works without one.
-    const project = projectContext(input.projectKey === undefined ? session.projectKey : input.projectKey, actor);
+    const project = findProject(input.projectKey === undefined ? session.projectKey : input.projectKey, actor);
     if (!options.runner) return reply.code(503).send({ error: 'Agent runtime unavailable' });
     const run = persistence.chat.begin({
       id, agentKey, harness, presetSession: adapters[harness].presetSession, model: input.model, effort: input.effort, projectKey: input.projectKey,

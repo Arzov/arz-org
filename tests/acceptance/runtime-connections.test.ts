@@ -82,7 +82,7 @@ describe('device-code logins (Codex, GitHub)', () => {
     const github = githubLogin({ spawn, env: {} });
     expect((await github.status()).connected).toBe(false);
     expect(await github.start()).toEqual({ url: 'https://github.com/login/device', code: 'AB12-CD34' });
-    expect(spawned.find((entry) => entry.args[1] === 'login')!.args).toEqual(['auth', 'login', '--hostname', 'github.com', '--git-protocol', 'https', '--web', '--skip-ssh-key']);
+    expect(spawned.find((entry) => entry.args[1] === 'login')!.args).toEqual(['auth', 'login', '--hostname', 'github.com', '--git-protocol', 'https', '--web', '--skip-ssh-key', '--scopes', 'user:email']);
     login = 'arzov-admin';
     github.cancel();
     expect(spawned.find((entry) => entry.args[1] === 'login')!.process.kill).toHaveBeenCalledWith('SIGTERM');

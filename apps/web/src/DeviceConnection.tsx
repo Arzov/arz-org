@@ -7,8 +7,10 @@ import type { RuntimeUsage } from '../../../packages/domain/src/runtimes';
 import { ConnectorCard } from './ui/ConnectorCard';
 
 /** Device-code sign-in (Codex, GitHub): the user opens a link and types the code shown here. */
-export function DeviceConnection({ name, title, icon, description, note, blocked, usage, onSessionExpired, pollMs = 3000 }: {
-  name: 'codex' | 'github'; title: string; icon?: IconComponent; description: string; note?: string; blocked?: string; usage?: RuntimeUsage | null; onSessionExpired: () => void; pollMs?: number;
+export function DeviceConnection({ name, title, icon, description, note, warning, usage, onSessionExpired, onConnected, pollMs = 3000 }: {
+  name: 'codex' | 'github'; title: string; icon?: IconComponent; description: string; note?: string; warning?: string; usage?: RuntimeUsage | null; onSessionExpired: () => void;
+  /** Called whenever the connection turns on or off. */
+  onConnected?: (connected: boolean) => void; pollMs?: number;
 }) {
   const base = `/api/runtime/${name}`;
   const [status, setStatus] = useState<ConnectionStatus | null>(null);
@@ -35,6 +37,7 @@ export function DeviceConnection({ name, title, icon, description, note, blocked
     return () => clearInterval(timer);
   }, [login, status?.connected, act, base, title, pollMs]);
   useEffect(() => { if (status?.connected) setLogin(null); }, [status]);
+  useEffect(() => { if (status) onConnected?.(status.connected); }, [status?.connected]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function connect() {
     const data = await act(`${base}/login`, {}, 'Sign-in could not start.');
@@ -46,6 +49,7 @@ export function DeviceConnection({ name, title, icon, description, note, blocked
   return <ConnectorCard id={name} icon={icon ?? Plug} title={title} state={state} usage={usage}>
     <p className="muted">{description}</p>
     {note && <p className="form-note">{note}</p>}
+    {warning && <p className="notice is-warning">{warning}</p>}
     {status && !status.installed && <p className="notice is-warning">{title} CLI is not installed in this runtime. Rebuild the container image.</p>}
     {login && !status?.connected ? <div className="device-code">
       <ol><li><a href={login.url} target="_blank" rel="noopener noreferrer">Open sign-in page <ExternalLink size={12} aria-hidden="true" /></a></li>
@@ -54,8 +58,7 @@ export function DeviceConnection({ name, title, icon, description, note, blocked
         <button type="button" className="ghost" disabled={pending} onClick={() => { void act(`${base}/login/cancel`, {}, 'Unable to cancel the sign-in.'); setLogin(null); }}>Cancel sign-in</button></div>
     </div> : status?.installed && <div className="form-actions">
       {status.connected ? <button type="button" disabled={pending} onClick={() => void act(`${base}/logout`, {}, `Unable to disconnect ${title}.`)}>Disconnect</button>
-        : <button className="primary" type="button" disabled={pending || !!blocked} onClick={() => void connect()}>Connect {title}</button>}
-      {blocked && !status.connected && <p className="form-note">{blocked}</p>}
+        : <button className="primary" type="button" disabled={pending} onClick={() => void connect()}>Connect {title}</button>}
     </div>}
     {error && <p className="error" role="alert">{error}</p>}
   </ConnectorCard>;
