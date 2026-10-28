@@ -16,6 +16,8 @@ export interface HarnessRunInput {
   mcp?: { url: string; token: string; claudeConfigPath?: string };
   /** Directories the agent's file tools must not read, such as other people's runtime homes. */
   deniedPaths?: string[];
+  /** The run happens inside a sandbox: the agent may change files and run commands. */
+  write?: boolean;
 }
 export interface HarnessAdapter {
   harness: Harness;
@@ -42,7 +44,7 @@ const claude: HarnessAdapter = {
   invocation: (input) => ({
     ...buildClaudeInvocation({
       model: input.model as never, effort: input.effort as never, sessionId: input.sessionRef!, resume: input.resume, cwd: input.cwd,
-      ceoPrompt: input.systemPrompt, subagents: input.subagents, mcpConfigPath: input.mcp?.claudeConfigPath, deniedPaths: input.deniedPaths,
+      ceoPrompt: input.systemPrompt, subagents: input.subagents, mcpConfigPath: input.mcp?.claudeConfigPath, deniedPaths: input.deniedPaths, write: input.write,
     }),
     env: {}, stdin: input.prompt,
   }),
@@ -57,7 +59,8 @@ const codex: HarnessAdapter = {
     command: 'codex',
     cwd: input.cwd,
     args: [
-      'exec', '--json', '--skip-git-repo-check', '-C', input.cwd, '-s', 'read-only',
+      // Codex's own sandbox would nest inside ours: with write access the outer sandbox is the boundary.
+      'exec', '--json', '--skip-git-repo-check', '-C', input.cwd, '-s', input.write ? 'danger-full-access' : 'read-only',
       // Non-interactive and local only: no connector apps, browser or computer use.
       '--disable', 'apps', '--disable', 'browser_use', '--disable', 'computer_use',
       // Each subagent is a declared agent role; its instructions live in the role file written into the run workspace.
@@ -107,6 +110,9 @@ const codex: HarnessAdapter = {
 const READ_ONLY = { write: false, edit: false, bash: false, patch: false, webfetch: false };
 /** Every permission that could otherwise pause a run for a human decision is denied. */
 const NON_INTERACTIVE = { edit: 'deny', bash: 'deny', webfetch: 'deny', question: 'deny', external_directory: 'deny', doom_loop: 'deny' };
+/** Inside a sandbox: edits, commands and folders outside the run's own are allowed; questions and web fetches still are not. */
+const SANDBOXED = { ...NON_INTERACTIVE, edit: 'allow', bash: 'allow', external_directory: 'allow' };
+const NO_WEB = { webfetch: false };
 /** `opencode run --format json` with CEO and Worker agents supplied through `OPENCODE_CONFIG_CONTENT`. */
 const opencode: HarnessAdapter = {
   harness: 'opencode',
@@ -127,10 +133,10 @@ const opencode: HarnessAdapter = {
       env: {
         TMPDIR: `${input.cwd}/tmp`,
         OPENCODE_CONFIG_CONTENT: JSON.stringify({
-          $schema: 'https://opencode.ai/config.json', autoupdate: false, share: 'disabled', permission: NON_INTERACTIVE,
+          $schema: 'https://opencode.ai/config.json', autoupdate: false, share: 'disabled', permission: input.write ? SANDBOXED : NON_INTERACTIVE,
           agent: {
-            [primary]: { mode: 'primary', description: 'Arzov Org primary agent', prompt: input.systemPrompt, tools: READ_ONLY },
-            ...Object.fromEntries(input.subagents.map((agent) => [agent.key, { mode: 'subagent', description: agent.description, prompt: agent.prompt, tools: { ...READ_ONLY, task: false } }])),
+            [primary]: { mode: 'primary', description: 'Arzov Org primary agent', prompt: input.systemPrompt, tools: input.write ? NO_WEB : READ_ONLY },
+            ...Object.fromEntries(input.subagents.map((agent) => [agent.key, { mode: 'subagent', description: agent.description, prompt: agent.prompt, tools: { ...input.write ? NO_WEB : READ_ONLY, task: false } }])),
           },
           mcp: input.mcp ? { [MCP_SERVER]: { type: 'remote', url: input.mcp.url, enabled: true, headers: { Authorization: `Bearer ${input.mcp.token}` } } } : {},
         }),
@@ -173,14 +179,20 @@ const TOOLING: Record<Harness, { read: string; delegate: string }> = {
   opencode: { read: 'Read files with the read, grep and glob tools.', delegate: 'with the task tool' },
 };
 
+const SANDBOX_RULES = [
+  'You can run commands and change files in a private sandbox: you see only your own home, this run\'s folder and the system (read-only). `git` and `gh` use the person\'s own GitHub login, so GitHub\'s permissions for them apply to everything you do.',
+  'To work on a repository in parallel with others, open a worktree with the `worktree_create` tool (the folder is under ~/work) and work there; list who works where with `worktree_list`. You choose the branch name. If the tool reports a conflict, tell the person you act for and wait for their decision instead of forcing it.',
+  'How this organization branches, opens pull requests, merges and closes work is defined by the organization\'s skills: read and follow them. Do not invent a workflow of your own.',
+].join(' ');
+
 /** Runtime-specific operating rules appended to the agent's own instructions. */
-export function runtimeInstructions(harness: Harness, subagents: string[] = []): string {
+export function runtimeInstructions(harness: Harness, subagents: string[] = [], options: { write?: boolean } = {}): string {
   const delegation = subagents.length
     ? ` Delegate bounded read-only packages to your subagents (${subagents.map((key) => `\`${key}\``).join(', ')}) ${TOOLING[harness].delegate}; they inherit your runtime, model and account.`
     : ' You have no subagents; do the work yourself.';
   return [
     `Runtime: ${harness}. ${TOOLING[harness].read}${delegation}`,
     'The chat is asynchronous: never ask the user questions or wait for confirmation in the middle of a run. Make reasonable assumptions, state them, and finish the turn with your answer.',
-    'You cannot edit repository files, create worktrees, commit, or reach other external services yet; say so when a request needs that.',
+    ...options.write ? [SANDBOX_RULES] : ['You cannot edit repository files, create worktrees, commit, or reach other external services yet; say so when a request needs that.'],
   ].join('\n');
 }

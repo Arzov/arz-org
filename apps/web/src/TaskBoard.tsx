@@ -10,7 +10,7 @@ import { Select } from './ui/Select';
 import { TASK_STATUSES, dragTransition, isTask, normalizeTaskLabels, statusNames, taskFailure, taskJson, taskRecord, type Task, type TaskStatus } from './tasks';
 
 export function TaskBoard({ catalog, user, onSessionExpired, onCatalogChanged }: { catalog: CatalogData; user: User; onSessionExpired: () => void; onCatalogChanged?: () => void }) {
-  const [query, setQuery] = useState({ search: '', label: '', projectKey: '', status: '' as TaskStatus | '', archived: false, offset: 0 });
+  const [query, setQuery] = useState({ search: '', label: '', projectKey: '', status: '' as TaskStatus | '', assignee: '', archived: false, offset: 0 });
   const [tasks, setTasks] = useState<Task[]>([]);
   const [total, setTotal] = useState(0);
   const [pageExhausted, setPageExhausted] = useState(false);
@@ -37,6 +37,7 @@ export function TaskBoard({ catalog, user, onSessionExpired, onCatalogChanged }:
     const params = new URLSearchParams({ limit: '100', offset: String(query.offset) });
     if (query.projectKey) params.set('projectKey', query.projectKey);
     if (query.status) params.set('status', query.status);
+    if (query.assignee) params.set('assigneeId', query.assignee === 'me' ? user.id : query.assignee);
     if (query.archived) params.set('archived', 'true');
     if (query.search.trim()) params.set('search', query.search.trim());
     if (query.label.trim()) {
@@ -108,6 +109,7 @@ export function TaskBoard({ catalog, user, onSessionExpired, onCatalogChanged }:
       <div className="task-filters"><label className="sr-only" htmlFor="search-tasks">Search tasks</label><span className="search-field"><Search size={14} aria-hidden="true" /><input id="search-tasks" type="search" placeholder="Search tasks" value={query.search} onChange={event => setQuery({ ...query, search: event.target.value, offset: 0 })} /></span>
         <label className="sr-only" htmlFor="filter-label">Filter by label</label><Select id="filter-label" value={query.label} onChange={value => setQuery({ ...query, label: value, offset: 0 })} options={[{ value: '', label: 'All labels' }, ...(catalog.labels ?? []).map(label => ({ value: label, label }))]} />
         <label className="sr-only" htmlFor="filter-project">Filter by project</label><Select id="filter-project" value={query.projectKey} onChange={value => setQuery({ ...query, projectKey: value, offset: 0 })} options={[{ value: '', label: 'All projects' }, ...catalog.projects.map(project => ({ value: project.key, label: project.name }))]} />
+        <label className="sr-only" htmlFor="filter-responsible">Filter by responsible</label><Select id="filter-responsible" value={query.assignee} onChange={value => setQuery({ ...query, assignee: value, offset: 0 })} options={[{ value: '', label: 'Anyone responsible' }, { value: 'me', label: 'Me' }, { value: 'none', label: 'Unassigned' }, ...(catalog.members ?? []).filter(person => person.id !== user.id).map(person => ({ value: person.id, label: person.name }))]} />
         <label className="sr-only" htmlFor="filter-status">Filter by status</label><Select id="filter-status" value={query.status} onChange={value => setQuery({ ...query, status: value as TaskStatus | '', offset: 0 })} options={[{ value: '', label: 'All statuses' }, ...TASK_STATUSES.map(status => ({ value: status, label: statusNames[status] }))]} />
         <Checkbox id="show-archived" label="Show archived" checked={query.archived} onChange={archived => setQuery({ ...query, archived, offset: 0 })} />
         <button type="button" className="ghost icon-button" disabled={loading} onClick={refresh} aria-label="Reload tasks"><RefreshCw size={15} aria-hidden="true" /></button>
@@ -126,7 +128,7 @@ export function TaskBoard({ catalog, user, onSessionExpired, onCatalogChanged }:
         <div className="lane-heading"><h2><span className="status-dot" aria-hidden="true" />{statusNames[status]}</h2><span className="lane-count" aria-label={`${lane.length} loaded tasks`}>{lane.length}</span></div>
         <div className="lane-cards">{lane.map(task => <button type="button" className="task-card" key={task.id} draggable={!moving && !loading} onDragStart={event => startDrag(event, task)} disabled={moving === task.id} aria-busy={moving === task.id} onClick={() => setSelected(task)} aria-label={`${task.identifier} ${task.title}`}>
           <span className="card-topline"><code>{task.identifier}</code><span className={`priority priority-${task.priority}`}>{task.priority}</span></span>
-          <strong>{task.title}</strong><span className="card-tags">{(task.labels ?? []).map(label => <span className="free-label" key={label}>{label}</span>)}</span><TaskLinks repositories={task.repositories} pulls={pulls[task.id]} references={task.pullRequests} /><span className="card-project">{project(task)}</span>
+          <strong>{task.title}</strong><span className="card-tags">{(task.labels ?? []).map(label => <span className="free-label" key={label}>{label}</span>)}</span><TaskLinks repositories={task.repositories} pulls={pulls[task.id]} references={task.pullRequests} /><span className="card-project">{project(task)}{task.assignee && <span className="assignee-chip" aria-label={`Responsible: ${task.assignee.name}`} title={`Responsible: ${task.assignee.name}`}>{task.assignee.name}</span>}</span>
         </button>)}{!lane.length && <p className="lane-empty">No loaded tasks</p>}</div>
       </section>;
     })}</div> : <div className="task-table-wrap"><table className="task-table" aria-label="Tasks"><thead><tr><th scope="col">Task</th><th scope="col">Status</th><th scope="col">Project</th><th scope="col">Repositories and PRs</th><th scope="col">Priority</th></tr></thead><tbody>
@@ -136,7 +138,7 @@ export function TaskBoard({ catalog, user, onSessionExpired, onCatalogChanged }:
     {pageExhausted && total > tasks.length && !loading && !error && <div className="collection-error"><p className="muted" role="status">Paging ended with {tasks.length} unique tasks loaded, but the server reported {total}. The collection may have changed while paging. Reload to reconcile the collection.</p><button type="button" onClick={refresh}>Reload collection</button></div>}
     <p className="task-footnote">Drag cards between lanes, or change the status in task details. Accepting or cancelling a task needs an administrator and a resolution comment.</p>
     {configuring && <LabelsConfig labels={catalog.labels ?? []} admin={user.role === 'admin'} onClose={() => setConfiguring(false)} onChanged={() => onCatalogChanged?.()} onSessionExpired={onSessionExpired} />}
-    {creating && <NewTask catalog={catalog} onClose={() => setCreating(false)} onCreated={refresh} onSessionExpired={onSessionExpired} />}
+    {creating && <NewTask catalog={catalog} user={user} onClose={() => setCreating(false)} onCreated={refresh} onSessionExpired={onSessionExpired} />}
     {selected && <TaskDetails initialTask={selected} catalog={catalog} user={user} onClose={() => setSelected(null)} onSaved={refresh} onSessionExpired={onSessionExpired} onDeleted={() => { setSelected(null); refresh(); }} />}
   </div>;
 }

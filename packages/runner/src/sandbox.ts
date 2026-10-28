@@ -1,19 +1,52 @@
 import type { CommandRunner } from './command.ts';
+import type { Invocation } from './claude.ts';
 
 /**
- * A run's private view of the filesystem needs user and mount namespaces. This proves they work on this host by hiding a
- * folder inside one and checking that it is really gone; some container security profiles forbid them, and then agents
- * must not get a shell.
+ * A run's private view of the filesystem, made with bubblewrap (unprivileged user and mount namespaces): the whole system is
+ * read-only, the places that hold other people's secrets are hidden, and only the person's own folders come back writable.
+ * Network stays open (git and gh need it). Processes are not hidden: this host cannot mount a private /proc.
  */
-const SCRIPT = 'd=$(mktemp -d) && mkdir "$d/secret" "$d/empty" && touch "$d/secret/x" && mount --bind "$d/empty" "$d/secret" && [ -z "$(ls "$d/secret")" ] && echo hidden';
+const PROBE = ['--unshare-user', '--unshare-ipc', '--ro-bind', '/', '/', '--tmpfs', '/home', 'sh', '-c', '[ -z "$(ls /home)" ] && echo hidden'];
 
+/** Proves bubblewrap works on this host by hiding a folder and checking it is really gone. */
 export async function probeSandbox(run: CommandRunner): Promise<{ available: boolean; detail: string }> {
   try {
-    const result = await run('unshare', ['-U', '-r', '-m', 'sh', '-c', SCRIPT]);
-    if (!result) return { available: false, detail: 'unshare is not installed in this image.' };
+    const result = await run('bwrap', PROBE);
+    if (!result) return { available: false, detail: 'bubblewrap is not installed in this image.' };
     if (result.code !== 0) return { available: false, detail: (result.stderr ?? '').split('\n')[0]?.trim() || 'The isolation test failed.' };
     return result.stdout.trim() === 'hidden'
-      ? { available: true, detail: 'User and mount namespaces work: a private view of the filesystem can hide folders.' }
+      ? { available: true, detail: 'Bubblewrap works: each agent run can get a private view of the filesystem that hides other folders.' }
       : { available: false, detail: 'The mount namespace did not hide the folder.' };
   } catch { return { available: false, detail: 'Could not run the isolation test.' }; }
+}
+
+export interface SandboxPlan {
+  uid: number; gid: number;
+  /** The person's own home (writable). */
+  home: string;
+  /** This run's folder (writable). */
+  workspace: string;
+  cwd: string;
+  /** Folders that hold other people's data or the app's own secrets: replaced by empty ones. */
+  hide: string[];
+}
+
+const safe = (path: string) => /^\/[^\0\n]*$/.test(path) && !path.split('/').includes('..');
+
+/** The same command, run inside the sandbox. Arguments, folder, environment and input are unchanged. */
+export function sandboxed(invocation: Invocation, plan: SandboxPlan): Invocation {
+  for (const path of [plan.home, plan.workspace, plan.cwd, ...plan.hide]) if (!safe(path)) throw new Error(`Unsafe sandbox folder: ${JSON.stringify(path)}`);
+  const args = [
+    '--die-with-parent', '--new-session', '--unshare-user', '--unshare-ipc', '--unshare-uts',
+    '--uid', String(plan.uid), '--gid', String(plan.gid),
+    '--ro-bind', '/', '/',
+    '--dev', '/dev',
+    ...plan.hide.flatMap((path) => ['--tmpfs', path]),
+    // Back, writable, only what this run may use: the order matters, the hidden places were emptied first.
+    '--bind', plan.home, plan.home,
+    '--bind', plan.workspace, plan.workspace,
+    '--chdir', plan.cwd,
+    '--', invocation.command, ...invocation.args,
+  ];
+  return { ...invocation, command: 'bwrap', args };
 }

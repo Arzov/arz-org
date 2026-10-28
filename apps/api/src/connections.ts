@@ -5,6 +5,7 @@ import { ConnectionError, type DeviceLogin } from '../../../packages/runner/src/
 import { GitHubError, type createGitHub, type createGitHubMembership } from '../../../packages/runner/src/github.ts';
 import type { createOpenCodeCredentials } from '../../../packages/runner/src/opencode-auth.ts';
 import { CloneError, type createClones } from '../../../packages/runner/src/clones.ts';
+import type { createWorktrees } from '../../../packages/runner/src/worktrees.ts';
 import { ClaudeAuthError, type ClaudeAuth } from '../../../packages/runner/src/claude-auth.ts';
 
 /** One person's runtime and connector services; each one is optional so tests and minimal installs can omit it. */
@@ -14,6 +15,7 @@ export interface Connections {
   codex?: DeviceLogin;
   github?: DeviceLogin;
   clones?: ReturnType<typeof createClones>;
+  worktrees?: ReturnType<typeof createWorktrees>;
   githubMembership?: ReturnType<typeof createGitHubMembership>;
   opencode?: Pick<ReturnType<typeof createOpenCodeCredentials>, 'list' | 'setApiKey' | 'remove'>;
   repositories?: Pick<ReturnType<typeof createGitHub>, 'repositories' | 'repository'> & Partial<Pick<ReturnType<typeof createGitHub>, 'linkedPullRequests'>>;

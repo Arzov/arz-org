@@ -15,6 +15,9 @@ export interface Task {
   description: string;
   projectKey: string;
   priority: TaskPriority;
+  /** The one person responsible for the task (at most one, so work is not duplicated), or null. */
+  assigneeId: string | null;
+  assignee: { id: string; name: string } | null;
   /** ISO calendar date `YYYY-MM-DD`. */
   targetDate: string | null;
   /** Registered full GitHub identities; historical short names remain readable. */
@@ -52,6 +55,7 @@ export interface CreateTaskInput {
   projectKey: string;
   description?: string;
   priority?: TaskPriority;
+  assigneeId?: string | null;
   targetDate?: string | null;
   repositories?: string[];
   labels?: string[];
@@ -67,6 +71,7 @@ export interface PatchTaskInput {
   title?: string;
   description?: string;
   priority?: TaskPriority;
+  assigneeId?: string | null;
   targetDate?: string | null;
   repositories?: string[];
   labels?: string[];
@@ -80,6 +85,8 @@ export interface TaskQuery {
   projectKey?: string;
   search?: string;
   status?: TaskStatus;
+  /** A person's id, or `none` for tasks nobody is responsible for. */
+  assigneeId?: string;
   label?: string;
   /** `true` lists only archived tasks; otherwise archived tasks are excluded. */
   archived?: boolean;

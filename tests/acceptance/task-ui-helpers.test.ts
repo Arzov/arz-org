@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../apps/web/src/api.ts';
 import { dragTransition, isTask, requiredConfirmation, statusChoices, taskFailure, taskRecord, type Task } from '../../apps/web/src/tasks.ts';
 
-const task: Task = { id: 'id', identifier: 'ARZ-1', title: 'Synthetic', description: '', projectKey: 'ARZ', status: 'todo', priority: 'medium', targetDate: null, repositories: [], resolution: null, archivedAt: null, version: 1, createdBy: 'actor', createdAt: '2026-10-26T00:00:00Z', updatedAt: '2026-10-26T00:00:00Z' };
+const task: Task = { id: 'id', identifier: 'ARZ-1', title: 'Synthetic', description: '', projectKey: 'ARZ', status: 'todo', priority: 'medium', assigneeId: null, assignee: null, targetDate: null, repositories: [], resolution: null, archivedAt: null, version: 1, createdBy: 'actor', createdAt: '2026-10-26T00:00:00Z', updatedAt: '2026-10-26T00:00:00Z' };
 afterEach(() => vi.unstubAllGlobals());
 
 describe('task presentation boundary', () => {

@@ -5,7 +5,7 @@ import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
 import * as schema from './schema.ts';
 
 export type OrganizationRole = 'admin' | 'collaborator';
-export interface Organization { id: string; key: string; name: string; description: string; githubOrganization: string | null }
+export interface Organization { id: string; key: string; name: string; description: string; githubOrganization: string | null; agentAccess: 'read' | 'write' }
 export interface Member { userId: string; name: string; email: string; role: OrganizationRole; joinedAt: string }
 
 export class OrganizationError extends Error {
@@ -14,7 +14,7 @@ export class OrganizationError extends Error {
 
 /** Organization keys are three uppercase letters, like `ARZ`. */
 export const ORGANIZATION_KEY = /^[A-Z]{3}$/;
-const view = (row: typeof schema.organization.$inferSelect): Organization => ({ id: row.id, key: row.key, name: row.name, description: row.description, githubOrganization: row.githubOrganization });
+const view = (row: typeof schema.organization.$inferSelect): Organization => ({ id: row.id, key: row.key, name: row.name, description: row.description, githubOrganization: row.githubOrganization, agentAccess: row.agentAccess });
 
 /** Organizations and memberships. Roles live on the membership: a person can be admin in one and collaborator in another. */
 export function createOrganizationStore(sqlite: Database.Database, db: BetterSQLite3Database<typeof schema>, onCreated: (organizationId: string, createdBy: string, now: Date) => void) {
@@ -75,6 +75,9 @@ export function createOrganizationStore(sqlite: Database.Database, db: BetterSQL
     setGithubOrganization(organizationId: string, login: string | null) {
       db.update(schema.organization).set({ githubOrganization: login }).where(eq(schema.organization.id, organizationId)).run();
     },
+    setAgentAccess(organizationId: string, mode: 'read' | 'write') {
+      db.update(schema.organization).set({ agentAccess: mode }).where(eq(schema.organization.id, organizationId)).run();
+    },
     members,
     join(organizationId: string, userId: string, role: OrganizationRole, now: Date) {
       db.insert(schema.membership).values({ organizationId, userId, role, createdAt: now }).onConflictDoNothing().run();
@@ -95,6 +98,8 @@ export function createOrganizationStore(sqlite: Database.Database, db: BetterSQL
         if (!current) throw new OrganizationError(404, 'Member not found');
         if (current.role === 'admin' && admins(organizationId) === 1) throw new OrganizationError(409, 'An organization needs at least one admin.');
         db.delete(schema.membership).where(and(eq(schema.membership.organizationId, organizationId), eq(schema.membership.userId, userId))).run();
+        // Tasks they were responsible for here are free again.
+        db.update(schema.task).set({ assigneeId: null }).where(and(eq(schema.task.organizationId, organizationId), eq(schema.task.assigneeId, userId))).run();
         db.update(schema.user).set({ lastOrganizationId: null }).where(and(eq(schema.user.id, userId), eq(schema.user.lastOrganizationId, organizationId))).run();
       }).immediate();
     },

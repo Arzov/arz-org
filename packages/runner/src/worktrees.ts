@@ -1,0 +1,87 @@
+import { randomBytes } from 'node:crypto';
+import { existsSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
+import { join, resolve, sep } from 'node:path';
+import { CloneError, type createClones } from './clones.ts';
+import type { CommandRunner } from './command.ts';
+
+export const WorktreeError = CloneError;
+export interface Worktree {
+  id: string; repository: string; branch: string; base: string; path: string;
+  /** How the branch came to be: created now, or an existing local or GitHub branch picked up. */
+  origin: 'new-branch' | 'existing-local' | 'existing-remote';
+  existsOnRemote: boolean;
+}
+
+/** A name git and a shell cannot misread. The product assumes no convention: any valid branch name is fine. */
+function checkName(value: string, what: string) {
+  if (typeof value !== 'string' || !value || value.length > 200 || value.startsWith('-') || /[\s\x00-\x1f\x7f]/.test(value) || value.includes('..')) {
+    throw new CloneError(400, `"${String(value).slice(0, 40)}" is not a valid ${what}.`);
+  }
+}
+
+/**
+ * Worktrees let several agents work on one repository at the same time, each in its own folder with its own branch checked
+ * out. They are a mechanism for parallel work only: nothing here names branches or prescribes a way of working.
+ */
+export function createWorktrees(options: { run: CommandRunner; home: string; clones: Pick<ReturnType<typeof createClones>, 'ensure'> }) {
+  const { run, home, clones } = options;
+  const root = join(home, 'work');
+  const first = (text?: string) => (text ?? '').split('\n')[0]!.trim();
+
+  async function inspect(path: string) {
+    const status = await run('git', ['-C', path, 'status', '--porcelain']);
+    const unpushed = await run('git', ['-C', path, 'log', '--branches', '--not', '--remotes', '--oneline']);
+    return { dirty: !!status?.stdout.trim(), unpushed: !!unpushed?.stdout.trim() };
+  }
+
+  return {
+    /** A folder on a branch of the person's own copy (made and refreshed here if needed). */
+    async add(input: { repository: string; branch: string; base?: string; displayName: string }): Promise<Worktree> {
+      checkName(input.branch, 'branch name');
+      if (input.base !== undefined) checkName(input.base, 'base');
+      const copy = await clones.ensure(input.repository, input.displayName);
+      const folder = copy.path;
+      const checked = await run('git', ['-C', folder, 'check-ref-format', '--branch', input.branch]);
+      if (checked?.code !== 0) throw new CloneError(400, `"${input.branch}" is not a valid branch name.`);
+      const [owner, name] = copy.repository.split('/') as [string, string];
+      const id = randomBytes(4).toString('hex');
+      const path = join(root, owner, name, id);
+      const has = async (ref: string) => (await run('git', ['-C', folder, 'show-ref', '--verify', '--quiet', ref]))?.code === 0;
+      const local = await has(`refs/heads/${input.branch}`);
+      const remote = await has(`refs/remotes/origin/${input.branch}`);
+      const head = await run('git', ['-C', folder, 'symbolic-ref', '--short', 'refs/remotes/origin/HEAD']);
+      const base = input.base ?? (head?.code === 0 && first(head.stdout) ? first(head.stdout) : 'HEAD');
+      const origin: Worktree['origin'] = local ? 'existing-local' : remote ? 'existing-remote' : 'new-branch';
+      const args = local ? ['worktree', 'add', path, input.branch]
+        : remote ? ['worktree', 'add', '--track', '-b', input.branch, path, `origin/${input.branch}`]
+          : ['worktree', 'add', '-b', input.branch, path, base];
+      const added = await run('git', ['-C', folder, ...args]);
+      if (added?.code !== 0) {
+        // Git prints progress before the error: the fatal line (or the last one) says what happened.
+        const lines = (added?.stderr ?? '').split('\n').map((line) => line.trim()).filter(Boolean);
+        const said = lines.find((line) => line.startsWith('fatal:')) ?? lines.at(-1) ?? '';
+        throw new CloneError(/already checked out|already used by worktree/i.test(said) ? 409 : 503, /already checked out|already used by worktree/i.test(said)
+          ? `${input.branch} is already checked out in another worktree of yours.` : `Could not create the worktree: ${said || 'git failed'}`);
+      }
+      return { id, repository: copy.repository, branch: input.branch, base: origin === 'new-branch' ? base : origin === 'existing-remote' ? `origin/${input.branch}` : input.branch, path, origin, existsOnRemote: remote };
+    },
+
+    /** Removes a worktree folder, but not work that would be lost unless `force` says so. Only paths inside the person's work folder. */
+    async remove(path: string, options: { force?: boolean } = {}): Promise<void> {
+      const target = resolve(path);
+      if (!target.startsWith(root + sep)) throw new CloneError(400, 'That folder is not one of your worktrees.');
+      if (existsSync(target) && !options.force) {
+        const { dirty, unpushed } = await inspect(target);
+        if (dirty) throw new CloneError(409, 'This worktree has uncommitted changes. Commit and push or discard them first.');
+        if (unpushed) throw new CloneError(409, 'This worktree has commits that are not pushed. Push them first.');
+      }
+      // Git will not remove the folder it is run from: work through the repository the worktree belongs to.
+      const common = await run('git', ['-C', target, 'rev-parse', '--path-format=absolute', '--git-common-dir']);
+      const repository = first(common?.stdout) ? ['--git-dir', first(common!.stdout)] : ['-C', target];
+      await run('git', [...repository, 'worktree', 'remove', ...options.force ? ['--force'] : [], target]);
+      await run('git', [...repository, 'worktree', 'prune']);
+      await rm(target, { recursive: true, force: true });
+    },
+  };
+}

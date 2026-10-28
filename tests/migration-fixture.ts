@@ -51,5 +51,9 @@ export function undoLabelCatalog(database: Database.Database): void {
   const columns = (database.prepare("SELECT name FROM pragma_table_info('task')").all() as { name: string }[]).map((column) => column.name);
   if (!columns.includes('type')) database.exec("ALTER TABLE task ADD COLUMN type TEXT NOT NULL DEFAULT 'task';");
   if (!columns.includes('department')) database.exec('ALTER TABLE task ADD COLUMN department TEXT;');
+  // Migrations 0023 and 0024 added the responsible person and the worktree registry; replays add them again.
+  database.exec('DROP TABLE IF EXISTS worktree;');
+  if ((database.prepare("SELECT name FROM pragma_table_info('organization')").all() as { name: string }[]).some((column) => column.name === 'agent_access')) database.exec('ALTER TABLE organization DROP COLUMN agent_access;');
+  if (columns.includes('assignee_id')) database.exec('DROP INDEX IF EXISTS task_assignee_idx; ALTER TABLE task DROP COLUMN assignee_id;');
   database.prepare('DELETE FROM __drizzle_migrations WHERE created_at >= 1793000000021').run();
 }

@@ -10,17 +10,32 @@ import { Menu } from './ui/Menu';
 import { Select } from './ui/Select';
 import { isTask, requiredConfirmation, statusChoices, statusNames, taskFailure, taskJson, taskRecord, type Task, type TaskEvent, type TaskPriority, type TaskStatus, type PatchTaskInput } from './tasks';
 
-interface Draft extends Attachments { title: string; description: string; priority: TaskPriority; targetDate: string }
+interface Draft extends Attachments { title: string; description: string; priority: TaskPriority; assigneeId: string; targetDate: string }
 interface SubmittedSkill { name: string; description: string; files: Record<string, string>; sourceVersion: number; targetVersion: number | null; status: string }
 const draftFrom = (task: Task): Draft => ({
-  title: task.title, description: task.description, priority: task.priority,
+  title: task.title, description: task.description, priority: task.priority, assigneeId: task.assigneeId ?? '',
   targetDate: task.targetDate ?? '', repositories: task.repositories,
   labels: task.labels ?? [], pullRequests: task.pullRequests ?? [],
 });
 const DESCRIPTION_TEMPLATE = '## Objective\n\n\n## Tasks\n- [ ] ';
 
-function TaskFields({ draft, setDraft, catalog, projectKey, attachmentEditor, setAttachmentEditor }: {
-  draft: Draft; setDraft: (draft: Draft) => void; catalog: CatalogData; projectKey: string; attachmentEditor: AttachmentEditorState; setAttachmentEditor: SetAttachmentEditor;
+/** Who can be picked as responsible: admins choose any member; a collaborator takes a free task for themselves or lets go of their own. */
+function ResponsibleField({ draft, setDraft, catalog, user, holder }: { draft: Draft; setDraft: (draft: Draft) => void; catalog: CatalogData; user?: User; holder: Task['assignee'] }) {
+  const people = catalog.members ?? [];
+  const admin = user?.role === 'admin';
+  const heldByOther = !admin && !!holder && holder.id !== user?.id;
+  const options = admin ? [{ value: '', label: 'Nobody' }, ...people.map(person => ({ value: person.id, label: person.name }))]
+    : heldByOther ? [{ value: holder!.id, label: holder!.name }]
+      : [{ value: '', label: 'Nobody' }, ...user ? [{ value: user.id, label: `Me (${people.find(person => person.id === user.id)?.name ?? user.name})` }] : []];
+  return <>
+    <label htmlFor="task-responsible">Responsible</label>
+    <Select id="task-responsible" value={heldByOther ? holder!.id : draft.assigneeId} disabled={heldByOther} onChange={value => setDraft({ ...draft, assigneeId: value })} options={options} />
+    <p className="form-note">{heldByOther ? `Only ${holder!.name} or an admin can hand it over.` : 'One person is responsible for a task, so work is not duplicated.'}</p>
+  </>;
+}
+
+function TaskFields({ draft, setDraft, catalog, projectKey, attachmentEditor, setAttachmentEditor, user, holder = null }: {
+  draft: Draft; setDraft: (draft: Draft) => void; catalog: CatalogData; projectKey: string; attachmentEditor: AttachmentEditorState; setAttachmentEditor: SetAttachmentEditor; user?: User; holder?: Task['assignee'];
 }) {
   return <>
     <label htmlFor="task-title">Title</label>
@@ -30,6 +45,7 @@ function TaskFields({ draft, setDraft, catalog, projectKey, attachmentEditor, se
     <input id="task-target-date" type="date" value={draft.targetDate} onChange={event => setDraft({ ...draft, targetDate: event.target.value })} />
     <label htmlFor="task-priority">Priority</label>
       <Select id="task-priority" value={draft.priority} onChange={value => setDraft({ ...draft, priority: value as TaskPriority })} options={(['low', 'medium', 'high', 'urgent'] as const).map(priority => ({ value: priority, label: priority[0]!.toUpperCase() + priority.slice(1) }))} />
+    <ResponsibleField draft={draft} setDraft={setDraft} catalog={catalog} user={user} holder={holder} />
     <TaskAttachments options={eligibleRepositories(catalog, projectKey)} labelOptions={catalog.labels} value={draft} onChange={attachments => setDraft({ ...draft, ...attachments })} editor={attachmentEditor} setEditor={setAttachmentEditor} />
     <p className="form-note">Tasks are not assigned to agents. Work on them in Chat sessions.</p>
   </>;
@@ -45,10 +61,10 @@ function DescriptionField({ value, onChange }: { value: string; onChange: (value
   </div>;
 }
 
-export function NewTask({ catalog, onClose, onCreated, onSessionExpired }: {
-  catalog: CatalogData; onClose: () => void; onCreated: () => void; onSessionExpired: () => void;
+export function NewTask({ catalog, user, onClose, onCreated, onSessionExpired }: {
+  catalog: CatalogData; user?: User; onClose: () => void; onCreated: () => void; onSessionExpired: () => void;
 }) {
-  const [draft, setDraft] = useState<Draft>({ title: '', description: DESCRIPTION_TEMPLATE, priority: 'medium', targetDate: '', repositories: [], labels: [], pullRequests: [] });
+  const [draft, setDraft] = useState<Draft>({ title: '', description: DESCRIPTION_TEMPLATE, priority: 'medium', assigneeId: '', targetDate: '', repositories: [], labels: [], pullRequests: [] });
   // The ORG scope is implicit: the app records organization and app changes there, so people never pick it.
   const choices = catalog.projects.filter(project => !project.system && project.key !== 'ORG');
   const [projectKey, setProjectKey] = useState(choices[0]?.key ?? '');
@@ -67,7 +83,8 @@ export function NewTask({ catalog, onClose, onCreated, onSessionExpired }: {
     if (problem) { setError(problem); return; }
     setPending(true); setError('');
     try {
-      await taskRecord('/api/tasks', { ...draft, title: draft.title.trim(), projectKey, targetDate: draft.targetDate || null });
+      const { assigneeId, ...fields } = draft;
+      await taskRecord('/api/tasks', { ...fields, ...assigneeId ? { assigneeId } : {}, title: draft.title.trim(), projectKey, targetDate: draft.targetDate || null });
       if (active.current) { onCreated(); onClose(); }
     } catch (error) {
       if (!active.current) return;
@@ -82,7 +99,7 @@ export function NewTask({ catalog, onClose, onCreated, onSessionExpired }: {
       <label htmlFor="task-project">Project</label>
       <Select id="task-project" value={projectKey} onChange={key => { setProjectKey(key); setDraft(current => ({ ...current, repositories: [], pullRequests: [] })); setAttachmentEditor(emptyAttachmentEditor()); }} disabled={!catalog.projects.length}
         options={choices.length ? choices.map(project => ({ value: project.key, label: project.name })) : [{ value: '', label: 'No approved projects available' }]} />
-      <TaskFields draft={draft} setDraft={setDraft} catalog={catalog} projectKey={projectKey} attachmentEditor={attachmentEditor} setAttachmentEditor={setAttachmentEditor} />
+      <TaskFields draft={draft} setDraft={setDraft} catalog={catalog} projectKey={projectKey} user={user} attachmentEditor={attachmentEditor} setAttachmentEditor={setAttachmentEditor} />
       <div className="form-actions"><button type="button" onClick={onClose}>Cancel</button><button className="primary" type="submit" disabled={!choices.length || attachmentsBlocked} aria-describedby={attachmentsBlocked ? 'attachment-edit-note' : undefined}>{pending ? 'Creating…' : 'Create task'}</button></div>
     </fieldset>{error && <p className="error" role="alert">{error}</p>}</form>
   </Modal>;
@@ -160,6 +177,7 @@ function TaskDetailsForm({ initialTask, catalog, user, onClose, onSaved, onSessi
   if (draft.title.trim() !== task.title.trim()) changes.title = draft.title.trim();
   if (draft.description !== task.description) changes.description = draft.description;
   if (draft.priority !== task.priority) changes.priority = draft.priority;
+  if (draft.assigneeId !== (task.assigneeId ?? '')) changes.assigneeId = draft.assigneeId || null;
   if ((draft.targetDate || null) !== task.targetDate) changes.targetDate = draft.targetDate || null;
   if (JSON.stringify(draft.repositories) !== JSON.stringify(task.repositories)) changes.repositories = draft.repositories;
   if (JSON.stringify(draft.labels) !== JSON.stringify(task.labels ?? [])) changes.labels = draft.labels;
@@ -246,7 +264,7 @@ function TaskDetailsForm({ initialTask, catalog, user, onClose, onSaved, onSessi
       <Select id="task-project" value={task.projectKey} onChange={() => undefined} disabled ariaDescribedBy="task-project-note"
         options={[{ value: task.projectKey, label: catalog.projects.find(project => project.key === task.projectKey)?.name ?? task.projectKey }]} />
       <p id="task-project-note" className="form-note">The project defines the task identifier and cannot change.</p>
-      <TaskFields draft={draft} setDraft={setDraft} catalog={catalog} projectKey={task.projectKey} attachmentEditor={attachmentEditor} setAttachmentEditor={setAttachmentEditor} />
+      <TaskFields draft={draft} setDraft={setDraft} catalog={catalog} projectKey={task.projectKey} user={user} holder={task.assignee} attachmentEditor={attachmentEditor} setAttachmentEditor={setAttachmentEditor} />
       <label htmlFor="task-status">Status</label>
       <Select id="task-status" value={status} onChange={value => { setStatus(value as TaskStatus); setConfirmation(''); setNotice(''); }} options={statusChoices(task, user.role).map(value => ({ value, label: statusNames[value] }))} />
       {required && <div className="confirmation-panel"><h3>Administrator confirmation</h3>

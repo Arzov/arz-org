@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { CloneError, createClones, createMirrors } from '../../packages/runner/src/clones.ts';
-import { probeSandbox } from '../../packages/runner/src/sandbox.ts';
+import { probeSandbox, sandboxed } from '../../packages/runner/src/sandbox.ts';
 import type { CommandRunner } from '../../packages/runner/src/command.ts';
 
 let directory: string;
@@ -145,17 +145,45 @@ describe('what goes wrong while copying', () => {
 });
 
 describe('isolation self-test', () => {
-  it('gives a generic reason when the isolation test fails without saying why', async () => {
-    expect(await probeSandbox(async () => ({ code: 1, stdout: '' }))).toEqual({ available: false, detail: 'The isolation test failed.' });
-  });
-
-  it('reports the sandbox available only when a mount namespace really hides a folder', async () => {
-    const ok: CommandRunner = async () => ({ code: 0, stdout: 'hidden\n' });
-    expect(await probeSandbox(ok)).toEqual({ available: true, detail: 'User and mount namespaces work: a private view of the filesystem can hide folders.' });
-    const denied: CommandRunner = async () => ({ code: 1, stdout: '', stderr: 'unshare: unshare failed: Operation not permitted\nmore' });
-    expect(await probeSandbox(denied)).toEqual({ available: false, detail: 'unshare: unshare failed: Operation not permitted' });
-    expect((await probeSandbox(async () => null)).detail).toMatch(/unshare is not installed/);
+  it('reports the sandbox available only when bubblewrap really hides a folder', async () => {
+    const seen: string[][] = [];
+    const ok: CommandRunner = async (_command, args) => { seen.push(args); return { code: 0, stdout: 'hidden\n' }; };
+    expect(await probeSandbox(ok)).toEqual({ available: true, detail: 'Bubblewrap works: each agent run can get a private view of the filesystem that hides other folders.' });
+    expect(seen[0]).toEqual(expect.arrayContaining(['--unshare-user', '--ro-bind', '--tmpfs']));
+    const denied: CommandRunner = async () => ({ code: 1, stdout: '', stderr: 'bwrap: No permissions to creating new namespace\nmore' });
+    expect(await probeSandbox(denied)).toEqual({ available: false, detail: 'bwrap: No permissions to creating new namespace' });
+    expect((await probeSandbox(async () => null)).detail).toMatch(/bubblewrap is not installed/);
     expect((await probeSandbox(async () => ({ code: 0, stdout: 'visible\n' }))).available).toBe(false);
     expect((await probeSandbox(async () => { throw new Error('boom'); })).available).toBe(false);
+    expect(await probeSandbox(async () => ({ code: 1, stdout: '' }))).toEqual({ available: false, detail: 'The isolation test failed.' });
+  });
+});
+
+describe('the sandbox around an agent run', () => {
+  const plan = { uid: 1000, gid: 1000, home: '/home/node/users/ada', workspace: '/data/runs/s1', cwd: '/data/runs/s1', hide: ['/data', '/home/node/users', '/tmp'] };
+  it('shows the person only their own home and run folder, read-only everything else, and keeps command, arguments, folder and environment', () => {
+    const wrapped = sandboxed({ command: 'claude', args: ['-p', 'hola'], cwd: '/data/runs/s1', env: { HOME: '/home/node/users/ada', TMPDIR: '/data/runs/s1/tmp' }, stdin: 'x' }, plan);
+    expect(wrapped.command).toBe('bwrap');
+    const args = wrapped.args;
+    const at = (...parts: string[]) => args.findIndex((_, i) => parts.every((part, j) => args[i + j] === part));
+    expect(args.slice(args.indexOf('--') + 1)).toEqual(['claude', '-p', 'hola']);
+    expect(args).toEqual(expect.arrayContaining(['--die-with-parent', '--new-session', '--unshare-user', '--unshare-ipc', '--unshare-uts']));
+    expect(args).not.toContain('--unshare-net');
+    expect(args).toEqual(expect.arrayContaining(['--uid', '1000', '--gid', '1000', '--chdir', '/data/runs/s1']));
+    // Everything is read-only first; then the secret places are hidden; only then the person's own folders come back, writable.
+    expect(at('--ro-bind', '/', '/')).toBeGreaterThanOrEqual(0);
+    // A fresh /dev of its own (null, zero, urandom, tty…): the read-only host one would break `2>/dev/null` and most tools.
+    expect(at('--dev', '/dev')).toBeGreaterThan(at('--ro-bind', '/', '/'));
+    for (const folder of plan.hide) expect(at('--tmpfs', folder)).toBeGreaterThan(at('--ro-bind', '/', '/'));
+    expect(at('--bind', plan.home, plan.home)).toBeGreaterThan(at('--tmpfs', '/home/node/users'));
+    expect(at('--bind', plan.workspace, plan.workspace)).toBeGreaterThan(at('--tmpfs', '/data'));
+    expect(wrapped).toMatchObject({ cwd: '/data/runs/s1', env: { HOME: '/home/node/users/ada', TMPDIR: '/data/runs/s1/tmp' }, stdin: 'x' });
+  });
+
+  it('refuses folders that are not absolute or could be mistaken for options, so a path can never add a mount', () => {
+    for (const bad of ['relative/path', '-x', '/a\nb', '']) {
+      expect(() => sandboxed({ command: 'claude', args: [], cwd: '/x', env: {} }, { ...plan, home: bad })).toThrow(/Unsafe sandbox folder/);
+    }
+    expect(() => sandboxed({ command: 'claude', args: [], cwd: '/x', env: {} }, { ...plan, workspace: '/data/../etc' })).toThrow(/Unsafe sandbox folder/);
   });
 });

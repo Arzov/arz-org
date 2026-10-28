@@ -18,6 +18,7 @@ import { registerDefinitionRoutes } from './definitions.ts';
 import { createRunWorkspaces } from './workspace.ts';
 import { importDefinitions } from './import.ts';
 import { createSecondFactor, registerMfaRoutes } from './mfa.ts';
+import { createWorktreeActions, registerWorktreeRoutes } from './worktrees.ts';
 import { registerPublicationRoutes, type Publisher } from './publication.ts';
 import { publicUser, registerOrganizationRoutes, resolveOrganization, type Actor } from './organizations.ts';
 
@@ -182,6 +183,16 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
       return { ...user, ...active };
     }
 
+    // Only repositories registered in the organization (or owned by its linked GitHub organization) may be copied or worked in.
+    const repositoryTarget = (actor: { id: string; organizationId: string }, repository: string): { repository: string } | { error: string } => {
+      const wanted = repository.toLowerCase();
+      const registered = persistence.definitions.in(actor.organizationId).projects().flatMap((project) => project.repositories).find((entry) => entry.github.toLowerCase() === wanted);
+      if (registered) return { repository: registered.github };
+      const linked = persistence.organizations.get(actor.organizationId)?.githubOrganization;
+      return linked && wanted.startsWith(`${linked.toLowerCase()}/`) ? { repository } : { error: 'That repository is not registered in this organization. Ask an admin to add it in Projects.' };
+    };
+    const worktreeActions = createWorktreeActions({ persistence, connections: options.connections, now, target: repositoryTarget });
+    registerWorktreeRoutes(server, { actions: worktreeActions, authorize: (request, reply) => authorize(request, reply, true) });
     registerTaskRoutes(server, {
       tasks: persistence.tasks, authorize: (request, reply) => authorize(request, reply, true), now,
       publication: (taskId, actor) => persistence.definitions.in(actor.organizationId).publication(taskId, actor),
@@ -198,14 +209,7 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
     registerDefinitionRoutes(server, { persistence, authorize: (request, reply) => authorize(request, reply, true), now });
     registerConnectionRoutes(server, {
       connections: options.connections, authorize: (request, reply) => authorize(request, reply, true),
-      // Only repositories registered in the organization (or owned by its linked GitHub organization) may be copied.
-      cloneTarget: (actor, repository) => {
-        const wanted = repository.toLowerCase();
-        const registered = persistence.definitions.in(actor.organizationId!).projects().flatMap((project) => project.repositories).find((entry) => entry.github.toLowerCase() === wanted);
-        if (registered) return { repository: registered.github };
-        const linked = persistence.organizations.get(actor.organizationId!)?.githubOrganization;
-        return linked && wanted.startsWith(`${linked.toLowerCase()}/`) ? { repository } : { error: 'That repository is not registered in this organization. Ask an admin to add it in Projects.' };
-      },
+      cloneTarget: (actor, repository) => repositoryTarget({ id: actor.id, organizationId: actor.organizationId! }, repository),
       githubLoginBlock: (actor) => actor.role === 'admin' || (actor.organizationId && persistence.organizations.get(actor.organizationId)?.githubOrganization)
         ? undefined : 'An admin must link the organization\'s GitHub first (Connectors → Organization).',
       githubBlock: async (actor) => {
@@ -216,14 +220,14 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
       },
     });
     const runTokens = createRunTokens();
-    registerMcpRoutes(server, { tasks: persistence.tasks, repositories: (userId) => options.connections?.(userId).repositories, tokens: runTokens, now });
+    registerMcpRoutes(server, { worktrees: worktreeActions, tasks: persistence.tasks, repositories: (userId) => options.connections?.(userId).repositories, tokens: runTokens, now });
     registerChatRoutes(server, { persistence, runContext: mcpRunContext(runTokens, options.mcpUrl ?? `${base.origin}/api/mcp`), runner: options.agentRunner, workspace: (run, actor) => {
       const definitions = persistence.definitions.in(actor.organizationId);
       return workspaces.prepare({
         // One folder per chat session (recreated for each run): runtimes remember the folder a conversation started in.
         runId: run.sessionId, organization: persistence.organizations.get(actor.organizationId)!.name, agents: definitions.agents(), primaryKey: run.agentKey, skills: definitions.runtimeSkills(actor.id),
       });
-    }, environment: options.environment, retryDelayMs: options.runRetryDelayMs, authorize: (request, reply) => authorize(request, reply, true), now });
+    }, environment: options.environment, retryDelayMs: options.runRetryDelayMs, sandbox: options.sandbox, dataRoot: dirname(options.databasePath), authorize: (request, reply) => authorize(request, reply, true), now });
     server.get('/api/health', async () => ({ status: 'ok' }));
     const sessionHandler = async (request: FastifyRequest, reply: FastifyReply) => {
       const user = await authenticate(request, reply);
@@ -302,7 +306,7 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
     server.addHook('onClose', async () => { await options.publisher?.stop(); });
     registerMfaRoutes(server, { persistence, secondFactor, now, authenticate: (request, reply) => authenticate(request, reply), lock: (key, operation) => credentialLock.run(key, operation) });
     registerOrganizationRoutes(server, {
-      persistence, now, setupToken: () => setupToken, connections: options.connections,
+      persistence, now, setupToken: () => setupToken, connections: options.connections, sandbox: options.sandbox,
       authorize: (request, reply, admin = false) => authorize(request, reply, true, admin),
       authenticate: (request, reply) => authenticate(request, reply),
       onSetupComplete: () => { setupToken = undefined; if (options.setupTokenFile) void rm(options.setupTokenFile, { force: true }); },

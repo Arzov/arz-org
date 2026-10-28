@@ -24,6 +24,9 @@
     { "idx": 19, "version": "6", "when": 1793000000019, "tag": "0019_cloudflare_only_publication", "breakpoints": true },
     { "idx": 20, "version": "6", "when": 1793000000020, "tag": "0020_ngrok_publication", "breakpoints": true },
     { "idx": 21, "version": "6", "when": 1793000000021, "tag": "0021_label_catalog", "breakpoints": true },
-    { "idx": 22, "version": "6", "when": 1793000000022, "tag": "0022_reset_runtime_sessions", "breakpoints": true }
+    { "idx": 22, "version": "6", "when": 1793000000022, "tag": "0022_reset_runtime_sessions", "breakpoints": true },
+    { "idx": 23, "version": "6", "when": 1793000000023, "tag": "0023_task_assignee", "breakpoints": true },
+    { "idx": 24, "version": "6", "when": 1793000000024, "tag": "0024_worktrees", "breakpoints": true },
+    { "idx": 25, "version": "6", "when": 1793000000025, "tag": "0025_agent_access", "breakpoints": true }
   ]
 }

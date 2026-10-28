@@ -6,6 +6,8 @@ import type { ChatMessage } from '../../../packages/domain/src/chat.ts';
 import { TaskError, type TaskActor } from '../../../packages/domain/src/tasks.ts';
 import type { openPersistence } from '../../../packages/persistence/src/index.ts';
 import type { BegunRun } from '../../../packages/persistence/src/chat.ts';
+import { dirname } from 'node:path';
+import { sandboxed } from '../../../packages/runner/src/sandbox.ts';
 import { adapters, runtimeInstructions, type RuntimeEvent } from '../../../packages/runner/src/adapters.ts';
 import type { AgentRunner } from '../../../packages/runner/src/claude.ts';
 import type { PreparedRun } from './workspace.ts';
@@ -59,6 +61,9 @@ export function registerChatRoutes(server: FastifyInstance, options: {
   now: () => Date;
   /** Wait before trying a momentary runtime failure again (milliseconds). */
   retryDelayMs?: number;
+  /** Whether this host can run agents in a sandbox, and the app's own data folder, which a sandboxed agent never sees. */
+  sandbox?: () => Promise<{ available: boolean }>;
+  dataRoot?: string;
 }): void {
   const { persistence, now } = options;
   persistence.chat.failInterrupted(now());
@@ -111,13 +116,21 @@ export function registerChatRoutes(server: FastifyInstance, options: {
     try {
       const personal = options.environment?.(actor.id);
       prepared = await options.workspace(run, actor);
+      // Agents may run commands and change files only when an admin allowed it AND this host proves it can sandbox them: otherwise read-only.
+      const home = personal?.env.HOME;
+      const write = !!home && persistence.organizations.get(actor.organizationId)?.agentAccess === 'write' && !!(await options.sandbox?.())?.available;
       const built = adapter.invocation({
         model, effort: run.effort, sessionRef: run.runtimeSessionId, resume: run.resume, cwd: prepared.cwd, prompt,
-        systemPrompt: `${prepared.systemPrompt}\n\n${runtimeInstructions(run.harness, prepared.subagents.map((agent) => agent.key))}`, subagents: prepared.subagents, mcp: context?.mcp,
-        deniedPaths: personal?.deniedPaths,
+        systemPrompt: `${prepared.systemPrompt}\n\n${runtimeInstructions(run.harness, prepared.subagents.map((agent) => agent.key), { write })}`, subagents: prepared.subagents, mcp: context?.mcp,
+        deniedPaths: personal?.deniedPaths, write,
       });
       // Run-specific variables (MCP token, OpenCode config) win over the person's base environment.
-      const invocation = { ...built, env: { ...personal?.env, ...built.env } };
+      const plain = { ...built, env: { ...personal?.env, ...built.env } };
+      // Inside the sandbox the run sees only its own home and folder: the app's data, other homes and the shared temp folder are hidden.
+      const invocation = write ? sandboxed(plain, {
+        uid: process.getuid?.() ?? 1000, gid: process.getgid?.() ?? 1000, home: home!, workspace: prepared.cwd, cwd: prepared.cwd,
+        hide: [...options.dataRoot ? [options.dataRoot] : [], dirname(home!), '/tmp'],
+      }) : plain;
       // A momentary provider error before any output is tried again (up to three times in all): nothing was done yet, so repeating is safe.
       let tries = 0;
       let produced = false;

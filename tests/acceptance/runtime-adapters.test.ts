@@ -242,3 +242,50 @@ describe('thinking and delegation timeline events', () => {
     expect(adapters.opencode.invocation(base2).args).toContain('--thinking');
   });
 });
+
+describe('agents that can run commands and change files, only inside a sandbox', () => {
+  const run = { ...base, model: 'opus', effort: null, sessionRef: 'ses_1', resume: false };
+  it('keeps every runtime read-only unless the sandbox mode is switched on', () => {
+    const args = adapters.claude.invocation(run).args;
+    expect(args).toEqual(expect.arrayContaining(['--tools', 'Read', 'Grep', 'Glob']));
+    expect(args).not.toContain('Bash');
+    expect(args).not.toContain('--permission-mode');
+    expect(adapters.codex.invocation({ ...run, model: 'default' }).args).toEqual(expect.arrayContaining(['-s', 'read-only']));
+    const config = JSON.parse(adapters.opencode.invocation(run).env.OPENCODE_CONFIG_CONTENT!);
+    expect(config.permission).toMatchObject({ edit: 'deny', bash: 'deny' });
+  });
+
+  it('gives Claude Code edit, write and shell tools, for the subagents too, with permission checks left to the sandbox', () => {
+    const invocation = adapters.claude.invocation({ ...run, write: true });
+    const tools = invocation.args.slice(invocation.args.indexOf('--tools') + 1, invocation.args.indexOf('--strict-mcp-config'));
+    expect(tools).toEqual(expect.arrayContaining(['Read', 'Grep', 'Glob', 'Edit', 'Write', 'Bash', 'Agent']));
+    expect(invocation.args[invocation.args.indexOf('--permission-mode') + 1]).toBe('bypassPermissions');
+    const agents = JSON.parse(invocation.args[invocation.args.indexOf('--agents') + 1]!);
+    expect(agents.worker.tools).toEqual(expect.arrayContaining(['Edit', 'Write', 'Bash']));
+  });
+
+  it('lets Codex write anywhere it can reach, because the sandbox around it is the boundary', () => {
+    const args = adapters.codex.invocation({ ...run, model: 'default', write: true }).args;
+    expect(args[args.indexOf('-s') + 1]).toBe('danger-full-access');
+  });
+
+  it('lets OpenCode edit, run commands and work in folders outside its own, still without questions or web fetches', () => {
+    const config = JSON.parse(adapters.opencode.invocation({ ...run, write: true }).env.OPENCODE_CONFIG_CONTENT!);
+    expect(config.permission).toMatchObject({ edit: 'allow', bash: 'allow', external_directory: 'allow', question: 'deny', webfetch: 'deny' });
+    expect(config.agent['arzov-primary'].tools).toEqual({ webfetch: false });
+    expect(config.agent.worker.tools).toEqual({ webfetch: false, task: false });
+  });
+
+  it('tells the agent what it may do in the sandbox without prescribing any way of working', () => {
+    for (const harness of ['claude', 'codex', 'opencode'] as const) {
+      const text = runtimeInstructions(harness, ['worker'], { write: true });
+      expect(text).toMatch(/run commands and change files/);
+      expect(text).toMatch(/worktree_create/);
+      expect(text).toMatch(/conflict.*tell the person/is);
+      expect(text).toMatch(/organization's skills/);
+      expect(text).not.toMatch(/gitflow|feat\/|dev branch|no-ff/i);
+      expect(text).not.toMatch(/cannot edit repository files/);
+    }
+    expect(runtimeInstructions('claude')).toMatch(/cannot edit repository files/);
+  });
+});

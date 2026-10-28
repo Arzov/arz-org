@@ -39,6 +39,8 @@ export type SpawnProcess = (command: string, args: string[], options: {
 }) => ChildProcess;
 
 const READ_ONLY_TOOLS = ['Read', 'Grep', 'Glob'];
+/** With a sandbox around the run, agents may also change files and run commands. */
+const WRITE_TOOLS = [...READ_ONLY_TOOLS, 'Edit', 'Write', 'Bash'];
 const cliNames: Record<string, string> = { claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode', gh: 'GitHub CLI' };
 /** Name of the Arzov Org MCP server inside Claude Code (`mcp__arzov__*` tools). */
 export const MCP_SERVER = 'arzov';
@@ -95,8 +97,11 @@ export function buildClaudeInvocation(input: {
   /** The primary agent's subagents, reachable only through delegation; they inherit its model. */
   subagents?: Subagent[];
   deniedPaths?: string[];
+  /** Run inside a sandbox that is the security boundary: edit, write and shell tools, no permission prompts. */
+  write?: boolean;
 }): Invocation {
-  const subagents = Object.fromEntries((input.subagents ?? []).map((agent) => [agent.key, { description: agent.description, prompt: agent.prompt, tools: READ_ONLY_TOOLS, model: 'inherit' }]));
+  const tools = input.write ? WRITE_TOOLS : READ_ONLY_TOOLS;
+  const subagents = Object.fromEntries((input.subagents ?? []).map((agent) => [agent.key, { description: agent.description, prompt: agent.prompt, tools, model: 'inherit' }]));
   return {
     command: 'claude',
     cwd: input.cwd,
@@ -104,7 +109,8 @@ export function buildClaudeInvocation(input: {
       '-p', '--output-format', 'stream-json', '--verbose', '--model', input.model,
       ...(input.effort ? ['--effort', input.effort] : []),
       ...(input.resume ? ['--resume', input.sessionId] : ['--session-id', input.sessionId]),
-      '--tools', ...READ_ONLY_TOOLS, ...input.subagents?.length ? ['Agent'] : [],
+      '--tools', ...tools, ...input.subagents?.length ? ['Agent'] : [],
+      ...(input.write ? ['--permission-mode', 'bypassPermissions'] : []),
       '--strict-mcp-config', '--setting-sources', '',
       ...(input.mcpConfigPath ? ['--mcp-config', input.mcpConfigPath, '--allowedTools', `mcp__${MCP_SERVER}`] : []),
       // Absolute-path deny rules (`//path/**`) apply to every file-reading tool, for the CEO and its Worker.

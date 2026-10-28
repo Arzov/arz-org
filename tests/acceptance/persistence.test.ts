@@ -90,7 +90,7 @@ describe('local SQLite adapter with synthetic in-memory identities', () => {
       [schema.session, ['user_id']], [schema.account, ['user_id']],
       [schema.invitation, ['created_by', 'organization_id']], [schema.membership, ['organization_id', 'user_id']],
       [schema.taskProject, ['organization_id']], [schema.chatSession, ['created_by']],
-      [schema.task, ['assignee_agent_key', 'created_by', 'organization_id', 'organization_id', 'project_key']],
+      [schema.task, ['assignee_agent_key', 'assignee_id', 'created_by', 'organization_id', 'organization_id', 'project_key']],
       [schema.taskEvent, ['actor_id', 'task_id']],
     ] as const;
     for (const [table, columns] of expected) {

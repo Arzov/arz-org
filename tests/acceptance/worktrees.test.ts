@@ -1,0 +1,104 @@
+import { existsSync } from 'node:fs';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createWorktrees } from '../../packages/runner/src/worktrees.ts';
+import type { CommandRunner } from '../../packages/runner/src/command.ts';
+
+let directory: string;
+let home: string;
+beforeEach(async () => { directory = await mkdtemp(join(tmpdir(), 'arz-worktrees-')); home = join(directory, 'home'); await mkdir(home, { recursive: true }); });
+afterEach(async () => { await rm(directory, { recursive: true, force: true }); });
+
+const clone = () => join(home, 'repos', 'Arzov', 'stg-api');
+/** A pretend git: records commands, knows which branches exist, and creates the folder `worktree add` would. */
+function fakes(options: { local?: string[]; remote?: string[]; badRef?: boolean; headless?: boolean; dirty?: boolean; unpushed?: boolean; addFails?: string } = {}) {
+  const commands: string[] = [];
+  const ensured: string[] = [];
+  const run: CommandRunner = async (command, args) => {
+    commands.push([command, ...args].join(' '));
+    if (command !== 'git') return null;
+    if (args.includes('check-ref-format')) return { code: options.badRef ? 1 : 0, stdout: '' };
+    if (args.includes('symbolic-ref')) return options.headless ? { code: 1, stdout: '' } : { code: 0, stdout: 'origin/main\n' };
+    if (args.includes('show-ref')) {
+      const ref = args.at(-1)!;
+      return { code: (ref.startsWith('refs/heads/') && options.local?.includes(ref.slice(11))) || (ref.startsWith('refs/remotes/origin/') && options.remote?.includes(ref.slice(20))) ? 0 : 1, stdout: '' };
+    }
+    if (args.includes('worktree') && args.includes('add')) {
+      // Real git prints a progress line before the error.
+      if (options.addFails) return { code: 128, stdout: '', stderr: `Preparing worktree (checking out 'topic')\nfatal: ${options.addFails}\n` };
+      // In every form the folder is the second to last argument.
+      await mkdir(args.at(-2)!, { recursive: true });
+      return { code: 0, stdout: '' };
+    }
+    if (args.includes('status')) return { code: 0, stdout: options.dirty ? ' M a.txt\n' : '' };
+    if (args.includes('log')) return { code: 0, stdout: options.unpushed ? 'abc wip\n' : '' };
+    return { code: 0, stdout: '' };
+  };
+  const clones = { ensure: async (full: string, name: string) => { ensured.push(`${full}|${name}`); return { repository: full, path: clone(), branch: 'main', updatedAt: '', permissions: { pull: true, push: true, admin: false } }; } };
+  return { commands, ensured, worktrees: createWorktrees({ run, home, clones: clones as never }) };
+}
+const addCommand = (commands: string[]) => commands.find((line) => line.includes('worktree add'))!;
+
+describe('worktrees for parallel work, with no naming scheme of their own', () => {
+  it('opens a new branch from the default branch in its own folder, copying the repository first when needed', async () => {
+    // Any valid branch name works: slashes, dots and underscores included. The product never picks or checks a convention.
+    const ok = await fakes().worktrees.add({ repository: 'Arzov/stg-api', branch: 'team/any_name-1.x', displayName: 'Ada' });
+    expect(ok).toMatchObject({ repository: 'Arzov/stg-api', branch: 'team/any_name-1.x', base: 'origin/main', origin: 'new-branch', existsOnRemote: false });
+    expect(ok.path.startsWith(join(home, 'work', 'Arzov', 'stg-api') + '/')).toBe(true);
+    expect(ok.id).toMatch(/^[0-9a-f]{8}$/);
+    expect(existsSync(ok.path)).toBe(true);
+    const second = fakes();
+    const info = await second.worktrees.add({ repository: 'Arzov/stg-api', branch: 'feature-x', displayName: 'Ada Lovelace' });
+    expect(second.ensured).toEqual(['Arzov/stg-api|Ada Lovelace']);
+    expect(addCommand(second.commands)).toBe(`git -C ${clone()} worktree add -b feature-x ${info.path} origin/main`);
+  });
+
+  it('reuses a branch that already exists locally or on GitHub instead of recreating it', async () => {
+    const local = fakes({ local: ['shared'] });
+    const a = await local.worktrees.add({ repository: 'Arzov/stg-api', branch: 'shared', displayName: 'Ada' });
+    expect(a.origin).toBe('existing-local');
+    expect(addCommand(local.commands)).toBe(`git -C ${clone()} worktree add ${a.path} shared`);
+    const remote = fakes({ remote: ['shared'] });
+    const b = await remote.worktrees.add({ repository: 'Arzov/stg-api', branch: 'shared', displayName: 'Ada' });
+    expect(b).toMatchObject({ origin: 'existing-remote', existsOnRemote: true });
+    expect(addCommand(remote.commands)).toBe(`git -C ${clone()} worktree add --track -b shared ${b.path} origin/shared`);
+  });
+
+  it('starts from the base the caller names, and from HEAD when the default branch is unknown', async () => {
+    const named = fakes();
+    const a = await named.worktrees.add({ repository: 'Arzov/stg-api', branch: 'topic', base: 'origin/dev', displayName: 'Ada' });
+    expect(addCommand(named.commands)).toBe(`git -C ${clone()} worktree add -b topic ${a.path} origin/dev`);
+    const headless = fakes({ headless: true });
+    const b = await headless.worktrees.add({ repository: 'Arzov/stg-api', branch: 'topic', displayName: 'Ada' });
+    expect(addCommand(headless.commands)).toBe(`git -C ${clone()} worktree add -b topic ${b.path} HEAD`);
+  });
+
+  it('refuses names git or a shell could misread, and says what git itself said when it cannot add', async () => {
+    for (const branch of ['', '-rf', '--detach', ' x', 'a b', 'a..b', 'x'.repeat(201), 'a\nb']) {
+      await expect(fakes().worktrees.add({ repository: 'Arzov/stg-api', branch, displayName: 'Ada' })).rejects.toMatchObject({ statusCode: 400 });
+    }
+    await expect(fakes({ badRef: true }).worktrees.add({ repository: 'Arzov/stg-api', branch: 'bad~name', displayName: 'Ada' })).rejects.toMatchObject({ statusCode: 400, message: expect.stringMatching(/not a valid branch name/) });
+    await expect(fakes().worktrees.add({ repository: 'Arzov/stg-api', branch: 'topic', base: '--evil', displayName: 'Ada' })).rejects.toMatchObject({ statusCode: 400 });
+    await expect(fakes({ addFails: "'topic' is already used by worktree at '/x'" }).worktrees.add({ repository: 'Arzov/stg-api', branch: 'topic', displayName: 'Ada' }))
+      .rejects.toMatchObject({ statusCode: 409, message: expect.stringMatching(/already checked out in another worktree/) });
+    await expect(fakes({ addFails: 'something else' }).worktrees.add({ repository: 'Arzov/stg-api', branch: 'topic', displayName: 'Ada' }))
+      .rejects.toMatchObject({ statusCode: 503, message: expect.stringMatching(/Could not create the worktree: fatal: something else/) });
+  });
+
+  it('removes a worktree only when no work would be lost, unless told to', async () => {
+    const made = await fakes().worktrees.add({ repository: 'Arzov/stg-api', branch: 'topic', displayName: 'Ada' });
+    await expect(fakes({ dirty: true }).worktrees.remove(made.path)).rejects.toMatchObject({ statusCode: 409, message: expect.stringMatching(/uncommitted changes/) });
+    await expect(fakes({ unpushed: true }).worktrees.remove(made.path)).rejects.toMatchObject({ statusCode: 409, message: expect.stringMatching(/commits that are not pushed/) });
+    const forced = fakes({ dirty: true, unpushed: true });
+    await forced.worktrees.remove(made.path, { force: true });
+    expect(forced.commands.some((line) => line.includes('worktree remove --force'))).toBe(true);
+    const clean = fakes();
+    await clean.worktrees.remove(made.path);
+    expect(clean.commands.some((line) => line.includes(`worktree remove ${made.path}`))).toBe(true);
+    // A path outside the person's own work folder is never touched.
+    await expect(fakes().worktrees.remove('/etc')).rejects.toMatchObject({ statusCode: 400 });
+    await expect(fakes().worktrees.remove(join(home, 'work', '..', 'repos'))).rejects.toMatchObject({ statusCode: 400 });
+  });
+});

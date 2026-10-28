@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import type { ClaudeStatus } from '../../../packages/runner/src/claude-auth';
 import { ApiError, failureMessage, request } from './api';
 import { DeviceConnection } from './DeviceConnection';
+import { AgentAccess } from './AgentAccess';
 import { GitHubOrganization, type GitHubLink } from './GitHubOrganization';
 import type { RuntimeUsage } from '../../../packages/domain/src/runtimes';
 import { ClaudeIcon, GitHubIcon, OpenAIIcon } from './ui/BrandIcons';
@@ -102,7 +103,7 @@ export function RuntimePage({ admin = false, onSessionExpired }: { admin?: boole
       className={tab === entry.key ? 'is-active' : undefined} onClick={() => setTab(entry.key)}>{entry.label}</button>)}</div>
     <div id="connectors-panel" role="tabpanel" aria-labelledby={`connectors-tab-${tab}`}>
       {/* Both panels stay mounted so the organization link is known when the GitHub card is shown. */}
-      <div hidden={tab !== 'organization'}><GitHubOrganization admin={admin} onSessionExpired={onSessionExpired} onLink={setGithub} /></div>
+      <div hidden={tab !== 'organization'}><GitHubOrganization admin={admin} onSessionExpired={onSessionExpired} onLink={setGithub} /><AgentAccess admin={admin} onSessionExpired={onSessionExpired} /></div>
       <div hidden={tab !== 'mine'}>
         {usageError && <Notice tone="error">{usageError}</Notice>}
         <ClaudeRuntime onSessionExpired={onSessionExpired} usage={of('claude')} />

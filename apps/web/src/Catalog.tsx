@@ -18,6 +18,8 @@ export interface CatalogData {
   skills: Skill[];
   /** The organization's task label vocabulary; only admins change it. */
   labels?: string[];
+  /** The organization's people: who can be responsible for a task. */
+  members?: { id: string; name: string }[];
 }
 
 /** Everything the organization defines. `retry` reloads it, also after a successful change. */

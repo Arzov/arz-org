@@ -1,0 +1,130 @@
+import { existsSync } from 'node:fs';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { z } from 'zod';
+import { TaskError, type TaskActor } from '../../../packages/domain/src/tasks.ts';
+import type { openPersistence } from '../../../packages/persistence/src/index.ts';
+import { CloneError } from '../../../packages/runner/src/clones.ts';
+import type { UserConnections } from './connections.ts';
+
+type Persistence = ReturnType<typeof openPersistence>;
+export interface Conflict { kind: 'branch' | 'task'; person: string; message: string }
+/** Raised with the conflicts, so the caller (an agent) can tell the person and decide whether to go ahead. */
+export class WorktreeConflict extends Error {
+  readonly statusCode = 409;
+  constructor(message: string, readonly conflicts: Conflict[]) { super(message); }
+}
+
+/**
+ * Parallel work, without opinions: a worktree is a folder on a branch the caller names. The registry only tells people
+ * who already works where (same branch, or a task someone else holds) so agents warn instead of colliding.
+ */
+export function createWorktreeActions(options: {
+  persistence: Persistence; connections?: UserConnections; now: () => Date;
+  /** The registered spelling of a repository the person may use in their organization, or why not. */
+  target: (actor: { id: string; organizationId: string }, repository: string) => { repository: string } | { error: string };
+}) {
+  const { persistence, connections, now } = options;
+
+  /** Entries whose folder is gone (reset, deleted by hand) are forgotten, so a stale entry never blocks anyone. */
+  function registry(organizationId: string) {
+    const store = persistence.worktrees.in(organizationId);
+    for (const entry of store.list()) if (!existsSync(entry.path)) store.remove(entry.id);
+    return store;
+  }
+  const shape = (entry: ReturnType<ReturnType<typeof registry>['list']>[number], actorId: string) => {
+    const mine = entry.person.id === actorId;
+    return {
+      id: entry.id, repository: entry.repository, branch: entry.branch, person: entry.person, task: entry.task?.identifier ?? null, since: entry.createdAt, mine,
+      // Only the owner sees where the folder is.
+      ...mine ? { path: `~/work/${entry.repository}/${entry.id}` } : {},
+    };
+  };
+
+  return {
+    list(actor: TaskActor) {
+      return registry(actor.organizationId).list().map((entry) => shape(entry, actor.id));
+    },
+
+    async create(actor: TaskActor, input: { repository: string; branch: string; base?: string; task?: string; force?: boolean }) {
+      const service = connections?.(actor.id).worktrees;
+      if (!service) throw new CloneError(503, 'Worktrees are not available on this server.');
+      const target = options.target(actor, input.repository);
+      if ('error' in target) throw new CloneError(403, target.error);
+      const repository = target.repository;
+      const task = input.task ? persistence.tasks.in(actor.organizationId).byIdentifier(input.task) : undefined;
+      const store = registry(actor.organizationId);
+      const entries = store.list();
+      if (entries.some((entry) => entry.person.id === actor.id && entry.repository.toLowerCase() === repository.toLowerCase() && entry.branch === input.branch)) {
+        throw new TaskError(409, `You already have a worktree on branch ${input.branch} of ${repository}. Use it instead of opening another.`);
+      }
+      const conflicts: Conflict[] = [];
+      for (const entry of entries) {
+        if (entry.person.id === actor.id) continue;
+        if (entry.repository.toLowerCase() === repository.toLowerCase() && entry.branch === input.branch) {
+          conflicts.push({ kind: 'branch', person: entry.person.name, message: `${entry.person.name} already has a worktree on branch ${input.branch} of ${repository} (since ${entry.createdAt}).` });
+        } else if (task && entry.task?.id === task.id) {
+          conflicts.push({ kind: 'task', person: entry.person.name, message: `${entry.person.name} already has a worktree for ${task.identifier} (branch ${entry.branch}).` });
+        }
+      }
+      if (task?.assignee && task.assignee.id !== actor.id) {
+        conflicts.unshift({ kind: 'task', person: task.assignee.name, message: `${task.identifier} is assigned to ${task.assignee.name}.` });
+      }
+      if (conflicts.length && !input.force) {
+        throw new WorktreeConflict(`${conflicts.map((conflict) => conflict.message).join(' ')} Tell the person you act for and let them decide; open it anyway only with force once they confirm.`, conflicts);
+      }
+      const name = persistence.findUserById(actor.id)?.name ?? '';
+      const made = await service.add({ repository, branch: input.branch, ...input.base ? { base: input.base } : {}, displayName: name });
+      const id = made.id;
+      store.add({ id, userId: actor.id, repository: made.repository, branch: made.branch, taskId: task?.id ?? null, path: made.path }, now());
+      const entry = store.get(id)!;
+      return { ...shape(entry, actor.id), base: made.base, origin: made.origin, existsOnRemote: made.existsOnRemote };
+    },
+
+    async remove(actor: TaskActor, id: string, options: { force?: boolean } = {}) {
+      const store = registry(actor.organizationId);
+      const entry = store.get(id);
+      if (!entry) throw new TaskError(404, 'Worktree not found');
+      if (entry.person.id !== actor.id) {
+        // An admin can free the entry of someone else (for example a person who left); their files are never touched.
+        if (actor.role !== 'admin') throw new TaskError(403, 'Only the person who opened a worktree can remove it.');
+        store.remove(id);
+        return { released: true as const };
+      }
+      const service = connections?.(actor.id).worktrees;
+      if (!service) throw new CloneError(503, 'Worktrees are not available on this server.');
+      await service.remove(entry.path, { force: options.force });
+      store.remove(id);
+      return { removed: true as const };
+    },
+  };
+}
+export type WorktreeActions = ReturnType<typeof createWorktreeActions>;
+
+const openInput = z.strictObject({
+  repository: z.string().min(1).max(200), branch: z.string().min(1).max(200), base: z.string().min(1).max(200).optional(),
+  task: z.string().min(1).max(32).optional(), force: z.boolean().optional(),
+});
+
+export function registerWorktreeRoutes(server: FastifyInstance, options: {
+  actions: WorktreeActions;
+  authorize: (request: FastifyRequest, reply: FastifyReply) => Promise<TaskActor | undefined>;
+}): void {
+  const route = (operation: (request: FastifyRequest, reply: FastifyReply, actor: TaskActor) => unknown) => async (request: FastifyRequest, reply: FastifyReply) => {
+    const actor = await options.authorize(request, reply);
+    if (!actor) return;
+    try { return await operation(request, reply, actor); }
+    catch (error) {
+      if (error instanceof WorktreeConflict) return reply.code(409).send({ error: error.message, conflicts: error.conflicts });
+      if (error instanceof TaskError || error instanceof CloneError) return reply.code(error.statusCode).send({ error: error.message });
+      if (error instanceof z.ZodError) return reply.code(400).send({ error: 'Invalid request' });
+      throw error;
+    }
+  };
+  server.get('/api/worktrees', route((_request, _reply, actor) => ({ worktrees: options.actions.list(actor) })));
+  server.post('/api/worktrees', route(async (request, reply, actor) => reply.code(201).send({ worktree: await options.actions.create(actor, openInput.parse(request.body)) })));
+  server.delete('/api/worktrees/:id', route((request, _reply, actor) => {
+    const { id } = z.strictObject({ id: z.string().min(1).max(64) }).parse(request.params);
+    const { force } = z.strictObject({ force: z.enum(['true', 'false']).optional() }).parse(request.query);
+    return options.actions.remove(actor, id, { force: force === 'true' });
+  }));
+}

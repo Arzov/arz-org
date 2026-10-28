@@ -13,7 +13,8 @@ FROM node:24.22.0-bookworm-slim AS production
 ENV NODE_ENV=production
 WORKDIR /app
 # git maintains the central organization repository checkout under /data/orgs.
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl git && rm -rf /var/lib/apt/lists/* && mkdir /data && chown node:node /data
+# bubblewrap gives each agent run a private view of the filesystem (see the isolation self-test at startup).
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl git bubblewrap && rm -rf /var/lib/apt/lists/* && mkdir /data && chown node:node /data
 # Agent CLIs (pinned) run the CEO and its Worker subagent. Each person's logins live in their own home in the
 # agent-home volume, never in the image; auto-updates stay off because the root filesystem is read-only.
 ARG TARGETARCH

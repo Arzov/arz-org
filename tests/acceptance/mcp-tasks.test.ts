@@ -1,6 +1,6 @@
 import Database from 'better-sqlite3';
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -19,7 +19,8 @@ describe('Arzov Org MCP task tools for agent runs', () => {
   const origin = 'http://localhost:3000';
   const password = 'Synthetic-Mcp-Password-2026!';
   let repositories: Connections['repositories'];
-  const settings = () => ({ connections: repositories ? () => ({ repositories }) : undefined,  databasePath: join(directory, 'app.sqlite'), baseUrl: origin, authSecret: 'synthetic-mcp-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, agentRunner: runner, mcpUrl: 'http://127.0.0.1:3000/api/mcp' });
+  let worktrees: Connections['worktrees'];
+  const settings = () => ({ connections: repositories || worktrees ? () => ({ repositories, worktrees }) : undefined,  databasePath: join(directory, 'app.sqlite'), baseUrl: origin, authSecret: 'synthetic-mcp-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, agentRunner: runner, mcpUrl: 'http://127.0.0.1:3000/api/mcp' });
   let organization = '';
   const headers = () => ({ origin, cookie, ...organization ? { 'x-arzov-organization': organization } : {} });
 
@@ -31,6 +32,7 @@ describe('Arzov Org MCP task tools for agent runs', () => {
     duringRun = async () => undefined;
     organization = '';
     repositories = undefined;
+    worktrees = undefined;
     directory = await mkdtemp(join(tmpdir(), 'arz-mcp-test-'));
     app = await createApp(settings());
     const initial = (await readFile(join(directory, 'initial'), 'utf8')).trim();
@@ -89,7 +91,7 @@ describe('Arzov Org MCP task tools for agent runs', () => {
       expect((await rpc(token, { jsonrpc: '2.0', id: 2, method: 'ping' })).json()).toEqual({ jsonrpc: '2.0', id: 2, result: {} });
       const tools = (await rpc(token, { jsonrpc: '2.0', id: 3, method: 'tools/list' })).json().result.tools;
       expect(tools.find((tool: { name: string }) => tool.name === 'create_task').description).toMatch(/Only when the person asks/);
-      expect(tools.map((tool: { name: string }) => tool.name)).toEqual(['list_tasks', 'list_labels', 'get_task', 'create_task', 'update_task', 'list_repositories', 'get_repository']);
+      expect(tools.map((tool: { name: string }) => tool.name)).toEqual(['list_tasks', 'list_labels', 'worktree_create', 'worktree_list', 'worktree_remove', 'get_task', 'create_task', 'update_task', 'list_repositories', 'get_repository']);
       expect(await call(token, 'list_repositories')).toEqual({ isError: true, data: { error: 'GitHub is not configured' } });
       for (const tool of tools) expect(tool.inputSchema.type).toBe('object');
       expect((await rpc(token, { jsonrpc: '2.0', id: 4, method: 'resources/list' })).json().error.code).toBe(-32601);
@@ -112,6 +114,44 @@ describe('Arzov Org MCP task tools for agent runs', () => {
       expect((await call(token, 'update_task', { identifier: created.data.identifier, version: 1, labels: ['stale'] })).isError).toBe(true);
       expect((await call(token, 'update_task', { identifier: created.data.identifier, version: 2, repositories: [] })).isError).toBe(true);
       expect((await call(token, 'update_task', { identifier: created.data.identifier, version: 2, repositories: [], pullRequests: [] })).data).toMatchObject({ version: 3, repositories: [], pullRequests: [] });
+    });
+  });
+
+  it('lets an agent open, list and remove worktrees for parallel work, passing on conflicts for the person to decide', async () => {
+    const path = join(directory, 'wt');
+    worktrees = {
+      add: vi.fn(async (input: { repository: string; branch: string }) => { await mkdir(path, { recursive: true }); return { id: 'wt1', repository: input.repository, branch: input.branch, base: 'origin/main', path, origin: 'new-branch', existsOnRemote: false }; }),
+      remove: vi.fn(async () => { await rm(path, { recursive: true, force: true }); }),
+    } as never;
+    await app.close();
+    app = await createApp(settings());
+    cookie = await login(password);
+    await withRunToken(async token => {
+      const opened = await call(token, 'worktree_create', { repository: 'arzov/STG-api', branch: 'whatever/name-the-agent-picks' });
+      expect(opened.isError).toBe(false);
+      expect(opened.data).toMatchObject({ repository: 'Arzov/stg-api', branch: 'whatever/name-the-agent-picks', path: '~/work/Arzov/stg-api/wt1', mine: true, base: 'origin/main' });
+      expect((await call(token, 'worktree_list')).data.worktrees).toHaveLength(1);
+      const twice = await call(token, 'worktree_create', { repository: 'Arzov/stg-api', branch: 'whatever/name-the-agent-picks' });
+      expect(twice).toMatchObject({ isError: true, data: { error: expect.stringMatching(/already have a worktree/) } });
+      expect((await call(token, 'worktree_create', { repository: 'Nobody/else', branch: 'x' })).isError).toBe(true);
+      expect((await call(token, 'worktree_remove', { id: 'wt1' })).data).toEqual({ removed: true });
+      expect((await call(token, 'worktree_list')).data.worktrees).toEqual([]);
+      expect((await call(token, 'worktree_remove', { id: 'wt1' })).isError).toBe(true);
+    });
+  });
+
+  it('lets an agent take a task for the person it acts for, release it, and list what is theirs or free', async () => {
+    await withRunToken(async token => {
+      const created = await call(token, 'create_task', { title: 'Claimed by the agent', projectKey: 'STG', assignee: 'me' });
+      expect(created.data).toMatchObject({ assignee: { name: expect.any(String) } });
+      const mine = created.data.assignee;
+      expect((await call(token, 'list_tasks', { assignee: 'me' })).data.tasks.map((task: { title: string }) => task.title)).toEqual(['Claimed by the agent']);
+      expect((await call(token, 'list_tasks', { assignee: 'none' })).data.total).toBe(0);
+      expect((await call(token, 'update_task', { identifier: created.data.identifier, version: 1, assignee: null })).data).toMatchObject({ assigneeId: null, assignee: null, version: 2 });
+      expect((await call(token, 'list_tasks', { assignee: 'none' })).data.total).toBe(1);
+      expect(mine.id).toEqual(expect.any(String));
+      // Agents are never assigned and cannot name other people: only "me" or nobody.
+      expect((await call(token, 'update_task', { identifier: created.data.identifier, version: 2, assignee: 'someone-else' })).isError).toBe(true);
     });
   });
 

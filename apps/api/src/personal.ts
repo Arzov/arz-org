@@ -4,6 +4,7 @@ import type { SpawnProcess } from '../../../packages/runner/src/claude.ts';
 import { createCommandRunner } from '../../../packages/runner/src/command.ts';
 import { codexLogin, githubLogin } from '../../../packages/runner/src/device-login.ts';
 import { createClones, createMirrors } from '../../../packages/runner/src/clones.ts';
+import { createWorktrees } from '../../../packages/runner/src/worktrees.ts';
 import { createGitHub, createGitHubMembership } from '../../../packages/runner/src/github.ts';
 import type { createUserHomes } from '../../../packages/runner/src/homes.ts';
 import { createOpenCodeCredentials } from '../../../packages/runner/src/opencode-auth.ts';
@@ -32,7 +33,11 @@ export function createPersonalServices(options: { homes: ReturnType<typeof creat
           return status.connected ? status.account : null;
         } }), usage: createUsageReader({ run }),
         // Copying a large repository takes far longer than a status check.
-        ...mirrors ? { clones: createClones({ mirrors, run: createCommandRunner({ env, spawn: options.spawn, timeoutMs: 15 * 60_000 }), home: env.HOME! }) } : {},
+        ...mirrors ? (() => {
+          const long = createCommandRunner({ env, spawn: options.spawn, timeoutMs: 15 * 60_000 });
+          const clones = createClones({ mirrors, run: long, home: env.HOME! });
+          return { clones, worktrees: createWorktrees({ run: long, home: env.HOME!, clones }) };
+        })() : {},
       };
       services.set(userId, mine);
     }

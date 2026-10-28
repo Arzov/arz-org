@@ -195,6 +195,9 @@ export function createDefinitionStore(sqlite: Database.Database, db: BetterSQLit
           agents: listedAgents,
           /** The organization's task label vocabulary. */
           labels: orgTasks.labels.list(),
+          /** Who can be responsible for a task. */
+          members: db.select({ id: schema.user.id, name: schema.user.name }).from(schema.membership).innerJoin(schema.user, eq(schema.user.id, schema.membership.userId))
+            .where(eq(schema.membership.organizationId, organizationId)).orderBy(schema.user.name).all(),
           skills: [...BUILTIN_SKILLS.map((skill) => ({ id: skill.id, key: skill.name, name: skill.name, description: skill.description, scope: 'builtin' as const, version: 1 })), ...skills],
         };
       },

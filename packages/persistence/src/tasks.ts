@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type Database from 'better-sqlite3';
-import { and, asc, count, desc, eq, isNotNull, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
 import {
   TaskError, closesTask, normalizeTaskLabels, resolveTaskRepository, validateTransition,
@@ -9,7 +9,7 @@ import {
 import * as schema from './schema.ts';
 
 // `assignee_agent_key` is a retired column kept only as history; tasks are not assigned to agents.
-const taskDTO = ({ assigneeAgentKey: _retired, organizationId: _organization, ...row }: typeof schema.task.$inferSelect): Task => ({
+const taskDTO = ({ assigneeAgentKey: _retired, organizationId: _organization, ...row }: typeof schema.task.$inferSelect): Omit<Task, 'assignee'> => ({
   ...row, archivedAt: row.archivedAt ? row.archivedAt.toISOString() : null, createdAt: row.createdAt.toISOString(), updatedAt: row.updatedAt.toISOString(),
 });
 const eventDTO = (row: typeof schema.taskEvent.$inferSelect): TaskEvent => ({ ...row, createdAt: row.createdAt.toISOString() });
@@ -81,6 +81,34 @@ export function createTaskStore(sqlite: Database.Database, db: BetterSQLite3Data
     return result;
   }
 
+  /** Tasks as people see them: with the name of whoever is responsible. */
+  function presentAll(rows: (typeof schema.task.$inferSelect)[]): Task[] {
+    const ids = [...new Set(rows.flatMap((row) => row.assigneeId ? [row.assigneeId] : []))];
+    const names = new Map(ids.length ? db.select({ id: schema.user.id, name: schema.user.name }).from(schema.user).where(inArray(schema.user.id, ids)).all().map((row) => [row.id, row.name]) : []);
+    return rows.map((row) => ({ ...taskDTO(row), assignee: row.assigneeId && names.has(row.assigneeId) ? { id: row.assigneeId, name: names.get(row.assigneeId)! } : null }));
+  }
+  const present = (row: typeof schema.task.$inferSelect): Task => presentAll([row])[0]!;
+
+  /**
+   * Who may become responsible: a collaborator takes a free task for themselves or lets go of their own; admins assign any
+   * member. Returns the audit note for a change.
+   */
+  function checkAssignee(next: string | null | undefined, current: string | null, actor: TaskActor): string | undefined {
+    if (next === undefined || next === current) return undefined;
+    const nameOf = (id: string) => db.select({ name: schema.user.name }).from(schema.user).where(eq(schema.user.id, id)).get()?.name ?? 'someone';
+    if (next === null) {
+      if (actor.role !== 'admin' && current !== actor.id) throw new TaskError(403, 'Only the person responsible or an admin can unassign this task.');
+      return 'Unassigned';
+    }
+    const member = db.select().from(schema.membership).where(and(eq(schema.membership.organizationId, organizationId), eq(schema.membership.userId, next))).get();
+    if (!member) throw new TaskError(400, 'Only members of this organization can be responsible for a task.');
+    if (actor.role !== 'admin') {
+      if (next !== actor.id) throw new TaskError(403, 'You can only take a task for yourself. Ask an admin to assign it to someone else.');
+      if (current !== null) throw new TaskError(409, `This task is already assigned to ${nameOf(current)}. Ask them or an admin to hand it over.`);
+    }
+    return `Assigned to ${nameOf(next)}`;
+  }
+
   /** The organization's label vocabulary, alphabetical. */
   function vocabulary(): string[] {
     return db.select({ name: schema.taskLabel.name }).from(schema.taskLabel).where(eq(schema.taskLabel.organizationId, organizationId)).orderBy(schema.taskLabel.name).all().map((row) => row.name);
@@ -117,11 +145,11 @@ export function createTaskStore(sqlite: Database.Database, db: BetterSQLite3Data
         return vocabulary();
       },
     },
-    get(id: string): Task { return taskDTO(find(id)); },
+    get(id: string): Task { return present(find(id)); },
     byIdentifier(identifier: string): Task {
       const row = db.select().from(schema.task).where(and(eq(schema.task.identifier, identifier), inOrganization)).get();
       if (!row) throw new TaskError(404, 'Task not found');
-      return taskDTO(row);
+      return present(row);
     },
     list(input: TaskQuery): { tasks: Task[]; total: number } {
       // Retired references remain queryable, but create/patch still require active agents.
@@ -133,6 +161,7 @@ export function createTaskStore(sqlite: Database.Database, db: BetterSQLite3Data
         inOrganization,
         input.projectKey === undefined ? undefined : eq(schema.task.projectKey, input.projectKey),
         input.status === undefined ? undefined : eq(schema.task.status, input.status),
+        input.assigneeId === undefined ? undefined : input.assigneeId === 'none' ? isNull(schema.task.assigneeId) : eq(schema.task.assigneeId, input.assigneeId),
         input.archived ? isNotNull(schema.task.archivedAt) : isNull(schema.task.archivedAt),
         label === undefined ? undefined : sql`EXISTS (SELECT 1 FROM json_each(${schema.task.labels}) WHERE json_each.value = ${label})`,
         input.search === undefined ? undefined : or(
@@ -142,8 +171,8 @@ export function createTaskStore(sqlite: Database.Database, db: BetterSQLite3Data
         ),
       );
       return sqlite.transaction(() => ({
-        tasks: db.select().from(schema.task).where(where)
-          .orderBy(desc(schema.task.createdAt), sql`task.rowid DESC`).limit(input.limit).offset(input.offset).all().map(taskDTO),
+        tasks: presentAll(db.select().from(schema.task).where(where)
+          .orderBy(desc(schema.task.createdAt), sql`task.rowid DESC`).limit(input.limit).offset(input.offset).all()),
         total: db.select({ total: count() }).from(schema.task).where(where).get()!.total,
       }))();
     },
@@ -153,13 +182,14 @@ export function createTaskStore(sqlite: Database.Database, db: BetterSQLite3Data
         const repositories = repositoriesFor(input.projectKey, input.repositories) ?? [];
         const labels = knownLabels(normalizeTaskLabels(input.labels === undefined ? [] : input.labels));
         const pullRequests = pullRequestsFor(input.projectKey, input.pullRequests === undefined ? [] : input.pullRequests, repositories);
+        checkAssignee(input.assigneeId, null, actor);
         const project = db.update(schema.taskProject).set({ counter: sql`${schema.taskProject.counter} + 1` })
           .where(and(eq(schema.taskProject.organizationId, organizationId), eq(schema.taskProject.key, input.projectKey))).returning().get();
         if (!project) throw new TaskError(400, 'Unknown project');
         const row = db.insert(schema.task).values({
           id: randomUUID(), organizationId, identifier: `${project.prefix}-${project.counter}`, title: input.title,
           description: input.description ?? '', projectKey: input.projectKey,
-          priority: input.priority ?? 'medium',
+          priority: input.priority ?? 'medium', assigneeId: input.assigneeId ?? null,
           targetDate: input.targetDate ?? null, repositories, labels, pullRequests, status: input.status ?? 'backlog',
           resolution: input.status === 'done' ? input.resolution ?? null : null, version: 1, createdBy: actor.id, createdAt: now, updatedAt: now,
         }).returning().get()!;
@@ -167,7 +197,7 @@ export function createTaskStore(sqlite: Database.Database, db: BetterSQLite3Data
           id: randomUUID(), taskId: row.id, actorId: actor.id, agentKey: actor.agentKey ?? null, action: 'created', fromStatus: null,
           toStatus: row.status, version: row.version, createdAt: now,
         }).run();
-        return taskDTO(row);
+        return present(row);
       }).immediate();
     },
     patch(id: string, input: PatchTaskInput, actor: TaskActor, now: Date): Task {
@@ -184,10 +214,12 @@ export function createTaskStore(sqlite: Database.Database, db: BetterSQLite3Data
         const labels = input.labels === undefined ? undefined : knownLabels(normalizeTaskLabels(input.labels), current.labels);
         const pullRequests = input.pullRequests === undefined && repositories === undefined ? undefined
           : pullRequestsFor(current.projectKey, input.pullRequests === undefined ? current.pullRequests : input.pullRequests, repositories ?? current.repositories, current.pullRequests, current.repositories);
+        const assigneeNote = checkAssignee(input.assigneeId, current.assigneeId, actor);
         const hasChanges = (['title', 'description', 'priority', 'targetDate', 'status'] as const)
           .some((field) => input[field] !== undefined && input[field] !== current[field])
           || (repositories !== undefined && JSON.stringify(repositories) !== JSON.stringify(current.repositories))
           || (labels !== undefined && JSON.stringify(labels) !== JSON.stringify(current.labels))
+          || assigneeNote !== undefined
           || (pullRequests !== undefined && JSON.stringify(pullRequests) !== JSON.stringify(current.pullRequests));
         if (!hasChanges) throw new TaskError(400, 'Task patch has no effective changes');
         if (actor.role !== 'admin' && (current.status === 'done' || current.status === 'cancelled')) {
@@ -203,10 +235,10 @@ export function createTaskStore(sqlite: Database.Database, db: BetterSQLite3Data
         if (!row) throw new TaskError(409, 'Task version conflict');
         db.insert(schema.taskEvent).values({
           id: randomUUID(), taskId: id, actorId: actor.id, agentKey: actor.agentKey ?? null, action: input.status === undefined ? 'updated' : 'transitioned',
-          fromStatus: current.status, toStatus: row.status, version: row.version, note: closing ? row.resolution : null, createdAt: now,
+          fromStatus: current.status, toStatus: row.status, version: row.version, note: closing ? row.resolution : assigneeNote ?? null, createdAt: now,
         }).run();
         if (closing) onClosed(organizationId, id, row.status as 'done' | 'cancelled', now);
-        return taskDTO(row);
+        return present(row);
       }).immediate();
     },
     /** Archive (or restore) with an audited event; the task keeps its identifier and history. */
@@ -221,7 +253,7 @@ export function createTaskStore(sqlite: Database.Database, db: BetterSQLite3Data
           id: randomUUID(), taskId: id, actorId: actor.id, agentKey: actor.agentKey ?? null, action: 'updated',
           fromStatus: current.status, toStatus: row.status, version: row.version, note: archived ? 'Archived' : 'Restored', createdAt: now,
         }).run();
-        return taskDTO(row);
+        return present(row);
       }).immediate();
     },
     /** Permanent deletion of the task and its activity; identifiers are never reused. */

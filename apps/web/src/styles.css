@@ -656,3 +656,6 @@ textarea.mono, input.mono { font-family: var(--font-mono); font-size: var(--text
 .message-actions .icon-button:hover:not(:disabled) { color: var(--text); }
 .message-actions [data-state="copied"] { color: var(--success, var(--text)); }
 @media (hover: none) { .message-actions { opacity: 1; } }
+
+/* The person responsible for a task, on its card. */
+.assignee-chip { margin-left: 8px; padding: 1px 8px; border-radius: var(--radius-full); background: var(--subtle); color: var(--muted); font-size: var(--text-xs); max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; vertical-align: bottom; }

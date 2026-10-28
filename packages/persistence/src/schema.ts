@@ -24,6 +24,8 @@ export const organization = sqliteTable('organization', {
   name: text('name').notNull(),
   description: text('description').notNull().default(''),
   githubOrganization: text('github_organization'),
+  /** `write`: agents may run commands and change files inside a sandbox; `read`: they only read. */
+  agentAccess: text('agent_access', { enum: ['read', 'write'] }).notNull().default('read'),
   createdBy: text('created_by'),
   createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
 });
@@ -120,6 +122,8 @@ export const task = sqliteTable('task', {
   description: text('description').notNull().default(''),
   projectKey: text('project_key').notNull(),
   assigneeAgentKey: text('assignee_agent_key').references(() => taskAgent.key),
+  /** The one person responsible for this task, if any. */
+  assigneeId: text('assignee_id').references(() => user.id, { onDelete: 'set null' }),
   priority: text('priority', { enum: ['low', 'medium', 'high', 'urgent'] }).notNull().default('medium'),
   targetDate: text('target_date'),
   /** Full registered GitHub identities; historical short names remain readable. */
@@ -324,3 +328,15 @@ export const taskLabel = sqliteTable('task_label', {
   createdBy: text('created_by'),
   createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
 }, (table) => [primaryKey({ columns: [table.organizationId, table.name] })]);
+
+/** A worktree an agent works in on someone's behalf; the registry exists to warn about collisions, not to name anything. */
+export const worktree = sqliteTable('worktree', {
+  id: text('id').primaryKey(),
+  organizationId: text('organization_id').notNull().references(() => organization.id, { onDelete: 'cascade' }),
+  userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+  repository: text('repository').notNull(),
+  branch: text('branch').notNull(),
+  taskId: text('task_id').references(() => task.id, { onDelete: 'set null' }),
+  path: text('path').notNull(),
+  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+}, (table) => [uniqueIndex('worktree_person_branch_idx').on(table.organizationId, table.userId, table.repository, table.branch), index('worktree_branch_idx').on(table.organizationId, table.repository, table.branch)]);

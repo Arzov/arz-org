@@ -5,6 +5,8 @@ import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { TASK_STATUSES, TaskError, isCalendarDate, type Task, type TaskActor } from '../../../packages/domain/src/tasks.ts';
+import { CloneError } from '../../../packages/runner/src/clones.ts';
+import { WorktreeConflict, type WorktreeActions } from './worktrees.ts';
 import type { openPersistence } from '../../../packages/persistence/src/index.ts';
 import { MCP_SERVER } from '../../../packages/runner/src/claude.ts';
 import { GitHubError } from '../../../packages/runner/src/github.ts';
@@ -46,6 +48,7 @@ const date = z.string().refine(isCalendarDate, 'Invalid date');
 const editable = {
   description: z.string().max(8000).optional(),
   priority: z.enum(['low', 'medium', 'high', 'urgent']).optional(), targetDate: date.nullable().optional(),
+  assignee: z.literal('me').nullable().optional().describe('"me" makes the person you act for responsible (only one person per task, and only if nobody else is); null releases it. Agents are never assigned.'),
   repositories: z.array(z.string().min(1).max(140)).max(20).optional().describe('Registered owner/name identities, for example Arzov/stg-api; unambiguous legacy short names are accepted'),
   labels: z.array(z.string()).max(20).optional().describe('Organization labels only (see list_labels); normalized and deduplicated. Only admins add labels, in the app.'),
   pullRequests: z.array(z.strictObject({ repository: z.string().min(1).max(140), number: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER) })).max(20).optional().describe('Explicit PR numbers in repositories attached to the task'),
@@ -55,11 +58,17 @@ const tools = {
     description: 'List Arzov Org tasks, newest first. Filter by project key (three letters, e.g. ARZ; ORG for organization and app changes), status, exact normalized label or text.',
     input: z.strictObject({
       projectKey: z.string().optional(), status: z.enum(TASK_STATUSES).optional(),
-      label: z.string().optional(),
+      label: z.string().optional(), assignee: z.enum(['me', 'none']).optional().describe('"me": tasks the person you act for is responsible for; "none": tasks nobody is responsible for'),
       search: z.string().max(200).optional(), limit: z.number().int().min(1).max(100).optional(),
     }),
   },
   list_labels: { description: 'List the organization labels a task may carry. Only administrators add labels, in the app; you cannot create them.', input: z.strictObject({}) },
+  worktree_create: {
+    description: 'Open a folder (a git worktree) on a branch of the person\'s own copy of a registered repository, so several agents can work in the same repository in parallel. You choose the branch name: the product imposes no convention, so follow your organization\'s skills. Optionally link a task (task: "KEY-12"). If someone else already works on that branch or task you get a conflict: tell the person you act for and retry with force only once they confirm. Returns the folder to work in (under ~/work).',
+    input: z.strictObject({ repository: z.string().min(1).max(200).describe('owner/name of a registered repository'), branch: z.string().min(1).max(200), base: z.string().min(1).max(200).optional().describe('Where a new branch starts; defaults to the repository\'s default branch'), task: text(32).optional(), force: z.boolean().optional() }),
+  },
+  worktree_list: { description: 'List every worktree in the organization: who works on which repository, branch and task. Use it to avoid colliding with someone else.', input: z.strictObject({}) },
+  worktree_remove: { description: 'Remove one of the person\'s own worktrees once its work is pushed (refused otherwise unless force is true).', input: z.strictObject({ id: text(64), force: z.boolean().optional() }) },
   get_task: { description: 'Read one task by identifier (for example ARZ-12), including its markdown description and checklist.', input: z.strictObject({ identifier: text(32) }) },
   create_task: {
     description: 'Create a task in Backlog. Only when the person asks you to create one or to work on something as a task; never for greetings, questions or conversation. Description is markdown with an Objective and a Tasks checklist.',
@@ -75,17 +84,24 @@ const tools = {
 type ToolName = keyof typeof tools;
 const summary = ({ id: _id, description: _description, createdBy: _by, ...task }: Task) => task;
 
-export function registerMcpRoutes(server: FastifyInstance, options: { tasks: Tasks; repositories?: (userId: string) => Connections['repositories']; tokens: RunTokens; now: () => Date }): void {
+export function registerMcpRoutes(server: FastifyInstance, options: { worktrees?: WorktreeActions; tasks: Tasks; repositories?: (userId: string) => Connections['repositories']; tokens: RunTokens; now: () => Date }): void {
   const { tasks, now } = options;
+  const needWorktrees = () => { if (!options.worktrees) throw new CloneError(503, 'Worktrees are not available on this server.'); return options.worktrees; };
   const handlers: { [name in ToolName]: (input: z.infer<typeof tools[name]['input']>, actor: TaskActor) => unknown } = {
-    list_tasks: ({ limit, ...query }, actor) => {
-      const result = tasks.in(actor.organizationId).list({ ...query, limit: limit ?? 50, offset: 0 });
+    list_tasks: ({ limit, assignee, ...query }, actor) => {
+      const result = tasks.in(actor.organizationId).list({ ...query, ...assignee ? { assigneeId: assignee === 'me' ? actor.id : 'none' } : {}, limit: limit ?? 50, offset: 0 });
       return { total: result.total, tasks: result.tasks.map(summary) };
     },
+    worktree_create: (input, actor) => needWorktrees().create(actor, input),
+    worktree_list: (_input, actor) => ({ worktrees: needWorktrees().list(actor) }),
+    worktree_remove: ({ id, force }, actor) => needWorktrees().remove(actor, id, { force }),
     list_labels: (_input, actor) => ({ labels: tasks.in(actor.organizationId).labels.list() }),
     get_task: ({ identifier }, actor) => tasks.in(actor.organizationId).byIdentifier(identifier),
-    create_task: (input, actor) => tasks.in(actor.organizationId).create(input, actor, now()),
-    update_task: ({ identifier, ...patch }, actor) => { const scope = tasks.in(actor.organizationId); return scope.patch(scope.byIdentifier(identifier).id, patch, actor, now()); },
+    create_task: ({ assignee, ...input }, actor) => tasks.in(actor.organizationId).create({ ...input, ...assignee !== undefined ? { assigneeId: assignee === 'me' ? actor.id : null } : {} }, actor, now()),
+    update_task: ({ identifier, assignee, ...patch }, actor) => {
+      const scope = tasks.in(actor.organizationId);
+      return scope.patch(scope.byIdentifier(identifier).id, { ...patch, ...assignee !== undefined ? { assigneeId: assignee === 'me' ? actor.id : null } : {} }, actor, now());
+    },
     list_repositories: (_input, actor) => github(actor).repositories(),
     get_repository: ({ name }, actor) => github(actor).repository(name),
   };
@@ -124,7 +140,8 @@ export function registerMcpRoutes(server: FastifyInstance, options: { tasks: Tas
         if (!input.success) return output({ error: 'Invalid arguments' }, true);
         try { return output(await handlers[name](input.data as never, actor)); }
         catch (error) {
-          if (error instanceof TaskError || error instanceof GitHubError) return output({ error: error.message }, true);
+          if (error instanceof TaskError || error instanceof GitHubError || error instanceof CloneError) return output({ error: error.message }, true);
+          if (error instanceof WorktreeConflict) return output({ error: error.message, conflicts: error.conflicts }, true);
           throw error;
         }
       }

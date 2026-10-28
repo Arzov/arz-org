@@ -8,28 +8,29 @@ const title = z.string().trim().min(1).max(180);
 const description = z.string().max(8000);
 const reference = z.string().min(1);
 const priority = z.enum(['low', 'medium', 'high', 'urgent']);
+const assigneeId = z.string().min(1).max(128).nullable();
 const targetDate = z.string().refine(isCalendarDate, 'Invalid date').nullable();
 const repositories = z.array(z.string().min(1).max(140)).max(20);
 const labels = z.array(z.string()).max(20);
 const pullRequests = z.array(z.strictObject({ repository: z.string().min(1).max(140), number: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER) })).max(20);
 const createInput = z.strictObject({
   title, projectKey: reference, description: description.optional(),
-  priority: priority.optional(),
+  priority: priority.optional(), assigneeId: assigneeId.optional(),
   targetDate: targetDate.optional(), repositories: repositories.optional(),
   labels: labels.optional(), pullRequests: pullRequests.optional(),
 });
 const patchInput = z.strictObject({
   version: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER - 1), title: title.optional(), description: description.optional(),
-  priority: priority.optional(), status: z.enum(TASK_STATUSES).optional(),
+  priority: priority.optional(), status: z.enum(TASK_STATUSES).optional(), assigneeId: assigneeId.optional(),
   targetDate: targetDate.optional(), repositories: repositories.optional(),
   labels: labels.optional(), pullRequests: pullRequests.optional(),
   confirmation: z.enum(['accept', 'cancel', 'reopen']).optional(), resolution: description.optional(),
-}).refine((input) => ['title', 'description', 'priority', 'targetDate', 'repositories', 'labels', 'pullRequests', 'status'].some((key) => key in input), 'Empty patch')
+}).refine((input) => ['title', 'description', 'priority', 'assigneeId', 'targetDate', 'repositories', 'labels', 'pullRequests', 'status'].some((key) => key in input), 'Empty patch')
   .refine((input) => input.confirmation === undefined || input.status !== undefined, 'Confirmation requires status');
 const reviewInput = z.strictObject({ version: patchInput.shape.version });
 const queryInteger = (min: number, max: number) => z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(min).max(max));
 const listInput = z.strictObject({
-  projectKey: reference.optional(), search: z.string().optional(), status: z.enum(TASK_STATUSES).optional(),
+  projectKey: reference.optional(), search: z.string().optional(), status: z.enum(TASK_STATUSES).optional(), assigneeId: z.string().min(1).max(128).optional(),
   archived: z.enum(['true', 'false']).transform((value) => value === 'true').optional(),
   label: z.string().optional(),
   limit: queryInteger(1, 100).default(100),
