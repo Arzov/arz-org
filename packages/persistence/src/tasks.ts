@@ -27,8 +27,6 @@ export function createTaskStore(sqlite: Database.Database, db: BetterSQLite3Data
       }
     }).immediate();
   }
-  /** Notified inside the closing transaction (skill publications are decided by closing their task). */
-  let onClosed: (organizationId: string, taskId: string, status: 'done' | 'cancelled', now: Date) => void = () => undefined;
 
   /** The task store for one organization: every read and write stays inside it. */
   function scoped(organizationId: string) {
@@ -206,7 +204,7 @@ export function createTaskStore(sqlite: Database.Database, db: BetterSQLite3Data
         if (current.version !== input.version) throw new TaskError(409, 'Task version conflict');
         if (current.archivedAt) throw new TaskError(409, 'Restore the task before editing it');
         if (input.status !== undefined) {
-          validateTransition({ from: current.status, to: input.status, role: actor.role, confirmation: input.confirmation, resolution: input.resolution });
+          validateTransition({ from: current.status, to: input.status, confirmation: input.confirmation, resolution: input.resolution });
         }
         const closing = input.status !== undefined && input.status !== current.status && closesTask(input.status);
         if (input.resolution !== undefined && !closing) throw new TaskError(400, 'A resolution is only recorded when closing or cancelling');
@@ -222,9 +220,6 @@ export function createTaskStore(sqlite: Database.Database, db: BetterSQLite3Data
           || assigneeNote !== undefined
           || (pullRequests !== undefined && JSON.stringify(pullRequests) !== JSON.stringify(current.pullRequests));
         if (!hasChanges) throw new TaskError(400, 'Task patch has no effective changes');
-        if (actor.role !== 'admin' && (current.status === 'done' || current.status === 'cancelled')) {
-          throw new TaskError(403, 'Administrator required to edit terminal work');
-        }
         const { version, confirmation: _confirmation, resolution, ...changes } = input;
         const reopening = input.status !== undefined && closesTask(current.status) && !closesTask(input.status);
         const outcome = closing ? { resolution: resolution!.trim() } : reopening ? { resolution: null } : {};
@@ -237,7 +232,6 @@ export function createTaskStore(sqlite: Database.Database, db: BetterSQLite3Data
           id: randomUUID(), taskId: id, actorId: actor.id, agentKey: actor.agentKey ?? null, action: input.status === undefined ? 'updated' : 'transitioned',
           fromStatus: current.status, toStatus: row.status, version: row.version, note: closing ? row.resolution : assigneeNote ?? null, createdAt: now,
         }).run();
-        if (closing) onClosed(organizationId, id, row.status as 'done' | 'cancelled', now);
         return present(row);
       }).immediate();
     },
@@ -260,9 +254,6 @@ export function createTaskStore(sqlite: Database.Database, db: BetterSQLite3Data
     remove(id: string) {
       sqlite.transaction(() => {
         find(id);
-        if (db.select({ id: schema.skillPublication.id }).from(schema.skillPublication).where(and(
-          eq(schema.skillPublication.organizationId, organizationId), eq(schema.skillPublication.taskId, id), eq(schema.skillPublication.status, 'pending'),
-        )).get()) throw new TaskError(409, 'Cancel or approve the pending publication before deleting its task');
         db.delete(schema.taskEvent).where(eq(schema.taskEvent.taskId, id)).run();
         db.delete(schema.task).where(eq(schema.task.id, id)).run();
       }).immediate();
@@ -275,5 +266,5 @@ export function createTaskStore(sqlite: Database.Database, db: BetterSQLite3Data
   };
   }
 
-  return { initializeCatalog, in: scoped, onClosed(listener: typeof onClosed) { onClosed = listener; } };
+  return { initializeCatalog, in: scoped };
 }

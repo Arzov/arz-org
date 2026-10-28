@@ -20,10 +20,12 @@ Tasks are the work record: plans, evidence, status and resolution. GitHub is the
 
 ## Status and permissions
 - Statuses: `backlog` → `todo` → `in_progress` → `in_review` (also `blocked`), then `done` or `cancelled`.
-- Collaborators and agents may advance a task up to `in_review`. Only human admins accept (`done`) or cancel, with a resolution; they may accept their own work from any open status.
+- Admins and collaborators manage tasks the same way, and agents act with the permissions of the person they work for: any status change is allowed, including `done` from any open status, `cancelled` and reopening. Closing (`accept`) or cancelling (`cancel`) needs an explicit confirmation and a resolution comment; reopening (`reopen`) needs its confirmation. Finished work stays editable.
+- A task is only for tracking: no task has its own approval flow. Approving a skill publication is a separate admin action in Skills; the tracking task is closed for traceability, and closing it by hand never publishes anything.
+- When to close, and what follows (merging, notifying), is the organization's own way of working, defined in its skills.
 - Updates carry the current `version`; a stale version answers `409`: reload and reapply. Never duplicate a task.
 - The app never infers status from GitHub (a merged PR does not close a task).
-- Archiving hides a task; deletion removes it and its activity.
+- Archiving hides a task (any collaborator); permanent deletion removes it and its activity and is admin-only.
 
 ## Chats and agents
 - Chats start from a selected primary agent; there is no task-owned chat. Agents read and update tasks through the `arzov` MCP tools, with the permissions of the person they act for.

@@ -66,16 +66,20 @@ describe('task model: markdown description, target date and a closing resolution
     expect(cancelled.json().task).toMatchObject({ status: 'cancelled', resolution: 'Superseded by ARZ-9.' });
   });
 
-  it('checks the resolution only after transition and authority rules', () => {
-    expect(() => validateTransition({ from: 'in_review', to: 'done', role: 'admin', confirmation: 'accept' })).toThrow('resolution');
-    expect(() => validateTransition({ from: 'in_review', to: 'done', role: 'collaborator', confirmation: 'accept' })).toThrow('Administrator');
-    // Administrators may close any open task directly; collaborators stop at review.
-    for (const from of ['backlog', 'todo', 'in_progress', 'blocked'] as const) {
-      expect(() => validateTransition({ from, to: 'done', role: 'admin', confirmation: 'accept', resolution: 'x' })).not.toThrow();
-      expect(() => validateTransition({ from, to: 'done', role: 'collaborator', confirmation: 'accept', resolution: 'x' })).toThrow();
+  it('lets anyone move a task through any status, closing included, and only asks for an explicit confirmation and a resolution', () => {
+    // There is no role in the rules any more: admins and collaborators manage tasks the same way.
+    expect(() => validateTransition({ from: 'in_review', to: 'done', confirmation: 'accept' })).toThrow('resolution');
+    expect(() => validateTransition({ from: 'in_review', to: 'done', confirmation: 'accept', resolution: 'Shipped' })).not.toThrow();
+    expect(() => validateTransition({ from: 'in_review', to: 'done', resolution: 'Shipped' })).toThrow('Explicit confirmation required');
+    // Closing works from any open status.
+    for (const from of ['backlog', 'todo', 'in_progress', 'blocked', 'in_review'] as const) {
+      expect(() => validateTransition({ from, to: 'done', confirmation: 'accept', resolution: 'x' })).not.toThrow();
+      expect(() => validateTransition({ from, to: 'cancelled', confirmation: 'cancel', resolution: 'x' })).not.toThrow();
     }
-    expect(() => validateTransition({ from: 'cancelled', to: 'done', role: 'admin', confirmation: 'accept', resolution: 'x' })).toThrow('Invalid status transition');
-    expect(() => validateTransition({ from: 'todo', to: 'cancelled', role: 'admin', confirmation: 'cancel', resolution: 'Duplicate' })).not.toThrow();
+    expect(() => validateTransition({ from: 'cancelled', to: 'done', confirmation: 'accept', resolution: 'x' })).toThrow('Invalid status transition');
+    expect(() => validateTransition({ from: 'done', to: 'todo', confirmation: 'reopen' })).not.toThrow();
+    expect(() => validateTransition({ from: 'done', to: 'todo' })).toThrow('Explicit confirmation required');
+    expect(() => validateTransition({ from: 'todo', to: 'cancelled', confirmation: 'cancel', resolution: 'Duplicate' })).not.toThrow();
   });
 
   it('archives and restores tasks, hiding archived work from the default list and from edits', async () => {

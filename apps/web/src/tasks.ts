@@ -40,20 +40,20 @@ export function requiredConfirmation(from: TaskStatus, to: TaskStatus): TaskConf
   return to === 'done' ? 'accept' : to === 'cancelled' ? 'cancel' : from === 'done' || from === 'cancelled' ? 'reopen' : undefined;
 }
 
-export function statusChoices(task: Task, role: User['role']) {
+export function statusChoices(task: Task) {
   return TASK_STATUSES.filter(to => {
     if (to === task.status) return true;
-    // The details form collects the resolution comment, so only transition and authority rules decide availability.
-    try { validateTransition({ from: task.status, to, role, confirmation: requiredConfirmation(task.status, to), resolution: 'provided in form' }); return true; }
+    // The details form collects the resolution comment, so only the transition rules decide availability.
+    try { validateTransition({ from: task.status, to, confirmation: requiredConfirmation(task.status, to), resolution: 'provided in form' }); return true; }
     catch { return false; }
   });
 }
 
-export function dragTransition(task: Task, to: TaskStatus, role: User['role']): 'unchanged' | 'move' | 'confirmation' | 'invalid' {
+export function dragTransition(task: Task, to: TaskStatus): 'unchanged' | 'move' | 'confirmation' | 'invalid' {
   if (task.status === to) return 'unchanged';
   try {
-    // Dragging never supplies a terminal confirmation, even for administrators.
-    validateTransition({ from: task.status, to, role });
+    // Dragging never supplies the confirmation a closing, cancelling or reopening needs: the form asks for it.
+    validateTransition({ from: task.status, to });
     return 'move';
   } catch (error) {
     if (error instanceof TaskError && error.statusCode === 403) return 'confirmation';

@@ -60,13 +60,14 @@ it('does not discard pending PR input on parent submission', async () => {
   expect(fetchMock).not.toHaveBeenCalled();
 });
 
-it('blocks review submission while attachment text is still pending', async () => {
+it('blocks saving while attachment text is still pending', async () => {
   const current = { ...task, status: 'in_progress' as const };
   vi.stubGlobal('fetch', vi.fn(async (path: string) => path.includes('pull-requests') ? json({ pullRequests: {}, inaccessible: [] }) : path.endsWith('/events') ? json({ events: [] }) : json({ task: current })));
   render(<TaskDetails initialTask={current} catalog={catalog} user={{ ...user, role: 'collaborator' }} onClose={vi.fn()} onSaved={vi.fn()} onSessionExpired={vi.fn()} />);
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Submit for review' })).toBeEnabled());
+  await screen.findByLabelText('Title');
+  await userEvent.type(screen.getByLabelText('Title'), ' edited');
   await userEvent.type(screen.getByLabelText('Pull request URL'), 'pending');
-  expect(screen.getByRole('button', { name: 'Submit for review' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
 });
 
 it('creates a task with organization labels, full repositories and manually attached PRs without a provider lookup', async () => {

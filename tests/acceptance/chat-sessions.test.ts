@@ -24,7 +24,7 @@ describe('chat sessions with a primary agent through Claude Code', () => {
   const runner: AgentRunner = { run: (input) => { calls.push(input); return script(input); } };
   const origin = 'http://localhost:3000';
   const password = 'Synthetic-Chat-Password-2026!';
-  let sandboxAvailable = true;
+  let sandboxAvailable = false;
   const settings = (agentRunner?: AgentRunner) => ({ sandbox: async () => ({ available: sandboxAvailable, detail: 'test' }), databasePath: join(directory, 'app.sqlite'), baseUrl: origin, authSecret: 'synthetic-chat-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, agentRunner,
     environment: (userId: string) => ({ env: { HOME: `/homes/${userId}`, PATH: '/bin' }, deniedPaths: ['/homes'] }), runRetryDelayMs: 1 });
   const headers = () => ({ origin, cookie });
@@ -35,7 +35,7 @@ describe('chat sessions with a primary agent through Claude Code', () => {
   }
   beforeEach(async () => {
     calls.length = 0;
-    sandboxAvailable = true;
+    sandboxAvailable = false;
     script = scripted([]);
     directory = await mkdtemp(join(tmpdir(), 'arz-chat-test-'));
     app = await createApp(settings(runner));
@@ -244,7 +244,7 @@ describe('chat sessions with a primary agent through Claude Code', () => {
     const legacy = new Database(join(directory, 'app.sqlite'));
     try {
       // Later migrations replay too, so what they added goes first.
-      legacy.exec('DROP TABLE IF EXISTS worktree; DROP INDEX IF EXISTS task_assignee_idx; ALTER TABLE task DROP COLUMN assignee_id; ALTER TABLE organization DROP COLUMN agent_access;');
+      legacy.exec('DROP TABLE IF EXISTS worktree; DROP INDEX IF EXISTS task_assignee_idx; ALTER TABLE task DROP COLUMN assignee_id;');
       legacy.prepare('DELETE FROM __drizzle_migrations WHERE created_at >= ?').run(1793000000022);
     } finally { legacy.close(); }
     app = await createApp(settings(runner));
@@ -259,16 +259,10 @@ describe('chat sessions with a primary agent through Claude Code', () => {
     expect(calls[0]!.prompt).toContain('hola');
   });
 
-  it('runs agents inside the sandbox only when the organization allows it and the sandbox works here', async () => {
-    const access = (mode: 'read' | 'write') => app.inject({ method: 'PUT', url: '/api/organization/agent-access', headers: headers(), payload: { mode } });
+  it('runs agents inside the sandbox wherever it works, and read-only where it does not', async () => {
     const message = async (body: string) => { const { id } = await session(); await send(id, { body, model: 'sonnet', effort: null }); await settled(id); return calls.at(-1)!; };
-    // Read-only by default: the CLI itself, read-only tools, the old limits in its instructions.
-    const readOnly = await message('read');
-    expect(readOnly.invocation.command).toBe('claude');
-    expect(readOnly.invocation.args).not.toContain('Bash');
-    expect(readOnly.invocation.args.join(' ')).toContain('cannot edit repository files');
-    // Allowed and available: the same command, wrapped, with write tools and the person's own folders only.
-    expect((await access('write')).statusCode).toBe(200);
+    // Available: the same command, wrapped, with write tools and the person's own folders only.
+    sandboxAvailable = true;
     const sandboxed = await message('write');
     const { command, args, cwd } = sandboxed.invocation;
     const env = sandboxed.invocation.env ?? {};
@@ -281,16 +275,12 @@ describe('chat sessions with a primary agent through Claude Code', () => {
     expect(args.join(' ')).toContain(`--bind ${env.HOME} ${env.HOME}`);
     expect(args.join(' ')).toContain(`--bind ${cwd} ${cwd}`);
     expect(env.HOME).toMatch(/^\/homes\//);
-    // Allowed, but the sandbox does not work on this host: fail closed, read-only again.
+    // The sandbox does not work on this host: fail closed, read-only.
     sandboxAvailable = false;
     const closed = await message('closed');
     expect(closed.invocation.command).toBe('claude');
     expect(closed.invocation.args).not.toContain('Bash');
     expect(closed.invocation.args.join(' ')).toContain('cannot edit repository files');
-    // Switched back off: read-only even where the sandbox works.
-    sandboxAvailable = true;
-    await access('read');
-    expect((await message('off')).invocation.command).toBe('claude');
   });
 
   it('runs Codex sessions without resuming before the CLI reports a thread', async () => {

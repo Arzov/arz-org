@@ -13,7 +13,7 @@ afterEach(async () => { await rm(directory, { recursive: true, force: true }); }
 
 const clone = () => join(home, 'repos', 'Arzov', 'stg-api');
 /** A pretend git: records commands, knows which branches exist, and creates the folder `worktree add` would. */
-function fakes(options: { local?: string[]; remote?: string[]; badRef?: boolean; headless?: boolean; dirty?: boolean; unpushed?: boolean; addFails?: string } = {}) {
+function fakes(options: { local?: string[]; remote?: string[]; badRef?: boolean; headless?: boolean; commonDir?: string; dirty?: boolean; unpushed?: boolean; addFails?: string } = {}) {
   const commands: string[] = [];
   const ensured: string[] = [];
   const run: CommandRunner = async (command, args) => {
@@ -32,6 +32,7 @@ function fakes(options: { local?: string[]; remote?: string[]; badRef?: boolean;
       await mkdir(args.at(-2)!, { recursive: true });
       return { code: 0, stdout: '' };
     }
+    if (args.includes('--git-common-dir')) return { code: 0, stdout: options.commonDir ? `${options.commonDir}\n` : '' };
     if (args.includes('status')) return { code: 0, stdout: options.dirty ? ' M a.txt\n' : '' };
     if (args.includes('log')) return { code: 0, stdout: options.unpushed ? 'abc wip\n' : '' };
     return { code: 0, stdout: '' };
@@ -85,6 +86,16 @@ describe('worktrees for parallel work, with no naming scheme of their own', () =
       .rejects.toMatchObject({ statusCode: 409, message: expect.stringMatching(/already checked out in another worktree/) });
     await expect(fakes({ addFails: 'something else' }).worktrees.add({ repository: 'Arzov/stg-api', branch: 'topic', displayName: 'Ada' }))
       .rejects.toMatchObject({ statusCode: 503, message: expect.stringMatching(/Could not create the worktree: fatal: something else/) });
+  });
+
+  it('cleans up a worktree whose folder is already gone, working through the repository it belonged to', async () => {
+    const gone = join(home, 'work', 'Arzov', 'stg-api', 'deadbeef');
+    const { worktrees, commands } = fakes({ commonDir: `${clone()}/.git` });
+    await worktrees.remove(gone);
+    // Nothing to inspect, so nothing can be lost; git is asked to forget it from the repository's own side.
+    expect(commands.some((line) => line.includes('status --porcelain'))).toBe(false);
+    expect(commands).toContain(`git --git-dir ${clone()}/.git worktree remove ${gone}`);
+    expect(commands).toContain(`git --git-dir ${clone()}/.git worktree prune`);
   });
 
   it('removes a worktree only when no work would be lost, unless told to', async () => {

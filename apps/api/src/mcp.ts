@@ -5,6 +5,8 @@ import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { TASK_STATUSES, TaskError, isCalendarDate, type Task, type TaskActor } from '../../../packages/domain/src/tasks.ts';
+import { DefinitionError, OrganizationError } from '../../../packages/persistence/src/index.ts';
+import { agentInput, newProjectInput, projectInput, repositoryInput, skillInput, slug, version } from './definitions.ts';
 import { CloneError } from '../../../packages/runner/src/clones.ts';
 import { WorktreeConflict, type WorktreeActions } from './worktrees.ts';
 import type { openPersistence } from '../../../packages/persistence/src/index.ts';
@@ -14,6 +16,7 @@ import type { Connections } from './connections.ts';
 import type { RunContext } from './chat.ts';
 
 type Tasks = ReturnType<typeof openPersistence>['tasks'];
+type Definitions = ReturnType<typeof openPersistence>['definitions'];
 const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 const digest = (token: string) => createHash('sha256').update(token).digest('hex');
 
@@ -34,8 +37,8 @@ type RunTokens = ReturnType<typeof createRunTokens>;
 /** Gives each run a private MCP config file pointing at this API with its own token. */
 export function mcpRunContext(tokens: RunTokens, url: string): RunContext {
   return (run, actor) => {
-    // Agents act for the human with collaborator authority: they never accept, cancel or reopen work.
-    const { token, revoke } = tokens.issue({ id: actor.id, role: 'collaborator', organizationId: actor.organizationId, agentKey: run.agentKey });
+    // Agents act with exactly the authority of the person they work for: an admin's agent manages what an admin manages in the app.
+    const { token, revoke } = tokens.issue({ id: actor.id, role: actor.role, organizationId: actor.organizationId, agentKey: run.agentKey });
     // Claude Code reads MCP servers from a file; Codex and OpenCode receive the token through their run environment.
     const path = run.harness === 'claude' ? join(tmpdir(), `arz-mcp-${run.runId}.json`) : undefined;
     if (path) writeFileSync(path, JSON.stringify({ mcpServers: { [MCP_SERVER]: { type: 'http', url, headers: { Authorization: `Bearer ${token}` } } } }), { mode: 0o600, flag: 'wx' });
@@ -75,16 +78,35 @@ const tools = {
     input: z.strictObject({ title: text(180), projectKey: z.string(), ...editable }),
   },
   update_task: {
-    description: 'Update a task (requires its current version). You may move status up to in_review; only a human administrator accepts or cancels.',
-    input: z.strictObject({ identifier: text(32), version: z.number().int().min(1), title: text(180).optional(), status: z.enum(TASK_STATUSES).optional(), resolution: z.string().optional(), ...editable }),
+    description: 'Update a task (requires its current version), including its status: anyone, an agent acting for them too, may move a task through any status. Closing or cancelling needs confirmation ("accept" or "cancel") and a resolution comment, and reopening needs "reopen". Do it when the person asks.',
+    input: z.strictObject({ identifier: text(32), version: z.number().int().min(1), title: text(180).optional(), status: z.enum(TASK_STATUSES).optional(), confirmation: z.enum(['accept', 'cancel', 'reopen']).optional().describe('Required to close ("accept"), cancel ("cancel") or reopen ("reopen") a task'), resolution: z.string().optional(), ...editable }),
   },
   list_repositories: { description: 'List the organization GitHub repositories (read-only).', input: z.strictObject({}) },
   get_repository: { description: 'Read one GitHub repository: metadata, README, branches and open pull requests (read-only).', input: z.strictObject({ name: text(100) }) },
+  catalog_get: { description: 'Read the organization catalog the person sees in the app: agents, skills (organization, their personal and built-in) and projects with their repositories.', input: z.strictObject({}) },
+  agent_get: { description: 'Read one agent: its instructions, skills, reporting line and current version.', input: z.strictObject({ key: slug }) },
+  agent_create: { description: 'Create an agent (admin only). Skills must exist; one agent is the organization primary and the rest report to it.', input: agentInput.extend({ key: slug }) },
+  agent_update: { description: 'Update an agent (admin only; requires its current version).', input: agentInput.extend({ key: slug, version }) },
+  agent_remove: { description: 'Remove an agent (admin only).', input: z.strictObject({ key: slug }) },
+  skill_get: { description: 'Read one skill with its files and version history. Use the id from catalog_get.', input: z.strictObject({ id: slug }) },
+  skill_create: { description: 'Create a skill from its files (SKILL.md plus references). scope "personal" (default) is private to the person; "organization" is admin only.', input: skillInput.extend({ name: slug, scope: z.enum(['personal', 'organization']).default('personal') }) },
+  skill_update: { description: 'Replace a skill\'s files and description (requires its current version). Organization and built-in changes follow the person\'s role.', input: skillInput.extend({ id: slug, version }) },
+  skill_remove: { description: 'Remove a skill.', input: z.strictObject({ id: slug }) },
+  skill_fork: { description: 'Copy an organization skill into a personal skill to edit it privately.', input: z.strictObject({ id: slug }) },
+  skill_publish: { description: 'Publish a personal skill to the organization: an admin publishes directly, anyone else proposes it for an admin to approve.', input: z.strictObject({ id: slug }) },
+  publication_list: { description: 'List skill publications waiting for approval (an admin sees all, others only their own).', input: z.strictObject({}) },
+  publication_decide: { description: 'Approve or reject a pending skill publication (admin only). Independent of any task.', input: z.strictObject({ id: slug, decision: z.enum(['approve', 'reject']) }) },
+  project_create: { description: 'Create a project (admin only). Its key and prefix are 3-5 letters.', input: newProjectInput },
+  project_update: { description: 'Rename or re-describe a project (admin only).', input: projectInput.extend({ key: slug }) },
+  repository_add: { description: 'Register a GitHub repository (owner/name) on a project (admin only).', input: repositoryInput.extend({ project: slug }) },
+  repository_update: { description: 'Change a registered repository (admin only).', input: repositoryInput.extend({ project: slug, id: slug }) },
+  repository_remove: { description: 'Unregister a repository from a project (admin only).', input: z.strictObject({ project: slug, id: slug }) },
+  definitions_import: { description: 'Load a definitions folder (the arz-ai layout: config/instance.yaml, agents/, skills/, projects/) into the organization (admin only). The folder must be inside the person\'s own home, for example a repository cloned with the GitHub tools under ~/repos or ~/work. Existing definitions get a new version; the import is recorded as one closed ORG task.', input: z.strictObject({ folder: z.string().min(1).max(500) }) },
 } as const;
 type ToolName = keyof typeof tools;
 const summary = ({ id: _id, description: _description, createdBy: _by, ...task }: Task) => task;
 
-export function registerMcpRoutes(server: FastifyInstance, options: { worktrees?: WorktreeActions; tasks: Tasks; repositories?: (userId: string) => Connections['repositories']; tokens: RunTokens; now: () => Date }): void {
+export function registerMcpRoutes(server: FastifyInstance, options: { worktrees?: WorktreeActions; tasks: Tasks; definitions: Definitions; importFolder: (actor: TaskActor, folder: string) => Promise<{ task?: { identifier: string }; projects: number; agents: number; skills: number }>; repositories?: (userId: string) => Connections['repositories']; tokens: RunTokens; now: () => Date }): void {
   const { tasks, now } = options;
   const needWorktrees = () => { if (!options.worktrees) throw new CloneError(503, 'Worktrees are not available on this server.'); return options.worktrees; };
   const handlers: { [name in ToolName]: (input: z.infer<typeof tools[name]['input']>, actor: TaskActor) => unknown } = {
@@ -102,9 +124,39 @@ export function registerMcpRoutes(server: FastifyInstance, options: { worktrees?
       const scope = tasks.in(actor.organizationId);
       return scope.patch(scope.byIdentifier(identifier).id, { ...patch, ...assignee !== undefined ? { assigneeId: assignee === 'me' ? actor.id : null } : {} }, actor, now());
     },
+    catalog_get: (_input, actor) => definitions(actor).catalog(actor),
+    agent_get: ({ key }, actor) => definitions(actor).agent(key),
+    agent_create: ({ key, ...input }, actor) => withTask(definitions(actor).createAgent(key, input, actor, now()), 'agent'),
+    agent_update: ({ key, ...input }, actor) => withTask(definitions(actor).updateAgent(key, input, actor, now()), 'agent'),
+    agent_remove: ({ key }, actor) => ({ removed: true, task: task(definitions(actor).removeAgent(key, actor, now()).task) }),
+    skill_get: ({ id }, actor) => definitions(actor).skill(id, actor),
+    skill_create: ({ name, scope, ...input }, actor) => withTask(definitions(actor).createSkill(name, input, scope, actor, now()), 'skill'),
+    skill_update: ({ id, ...input }, actor) => withTask(definitions(actor).updateSkill(id, input, actor, now()), 'skill'),
+    skill_remove: ({ id }, actor) => ({ removed: true, task: task(definitions(actor).removeSkill(id, actor, now()).task) }),
+    skill_fork: ({ id }, actor) => definitions(actor).forkSkill(id, actor, now()),
+    skill_publish: ({ id }, actor) => {
+      const result = definitions(actor).publishSkill(id, actor, now());
+      return result.status === 'published' ? { status: 'published', skill: result.skill, task: task(result.task) } : { status: 'pending', task: task(result.task) };
+    },
+    publication_list: (_input, actor) => ({ publications: definitions(actor).pendingPublications(actor) }),
+    publication_decide: ({ id, decision }, actor) => definitions(actor).decidePublication(id, decision, actor, now()),
+    project_create: ({ key, prefix, ...input }, actor) => withTask(definitions(actor).createProject(key, { ...input, prefix: prefix ?? key }, actor, now()), 'project'),
+    project_update: ({ key, ...input }, actor) => withTask(definitions(actor).updateProject(key, input, actor, now()), 'project'),
+    repository_add: ({ project, ...input }, actor) => withTask(definitions(actor).addRepository(project, input, actor, now()), 'repository'),
+    repository_update: ({ project, id, ...input }, actor) => withTask(definitions(actor).updateRepository(project, id, input, actor, now()), 'repository'),
+    repository_remove: ({ project, id }, actor) => ({ removed: true, task: task(definitions(actor).removeRepository(project, id, actor, now()).task) }),
+    definitions_import: async ({ folder }, actor) => {
+      if (actor.role !== 'admin') throw new DefinitionError(403, 'Administrator required');
+      const result = await options.importFolder(actor, folder);
+      return { projects: result.projects, agents: result.agents, skills: result.skills, task: result.task?.identifier ?? null };
+    },
     list_repositories: (_input, actor) => github(actor).repositories(),
     get_repository: ({ name }, actor) => github(actor).repository(name),
   };
+  // The same stores the app uses, scoped to the person's organization: every permission check is the app's own.
+  const definitions = (actor: TaskActor) => options.definitions.in(actor.organizationId);
+  const task = (value: { identifier: string } | undefined) => value && { identifier: value.identifier };
+  const withTask = <Name extends string, Result extends { task?: { identifier: string } } & { [key in Name]?: unknown }>(result: Result, name: Name) => ({ [name]: result[name], ...result.task ? { task: task(result.task) } : {} });
   // Agents read GitHub with the person's own login, so they see exactly what that person may see.
   function github(actor: TaskActor) {
     const repositories = options.repositories?.(actor.id);
@@ -140,7 +192,7 @@ export function registerMcpRoutes(server: FastifyInstance, options: { worktrees?
         if (!input.success) return output({ error: 'Invalid arguments' }, true);
         try { return output(await handlers[name](input.data as never, actor)); }
         catch (error) {
-          if (error instanceof TaskError || error instanceof GitHubError || error instanceof CloneError) return output({ error: error.message }, true);
+          if (error instanceof DefinitionError || error instanceof OrganizationError || error instanceof TaskError || error instanceof GitHubError || error instanceof CloneError) return output({ error: error.message }, true);
           if (error instanceof WorktreeConflict) return output({ error: error.message, conflicts: error.conflicts }, true);
           throw error;
         }

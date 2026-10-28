@@ -23,4 +23,5 @@ it.each([3, null])('shows exact submitted files for target version %s in task de
   expect(snapshot).toHaveTextContent('Review these exact rules.');
   expect(snapshot).toHaveTextContent('references/checklist.md');
   expect(snapshot).toHaveTextContent('Immutable submitted checklist.');
+  expect(snapshot).toHaveTextContent(/approves or rejects it in Skills/);
 });

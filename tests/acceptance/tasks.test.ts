@@ -120,15 +120,30 @@ describe('persisted task board HTTP contract', () => {
     expect((await patch('missing', { version: 1, title: 'Missing' })).statusCode).toBe(404);
   });
 
-  it('allows collaborators to create/edit tasks but not approve terminal states', async () => {
+  it('lets collaborators manage tasks end to end: close, cancel, reopen and edit finished work', async () => {
     const invitation = await app.inject({ method: 'POST', url: '/api/invitations', headers: headers(), payload: { email: 'collaborator@example.com', name: 'Collaborator' } });
     expect((await app.inject({ method: 'POST', url: '/api/invitations/accept', headers: { origin }, payload: { token: invitation.json().invitationToken, password } })).statusCode).toBe(201);
     cookie = await login('collaborator@example.com', password);
     let task = await create();
-    expect((await patch(task.id, { version: 1, status: 'cancelled', confirmation: 'cancel' })).statusCode).toBe(403);
-    for (const status of ['todo', 'in_progress', 'in_review']) task = (await patch(task.id, { version: task.version, status })).json().task;
-    expect((await patch(task.id, { version: task.version, status: 'done', confirmation: 'accept' })).statusCode).toBe(403);
-    expect((await patch(task.id, { version: task.version, description: 'Edited by collaborator', priority: 'high' })).statusCode).toBe(200);
+    // Straight from the backlog to done, with the explicit confirmation and a resolution, like anyone.
+    const missing = await patch(task.id, { version: 1, status: 'done', resolution: 'Shipped' });
+    expect(missing.statusCode).toBe(403);
+    expect(missing.json().error).toBe('Explicit confirmation required');
+    const closed = await patch(task.id, { version: 1, status: 'done', confirmation: 'accept', resolution: 'Shipped and verified' });
+    expect(closed.statusCode).toBe(200);
+    task = closed.json().task;
+    expect(task).toMatchObject({ status: 'done', resolution: 'Shipped and verified' });
+    // Finished work stays editable, and can be reopened.
+    expect((await patch(task.id, { version: task.version, description: 'Edited after closing', priority: 'high' })).statusCode).toBe(200);
+    const reopened = await patch(task.id, { version: task.version + 1, status: 'todo', confirmation: 'reopen' });
+    expect(reopened.statusCode).toBe(200);
+    expect(reopened.json().task).toMatchObject({ status: 'todo', resolution: null });
+    const cancelled = await patch(task.id, { version: reopened.json().task.version, status: 'cancelled', confirmation: 'cancel', resolution: 'Superseded' });
+    expect(cancelled.json().task.status).toBe('cancelled');
+    // The old review request, which existed only to make collaborators stop at review, is gone.
+    expect((await app.inject({ method: 'POST', url: `/api/tasks/${task.id}/request-review`, headers: headers(), payload: { version: 1 } })).statusCode).toBe(404);
+    // Permanent deletion is still an admin action.
+    expect((await app.inject({ method: 'DELETE', url: `/api/tasks/${task.id}`, headers: headers(), payload: { confirmation: 'delete' } })).statusCode).toBe(403);
   });
 
   it('preserves tasks, events and existing authentication across restart', async () => {
@@ -191,24 +206,5 @@ describe('persisted task board HTTP contract', () => {
     expect(result.statusCode).toBe(500);
     expect(result.json()).toEqual({ error: 'Request failed' });
     expect(result.body).not.toContain('SQL');
-  });
-
-  it('submits collaborator completion for admin review instead of closing the task', async () => {
-    const adminCookie = cookie;
-    const invitation = await app.inject({ method: 'POST', url: '/api/invitations', headers: headers(), payload: { email: 'reviewer-request@example.com', name: 'Contributor' } });
-    await app.inject({ method: 'POST', url: '/api/invitations/accept', headers: { origin }, payload: { token: invitation.json().invitationToken, password } });
-    cookie = await login('reviewer-request@example.com', password);
-    let task = await create('Contributor change');
-    for (const status of ['todo', 'in_progress']) task = (await patch(task.id, { version: task.version, status })).json().task;
-    const submitted = await app.inject({ method: 'POST', url: `/api/tasks/${task.id}/request-review`, headers: headers(), payload: { version: task.version } });
-    expect(submitted.statusCode).toBe(200);
-    task = submitted.json().task;
-    expect(task.status).toBe('in_review');
-    expect((await patch(task.id, { version: task.version, status: 'done', confirmation: 'accept' })).statusCode).toBe(403);
-    const events = (await app.inject({ url: `/api/tasks/${task.id}/events`, headers: headers() })).json().events;
-    expect(events.at(-1)).toMatchObject({ toStatus: 'in_review', actorId: task.createdBy });
-    expect((await app.inject({ method: 'POST', url: `/api/tasks/${task.id}/request-review`, headers: headers(), payload: { version: task.version - 1 } })).statusCode).toBe(409);
-    cookie = adminCookie;
-    expect((await patch(task.id, { version: task.version, status: 'done', confirmation: 'accept', resolution: 'Accepted after review.' })).statusCode).toBe(200);
   });
 });

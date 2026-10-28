@@ -164,10 +164,6 @@ export function registerTaskRoutes(server: FastifyInstance, options: {
   server.patch('/api/tasks/:id', { bodyLimit: 128 * 1024 }, route((request, _reply, actor) => ({
     task: options.tasks.in(actor.organizationId).patch(idInput.parse(request.params).id, patchInput.parse(request.body), actor, options.now()),
   })));
-  server.post('/api/tasks/:id/request-review', route((request, _reply, actor) => ({
-    task: options.tasks.in(actor.organizationId).patch(idInput.parse(request.params).id,
-      { ...reviewInput.parse(request.body), status: 'in_review' }, actor, options.now()),
-  })));
   server.post('/api/tasks/:id/archive', route((request, _reply, actor) => ({
     task: options.tasks.in(actor.organizationId).setArchived(idInput.parse(request.params).id, true, reviewInput.parse(request.body).version, actor, options.now()),
   })));

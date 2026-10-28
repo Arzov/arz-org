@@ -20,7 +20,7 @@
 | Logs | Request logging disabled; library logs disabled; generic API/startup failures; no headers, cookies, bodies, credentials, SQL errors, or stack traces logged |
 | Task access | Single company; every authenticated collaborator with completed password rotation shares both projects; no per-project restricted membership |
 | Task writes | Creation and patch use `BEGIN IMMEDIATE`; project counter, task and actor-linked audit commit together; version-qualified update rejects stale writes with409; tasks have no agent assignment |
-| Task workflow | Domain adjacency checked before admin/confirmation gates; done requires `accept`, cancellation `cancel`, terminal reopening to todo `reopen`; collaborators edit nonterminal work only |
+| Task workflow | Domain adjacency checked, then the explicit confirmation: done requires `accept`, cancellation `cancel`, terminal reopening to todo `reopen`; done is reachable from any open status. Roles do not matter: admins and collaborators manage tasks the same way, finished work stays editable; only a pending skill publication needs an admin to close |
 | Task query | Strict known filters, literal escaped search, limit1–100 and nonnegative offset; newest creation time then insertion order; events follow committed version order; DTO timestamps are ISO |
 | First-slice limits | Local/private use only; no MFA, password recovery, email verification/delivery, account audit trail, multi-instance rate-limit store, or provider integration; no Internet-exposure guarantee |
 

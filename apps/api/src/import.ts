@@ -1,8 +1,8 @@
-import { readdir, readFile } from 'node:fs/promises';
-import { join, posix } from 'node:path';
+import { readdir, readFile, realpath } from 'node:fs/promises';
+import { join, posix, resolve, sep } from 'node:path';
 import { parse } from 'yaml';
 import { loadConfiguration } from '../../../packages/configuration/src/index.ts';
-import type { openPersistence } from '../../../packages/persistence/src/index.ts';
+import { DefinitionError, type openPersistence } from '../../../packages/persistence/src/index.ts';
 
 type Persistence = ReturnType<typeof openPersistence>;
 
@@ -58,4 +58,19 @@ export async function importDefinitions(persistence: Persistence, input: { root:
     definitions.importRaw.assertAgents();
     return { task, projects: configuration.projects.length, agents: agents.length, skills: skills.length };
   });
+}
+
+/**
+ * Import on behalf of an agent run: the folder must really lie inside the acting person's own home (symbolic links resolved), so an
+ * agent cannot feed the organization files from the app's data or from other people's homes.
+ */
+export async function importFromHome(persistence: Persistence, actor: { id: string; organizationId: string }, folder: string, home: string | undefined, now: Date) {
+  const outside = new DefinitionError(400, 'The folder must be inside your own home (for example a repository you cloned under ~/repos or ~/work).');
+  if (!home) throw outside;
+  const root = await realpath(resolve(home)).catch(() => undefined);
+  const target = await realpath(resolve(folder)).catch(() => undefined);
+  if (!root || !target) throw new DefinitionError(400, 'That folder does not exist.');
+  if (target !== root && !target.startsWith(root + sep)) throw outside;
+  try { return await importDefinitions(persistence, { root: target, organizationId: actor.organizationId, actorId: actor.id, now }); }
+  catch (error) { throw new DefinitionError(400, `The folder is not a valid definitions folder: ${(error as Error).message}`); }
 }

@@ -172,14 +172,14 @@ describe('new task and details forms', () => {
     }
   });
 
-  it.each(['done', 'cancelled'] as const)('keeps collaborator terminal task %s read-only', async (status) => {
+  it.each(['done', 'cancelled'] as const)('lets a collaborator edit a %s task: finished work is not locked', async (status) => {
     const task = { ...base, status };
     server(task);
     await details(task, callbacks(), 'collaborator');
-    expect(screen.getByLabelText('Title')).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
-    expect(screen.getByText('Terminal tasks are read-only for collaborators.')).toBeTruthy();
-    fireEvent.submit(screen.getByRole('button', { name: 'Save changes' }).closest('form')!);
+    expect(screen.getByLabelText('Title')).toBeEnabled();
+    expect(screen.queryByText(/read-only for collaborators/)).toBeNull();
+    await userEvent.type(screen.getByLabelText('Title'), ' (follow-up)');
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled();
   });
 
   it.each([401, 404, 500])('handles detail loading errors HTTP %s', async (status) => {

@@ -81,7 +81,10 @@ describe('organization definitions in the database', () => {
     expect((await call('POST', '/api/agents', admin, { key: 'designer', ...agentBody() })).statusCode).toBe(409);
   });
 
-  it('keeps personal skills private and publishes them: directly for admins, through an ORG task for collaborators', async () => {
+  const pending = async (name: string) => ((await call('GET', '/api/publications', admin)).json().publications as { id: string; name: string; task: string }[]).find((entry) => entry.name === name);
+  const decide = (id: string, decision: 'approve' | 'reject', who = admin) => call('POST', `/api/publications/${id}/decision`, who, { decision });
+
+  it('keeps personal skills private and publishes them: directly for admins, with an admin\'s approval for collaborators, never through a task', async () => {
     const mine = await call('POST', '/api/skills', member, { name: 'ux-review', description: 'How I review UX.', files: skillFiles() });
     expect(mine.statusCode).toBe(201);
     const skill = mine.json().skill;
@@ -98,8 +101,18 @@ describe('organization definitions in the database', () => {
     expect((await call('GET', '/api/catalog', member)).json().skills.find((entry: { id: string }) => entry.id === skill.id).pendingTask).toBe(identifier);
     const task = (await call('GET', '/api/tasks?projectKey=ORG', admin)).json().tasks.find((entry: { identifier: string }) => entry.identifier === identifier);
     expect(task).toMatchObject({ status: 'in_review', title: 'Publish skill ux-review' });
-    expect((await call('PATCH', `/api/tasks/${task.id}`, member, { version: 1, status: 'done', confirmation: 'accept', resolution: 'Mine' })).statusCode).toBe(403);
-    await app.inject({ method: 'PATCH', url: `/api/tasks/${task.id}`, headers: { origin, cookie: admin }, payload: { version: 1, status: 'done', confirmation: 'accept', resolution: 'Approved' } });
+    // The task only tracks. Anyone may close it, and that publishes nothing.
+    const closedByHand = await call('PATCH', `/api/tasks/${task.id}`, member, { version: 1, status: 'done', confirmation: 'accept', resolution: 'Just tidying the board.' });
+    expect(closedByHand.statusCode).toBe(200);
+    expect((await call('GET', '/api/catalog', member)).json().skills.find((entry: { id: string }) => entry.id === skill.id).pendingTask).toBe(identifier);
+    expect((await call('GET', '/api/catalog', member)).json().skills.filter((entry: { name: string }) => entry.name === 'ux-review')).toHaveLength(1);
+    // Approval is its own step, an admin's: collaborators see their own proposal but cannot decide it.
+    expect((await call('GET', '/api/publications', member)).json().publications).toHaveLength(1);
+    const waiting = await pending('ux-review');
+    expect(waiting).toMatchObject({ name: 'ux-review', task: identifier });
+    expect((await decide(waiting!.id, 'approve', member)).statusCode).toBe(403);
+    expect((await decide(waiting!.id, 'approve')).json()).toEqual({ status: 'published', task: identifier });
+    expect((await decide(waiting!.id, 'approve')).statusCode).toBe(404);
     const published = (await call('GET', '/api/catalog', member)).json().skills.filter((entry: { name: string }) => entry.name === 'ux-review');
     expect(published.map((entry: { scope: string }) => entry.scope).sort()).toEqual(['organization', 'personal']);
     const organizationSkill = published.find((entry: { scope: string }) => entry.scope === 'organization');
@@ -109,8 +122,9 @@ describe('organization definitions in the database', () => {
     // A second proposal is cancelled: nothing changes.
     await call('PUT', `/api/skills/${skill.id}`, member, { version: 2, description: 'Rejected idea.', files: skillFiles('No.') });
     const rejected = (await call('POST', `/api/skills/${skill.id}/publish`, member)).json().task.identifier;
-    const rejectedTask = (await call('GET', '/api/tasks?projectKey=ORG', admin)).json().tasks.find((entry: { identifier: string }) => entry.identifier === rejected);
-    await app.inject({ method: 'PATCH', url: `/api/tasks/${rejectedTask.id}`, headers: { origin, cookie: admin }, payload: { version: 1, status: 'cancelled', confirmation: 'cancel', resolution: 'Not now' } });
+    const rejectedProposal = await pending('ux-review');
+    expect((await decide(rejectedProposal!.id, 'reject')).json()).toEqual({ status: 'rejected', task: rejected });
+    expect((await call('GET', '/api/tasks?projectKey=ORG', admin)).json().tasks.find((entry: { identifier: string }) => entry.identifier === rejected)).toMatchObject({ status: 'cancelled', resolution: expect.stringMatching(/^Rejected by /) });
     expect((await call('GET', `/api/skills/${organizationSkill.id}`, member)).json().skill).toMatchObject({ version: 1, description: 'How I review UX, v2.' });
     // An admin publishes their own personal skill directly.
     const own = (await call('POST', '/api/skills', admin, { name: 'release-notes', description: 'Release notes.', files: skillFiles() })).json().skill;
@@ -220,13 +234,24 @@ describe('organization definitions in the database', () => {
       expect((await call('GET', `/api/tasks/${task.id}`, cookie)).json().publication).toMatchObject({ name: 'reviewable', description: 'Submitted description.', files: skillFiles('Submitted content'), sourceVersion: 1, targetVersion: null, status: 'pending' });
     }
     expect((await call('GET', `/api/skills/${skill.id}`, admin)).statusCode).toBe(404);
-    expect((await call('DELETE', `/api/tasks/${task.id}`, admin, { confirmation: 'delete' })).statusCode).toBe(409);
     expect((await call('GET', `/api/tasks/${task.id}`, admin)).json().task.version).toBe(1);
-    expect((await call('PATCH', `/api/tasks/${task.id}`, admin, { version: 1, status: 'done', confirmation: 'accept', resolution: 'Inspected snapshot.' })).statusCode).toBe(200);
+    expect((await decide((await pending('reviewable'))!.id, 'approve')).statusCode).toBe(200);
+    expect((await call('GET', `/api/tasks/${task.id}`, admin)).json().task).toMatchObject({ status: 'done', resolution: expect.stringMatching(/^Approved by /) });
     const published = (await call('GET', '/api/catalog', admin)).json().skills.find((entry: { name: string }) => entry.name === 'reviewable');
     expect((await call('GET', `/api/skills/${published.id}`, admin)).json().files).toEqual(skillFiles('Submitted content'));
     const ordinary = (await call('POST', '/api/tasks', admin, { title: 'Ordinary task', projectKey: 'ORG' })).json().task;
     expect((await call('GET', `/api/tasks/${ordinary.id}`, admin)).json().publication).toBeNull();
+  });
+
+  it('treats the task that tracks a proposal like any other: deleting it leaves the proposal waiting, and an admin can still decide it', async () => {
+    const skill = (await call('POST', '/api/skills', member, { name: 'tracked-only', description: 'Mine.', files: skillFiles('Mine') })).json().skill;
+    const proposal = (await call('POST', `/api/skills/${skill.id}/publish`, member)).json();
+    const task = (await call('GET', '/api/tasks?projectKey=ORG', admin)).json().tasks.find((entry: { identifier: string }) => entry.identifier === proposal.task.identifier);
+    expect((await call('DELETE', `/api/tasks/${task.id}`, admin, { confirmation: 'delete' })).statusCode).toBe(200);
+    const waiting = await pending('tracked-only');
+    expect(waiting).toMatchObject({ name: 'tracked-only', task: null });
+    expect((await decide(waiting!.id, 'approve')).json()).toEqual({ status: 'published', task: null });
+    expect((await call('GET', '/api/catalog', admin)).json().skills.some((entry: { name: string; scope: string }) => entry.name === 'tracked-only' && entry.scope === 'organization')).toBe(true);
   });
 
   it('does not approve a publication over an organization skill changed after submission', async () => {
@@ -236,10 +261,12 @@ describe('organization definitions in the database', () => {
     const task = (await call('GET', '/api/tasks?projectKey=ORG', admin)).json().tasks.find((entry: { identifier: string }) => entry.identifier === proposal.task.identifier);
     await call('PUT', `/api/skills/${shared.id}`, admin, { version: 1, description: 'Concurrent admin edit.', files: skillFiles('Keep admin edit') });
     expect((await call('GET', `/api/tasks/${task.id}`, admin)).json().publication.targetVersion).toBe(1);
-    expect((await call('PATCH', `/api/tasks/${task.id}`, admin, { version: 1, status: 'done', confirmation: 'accept', resolution: 'Stale approval.' })).statusCode).toBe(409);
+    const stale = await decide((await pending('publication-race'))!.id, 'approve');
+    expect(stale.statusCode).toBe(409);
+    expect(stale.json().error).toMatch(/changed after this was proposed/);
     expect((await call('GET', `/api/tasks/${task.id}`, admin)).json()).toMatchObject({ task: { status: 'in_review', version: 1 }, publication: { status: 'pending' } });
     expect((await call('GET', `/api/skills/${shared.id}`, admin)).json()).toMatchObject({ skill: { version: 2 }, files: skillFiles('Keep admin edit') });
-    expect((await call('PATCH', `/api/tasks/${task.id}`, admin, { version: 1, status: 'cancelled', confirmation: 'cancel', resolution: 'Resubmit against the current version.' })).statusCode).toBe(200);
+    expect((await decide((await pending('publication-race'))!.id, 'reject')).statusCode).toBe(200);
   });
 
   it('returns a controlled conflict for archived skill names and forks', async () => {
@@ -260,9 +287,9 @@ describe('organization definitions in the database', () => {
     const proposal = (await call('POST', `/api/skills/${personal.id}/publish`, member)).json();
     const task = (await call('GET', '/api/tasks?projectKey=ORG', admin)).json().tasks.find((entry: { identifier: string }) => entry.identifier === proposal.task.identifier);
     await call('POST', '/api/skills', admin, { name: 'new-target-race', scope: 'organization', description: 'Created concurrently.', files: skillFiles('Existing organization content') });
-    expect((await call('PATCH', `/api/tasks/${task.id}`, admin, { version: 1, status: 'done', confirmation: 'accept', resolution: 'Conflicting new target.' })).statusCode).toBe(409);
+    expect((await decide((await pending('new-target-race'))!.id, 'approve')).statusCode).toBe(409);
     expect((await call('GET', `/api/tasks/${task.id}/events`, admin)).json().events).toHaveLength(1);
-    expect((await call('PATCH', `/api/tasks/${task.id}`, admin, { version: 1, status: 'cancelled', confirmation: 'cancel', resolution: 'Resubmit.' })).statusCode).toBe(200);
+    expect((await decide((await pending('new-target-race'))!.id, 'reject')).statusCode).toBe(200);
     expect((await call('DELETE', `/api/tasks/${task.id}`, admin, { confirmation: 'delete' })).statusCode).toBe(200);
   });
 

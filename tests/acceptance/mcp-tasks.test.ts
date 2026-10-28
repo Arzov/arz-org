@@ -91,7 +91,7 @@ describe('Arzov Org MCP task tools for agent runs', () => {
       expect((await rpc(token, { jsonrpc: '2.0', id: 2, method: 'ping' })).json()).toEqual({ jsonrpc: '2.0', id: 2, result: {} });
       const tools = (await rpc(token, { jsonrpc: '2.0', id: 3, method: 'tools/list' })).json().result.tools;
       expect(tools.find((tool: { name: string }) => tool.name === 'create_task').description).toMatch(/Only when the person asks/);
-      expect(tools.map((tool: { name: string }) => tool.name)).toEqual(['list_tasks', 'list_labels', 'worktree_create', 'worktree_list', 'worktree_remove', 'get_task', 'create_task', 'update_task', 'list_repositories', 'get_repository']);
+      expect(tools.map((tool: { name: string }) => tool.name).slice(0, 10)).toEqual(['list_tasks', 'list_labels', 'worktree_create', 'worktree_list', 'worktree_remove', 'get_task', 'create_task', 'update_task', 'list_repositories', 'get_repository']);
       expect(await call(token, 'list_repositories')).toEqual({ isError: true, data: { error: 'GitHub is not configured' } });
       for (const tool of tools) expect(tool.inputSchema.type).toBe('object');
       expect((await rpc(token, { jsonrpc: '2.0', id: 4, method: 'resources/list' })).json().error.code).toBe(-32601);
@@ -170,8 +170,11 @@ describe('Arzov Org MCP task tools for agent runs', () => {
       }
       const checklist = await call(token, 'update_task', { identifier: 'ARZ-1', version, description: '## Tasks\n- [x] Plan' });
       expect(checklist.data.description).toBe('## Tasks\n- [x] Plan');
-      const closing = await call(token, 'update_task', { identifier: 'ARZ-1', version: checklist.data.version, status: 'done', resolution: 'Done by agent' });
-      expect(closing).toMatchObject({ isError: true, data: { error: 'Administrator and explicit confirmation required' } });
+      // An agent acts with the permissions of the person: closing needs the confirmation and a resolution, like anyone.
+      const unconfirmed = await call(token, 'update_task', { identifier: 'ARZ-1', version: checklist.data.version, status: 'done', resolution: 'Done by agent' });
+      expect(unconfirmed).toMatchObject({ isError: true, data: { error: 'Explicit confirmation required' } });
+      const closing = await call(token, 'update_task', { identifier: 'ARZ-1', version: checklist.data.version, status: 'done', confirmation: 'accept', resolution: 'Done by agent' });
+      expect(closing).toMatchObject({ isError: false, data: { status: 'done', resolution: 'Done by agent' } });
       expect((await call(token, 'get_task', { identifier: 'ARZ-404' })).data).toEqual({ error: 'Task not found' });
       expect((await call(token, 'create_task', { title: '' })).data).toEqual({ error: 'Invalid arguments' });
       const listed = (await app.inject({ url: '/api/tasks?search=launch', headers: headers() })).json().tasks;

@@ -25,7 +25,7 @@ Tasks: organization work record; read/write only through `arzov` MCP `list_tasks
 | PRs | Manual `pullRequests: { repository, number }[]`; registered AND attached repository; offline save unverified; remove dependent refs when detaching, preserve historical refs |
 
 ## Status
-`backlog` → `todo` → `in_progress` → `in_review`; may advance through `in_review`, update checklist, never accept (`done`)/cancel. Human admin only, resolution required; propose in chat: outcome, validation, references, remainder.
+`backlog` → `todo` → `in_progress` → `in_review` (also `blocked`); `done` from any open status; `cancelled`. Anyone (you act for the person) may move a task through any status: do it when the person asks. Closing, cancelling or reopening needs `confirmation` (`accept` / `cancel` / `reopen`) and, for closing and cancelling, a `resolution`: outcome, validation, references, remainder. When or whether to close is up to the organization's skills.
 
 - `get_task` first; update current `version`, never duplicate; conflict → reread/reapply.
 - Decisions/evidence in Task, not chat alone.

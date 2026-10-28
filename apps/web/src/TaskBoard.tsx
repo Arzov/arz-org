@@ -74,7 +74,7 @@ export function TaskBoard({ catalog, user, onSessionExpired, onCatalogChanged }:
     try { id = event.dataTransfer.getData('text/plain'); } catch { return; }
     const task = tasks.find(task => task.id === id);
     if (!task) return;
-    const transition = dragTransition(task, status, user.role);
+    const transition = dragTransition(task, status);
     if (transition === 'unchanged') return;
     setMoveError(''); setMoveNotice('');
     if (transition === 'invalid') {

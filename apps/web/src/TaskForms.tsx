@@ -139,7 +139,8 @@ function TaskDetailsForm({ initialTask, catalog, user, onClose, onSaved, onSessi
   useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
   const path = `/api/tasks/${encodeURIComponent(task.id)}`;
   const archived = !!task.archivedAt;
-  const readOnly = archived || (user.role !== 'admin' && (task.status === 'done' || task.status === 'cancelled'));
+  // Finished work stays editable for everyone; only an archived task is read-only.
+  const readOnly = archived;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -185,8 +186,6 @@ function TaskDetailsForm({ initialTask, catalog, user, onClose, onSaved, onSessi
   if (status !== task.status) changes.status = status;
   const dirty = Object.keys(changes).length > 1;
   const unsavedEdits = dirty || draft.title !== task.title || attachmentsBlocked;
-  const canRequestReview = user.role !== 'admin' && task.status === 'in_progress';
-  const awaitingApproval = user.role !== 'admin' && task.status === 'in_review';
   const required = requiredConfirmation(task.status, status);
   const closing = status !== task.status && (status === 'done' || status === 'cancelled');
   async function save(event: FormEvent) {
@@ -201,11 +200,6 @@ function TaskDetailsForm({ initialTask, catalog, user, onClose, onSaved, onSessi
     if (required) input.confirmation = required;
     if (closing) input.resolution = resolution;
     await persistTask(path, input, 'PATCH');
-  }
-
-  async function requestReview() {
-    if (inFlight.current || pending || loading || stale || unsavedEdits || !canRequestReview) return;
-    await persistTask(`${path}/request-review`, { version: task.version });
   }
 
   async function removeTask() {
@@ -251,7 +245,7 @@ function TaskDetailsForm({ initialTask, catalog, user, onClose, onSaved, onSessi
     {loading && <p role="status" className="muted">Loading current details…</p>}
     {!loading && !stale && publication && <section aria-labelledby="submitted-skill-title">
       <h3 id="submitted-skill-title">Submitted skill version</h3>
-      <p>This immutable snapshot is the exact content submitted for review. Accepting this task reviews these files, not the personal skill's current draft.</p>
+      <p>This immutable snapshot is the exact content submitted for review, not the personal skill's current draft. An admin approves or rejects it in Skills; this task only tracks it.</p>
       <dl><dt>Name</dt><dd>{publication.name}</dd><dt>Source version</dt><dd>{publication.sourceVersion}</dd>
         <dt>Target version</dt><dd>{publication.targetVersion ?? 'New organization skill'}</dd><dt>Publication status</dt><dd>{publication.status}</dd></dl>
       <p>{publication.description}</p>
@@ -266,19 +260,17 @@ function TaskDetailsForm({ initialTask, catalog, user, onClose, onSaved, onSessi
       <p id="task-project-note" className="form-note">The project defines the task identifier and cannot change.</p>
       <TaskFields draft={draft} setDraft={setDraft} catalog={catalog} projectKey={task.projectKey} user={user} holder={task.assignee} attachmentEditor={attachmentEditor} setAttachmentEditor={setAttachmentEditor} />
       <label htmlFor="task-status">Status</label>
-      <Select id="task-status" value={status} onChange={value => { setStatus(value as TaskStatus); setConfirmation(''); setNotice(''); }} options={statusChoices(task, user.role).map(value => ({ value, label: statusNames[value] }))} />
-      {required && <div className="confirmation-panel"><h3>Administrator confirmation</h3>
+      <Select id="task-status" value={status} onChange={value => { setStatus(value as TaskStatus); setConfirmation(''); setNotice(''); }} options={statusChoices(task).map(value => ({ value, label: statusNames[value] }))} />
+      {required && <div className="confirmation-panel"><h3>Confirmation</h3>
         <p>This will {required === 'accept' ? 'accept completed work' : required === 'cancel' ? 'cancel this task' : 'reopen terminal work'}. No action is sent until you confirm and save.</p>
         <label htmlFor="task-confirmation">Type {required} to confirm</label><input id="task-confirmation" autoComplete="off" value={confirmation} onChange={event => setConfirmation(event.target.value)} />
         {closing && <><label htmlFor="task-resolution">Resolution comment</label>
           <textarea id="task-resolution" rows={4} maxLength={8000} placeholder="What was done, validation, references and anything left open." value={resolution} onChange={event => setResolution(event.target.value)} /></>}
       </div>}
-      {user.role !== 'admin' && <p className="form-note">Only administrators can accept, cancel, or reopen tasks.</p>}
     </fieldset>
-      {archived ? <p className="notice">This task is archived. Restore it to edit.</p> : readOnly && <p className="notice">Terminal tasks are read-only for collaborators.</p>}
-      {canRequestReview && !loading && unsavedEdits && <p id="review-save-note" className="form-note">Save or discard your changes before submitting for review.</p>}
+      {archived && <p className="notice">This task is archived. Restore it to edit.</p>}
       <div className="form-actions is-split"><button type="button" className="ghost" disabled={pending || loading} onClick={() => { setAttachmentEditor(emptyAttachmentEditor()); setLoading(true); setReload(value => value + 1); }}>{stale ? 'Reload task' : 'Discard changes'}</button>
-        <span className="button-group">{canRequestReview && !loading && <button type="button" onClick={requestReview} disabled={pending || stale || unsavedEdits} aria-describedby={unsavedEdits ? 'review-save-note' : undefined}>Submit for review</button>}
+        <span className="button-group">
         <button className="primary" type="submit" disabled={pending || loading || readOnly || stale || !dirty || attachmentsBlocked || (required !== undefined && confirmation !== required) || (closing && !resolution.trim())} aria-describedby={attachmentsBlocked ? 'attachment-edit-note' : undefined}>{pending ? 'Saving…' : 'Save changes'}</button></span>
       </div>
     </form>
@@ -290,7 +282,7 @@ function TaskDetailsForm({ initialTask, catalog, user, onClose, onSaved, onSessi
         <button type="button" className="danger solid" disabled={pending || deleteConfirmation !== 'delete'} onClick={() => void removeTask()}>Delete permanently</button></div>
     </div>}
     {error && <p className="error" role="alert">{error}</p>}
-    {(awaitingApproval || notice) && <p className="notice" role="status">{awaitingApproval ? 'This task is awaiting administrator approval.' : notice}</p>}
+    {notice && <p className="notice" role="status">{notice}</p>}
     <PullRequestList {...linked} pulls={linked.pulls[task.id]} />
     {task.resolution && <section className="task-resolution" aria-labelledby="resolution-title"><h3 id="resolution-title">Resolution</h3><Markdown>{task.resolution}</Markdown></section>}
     <section className="task-audit" aria-labelledby="activity-title"><h3 id="activity-title">Activity</h3>

@@ -30,7 +30,6 @@ it('upgrades synthetic 0013 pending proposals without inferring approval targets
     for (const version of [0, Number.NaN]) expect(() => definitions.updateAgent('ceo', { ...current.agent, instructions: current.instructions, version }, { id: adminId, organizationId, role: 'admin' }, now)).toThrow(/positive integer version/i);
     const skill = definitions.createSkill('legacy-review', { description: 'Submitted.', files: { 'SKILL.md': '# Submitted legacy content' } }, 'personal', member, now).skill;
     taskId = definitions.publishSkill(skill.id, member, now).task.id;
-    expect(() => store.tasks.in(organizationId).remove(taskId)).toThrow(/pending publication/i);
     expect(definitions.publication(taskId, { id: adminId, organizationId, role: 'admin' })).toMatchObject({ sourceVersion: 1, files: { 'SKILL.md': '# Submitted legacy content' } });
     expect(definitions.publication(taskId, { id: 'another-member', organizationId, role: 'collaborator' })).toBeNull();
   } finally { store.close(); }
@@ -46,14 +45,18 @@ it('upgrades synthetic 0013 pending proposals without inferring approval targets
     const tasks = store.tasks.in(organizationId!);
     const definitions = store.definitions.in(organizationId!);
     expect(definitions.publication(taskId!, admin)).toMatchObject({ sourceVersion: 1, files: { 'SKILL.md': '# Submitted legacy content' } });
-    expect(() => tasks.patch(taskId!, { version: 1, status: 'done', confirmation: 'accept', resolution: 'Not safe to infer target.' }, admin, now)).toThrow(/legacy publication/i);
+    const legacyProposal = definitions.pendingPublications(admin)[0]!;
+    expect(legacyProposal).toMatchObject({ name: 'legacy-review', legacy: true });
+    expect(() => definitions.decidePublication(legacyProposal.id, 'approve', admin, now)).toThrow(/legacy publication/i);
     expect(tasks.get(taskId!)).toMatchObject({ version: 1, status: 'in_review' });
     expect(tasks.events(taskId!)).toHaveLength(1);
-    expect(tasks.patch(taskId!, { version: 1, status: 'cancelled', confirmation: 'cancel', resolution: 'Cancel then resubmit against a known target.' }, admin, now)).toMatchObject({ status: 'cancelled' });
+    expect(definitions.decidePublication(legacyProposal.id, 'reject', admin, now)).toEqual({ status: 'rejected', task: expect.any(String) });
+    expect(tasks.get(taskId!)).toMatchObject({ status: 'cancelled', resolution: expect.stringMatching(/^Rejected by /) });
     const member = { id: memberId!, organizationId: organizationId!, role: 'collaborator' as const };
     const skill = definitions.catalog(member).skills.find(entry => entry.name === 'legacy-review')!;
     const fresh = definitions.publishSkill(skill.id, member, now).task;
-    expect(tasks.patch(fresh.id, { version: 1, status: 'done', confirmation: 'accept', resolution: 'Reviewed resubmitted snapshot.' }, admin, now)).toMatchObject({ status: 'done' });
+    expect(definitions.decidePublication(definitions.pendingPublications(admin)[0]!.id, 'approve', admin, now)).toMatchObject({ status: 'published' });
+    expect(tasks.get(fresh.id)).toMatchObject({ status: 'done' });
     const other = store.organizations.create({ key: 'OTH', name: 'Other', createdBy: adminId! }, now);
     expect(store.definitions.in(other.id).publication(fresh.id, { ...admin, organizationId: other.id })).toBeNull();
   } finally { store.close(); }

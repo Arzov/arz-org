@@ -21,10 +21,12 @@ const collaborator = { ...admin, role: 'collaborator' as const };
 const versions = [{ number: 2, authorName: 'Ada Admin', note: 'Tighter steps', createdAt: '2026-10-20T10:00:00Z', task: 'ORG-3' }];
 type Route = (path: string, init?: RequestInit) => Response | undefined;
 function server(route: Route = () => undefined) {
-  const fetchMock = vi.fn(async (path: string, init?: RequestInit) => route(path, init) ?? json({ error: 'Not found' }, 404));
+  // The pending-publications panel reads its own list on mount; tests here only count the page's own calls.
+  const fetchMock = vi.fn(async (path: string, init?: RequestInit) => path === '/api/publications' ? json({ publications: [] }) : route(path, init) ?? json({ error: 'Not found' }, 404));
   vi.stubGlobal('fetch', fetchMock);
   return fetchMock;
 }
+const own = (mock: ReturnType<typeof vi.fn>) => mock.mock.calls.filter(([path]) => path !== '/api/publications');
 const tab = (name: RegExp) => screen.getByRole('tab', { name });
 async function act(skill: string, action: string) {
   await userEvent.click(screen.getByRole('button', { name: `Actions for ${skill}` }));
@@ -66,7 +68,7 @@ describe('skills page', () => {
     const save = screen.getByRole('button', { name: 'Save skill' });
     expect(save).toBeDisabled();
     fireEvent.submit(save.closest('form')!);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(own(fetchMock)).toHaveLength(1);
   });
 
   it('separates organization, personal and built-in skills and shows read-only built-in details', async () => {
@@ -90,7 +92,7 @@ describe('skills page', () => {
     expect(within(dialog).getByText(/Ships with the app/)).toBeInTheDocument();
     expect(within(dialog).getByText('No earlier versions.')).toBeInTheDocument();
     expect(within(dialog).queryByRole('button', { name: /Edit/ })).toBeNull();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(own(fetchMock)).toHaveLength(1);
     await userEvent.click(within(dialog).getByRole('button', { name: 'Close org-tasks' }));
     expect(screen.queryByRole('dialog')).toBeNull();
   });
@@ -159,7 +161,7 @@ describe('skills page', () => {
     fireEvent.change(within(dialog).getByLabelText('Content of big.md'), { target: { value: 'x'.repeat(100 * 1024 + 1) } });
     expect(within(dialog).getByText(/big.md is larger than 100 KB/)).toBeInTheDocument();
     fireEvent.submit(within(dialog).getByRole('button', { name: 'Save skill' }).closest('form')!);
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(own(fetchMock)).toHaveLength(0);
     fireEvent.change(within(dialog).getByLabelText('Content of big.md'), { target: { value: 'Small.' } });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save skill' }));
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('Not found');

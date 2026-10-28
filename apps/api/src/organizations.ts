@@ -19,7 +19,6 @@ const setupInput = z.strictObject({
   organization: z.strictObject({ name: z.string().trim().min(1).max(80), key: z.string().regex(ORGANIZATION_KEY) }),
 });
 const githubInput = z.strictObject({ login: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/) });
-const accessInput = z.strictObject({ mode: z.enum(['read', 'write']) });
 const switchInput = z.strictObject({ organizationId: z.string().min(1).max(64) });
 const memberInput = z.strictObject({ userId: z.string().min(1).max(128) });
 const roleInput = z.strictObject({ role: z.enum(['admin', 'collaborator']) });
@@ -71,7 +70,6 @@ export function registerOrganizationRoutes(server: FastifyInstance, options: {
   onSetupComplete: () => void;
   connections?: UserConnections;
   /** Whether this host can give agent runs a private filesystem view. */
-  sandbox?: () => Promise<{ available: boolean; detail: string }>;
   now: () => Date;
 }): void {
   const { persistence, now } = options;
@@ -170,24 +168,6 @@ export function registerOrganizationRoutes(server: FastifyInstance, options: {
     if (!actor) return;
     persistence.organizations.setGithubOrganization(actor.organizationId, null);
     return { login: null, membership: 'unlinked' };
-  });
-
-  // Whether agents only read or may run commands and change files; the latter only where the sandbox works.
-  const sandboxStatus = () => options.sandbox ? options.sandbox() : Promise.resolve({ available: false, detail: 'The isolation self-test is not configured on this server.' });
-  server.get('/api/organization/agent-access', async (request, reply) => {
-    const actor = await options.authorize(request, reply);
-    if (!actor) return;
-    return { mode: persistence.organizations.get(actor.organizationId)!.agentAccess, sandbox: await sandboxStatus() };
-  });
-  server.put('/api/organization/agent-access', async (request, reply) => {
-    const actor = await options.authorize(request, reply, true);
-    if (!actor) return;
-    const input = accessInput.safeParse(request.body);
-    if (!input.success) return fail(reply, 400, 'Invalid request');
-    const sandbox = await sandboxStatus();
-    if (input.data.mode === 'write' && !sandbox.available) return fail(reply, 409, `Agents cannot run commands on this server: ${sandbox.detail}`);
-    persistence.organizations.setAgentAccess(actor.organizationId, input.data.mode);
-    return { mode: input.data.mode, sandbox };
   });
 
   // Invitations: only admins invite, always as collaborators of their active organization.

@@ -5,27 +5,27 @@ import { DefinitionError, OrganizationError, ORGANIZATION_KEY, type openPersiste
 import type { Actor } from './organizations.ts';
 
 type Persistence = ReturnType<typeof openPersistence>;
-const slug = z.string().min(1).max(64);
-const agentInput = z.strictObject({
+export const slug = z.string().min(1).max(64);
+export const agentInput = z.strictObject({
   name: z.string().max(60), description: z.string().max(400), reportsTo: z.string().max(40).nullable(),
   skills: z.array(slug).max(50), instructions: z.string().max(20000), note: z.string().max(800).optional(),
 });
 const files = z.record(z.string().max(300), z.string()).refine((value) => Object.keys(value).length <= 100, 'Too many files');
-const skillInput = z.strictObject({ description: z.string().max(1024), files, note: z.string().max(800).optional() });
-const version = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER - 1);
+export const skillInput = z.strictObject({ description: z.string().max(1024), files, note: z.string().max(800).optional() });
+export const version = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER - 1);
 // JSON may escape each content character to six bytes; include bounded keys and metadata too.
 const agentBodyLimit = 256 * 1024;
 const skillBodyLimit = 6_000_000 + 256 * 1024;
-const projectInput = z.strictObject({ name: z.string().max(80), prefix: z.string().max(5), description: z.string().max(2000) });
+export const projectInput = z.strictObject({ name: z.string().max(80), prefix: z.string().max(5), description: z.string().max(2000) });
 // A new project's key is its first prefix unless one is given.
-const newProjectInput = projectInput.extend({ key: z.string().max(5), prefix: z.string().max(5).optional() });
+export const newProjectInput = projectInput.extend({ key: z.string().max(5), prefix: z.string().max(5).optional() });
 const branchModel = z.strictObject({
   description: z.string().max(2000),
   branches: z.array(z.strictObject({ pattern: z.string().min(1).max(120), purpose: z.string().max(200).optional(), base: z.string().max(120).optional(), target: z.string().max(120).optional() })).max(30),
   mergeStrategy: z.enum(['no-ff', 'squash', 'rebase', 'fast-forward', 'direct']).optional(),
   neverDelete: z.array(z.string().min(1).max(120)).max(30),
 });
-const repositoryInput = z.strictObject({ github: z.string().max(140), layer: z.string().max(60), purpose: z.string().max(400), branchModel: branchModel.nullable().optional() });
+export const repositoryInput = z.strictObject({ github: z.string().max(140), layer: z.string().max(60), purpose: z.string().max(400), branchModel: branchModel.nullable().optional() });
 const keyParams = z.strictObject({ key: slug });
 const idParams = z.strictObject({ id: z.string().min(1).max(80) });
 const repositoryParams = z.strictObject({ key: slug, id: z.string().min(1).max(80) });
@@ -66,6 +66,14 @@ export function registerDefinitionRoutes(server: FastifyInstance, options: {
   server.delete('/api/agents/:key', route((request, _reply, actor, definitions) => {
     const result = definitions.removeAgent(keyParams.parse(request.params).key, actor, now());
     return { removed: true, task: task(result.task) };
+  }));
+
+  // Publishing a personal skill to the organization is approved here, on the skill: it never depends on a task.
+  server.get('/api/publications', route((_request, _reply, actor, definitions) => ({ publications: definitions.pendingPublications(actor) })));
+  server.post('/api/publications/:id/decision', route((request, _reply, actor, definitions) => {
+    const { id } = idParams.parse(request.params);
+    const { decision } = z.strictObject({ decision: z.enum(['approve', 'reject']) }).parse(request.body);
+    return definitions.decidePublication(id, decision, actor, now());
   }));
 
   server.get('/api/skills/:id', route((request, _reply, actor, definitions) => definitions.skill(idParams.parse(request.params).id, actor)));

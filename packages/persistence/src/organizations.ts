@@ -5,7 +5,7 @@ import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
 import * as schema from './schema.ts';
 
 export type OrganizationRole = 'admin' | 'collaborator';
-export interface Organization { id: string; key: string; name: string; description: string; githubOrganization: string | null; agentAccess: 'read' | 'write' }
+export interface Organization { id: string; key: string; name: string; description: string; githubOrganization: string | null }
 export interface Member { userId: string; name: string; email: string; role: OrganizationRole; joinedAt: string }
 
 export class OrganizationError extends Error {
@@ -14,7 +14,7 @@ export class OrganizationError extends Error {
 
 /** Organization keys are three uppercase letters, like `ARZ`. */
 export const ORGANIZATION_KEY = /^[A-Z]{3}$/;
-const view = (row: typeof schema.organization.$inferSelect): Organization => ({ id: row.id, key: row.key, name: row.name, description: row.description, githubOrganization: row.githubOrganization, agentAccess: row.agentAccess });
+const view = (row: typeof schema.organization.$inferSelect): Organization => ({ id: row.id, key: row.key, name: row.name, description: row.description, githubOrganization: row.githubOrganization });
 
 /** Organizations and memberships. Roles live on the membership: a person can be admin in one and collaborator in another. */
 export function createOrganizationStore(sqlite: Database.Database, db: BetterSQLite3Database<typeof schema>, onCreated: (organizationId: string, createdBy: string, now: Date) => void) {
@@ -74,9 +74,6 @@ export function createOrganizationStore(sqlite: Database.Database, db: BetterSQL
     /** The linked GitHub organization login, or `null` to unlink. */
     setGithubOrganization(organizationId: string, login: string | null) {
       db.update(schema.organization).set({ githubOrganization: login }).where(eq(schema.organization.id, organizationId)).run();
-    },
-    setAgentAccess(organizationId: string, mode: 'read' | 'write') {
-      db.update(schema.organization).set({ agentAccess: mode }).where(eq(schema.organization.id, organizationId)).run();
     },
     members,
     join(organizationId: string, userId: string, role: OrganizationRole, now: Date) {

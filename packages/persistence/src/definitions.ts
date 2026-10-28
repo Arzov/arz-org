@@ -3,7 +3,7 @@ import type Database from 'better-sqlite3';
 import { and, asc, desc, eq, isNull } from 'drizzle-orm';
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
 import type { CustomBranchModel } from '../../domain/src/branch-model.ts';
-import type { Task, TaskActor } from '../../domain/src/tasks.ts';
+import { TaskError, closesTask, type Task, type TaskActor } from '../../domain/src/tasks.ts';
 import {
   AGENT_KEY, assertAgentGraph, assertSkillName, BUILTIN_SKILLS, DEFAULT_AGENT, DefinitionError, PROJECT_KEY, PROJECT_PREFIX, RESERVED_PREFIX, validateSkillFiles,
 } from '../../definitions/src/index.ts';
@@ -319,7 +319,7 @@ export function createDefinitionStore(sqlite: Database.Database, db: BetterSQLit
             const targetId = applyPublication(row, version, actor.id, task.id, now);
             return { status: 'published' as const, skill: skillView(skillRows().find((entry) => entry.id === targetId)!), task };
           }
-          const task = orgTasks.create({ title: `Publish skill ${row.name}`, description: `${summary}\n\n## Tasks\n- [ ] Review the skill content\n- [ ] Accept (done) to publish, or cancel`, projectKey: SYSTEM_PROJECT.key, status: 'in_review' }, actor, now);
+          const task = orgTasks.create({ title: `Publish skill ${row.name}`, description: `${summary}\n\n## Tasks\n- [ ] An admin reviews and approves or rejects it in Skills (Pending publications). This task only tracks it.`, projectKey: SYSTEM_PROJECT.key, status: 'in_review' }, actor, now);
           db.insert(schema.skillPublication).values({
             id: randomUUID(), organizationId, sourceSkillId: row.id, sourceVersionId: version.id,
             targetSkillId: target?.id ?? null, targetVersion: target ? latestSkill(target.id).number : 0,
@@ -349,22 +349,51 @@ export function createDefinitionStore(sqlite: Database.Database, db: BetterSQLit
         if (!version) return null;
         return { name: source.name, description: version.description, files: version.files, sourceVersion: version.number, targetVersion: publication.targetVersion > 0 ? publication.targetVersion : null, status: publication.status };
       },
-      /** Called when a task closes: a pending publication is applied (done) or rejected (cancelled). */
-      taskClosed(taskId: string, status: 'done' | 'cancelled', now: Date) {
-        const publication = db.select().from(schema.skillPublication).where(and(eq(schema.skillPublication.organizationId, organizationId), eq(schema.skillPublication.taskId, taskId), eq(schema.skillPublication.status, 'pending'))).get();
-        if (!publication) return;
-        if (status === 'done') {
-          // Legacy proposals have no trustworthy target snapshot; cancel and resubmit rather than infer it.
-          if (publication.targetVersion < 0) throw new DefinitionError(409, 'Cancel and resubmit this legacy publication');
-          const source = db.select().from(schema.skill).where(eq(schema.skill.id, publication.sourceSkillId)).get()!;
-          const version = db.select().from(schema.skillVersion).where(eq(schema.skillVersion.id, publication.sourceVersionId)).get()!;
-          const target = publicationTarget(source);
-          if ((target?.id ?? null) !== publication.targetSkillId || (target ? latestSkill(target.id).number : 0) !== publication.targetVersion) {
-            throw new DefinitionError(409, 'Publication target changed; cancel and resubmit');
+      /** Pending proposals: an admin sees every one, anyone else only their own. */
+      pendingPublications(viewer: Actor) {
+        const pending = db.select().from(schema.skillPublication)
+          .where(and(eq(schema.skillPublication.organizationId, organizationId), eq(schema.skillPublication.status, 'pending'))).orderBy(asc(schema.skillPublication.createdAt)).all();
+        return pending.flatMap((publication) => {
+          const source = db.select().from(schema.skill).where(eq(schema.skill.id, publication.sourceSkillId)).get();
+          const version = db.select().from(schema.skillVersion).where(eq(schema.skillVersion.id, publication.sourceVersionId)).get();
+          if (!source || !version || (viewer.role !== 'admin' && source.ownerUserId !== viewer.id)) return [];
+          return [{
+            id: publication.id, name: source.name, description: version.description, files: version.files, sourceVersion: version.number,
+            targetVersion: publication.targetVersion > 0 ? publication.targetVersion : null, legacy: publication.targetVersion < 0,
+            proposedBy: { id: version.authorId, name: userName(version.authorId) }, task: identifier(publication.taskId), createdAt: iso(publication.createdAt),
+          }];
+        });
+      },
+      /**
+       * An admin approves (the content becomes the organization skill) or rejects a proposal. The task that tracks it is a plain
+       * record: it is closed here for traceability, but closing or deleting it by hand never changes the publication.
+       */
+      decidePublication(id: string, decision: 'approve' | 'reject', actor: Actor, now: Date) {
+        admin(actor);
+        return transaction(() => {
+          const publication = db.select().from(schema.skillPublication).where(and(eq(schema.skillPublication.organizationId, organizationId), eq(schema.skillPublication.id, id), eq(schema.skillPublication.status, 'pending'))).get();
+          if (!publication) throw new DefinitionError(404, 'Publication not found, or already decided.');
+          if (decision === 'approve') {
+            // Legacy proposals have no trustworthy target snapshot; reject and ask for a resubmission rather than infer it.
+            if (publication.targetVersion < 0) throw new DefinitionError(409, 'Reject this legacy publication and ask for a resubmission.');
+            const source = db.select().from(schema.skill).where(eq(schema.skill.id, publication.sourceSkillId)).get()!;
+            const version = db.select().from(schema.skillVersion).where(eq(schema.skillVersion.id, publication.sourceVersionId)).get()!;
+            const target = publicationTarget(source);
+            if ((target?.id ?? null) !== publication.targetSkillId || (target ? latestSkill(target.id).number : 0) !== publication.targetVersion) {
+              throw new DefinitionError(409, 'The organization skill changed after this was proposed. Reject it and ask for a resubmission.');
+            }
+            applyPublication(source, version, version.authorId, publication.taskId, now);
           }
-          applyPublication(source, version, version.authorId, taskId, now);
-        }
-        db.update(schema.skillPublication).set({ status: status === 'done' ? 'published' : 'rejected', decidedAt: now }).where(eq(schema.skillPublication.id, publication.id)).run();
+          db.update(schema.skillPublication).set({ status: decision === 'approve' ? 'published' : 'rejected', decidedAt: now }).where(eq(schema.skillPublication.id, publication.id)).run();
+          const approved = decision === 'approve';
+          try {
+            const tracking = orgTasks.get(publication.taskId);
+            if (!closesTask(tracking.status) && !tracking.archivedAt) {
+              orgTasks.patch(tracking.id, { version: tracking.version, status: approved ? 'done' : 'cancelled', confirmation: approved ? 'accept' : 'cancel', resolution: `${approved ? 'Approved' : 'Rejected'} by ${userName(actor.id)}.` }, actor, now);
+            }
+          } catch (error) { if (!(error instanceof TaskError)) throw error; }
+          return { status: approved ? 'published' as const : 'rejected' as const, task: identifier(publication.taskId) };
+        });
       },
 
       // Projects --------------------------------------------------------------------------------------------------------
@@ -454,7 +483,5 @@ export function createDefinitionStore(sqlite: Database.Database, db: BetterSQLit
 
   return {
     in: scoped,
-    /** Every organization's pending publications decided by closing their tasks. */
-    taskClosed(organizationId: string, taskId: string, status: 'done' | 'cancelled', now: Date) { scoped(organizationId).taskClosed(taskId, status, now); },
   };
 }

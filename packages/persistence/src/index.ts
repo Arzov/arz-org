@@ -63,7 +63,6 @@ export function openPersistence(path: string) {
 
     const tasks = createTaskStore(sqlite, db);
     const definitions = createDefinitionStore(sqlite, db, tasks);
-    tasks.onClosed((organizationId, taskId, status, now) => definitions.taskClosed(organizationId, taskId, status, now));
     // A new organization starts with the ORG scope and the default agent.
     const organizations = createOrganizationStore(sqlite, db, (organizationId, createdBy, now) => {
       tasks.initializeCatalog(organizationId);

@@ -27,6 +27,7 @@
     { "idx": 22, "version": "6", "when": 1793000000022, "tag": "0022_reset_runtime_sessions", "breakpoints": true },
     { "idx": 23, "version": "6", "when": 1793000000023, "tag": "0023_task_assignee", "breakpoints": true },
     { "idx": 24, "version": "6", "when": 1793000000024, "tag": "0024_worktrees", "breakpoints": true },
-    { "idx": 25, "version": "6", "when": 1793000000025, "tag": "0025_agent_access", "breakpoints": true }
+    { "idx": 25, "version": "6", "when": 1793000000025, "tag": "0025_agent_access", "breakpoints": true },
+    { "idx": 26, "version": "6", "when": 1793000000026, "tag": "0026_agent_access_always", "breakpoints": true }
   ]
 }

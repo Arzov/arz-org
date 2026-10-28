@@ -116,9 +116,9 @@ export function registerChatRoutes(server: FastifyInstance, options: {
     try {
       const personal = options.environment?.(actor.id);
       prepared = await options.workspace(run, actor);
-      // Agents may run commands and change files only when an admin allowed it AND this host proves it can sandbox them: otherwise read-only.
+      // Agents may run commands and change files wherever this host proves it can sandbox them; otherwise they stay read-only.
       const home = personal?.env.HOME;
-      const write = !!home && persistence.organizations.get(actor.organizationId)?.agentAccess === 'write' && !!(await options.sandbox?.())?.available;
+      const write = !!home && !!(await options.sandbox?.())?.available;
       const built = adapter.invocation({
         model, effort: run.effort, sessionRef: run.runtimeSessionId, resume: run.resume, cwd: prepared.cwd, prompt,
         systemPrompt: `${prepared.systemPrompt}\n\n${runtimeInstructions(run.harness, prepared.subagents.map((agent) => agent.key), { write })}`, subagents: prepared.subagents, mcp: context?.mcp,

@@ -6,6 +6,7 @@ import { Confirm, expired, MarkdownField, recorded, send, typedKey, useWrite, Ve
 import { Markdown } from './Markdown';
 import { Modal } from './Modal';
 import { bytes, filesProblem, formatBytes, nameProblem, SKILL_FILE, type SkillFile } from './skillFiles';
+import { PendingPublications } from './PendingPublications';
 import { Badge } from './ui/Badge';
 import { Button } from './ui/Button';
 import { Field } from './ui/Field';
@@ -194,6 +195,7 @@ export function SkillsPage({ data, user, onSessionExpired, onChanged }: { data: 
     <PageHeader title="Skills" description="Reusable capabilities agents load on demand. Personal skills work only in your own chats until they are published."
       actions={<Button variant="primary" icon={Plus} onClick={() => { setNotice(''); setEditing({}); }}>New skill</Button>} />
     {notice && <Notice tone="success">{notice}</Notice>}
+    <PendingPublications admin={admin} reload={data.revision.length + (notice ? 1 : 0)} onSessionExpired={onSessionExpired} onDecided={message => done(message)} />
     {action.error && <Notice tone="error">{action.error}</Notice>}
     <div className="tabs" role="tablist" aria-label="Skill groups">{tabs.map(entry => <button key={entry.key} type="button" role="tab" id={`skills-tab-${entry.key}`} aria-controls="skills-panel" aria-selected={tab === entry.key}
       className={tab === entry.key ? 'is-active' : undefined} onClick={() => setTab(entry.key)}>{entry.label} <span className="tab-count">{data.skills.filter(skill => skill.scope === entry.key).length}</span></button>)}</div>

@@ -25,7 +25,6 @@ export const organization = sqliteTable('organization', {
   description: text('description').notNull().default(''),
   githubOrganization: text('github_organization'),
   /** `write`: agents may run commands and change files inside a sandbox; `read`: they only read. */
-  agentAccess: text('agent_access', { enum: ['read', 'write'] }).notNull().default('read'),
   createdBy: text('created_by'),
   createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
 });

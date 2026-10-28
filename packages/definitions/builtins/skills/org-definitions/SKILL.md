@@ -10,12 +10,16 @@ Per-organization database owns definitions/history; admin direct changes record 
 | Definition | Who changes it | How |
 |---|---|---|
 | Personal skill | Owner only | Private chats; forks never shadow organization runtime skills |
-| Organization skill | Admins directly; collaborators propose | Fork → edit → publish; collaborator creates `in_review` `ORG` task; admin inspects immutable submitted snapshot in Task details before `done` (publish) or cancel (reject) |
+| Organization skill | Admins directly; collaborators propose | Fork → edit → publish; collaborator's proposal creates a tracking `ORG` task; an admin reviews the immutable submitted files under Skills → Pending publications and approves or rejects there (the task is a record only; moving it to `done` does not publish) |
 | Agent | Admins only | Organization-wide; ≥1 primary remains; primary → direct nondelegating subagents only; deeper graphs rejected |
 | Project, repository | Admins only | Prefix scopes new task identifiers; issued identifiers unchanged |
 | Built-in `org-*` skills | Nobody | Shipped immutable; always included on every agent |
 
+## Tools
+Everything the app does with definitions has an MCP tool, and you act with the permissions of the person you work for (an admin's agent can do what an admin does; otherwise the same refusals apply): `catalog_get`, `agent_get/create/update/remove`, `skill_get/create/update/remove/fork/publish`, `publication_list/decide`, `project_create/update`, `repository_add/update/remove`, `definitions_import`.
+- `definitions_import { folder }` (admins): loads an `arz-ai`-layout folder (`config/instance.yaml`, `agents/`, `skills/`, `projects/`) from any source. Clone the repository first with your GitHub tools under `~/repos` or `~/work`; the folder must be inside the person's home. Existing definitions get a new version. Import skills before agents that use them, and check the primary agent first: a different `ceo` key creates a second primary.
+
 ## Requests
 1. Clarify purpose, audience, success.
 2. Draft in chat: skill `SKILL.md` (name, one-line trigger description, instructions), optional references; agent name, purpose, manager, skills, instructions.
-3. Record `org` request via `create_task`: Objective, checklist, draft for human review; never apply definition changes yourself.
+3. Apply it with the tools above when the person asks, after confirming wide changes (replacing a primary agent, importing a whole folder). If the person's role does not allow it, say so and offer a proposal instead. A task is optional tracking only.

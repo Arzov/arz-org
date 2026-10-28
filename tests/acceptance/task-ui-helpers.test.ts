@@ -17,15 +17,13 @@ describe('task presentation boundary', () => {
     expect(requiredConfirmation('todo', 'cancelled')).toBe('cancel');
     expect(requiredConfirmation('done', 'todo')).toBe('reopen');
     expect(requiredConfirmation('cancelled', 'todo')).toBe('reopen');
-    expect(dragTransition(task, 'todo', 'admin')).toBe('unchanged');
-    expect(dragTransition(task, 'in_progress', 'collaborator')).toBe('move');
-    expect(dragTransition(task, 'done', 'admin')).toBe('confirmation');
-    expect(dragTransition(task, 'done', 'collaborator')).toBe('invalid');
-    expect(dragTransition(task, 'cancelled', 'admin')).toBe('confirmation');
-    expect(statusChoices({ ...task, status: 'in_review' }, 'admin')).toContain('done');
-    expect(statusChoices({ ...task, status: 'in_review' }, 'collaborator')).not.toContain('done');
-    expect(statusChoices({ ...task, status: 'in_progress' }, 'admin')).toContain('done');
-    expect(statusChoices({ ...task, status: 'in_progress' }, 'collaborator')).toEqual(['todo', 'in_progress', 'in_review', 'blocked']);
+    expect(dragTransition(task, 'todo')).toBe('unchanged');
+    expect(dragTransition(task, 'in_progress')).toBe('move');
+    expect(dragTransition(task, 'done')).toBe('confirmation');
+    expect(dragTransition(task, 'cancelled')).toBe('confirmation');
+    // Everyone sees the same choices, closing included, from any open status.
+    expect(statusChoices({ ...task, status: 'in_review' })).toContain('done');
+    expect(statusChoices({ ...task, status: 'in_progress' })).toEqual(['todo', 'in_progress', 'in_review', 'blocked', 'done', 'cancelled']);
   });
   it.each([400, 403, 404, 409, 429, 500])('maps HTTP %s to a non-sensitive actionable error', (status) => {
     const message = taskFailure(new ApiError(status), 'fallback');

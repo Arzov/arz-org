@@ -1,63 +1,43 @@
 // @vitest-environment jsdom
 import React from 'react';
 import '@testing-library/jest-dom/vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TaskDetails } from '../../apps/web/src/TaskForms.tsx';
 import type { Task } from '../../packages/domain/src/tasks.ts';
+import { choose, sent } from '../ui.ts';
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 const task: Task = { id: 'task', identifier: 'STG-1', title: 'Change by collaborator', description: '', projectKey: 'STG', priority: 'medium', assigneeId: null, assignee: null, targetDate: null, repositories: [], resolution: null, archivedAt: null, status: 'in_progress', version: 3, createdBy: 'contributor', createdAt: '2026-10-26T00:00:00Z', updatedAt: '2026-10-26T00:00:00Z' };
-const user = { id: 'contributor', email: 'contributor@example.com', role: 'collaborator' as const, mustChangePassword: false, name: 'Synthetic Person', instanceOwner: false, organization: { id: 'org-arzov', key: 'ARZ', name: 'Arzov' }, organizations: [{ id: 'org-arzov', key: 'ARZ', name: 'Arzov', role: 'admin' as const }] };
+const user = (role: 'admin' | 'collaborator') => ({ id: 'contributor', email: 'contributor@example.com', role, mustChangePassword: false, name: 'Synthetic Person', instanceOwner: false, organization: { id: 'org-arzov', key: 'ARZ', name: 'Arzov' }, organizations: [{ id: 'org-arzov', key: 'ARZ', name: 'Arzov', role }] });
 const catalog = { organization: { key: 'ARZ', name: 'Arzov' }, revision: 'test', projects: [{ key: 'STG', name: 'Streeling' }], agents: [{ key: 'worker', name: 'Worker', role: 'general' }], skills: [] };
+const open = (current: Task, role: 'admin' | 'collaborator') => {
+  const fetchMock = vi.fn(async (url: string, init?: RequestInit) => url.endsWith('/events') ? new Response('{"events":[]}', { status: 200 }) : new Response(JSON.stringify({ task: init?.method === 'PATCH' ? { ...current, version: current.version + 1 } : current }), { status: 200 }));
+  vi.stubGlobal('fetch', fetchMock);
+  render(<TaskDetails initialTask={current} catalog={catalog} user={user(role)} onClose={vi.fn()} onSaved={vi.fn()} onSessionExpired={vi.fn()} />);
+  return fetchMock;
+};
 
-describe('collaborator completion means admin review', () => {
-  it('submits a versioned review request and clearly waits for administrator acceptance', async () => {
-    let current = task;
-    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
-      if (url.endsWith('/events')) return new Response('{"events":[]}', { status: 200 });
-      if (url.endsWith('/request-review') && init?.method === 'POST') current = { ...task, status: 'in_review', version: 4 };
-      return new Response(JSON.stringify({ task: current }), { status: 200 });
-    });
-    vi.stubGlobal('fetch', fetchMock);
-    render(<TaskDetails initialTask={task} catalog={catalog} user={user} onClose={vi.fn()} onSaved={vi.fn()} onSessionExpired={vi.fn()} />);
-    const submit = await screen.findByRole('button', { name: 'Submit for review' });
-    await waitFor(() => expect(submit).not.toBeDisabled());
-    await userEvent.click(submit);
-    expect(fetchMock).toHaveBeenCalledWith('/api/tasks/task/request-review', expect.objectContaining({ method: 'POST', body: JSON.stringify({ version: 3 }) }));
-    expect(await screen.findByText(/awaiting administrator approval/i)).toBeTruthy();
-    expect(screen.queryByRole('option', { name: 'Done' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Submit for review' })).toBeNull();
+describe('anyone manages a task, so there is no review request and no administrator wall', () => {
+  it('shows a collaborator the same form as an admin: no submit-for-review button, no "awaiting approval", no admin-only notes', async () => {
+    for (const role of ['collaborator', 'admin'] as const) {
+      open({ ...task, status: 'in_review' }, role);
+      expect(await screen.findByLabelText('Title')).toBeEnabled();
+      expect(screen.queryByRole('button', { name: 'Submit for review' })).toBeNull();
+      expect(screen.queryByText(/awaiting administrator approval/i)).toBeNull();
+      expect(screen.queryByText(/Only administrators can accept/)).toBeNull();
+      cleanup();
+    }
   });
 
-  it.each([400, 401, 403, 404, 409, 500])('does not report review completion after HTTP %s', async (status) => {
-    const expire = vi.fn();
-    vi.stubGlobal('fetch', vi.fn(async (url: string) => url.endsWith('/events') ? new Response('{"events":[]}', { status: 200 }) : new Response(JSON.stringify({ task }), { status: url.endsWith('/request-review') ? status : 200 })));
-    render(<TaskDetails initialTask={task} catalog={catalog} user={user} onClose={vi.fn()} onSaved={vi.fn()} onSessionExpired={expire} />);
-    const submit = await screen.findByRole('button', { name: 'Submit for review' });
-    await waitFor(() => expect(submit).not.toBeDisabled());
-    await userEvent.click(submit);
-    if (status === 401) await waitFor(() => expect(expire).toHaveBeenCalled());
-    else expect(await screen.findByRole('alert')).toBeTruthy();
-    expect(screen.queryByText(/awaiting administrator approval/i)).toBeNull();
-  });
-
-  it('requires saving edits and prevents repeated completion requests while pending', async () => {
-    let release!: (response: Response) => void;
-    const fetchMock = vi.fn((url: string) => url.endsWith('/request-review') ? new Promise<Response>((resolve) => { release = resolve; }) : Promise.resolve(new Response(JSON.stringify(url.endsWith('/events') ? { events: [] } : { task }), { status: 200 })));
-    vi.stubGlobal('fetch', fetchMock);
-    render(<TaskDetails initialTask={task} catalog={catalog} user={user} onClose={vi.fn()} onSaved={vi.fn()} onSessionExpired={vi.fn()} />);
-    const submit = await screen.findByRole('button', { name: 'Submit for review' });
-    await waitFor(() => expect(submit).not.toBeDisabled());
-    await userEvent.type(screen.getByLabelText('Title'), ' edited');
-    expect(submit).toBeDisabled();
-    await userEvent.clear(screen.getByLabelText('Title'));
-    await userEvent.type(screen.getByLabelText('Title'), task.title);
-    await userEvent.click(submit);
-    fireEvent.click(submit);
-    expect(fetchMock.mock.calls.filter(([url]) => url.endsWith('/request-review'))).toHaveLength(1);
-    release(new Response(JSON.stringify({ task: { ...task, status: 'in_review', version: 4 } }), { status: 200 }));
-    expect(await screen.findByText(/awaiting administrator approval/i)).toBeTruthy();
+  it('lets a collaborator close a task from the form with the confirmation and a resolution, like an admin', async () => {
+    const fetchMock = open(task, 'collaborator');
+    await choose(userEvent, await screen.findByLabelText('Status'), 'Done');
+    expect(screen.getByRole('heading', { name: 'Confirmation' })).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText('Type accept to confirm'), 'accept');
+    await userEvent.type(screen.getByLabelText('Resolution comment'), 'Shipped and checked');
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(sent(fetchMock, '/api/tasks/task', 'PATCH')[0]).toEqual({ version: 3, status: 'done', confirmation: 'accept', resolution: 'Shipped and checked' }));
   });
 });

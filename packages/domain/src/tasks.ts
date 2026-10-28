@@ -140,17 +140,19 @@ export function isCalendarDate(value: string): boolean {
 
 export const closesTask = (status: TaskStatus) => status === 'done' || status === 'cancelled';
 
+/**
+ * Anyone manages tasks the same way: the transition must exist, closing, cancelling and reopening need an explicit
+ * confirmation, and closing needs a resolution. Who may do it is not a rule of the product.
+ */
 export function validateTransition(input: {
-  from: TaskStatus; to: TaskStatus; role: TaskActor['role']; confirmation?: TaskConfirmation; resolution?: string;
+  from: TaskStatus; to: TaskStatus; confirmation?: TaskConfirmation; resolution?: string;
 }): void {
-  // Administrators close their own work from any open status; everyone else stops at review.
-  const directClose = input.to === 'done' && input.role === 'admin' && !closesTask(input.from);
+  // Done is reachable from any open status.
+  const directClose = input.to === 'done' && !closesTask(input.from);
   if (!directClose && !destinations[input.from]?.includes(input.to)) throw new TaskError(400, 'Invalid status transition');
   const required = input.to === 'done' ? 'accept' : input.to === 'cancelled' ? 'cancel'
     : input.from === 'done' || input.from === 'cancelled' ? 'reopen' : undefined;
-  if (required && (input.role !== 'admin' || input.confirmation !== required)) {
-    throw new TaskError(403, 'Administrator and explicit confirmation required');
-  }
+  if (required && input.confirmation !== required) throw new TaskError(403, 'Explicit confirmation required');
   if (closesTask(input.to) && !input.resolution?.trim()) {
     throw new TaskError(400, 'A resolution comment is required to close or cancel a task');
   }
