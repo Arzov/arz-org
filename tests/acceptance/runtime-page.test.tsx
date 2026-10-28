@@ -107,7 +107,7 @@ describe('OpenCode Go connection', () => {
 });
 
 describe('repositories', () => {
-  const repo = { name: 'arz-org', description: 'Org config', private: true, defaultBranch: 'main', updatedAt: '2026-10-26T00:00:00Z', url: 'https://github.com/Arzov/arz-org', language: 'TypeScript', archived: false };
+  const repo = { fullName: 'Arzov/arz-org', name: 'arz-org', description: 'Org config', private: true, defaultBranch: 'main', updatedAt: '2026-10-26T00:00:00Z', url: 'https://github.com/Arzov/arz-org', language: 'TypeScript', archived: false };
   it('lists repositories and opens one with its README, branches and open pull requests', async () => {
     vi.stubGlobal('fetch', vi.fn(async (path: string) => path === '/api/repositories' ? json({ repositories: [repo] }) : json({
       repository: repo, readme: '# Arzov\n\nThe **org** repo.', branches: [{ name: 'main', protected: true }, { name: 'dev', protected: false }],
@@ -171,7 +171,7 @@ describe('repositories', () => {
 });
 
 describe('local copies of repositories', () => {
-  const repo = { name: 'stg-api', description: null, private: true, defaultBranch: 'main', updatedAt: '2026-10-26T00:00:00Z', url: 'https://github.com/Arzov/stg-api', language: null, archived: false };
+  const repo = { fullName: 'Arzov/stg-api', name: 'stg-api', description: null, private: true, defaultBranch: 'main', updatedAt: '2026-10-26T00:00:00Z', url: 'https://github.com/Arzov/stg-api', language: null, archived: false };
   const detail = { repository: repo, readme: null, branches: [], pullRequests: [] };
   const copy = { repository: 'Arzov/stg-api', path: '~/repos/Arzov/stg-api', branch: 'main', updatedAt: '2026-10-28T00:00:00.000Z' };
   const open = async () => { render(<Repositories onSessionExpired={vi.fn()} />); await userEvent.click(await screen.findByRole('button', { name: /stg-api/ })); return screen.findByRole('region', { name: 'Local copy' }); };

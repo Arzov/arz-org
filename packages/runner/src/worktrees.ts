@@ -21,12 +21,25 @@ function checkName(value: string, what: string) {
 }
 
 /**
- * Worktrees let several agents work on one repository at the same time, each in its own folder with its own branch checked
- * out. They are a mechanism for parallel work only: nothing here names branches or prescribes a way of working.
+ * All work on a repository happens in a worktree: copies are bare (history only), so a worktree is the one place files
+ * change. Each lives in the organization's workspace folder, per person: `<workspaces>/<ORG>/<person>/<owner>/<repo>/<id>`.
+ * Nothing here names branches or prescribes a way of working.
  */
-export function createWorktrees(options: { run: CommandRunner; home: string; clones: Pick<ReturnType<typeof createClones>, 'ensure'> }) {
-  const { run, home, clones } = options;
-  const root = join(home, 'work');
+export function createWorktrees(options: {
+  run: CommandRunner; workspaces: string; person: string; clones: Pick<ReturnType<typeof createClones>, 'ensure'>;
+  /** Where worktrees were made before the workspace folder existed: those can still be removed. */
+  legacyRoot: string;
+}) {
+  const { run, clones } = options;
+  const personal = (organization: string) => {
+    if (!/^[A-Za-z0-9_-]{1,32}$/.test(organization)) throw new CloneError(400, 'Invalid organization.');
+    return join(options.workspaces, organization, options.person);
+  };
+  /** This person's folders, in every organization (and the old place), are the only ones they may remove. */
+  const owned = (target: string) => {
+    const relative = target.startsWith(options.workspaces + sep) ? target.slice(options.workspaces.length + 1).split(sep) : [];
+    return (relative.length > 3 && relative[1] === options.person) || target.startsWith(options.legacyRoot + sep);
+  };
   const first = (text?: string) => (text ?? '').split('\n')[0]!.trim();
 
   async function inspect(path: string) {
@@ -37,7 +50,8 @@ export function createWorktrees(options: { run: CommandRunner; home: string; clo
 
   return {
     /** A folder on a branch of the person's own copy (made and refreshed here if needed). */
-    async add(input: { repository: string; branch: string; base?: string }): Promise<Worktree> {
+    async add(input: { organization: string; repository: string; branch: string; base?: string }): Promise<Worktree> {
+      const root = personal(input.organization);
       checkName(input.branch, 'branch name');
       if (input.base !== undefined) checkName(input.base, 'base');
       const copy = await clones.ensure(input.repository);
@@ -70,7 +84,7 @@ export function createWorktrees(options: { run: CommandRunner; home: string; clo
     /** Removes a worktree folder, but not work that would be lost unless `force` says so. Only paths inside the person's work folder. */
     async remove(path: string, options: { force?: boolean } = {}): Promise<void> {
       const target = resolve(path);
-      if (!target.startsWith(root + sep)) throw new CloneError(400, 'That folder is not one of your worktrees.');
+      if (!owned(target)) throw new CloneError(400, 'That folder is not one of your worktrees.');
       if (existsSync(target) && !options.force) {
         const { dirty, unpushed } = await inspect(target);
         if (dirty) throw new CloneError(409, 'This worktree has uncommitted changes. Commit and push or discard them first.');

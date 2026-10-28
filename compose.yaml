@@ -14,9 +14,11 @@ services:
       ARZ_BASE_URL: ${ARZ_BASE_URL:-http://localhost:3000}
       ARZ_CONFIG_ROOT: /app
       ARZ_DATA_DIR: /data
+      ARZ_WORKSPACES_DIR: /workspaces
     volumes:
       - app-data:/data
       - agent-home:/home/node
+      - workspaces:/workspaces
     read_only: true
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=256m
@@ -35,3 +37,4 @@ services:
 volumes:
   app-data:
   agent-home:
+  workspaces:

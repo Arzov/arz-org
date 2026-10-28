@@ -29,7 +29,7 @@ export interface AppOptions {
   /** Automation and tests only: create a first admin with a one-use password file. Servers use first-run setup instead. */
   bootstrapEmail?: string;
   bootstrapPasswordFile?: string;
-  /** Organization created with the programmatic bootstrap admin (default Arzov). */
+  /** Organization created with the programmatic bootstrap admin (a neutral default). */
   bootstrapOrganization?: { key: string; name: string };
   /** Definitions folder imported into that organization when it is bootstrapped (automation and tests). */
   bootstrapImport?: string;
@@ -50,6 +50,8 @@ export interface AppOptions {
   runRetryDelayMs?: number;
   /** Whether this host can give each run a private view of the filesystem (user and mount namespaces). */
   sandbox?: () => Promise<{ available: boolean; detail: string }>;
+  /** Where every organization's worktrees live, per person (`/workspaces/<ORG>/<person>/...`). */
+  workspacesRoot?: string;
 }
 
 const email = z.email().max(254).transform((value) => value.toLowerCase());
@@ -82,7 +84,7 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
     throw new Error('ARZ_BASE_URL must be an HTTP(S) origin without credentials, path, query or fragment.');
   }
   if (options.authSecret.length < 32) throw new Error('A persistent authentication secret of at least 32 characters is required.');
-  const bootstrapEmail = email.parse(options.bootstrapEmail ?? 'admin@arzov.local');
+  const bootstrapEmail = email.parse(options.bootstrapEmail ?? 'admin@example.com');
   const now = options.now ?? (() => new Date());
   const persistence = openPersistence(options.databasePath);
   // Each agent run gets a throwaway workspace next to the database.
@@ -92,7 +94,7 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
   try {
     if (options.bootstrapPasswordFile && persistence.needsSetup()) {
       const temporaryPassword = randomBytes(32).toString('base64url');
-      persistence.bootstrap(options.bootstrapOrganization ?? { key: 'ARZ', name: 'Arzov' }, bootstrapEmail, await hashPassword(temporaryPassword), options.bootstrapPasswordFile, temporaryPassword);
+      persistence.bootstrap(options.bootstrapOrganization ?? { key: 'ACM', name: 'My organization' }, bootstrapEmail, await hashPassword(temporaryPassword), options.bootstrapPasswordFile, temporaryPassword);
       const admin = persistence.findUser(bootstrapEmail)!;
       if (options.bootstrapImport) await importDefinitions(persistence, { root: options.bootstrapImport, organizationId: persistence.organizations.of(admin.id)[0]!.id, actorId: admin.id, now: now(), seed: true });
     }
@@ -208,18 +210,19 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
     registerDefinitionRoutes(server, { persistence, authorize: (request, reply) => authorize(request, reply, true), now });
     registerConnectionRoutes(server, {
       connections: options.connections, authorize: (request, reply) => authorize(request, reply, true),
+      githubOrganization: (actor) => persistence.organizations.get(actor.organizationId!)?.githubOrganization,
       registered: (actor) => [...new Set(persistence.definitions.in(actor.organizationId!).projects().flatMap((project) => project.repositories.map((repository) => repository.github)))],
       cloneTarget: (actor, repository) => repositoryTarget({ id: actor.id, organizationId: actor.organizationId! }, repository),
     });
     const runTokens = createRunTokens();
-    registerMcpRoutes(server, { worktrees: worktreeActions, tasks: persistence.tasks, definitions: persistence.definitions, importFolder: (actor, folder) => importFromHome(persistence, actor, folder, options.environment?.(actor.id).env.HOME, now()), repositories: (userId) => options.connections?.(userId).repositories, identity: (userId) => options.connections?.(userId).gitIdentity, tokens: runTokens, now });
+    registerMcpRoutes(server, { githubOrganization: (actor) => persistence.organizations.get(actor.organizationId)?.githubOrganization, worktrees: worktreeActions, tasks: persistence.tasks, definitions: persistence.definitions, importFolder: (actor, folder) => importFromHome(persistence, actor, folder, options.environment?.(actor.id).env.HOME, now()), repositories: (userId) => options.connections?.(userId).repositories, identity: (userId) => options.connections?.(userId).gitIdentity, tokens: runTokens, now });
     registerChatRoutes(server, { persistence, runContext: mcpRunContext(runTokens, options.mcpUrl ?? `${base.origin}/api/mcp`), runner: options.agentRunner, workspace: (run, actor) => {
       const definitions = persistence.definitions.in(actor.organizationId);
       return workspaces.prepare({
         // One folder per chat session (recreated for each run): runtimes remember the folder a conversation started in.
         runId: run.sessionId, organization: persistence.organizations.get(actor.organizationId)!.name, agents: definitions.agents(), primaryKey: run.agentKey, skills: definitions.runtimeSkills(actor.id),
       });
-    }, environment: options.environment, access: (userId, repositories) => options.connections?.(userId).access?.check(repositories), retryDelayMs: options.runRetryDelayMs, sandbox: options.sandbox, dataRoot: dirname(options.databasePath), authorize: (request, reply) => authorize(request, reply, true), now });
+    }, environment: options.environment, access: (userId, repositories) => options.connections?.(userId).access?.check(repositories), retryDelayMs: options.runRetryDelayMs, sandbox: options.sandbox, dataRoot: dirname(options.databasePath), workspacesRoot: options.workspacesRoot, authorize: (request, reply) => authorize(request, reply, true), now });
     server.get('/api/health', async () => ({ status: 'ok' }));
     const sessionHandler = async (request: FastifyRequest, reply: FastifyReply) => {
       const user = await authenticate(request, reply);

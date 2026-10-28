@@ -19,7 +19,7 @@ beforeEach(async () => {
 afterEach(async () => { await rm(directory, { recursive: true, force: true }); });
 
 /** A pretend `git` and `gh`: they record every command and create the folders the real ones would. */
-function fakes(options: { permissions?: string; gh?: 'ok' | 'logged-out' | 'no-access' | 'missing' | 'broken'; mirrorFails?: boolean; dirty?: boolean; unpushed?: boolean; setupFails?: boolean; userFails?: boolean; noName?: boolean; localCloneFails?: boolean; fetchFails?: boolean; updateFails?: boolean; noBranch?: boolean } = {}) {
+function fakes(options: { permissions?: string; gh?: 'ok' | 'logged-out' | 'no-access' | 'missing' | 'broken'; mirrorFails?: boolean; dirty?: boolean; unpushed?: boolean; setupFails?: boolean; userFails?: boolean; noName?: boolean; worktrees?: boolean; quiet?: boolean; localCloneFails?: boolean; fetchFails?: boolean; updateFails?: boolean; noBranch?: boolean } = {}) {
   const commands: string[] = [];
   const run: CommandRunner = async (command, args) => {
     const line = [command, ...args].join(' ');
@@ -41,13 +41,18 @@ function fakes(options: { permissions?: string; gh?: 'ok' | 'logged-out' | 'no-a
         await mkdir(args.at(-1)!, { recursive: true });
       } else {
         if (options.localCloneFails) return { code: 128, stdout: '', stderr: 'fatal' };
-        await mkdir(join(args.at(-1)!, '.git'), { recursive: true });
+        // A bare copy: history only, no files to edit.
+        await mkdir(args.at(-1)!, { recursive: true });
+        await writeFile(join(args.at(-1)!, 'HEAD'), 'ref: refs/heads/main\n');
       }
       return { code: 0, stdout: '' };
     }
     if (args.includes('remote') && args.includes('update')) return { code: options.updateFails ? 1 : 0, stdout: '' };
     if (args.includes('fetch')) return { code: options.fetchFails ? 1 : 0, stdout: '' };
-    if (args.includes('rev-parse')) return options.noBranch ? null : { code: 0, stdout: 'main\n' };
+    if (args.includes('symbolic-ref')) return options.noBranch ? { code: 1, stdout: '' } : { code: 0, stdout: args.includes('refs/remotes/origin/HEAD') ? 'origin/main\n' : 'refs/heads/main\n' };
+    if (options.quiet && (args.includes('for-each-ref') || args.includes('list'))) return null;
+    if (args.includes('for-each-ref')) return { code: 0, stdout: 'refs/heads/main\nrefs/heads/old-feature\n' };
+    if (args.includes('worktree') && args.includes('list')) return { code: 0, stdout: options.worktrees ? 'worktree /x\nbare\n\nworktree /workspaces/ARZ/u1/Arzov/stg-api/abcd\n' : 'worktree /x\nbare\n' };
     if (args.includes('status')) return { code: 0, stdout: options.dirty ? ' M file.txt\n' : '' };
     if (args.includes('log')) return { code: 0, stdout: options.unpushed ? 'abc123 wip\n' : '' };
     return { code: 0, stdout: '' };
@@ -61,7 +66,8 @@ describe('shared mirrors and personal clones', () => {
     const { clones, commands } = fakes();
     const info = await clones.ensure('Arzov/stg-api');
     expect(info).toMatchObject({ repository: 'Arzov/stg-api', branch: 'main', permissions: { pull: true, push: true, admin: false } });
-    expect(info.path).toBe(join(home, 'repos', 'Arzov', 'stg-api'));
+    // A bare copy: only history, so the only way to change files is a worktree.
+    expect(info.path).toBe(join(home, 'repos', 'Arzov', 'stg-api.git'));
     expect(existsSync(join(mirrorRoot, 'Arzov', 'stg-api.git'))).toBe(true);
     expect(commands).toContain('gh auth setup-git');
     // The person's own GitHub identity, without the product's name in it.
@@ -70,9 +76,14 @@ describe('shared mirrors and personal clones', () => {
     const mirror = commands.find((line) => line.startsWith('git clone --mirror'))!;
     expect(mirror).toContain('https://github.com/Arzov/stg-api.git');
     const local = commands.find((line) => line.startsWith('git clone ') && !line.includes('--mirror'))!;
-    expect(local).toContain(join(mirrorRoot, 'Arzov', 'stg-api.git'));
+    expect(local).toBe(`git clone --bare ${join(mirrorRoot, 'Arzov', 'stg-api.git')} ${info.path}`);
+    // The mirror's branches are not the person's: only GitHub's, as remote-tracking branches.
+    expect(commands).toContain(`git -C ${info.path} update-ref -d refs/heads/main`);
+    expect(commands).toContain(`git -C ${info.path} update-ref -d refs/heads/old-feature`);
     expect(commands).toContain(`git -C ${info.path} remote set-url origin https://github.com/Arzov/stg-api.git`);
+    expect(commands).toContain(`git -C ${info.path} config remote.origin.fetch +refs/heads/*:refs/remotes/origin/*`);
     expect(commands).toContain(`git -C ${info.path} fetch origin --prune`);
+    expect(commands).toContain(`git -C ${info.path} symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main`);
   });
 
   it('updates instead of cloning again, and never clones the same mirror twice when asked at once', async () => {
@@ -112,12 +123,22 @@ describe('shared mirrors and personal clones', () => {
     expect(await clones.list()).toEqual([]);
     await clones.ensure('Arzov/stg-api');
     await mkdir(join(home, 'repos', 'Arzov', 'not-a-clone'), { recursive: true });
-    expect((await clones.list()).map((entry) => entry.repository)).toEqual(['Arzov/stg-api']);
-    await expect(fakes({ dirty: true }).clones.remove('Arzov/stg-api')).rejects.toMatchObject({ statusCode: 409, message: expect.stringMatching(/uncommitted changes/) });
+    // A copy made before copies became bare still shows (its worktrees keep working) and can be removed the old way.
+    await mkdir(join(home, 'repos', 'Arzov', 'legacy', '.git'), { recursive: true });
+    expect((await clones.list()).map((entry) => entry.repository).sort()).toEqual(['Arzov/legacy', 'Arzov/stg-api']);
+    await expect(fakes({ worktrees: true }).clones.remove('Arzov/stg-api')).rejects.toMatchObject({ statusCode: 409, message: expect.stringMatching(/worktrees/) });
     await expect(fakes({ unpushed: true }).clones.remove('Arzov/stg-api')).rejects.toMatchObject({ statusCode: 409, message: expect.stringMatching(/commits that are not pushed/) });
-    expect(existsSync(join(home, 'repos', 'Arzov', 'stg-api'))).toBe(true);
+    await expect(fakes({ dirty: true }).clones.remove('Arzov/legacy')).rejects.toMatchObject({ statusCode: 409, message: expect.stringMatching(/uncommitted changes/) });
+    await clones.remove('Arzov/legacy');
+    expect(existsSync(join(home, 'repos', 'Arzov', 'legacy'))).toBe(false);
+    expect(existsSync(join(home, 'repos', 'Arzov', 'stg-api.git'))).toBe(true);
     await clones.remove('Arzov/stg-api');
-    expect(existsSync(join(home, 'repos', 'Arzov', 'stg-api'))).toBe(false);
+    expect(existsSync(join(home, 'repos', 'Arzov', 'stg-api.git'))).toBe(false);
+    // A git that says nothing about branches or worktrees still yields a usable copy that can be removed.
+    const quiet = fakes({ quiet: true });
+    await quiet.clones.ensure('Arzov/stg-api');
+    expect(quiet.commands.some((line) => line.includes('update-ref -d'))).toBe(false);
+    await quiet.clones.remove('Arzov/stg-api');
     // The shared mirror stays for everyone else.
     expect(existsSync(join(mirrorRoot, 'Arzov', 'stg-api.git'))).toBe(true);
     await expect(clones.remove('Arzov/stg-api')).rejects.toMatchObject({ statusCode: 404 });
@@ -132,7 +153,7 @@ describe('what goes wrong while copying', () => {
     await expect(fakes({ setupFails: true }).clones.ensure('Arzov/stg-api')).rejects.toMatchObject({ message: expect.stringMatching(/set up git with your GitHub login/) });
     await expect(fakes({ userFails: true }).clones.ensure('Arzov/stg-api')).rejects.toMatchObject({ message: expect.stringMatching(/read your GitHub account/) });
     await expect(fakes({ localCloneFails: true }).clones.ensure('Arzov/stg-api')).rejects.toMatchObject({ message: expect.stringMatching(/into your folder/) });
-    expect(existsSync(join(home, 'repos', 'Arzov', 'stg-api'))).toBe(false);
+    expect(existsSync(join(home, 'repos', 'Arzov', 'stg-api.git'))).toBe(false);
     await expect(fakes({ fetchFails: true }).clones.ensure('Arzov/stg-api')).rejects.toMatchObject({ message: expect.stringMatching(/Could not fetch/) });
   });
 
@@ -189,6 +210,14 @@ describe('the sandbox around an agent run', () => {
     const at = args.findIndex((_, i) => args[i] === '--ro-bind' && args[i + 1] === '/tmp/arz-mcp-run.json' && args[i + 2] === '/tmp/arz-mcp-run.json');
     expect(at).toBeGreaterThan(args.indexOf('/tmp'));
     expect(() => sandboxed({ command: 'claude', args: [], cwd: '/x', env: {} }, { ...plan, share: ['relative.json'] })).toThrow(/Unsafe sandbox folder/);
+  });
+
+  it('gives back, writable, the person\'s own workspace folder after hiding everyone\'s', () => {
+    const own = '/workspaces/ARZ/ada';
+    const args = sandboxed({ command: 'claude', args: [], cwd: '/x', env: {} }, { ...plan, hide: [...plan.hide, '/workspaces'], writable: [own] }).args;
+    const at = (...parts: string[]) => args.findIndex((_, i) => parts.every((part, j) => args[i + j] === part));
+    expect(at('--bind', own, own)).toBeGreaterThan(at('--tmpfs', '/workspaces'));
+    expect(() => sandboxed({ command: 'claude', args: [], cwd: '/x', env: {} }, { ...plan, writable: ['../x'] })).toThrow(/Unsafe sandbox folder/);
   });
 
   it('refuses folders that are not absolute or could be mistaken for options, so a path can never add a mount', () => {

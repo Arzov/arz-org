@@ -14,7 +14,7 @@ describe('phase 4 task labels and explicit attachments', () => {
   let app: Awaited<ReturnType<typeof createApp>>;
   let cookie: string;
   const headers = () => ({ origin, cookie });
-  const settings = () => ({ databasePath: join(directory, 'app.sqlite'), baseUrl: origin, authSecret: 'synthetic-phase-four-not-real-credentials', bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS });
+  const settings = () => ({ databasePath: join(directory, 'app.sqlite'), baseUrl: origin, authSecret: 'synthetic-phase-four-not-real-credentials', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS });
   const call = (method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: string, payload?: object) => app.inject({ method, url, headers: headers(), ...payload ? { payload } : {} });
   /** Tasks only carry labels an admin has added to the organization's vocabulary. */
   const defineLabels = async (...names: string[]) => { for (const name of names) expect((await call('POST', '/api/labels', { name })).statusCode).toBeLessThan(300); };

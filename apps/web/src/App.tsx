@@ -232,7 +232,7 @@ function Setup({ onDone }: { onDone: (notice: string) => void }) {
           <input id="setup-organization" autoComplete="organization" required value={form.organization}
             onChange={event => { const organization = event.target.value; setForm(current => ({ ...current, organization, key: keyEdited ? current.key : organizationKey(organization) })); }} />
         </Field>
-        <Field id="setup-key" label="Organization key" hint="Three uppercase letters, like ARZ.">
+        <Field id="setup-key" label="Organization key" hint="Three uppercase letters, like ACM.">
           <input id="setup-key" className="mono" autoComplete="off" required minLength={3} maxLength={3} pattern="[A-Z]{3}" aria-describedby="setup-key-hint" value={form.key}
             onChange={event => { const key = threeLetters(event.target.value); setKeyEdited(true); setForm(current => ({ ...current, key })); }} />
         </Field>

@@ -19,16 +19,18 @@ describe('linked pull requests from GitHub', () => {
       pull(4, { title: 'STG-120 is different', state: 'closed' }),
       pull(5, { title: 'Refs STG-3', state: 'closed', head: null }),
     ] : []) })) as unknown as CommandRunner;
-    const github = createGitHub({ run, owner: 'Arzov' });
-    const { linked, inaccessible } = await github.linkedPullRequests(['stg-api', 'stg-app', 'stg-infra'], ['STG-12', 'STG-3', 'STG-9']);
-    expect(inaccessible).toEqual(['stg-infra']);
+    const github = createGitHub({ run });
+    const { linked, inaccessible } = await github.linkedPullRequests(['Arzov/stg-api', 'Arzov/stg-app', 'Arzov/stg-infra'], ['STG-12', 'STG-3', 'STG-9']);
+    expect(inaccessible).toEqual(['Arzov/stg-infra']);
     expect(linked['STG-12']!.map((entry) => [entry.number, entry.state])).toEqual([[1, 'open'], [2, 'draft'], [3, 'merged']]);
-    expect(linked['STG-3']).toEqual([{ repository: 'stg-api', number: 5, title: 'Refs STG-3', url: 'https://github.com/Arzov/stg-api/pull/5', state: 'closed', branch: null, updatedAt: '2026-10-27T00:00:00Z' }]);
+    expect(linked['STG-3']).toEqual([{ repository: 'Arzov/stg-api', number: 5, title: 'Refs STG-3', url: 'https://github.com/Arzov/stg-api/pull/5', state: 'closed', branch: null, updatedAt: '2026-10-27T00:00:00Z' }]);
     expect(linked['STG-9']).toEqual([]);
-    await github.linkedPullRequests(['stg-api'], ['STG-12']);
+    await github.linkedPullRequests(['Arzov/stg-api'], ['STG-12']);
     expect(run).toHaveBeenCalledTimes(3);
-    const failing = createGitHub({ run: (async () => ({ code: 1, stdout: '' })) as CommandRunner, owner: 'Arzov', ttlMs: 0 });
-    await expect(failing.linkedPullRequests(['stg-api'], ['STG-1'])).rejects.toBeInstanceOf(GitHubError);
+    const failing = createGitHub({ run: (async () => ({ code: 1, stdout: '' })) as CommandRunner, ttlMs: 0 });
+    await expect(failing.linkedPullRequests(['Arzov/stg-api'], ['STG-1'])).rejects.toBeInstanceOf(GitHubError);
+    // The product assumes no owner: a short name is refused rather than guessed.
+    await expect(createGitHub({ run }).linkedPullRequests(['stg-api'], ['STG-1'])).rejects.toMatchObject({ statusCode: 400 });
   });
 });
 
@@ -46,7 +48,7 @@ describe('task repositories and their pull requests', () => {
     return response.cookies.map((entry) => `${entry.name}=${entry.value}`).join('; ');
   }
   async function start(connections?: Connections) {
-    app = await createApp({ databasePath: join(directory, 'app.sqlite'), baseUrl: origin, authSecret: 'synthetic-repos-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, connections: connections && (() => connections) });
+    app = await createApp({ databasePath: join(directory, 'app.sqlite'), baseUrl: origin, authSecret: 'synthetic-repos-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, connections: connections && (() => connections) });
   }
   beforeEach(async () => {
     directory = await mkdtemp(join(tmpdir(), 'arz-task-repos-'));

@@ -11,14 +11,14 @@ describe('HTTP validation and security boundaries', () => {
   const origin = 'https://control.example.test';
   beforeEach(async () => { directory = await mkdtemp(join(tmpdir(), 'arz-http-test-')); });
   afterEach(async () => { await app?.close(); await rm(directory, { recursive: true, force: true }); });
-  function options() { return { databasePath: ':memory:', baseUrl: origin, authSecret: 'synthetic-long-enough-key-only-for-tests', bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS }; }
+  function options() { return { databasePath: ':memory:', baseUrl: origin, authSecret: 'synthetic-long-enough-key-only-for-tests', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS }; }
 
   it('rejects unsafe base URLs, short keys and inaccessible setup paths before serving', async () => {
     for (const baseUrl of ['file:///tmp', 'https://user:pass@example.test', 'https://example.test/path', 'https://example.test/?secret=x', 'https://example.test/#fragment']) {
       await expect(createApp({ ...options(), baseUrl })).rejects.toThrow('ARZ_BASE_URL');
     }
     await expect(createApp({ ...options(), authSecret: 'short' })).rejects.toThrow('persistent authentication secret');
-    await expect(createApp({ ...options(), bootstrapPasswordFile: join(directory, 'missing', 'setup') })).rejects.toThrow('private setup file');
+    await expect(createApp({ ...options(), bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'missing', 'setup') })).rejects.toThrow('private setup file');
   });
 
   it('uses Secure cookies over HTTPS and refuses unauthorized password or invitation operations', async () => {

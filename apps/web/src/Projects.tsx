@@ -62,7 +62,7 @@ function RepositoryEditor({ project, repository, onClose, onSaved, onSessionExpi
   const [draft, setDraft] = useState({ github: repository?.github ?? '', layer: repository?.layer ?? '', purpose: repository?.purpose ?? '' });
   const [model, setModel] = useState<CustomBranchModel | undefined>(repository?.branchModel);
   const { pending, error, run } = useWrite(onSessionExpired);
-  const githubProblem = !draft.github || /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(draft.github) ? '' : 'Use owner/name, for example Arzov/arz-org.';
+  const githubProblem = !draft.github || /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(draft.github) ? '' : 'Use owner/name, for example acme/web.';
   const problem = branchModelProblem(model);
   const ready = !!draft.github && !githubProblem && !!draft.layer.trim() && !!draft.purpose.trim() && !problem;
   const base = `${projectPath(project)}/repositories`;

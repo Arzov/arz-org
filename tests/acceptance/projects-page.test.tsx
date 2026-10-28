@@ -166,7 +166,7 @@ describe('projects page', () => {
     await choose(userEvent, within(dialog).getByLabelText('Branch model'), /None/);
     await userEvent.clear(within(dialog).getByLabelText('Repository'));
     await userEvent.type(within(dialog).getByLabelText('Repository'), 'arz-credentials');
-    expect(within(dialog).getByText('Use owner/name, for example Arzov/arz-org.')).toBeInTheDocument();
+    expect(within(dialog).getByText('Use owner/name, for example acme/web.')).toBeInTheDocument();
     await userEvent.clear(within(dialog).getByLabelText('Repository'));
     await userEvent.type(within(dialog).getByLabelText('Repository'), 'Arzov/arz-signing');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save repository' }));

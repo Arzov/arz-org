@@ -36,7 +36,7 @@ describe('one private runtime home per person', () => {
       queueMicrotask(() => { child.stdout.end('{}'); child.emit('close', 0); });
       return child;
     }) as unknown as SpawnProcess;
-    const personal = createPersonalServices({ homes, owner: 'Arzov', spawn });
+    const personal = createPersonalServices({ homes, spawn });
     expect(personal.connections('ana')).toBe(personal.connections('ana'));
     expect(personal.connections('ana')).not.toBe(personal.connections('ben'));
     await personal.connections('ana').codex!.status();
@@ -66,13 +66,26 @@ describe('local copies per person', () => {
   it('offers clones only when a shared repositories folder is configured, each person with their own home', async () => {
     const homes = createUserHomes(join(directory, 'users'), { PATH: '/bin', HOME: '/home/node' });
     const spawn = (() => { throw new Error('no process expected'); }) as unknown as SpawnProcess;
-    const without = createPersonalServices({ homes, owner: 'Arzov', spawn });
+    const without = createPersonalServices({ homes, spawn });
     expect(without.connections('ada').clones).toBeUndefined();
-    const withRepos = createPersonalServices({ homes, owner: 'Arzov', reposRoot: join(directory, 'repos'), spawn });
+    const withRepos = createPersonalServices({ homes, reposRoot: join(directory, 'repos'), spawn });
     expect(withRepos.connections('ada').clones).toBeDefined();
     // Their copies are listed from their own home: nobody else's folder is ever read.
     expect(await withRepos.connections('ada').clones!.list()).toEqual([]);
     expect(withRepos.connections('ada')).toBe(withRepos.connections('ada'));
     expect(withRepos.connections('grace')).not.toBe(withRepos.connections('ada'));
+  });
+
+  it('keeps file tools out of other people\'s worktrees in every organization, never out of the person\'s own', async () => {
+    const { mkdir } = await import('node:fs/promises');
+    const homes = createUserHomes(join(directory, 'users'), { PATH: '/bin' });
+    const workspacesRoot = join(directory, 'workspaces');
+    for (const folder of ['ARZ/ada', 'ARZ/grace', 'ACM/grace', 'ACM/ada']) await mkdir(join(workspacesRoot, folder), { recursive: true });
+    const personal = createPersonalServices({ homes, reposRoot: join(directory, 'repos'), workspacesRoot });
+    const denied = personal.environment('ada').deniedPaths;
+    expect(denied).toEqual(expect.arrayContaining([join(workspacesRoot, 'ACM', 'grace'), join(workspacesRoot, 'ARZ', 'grace')]));
+    expect(denied.some((path) => path.endsWith('/ada'))).toBe(false);
+    // Without any worktrees yet, there is nothing to deny there.
+    expect(createPersonalServices({ homes, workspacesRoot: join(directory, 'none') }).environment('ada').deniedPaths.some((path) => path.includes('none'))).toBe(false);
   });
 });

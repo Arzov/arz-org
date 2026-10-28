@@ -34,7 +34,7 @@ describe('parallel work: who works where, and a warning instead of a collision',
       remove: vi.fn(async (path: string, options?: { force?: boolean }) => { if (failRemove) throw failRemove; removed.push({ path, force: options?.force }); await rm(path, { recursive: true, force: true }); }),
     } as never,
   });
-  const settings = () => ({ databasePath: join(directory, 'app.sqlite'), baseUrl: origin, connections, authSecret: 'synthetic-worktrees-not-real-credentials', bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS });
+  const settings = () => ({ databasePath: join(directory, 'app.sqlite'), baseUrl: origin, connections, authSecret: 'synthetic-worktrees-not-real-credentials', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS });
   const call = (cookie: string, method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: string, payload?: object) => app.inject({ method, url, headers: { origin, cookie }, ...payload ? { payload } : {} });
   const login = async (email: string, secret: string) => (await app.inject({ method: 'POST', url: '/api/auth/sign-in/email', headers: { origin }, payload: { email, password: secret } })).cookies.map((entry) => `${entry.name}=${entry.value}`).join('; ');
   const member = async (email: string, name: string) => {
@@ -61,8 +61,9 @@ describe('parallel work: who works where, and a warning instead of a collision',
   it('opens a worktree for the person, as them, for a registered repository, and lists it for the whole organization', async () => {
     const response = await open(ada, { branch: 'topic-a' });
     expect(response.statusCode).toBe(201);
-    expect(added[0]).toMatchObject({ user: adaId, input: { repository: 'Arzov/stg-api', branch: 'topic-a' } });
-    expect(response.json().worktree).toMatchObject({ repository: 'Arzov/stg-api', branch: 'topic-a', path: expect.stringMatching(/^~\/work\/Arzov\/stg-api\/wt1$/), person: { id: adaId, name: 'Ada Lovelace' }, mine: true, task: null });
+    // Worktrees go to the organization's workspace folder: the service is told which organization.
+    expect(added[0]).toMatchObject({ user: adaId, input: { organization: expect.stringMatching(/^[A-Z]+$/), repository: 'Arzov/stg-api', branch: 'topic-a' } });
+    expect(response.json().worktree).toMatchObject({ repository: 'Arzov/stg-api', branch: 'topic-a', path: expect.stringMatching(/\/work\/Arzov\/stg-api\/wt1$/), person: { id: adaId, name: 'Ada Lovelace' }, mine: true, task: null });
     // Everyone sees who works on what; only the owner sees the folder.
     const seen = (await call(grace, 'GET', '/api/worktrees')).json().worktrees;
     expect(seen).toHaveLength(1);

@@ -40,7 +40,7 @@ function CreateOrganization({ onClose, onSessionChange, onSessionExpired }: { on
     <form onSubmit={submit} aria-busy={pending}><fieldset disabled={pending}>
       <Field id="new-organization-name" label="Organization name"><input id="new-organization-name" maxLength={80} required value={name}
         onChange={event => { const value = event.target.value; setName(value); if (!keyEdited) setKey(organizationKey(value)); }} /></Field>
-      <Field id="new-organization-key" label="Organization key" hint="Three uppercase letters, like ARZ.">
+      <Field id="new-organization-key" label="Organization key" hint="Three uppercase letters, like ACM.">
         <input id="new-organization-key" className="mono" required minLength={3} maxLength={3} pattern="[A-Z]{3}" aria-describedby="new-organization-key-hint" value={key}
           onChange={event => { setKeyEdited(true); setKey(threeLetters(event.target.value)); }} /></Field>
       {error && <Notice tone="error">{error}</Notice>}

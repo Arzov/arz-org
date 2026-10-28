@@ -24,7 +24,7 @@ describe('organization definitions in the database', () => {
 
   beforeEach(async () => {
     directory = await mkdtemp(join(tmpdir(), 'arz-definitions-'));
-    app = await createApp({ databasePath: join(directory, 'app.sqlite'), baseUrl: origin, authSecret: 'synthetic-definitions-key-not-real-credentials', bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS });
+    app = await createApp({ databasePath: join(directory, 'app.sqlite'), baseUrl: origin, authSecret: 'synthetic-definitions-key-not-real-credentials', bootstrapEmail: 'admin@arzov.local', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS });
     const initial = (await readFile(join(directory, 'initial'), 'utf8')).trim();
     admin = await login('admin@arzov.local', initial);
     await call('POST', '/api/account/password', admin, { currentPassword: initial, newPassword: password });

@@ -20,7 +20,7 @@ describe('Arzov Org MCP task tools for agent runs', () => {
   const password = 'Synthetic-Mcp-Password-2026!';
   let repositories: Connections['repositories'];
   let worktrees: Connections['worktrees'];
-  const settings = () => ({ connections: repositories || worktrees ? () => ({ repositories, worktrees }) : undefined,  databasePath: join(directory, 'app.sqlite'), baseUrl: origin, authSecret: 'synthetic-mcp-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, agentRunner: runner, mcpUrl: 'http://127.0.0.1:3000/api/mcp' });
+  const settings = () => ({ connections: repositories || worktrees ? () => ({ repositories, worktrees }) : undefined,  databasePath: join(directory, 'app.sqlite'), baseUrl: origin, authSecret: 'synthetic-mcp-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, agentRunner: runner, mcpUrl: 'http://127.0.0.1:3000/api/mcp' });
   let organization = '';
   const headers = () => ({ origin, cookie, ...organization ? { 'x-arzov-organization': organization } : {} });
 
@@ -129,7 +129,7 @@ describe('Arzov Org MCP task tools for agent runs', () => {
     await withRunToken(async token => {
       const opened = await call(token, 'worktree_create', { repository: 'arzov/STG-api', branch: 'whatever/name-the-agent-picks' });
       expect(opened.isError).toBe(false);
-      expect(opened.data).toMatchObject({ repository: 'Arzov/stg-api', branch: 'whatever/name-the-agent-picks', path: '~/work/Arzov/stg-api/wt1', mine: true, base: 'origin/main' });
+      expect(opened.data).toMatchObject({ repository: 'Arzov/stg-api', branch: 'whatever/name-the-agent-picks', path: join(directory, 'wt'), mine: true, base: 'origin/main' });
       expect((await call(token, 'worktree_list')).data.worktrees).toHaveLength(1);
       const twice = await call(token, 'worktree_create', { repository: 'Arzov/stg-api', branch: 'whatever/name-the-agent-picks' });
       expect(twice).toMatchObject({ isError: true, data: { error: expect.stringMatching(/already have a worktree/) } });
@@ -217,15 +217,15 @@ describe('Arzov Org MCP task tools for agent runs', () => {
   it('reads GitHub repositories through MCP tools and reports GitHub errors as tool errors', async () => {
     const { GitHubError } = await import('../../packages/runner/src/github.ts');
     repositories = {
-      repositories: async () => [{ name: 'arz-org' }] as never,
+      repositories: async () => [{ fullName: 'acme/web', name: 'web' }] as never,
       repository: async (name: string) => { if (name === 'missing') throw new GitHubError(404, 'Repository not found'); return { repository: { name }, readme: '# Readme', branches: [], pullRequests: [] } as never; },
     };
     await app.close();
     app = await createApp(settings());
     cookie = await login(password);
     await withRunToken(async (token) => {
-      expect(await call(token, 'list_repositories')).toEqual({ isError: false, data: [{ name: 'arz-org' }] });
-      expect((await call(token, 'get_repository', { name: 'arz-org' })).data.readme).toBe('# Readme');
+      expect(await call(token, 'list_repositories')).toEqual({ isError: false, data: [{ fullName: 'acme/web', name: 'web' }] });
+      expect((await call(token, 'get_repository', { name: 'acme/web' })).data.readme).toBe('# Readme');
       expect(await call(token, 'get_repository', { name: 'missing' })).toEqual({ isError: true, data: { error: 'Repository not found' } });
     });
   });

@@ -25,8 +25,8 @@ describe('chat sessions with a primary agent through Claude Code', () => {
   const origin = 'http://localhost:3000';
   const password = 'Synthetic-Chat-Password-2026!';
   let sandboxAvailable = false;
-  const settings = (agentRunner?: AgentRunner) => ({ sandbox: async () => ({ available: sandboxAvailable, detail: 'test' }), databasePath: join(directory, 'app.sqlite'), baseUrl: origin, authSecret: 'synthetic-chat-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, agentRunner,
-    environment: (userId: string) => ({ env: { HOME: `/homes/${userId}`, PATH: '/bin' }, deniedPaths: ['/homes'] }), runRetryDelayMs: 1 });
+  const settings = (agentRunner?: AgentRunner) => ({ sandbox: async () => ({ available: sandboxAvailable, detail: 'test' }), databasePath: join(directory, 'app.sqlite'), baseUrl: origin, authSecret: 'synthetic-chat-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, agentRunner,
+    workspacesRoot: join(directory, 'workspaces'), environment: (userId: string) => ({ env: { HOME: `/homes/${userId}`, PATH: '/bin' }, deniedPaths: ['/homes'] }), runRetryDelayMs: 1 });
   const headers = () => ({ origin, cookie });
 
   async function login(email: string, secret: string) {
@@ -313,6 +313,9 @@ describe('chat sessions with a primary agent through Claude Code', () => {
     expect(args).toEqual(expect.arrayContaining(['--tmpfs', directory, '--tmpfs', '/homes', '--tmpfs', '/tmp']));
     expect(args.join(' ')).toContain(`--bind ${env.HOME} ${env.HOME}`);
     expect(args.join(' ')).toContain(`--bind ${cwd} ${cwd}`);
+    // Every worktree is hidden but the person's own in this organization, which comes back writable.
+    expect(args).toEqual(expect.arrayContaining(['--tmpfs', join(directory, 'workspaces')]));
+    expect(args.join(' ')).toMatch(new RegExp(`--bind ${join(directory, 'workspaces')}/[A-Z]+/[^ ]+ `));
     expect(env.HOME).toMatch(/^\/homes\//);
     // The sandbox does not work on this host: fail closed, read-only.
     sandboxAvailable = false;

@@ -1,7 +1,7 @@
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp, type AppOptions } from '../../apps/api/src/app.ts';
 import type { Connections } from '../../apps/api/src/connections.ts';
 import { GitHubError } from '../../packages/runner/src/github.ts';
@@ -24,8 +24,10 @@ describe('GitHub organization link: admin-only, verified per member', () => {
       return known[login] ? 'member' : 'not-member';
     } },
     github: { status: async () => ({ installed: true, connected: false, account: null, loginPending: false }), start: async () => ({ url: 'https://github.com/login/device', code: 'AB12-CD34' }), cancel: () => {}, logout: async () => ({ installed: true, connected: false, account: null, loginPending: false }) },
-    repositories: { repositories: async () => [], repository: async () => { throw new Error('unused'); } },
+    repositories: { repositories: listed, repository: async (name: string) => ({ repository: { fullName: name } }) as never },
   });
+  /** Which GitHub organization a listing asked for: the linked one, or none. */
+  const listed = vi.fn(async (_organization?: string | null) => []);
   const settings = (): AppOptions => ({
     databasePath: join(directory, 'app.sqlite'), baseUrl: origin, connections,
     authSecret: 'synthetic-github-organization-key-not-real', setupTokenFile: join(directory, 'setup-token'),
@@ -98,6 +100,16 @@ describe('GitHub organization link: admin-only, verified per member', () => {
     await call('DELETE', '/api/organization/github', admin);
     expect((await call('GET', '/api/runtime/github', member)).statusCode).toBe(200);
     expect((await call('POST', '/api/runtime/github/logout', member, {})).statusCode).toBe(200);
+  });
+
+  it('lists the linked GitHub organization\'s repositories, or everything the person reaches when none is linked, and reads one by owner/name', async () => {
+    expect((await call('GET', '/api/repositories', member)).statusCode).toBe(200);
+    expect(listed).toHaveBeenLastCalledWith(null);
+    github.set(adminId, { Arzov: true });
+    await call('PUT', '/api/organization/github', admin, { login: 'Arzov' });
+    await call('GET', '/api/repositories', member);
+    expect(listed).toHaveBeenLastCalledWith('Arzov');
+    expect((await call('GET', '/api/repositories/acme/web', member)).json()).toEqual({ repository: { fullName: 'acme/web' } });
   });
 
   it('lets admins unlink, and leaves repository reads open when nothing is linked', async () => {

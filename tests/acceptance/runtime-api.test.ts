@@ -17,7 +17,7 @@ const device = (url: string) => ({
   logout: vi.fn(async () => disconnected),
 }) satisfies DeviceLogin;
 const options: RuntimeOption[] = [{ harness: 'opencode', name: 'OpenCode', installed: true, connected: true, models: [{ id: 'opencode/big-pickle', label: 'opencode/big-pickle', efforts: ['high'] }] }];
-const repo = { name: 'arz-org', description: null, private: true, defaultBranch: 'main', updatedAt: '2026-10-26T00:00:00Z', url: 'u', language: null, archived: false };
+const repo = { fullName: 'acme/web', name: 'web', description: null, private: true, defaultBranch: 'main', updatedAt: '2026-10-26T00:00:00Z', url: 'u', language: null, archived: false };
 
 describe('runtime connections, options and GitHub repositories over HTTP', () => {
   let directory: string;
@@ -29,7 +29,7 @@ describe('runtime connections, options and GitHub repositories over HTTP', () =>
   let github: ReturnType<typeof device>;
   let connections: Connections;
   const people: string[] = [];
-  const settings = (extra: Partial<AppOptions> = {}): AppOptions => ({ databasePath: join(directory, 'app.sqlite'), baseUrl: origin, authSecret: 'synthetic-runtime-api-key-not-real-only', bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, connections: (userId) => { people.push(userId); return userId === people[0] ? connections : { catalog: connections.catalog, github: device('https://github.com/login/device') }; }, ...extra });
+  const settings = (extra: Partial<AppOptions> = {}): AppOptions => ({ databasePath: join(directory, 'app.sqlite'), baseUrl: origin, authSecret: 'synthetic-runtime-api-key-not-real-only', bootstrapEmail: 'admin@arzov.local', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, connections: (userId) => { people.push(userId); return userId === people[0] ? connections : { catalog: connections.catalog, github: device('https://github.com/login/device') }; }, ...extra });
   const headers = () => ({ origin, cookie });
   const call = (method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, payload?: object) => app.inject({ method, url, headers: headers(), ...(payload ? { payload } : {}) });
 
@@ -124,7 +124,7 @@ describe('runtime connections, options and GitHub repositories over HTTP', () =>
   it('answers 503 for every runtime feature when connections are not configured', async () => {
     await app.close();
     app = await createApp(settings({ connections: undefined }));
-    for (const url of ['/api/runtime/options', '/api/runtime/codex', '/api/runtime/opencode', '/api/repositories', '/api/repositories/x']) {
+    for (const url of ['/api/runtime/options', '/api/runtime/codex', '/api/runtime/opencode', '/api/repositories', '/api/repositories/acme/x']) {
       expect((await call('GET', url)).statusCode).toBe(503);
     }
   });

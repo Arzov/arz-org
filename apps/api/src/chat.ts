@@ -6,7 +6,8 @@ import type { ChatMessage } from '../../../packages/domain/src/chat.ts';
 import { TaskError, type TaskActor } from '../../../packages/domain/src/tasks.ts';
 import type { openPersistence } from '../../../packages/persistence/src/index.ts';
 import type { BegunRun } from '../../../packages/persistence/src/chat.ts';
-import { dirname } from 'node:path';
+import { mkdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { sandboxed } from '../../../packages/runner/src/sandbox.ts';
 import { adapters, runtimeInstructions, type RuntimeEvent } from '../../../packages/runner/src/adapters.ts';
 import type { AgentRunner } from '../../../packages/runner/src/claude.ts';
@@ -66,6 +67,8 @@ export function registerChatRoutes(server: FastifyInstance, options: {
   /** Whether this host can run agents in a sandbox, and the app's own data folder, which a sandboxed agent never sees. */
   sandbox?: () => Promise<{ available: boolean }>;
   dataRoot?: string;
+  /** Where every organization's worktrees live, per person. */
+  workspacesRoot?: string;
   /** What the person may do in each repository, as GitHub tells them. */
   access?: (userId: string, repositories: string[]) => Promise<Record<string, RepositoryAccess>> | undefined;
 }): void {
@@ -154,9 +157,13 @@ export function registerChatRoutes(server: FastifyInstance, options: {
       // Run-specific variables (MCP token, OpenCode config) win over the person's base environment.
       const plain = { ...built, env: { ...personal?.env, ...built.env } };
       // Inside the sandbox the run sees only its own home and folder: the app's data, other homes and the shared temp folder are hidden.
+      // Of all worktrees, only the person's own in this organization: /workspaces/<ORG>/<person>.
+      const own = write && options.workspacesRoot ? join(options.workspacesRoot, persistence.organizations.get(actor.organizationId)!.key, actor.id) : undefined;
+      if (own) mkdirSync(own, { recursive: true, mode: 0o700 });
       const invocation = write ? sandboxed(plain, {
         uid: process.getuid?.() ?? 1000, gid: process.getgid?.() ?? 1000, home: home!, workspace: prepared.cwd, cwd: prepared.cwd,
-        hide: [...options.dataRoot ? [options.dataRoot] : [], dirname(home!), '/tmp'],
+        hide: [...options.dataRoot ? [options.dataRoot] : [], dirname(home!), ...options.workspacesRoot ? [options.workspacesRoot] : [], '/tmp'],
+        ...own ? { writable: [own] } : {},
         // Claude reads its MCP configuration from a file in the shared temp folder, which the sandbox hides.
         share: context?.mcp?.claudeConfigPath ? [context.mcp.claudeConfigPath] : [],
       }) : plain;

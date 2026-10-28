@@ -31,14 +31,15 @@ async function main() {
   }
   const port = Number(process.env.ARZ_PORT ?? '3000');
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('ARZ_PORT must be an integer between 1 and 65535.');
-  // GitHub owner for repository reads until each organization links its own GitHub organization.
-  const owner = process.env.ARZ_GITHUB_OWNER || 'Arzov';
   const home = process.env.HOME ?? '/home/node';
   const homes = createUserHomes(resolve(home, 'users'));
   // The organization's shared, read-only repository mirrors; each person clones from them into their own home.
   const reposRoot = resolve(process.env.ARZ_REPOS_DIR ?? resolve(dataDirectory, 'repos'));
   await mkdir(reposRoot, { recursive: true, mode: 0o755 });
-  const personal = createPersonalServices({ homes, owner, reposRoot });
+  // Every organization's worktrees, per person, in their own volume: never next to the logins kept in the homes.
+  const workspacesRoot = resolve(process.env.ARZ_WORKSPACES_DIR ?? resolve(dataDirectory, '..', 'workspaces'));
+  await mkdir(workspacesRoot, { recursive: true, mode: 0o700 });
+  const personal = createPersonalServices({ homes, reposRoot, workspacesRoot });
   // Whether runs can get a private view of the filesystem is proven once, at startup.
   const sandbox = probeSandbox(createCommandRunner());
   void sandbox.then((result) => console.info(`Isolation self-test: ${result.available ? 'available' : 'unavailable'}. ${result.detail}`));
@@ -53,6 +54,7 @@ async function main() {
     publisher: createPublisher({ dataDirectory, port }),
     sandbox: () => sandbox,
     environment: personal.environment,
+    workspacesRoot,
     // Agents run inside this runtime and reach the MCP endpoint over loopback.
     mcpUrl: `http://127.0.0.1:${port}/api/mcp`,
   });

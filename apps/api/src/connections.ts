@@ -32,7 +32,7 @@ export type UserConnections = (userId: string) => Connections;
 
 const providerInput = z.strictObject({ provider: z.string().min(1).max(64) });
 const keyInput = z.strictObject({ apiKey: z.string().min(1).max(512) });
-const nameInput = z.strictObject({ name: z.string().min(1).max(128) });
+const repositoryParams = z.strictObject({ owner: z.string().min(1).max(100), name: z.string().min(1).max(100) });
 const codeInput = z.strictObject({ code: z.string().max(4096) });
 const usageQuery = z.object({ refresh: z.string().optional(), harness: z.enum(HARNESSES).optional() });
 const identityInput = z.strictObject({ name: z.string().max(200), email: z.string().max(300) });
@@ -41,6 +41,8 @@ type Service = keyof Connections;
 
 export function registerConnectionRoutes(server: FastifyInstance, options: {
   connections?: UserConnections; authorize: Authorize;
+  /** The GitHub organization the person's organization linked, if any: repository listings show its repositories. */
+  githubOrganization?: (actor: { id: string; organizationId?: string }) => string | null | undefined;
   /** Every repository registered in the person's organization. */
   registered?: (actor: { id: string; organizationId?: string }) => string[];
   /** The registered spelling of a repository the person may copy in their organization, or why not. */
@@ -112,7 +114,7 @@ export function registerConnectionRoutes(server: FastifyInstance, options: {
     if (!user) return;
     const input = cloneBody.safeParse(request.body);
     if (!input.success) return reply.code(400).send({ error: 'Invalid request' });
-    if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\/[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(input.data.repository)) return reply.code(400).send({ error: 'Use owner/name, for example Arzov/stg-api.' });
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\/[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(input.data.repository)) return reply.code(400).send({ error: 'Use owner/name, for example acme/api.' });
     // Registered repositories are matched case-insensitively and copied under their registered spelling.
     const target = options.cloneTarget?.(user, input.data.repository) ?? { repository: input.data.repository };
     if ('error' in target) return reply.code(403).send({ error: target.error });
@@ -129,6 +131,14 @@ export function registerConnectionRoutes(server: FastifyInstance, options: {
     if (!user) return;
     return route('access', async (access) => ({ access: await access.check(options.registered?.(user) ?? [], (request.query as { refresh?: unknown }).refresh === 'true') }))(request, reply);
   });
-  server.get('/api/repositories', route('repositories', async (github) => ({ repositories: await github.repositories() })));
-  server.get('/api/repositories/:name', route('repositories', (github, request) => github.repository(nameInput.parse(request.params).name)));
+  // The linked GitHub organization's repositories, or with none linked, every repository the person reaches.
+  server.get('/api/repositories', async (request, reply) => {
+    const user = await options.authorize(request, reply);
+    if (!user) return;
+    return route('repositories', async (github) => ({ repositories: await github.repositories(options.githubOrganization?.(user)) }))(request, reply);
+  });
+  server.get('/api/repositories/:owner/:name', route('repositories', (github, request) => {
+    const { owner, name } = repositoryParams.parse(request.params);
+    return github.repository(`${owner}/${name}`);
+  }));
 }

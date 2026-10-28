@@ -35,7 +35,7 @@ function linkedDTO(repository: string, pull: Json): LinkedPullRequest {
 }
 
 const repositoryDTO = (repo: Json) => ({
-  name: repo.name as string, description: (repo.description as string | null) ?? null, private: repo.private === true,
+  fullName: (repo.full_name as string | undefined) ?? new URL(repo.html_url as string, 'https://github.com').pathname.slice(1), name: repo.name as string, description: (repo.description as string | null) ?? null, private: repo.private === true,
   defaultBranch: repo.default_branch as string, updatedAt: repo.updated_at as string, url: repo.html_url as string,
   language: (repo.language as string | null) ?? null, archived: repo.archived === true,
 });
@@ -43,16 +43,18 @@ const repositoryDTO = (repo: Json) => ({
 export interface LinkedPullRequest { repository: string; number: number; title: string; url: string; state: 'open' | 'draft' | 'merged' | 'closed'; branch: string | null; updatedAt: string }
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** Read-only GitHub access through the signed-in `gh` CLI: only GET requests, never writes. */
-export function createGitHub(options: { run: CommandRunner; owner: string; ttlMs?: number; identity?: () => Promise<string | null> }) {
-  const { run, owner, identity } = options;
+/**
+ * Read-only GitHub access through the signed-in `gh` CLI: only GET requests, never writes. It assumes no company: repositories
+ * are always `owner/name`, and a listing is a GitHub organization's or else everything the person reaches.
+ */
+export function createGitHub(options: { run: CommandRunner; ttlMs?: number; identity?: () => Promise<string | null> }) {
+  const { run, identity } = options;
   const ttlMs = options.ttlMs ?? 60_000;
   const recent = new Map<string, CacheEntry<Json[]>>();
   const explicit = new Map<string, CacheEntry<Json>>();
   let account: string | null = null;
   let generation = 0;
   let identityChecks = Promise.resolve();
-  if (!NAME.test(owner)) throw new Error('Invalid GitHub owner');
   const identityError = () => new GitHubError(503, 'GitHub connection changed or is unavailable. Try again.');
   function clearCaches(nextAccount: string | null) {
     recent.clear();
@@ -80,9 +82,8 @@ export function createGitHub(options: { run: CommandRunner; owner: string; ttlMs
   function scope(repository: string): RepositoryScope {
     if (typeof repository !== 'string') throw new GitHubError(400, 'Invalid repository name');
     const parts = repository.split('/');
-    if (parts.length > 2 || !parts.every((part) => NAME.test(part))) throw new GitHubError(400, 'Invalid repository name');
-    const fullName = parts.length === 1 ? `${owner}/${repository}` : repository;
-    return { repository, fullName, key: fullName.toLowerCase() };
+    if (parts.length !== 2 || !parts.every((part) => NAME.test(part))) throw new GitHubError(400, 'Use owner/name for a repository.');
+    return { repository, fullName: repository, key: repository.toLowerCase() };
   }
   function cached<T>(cache: Map<string, CacheEntry<T>>, key: string, expected: number, load: () => Promise<T>): Promise<T> {
     assertGeneration(expected);
@@ -99,7 +100,7 @@ export function createGitHub(options: { run: CommandRunner; owner: string; ttlMs
     return value;
   }
   /** Requests run with the person's own GitHub login, so failures name what that person lacks. */
-  async function api(args: string[], subject = `the ${owner} organization`, missingIsUnavailable = false): Promise<unknown> {
+  async function api(args: string[], subject = 'these repositories', missingIsUnavailable = false): Promise<unknown> {
     const result = await run('gh', ['api', ...args]).catch(() => { throw new GitHubError(503, 'GitHub could not be reached. Try again later.'); });
     if (!result) throw new GitHubError(503, 'GitHub CLI is not installed');
     if (result.code !== 0) {
@@ -130,8 +131,8 @@ export function createGitHub(options: { run: CommandRunner; owner: string; ttlMs
   }
   return {
     /**
-     * Pull requests that mention a task identifier (for example ARZ-12) in their branch, title or body,
-     * by identifier. Branches follow `type/arz-12-topic`, so matching ignores case.
+     * Pull requests that mention a task identifier (for example WEB-12) in their branch, title or body,
+     * by identifier. Branches follow `type/web-12-topic`, so matching ignores case.
      */
     async linkedPullRequests(repositories: string[], identifiers: string[], manualByIdentifier: Record<string, ManualPullRequest[]> = {}): Promise<{ linked: Record<string, LinkedPullRequest[]>; inaccessible: string[]; limited?: string[]; unavailable?: string[] }> {
       // Validate the entire request before any provider read, including references for later tasks.
@@ -139,8 +140,6 @@ export function createGitHub(options: { run: CommandRunner; owner: string; ttlMs
         || identifiers.some((identifier) => typeof identifier !== 'string' || !identifier.trim() || identifier.length > 100 || /[\p{Cc}\p{Cf}]/u.test(identifier))
         || !isObject(manualByIdentifier) || Object.keys(manualByIdentifier).length > MAX_IDENTIFIERS) throw new GitHubError(400, 'Invalid pull request lookup');
       const supplied = repositories.map(scope);
-      const ambiguous = (repository: RepositoryScope) => !repository.repository.includes('/') && supplied.some((candidate) => candidate.key !== repository.key && candidate.key.split('/')[1] === repository.key.split('/')[1]);
-      if (supplied.some(ambiguous)) throw new GitHubError(400, 'Ambiguous repository name');
       const names = [...new Map(supplied.map((repository) => [repository.key, repository])).values()];
       const byKey = new Map(names.map((repository) => [repository.key, repository]));
       const patterns = [...new Set(identifiers)].map((identifier) => [identifier, new RegExp(`(^|[^a-z0-9])${escape(identifier)}(?![0-9])`, 'i')] as const);
@@ -151,7 +150,7 @@ export function createGitHub(options: { run: CommandRunner; owner: string; ttlMs
           if (!isObject(ref) || typeof ref.repository !== 'string' || !validNumber(ref.number)) throw new GitHubError(400, 'Invalid manual pull request reference');
           const reference = scope(ref.repository);
           const repository = byKey.get(reference.key);
-          if (!repository || ambiguous(reference)) throw new GitHubError(400, 'Pull request repository is outside the supplied scope or ambiguous');
+          if (!repository) throw new GitHubError(400, 'Pull request repository is outside the supplied scope');
           return { repository, number: ref.number };
         }));
       }
@@ -211,16 +210,19 @@ export function createGitHub(options: { run: CommandRunner; owner: string; ttlMs
       assertGeneration(requestGeneration);
       return { linked, inaccessible, ...(limited.length ? { limited } : {}), ...(unavailableRefs.length ? { unavailable: unavailableRefs } : {}) };
     },
-    async repositories() {
-      const pages = await api(['--paginate', '--slurp', `/orgs/${owner}/repos?per_page=100&sort=updated`]) as Json[][];
+    /** A GitHub organization's repositories, or with none given, every repository the person reaches. */
+    async repositories(organization?: string | null) {
+      if (organization && !NAME.test(organization)) throw new GitHubError(400, 'Invalid GitHub organization');
+      const path = organization ? `/orgs/${organization}/repos?per_page=100&sort=updated` : '/user/repos?per_page=100&sort=updated&affiliation=owner,collaborator,organization_member';
+      const pages = await api(['--paginate', '--slurp', path], organization ? `the ${organization} organization` : 'your repositories') as Json[][];
       return pages.flat().map(repositoryDTO);
     },
-    async repository(name: string) {
-      if (!NAME.test(name)) throw new GitHubError(400, 'Invalid repository name');
-      const path = `/repos/${owner}/${name}`;
-      const repository = repositoryDTO(await api([path], `${owner}/${name}`) as Json);
+    async repository(fullName: string) {
+      const { fullName: name } = scope(fullName);
+      const path = `/repos/${name}`;
+      const repository = repositoryDTO(await api([path], name) as Json);
       const readme = await run('gh', ['api', `${path}/readme`, '-H', 'Accept: application/vnd.github.raw']);
-      const [branches, pulls] = await Promise.all([api([`${path}/branches?per_page=50`], `${owner}/${name}`), api([`${path}/pulls?state=open&per_page=20`], `${owner}/${name}`)]) as [Json[], Json[]];
+      const [branches, pulls] = await Promise.all([api([`${path}/branches?per_page=50`], name), api([`${path}/pulls?state=open&per_page=20`], name)]) as [Json[], Json[]];
       return {
         repository,
         readme: readme?.code === 0 ? readme.stdout : null,

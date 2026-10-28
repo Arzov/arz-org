@@ -197,17 +197,20 @@ describe('GitHub read-only repository access', () => {
     return vi.fn(async (_command: string, args: string[]) => responses[args.join(' ')] ?? { code: 1, stdout: '' }) as unknown as CommandRunner & ReturnType<typeof vi.fn>;
   }
 
-  it('lists organization repositories and reads one repository with README, branches and open pull requests', async () => {
+  it('lists a GitHub organization\'s repositories, or else every repository the person reaches, and reads one by owner/name', async () => {
     const run = gh({
       'api --paginate --slurp /orgs/Arzov/repos?per_page=100&sort=updated': { code: 0, stdout: JSON.stringify([[repo]]) },
+      'api --paginate --slurp /user/repos?per_page=100&sort=updated&affiliation=owner,collaborator,organization_member': { code: 0, stdout: JSON.stringify([[{ ...repo, name: 'own', full_name: 'someone/own' }]]) },
       'api /repos/Arzov/arz-org': { code: 0, stdout: JSON.stringify(repo) },
       'api /repos/Arzov/arz-org/readme -H Accept: application/vnd.github.raw': { code: 0, stdout: '# Arzov org' },
       'api /repos/Arzov/arz-org/branches?per_page=50': { code: 0, stdout: JSON.stringify([{ name: 'main', protected: true }, { name: 'dev', protected: false }]) },
       'api /repos/Arzov/arz-org/pulls?state=open&per_page=20': { code: 0, stdout: JSON.stringify([{ number: 281, title: 'Port', user: { login: 'franco' }, html_url: 'u', draft: false, head: { ref: 'feat' }, updated_at: '2026-10-26T00:00:00Z' }]) },
     });
-    const github = createGitHub({ run, owner: 'Arzov' });
-    expect(await github.repositories()).toEqual([{ name: 'arz-org', description: 'Org config', private: true, defaultBranch: 'main', updatedAt: '2026-10-26T00:00:00Z', url: 'https://github.com/Arzov/arz-org', language: 'TypeScript', archived: false }]);
-    expect(await github.repository('arz-org')).toMatchObject({
+    const github = createGitHub({ run });
+    // With no GitHub organization linked, the person's own reach decides; nothing is assumed about the company.
+    expect((await github.repositories()).map((entry) => entry.fullName)).toEqual(['someone/own']);
+    expect(await github.repositories('Arzov')).toEqual([{ fullName: 'Arzov/arz-org', name: 'arz-org', description: 'Org config', private: true, defaultBranch: 'main', updatedAt: '2026-10-26T00:00:00Z', url: 'https://github.com/Arzov/arz-org', language: 'TypeScript', archived: false }]);
+    expect(await github.repository('Arzov/arz-org')).toMatchObject({
       repository: { name: 'arz-org' }, readme: '# Arzov org',
       branches: [{ name: 'main', protected: true }, { name: 'dev', protected: false }],
       pullRequests: [{ number: 281, title: 'Port', author: 'franco', url: 'u', draft: false, branch: 'feat', updatedAt: '2026-10-26T00:00:00Z' }],
@@ -216,7 +219,7 @@ describe('GitHub read-only repository access', () => {
   });
 
   it('rejects unsafe names, names what the person cannot access, asks to connect GitHub, and tolerates a missing README', async () => {
-    const github = createGitHub({ owner: 'Arzov', run: gh({
+    const github = createGitHub({ run: gh({
       'api /repos/Arzov/empty': { code: 0, stdout: JSON.stringify({ ...repo, name: 'empty' }) },
       'api /repos/Arzov/empty/readme -H Accept: application/vnd.github.raw': { code: 1, stdout: '' },
       'api /repos/Arzov/empty/branches?per_page=50': { code: 0, stdout: '[]' },
@@ -224,17 +227,18 @@ describe('GitHub read-only repository access', () => {
       'api /repos/Arzov/secret': { code: 1, stdout: '', stderr: 'gh: Not Found (HTTP 404)' },
       'api /repos/Arzov/locked': { code: 1, stdout: '', stderr: 'gh: Resource not accessible by integration (HTTP 403)' },
     }) });
-    expect((await github.repository('empty')).readme).toBeNull();
+    expect((await github.repository('Arzov/empty')).readme).toBeNull();
     await expect(github.repository('../etc')).rejects.toThrow(GitHubError);
-    await expect(github.repository('secret')).rejects.toMatchObject({ statusCode: 403, message: "You don't have access to Arzov/secret on GitHub." });
-    await expect(github.repository('locked')).rejects.toMatchObject({ statusCode: 403 });
-    await expect(github.repository('missing')).rejects.toMatchObject({ statusCode: 503, message: 'GitHub could not be reached. Try again later.' });
-    const offline = createGitHub({ owner: 'Arzov', run: vi.fn(async () => null) as unknown as CommandRunner });
+    await expect(github.repository('empty')).rejects.toMatchObject({ statusCode: 400 });
+    await expect(github.repository('Arzov/secret')).rejects.toMatchObject({ statusCode: 403, message: "You don't have access to Arzov/secret on GitHub." });
+    await expect(github.repository('Arzov/locked')).rejects.toMatchObject({ statusCode: 403 });
+    await expect(github.repository('Arzov/missing')).rejects.toMatchObject({ statusCode: 503, message: 'GitHub could not be reached. Try again later.' });
+    const offline = createGitHub({ run: vi.fn(async () => null) as unknown as CommandRunner });
     await expect(offline.repositories()).rejects.toMatchObject({ statusCode: 503, message: 'GitHub CLI is not installed' });
-    const unauthenticated = createGitHub({ owner: 'Arzov', run: gh({ 'api --paginate --slurp /orgs/Arzov/repos?per_page=100&sort=updated': { code: 4, stdout: '', stderr: 'To get started with GitHub CLI, please run:  gh auth login' } }) });
-    await expect(unauthenticated.repositories()).rejects.toMatchObject({ statusCode: 503, message: 'Connect GitHub in Connectors to see repositories.' });
-    const garbled = createGitHub({ owner: 'Arzov', run: gh({ 'api --paginate --slurp /orgs/Arzov/repos?per_page=100&sort=updated': { code: 0, stdout: 'nope' } }) });
-    await expect(garbled.repositories()).rejects.toThrow('Unreadable GitHub response');
+    const unauthenticated = createGitHub({ run: gh({ 'api --paginate --slurp /orgs/Arzov/repos?per_page=100&sort=updated': { code: 4, stdout: '', stderr: 'To get started with GitHub CLI, please run:  gh auth login' } }) });
+    await expect(unauthenticated.repositories('Arzov')).rejects.toMatchObject({ statusCode: 503, message: 'Connect GitHub in Connectors to see repositories.' });
+    const garbled = createGitHub({ run: gh({ 'api --paginate --slurp /orgs/Arzov/repos?per_page=100&sort=updated': { code: 0, stdout: 'nope' } }) });
+    await expect(garbled.repositories('Arzov')).rejects.toThrow('Unreadable GitHub response');
   });
 });
 
@@ -279,9 +283,9 @@ describe('edge cases of runtime services', () => {
     expect(claude).toMatchObject({ installed: true, connected: false });
     expect(codex!.models).toEqual([{ id: 'default', label: 'Default', efforts: ['minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra'] }, { id: 'plain', label: 'plain', efforts: [] }]);
     expect(opencode!.models).toEqual([]);
-    expect(() => createGitHub({ owner: '../x', run })).toThrow('Invalid GitHub owner');
+    await expect(createGitHub({ run }).repositories('../x')).rejects.toMatchObject({ statusCode: 400 });
     const sparse = { name: 'bare', private: false, default_branch: 'main', updated_at: 't', html_url: 'u' };
-    const github = createGitHub({ owner: 'Arzov', run: vi.fn(async (_command: string, args: string[]) => {
+    const github = createGitHub({ run: vi.fn(async (_command: string, args: string[]) => {
       const key = args.join(' ');
       if (key.includes('/pulls')) return { code: 0, stdout: JSON.stringify([{ number: 1, title: 'x', user: null, html_url: 'u', head: null, updated_at: 't' }]) };
       if (key.includes('/branches')) return { code: 0, stdout: '[]' };
@@ -289,6 +293,6 @@ describe('edge cases of runtime services', () => {
       return { code: 0, stdout: JSON.stringify(key.includes('--slurp') ? [[sparse]] : sparse) };
     }) as unknown as CommandRunner });
     expect((await github.repositories())[0]).toMatchObject({ description: null, language: null, archived: false });
-    expect(await github.repository('bare')).toMatchObject({ readme: null, pullRequests: [{ author: null, branch: null, draft: false }] });
+    expect(await github.repository('someone/bare')).toMatchObject({ readme: null, pullRequests: [{ author: null, branch: null, draft: false }] });
   });
 });

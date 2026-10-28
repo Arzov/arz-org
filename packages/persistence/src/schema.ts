@@ -98,7 +98,7 @@ export const invitation = sqliteTable('invitation', {
   createdBy: text('created_by').notNull().references(() => user.id),
 }, (table) => [primaryKey({ columns: [table.organizationId, table.email] })]);
 
-/** Task scopes: one per project, identified by its prefix (`ARZ-12`), plus the reserved system scope `ORG`. */
+/** Task scopes: one per project, identified by its prefix (`WEB-12`), plus the reserved system scope `ORG`. */
 export const taskProject = sqliteTable('task_project', {
   organizationId: text('organization_id').notNull().references(() => organization.id, { onDelete: 'cascade' }),
   key: text('key').notNull(),

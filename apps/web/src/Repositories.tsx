@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ApiError, failureMessage, request } from './api';
 import { Markdown } from './Markdown';
 
-interface Repository { name: string; description: string | null; private: boolean; defaultBranch: string; updatedAt: string; url: string; language: string | null; archived: boolean }
+interface Repository { fullName: string; name: string; description: string | null; private: boolean; defaultBranch: string; updatedAt: string; url: string; language: string | null; archived: boolean }
 interface Detail {
   repository: Repository; readme: string | null; branches: { name: string; protected: boolean }[];
   pullRequests: { number: number; title: string; author: string | null; url: string; draft: boolean; branch: string | null; updatedAt: string }[];
@@ -11,7 +11,7 @@ interface Detail {
 
 interface LocalCopy { repository: string; path: string; branch: string; updatedAt: string; permissions?: { pull: boolean; push: boolean; admin: boolean } }
 
-/** The organization's GitHub repositories through the connected GitHub CLI, and the person's own local copy of each. */
+/** GitHub repositories through the person's own GitHub login (the linked GitHub organization's, or all they reach), and their local copy of each. */
 export function Repositories({ onSessionExpired }: { onSessionExpired: () => void }) {
   const [repositories, setRepositories] = useState<Repository[] | null>(null);
   const [detail, setDetail] = useState<Detail | null>(null);
@@ -43,13 +43,14 @@ export function Repositories({ onSessionExpired }: { onSessionExpired: () => voi
       else setCopyError(caught instanceof ApiError && caught.detail ? caught.detail : failureMessage(caught, 'Unable to change your local copy. Try again.'));
     } finally { setWorking(false); }
   }
-  async function open(name: string) {
-    const data = await load<Detail>(`/api/repositories/${encodeURIComponent(name)}`);
+  async function open(fullName: string) {
+    const [owner = '', name = ''] = fullName.split('/');
+    const data = await load<Detail>(`/api/repositories/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`);
     if (data) setDetail(data);
   }
 
   return <div className="repositories-page">
-    {!detail && <div className="page-header"><div><h1>Repositories</h1><p>The organization's GitHub repositories, and your own local copy of each.</p></div></div>}
+    {!detail && <div className="page-header"><div><h1>Repositories</h1><p>The GitHub repositories you can reach (your organization's, when it linked one), and your own local copy of each.</p></div></div>}
     {error && <p className="notice" role="status">{error}</p>}
     {detail ? <section className="repository-detail" aria-label={detail.repository.name}>
       <button type="button" className="ghost back-link" onClick={() => setDetail(null)}><ChevronLeft size={16} aria-hidden="true" />All repositories</button>
@@ -86,8 +87,8 @@ export function Repositories({ onSessionExpired }: { onSessionExpired: () => voi
         </aside>
       </div>
     </section>
-      : repositories && (repositories.length ? <ul className="repository-list">{repositories.map(repository => <li key={repository.name}>
-        <button type="button" onClick={() => void open(repository.name)}><FolderGit2 size={16} aria-hidden="true" /><span className="repo-name">{repository.name}</span>
+      : repositories && (repositories.length ? <ul className="repository-list">{repositories.map(repository => <li key={repository.fullName}>
+        <button type="button" onClick={() => void open(repository.fullName)}><FolderGit2 size={16} aria-hidden="true" /><span className="repo-name">{repository.fullName}</span>
           <span className="repo-meta">{[repository.private ? 'private' : 'public', repository.language, repository.archived ? 'archived' : null].filter(Boolean).join(' · ')}</span>
           {repository.description && <span className="repo-description">{repository.description}</span>}</button></li>)}</ul>
         : <p className="muted">No repositories found.</p>)}

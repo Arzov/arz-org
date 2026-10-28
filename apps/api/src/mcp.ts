@@ -53,13 +53,13 @@ const editable = {
   description: z.string().max(8000).optional(),
   priority: z.enum(['low', 'medium', 'high', 'urgent']).optional(), targetDate: date.nullable().optional(),
   assignee: z.literal('me').nullable().optional().describe('"me" makes the person you act for responsible (only one person per task, and only if nobody else is); null releases it. Agents are never assigned.'),
-  repositories: z.array(z.string().min(1).max(140)).max(20).optional().describe('Registered owner/name identities, for example Arzov/stg-api; unambiguous legacy short names are accepted'),
+  repositories: z.array(z.string().min(1).max(140)).max(20).optional().describe('Registered owner/name identities, for example acme/api; unambiguous legacy short names are accepted'),
   labels: z.array(z.string()).max(20).optional().describe('Organization labels only (see list_labels); normalized and deduplicated. Only admins add labels, in the app.'),
   pullRequests: z.array(z.strictObject({ repository: z.string().min(1).max(140), number: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER) })).max(20).optional().describe('Explicit PR numbers in repositories attached to the task'),
 };
 const tools = {
   list_tasks: {
-    description: 'List Arzov Org tasks, newest first. Filter by project key (three letters, e.g. ARZ; ORG for organization and app changes), status, exact normalized label or text.',
+    description: 'List Arzov Org tasks, newest first. Filter by project key (three letters, e.g. WEB; ORG for organization and app changes), status, exact normalized label or text.',
     input: z.strictObject({
       projectKey: z.string().optional(), status: z.enum(TASK_STATUSES).optional(),
       label: z.string().optional(), assignee: z.enum(['me', 'none']).optional().describe('"me": tasks the person you act for is responsible for; "none": tasks nobody is responsible for'),
@@ -68,12 +68,12 @@ const tools = {
   },
   list_labels: { description: 'List the organization labels a task may carry. Only administrators add labels, in the app; you cannot create them.', input: z.strictObject({}) },
   worktree_create: {
-    description: 'Open a folder (a git worktree) on a branch of the person\'s own copy of a repository (registered or not: GitHub decides whether they may), so several agents can work in the same repository in parallel. You choose the branch name: the product imposes no convention, so follow your organization\'s skills. Optionally link a task (task: "KEY-12"). If someone else already works on that branch or task you get a conflict: tell the person you act for and retry with force only once they confirm. Returns the folder to work in (under ~/work).',
+    description: 'Open a folder (a git worktree) on a branch of a repository (registered or not: GitHub decides whether the person may). Every change to a repository happens in a worktree, even with nobody else working on it: the person\'s copies are bare (history only), so there is nothing to edit elsewhere. You choose the branch name: the product imposes no convention, so follow your organization\'s skills. Optionally link a task (task: "KEY-12"). If someone else already works on that branch or task you get a conflict: tell the person you act for and retry with force only once they confirm. Returns the folder to work in, under /workspaces/<organization>/<person>.',
     input: z.strictObject({ repository: z.string().min(1).max(200).describe('owner/name of a repository the person can reach on GitHub'), branch: z.string().min(1).max(200), base: z.string().min(1).max(200).optional().describe('Where a new branch starts; defaults to the repository\'s default branch'), task: text(32).optional(), force: z.boolean().optional() }),
   },
   worktree_list: { description: 'List every worktree in the organization: who works on which repository, branch and task. Use it to avoid colliding with someone else.', input: z.strictObject({}) },
   worktree_remove: { description: 'Remove one of the person\'s own worktrees once its work is pushed (refused otherwise unless force is true).', input: z.strictObject({ id: text(64), force: z.boolean().optional() }) },
-  get_task: { description: 'Read one task by identifier (for example ARZ-12), including its markdown description and checklist.', input: z.strictObject({ identifier: text(32) }) },
+  get_task: { description: 'Read one task by identifier (for example WEB-12), including its markdown description and checklist.', input: z.strictObject({ identifier: text(32) }) },
   create_task: {
     description: 'Create a task in Backlog. Only when the person asks you to create one or to work on something as a task; never for greetings, questions or conversation. Description is markdown with an Objective and a Tasks checklist.',
     input: z.strictObject({ title: text(180), projectKey: z.string(), ...editable }),
@@ -82,8 +82,8 @@ const tools = {
     description: 'Update a task (requires its current version), including its status: anyone, an agent acting for them too, may move a task through any status. Closing or cancelling needs confirmation ("accept" or "cancel") and a resolution comment, and reopening needs "reopen". Do it when the person asks.',
     input: z.strictObject({ identifier: text(32), version: z.number().int().min(1), title: text(180).optional(), status: z.enum(TASK_STATUSES).optional(), confirmation: z.enum(['accept', 'cancel', 'reopen']).optional().describe('Required to close ("accept"), cancel ("cancel") or reopen ("reopen") a task'), resolution: z.string().optional(), ...editable }),
   },
-  list_repositories: { description: 'List the organization GitHub repositories (read-only).', input: z.strictObject({}) },
-  get_repository: { description: 'Read one GitHub repository: metadata, README, branches and open pull requests (read-only).', input: z.strictObject({ name: text(100) }) },
+  list_repositories: { description: 'List GitHub repositories (read-only): the linked GitHub organization\'s, or with none linked, every repository the person reaches.', input: z.strictObject({}) },
+  get_repository: { description: 'Read one GitHub repository by owner/name: metadata, README, branches and open pull requests (read-only).', input: z.strictObject({ name: text(201).describe('owner/name') }) },
   catalog_get: { description: 'Read the organization catalog the person sees in the app: agents, skills (organization, their personal and built-in) and projects with their repositories.', input: z.strictObject({}) },
   agent_get: { description: 'Read one agent: its instructions, skills, reporting line and current version.', input: z.strictObject({ key: slug }) },
   agent_create: { description: 'Create an agent (admin only). Skills must exist; one agent is the organization primary and the rest report to it.', input: agentInput.extend({ key: slug }) },
@@ -106,12 +106,12 @@ const tools = {
   git_identity_set: { description: 'Change the Git name and email the person\'s commits use, in their own environment only. Only when the person asks or agrees; their organization\'s skills may say which email to use.', input: z.strictObject({ name: text(100), email: text(254) }) },
   list_task_comments: { description: 'Read the observations people (and agents) wrote on a task, oldest first.', input: z.strictObject({ identifier: text(32) }) },
   add_task_comment: { description: 'Write an observation on a task, as the person you act for (markdown). Use it for notes, findings or questions about the task; it does not change the task.', input: z.strictObject({ identifier: text(32), body: text(COMMENT_MAX_LENGTH) }) },
-  definitions_import: { description: 'Load a definitions folder (the arz-ai layout: config/instance.yaml, agents/, skills/, projects/) into the organization (admin only). The folder must be inside the person\'s own home, for example a repository cloned with the GitHub tools under ~/repos or ~/work. Existing definitions get a new version; the import is recorded as one closed ORG task.', input: z.strictObject({ folder: z.string().min(1).max(500) }) },
+  definitions_import: { description: 'Load a definitions folder (config/instance.yaml, agents/, skills/, projects/) into the organization (admin only). The folder must be inside the person\'s own home, for example a repository cloned with the GitHub tools under ~/repos or ~/work. Existing definitions get a new version; the import is recorded as one closed ORG task.', input: z.strictObject({ folder: z.string().min(1).max(500) }) },
 } as const;
 type ToolName = keyof typeof tools;
 const summary = ({ id: _id, description: _description, createdBy: _by, ...task }: Task) => task;
 
-export function registerMcpRoutes(server: FastifyInstance, options: { worktrees?: WorktreeActions; tasks: Tasks; definitions: Definitions; importFolder: (actor: TaskActor, folder: string) => Promise<{ task?: { identifier: string }; projects: number; agents: number; skills: number }>; repositories?: (userId: string) => Connections['repositories']; identity?: (userId: string) => Connections['gitIdentity']; tokens: RunTokens; now: () => Date }): void {
+export function registerMcpRoutes(server: FastifyInstance, options: { worktrees?: WorktreeActions; tasks: Tasks; definitions: Definitions; importFolder: (actor: TaskActor, folder: string) => Promise<{ task?: { identifier: string }; projects: number; agents: number; skills: number }>; repositories?: (userId: string) => Connections['repositories']; githubOrganization?: (actor: TaskActor) => string | null | undefined; identity?: (userId: string) => Connections['gitIdentity']; tokens: RunTokens; now: () => Date }): void {
   const { tasks, now } = options;
   const needWorktrees = () => { if (!options.worktrees) throw new CloneError(503, 'Worktrees are not available on this server.'); return options.worktrees; };
   const handlers: { [name in ToolName]: (input: z.infer<typeof tools[name]['input']>, actor: TaskActor) => unknown } = {
@@ -168,7 +168,7 @@ export function registerMcpRoutes(server: FastifyInstance, options: { worktrees?
       const result = await options.importFolder(actor, folder);
       return { projects: result.projects, agents: result.agents, skills: result.skills, task: result.task?.identifier ?? null };
     },
-    list_repositories: (_input, actor) => github(actor).repositories(),
+    list_repositories: (_input, actor) => github(actor).repositories(options.githubOrganization?.(actor)),
     get_repository: ({ name }, actor) => github(actor).repository(name),
   };
   // The same stores the app uses, scoped to the person's organization: every permission check is the app's own.

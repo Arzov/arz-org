@@ -49,7 +49,7 @@ export async function importDefinitions(persistence: Persistence, input: { root:
       `- Skills: ${skills.length}`,
     ].join('\n'), input.now);
     for (const project of configuration.projects) {
-      // Project keys are their three-letter acronym (ARZ, STG); the folder's lowercase keys are file names only.
+      // Project keys are their three-letter acronym (for example WEB); the folder's lowercase keys are file names only.
       definitions.importRaw.project(project.acronym, { name: project.name, prefix: project.acronym, description: project.description ?? '' });
       for (const repository of project.repositories ?? []) definitions.importRaw.repository(project.acronym, repository, input.now);
     }

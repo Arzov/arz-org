@@ -19,7 +19,7 @@ describe('first-slice authenticated application', () => {
     app = await createApp({
       databasePath: ':memory:', baseUrl: origin,
       authSecret, bootstrapEmail: 'admin@arzov.local',
-      bootstrapPasswordFile: join(directory, 'initial-password'), bootstrapImport: DEFINITIONS,
+      bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapPasswordFile: join(directory, 'initial-password'), bootstrapImport: DEFINITIONS,
     });
     await app.ready();
     temporaryPassword = (await readFile(join(directory, 'initial-password'), 'utf8')).trim();
@@ -122,7 +122,7 @@ describe('first-slice authenticated application', () => {
   it('expires invitation links after 24 hours', async () => {
     await app.close();
     let time = Date.now();
-    app = await createApp({ databasePath: ':memory:', baseUrl: origin, authSecret, bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'expiry-password'), now: () => new Date(time) });
+    app = await createApp({ databasePath: ':memory:', baseUrl: origin, authSecret, bootstrapEmail: 'admin@arzov.local', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapPasswordFile: join(directory, 'expiry-password'), now: () => new Date(time) });
     await app.ready();
     temporaryPassword = (await readFile(join(directory, 'expiry-password'), 'utf8')).trim();
     const cookie = await activateAdmin();
@@ -144,7 +144,7 @@ describe('first-slice authenticated application', () => {
 
   it('restarts without recreating the admin password or losing the initialized catalog', async () => {
     await app.close();
-    const settings = { databasePath: join(directory, 'app.sqlite'), baseUrl: origin, authSecret, bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'persistent-password'), bootstrapImport: DEFINITIONS };
+    const settings = { databasePath: join(directory, 'app.sqlite'), baseUrl: origin, authSecret, bootstrapEmail: 'admin@arzov.local', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapPasswordFile: join(directory, 'persistent-password'), bootstrapImport: DEFINITIONS };
     app = await createApp(settings);
     await app.ready();
     temporaryPassword = (await readFile(settings.bootstrapPasswordFile, 'utf8')).trim();

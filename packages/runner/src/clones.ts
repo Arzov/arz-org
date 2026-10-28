@@ -14,7 +14,7 @@ export interface ClonePermissions { pull: boolean; push: boolean; admin: boolean
 
 function parse(full: string) {
   const parts = typeof full === 'string' ? full.split('/') : [];
-  if (parts.length !== 2 || !parts.every((part) => NAME.test(part))) throw new CloneError(400, 'Use owner/name, for example Arzov/stg-api.');
+  if (parts.length !== 2 || !parts.every((part) => NAME.test(part))) throw new CloneError(400, 'Use owner/name, for example acme/api.');
   return { owner: parts[0]!, name: parts[1]!, url: `https://github.com/${parts[0]}/${parts[1]}.git` };
 }
 
@@ -62,7 +62,7 @@ export function createMirrors(options: { root: string }) {
 export function createClones(options: { mirrors: ReturnType<typeof createMirrors>; run: CommandRunner; home: string }) {
   const { mirrors, run, home } = options;
   const identity = createGitIdentity({ run });
-  const clonePath = (owner: string, name: string) => join(home, 'repos', owner, name);
+  const clonePath = (owner: string, name: string) => join(home, 'repos', owner, `${name}.git`);
 
   /** What this person may do on GitHub, which is also the authorization to copy the repository. */
   async function access(full: string): Promise<ClonePermissions> {
@@ -87,12 +87,22 @@ export function createClones(options: { mirrors: ReturnType<typeof createMirrors
   }
 
   async function describe(full: string, folder: string): Promise<Clone> {
-    const branch = await run('git', ['-C', folder, 'rev-parse', '--abbrev-ref', 'HEAD']);
-    return { repository: full, path: folder, branch: branch?.stdout.trim() || 'unknown', updatedAt: (await stat(join(folder, '.git'))).mtime.toISOString() };
+    // A bare copy has no branch checked out: it reports GitHub's default branch. An older working copy, its current one.
+    const bare = folder.endsWith('.git');
+    const branch = bare ? await run('git', ['-C', folder, 'symbolic-ref', '--short', 'refs/remotes/origin/HEAD'])
+      : await run('git', ['-C', folder, 'rev-parse', '--abbrev-ref', 'HEAD']);
+    const name = branch?.code === 0 ? branch.stdout.trim().replace(/^origin\//, '') : '';
+    return { repository: full, path: folder, branch: name || 'unknown', updatedAt: (await stat(bare ? folder : join(folder, '.git'))).mtime.toISOString() };
   }
+  /** Copies made before copies became bare: kept for the worktrees that still use them. */
+  const legacyPath = (owner: string, name: string) => join(home, 'repos', owner, name);
+  const isBare = (folder: string) => existsSync(join(folder, 'HEAD')) && !existsSync(join(folder, '.git'));
 
   return {
-    /** Copies the repository into the person's folder (mirroring it first for everyone), or brings their copy up to date. */
+    /**
+     * The person's own bare copy (history only, mirrored first for everyone), made or brought up to date. Nobody edits a
+     * copy: work always happens in a worktree made from it.
+     */
     async ensure(full: string): Promise<Clone & { permissions: ClonePermissions }> {
       const { owner, name, url } = parse(full);
       const permissions = await access(`${owner}/${name}`);
@@ -100,15 +110,23 @@ export function createClones(options: { mirrors: ReturnType<typeof createMirrors
       await mirrors.sync(owner, name, url, run);
       const folder = clonePath(owner, name);
       await mirrors.locked(folder, async () => {
-        if (!existsSync(join(folder, '.git'))) {
+        if (!isBare(folder)) {
           await mkdir(join(home, 'repos', owner), { recursive: true, mode: 0o700 });
           // A local clone from the mirror shares its objects (hard links), so it is quick and light.
-          const cloned = await run('git', ['clone', mirrors.path(owner, name), folder]);
+          const cloned = await run('git', ['clone', '--bare', mirrors.path(owner, name), folder]);
           if (cloned?.code !== 0) { await rm(folder, { recursive: true, force: true }); throw new CloneError(503, `Could not copy ${owner}/${name} into your folder.`); }
+          // The mirror's branches are not the person's own: they only get GitHub's, as remote-tracking branches.
+          const heads = await run('git', ['-C', folder, 'for-each-ref', '--format=%(refname)', 'refs/heads']);
+          for (const ref of (heads?.stdout ?? '').split('\n').map((line) => line.trim()).filter(Boolean)) await run('git', ['-C', folder, 'update-ref', '-d', ref]);
           await run('git', ['-C', folder, 'remote', 'set-url', 'origin', url]);
+          await run('git', ['-C', folder, 'config', 'remote.origin.fetch', '+refs/heads/*:refs/remotes/origin/*']);
         }
         const fetched = await run('git', ['-C', folder, 'fetch', 'origin', '--prune']);
         if (fetched?.code !== 0) throw new CloneError(503, `Could not fetch ${owner}/${name} from GitHub. Try again.`);
+        // Where new branches start by default: GitHub's default branch, as the mirror knows it.
+        const head = await run('git', ['-C', mirrors.path(owner, name), 'symbolic-ref', 'HEAD']);
+        const main = head?.code === 0 ? head.stdout.trim().replace(/^refs\/heads\//, '') : '';
+        if (main) await run('git', ['-C', folder, 'symbolic-ref', 'refs/remotes/origin/HEAD', `refs/remotes/origin/${main}`]);
       });
       return { ...await describe(`${owner}/${name}`, folder), permissions };
     },
@@ -116,8 +134,10 @@ export function createClones(options: { mirrors: ReturnType<typeof createMirrors
       const found: Clone[] = [];
       const owners = await readdir(join(home, 'repos')).catch(() => [] as string[]);
       for (const owner of owners) {
-        for (const name of await readdir(join(home, 'repos', owner)).catch(() => [] as string[])) {
-          if (existsSync(join(home, 'repos', owner, name, '.git'))) found.push(await describe(`${owner}/${name}`, join(home, 'repos', owner, name)));
+        for (const entry of await readdir(join(home, 'repos', owner)).catch(() => [] as string[])) {
+          const folder = join(home, 'repos', owner, entry);
+          if (entry.endsWith('.git') && isBare(folder)) found.push(await describe(`${owner}/${entry.slice(0, -4)}`, folder));
+          else if (existsSync(join(folder, '.git'))) found.push(await describe(`${owner}/${entry}`, folder));
         }
       }
       return found;
@@ -125,11 +145,18 @@ export function createClones(options: { mirrors: ReturnType<typeof createMirrors
     /** Removes the person's own copy, but never work that would be lost. The shared mirror stays. */
     async remove(full: string): Promise<void> {
       const { owner, name } = parse(full);
-      const folder = clonePath(owner, name);
-      if (!existsSync(join(folder, '.git'))) throw new CloneError(404, `You have no local copy of ${owner}/${name}.`);
+      const bare = clonePath(owner, name);
+      const legacy = legacyPath(owner, name);
+      const folder = isBare(bare) ? bare : existsSync(join(legacy, '.git')) ? legacy : undefined;
+      if (!folder) throw new CloneError(404, `You have no local copy of ${owner}/${name}.`);
       await mirrors.locked(folder, async () => {
-        const status = await run('git', ['-C', folder, 'status', '--porcelain']);
-        if (status?.stdout.trim()) throw new CloneError(409, `${owner}/${name} has uncommitted changes. Commit and push or discard them first.`);
+        if (folder === bare) {
+          const trees = await run('git', ['-C', folder, 'worktree', 'list', '--porcelain']);
+          if ((trees?.stdout.match(/^worktree /gm) ?? []).length > 1) throw new CloneError(409, `${owner}/${name} still has worktrees. Remove them first.`);
+        } else {
+          const status = await run('git', ['-C', folder, 'status', '--porcelain']);
+          if (status?.stdout.trim()) throw new CloneError(409, `${owner}/${name} has uncommitted changes. Commit and push or discard them first.`);
+        }
         const unpushed = await run('git', ['-C', folder, 'log', '--branches', '--not', '--remotes', '--oneline']);
         if (unpushed?.stdout.trim()) throw new CloneError(409, `${owner}/${name} has commits that are not pushed. Push them first.`);
         await rm(folder, { recursive: true, force: true });

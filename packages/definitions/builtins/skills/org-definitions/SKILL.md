@@ -17,9 +17,10 @@ Per-organization database owns definitions/history; admin direct changes record 
 
 ## Tools
 Everything the app does with definitions has an MCP tool, and you act with the permissions of the person you work for (an admin's agent can do what an admin does; otherwise the same refusals apply): `catalog_get`, `agent_get/create/update/remove`, `skill_get/create/update/remove/fork/publish`, `publication_list/decide`, `project_create/update`, `repository_add/update/remove`, `definitions_import`.
-- `definitions_import { folder }` (admins): loads an `arz-ai`-layout folder (`config/instance.yaml`, `agents/`, `skills/`, `projects/`) from any source. Clone the repository first with your GitHub tools under `~/repos` or `~/work`; the folder must be inside the person's home. Existing definitions get a new version. Import skills before agents that use them, and check the primary agent first: a different `ceo` key creates a second primary.
+- `definitions_import { folder }` (admins): loads a definitions folder (`config/instance.yaml`, `agents/`, `skills/`, `projects/`) from any source. Clone the repository first with your GitHub tools under `~/repos` or `~/work`; the folder must be inside the person's home. Existing definitions get a new version. Import skills before agents that use them, and check the primary agent first: a different `ceo` key creates a second primary.
 
 ## Repositories and Git
+- Every change to a repository happens in a worktree (`worktree_create`), even with nobody else working on it: the person's copies are bare, and worktrees live in `/workspaces/<organization>/<person>`. Remove yours with `worktree_remove` once the work is pushed.
 - Registering a repository on a project (admins) names it as the organization's; it never grants access. GitHub decides, per person, with their own login. Unregistered repositories are fine to work in: that is work without a project.
 - Commits use the person's own Git identity, taken from their GitHub account when they connect it. Read it with `git_identity_get`; change it with `git_identity_set` only when the person asks or agrees. Which email or branches to use is this organization's policy, in its own skills.
 

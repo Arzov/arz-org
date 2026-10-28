@@ -31,13 +31,15 @@ export interface SandboxPlan {
   hide: string[];
   /** Single files the run needs from a hidden place (its MCP configuration), brought back read-only. */
   share?: string[];
+  /** Further folders of the person's own that come back writable (their organization's workspace folder). */
+  writable?: string[];
 }
 
 const safe = (path: string) => /^\/[^\0\n]*$/.test(path) && !path.split('/').includes('..');
 
 /** The same command, run inside the sandbox. Arguments, folder, environment and input are unchanged. */
 export function sandboxed(invocation: Invocation, plan: SandboxPlan): Invocation {
-  for (const path of [plan.home, plan.workspace, plan.cwd, ...plan.hide, ...plan.share ?? []]) if (!safe(path)) throw new Error(`Unsafe sandbox folder: ${JSON.stringify(path)}`);
+  for (const path of [plan.home, plan.workspace, plan.cwd, ...plan.hide, ...plan.share ?? [], ...plan.writable ?? []]) if (!safe(path)) throw new Error(`Unsafe sandbox folder: ${JSON.stringify(path)}`);
   const args = [
     '--die-with-parent', '--new-session', '--unshare-user', '--unshare-ipc', '--unshare-uts',
     '--uid', String(plan.uid), '--gid', String(plan.gid),
@@ -48,6 +50,7 @@ export function sandboxed(invocation: Invocation, plan: SandboxPlan): Invocation
     // Back, writable, only what this run may use: the order matters, the hidden places were emptied first.
     '--bind', plan.home, plan.home,
     '--bind', plan.workspace, plan.workspace,
+    ...(plan.writable ?? []).flatMap((path) => ['--bind', path, path]),
     '--chdir', plan.cwd,
     '--', invocation.command, ...invocation.args,
   ];
