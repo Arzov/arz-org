@@ -139,13 +139,16 @@ describe('chat screen', () => {
     const fetchMock = stubFetch(async (path) => {
       if (path === '/api/chat/sessions') return json({ sessions: [busy] });
       if (path.endsWith('/stop')) { stopped = true; return json({ stopping: true }, 202); }
-      return json({ session: busy, messages: [message('user', 'Go')],
+      return json({ session: busy, messages: [message('user', 'Go'), message('ceo', 'Here is what I have so far')],
         runs: [stopped ? run('failed', { error: 'Stopped by the user', stopped: true }) : run('running')],
         activity: [step('a1', 'thinking', 'ceo', 'Plan the steps first'), step('a2', 'tool', 'ceo', 'Run ls skills')] });
     });
     render(<Chat catalog={catalog} onSessionExpired={vi.fn()} pollMs={60_000} />);
     await userEvent.click(await screen.findByRole('button', { name: /Busy/ }));
     expect(await screen.findByText('Working')).toBeInTheDocument();
+    // While it runs, the work log follows the text being written, so it never scrolls out of sight above it.
+    const written = screen.getByText('Here is what I have so far');
+    expect(written.compareDocumentPosition(screen.getByText('Working')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByText('Plan the steps first')).toBeInTheDocument();
     expect(screen.getByText('Run ls skills')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Send' })).toBeNull();
@@ -153,6 +156,8 @@ describe('chat screen', () => {
     expect(bodyOf(fetchMock, '/api/chat/sessions/s3/stop')).toEqual([{}]);
     expect(await screen.findByText('Stopped. Send a new message to continue.')).toBeInTheDocument();
     expect(screen.getByText('Stopped')).toBeInTheDocument();
+    // Once finished, the log sits above the answer again, as a summary.
+    expect(screen.getByText('Stopped').compareDocumentPosition(screen.getByText('Here is what I have so far')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('explains limit and sign-in failures and continues on another runtime from the composer', async () => {
