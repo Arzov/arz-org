@@ -33,18 +33,21 @@ export interface SandboxPlan {
   share?: string[];
   /** Further folders of the person's own that come back writable (their organization's workspace folder). */
   writable?: string[];
+  /** Devices the run needs from the host's /dev (the network tunnel for a private network). */
+  devices?: string[];
 }
 
 const safe = (path: string) => /^\/[^\0\n]*$/.test(path) && !path.split('/').includes('..');
 
 /** The same command, run inside the sandbox. Arguments, folder, environment and input are unchanged. */
 export function sandboxed(invocation: Invocation, plan: SandboxPlan): Invocation {
-  for (const path of [plan.home, plan.workspace, plan.cwd, ...plan.hide, ...plan.share ?? [], ...plan.writable ?? []]) if (!safe(path)) throw new Error(`Unsafe sandbox folder: ${JSON.stringify(path)}`);
+  for (const path of [plan.home, plan.workspace, plan.cwd, ...plan.hide, ...plan.share ?? [], ...plan.writable ?? [], ...plan.devices ?? []]) if (!safe(path)) throw new Error(`Unsafe sandbox folder: ${JSON.stringify(path)}`);
   const args = [
     '--die-with-parent', '--new-session', '--unshare-user', '--unshare-ipc', '--unshare-uts',
     '--uid', String(plan.uid), '--gid', String(plan.gid),
     '--ro-bind', '/', '/',
     '--dev', '/dev',
+    ...(plan.devices ?? []).flatMap((path) => ['--dev-bind', path, path]),
     ...plan.hide.flatMap((path) => ['--tmpfs', path]),
     ...(plan.share ?? []).flatMap((path) => ['--ro-bind', path, path]),
     // Back, writable, only what this run may use: the order matters, the hidden places were emptied first.

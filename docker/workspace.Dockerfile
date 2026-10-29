@@ -20,8 +20,9 @@ RUN arch="${TARGETARCH:-$(dpkg --print-architecture)}" && case "$arch" in \
 FROM node:24.22.0-bookworm-slim
 ENV NODE_ENV=production
 WORKDIR /app
-# bubblewrap gives every command its own view: only its worktree and environment.
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates bubblewrap && rm -rf /var/lib/apt/lists/* \
+# bubblewrap gives each environment its own view (only its worktree and folder); pasta (passt) its own private network
+# with internet, so its services and commands see each other and nothing else does.
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates bubblewrap passt && rm -rf /var/lib/apt/lists/* \
   && mkdir -p /workspaces /tools /run/arzov-workspace /opt/workspace/bin && chown node:node /workspaces /tools /run/arzov-workspace
 COPY --from=build /app/pixi-bin /opt/workspace/bin/pixi
 COPY --from=build --chown=node:node /app/package.json ./package.json

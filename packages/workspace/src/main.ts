@@ -1,11 +1,13 @@
 import { randomBytes } from 'node:crypto';
 import { spawn } from 'node:child_process';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { createConnection, createServer } from 'node:net';
 import { join } from 'node:path';
 import { createCommandRunner } from '../../runner/src/command.ts';
 import type { SpawnProcess } from '../../runner/src/claude.ts';
 import { createEnvironments } from './environments.ts';
+import { createIsolator } from './isolation.ts';
 import { createWorkspaceServer } from './server.ts';
 
 /** The workspace process: environments for building and testing worktrees, served on a Unix socket shared with the API. */
@@ -27,7 +29,17 @@ const listening = (port: number) => new Promise<boolean>((resolve) => {
   socket.once('connect', () => { socket.destroy(); resolve(true); });
   socket.once('error', () => resolve(false));
 });
+// Each environment its own sandbox and private network when the host offers the network tunnel device; otherwise every command
+// gets a sandbox of its own and services share the workspace's loopback.
+const pasta = '/usr/bin/pasta';
+const isolated = existsSync('/dev/net/tun') && existsSync(pasta);
+const isolate = isolated ? createIsolator({
+  spawn: spawn as unknown as SpawnProcess, root, cache: tools, sockets: join(tools, 'ns'), pasta, node: process.execPath,
+  supervisor: fileURLToPath(new URL('./supervisor.ts', import.meta.url)), uid: process.getuid?.() ?? 1000, gid: process.getgid?.() ?? 1000,
+}) : undefined;
+console.info(isolated ? 'Environments: one sandbox and private network each.' : 'Environments: no network tunnel device, so services share the workspace loopback.');
 const environments = createEnvironments({
+  isolate,
   root, cache: tools, pixi, platform: process.arch === 'arm64' ? 'linux-aarch64' : 'linux-64',
   run: createCommandRunner({ env: { PATH: '/usr/bin:/bin', HOME: home, TMPDIR: '/tmp' }, timeoutMs: 30 * 60_000 }),
   spawn: spawn as unknown as SpawnProcess, freePort, listening, uid: process.getuid?.() ?? 1000, gid: process.getgid?.() ?? 1000,

@@ -17,6 +17,8 @@ export interface EnvironmentView {
   env: Record<string, string>; lastUsedAt: string;
 }
 export interface ExecResult { exitCode: number | null; output: string; timedOut: boolean; durationMs: number }
+/** One environment's own sandbox and private network: its commands and services start there and only see each other. */
+export interface Isolation { spawn: SpawnProcess; listening: (port: number) => Promise<boolean>; close: () => void }
 
 const SEGMENT = /^[A-Za-z0-9_-]{1,64}$/;
 const WORKTREE_ID = /^[0-9a-f]{8}$/;
@@ -50,11 +52,13 @@ export function createEnvironments(options: {
   idleMs?: number;
   /** How long a service may take to start listening. */
   startMs?: number;
+  /** Gives each environment its own sandbox and private network; without it, every command gets a sandbox of its own and services share the workspace's loopback. */
+  isolate?: (where: { path: string; dir: string; key: string }) => Promise<Isolation>;
 }) {
   const now = options.now ?? (() => new Date());
   const idleMs = options.idleMs ?? 30 * 60_000;
   const startMs = options.startMs ?? 30_000;
-  const live = new Map<string, { services: Map<string, { port: number; stop: () => void; running: boolean }>; lastUsed: number; spec: EnvironmentSpec; worktree: string }>();
+  const live = new Map<string, { services: Map<string, { port: number; stop: () => void; running: boolean }>; lastUsed: number; spec: EnvironmentSpec; worktree: string; isolation?: Isolation }>();
   const queues = new Map<string, Promise<unknown>>();
 
   /** One operation at a time per environment. */
@@ -94,12 +98,17 @@ export function createEnvironments(options: {
       hide: [options.root, options.cache, '/tmp'], writable: [where.path],
     });
   }
+  /** Starts a command inside the environment's own isolation, or else in a sandbox of its own. */
+  function launch(where: { path: string; dir: string }, command: string, env: Record<string, string>, isolation?: Isolation) {
+    if (isolation) return isolation.spawn('sh', ['-c', command], { cwd: where.path, env, stdio: ['pipe', 'pipe', 'pipe'] });
+    const invocation = sandbox(where, command, env);
+    return options.spawn(invocation.command, invocation.args, { cwd: where.path, env: invocation.env!, stdio: ['pipe', 'pipe', 'pipe'] });
+  }
   /** Runs to completion, keeping the end of what it printed. */
-  function finish(where: { path: string; dir: string }, command: string, env: Record<string, string>, timeoutMs: number): Promise<ExecResult> {
+  function finish(where: { path: string; dir: string }, command: string, env: Record<string, string>, timeoutMs: number, isolation?: Isolation): Promise<ExecResult> {
     const started = Date.now();
     return new Promise((done) => {
-      const invocation = sandbox(where, command, env);
-      const child = options.spawn(invocation.command, invocation.args, { cwd: where.path, env: invocation.env!, stdio: ['pipe', 'pipe', 'pipe'] });
+      const child = launch(where, command, env, isolation);
       let output = '';
       let timedOut = false;
       const keep = (chunk: Buffer | string) => { output = (output + chunk.toString()).slice(-OUTPUT_LIMIT); };
@@ -123,21 +132,21 @@ export function createEnvironments(options: {
     const state = live.get(key);
     for (const service of state?.services.values() ?? []) service.stop();
     state?.services.clear();
+    state?.isolation?.close();
   }
 
-  async function startService(where: { path: string; dir: string }, service: EnvironmentSpec['services'][number], env: Record<string, string>, port: number) {
+  async function startService(where: { path: string; dir: string }, service: EnvironmentSpec['services'][number], env: Record<string, string>, port: number, isolation?: Isolation) {
     const dir = join(where.dir, 'services', service.name);
     mkdirSync(dir, { recursive: true });
     const own = { ...env, PORT: String(port), SERVICE_DIR: join(dir, 'data') };
     if (service.setup && !existsSync(join(dir, '.ready'))) {
-      const prepared = await finish(where, service.setup, own, 10 * 60_000);
+      const prepared = await finish(where, service.setup, own, 10 * 60_000, isolation);
       if (prepared.exitCode !== 0) throw new EnvironmentError(409, `Setting up ${service.name} failed (exit ${prepared.exitCode}):\n${prepared.output.slice(-4000)}`);
       writeFileSync(join(dir, '.ready'), '');
     }
     mkdirSync(join(where.dir, 'logs'), { recursive: true });
     const log = createWriteStream(join(where.dir, 'logs', `${service.name}.log`), { flags: 'a' });
-    const invocation = sandbox(where, service.start, own);
-    const child = options.spawn(invocation.command, invocation.args, { cwd: where.path, env: invocation.env!, stdio: ['pipe', 'pipe', 'pipe'] });
+    const child = launch(where, service.start, own, isolation);
     const record = { port, running: true, stop: () => { record.running = false; child.kill('SIGTERM'); } };
     let exited = false;
     let tail = '';
@@ -149,7 +158,7 @@ export function createEnvironments(options: {
     child.on('error', () => { exited = true; record.running = false; });
     child.on('close', () => { exited = true; record.running = false; log.end(); });
     const deadline = Date.now() + startMs;
-    while (!await options.listening(port)) {
+    while (!await (isolation?.listening ?? options.listening)(port)) {
       if (exited || Date.now() > deadline) {
         record.stop();
         throw new EnvironmentError(409, `${service.name} did not start listening on its port ($PORT, ${port})${exited ? ' and exited' : ''}:\n${tail}`);
@@ -176,17 +185,20 @@ export function createEnvironments(options: {
           if (!installed) throw new EnvironmentError(503, 'The package installer is not available in the workspace.');
           if (installed.code !== 0) throw new EnvironmentError(409, `Installing the packages failed:\n${`${installed.stderr ?? ''}\n${installed.stdout}`.trim().slice(-4000)}`);
         }
-        const state = { services: new Map<string, { port: number; stop: () => void; running: boolean }>(), lastUsed: now().getTime(), spec, worktree: where.path };
+        let isolation: Isolation | undefined;
+        try { isolation = await options.isolate?.(where); }
+        catch (error) { throw new EnvironmentError(503, `The environment's sandbox could not start: ${(error as Error).message}`); }
+        const state = { services: new Map<string, { port: number; stop: () => void; running: boolean }>(), lastUsed: now().getTime(), spec, worktree: where.path, isolation };
         live.set(where.key, state);
         const ports = new Map<string, number>();
         for (const service of spec.services) ports.set(service.name, await options.freePort());
         const shared = { ...Object.fromEntries([...ports].map(([name, port]) => [`PORT_${variable(name)}`, String(port)])), ...spec.env };
         try {
-          for (const service of spec.services) state.services.set(service.name, await startService(where, service, baseEnv(where.dir, shared), ports.get(service.name)!));
+          for (const service of spec.services) state.services.set(service.name, await startService(where, service, baseEnv(where.dir, shared), ports.get(service.name)!, isolation));
         } catch (error) { stopAll(where.key); throw error; }
         const setup: ExecResult[] = [];
         for (const command of spec.setup) {
-          const result = await finish(where, command, baseEnv(where.dir, shared), MAX_COMMAND_MS);
+          const result = await finish(where, command, baseEnv(where.dir, shared), MAX_COMMAND_MS, isolation);
           setup.push(result);
           if (result.exitCode !== 0) break;
         }
@@ -202,7 +214,7 @@ export function createEnvironments(options: {
       if (!state) throw new EnvironmentError(409, 'Prepare the environment first (env_up).');
       return serial(where.key, async () => {
         state.lastUsed = now().getTime();
-        return finish(where, command, baseEnv(where.dir, { ...portsOf(state), ...state.spec.env }), Math.min(Math.max(1000, timeoutMs), MAX_COMMAND_MS));
+        return finish(where, command, baseEnv(where.dir, { ...portsOf(state), ...state.spec.env }), Math.min(Math.max(1000, timeoutMs), MAX_COMMAND_MS), state.isolation);
       });
     },
 
