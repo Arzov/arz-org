@@ -51,7 +51,8 @@ describe('web first access', () => {
     expect(screen.getByText('Backend API')).toBeTruthy();
     expect(screen.getByText('No repositories registered.')).toBeTruthy();
     expect(screen.getByText('No description yet.')).toBeTruthy();
-    expect(screen.queryByRole('link', { name: 'Overview' })).toBeNull();
+    // The organization overview has its own page in the navigation.
+    expect(screen.getByRole('link', { name: 'Overview' }).getAttribute('href')).toBe('#overview');
   });
 
   it('submits credentials to the native auth endpoint and reports a rejected sign-in', async () => {

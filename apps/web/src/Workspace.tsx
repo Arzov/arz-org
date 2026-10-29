@@ -1,9 +1,10 @@
-import { Bot, Folder, FolderGit2, Globe, Menu as MenuIcon, MessageSquare, Moon, Plug, Puzzle, ShieldCheck, SquareKanban, Sun, Users, X } from 'lucide-react';
+import { Bot, Building2, Folder, Globe, Menu as MenuIcon, MessageSquare, Moon, Plug, Puzzle, ShieldCheck, SquareKanban, Sun, Users, X } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import type { Role, User } from './api';
 import { AgentsPage } from './Agents';
 import { useCatalog } from './Catalog';
 import { MembersPage } from './Members';
+import { OverviewPage } from './Overview';
 import { PublishingPage } from './Publishing';
 import { SecurityPage } from './Security';
 import { OrganizationSwitcher } from './OrganizationSwitcher';
@@ -11,15 +12,14 @@ import { ProjectsPage } from './Projects';
 import { SkillsPage } from './Skills';
 import { Chat } from './Chat';
 import { RuntimePage } from './ClaudeRuntime';
-import { Repositories } from './Repositories';
 import { TaskBoard } from './TaskBoard';
 import { useFocusScope } from './Modal';
 import { UsageButton } from './UsageButton';
 
 const routes = [
+  { key: 'overview', label: 'Overview', icon: Building2 },
   { key: 'chat', label: 'Chat', icon: MessageSquare },
   { key: 'tasks', label: 'Tasks', icon: SquareKanban },
-  { key: 'repositories', label: 'Repositories', icon: FolderGit2 },
   { key: 'projects', label: 'Projects', icon: Folder },
   { key: 'agents', label: 'Agents', icon: Bot },
   { key: 'skills', label: 'Skills', icon: Puzzle },
@@ -90,7 +90,7 @@ export function Workspace({ user, onSessionExpired, onSessionChange, onSessionRe
           : route === 'connectors' ? <RuntimePage admin={user.role === 'admin'} onSessionExpired={onSessionExpired} />
           : route === 'security' ? <SecurityPage user={user} onChanged={() => onSessionReload?.()} onSessionExpired={onSessionExpired} />
           : route === 'publishing' && user.instanceOwner ? <PublishingPage onSessionExpired={onSessionExpired} />
-          : route === 'repositories' ? <Repositories onSessionExpired={onSessionExpired} />
+          : route === 'overview' ? <OverviewPage user={user} onSessionExpired={onSessionExpired} onChanged={() => onSessionReload?.()} />
           : route === 'members' ? <MembersPage user={user} onSessionExpired={onSessionExpired} onRoleChange={changeOwnRole} />
           : route === 'agents' ? <AgentsPage data={data} user={user} onSessionExpired={onSessionExpired} onChanged={retry} />
           : route === 'projects' ? <ProjectsPage data={data} user={user} onSessionExpired={onSessionExpired} onChanged={retry} />

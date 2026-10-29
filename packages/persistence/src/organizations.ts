@@ -5,7 +5,7 @@ import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
 import * as schema from './schema.ts';
 
 export type OrganizationRole = 'admin' | 'collaborator';
-export interface Organization { id: string; key: string; name: string; description: string; githubOrganization: string | null }
+export interface Organization { id: string; key: string; name: string; description: string; githubOrganization: string | null; logoUpdatedAt: string | null; createdAt: string }
 export interface Member { userId: string; name: string; email: string; role: OrganizationRole; joinedAt: string }
 
 export class OrganizationError extends Error {
@@ -14,7 +14,10 @@ export class OrganizationError extends Error {
 
 /** Organization keys are three uppercase letters, like `ARZ`. */
 export const ORGANIZATION_KEY = /^[A-Z]{3}$/;
-const view = (row: typeof schema.organization.$inferSelect): Organization => ({ id: row.id, key: row.key, name: row.name, description: row.description, githubOrganization: row.githubOrganization });
+const view = (row: typeof schema.organization.$inferSelect): Organization => ({
+  id: row.id, key: row.key, name: row.name, description: row.description, githubOrganization: row.githubOrganization,
+  logoUpdatedAt: row.logoUpdatedAt ? row.logoUpdatedAt.toISOString() : null, createdAt: row.createdAt.toISOString(),
+});
 
 /** Organizations and memberships. Roles live on the membership: a person can be admin in one and collaborator in another. */
 export function createOrganizationStore(sqlite: Database.Database, db: BetterSQLite3Database<typeof schema>, onCreated: (organizationId: string, createdBy: string, now: Date) => void) {
@@ -76,6 +79,18 @@ export function createOrganizationStore(sqlite: Database.Database, db: BetterSQL
       db.update(schema.organization).set({ githubOrganization: login }).where(eq(schema.organization.id, organizationId)).run();
     },
     members,
+    /** The organization's photo, if it has one. */
+    logo(organizationId: string): { type: string; data: Buffer } | undefined {
+      return db.select({ type: schema.organizationLogo.type, data: schema.organizationLogo.data }).from(schema.organizationLogo).where(eq(schema.organizationLogo.organizationId, organizationId)).get();
+    },
+    /** Replaces the photo, or removes it with `null`. */
+    setLogo(organizationId: string, logo: { type: string; data: Buffer } | null, now: Date) {
+      sqlite.transaction(() => {
+        db.delete(schema.organizationLogo).where(eq(schema.organizationLogo.organizationId, organizationId)).run();
+        if (logo) db.insert(schema.organizationLogo).values({ organizationId, ...logo, updatedAt: now }).run();
+        db.update(schema.organization).set({ logoUpdatedAt: logo ? now : null }).where(eq(schema.organization.id, organizationId)).run();
+      }).immediate();
+    },
     join(organizationId: string, userId: string, role: OrganizationRole, now: Date) {
       db.insert(schema.membership).values({ organizationId, userId, role, createdAt: now }).onConflictDoNothing().run();
     },

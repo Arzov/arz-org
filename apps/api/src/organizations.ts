@@ -4,6 +4,7 @@ import { hashPassword } from 'better-auth/crypto';
 import { z } from 'zod';
 import type { UserConnections } from './connections.ts';
 import { GitHubError } from '../../../packages/runner/src/github.ts';
+import { TASK_STATUSES } from '../../../packages/domain/src/tasks.ts';
 import { OrganizationError, ORGANIZATION_KEY, type openPersistence, type OrganizationRole } from '../../../packages/persistence/src/index.ts';
 
 type Persistence = ReturnType<typeof openPersistence>;
@@ -47,15 +48,33 @@ export function resolveOrganization(persistence: Persistence, user: User, reques
   return chosen && { organizationId: chosen.id, role: chosen.role };
 }
 
+/** Where an organization's photo is served, versioned so a new photo is never shown from the browser's cache. */
+const logoUrl = (organizationId: string, updatedAt: string | null) => updatedAt ? `/api/organizations/${organizationId}/logo?v=${Date.parse(updatedAt)}` : null;
+/** Photos are images a browser shows safely: the bytes must prove the type. SVG is refused, since it can carry scripts. */
+const IMAGE_TYPES: [string, (bytes: Buffer) => boolean][] = [
+  ['image/png', (bytes) => bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))],
+  ['image/jpeg', (bytes) => bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff],
+  ['image/gif', (bytes) => ['GIF87a', 'GIF89a'].includes(bytes.subarray(0, 6).toString('latin1'))],
+  ['image/webp', (bytes) => bytes.subarray(0, 4).toString('latin1') === 'RIFF' && bytes.subarray(8, 12).toString('latin1') === 'WEBP'],
+];
+const LOGO_MAX_BYTES = 1_000_000;
+function readImage(value: unknown): { type: string; data: Buffer } | undefined {
+  const match = typeof value === 'string' ? /^data:[\w/+.-]+;base64,([A-Za-z0-9+/=]+)$/.exec(value) : null;
+  if (!match) return undefined;
+  const data = Buffer.from(match[1]!, 'base64');
+  const type = IMAGE_TYPES.find(([, test]) => test(data))?.[0];
+  return type && data.length <= LOGO_MAX_BYTES ? { type, data } : undefined;
+}
+
 /** What the web app knows about the person: their organizations and the active one with their role in it. */
 export function publicUser(persistence: Persistence, user: User, active?: { organizationId: string; role: OrganizationRole }) {
-  const organizations = persistence.organizations.of(user.id).map(({ id, key, name, role }) => ({ id, key, name, role }));
+  const organizations = persistence.organizations.of(user.id).map(({ id, key, name, role, logoUpdatedAt }) => ({ id, key, name, role, logo: logoUrl(id, logoUpdatedAt) }));
   const current = active && organizations.find((entry) => entry.id === active.organizationId);
   const mfa = persistence.security.mfa.enabled(user.id);
   return {
     mfa,
     id: user.id, email: user.email, name: user.name, mustChangePassword: user.mustChangePassword, instanceOwner: user.instanceOwner,
-    role: current?.role ?? 'collaborator', organization: current ? { id: current.id, key: current.key, name: current.name } : null, organizations,
+    role: current?.role ?? 'collaborator', organization: current ? { id: current.id, key: current.key, name: current.name, logo: current.logo } : null, organizations,
   };
 }
 
@@ -69,7 +88,6 @@ export function registerOrganizationRoutes(server: FastifyInstance, options: {
   setupToken: () => string | undefined;
   onSetupComplete: () => void;
   connections?: UserConnections;
-  /** Whether this host can give agent runs a private filesystem view. */
   now: () => Date;
 }): void {
   const { persistence, now } = options;
@@ -105,6 +123,53 @@ export function registerOrganizationRoutes(server: FastifyInstance, options: {
     if (!role) return fail(reply, 403, 'Access forbidden');
     persistence.organizations.remember(user.id, input.data.organizationId);
     return { user: publicUser(persistence, user, { organizationId: input.data.organizationId, role }) };
+  });
+
+  // An overview of the active organization: who and what it has, and how its work stands.
+  server.get('/api/organization/overview', async (request, reply) => {
+    const actor = await options.authorize(request, reply);
+    if (!actor) return;
+    const organization = persistence.organizations.get(actor.organizationId)!;
+    const members = persistence.organizations.members(actor.organizationId);
+    const definitions = persistence.definitions.in(actor.organizationId);
+    const projects = definitions.projects().filter((project) => !project.system);
+    const tasks = persistence.tasks.in(actor.organizationId);
+    const byStatus = Object.fromEntries(TASK_STATUSES.map((status) => [status, tasks.list({ status, limit: 1, offset: 0 }).total]));
+    const total = Object.values(byStatus).reduce((sum, value) => sum + value, 0);
+    return {
+      organization: { id: organization.id, key: organization.key, name: organization.name, description: organization.description, githubOrganization: organization.githubOrganization, createdAt: organization.createdAt, logo: logoUrl(organization.id, organization.logoUpdatedAt) },
+      counts: {
+        members: members.length, admins: members.filter((member) => member.role === 'admin').length,
+        projects: projects.length, repositories: new Set(projects.flatMap((project) => project.repositories.map((repository) => repository.github.toLowerCase()))).size,
+        agents: definitions.agents().length, skills: definitions.catalog(actor).skills.filter((skill) => skill.scope === 'organization').length,
+        tasks: { total, open: total - byStatus.done! - byStatus.cancelled!, done: byStatus.done, byStatus: Object.fromEntries(Object.entries(byStatus).filter(([, value]) => value > 0)) },
+      },
+    };
+  });
+  // The photo: any member sees it; only an admin changes it.
+  server.get('/api/organizations/:id/logo', async (request, reply) => {
+    const user = await options.authenticate(request, reply);
+    if (!user) return;
+    const { id } = request.params as { id: string };
+    const logo = persistence.organizations.role(id, user.id) ? persistence.organizations.logo(id) : undefined;
+    if (!logo) return fail(reply, 404, 'No photo');
+    return reply.header('content-type', logo.type).header('x-content-type-options', 'nosniff').header('content-security-policy', "default-src 'none'")
+      .header('cache-control', 'private, max-age=31536000, immutable').send(logo.data);
+  });
+  server.put('/api/organization/logo', { bodyLimit: 2 * 1024 * 1024 }, async (request, reply) => {
+    const actor = await options.authorize(request, reply, true);
+    if (!actor) return;
+    const image = readImage((request.body as { image?: unknown } | null)?.image);
+    if (!image) return fail(reply, 400, 'Use a PNG, JPEG, GIF or WebP image of up to 1 MB.');
+    persistence.organizations.setLogo(actor.organizationId, image, now());
+    const organization = persistence.organizations.get(actor.organizationId)!;
+    return { organization: { id: organization.id, logo: logoUrl(organization.id, organization.logoUpdatedAt) } };
+  });
+  server.delete('/api/organization/logo', async (request, reply) => {
+    const actor = await options.authorize(request, reply, true);
+    if (!actor) return;
+    persistence.organizations.setLogo(actor.organizationId, null, now());
+    return { organization: { id: actor.organizationId, logo: null } };
   });
 
   server.get('/api/organization/members', async (request, reply) => {

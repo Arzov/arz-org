@@ -58,7 +58,8 @@ export function OrganizationSwitcher({ user, onSessionChange, onSessionExpired }
   const name = active?.name ?? 'No organization';
   const canCreate = user.instanceOwner || user.organizations.some(organization => organization.role === 'admin');
   const summary = <>
-    <span className="workspace-monogram" aria-hidden="true">{name.slice(0, 1).toUpperCase()}</span>
+    {active?.logo ? <img className="workspace-monogram is-photo" src={active.logo} alt="" />
+      : <span className="workspace-monogram" aria-hidden="true">{name.slice(0, 1).toUpperCase()}</span>}
     <span className="organization-summary"><strong>{name}</strong><span>{roleLabels[user.role]}</span></span>
   </>;
 

@@ -43,7 +43,8 @@ export async function request(path: string, body?: object, signal?: AbortSignal,
 }
 
 export type Role = 'admin' | 'collaborator';
-export interface Organization { id: string; key: string; name: string }
+/** `logo`: where the organization's photo is served, or null without one. */
+export interface Organization { id: string; key: string; name: string; logo?: string | null }
 export interface Membership extends Organization { role: Role }
 
 /** `role` and `organization` describe the active organization. */

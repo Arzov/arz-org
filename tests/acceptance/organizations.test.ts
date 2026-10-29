@@ -50,7 +50,7 @@ describe('organizations: first-run setup, memberships, roles and isolation', () 
     expect((await call('POST', '/api/setup', undefined, { token: 'any', name: 'X', email: 'x@example.com', password, organization: { name: 'X', key: 'XOR' } })).statusCode).toBe(409);
     const user = (await call('GET', '/api/session', owner)).json().user;
     expect(user).toMatchObject({ email: 'owner@example.com', name: 'Owner', instanceOwner: true, role: 'admin', mustChangePassword: false, organization: { key: 'ARZ', name: 'Arzov' } });
-    expect(user.organizations).toEqual([{ id: user.organization.id, key: 'ARZ', name: 'Arzov', role: 'admin' }]);
+    expect(user.organizations).toEqual([{ id: user.organization.id, key: 'ARZ', name: 'Arzov', role: 'admin', logo: null }]);
     // A restart of a set-up server never recreates a token.
     await app.close();
     app = await createApp(settings());

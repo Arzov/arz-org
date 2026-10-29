@@ -281,7 +281,7 @@ describe('chat sessions with a primary agent through Claude Code', () => {
     const legacy = new Database(join(directory, 'app.sqlite'));
     try {
       // Later migrations replay too, so what they added goes first.
-      legacy.exec('ALTER TABLE chat_session DROP COLUMN project_key; DROP TABLE IF EXISTS task_comment; DROP TABLE IF EXISTS worktree; DROP INDEX IF EXISTS task_assignee_idx; ALTER TABLE task DROP COLUMN assignee_id;');
+      legacy.exec('DROP TABLE IF EXISTS organization_logo; ALTER TABLE organization DROP COLUMN logo_updated_at; ALTER TABLE chat_session DROP COLUMN project_key; DROP TABLE IF EXISTS task_comment; DROP TABLE IF EXISTS worktree; DROP INDEX IF EXISTS task_assignee_idx; ALTER TABLE task DROP COLUMN assignee_id;');
       legacy.prepare('DELETE FROM __drizzle_migrations WHERE created_at >= ?').run(1793000000022);
     } finally { legacy.close(); }
     app = await createApp(settings(runner));

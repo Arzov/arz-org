@@ -1,4 +1,4 @@
-import { foreignKey, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { blob, foreignKey, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 import { HARNESSES } from '../../domain/src/runtimes.ts';
 import type { CustomBranchModel } from '../../domain/src/branch-model.ts';
 import { TASK_STATUSES, type TaskPullRequest } from '../../domain/src/tasks.ts';
@@ -24,9 +24,17 @@ export const organization = sqliteTable('organization', {
   name: text('name').notNull(),
   description: text('description').notNull().default(''),
   githubOrganization: text('github_organization'),
-  /** `write`: agents may run commands and change files inside a sandbox; `read`: they only read. */
+  /** When the photo last changed (the image itself is in `organization_logo`); null without one. */
+  logoUpdatedAt: integer('logo_updated_at', { mode: 'timestamp_ms' }),
   createdBy: text('created_by'),
   createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+});
+
+export const organizationLogo = sqliteTable('organization_logo', {
+  organizationId: text('organization_id').primaryKey().references(() => organization.id, { onDelete: 'cascade' }),
+  type: text('type').notNull(),
+  data: blob('data', { mode: 'buffer' }).notNull(),
+  updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
 });
 
 export const membership = sqliteTable('membership', {
