@@ -9,6 +9,8 @@ import { DefinitionError, OrganizationError } from '../../../packages/persistenc
 import { agentInput, newProjectInput, projectInput, repositoryInput, skillInput, slug, version } from './definitions.ts';
 import { CloneError } from '../../../packages/runner/src/clones.ts';
 import { IdentityError } from '../../../packages/runner/src/git-identity.ts';
+import { WorkspaceUnavailable } from '../../../packages/workspace/src/client.ts';
+import type { EnvironmentActions } from './environments.ts';
 import { WorktreeConflict, type WorktreeActions } from './worktrees.ts';
 import type { openPersistence } from '../../../packages/persistence/src/index.ts';
 import { MCP_SERVER } from '../../../packages/runner/src/claude.ts';
@@ -104,6 +106,18 @@ const tools = {
   repository_remove: { description: 'Unregister a repository from a project (admin only).', input: z.strictObject({ project: slug, id: slug }) },
   git_identity_get: { description: 'Read the Git name and email the person\'s commits use (from their GitHub account unless they changed it).', input: z.strictObject({}) },
   git_identity_set: { description: 'Change the Git name and email the person\'s commits use, in their own environment only. Only when the person asks or agrees; their organization\'s skills may say which email to use.', input: z.strictObject({ name: text(100), email: text(254) }) },
+  env_up: {
+    description: 'Prepare a worktree\'s build and test environment in the workspace (never in the app). Read the repository first (package.json, .nvmrc, pyproject.toml, go.mod, pom.xml, Gemfile, migrations, docker-compose files, README) and decide what it needs: packages from conda-forge with versions (nodejs, python, go, openjdk, maven, ruby, rust, php, postgresql, mysql-server, redis-server, mongodb, …; installed without root, nothing is preinstalled), background services such as a database (each gets $PORT and its own $SERVICE_DIR; other commands see PORT_<NAME>), setup commands (for example npm ci) and variables. If the repository uses Docker for its tests, install the equivalent services this way. Services should listen on TCP 127.0.0.1:$PORT (environment paths are long, so avoid Unix sockets there, for example postgres -k \"\"). Nothing is written into the repository. Calling it again with another spec replaces the environment.',
+    input: z.strictObject({ worktree: text(64).describe('The worktree id from worktree_create or worktree_list'), spec: z.strictObject({
+      packages: z.array(z.strictObject({ name: z.string(), version: z.string().optional() })).optional(),
+      services: z.array(z.strictObject({ name: z.string(), setup: z.string().optional().describe('Runs once before it first starts, e.g. initdb -D "$SERVICE_DIR"'), start: z.string().describe('Runs in the foreground and listens on $PORT') })).optional(),
+      setup: z.array(z.string()).optional().describe('Run in order every time the environment is prepared'),
+      env: z.record(z.string(), z.string()).optional(),
+    }) }),
+  },
+  env_exec: { description: 'Run a command (build, tests, migrations, a script) in a worktree\'s prepared environment, in the workspace. Returns the exit code and the end of its output. Prepare the environment first with env_up.', input: z.strictObject({ worktree: text(64), command: text(4000), timeoutSeconds: z.number().int().min(1).max(900).optional() }) },
+  env_status: { description: 'List the person\'s environments in this organization: worktree, packages, services with their ports and whether they run.', input: z.strictObject({}) },
+  env_down: { description: 'Stop a worktree\'s environment services; with remove, also delete its installed packages and service data. Removing the worktree does this too.', input: z.strictObject({ worktree: text(64), remove: z.boolean().optional() }) },
   list_task_comments: { description: 'Read the observations people (and agents) wrote on a task, oldest first.', input: z.strictObject({ identifier: text(32) }) },
   add_task_comment: { description: 'Write an observation on a task, as the person you act for (markdown). Use it for notes, findings or questions about the task; it does not change the task.', input: z.strictObject({ identifier: text(32), body: text(COMMENT_MAX_LENGTH) }) },
   definitions_import: { description: 'Load a definitions folder (config/instance.yaml, agents/, skills/, projects/) into the organization (admin only). The folder must be inside the person\'s own home, for example a repository cloned with the GitHub tools under ~/repos or ~/work. Existing definitions get a new version; the import is recorded as one closed ORG task.', input: z.strictObject({ folder: z.string().min(1).max(500) }) },
@@ -111,8 +125,9 @@ const tools = {
 type ToolName = keyof typeof tools;
 const summary = ({ id: _id, description: _description, createdBy: _by, ...task }: Task) => task;
 
-export function registerMcpRoutes(server: FastifyInstance, options: { worktrees?: WorktreeActions; tasks: Tasks; definitions: Definitions; importFolder: (actor: TaskActor, folder: string) => Promise<{ task?: { identifier: string }; projects: number; agents: number; skills: number }>; repositories?: (userId: string) => Connections['repositories']; githubOrganization?: (actor: TaskActor) => string | null | undefined; identity?: (userId: string) => Connections['gitIdentity']; tokens: RunTokens; now: () => Date }): void {
+export function registerMcpRoutes(server: FastifyInstance, options: { environments?: EnvironmentActions; worktrees?: WorktreeActions; tasks: Tasks; definitions: Definitions; importFolder: (actor: TaskActor, folder: string) => Promise<{ task?: { identifier: string }; projects: number; agents: number; skills: number }>; repositories?: (userId: string) => Connections['repositories']; githubOrganization?: (actor: TaskActor) => string | null | undefined; identity?: (userId: string) => Connections['gitIdentity']; tokens: RunTokens; now: () => Date }): void {
   const { tasks, now } = options;
+  const needEnvironments = () => { if (!options.environments) throw new WorkspaceUnavailable(503, 'The workspace is not running on this server.'); return options.environments; };
   const needWorktrees = () => { if (!options.worktrees) throw new CloneError(503, 'Worktrees are not available on this server.'); return options.worktrees; };
   const handlers: { [name in ToolName]: (input: z.infer<typeof tools[name]['input']>, actor: TaskActor) => unknown } = {
     list_tasks: ({ limit, assignee, ...query }, actor) => {
@@ -155,6 +170,10 @@ export function registerMcpRoutes(server: FastifyInstance, options: { worktrees?
       return { identity: await identity.adopt().catch(() => identity.get()) };
     },
     git_identity_set: async (input, actor) => ({ identity: await gitIdentity(actor).set(input) }),
+    env_up: ({ worktree, spec }, actor) => needEnvironments().up(actor, worktree, spec),
+    env_exec: ({ worktree, command, timeoutSeconds }, actor) => needEnvironments().exec(actor, worktree, command, timeoutSeconds),
+    env_status: (_input, actor) => needEnvironments().list(actor),
+    env_down: ({ worktree, remove }, actor) => needEnvironments().down(actor, worktree, remove),
     list_task_comments: ({ identifier }, actor) => {
       const scope = tasks.in(actor.organizationId);
       return { comments: scope.comments(scope.byIdentifier(identifier).id) };
@@ -215,7 +234,7 @@ export function registerMcpRoutes(server: FastifyInstance, options: { worktrees?
         if (!input.success) return output({ error: 'Invalid arguments' }, true);
         try { return output(await handlers[name](input.data as never, actor)); }
         catch (error) {
-          if (error instanceof DefinitionError || error instanceof OrganizationError || error instanceof TaskError || error instanceof GitHubError || error instanceof CloneError || error instanceof IdentityError) return output({ error: error.message }, true);
+          if (error instanceof DefinitionError || error instanceof OrganizationError || error instanceof TaskError || error instanceof GitHubError || error instanceof CloneError || error instanceof IdentityError || error instanceof WorkspaceUnavailable) return output({ error: error.message }, true);
           if (error instanceof WorktreeConflict) return output({ error: error.message, conflicts: error.conflicts }, true);
           throw error;
         }

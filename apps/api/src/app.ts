@@ -17,6 +17,8 @@ import { registerTaskRoutes } from './tasks.ts';
 import { registerDefinitionRoutes } from './definitions.ts';
 import { createRunWorkspaces } from './workspace.ts';
 import { importDefinitions, importFromHome } from './import.ts';
+import { createEnvironmentActions } from './environments.ts';
+import type { WorkspaceClient } from '../../../packages/workspace/src/client.ts';
 import { createSecondFactor, registerMfaRoutes } from './mfa.ts';
 import { createWorktreeActions, registerWorktreeRoutes } from './worktrees.ts';
 import { registerPublicationRoutes, type Publisher } from './publication.ts';
@@ -52,6 +54,8 @@ export interface AppOptions {
   sandbox?: () => Promise<{ available: boolean; detail: string }>;
   /** Where every organization's worktrees live, per person (`/workspaces/<ORG>/<person>/...`). */
   workspacesRoot?: string;
+  /** The workspace that builds and tests worktrees (a separate container), reached over its socket. */
+  workspace?: WorkspaceClient;
 }
 
 const email = z.email().max(254).transform((value) => value.toLowerCase());
@@ -192,7 +196,8 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
       // Registered repositories keep their registered spelling; any other is work without a project, and GitHub decides access.
       return { repository: registered?.github ?? repository };
     };
-    const worktreeActions = createWorktreeActions({ persistence, connections: options.connections, now, target: repositoryTarget });
+    const environmentActions = createEnvironmentActions({ persistence, workspace: options.workspace, workspacesRoot: options.workspacesRoot });
+    const worktreeActions = createWorktreeActions({ persistence, connections: options.connections, now, target: repositoryTarget, onRemoved: environmentActions.forget });
     registerWorktreeRoutes(server, { actions: worktreeActions, authorize: (request, reply) => authorize(request, reply, true) });
     registerTaskRoutes(server, {
       tasks: persistence.tasks, authorize: (request, reply) => authorize(request, reply, true), now,
@@ -215,7 +220,7 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
       cloneTarget: (actor, repository) => repositoryTarget({ id: actor.id, organizationId: actor.organizationId! }, repository),
     });
     const runTokens = createRunTokens();
-    registerMcpRoutes(server, { githubOrganization: (actor) => persistence.organizations.get(actor.organizationId)?.githubOrganization, worktrees: worktreeActions, tasks: persistence.tasks, definitions: persistence.definitions, importFolder: (actor, folder) => importFromHome(persistence, actor, folder, options.environment?.(actor.id).env.HOME, now()), repositories: (userId) => options.connections?.(userId).repositories, identity: (userId) => options.connections?.(userId).gitIdentity, tokens: runTokens, now });
+    registerMcpRoutes(server, { environments: environmentActions, githubOrganization: (actor) => persistence.organizations.get(actor.organizationId)?.githubOrganization, worktrees: worktreeActions, tasks: persistence.tasks, definitions: persistence.definitions, importFolder: (actor, folder) => importFromHome(persistence, actor, folder, options.environment?.(actor.id).env.HOME, now()), repositories: (userId) => options.connections?.(userId).repositories, identity: (userId) => options.connections?.(userId).gitIdentity, tokens: runTokens, now });
     registerChatRoutes(server, { persistence, runContext: mcpRunContext(runTokens, options.mcpUrl ?? `${base.origin}/api/mcp`), runner: options.agentRunner, workspace: (run, actor) => {
       const definitions = persistence.definitions.in(actor.organizationId);
       return workspaces.prepare({

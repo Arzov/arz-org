@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, stat } from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import fastifyStatic from '@fastify/static';
@@ -11,6 +12,7 @@ import { probeSandbox } from '../../../packages/runner/src/sandbox.ts';
 import { createPublisher } from '../../../packages/runner/src/publisher.ts';
 import { createUserHomes } from '../../../packages/runner/src/homes.ts';
 import { createApp } from './app.ts';
+import { createWorkspaceClient } from '../../../packages/workspace/src/client.ts';
 import { createPersonalServices } from './personal.ts';
 
 async function main() {
@@ -40,6 +42,7 @@ async function main() {
   const workspacesRoot = resolve(process.env.ARZ_WORKSPACES_DIR ?? resolve(dataDirectory, '..', 'workspaces'));
   await mkdir(workspacesRoot, { recursive: true, mode: 0o700 });
   const personal = createPersonalServices({ homes, reposRoot, workspacesRoot });
+  const workspaceSocketDir = resolve(process.env.ARZ_WORKSPACE_SOCKET_DIR ?? resolve(dataDirectory, '..', 'workspace-socket'));
   // Whether runs can get a private view of the filesystem is proven once, at startup.
   const sandbox = probeSandbox(createCommandRunner());
   void sandbox.then((result) => console.info(`Isolation self-test: ${result.available ? 'available' : 'unavailable'}. ${result.detail}`));
@@ -55,6 +58,8 @@ async function main() {
     sandbox: () => sandbox,
     environment: personal.environment,
     workspacesRoot,
+    // The workspace container, when it runs, answers on a socket in a folder shared with it.
+    workspace: createWorkspaceClient({ socket: resolve(workspaceSocketDir, 'workspace.sock'), token: () => { try { return readFileSync(resolve(workspaceSocketDir, 'token'), 'utf8').trim() || undefined; } catch { return undefined; } } }),
     // Agents run inside this runtime and reach the MCP endpoint over loopback.
     mcpUrl: `http://127.0.0.1:${port}/api/mcp`,
   });

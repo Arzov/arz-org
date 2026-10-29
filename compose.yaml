@@ -15,10 +15,13 @@ services:
       ARZ_CONFIG_ROOT: /app
       ARZ_DATA_DIR: /data
       ARZ_WORKSPACES_DIR: /workspaces
+      ARZ_WORKSPACE_SOCKET_DIR: /run/arzov-workspace
     volumes:
       - app-data:/data
       - agent-home:/home/node
       - workspaces:/workspaces
+      # The only way to the workspace: a socket in a shared folder; there is no network between them.
+      - workspace-socket:/run/arzov-workspace
     read_only: true
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=256m
@@ -34,7 +37,39 @@ services:
       timeout: 3s
       start_period: 20s
       retries: 3
+  # Builds and tests worktrees. Its own network (internet for installs), no network to the app, none of the app's data or logins.
+  workspace:
+    build:
+      context: .
+      dockerfile: docker/workspace.Dockerfile
+    init: true
+    restart: unless-stopped
+    environment:
+      ARZ_WORKSPACES_DIR: /workspaces
+      ARZ_TOOLS_DIR: /tools
+      ARZ_WORKSPACE_SOCKET_DIR: /run/arzov-workspace
+    volumes:
+      - workspaces:/workspaces
+      - workspace-tools:/tools
+      - workspace-socket:/run/arzov-workspace
+    networks:
+      - workspace
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,size=2g
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 2048
+    cpus: 4
+    mem_limit: 8g
+    stop_grace_period: 20s
+networks:
+  workspace:
 volumes:
   app-data:
   agent-home:
   workspaces:
+  workspace-tools:
+  workspace-socket:

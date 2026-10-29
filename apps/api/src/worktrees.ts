@@ -22,8 +22,12 @@ export function createWorktreeActions(options: {
   persistence: Persistence; connections?: UserConnections; now: () => Date;
   /** The registered spelling of a repository the person may use in their organization, or why not. */
   target: (actor: { id: string; organizationId: string }, repository: string) => { repository: string } | { error: string };
+  /** After a worktree is removed: its build environment goes too. */
+  onRemoved?: (actor: TaskActor, path: string) => unknown;
 }) {
   const { persistence, connections, now } = options;
+  // `remove` takes its own options; the hook is the factory's.
+  const { onRemoved } = options;
 
   /** Entries whose folder is gone (reset, deleted by hand) are forgotten, so a stale entry never blocks anyone. */
   function registry(organizationId: string) {
@@ -94,6 +98,7 @@ export function createWorktreeActions(options: {
       if (!service) throw new CloneError(503, 'Worktrees are not available on this server.');
       await service.remove(entry.path, { force: options.force });
       store.remove(id);
+      await onRemoved?.(actor, entry.path);
       return { removed: true as const };
     },
   };

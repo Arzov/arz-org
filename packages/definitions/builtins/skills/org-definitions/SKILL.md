@@ -24,6 +24,11 @@ Everything the app does with definitions has an MCP tool, and you act with the p
 - Registering a repository on a project (admins) names it as the organization's; it never grants access. GitHub decides, per person, with their own login. Unregistered repositories are fine to work in: that is work without a project.
 - Commits use the person's own Git identity, taken from their GitHub account when they connect it. Read it with `git_identity_get`; change it with `git_identity_set` only when the person asks or agrees. Which email or branches to use is this organization's policy, in its own skills.
 
+## Building and testing
+- Builds, tests and services run in the worktree's environment in the workspace, a separate container: `env_up` prepares it, `env_exec` runs a command, `env_status` lists them, `env_down` stops them.
+- You work out what the repository needs by reading it (package.json, .nvmrc, pyproject.toml, go.mod, pom.xml, Gemfile, migrations, docker-compose files, README). Nothing is preinstalled; packages come from conda-forge with the version you choose, and services (a database, a cache) start on their own `$PORT`. A repository needs no file of ours.
+- If its tests use Docker, install the equivalent services instead. If preparing fails, read the error, adjust and try again.
+
 ## Requests
 1. Clarify purpose, audience, success.
 2. Draft in chat: skill `SKILL.md` (name, one-line trigger description, instructions), optional references; agent name, purpose, manager, skills, instructions.
