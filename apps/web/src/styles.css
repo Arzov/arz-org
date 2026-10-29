@@ -569,6 +569,7 @@ textarea.mono, input.mono { font-family: var(--font-mono); font-size: var(--text
 .work-step .work-text { min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .work-step .work-text.is-clamped { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .work-step .work-agent { color: var(--faint); font-size: var(--text-xs); }
+.work-step .work-output { margin: 0; min-width: 0; max-height: 240px; overflow: auto; padding: 6px 8px; border-radius: var(--radius-sm, 6px); background: var(--surface-2, var(--bg)); color: var(--text); font-size: var(--text-xs); white-space: pre-wrap; overflow-wrap: anywhere; }
 .worker-report { margin: 4px 0 0 26px; padding: 8px 12px; border-left: 2px solid var(--line); font-size: var(--text-sm); }
 .turn-answer { font-size: var(--text-base); }
 .turn-status { display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-xs); color: var(--faint); }

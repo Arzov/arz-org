@@ -46,6 +46,30 @@ describe('the API and the workspace talk over a Unix socket, with a token', () =
     await expect(client.down(owner, '/w/x', true)).rejects.toMatchObject({ statusCode: 400, message: 'That is not one of your worktrees.' });
   });
 
+  it('streams what a command prints as it runs, then its result, or why it failed', async () => {
+    const client = createWorkspaceClient({ socket, token: () => 'secret-token' });
+    (environments.exec as ReturnType<typeof vi.fn>).mockImplementationOnce(async (_o, _w, _c, _t, onOutput: (text: string) => void) => { onOutput('1 passing\n'); onOutput('2 passing\n'); return { exitCode: 0, output: '2 passing', timedOut: false, durationMs: 3 }; });
+    const printed: string[] = [];
+    expect(await client.exec(owner, '/w/x', 'npm test', 5000, (text) => printed.push(text))).toMatchObject({ exitCode: 0 });
+    expect(printed).toEqual(['1 passing\n', '2 passing\n']);
+    (environments.exec as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new EnvironmentError(409, 'Prepare the environment first (env_up).'));
+    await expect(client.exec(owner, '/w/x', 'npm test', undefined, () => undefined)).rejects.toMatchObject({ statusCode: 409, message: 'Prepare the environment first (env_up).' });
+    (environments.exec as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error('disk on fire'));
+    await expect(client.exec(owner, '/w/x', 'npm test', undefined, () => undefined)).rejects.toMatchObject({ statusCode: 500, message: 'The workspace failed.' });
+    await expect(createWorkspaceClient({ socket, token: () => 'wrong' }).exec(owner, '/w/x', 'npm test', undefined, () => undefined)).rejects.toMatchObject({ statusCode: 401 });
+    await expect(createWorkspaceClient({ socket, token: () => undefined }).exec(owner, '/w/x', 'npm test', undefined, () => undefined)).rejects.toMatchObject({ statusCode: 503 });
+    await expect(createWorkspaceClient({ socket: join(directory, 'missing.sock'), token: () => 't' }).exec(owner, '/w/x', 'npm test', undefined, () => undefined)).rejects.toMatchObject({ statusCode: 503 });
+    // A workspace that stops mid-stream, after a line it cannot read.
+    const { createServer } = await import('node:http');
+    const cut = createServer((_request, response) => { response.writeHead(200); response.end('garbage\n{"output":"half"}\n'); });
+    const other = join(directory, 'cut.sock');
+    await new Promise<void>((done) => cut.listen(other, done));
+    const half: string[] = [];
+    await expect(createWorkspaceClient({ socket: other, token: () => 't' }).exec(owner, '/w/x', 'npm test', undefined, (text) => half.push(text))).rejects.toMatchObject({ statusCode: 502 });
+    expect(half).toEqual(['half']);
+    await new Promise((done) => cut.close(done));
+  });
+
   it('refuses a wrong token, unknown paths, bad bodies and reports unexpected failures without detail', async () => {
     expect((await raw('/health', 'GET', '')).body).toBe('{"status":"ok"}');
     expect((await raw('/environments/list', 'POST', '{}', 'wrong')).status).toBe(401);

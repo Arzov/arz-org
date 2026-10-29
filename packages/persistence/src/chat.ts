@@ -113,7 +113,7 @@ export function createChatStore(sqlite: Database.Database, db: BetterSQLite3Data
     activity(run: Pick<BegunRun, 'sessionId' | 'runId'>, agent: 'ceo' | 'worker', text: string, now: Date, kind: ActivityKind = 'tool') {
       sqlite.transaction(() => {
         const last = db.select({ seq: max(schema.chatActivity.seq) }).from(schema.chatActivity).where(eq(schema.chatActivity.sessionId, run.sessionId)).get()?.seq ?? 0;
-        db.insert(schema.chatActivity).values({ id: randomUUID(), sessionId: run.sessionId, runId: run.runId, seq: last + 1, agent, kind, text: text.slice(0, kind === 'thinking' ? 20_000 : 400), createdAt: now }).run();
+        db.insert(schema.chatActivity).values({ id: randomUUID(), sessionId: run.sessionId, runId: run.runId, seq: last + 1, agent, kind, text: text.slice(0, kind === 'thinking' ? 20_000 : kind === 'output' ? 4000 : 400), createdAt: now }).run();
       }).immediate();
     },
     /** Records that the runtime session exists; CLIs that assign their own id report it here. */

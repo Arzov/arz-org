@@ -42,7 +42,7 @@ function fakes(behaviour: (command: string, env: Record<string, string>) => { co
   let clock = 0;
   const environments = createEnvironments({
     root, cache: join(directory, 'cache'), platform: 'linux-64', pixi: '/opt/pixi', run, spawn, uid: 1000, gid: 1000,
-    freePort: async () => next++, listening: async (port) => listening.has(port), now: () => new Date(clock), idleMs: 1000, startMs: 300,
+    freePort: async () => next++, listening: async (port) => listening.has(port), now: () => new Date(clock), idleMs: 1000, startMs: 300, privateProcesses: true,
   });
   return { environments, spawn, run, seen, tick: (ms: number) => { clock += ms; } };
 }
@@ -58,12 +58,16 @@ describe('environments to build and test a worktree, prepared by the agent', () 
     expect(ready).toMatchObject({ id: 'abcd1234', services: [{ name: 'postgres', port: 30000, running: true }], env: { PORT_POSTGRES: '30000', NODE_ENV: 'test' }, setup: [{ exitCode: 0 }] });
     // Nothing is written into the repository: everything lives in the environment folder.
     expect(existsSync(join(worktree(), 'pixi.toml'))).toBe(false);
-    const result = await environments.exec(owner, worktree(), 'npm test');
+    const printed: string[] = [];
+    const result = await environments.exec(owner, worktree(), 'npm test', undefined, (text) => printed.push(text));
     expect(result).toMatchObject({ exitCode: 0, output: '12 passing', timedOut: false });
+    expect(printed.join('')).toContain('12 passing');
     const last = seen.at(-1)!;
     expect(last.env).toMatchObject({ PATH: `${join(dir, '.pixi', 'envs', 'default', 'bin')}:/usr/bin:/bin`, PORT_POSTGRES: '30000', NODE_ENV: 'test', HOME: join(dir, 'home') });
     // Every command runs in bubblewrap: all worktrees hidden, only this one and its environment back, writable.
     expect(last.args).toEqual(expect.arrayContaining(['--tmpfs', root, '--bind', worktree(), worktree(), '--bind', dir, dir]));
+    // ...and with its own process numbers, so no other environment's processes are visible or reachable.
+    expect(last.args).toEqual(expect.arrayContaining(['--unshare-pid', '--proc', '/proc']));
     // The service's setup ran once, before it first started, with its own data folder and port.
     const initdb = seen.find((entry) => entry.command.startsWith('initdb'))!;
     expect(initdb.env).toMatchObject({ PORT: '30000', SERVICE_DIR: join(dir, 'services', 'postgres', 'data') });
@@ -140,5 +144,40 @@ describe('environments to build and test a worktree, prepared by the agent', () 
     expect(environments.list(owner)).toEqual([]);
     expect(environments.sweep()).toEqual([]);
     await expect(environments.up(owner, worktree(), { packages: [{ name: 'nodejs' }] })).rejects.toThrow(/Installing the packages failed:\nsolve failed/);
+  });
+
+  it('keeps under the disk quota by removing environments nobody uses, oldest first, and says so when that is not enough', async () => {
+    const { utimesSync, mkdirSync: make } = await import('node:fs');
+    const envs = join(root, 'ACM', 'grace', '.environments');
+    for (const [id, age] of [['00000001', 300], ['00000002', 100]] as const) {
+      make(join(envs, id), { recursive: true });
+      utimesSync(join(envs, id), new Date(Date.now() - age * 1000), new Date(Date.now() - age * 1000));
+    }
+    make(join(root, 'ACM', 'grace', 'notes'), { recursive: true });
+    const { writeFileSync: write } = await import('node:fs');
+    write(join(root, 'ACM', 'stray'), '');
+    const sizes: Record<string, number> = { [join(envs, '00000001')]: 30, [join(envs, '00000002')]: 30 };
+    let total = 100;
+    const usage = vi.fn(async (paths: string[]) => paths.length === 2 ? total : sizes[paths[0]!] ?? 0);
+    const make_ = (quota: number) => createEnvironments({ root, cache: join(directory, 'cache'), platform: 'linux-64', pixi: 'pixi', uid: 1000, gid: 1000,
+      run: async () => ({ code: 0, stdout: '' }), spawn: fakes().spawn, freePort: async () => 1, listening: async () => true, disk: { quotaBytes: quota, usage } });
+    // 100 used, 80 allowed: the oldest unused environment (30) goes, which is enough.
+    await make_(80).up(owner, worktree(), {});
+    expect(existsSync(join(envs, '00000001'))).toBe(false);
+    expect(existsSync(join(envs, '00000002'))).toBe(true);
+    // Still over even after removing every unused environment: refused, with what to do.
+    total = 100;
+    await expect(make_(10).up(owner, worktree(), {})).rejects.toThrow(/out of disk space \(0 GB of 0 GB\)\. Remove worktrees or environments/);
+    // Under the quota, nothing is touched.
+    total = 1;
+    await make_(80).up(owner, worktree(), {});
+    // A stray file next to the organizations is not an environment; removing the last unused one can be just enough.
+    write(join(root, 'README'), '');
+    make(join(envs, '00000002'), { recursive: true });
+    total = 100;
+    await make_(75).up(owner, worktree(), {});
+    expect(existsSync(join(envs, '00000002'))).toBe(false);
+    // The whole spec can be wrong, not only one field.
+    await expect(make_(80).up(owner, worktree(), { unknown: true })).rejects.toThrow(/Invalid environment: spec:/);
   });
 });

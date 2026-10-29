@@ -1,4 +1,4 @@
-import { createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve, sep } from 'node:path';
 import type { SpawnProcess } from '../../runner/src/claude.ts';
 import type { CommandRunner } from '../../runner/src/command.ts';
@@ -52,8 +52,12 @@ export function createEnvironments(options: {
   idleMs?: number;
   /** How long a service may take to start listening. */
   startMs?: number;
+  /** Each command's sandbox its own process numbers and /proc, where the host allows it. */
+  privateProcesses?: boolean;
   /** Gives each environment its own sandbox and private network; without it, every command gets a sandbox of its own and services share the workspace's loopback. */
   isolate?: (where: { path: string; dir: string; key: string }) => Promise<Isolation>;
+  /** The disk all worktrees, environments and the package cache may use, and how to measure a folder (bytes). */
+  disk?: { quotaBytes: number; usage: (paths: string[]) => Promise<number> };
 }) {
   const now = options.now ?? (() => new Date());
   const idleMs = options.idleMs ?? 30 * 60_000;
@@ -95,7 +99,7 @@ export function createEnvironments(options: {
   function sandbox(where: { path: string; dir: string }, command: string, env: Record<string, string>) {
     return sandboxed({ command: 'sh', args: ['-c', command], cwd: where.path, env }, {
       uid: options.uid, gid: options.gid, home: join(where.dir, 'home'), workspace: where.dir, cwd: where.path,
-      hide: [options.root, options.cache, '/tmp'], writable: [where.path],
+      hide: [options.root, options.cache, '/tmp'], writable: [where.path], privateProcesses: options.privateProcesses,
     });
   }
   /** Starts a command inside the environment's own isolation, or else in a sandbox of its own. */
@@ -105,13 +109,13 @@ export function createEnvironments(options: {
     return options.spawn(invocation.command, invocation.args, { cwd: where.path, env: invocation.env!, stdio: ['pipe', 'pipe', 'pipe'] });
   }
   /** Runs to completion, keeping the end of what it printed. */
-  function finish(where: { path: string; dir: string }, command: string, env: Record<string, string>, timeoutMs: number, isolation?: Isolation): Promise<ExecResult> {
+  function finish(where: { path: string; dir: string }, command: string, env: Record<string, string>, timeoutMs: number, isolation?: Isolation, onOutput?: (text: string) => void): Promise<ExecResult> {
     const started = Date.now();
     return new Promise((done) => {
       const child = launch(where, command, env, isolation);
       let output = '';
       let timedOut = false;
-      const keep = (chunk: Buffer | string) => { output = (output + chunk.toString()).slice(-OUTPUT_LIMIT); };
+      const keep = (chunk: Buffer | string) => { output = (output + chunk.toString()).slice(-OUTPUT_LIMIT); onOutput?.(chunk.toString()); };
       child.stdout.on('data', keep);
       child.stderr.on('data', keep);
       child.stdin.on('error', () => undefined);
@@ -168,6 +172,29 @@ export function createEnvironments(options: {
     return record;
   }
 
+  /**
+   * Keeps the workspace under its disk quota: environments nobody is using (not running) go first, the longest unused first;
+   * if that is not enough, nothing new is prepared until someone removes what they no longer need.
+   */
+  async function makeRoom(keep: string) {
+    if (!options.disk) return;
+    let used = await options.disk.usage([options.root, options.cache]);
+    if (used <= options.disk.quotaBytes) return;
+    const idle = (existsSync(options.root) ? readdirSync(options.root) : []).flatMap((organization) => {
+      const people = join(options.root, organization);
+      return (statSync(people).isDirectory() ? readdirSync(people) : []).flatMap((person) => {
+        const base = join(people, person, '.environments');
+        return existsSync(base) ? readdirSync(base).map((id) => ({ key: `${organization}/${person}/${id}`, dir: join(base, id) })) : [];
+      });
+    }).filter((entry) => entry.key !== keep && !live.has(entry.key)).map((entry) => ({ ...entry, at: statSync(entry.dir).mtimeMs })).sort((a, b) => a.at - b.at);
+    for (const entry of idle) {
+      if (used <= options.disk.quotaBytes) return;
+      used -= await options.disk.usage([entry.dir]);
+      rmSync(entry.dir, { recursive: true, force: true });
+    }
+    if (used > options.disk.quotaBytes) throw new EnvironmentError(409, `The workspace is out of disk space (${Math.round(used / 2 ** 30)} GB of ${Math.round(options.disk.quotaBytes / 2 ** 30)} GB). Remove worktrees or environments that are no longer needed (Workspaces), then try again.`);
+  }
+
   return {
     /** Installs what the spec asks for, starts its services and runs its setup. Asking again with another spec replaces it. */
     async up(owner: Owner, worktree: string, input: unknown): Promise<EnvironmentView & { setup: ExecResult[] }> {
@@ -177,6 +204,7 @@ export function createEnvironments(options: {
       const where = locate(owner, worktree);
       return serial(where.key, async () => {
         stopAll(where.key);
+        await makeRoom(where.key);
         for (const folder of ['home', 'tmp']) mkdirSync(join(where.dir, folder), { recursive: true });
         writeFileSync(join(where.dir, 'environment.json'), JSON.stringify({ worktree: where.path, spec }, null, 2));
         if (spec.packages.length) {
@@ -207,14 +235,15 @@ export function createEnvironments(options: {
     },
 
     /** One command in the worktree, with the environment's packages and services; the end of its output comes back. */
-    async exec(owner: Owner, worktree: string, command: string, timeoutMs = MAX_COMMAND_MS): Promise<ExecResult> {
+    /** `onOutput` receives what the command prints as it prints it. */
+    async exec(owner: Owner, worktree: string, command: string, timeoutMs = MAX_COMMAND_MS, onOutput?: (text: string) => void): Promise<ExecResult> {
       const where = locate(owner, worktree);
       if (!command.trim() || command.length > 4000) throw new EnvironmentError(400, 'Give a command of up to 4000 characters.');
       const state = live.get(where.key);
       if (!state) throw new EnvironmentError(409, 'Prepare the environment first (env_up).');
       return serial(where.key, async () => {
         state.lastUsed = now().getTime();
-        return finish(where, command, baseEnv(where.dir, { ...portsOf(state), ...state.spec.env }), Math.min(Math.max(1000, timeoutMs), MAX_COMMAND_MS), state.isolation);
+        return finish(where, command, baseEnv(where.dir, { ...portsOf(state), ...state.spec.env }), Math.min(Math.max(1000, timeoutMs), MAX_COMMAND_MS), state.isolation, onOutput);
       });
     },
 

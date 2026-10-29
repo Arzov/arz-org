@@ -103,15 +103,31 @@ describe('build and test environments through the agent tools', () => {
       expect((await call(token, 'env_up', { worktree: 'abcd1234', spec })).data).toMatchObject({ id: 'abcd1234', services: [{ name: 'postgres', port: 30000 }] });
       expect(workspace!.up).toHaveBeenCalledWith({ organization: 'ARZ', person: admin.id }, path, spec);
       expect((await call(token, 'env_exec', { worktree: 'abcd1234', command: 'npm test', timeoutSeconds: 60 })).data).toMatchObject({ exitCode: 0, output: '12 passing' });
-      expect(workspace!.exec).toHaveBeenCalledWith({ organization: 'ARZ', person: admin.id }, path, 'npm test', 60_000);
+      expect(workspace!.exec).toHaveBeenCalledWith({ organization: 'ARZ', person: admin.id }, path, 'npm test', 60_000, expect.any(Function));
       await call(token, 'env_exec', { worktree: 'abcd1234', command: 'npm test' });
-      expect(workspace!.exec).toHaveBeenLastCalledWith(expect.anything(), path, 'npm test', undefined);
+      expect(workspace!.exec).toHaveBeenLastCalledWith(expect.anything(), path, 'npm test', undefined, expect.any(Function));
       expect((await call(token, 'env_status')).data).toEqual({ environments: [] });
       expect((await call(token, 'env_down', { worktree: 'abcd1234', remove: true })).data).toEqual({ stopped: true, removed: false });
       expect(workspace!.down).toHaveBeenCalledWith({ organization: 'ARZ', person: admin.id }, path, true);
       await call(token, 'env_down', { worktree: 'abcd1234' });
       expect(workspace!.down).toHaveBeenLastCalledWith(expect.anything(), path, false);
     });
+  });
+
+  it('shows what a workspace command prints in the run\'s work log while it runs', async () => {
+    await worktree();
+    (workspace!.exec as ReturnType<typeof vi.fn>).mockImplementationOnce(async (_owner, _path, _command, _timeout, onOutput: (text: string) => void) => {
+      onOutput('\u001b[32m✓\u001b[0m 3 passing\r');
+      onOutput('\n');
+      return { exitCode: 0, output: '3 passing', timedOut: false, durationMs: 5 };
+    });
+    let sessionId = '';
+    await withRunToken(async (token) => {
+      expect((await call(token, 'env_exec', { worktree: 'abcd1234', command: 'npm test' })).data).toMatchObject({ exitCode: 0 });
+      sessionId = (await app.inject({ url: '/api/chat/sessions', headers: headers() })).json().sessions[0].id;
+    });
+    const thread = (await app.inject({ url: `/api/chat/sessions/${sessionId}`, headers: headers() })).json();
+    expect(thread.activity).toEqual(expect.arrayContaining([expect.objectContaining({ kind: 'output', text: '✓ 3 passing' })]));
   });
 
   it('refuses worktrees that are not the person\'s or predate workspaces, and passes on why the workspace refused', async () => {

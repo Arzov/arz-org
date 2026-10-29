@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { CloneError, createClones, createMirrors } from '../../packages/runner/src/clones.ts';
-import { probeSandbox, sandboxed } from '../../packages/runner/src/sandbox.ts';
+import { probePrivateProcesses, probeSandbox, sandboxed } from '../../packages/runner/src/sandbox.ts';
 import type { CommandRunner } from '../../packages/runner/src/command.ts';
 
 let directory: string;
@@ -179,6 +179,27 @@ describe('isolation self-test', () => {
     expect((await probeSandbox(async () => ({ code: 0, stdout: 'visible\n' }))).available).toBe(false);
     expect((await probeSandbox(async () => { throw new Error('boom'); })).available).toBe(false);
     expect(await probeSandbox(async () => ({ code: 1, stdout: '' }))).toEqual({ available: false, detail: 'The isolation test failed.' });
+  });
+});
+
+describe('a private view of processes', () => {
+  it('is offered only when the host lets a sandbox mount its own /proc', async () => {
+    const seen: string[][] = [];
+    expect(await probePrivateProcesses(async (_command, args) => { seen.push(args); return { code: 0, stdout: '' }; })).toBe(true);
+    expect(seen[0]).toEqual(expect.arrayContaining(['--unshare-pid', '--proc', '/proc']));
+    expect(await probePrivateProcesses(async () => ({ code: 1, stdout: '', stderr: "bwrap: Can't mount proc on /newroot/proc: Operation not permitted" }))).toBe(false);
+    expect(await probePrivateProcesses(async () => null)).toBe(false);
+    expect(await probePrivateProcesses(async () => { throw new Error('boom'); })).toBe(false);
+  });
+
+  it('gives a sandbox its own process numbers and /proc: it sees and signals only what it started', () => {
+    const plan = { uid: 1000, gid: 1000, home: '/h', workspace: '/w', cwd: '/w', hide: [] };
+    const args = sandboxed({ command: 'sh', args: [], cwd: '/w', env: {} }, { ...plan, privateProcesses: true }).args;
+    const at = args.indexOf('--unshare-pid');
+    expect(at).toBeGreaterThan(-1);
+    expect(args.slice(args.indexOf('--proc'), args.indexOf('--proc') + 2)).toEqual(['--proc', '/proc']);
+    expect(args.indexOf('--proc')).toBeGreaterThan(args.indexOf('--ro-bind'));
+    expect(sandboxed({ command: 'sh', args: [], cwd: '/w', env: {} }, plan).args).not.toContain('--unshare-pid');
   });
 });
 

@@ -3,9 +3,11 @@ import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createConnection, createServer } from 'node:net';
+import { availableParallelism } from 'node:os';
 import { join } from 'node:path';
 import { createCommandRunner } from '../../runner/src/command.ts';
 import type { SpawnProcess } from '../../runner/src/claude.ts';
+import { probePrivateProcesses } from '../../runner/src/sandbox.ts';
 import { createEnvironments } from './environments.ts';
 import { createIsolator } from './isolation.ts';
 import { createWorkspaceServer } from './server.ts';
@@ -33,13 +35,24 @@ const listening = (port: number) => new Promise<boolean>((resolve) => {
 // gets a sandbox of its own and services share the workspace's loopback.
 const pasta = '/usr/bin/pasta';
 const isolated = existsSync('/dev/net/tun') && existsSync(pasta);
+// Each environment its own process numbers, so none sees or signals another's, where the host lets a sandbox mount /proc.
+const privateProcesses = await probePrivateProcesses(createCommandRunner({ env: { PATH: '/usr/bin:/bin' }, timeoutMs: 10_000 }));
+console.info(privateProcesses ? 'Environments: processes private to each.' : 'Environments: the host does not allow a private /proc, so environments can see each other\'s processes.');
 const isolate = isolated ? createIsolator({
   spawn: spawn as unknown as SpawnProcess, root, cache: tools, sockets: join(tools, 'ns'), pasta, node: process.execPath,
-  supervisor: fileURLToPath(new URL('./supervisor.ts', import.meta.url)), uid: process.getuid?.() ?? 1000, gid: process.getgid?.() ?? 1000,
+  supervisor: fileURLToPath(new URL('./supervisor.ts', import.meta.url)), uid: process.getuid?.() ?? 1000, gid: process.getgid?.() ?? 1000, privateProcesses,
+  // Each environment: 2 of the workspace's CPUs and 4 GB of memory (see README for how firm these are).
+  limits: { taskset: '/usr/bin/taskset', cpus: 2, available: availableParallelism(), memoryBytes: 4 * 2 ** 30 },
 }) : undefined;
 console.info(isolated ? 'Environments: one sandbox and private network each.' : 'Environments: no network tunnel device, so services share the workspace loopback.');
+// All worktrees, environments and the package cache together: 40 GB, measured with du.
+const du = createCommandRunner({ env: { PATH: '/usr/bin:/bin' }, timeoutMs: 5 * 60_000 });
+const disk = { quotaBytes: 40 * 2 ** 30, usage: async (paths: string[]) => {
+  const result = await du('du', ['-sk', '--', ...paths]);
+  return (result?.stdout ?? '').split('\n').reduce((sum, line) => sum + (Number(line.split('\t')[0]) || 0) * 1024, 0);
+} };
 const environments = createEnvironments({
-  isolate,
+  isolate, disk, privateProcesses,
   root, cache: tools, pixi, platform: process.arch === 'arm64' ? 'linux-aarch64' : 'linux-64',
   run: createCommandRunner({ env: { PATH: '/usr/bin:/bin', HOME: home, TMPDIR: '/tmp' }, timeoutMs: 30 * 60_000 }),
   spawn: spawn as unknown as SpawnProcess, freePort, listening, uid: process.getuid?.() ?? 1000, gid: process.getgid?.() ?? 1000,

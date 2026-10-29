@@ -108,3 +108,19 @@ it('shows a load failure with a retry, and a worktree whose saved state cannot b
   await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
   expect(await screen.findByRole('article', { name: 'acme/web · topic-aaaa1111' })).toHaveTextContent('State unknown');
 });
+
+it('explains a failed stop, and shows an environment with no packages', async () => {
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+    if (url === '/api/worktrees/mine') return json({ worktrees: [tree('aaaa1111')] });
+    if (url === '/api/worktrees') return json({ worktrees: [] });
+    if (url === '/api/environments') return json({ environments: [{ ...environment, packages: [], services: [{ name: 'redis', port: 31000, running: true }] }] });
+    if (init?.method === 'POST') return json({ error: 'boom' }, 500);
+    return json({}, 404);
+  }));
+  render(<WorkspacesPage onSessionExpired={vi.fn()} />);
+  const first = await screen.findByRole('article', { name: 'acme/web · topic-aaaa1111' });
+  expect(first).toHaveTextContent('No packages');
+  await userEvent.click(within(first).getByRole('button', { name: 'Stop environment' }));
+  expect(await screen.findByText(/temporarily unavailable/)).toBeInTheDocument();
+});
+

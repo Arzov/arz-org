@@ -24,10 +24,12 @@ const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 const digest = (token: string) => createHash('sha256').update(token).digest('hex');
 
 /** Bearer tokens that exist only while one agent run is active. */
+/** Who a run's token acts for, and where the live output of its workspace commands goes (the run's work log). */
+export type RunActor = TaskActor & { progress?: (text: string) => void };
 export function createRunTokens() {
-  const active = new Map<string, TaskActor>();
+  const active = new Map<string, RunActor>();
   return {
-    issue(actor: TaskActor) {
+    issue(actor: RunActor) {
       const token = randomBytes(32).toString('base64url');
       active.set(digest(token), actor);
       return { token, revoke: () => { active.delete(digest(token)); } };
@@ -39,9 +41,9 @@ type RunTokens = ReturnType<typeof createRunTokens>;
 
 /** Gives each run a private MCP config file pointing at this API with its own token. */
 export function mcpRunContext(tokens: RunTokens, url: string): RunContext {
-  return (run, actor) => {
+  return (run, actor, progress) => {
     // Agents act with exactly the authority of the person they work for: an admin's agent manages what an admin manages in the app.
-    const { token, revoke } = tokens.issue({ id: actor.id, role: actor.role, organizationId: actor.organizationId, agentKey: run.agentKey });
+    const { token, revoke } = tokens.issue({ id: actor.id, role: actor.role, organizationId: actor.organizationId, agentKey: run.agentKey, progress });
     // Claude Code reads MCP servers from a file; Codex and OpenCode receive the token through their run environment.
     const path = run.harness === 'claude' ? join(tmpdir(), `arz-mcp-${run.runId}.json`) : undefined;
     if (path) writeFileSync(path, JSON.stringify({ mcpServers: { [MCP_SERVER]: { type: 'http', url, headers: { Authorization: `Bearer ${token}` } } } }), { mode: 0o600, flag: 'wx' });
@@ -59,6 +61,22 @@ const editable = {
   labels: z.array(z.string()).max(20).optional().describe('Organization labels only (see list_labels); normalized and deduplicated. Only admins add labels, in the app.'),
   pullRequests: z.array(z.strictObject({ repository: z.string().min(1).max(140), number: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER) })).max(20).optional().describe('Explicit PR numbers in repositories attached to the task'),
 };
+/** What a workspace command prints, in the run's work log as it comes: gathered for a second at a time, without terminal colors. */
+export function liveOutput(progress: (text: string) => void, everyMs = 1000) {
+  let pending = '';
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const flush = () => {
+    if (timer) clearTimeout(timer);
+    timer = undefined;
+    const text = pending.replace(/\u001b\[[0-9;?]*[A-Za-z]/g, '').replace(/\r(?!\n)/g, '\n').trimEnd();
+    pending = '';
+    if (text) progress(text.slice(-4000));
+  };
+  return {
+    write: (chunk: string) => { pending += chunk; if (pending.length > 3500) flush(); else timer ??= setTimeout(flush, everyMs); },
+    flush,
+  };
+}
 const tools = {
   list_tasks: {
     description: 'List Arzov Org tasks, newest first. Filter by project key (three letters, e.g. WEB; ORG for organization and app changes), status, exact normalized label or text.',
@@ -171,7 +189,12 @@ export function registerMcpRoutes(server: FastifyInstance, options: { environmen
     },
     git_identity_set: async (input, actor) => ({ identity: await gitIdentity(actor).set(input) }),
     env_up: ({ worktree, spec }, actor) => needEnvironments().up(actor, worktree, spec),
-    env_exec: ({ worktree, command, timeoutSeconds }, actor) => needEnvironments().exec(actor, worktree, command, timeoutSeconds),
+    env_exec: async ({ worktree, command, timeoutSeconds }, actor) => {
+      const progress = (actor as RunActor).progress;
+      const live = progress && liveOutput(progress);
+      try { return await needEnvironments().exec(actor, worktree, command, timeoutSeconds, live?.write); }
+      finally { live?.flush(); }
+    },
     env_status: (_input, actor) => needEnvironments().list(actor),
     env_down: ({ worktree, remove }, actor) => needEnvironments().down(actor, worktree, remove),
     list_task_comments: ({ identifier }, actor) => {

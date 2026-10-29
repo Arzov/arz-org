@@ -39,7 +39,7 @@ describe('chat screen', () => {
       session: { ...created, title: 'Plan the release' },
       messages: [message('user', 'Plan the release'), message('worker', 'Checked 3 repos'), message('ceo', 'Here is **the plan**:\n\n- [x] Draft\n- [ ] Ship')],
       runs: [run('succeeded', { effort: 'high' }), run('succeeded', { id: 'r2', agentKey: 'worker', origin: 'inherited', parentRunId: 'r1', description: 'Check repos' })],
-      activity: [step('a1', 'thinking', 'ceo', ''), step('a2', 'tool', 'ceo', 'Read README.md'), step('a3', 'delegation', 'worker', 'Delegated: Check repos'), step('a4', 'tool', 'worker', 'Grep release')],
+      activity: [step('a1', 'thinking', 'ceo', ''), step('a2', 'tool', 'ceo', 'Read README.md'), step('a3', 'delegation', 'worker', 'Delegated: Check repos'), step('a4', 'tool', 'worker', 'Grep release'), step('a5', 'output', 'ceo', '12 passing\n0 failing')],
     };
     let sent = false;
     const fetchMock = stubFetch(async (path, init) => {
@@ -62,12 +62,14 @@ describe('chat screen', () => {
     expect(bodyOf(fetchMock, '/api/chat/sessions/s1/messages')).toEqual([{ body: 'Plan the release', agentKey: 'ceo', harness: 'claude', model: 'sonnet', effort: 'high' }]);
     expect(await screen.findByText('the plan')).toHaveProperty('tagName', 'STRONG');
     expect(screen.getAllByRole('checkbox').map((box) => box.getAttribute('aria-checked'))).toEqual(['true', 'false']);
-    expect(screen.getByText('4 steps · delegated to Worker')).toBeInTheDocument();
+    expect(screen.getByText('5 steps · delegated to Worker')).toBeInTheDocument();
     await userEvent.click(screen.getByText('Worked for 12s'));
     expect(screen.getByText('Thinking (content withheld by the provider)')).toBeInTheDocument();
     expect(screen.getByText('Read README.md')).toBeInTheDocument();
     expect(screen.getByText('Delegated: Check repos')).toBeInTheDocument();
     expect(screen.getByText('Grep release')).toBeInTheDocument();
+    // What a workspace command printed, as it printed it.
+    expect(screen.getByLabelText('Command output')).toHaveTextContent('12 passing 0 failing');
     expect(screen.getByText('Checked 3 repos')).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: /Plan the release/ })).toBeInTheDocument();
   });

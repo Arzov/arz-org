@@ -7,7 +7,7 @@ const owner = z.strictObject({ organization: z.string(), person: z.string() });
 const worktree = z.string().min(1).max(500);
 const bodies = {
   up: z.strictObject({ owner, worktree, spec: z.unknown() }),
-  exec: z.strictObject({ owner, worktree, command: z.string(), timeoutMs: z.number().int().positive().optional() }),
+  exec: z.strictObject({ owner, worktree, command: z.string(), timeoutMs: z.number().int().positive().optional(), stream: z.boolean().optional() }),
   list: z.strictObject({ owner }),
   down: z.strictObject({ owner, worktree, remove: z.boolean().optional() }),
 } as const;
@@ -35,7 +35,17 @@ export function createWorkspaceServer(environments: Environments, token: string)
       try { input = JSON.parse(raw || '{}'); } catch { return reply(400, { error: 'Invalid JSON' }); }
       const parsed = bodies[action].safeParse(input);
       if (!parsed.success) return reply(400, { error: 'Invalid request' });
-      const body = parsed.data as never as { owner: z.infer<typeof owner>; worktree: string; spec: unknown; command: string; timeoutMs?: number; remove?: boolean };
+      const body = parsed.data as never as { owner: z.infer<typeof owner>; worktree: string; spec: unknown; command: string; timeoutMs?: number; remove?: boolean; stream?: boolean };
+      // A streamed exec answers one JSON line per piece of output as it comes, then the result (or the error).
+      if (action === 'exec' && body.stream) {
+        response.writeHead(200, { 'content-type': 'application/x-ndjson' });
+        const line = (value: unknown) => response.write(`${JSON.stringify(value)}\n`);
+        environments.exec(body.owner, body.worktree, body.command, body.timeoutMs, (output) => line({ output })).then((result) => { line({ result }); response.end(); }, (error: unknown) => {
+          line(error instanceof EnvironmentError ? { error: error.message, status: error.statusCode } : { error: 'The workspace failed.', status: 500 });
+          response.end();
+        });
+        return;
+      }
       const work = action === 'up' ? environments.up(body.owner, body.worktree, body.spec)
         : action === 'exec' ? environments.exec(body.owner, body.worktree, body.command, body.timeoutMs)
           : action === 'list' ? Promise.resolve().then(() => ({ environments: environments.list(body.owner) }))

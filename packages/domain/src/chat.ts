@@ -46,7 +46,8 @@ export interface AgentRun {
   finishedAt: string | null;
 }
 
-export type ActivityKind = 'tool' | 'thinking' | 'delegation';
+/** `output`: live output of a command run in the workspace. */
+export type ActivityKind = 'tool' | 'thinking' | 'delegation' | 'output';
 export interface ChatActivity { id: string; runId: string; agent: 'ceo' | 'worker'; kind: ActivityKind; text: string; createdAt: string }
 
 export interface ChatThread {

@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SpawnProcess } from '../../packages/runner/src/claude.ts';
 import { createEnvironments, type Isolation } from '../../packages/workspace/src/environments.ts';
 import { createIsolator, PASTA_FLAGS, supervised } from '../../packages/workspace/src/isolation.ts';
-import { serveSupervisor } from '../../packages/workspace/src/supervisor.ts';
+import { memoryBelow, serveSupervisor } from '../../packages/workspace/src/supervisor.ts';
 
 let directory: string;
 const servers: Server[] = [];
@@ -82,10 +82,12 @@ describe('one environment, one sandbox and private network, with a supervisor in
       servers.push(serveSupervisor(args.at(-1)!));
       return child;
     }) as unknown as SpawnProcess;
-    const isolator = createIsolator({ spawn: starts, root: join(directory, 'w'), cache: join(directory, 'tools'), sockets: join(directory, 'ns'), pasta: '/usr/bin/pasta', node: '/usr/local/bin/node', supervisor: '/app/sup.ts', uid: 1000, gid: 1000 });
+    const isolator = createIsolator({ spawn: starts, root: join(directory, 'w'), cache: join(directory, 'tools'), sockets: join(directory, 'ns'), pasta: '/usr/bin/pasta', node: '/usr/local/bin/node', supervisor: '/app/sup.ts', uid: 1000, gid: 1000, privateProcesses: true });
     const isolation = await isolator({ path: worktree, dir: join(directory, 'env'), key: 'ACM/ada/abcd1234' });
     const args = seen[0]!;
     expect(args).toEqual(expect.arrayContaining(['--dev-bind', '/dev/net/tun', '/dev/net/tun', '--bind', worktree, worktree]));
+    // Its own process numbers: an environment cannot see or signal another's processes.
+    expect(args).toEqual(expect.arrayContaining(['--unshare-pid', '--proc', '/proc']));
     expect(args.slice(args.indexOf('--') + 1, args.indexOf('--') + 2 + PASTA_FLAGS.length)).toEqual(['/usr/bin/pasta', ...PASTA_FLAGS]);
     expect(args).toEqual(expect.arrayContaining(['/usr/local/bin/node', '/app/sup.ts']));
     expect((await run(isolation, 'echo inside')).out).toBe('inside\n');
@@ -135,5 +137,48 @@ describe('one environment, one sandbox and private network, with a supervisor in
     expect(closed).toHaveBeenCalled();
     fail = true;
     await expect(environments.up(owner, worktree, {})).rejects.toMatchObject({ statusCode: 503, message: "The environment's sandbox could not start: no tun device" });
+  });
+
+  it('adds up the memory of everything below the environment, and stops all of it when it goes over the limit', async () => {
+    const table = [{ pid: 10, ppid: 1, rssKb: 999 }, { pid: 11, ppid: 10, rssKb: 100 }, { pid: 12, ppid: 11, rssKb: 50 }, { pid: 13, ppid: 10, rssKb: 25 }, { pid: 20, ppid: 2, rssKb: 5000 }];
+    // Only the supervisor's descendants count; the supervisor itself and unrelated processes do not.
+    expect(memoryBelow(10, table)).toBe(175 * 1024);
+    expect(memoryBelow(99, table)).toBe(0);
+    const path = join(directory, 'limited');
+    servers.push(serveSupervisor(path, undefined, { memoryBytes: 2 ** 30, intervalMs: 20, pid: 1, table: () => [{ pid: 2, ppid: 1, rssKb: 3 * 2 ** 20 }] }));
+    await new Promise((wait) => setTimeout(wait, 50));
+    const isolation = supervised(await connect(path), () => undefined);
+    const outcome = await run(isolation, 'sleep 30');
+    expect(outcome.code).toBeNull();
+    expect(outcome.err).toContain('[Arzov Org] Stopped: this environment used more than 1 GB of memory.');
+    isolation.close();
+    // Under the limit, nothing is stopped.
+    const calm = join(directory, 'calm');
+    servers.push(serveSupervisor(calm, undefined, { memoryBytes: 2 ** 30, intervalMs: 20, pid: 1, table: () => [] }));
+    await new Promise((wait) => setTimeout(wait, 50));
+    const fine = supervised(await connect(calm), () => undefined);
+    expect(await run(fine, 'sleep 0.1; echo fine')).toMatchObject({ code: 0, out: 'fine\n' });
+    fine.close();
+  });
+
+  it('pins each environment to its share of CPUs and hands the supervisor its memory limit', async () => {
+    const worktree = join(directory, 'w', 'ACM', 'ada', 'acme', 'web', 'abcd1234');
+    await mkdir(worktree, { recursive: true });
+    const seen: string[][] = [];
+    const starts = ((command: string, args: string[]) => {
+      seen.push([command, ...args]);
+      const child = Object.assign(new EventEmitter(), { stdout: new PassThrough(), stderr: new PassThrough(), stdin: new PassThrough(), kill: vi.fn() });
+      servers.push(serveSupervisor(args.at(-2)!));
+      return child;
+    }) as unknown as SpawnProcess;
+    const isolator = createIsolator({ spawn: starts, root: join(directory, 'w'), cache: join(directory, 'tools'), sockets: join(directory, 'ns'), pasta: '/usr/bin/pasta', node: 'node', supervisor: 'sup.ts', uid: 1000, gid: 1000,
+      limits: { taskset: '/usr/bin/taskset', cpus: 2, available: 4, memoryBytes: 4 * 2 ** 30 } });
+    const isolation = await isolator({ path: worktree, dir: join(directory, 'env'), key: 'ACM/ada/abcd1234' });
+    const inner = seen[0]!.slice(seen[0]!.indexOf('--') + 1);
+    expect(inner.slice(0, 2)).toEqual(['/usr/bin/taskset', '-c']);
+    expect(inner[2]).toMatch(/^[0-3],[0-3]$/);
+    expect(new Set(inner[2]!.split(',')).size).toBe(2);
+    expect(inner.at(-1)).toBe(String(4 * 2 ** 30));
+    isolation.close();
   });
 });

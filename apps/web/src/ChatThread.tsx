@@ -32,6 +32,7 @@ function runFailure(run: AgentRun) {
 function stepIcon(entry: ChatActivity): LucideIcon {
   if (entry.kind === 'thinking') return Brain;
   if (entry.kind === 'delegation') return Bot;
+  if (entry.kind === 'output') return Terminal;
   if (/^Read\b/.test(entry.text)) return FileText;
   // Builds and tests run in the workspace: shown like commands.
   if (/^(Run\b|Workspace · )/.test(entry.text)) return Terminal;
@@ -63,10 +64,10 @@ function WorkBlock({ run, steps, reports, delegated }: { run: AgentRun; steps: C
         const Icon = stepIcon(entry);
         return <li key={entry.id} className={`work-step is-${entry.kind}${entry.agent === 'worker' && entry.kind !== 'delegation' ? ' is-worker' : ''}`}>
           <Icon size={14} aria-hidden="true" />
-          <span className={`work-text${entry.kind === 'thinking' ? ' is-clamped' : ''}`} title={entry.kind === 'thinking' ? entry.text : undefined}>
+          {entry.kind === 'output' ? <pre className="work-output" aria-label="Command output">{entry.text}</pre> : <span className={`work-text${entry.kind === 'thinking' ? ' is-clamped' : ''}`} title={entry.kind === 'thinking' ? entry.text : undefined}>
             {entry.agent === 'worker' && entry.kind !== 'delegation' && <span className="work-agent">Worker · </span>}
             {entry.kind === 'thinking' && !entry.text ? 'Thinking (content withheld by the provider)' : entry.text}
-          </span>
+          </span>}
         </li>;
       })}
     </ol>

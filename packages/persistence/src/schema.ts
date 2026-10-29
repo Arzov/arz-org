@@ -228,7 +228,7 @@ export const chatActivity = sqliteTable('chat_activity', {
   runId: text('run_id').notNull().references(() => chatRun.id),
   seq: integer('seq').notNull(),
   agent: text('agent', { enum: ['ceo', 'worker'] }).notNull(),
-  kind: text('kind', { enum: ['tool', 'thinking', 'delegation'] }).notNull().default('tool'),
+  kind: text('kind', { enum: ['tool', 'thinking', 'delegation', 'output'] }).notNull().default('tool'),
   text: text('text').notNull(),
   createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
 }, (table) => [uniqueIndex('chat_activity_seq_idx').on(table.sessionId, table.seq)]);

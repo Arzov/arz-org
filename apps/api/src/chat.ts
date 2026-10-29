@@ -27,7 +27,8 @@ const accountRef = (userId: string, harness: Harness) => `user-${userId}-${harne
 type Persistence = ReturnType<typeof openPersistence>;
 export type ChatActor = TaskActor & { email: string };
 /** Per-run MCP wiring (URL, token, Claude config file) and its cleanup. */
-export type RunContext = (run: BegunRun, actor: ChatActor) => { mcp?: { url: string; token: string; claudeConfigPath?: string }; release: () => void };
+/** `progress` puts live output (of workspace commands) into the run's work log. */
+export type RunContext = (run: BegunRun, actor: ChatActor, progress?: (text: string) => void) => { mcp?: { url: string; token: string; claudeConfigPath?: string }; release: () => void };
 
 const HISTORY_CHARS = 24_000;
 const SPEAKERS = { user: 'User', ceo: 'CEO', worker: 'Worker' } as const;
@@ -138,7 +139,7 @@ export function registerChatRoutes(server: FastifyInstance, options: {
       }
       else if (event.kind === 'result') resultError = event.isError ? event.text || 'The runtime reported an error' : null;
     };
-    const context = options.runContext?.(run, actor);
+    const context = options.runContext?.(run, actor, (text) => chat.activity(run, 'ceo', text, now(), 'output'));
     const controller = new AbortController();
     active.set(run.sessionId, controller);
     try {

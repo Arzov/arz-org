@@ -27,9 +27,41 @@ export function createWorkspaceClient(options: { socket: string; token: () => st
       outgoing.end(payload);
     });
   }
+  /** An exec whose output arrives as it is printed, one JSON line at a time. */
+  function stream(body: object, onOutput: (text: string) => void): Promise<ExecResult> {
+    const token = options.token();
+    if (!token) return Promise.reject(new WorkspaceUnavailable(503, 'The workspace is not running on this server.'));
+    const payload = JSON.stringify({ ...body, stream: true });
+    return new Promise((resolve, reject) => {
+      const outgoing = request({ socketPath: options.socket, path: '/environments/exec', method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', 'content-length': Buffer.byteLength(payload) } }, (response) => {
+        if (response.statusCode! >= 400) { response.resume(); return reject(new WorkspaceUnavailable(response.statusCode!, 'The workspace refused the request.')); }
+        let buffer = '';
+        let settled = false;
+        response.setEncoding('utf8');
+        response.on('data', (chunk: string) => {
+          buffer += chunk;
+          const lines = buffer.split('\n');
+          buffer = lines.pop()!;
+          for (const line of lines) {
+            let message: { output?: string; result?: ExecResult; error?: string; status?: number };
+            try { message = JSON.parse(line); } catch { continue; }
+            if (message.output !== undefined) onOutput(message.output);
+            else if (message.result) { settled = true; resolve(message.result); }
+            else if (message.error) { settled = true; reject(new WorkspaceUnavailable(message.status ?? 500, message.error)); }
+          }
+        });
+        response.on('end', () => { if (!settled) reject(new WorkspaceUnavailable(502, 'The workspace stopped answering.')); });
+      });
+      outgoing.on('error', () => reject(new WorkspaceUnavailable(503, 'The workspace is not running on this server.')));
+      outgoing.end(payload);
+    });
+  }
   return {
     up: (owner: Owner, worktree: string, spec: unknown) => call<EnvironmentView & { setup: ExecResult[] }>('up', { owner, worktree, spec }),
-    exec: (owner: Owner, worktree: string, command: string, timeoutMs?: number) => call<ExecResult>('exec', { owner, worktree, command, ...timeoutMs ? { timeoutMs } : {} }),
+    exec: (owner: Owner, worktree: string, command: string, timeoutMs?: number, onOutput?: (text: string) => void) => {
+      const body = { owner, worktree, command, ...timeoutMs ? { timeoutMs } : {} };
+      return onOutput ? stream(body, onOutput) : call<ExecResult>('exec', body);
+    },
     list: (owner: Owner) => call<{ environments: EnvironmentView[] }>('list', { owner }),
     down: (owner: Owner, worktree: string, remove = false) => call<{ stopped: boolean; removed: boolean }>('down', { owner, worktree, remove }),
   };

@@ -4,7 +4,8 @@ import type { Invocation } from './claude.ts';
 /**
  * A run's private view of the filesystem, made with bubblewrap (unprivileged user and mount namespaces): the whole system is
  * read-only, the places that hold other people's secrets are hidden, and only the person's own folders come back writable.
- * Network stays open (git and gh need it). Processes are not hidden: this host cannot mount a private /proc.
+ * Network stays open (git and gh need it). Processes are hidden only with `privateProcesses`, on hosts that let a sandbox mount
+ * its own /proc.
  */
 const PROBE = ['--unshare-user', '--unshare-ipc', '--ro-bind', '/', '/', '--tmpfs', '/home', 'sh', '-c', '[ -z "$(ls /home)" ] && echo hidden'];
 
@@ -18,6 +19,13 @@ export async function probeSandbox(run: CommandRunner): Promise<{ available: boo
       ? { available: true, detail: 'Bubblewrap works: each agent run can get a private view of the filesystem that hides other folders.' }
       : { available: false, detail: 'The mount namespace did not hide the folder.' };
   } catch { return { available: false, detail: 'Could not run the isolation test.' }; }
+}
+
+const PROCESSES_PROBE = ['--unshare-user', '--unshare-pid', '--ro-bind', '/', '/', '--dev', '/dev', '--proc', '/proc', 'true'];
+
+/** Whether a sandbox can have its own process numbers and /proc here (Docker allows it only with unmasked system paths). */
+export async function probePrivateProcesses(run: CommandRunner): Promise<boolean> {
+  try { return (await run('bwrap', PROCESSES_PROBE))?.code === 0; } catch { return false; }
 }
 
 export interface SandboxPlan {
@@ -35,6 +43,8 @@ export interface SandboxPlan {
   writable?: string[];
   /** Devices the run needs from the host's /dev (the network tunnel for a private network). */
   devices?: string[];
+  /** Its own process numbers and /proc: it sees and can signal only the processes it started. */
+  privateProcesses?: boolean;
 }
 
 const safe = (path: string) => /^\/[^\0\n]*$/.test(path) && !path.split('/').includes('..');
@@ -47,6 +57,7 @@ export function sandboxed(invocation: Invocation, plan: SandboxPlan): Invocation
     '--uid', String(plan.uid), '--gid', String(plan.gid),
     '--ro-bind', '/', '/',
     '--dev', '/dev',
+    ...plan.privateProcesses ? ['--unshare-pid', '--proc', '/proc'] : [],
     ...(plan.devices ?? []).flatMap((path) => ['--dev-bind', path, path]),
     ...plan.hide.flatMap((path) => ['--tmpfs', path]),
     ...(plan.share ?? []).flatMap((path) => ['--ro-bind', path, path]),

@@ -59,6 +59,9 @@ services:
       - /tmp:rw,nosuid,size=2g
     security_opt:
       - no-new-privileges:true
+      # Lets each environment's sandbox mount its own /proc, so environments cannot see or signal each other's processes. The
+      # unmasked kernel paths stay root-only, and nothing here runs as root or with capabilities.
+      - systempaths=unconfined
     cap_drop:
       - ALL
     # The network tunnel device lets each environment have a private network (pasta) without any privilege.

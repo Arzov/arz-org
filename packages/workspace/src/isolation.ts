@@ -23,16 +23,27 @@ export function createIsolator(options: {
   sockets: string;
   pasta: string; node: string; supervisor: string; uid: number; gid: number;
   waitMs?: number;
+  /** Each environment its own process numbers and /proc, where the host allows it. */
+  privateProcesses?: boolean;
+  /** Each environment's share: CPUs it is pinned to (with `taskset`) out of the workspace's, and memory before it is stopped. */
+  limits?: { taskset: string; cpus: number; available: number; memoryBytes: number };
 }) {
   const waitMs = options.waitMs ?? 10_000;
+  /** Spread environments over the CPUs: each gets `cpus` neighbours, starting where its key points. */
+  const cpusFor = (key: string, limits: NonNullable<typeof options.limits>) => {
+    const start = parseInt(createHash('sha256').update(key).digest('hex').slice(0, 8), 16) % limits.available;
+    return Array.from({ length: Math.min(limits.cpus, limits.available) }, (_, index) => (start + index) % limits.available).join(',');
+  };
   return async (where: { path: string; dir: string; key: string }): Promise<Isolation> => {
     const folder = join(options.sockets, createHash('sha256').update(where.key).digest('hex').slice(0, 16));
     rmSync(folder, { recursive: true, force: true });
     mkdirSync(folder, { recursive: true, mode: 0o700 });
     const socketPath = join(folder, 's');
-    const invocation = sandboxed({ command: options.pasta, args: [...PASTA_FLAGS, '--', options.node, options.supervisor, socketPath], cwd: where.path, env: { PATH: '/usr/bin:/bin' } }, {
+    const inner = [options.pasta, ...PASTA_FLAGS, '--', options.node, options.supervisor, socketPath, ...options.limits ? [String(options.limits.memoryBytes)] : []];
+    const [command, ...args] = options.limits ? [options.limits.taskset, '-c', cpusFor(where.key, options.limits), ...inner] : inner;
+    const invocation = sandboxed({ command: command!, args, cwd: where.path, env: { PATH: '/usr/bin:/bin' } }, {
       uid: options.uid, gid: options.gid, home: join(where.dir, 'home'), workspace: where.dir, cwd: where.path,
-      hide: [options.root, options.cache, '/tmp'], writable: [where.path, folder], devices: ['/dev/net/tun'],
+      hide: [options.root, options.cache, '/tmp'], writable: [where.path, folder], devices: ['/dev/net/tun'], privateProcesses: options.privateProcesses,
     });
     const outer = options.spawn(invocation.command, invocation.args, { cwd: where.path, env: invocation.env!, stdio: ['pipe', 'pipe', 'pipe'] });
     let exited = false;

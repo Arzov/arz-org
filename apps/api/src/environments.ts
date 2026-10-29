@@ -26,7 +26,7 @@ export function createEnvironmentActions(options: { persistence: Persistence; wo
   }
   return {
     up: (actor: TaskActor, id: string, spec: unknown) => client().up(owner(actor), worktree(actor, id), spec),
-    exec: (actor: TaskActor, id: string, command: string, timeoutSeconds?: number) => client().exec(owner(actor), worktree(actor, id), command, timeoutSeconds ? timeoutSeconds * 1000 : undefined),
+    exec: (actor: TaskActor, id: string, command: string, timeoutSeconds?: number, onOutput?: (text: string) => void) => client().exec(owner(actor), worktree(actor, id), command, timeoutSeconds ? timeoutSeconds * 1000 : undefined, onOutput),
     list: (actor: TaskActor) => client().list(owner(actor)),
     down: (actor: TaskActor, id: string, remove = false) => client().down(owner(actor), worktree(actor, id), remove),
     /** A removed worktree takes its environment with it; a workspace that is not running has nothing to remove. */
