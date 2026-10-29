@@ -17,7 +17,7 @@ import { registerTaskRoutes } from './tasks.ts';
 import { registerDefinitionRoutes } from './definitions.ts';
 import { createRunWorkspaces } from './workspace.ts';
 import { importDefinitions, importFromHome } from './import.ts';
-import { createEnvironmentActions } from './environments.ts';
+import { createEnvironmentActions, registerEnvironmentRoutes } from './environments.ts';
 import type { WorkspaceClient } from '../../../packages/workspace/src/client.ts';
 import { createSecondFactor, registerMfaRoutes } from './mfa.ts';
 import { createWorktreeActions, registerWorktreeRoutes } from './worktrees.ts';
@@ -199,6 +199,7 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
     const environmentActions = createEnvironmentActions({ persistence, workspace: options.workspace, workspacesRoot: options.workspacesRoot });
     const worktreeActions = createWorktreeActions({ persistence, connections: options.connections, now, target: repositoryTarget, onRemoved: environmentActions.forget });
     registerWorktreeRoutes(server, { actions: worktreeActions, authorize: (request, reply) => authorize(request, reply, true) });
+    registerEnvironmentRoutes(server, { actions: environmentActions, authorize: (request, reply) => authorize(request, reply, true) });
     registerTaskRoutes(server, {
       tasks: persistence.tasks, authorize: (request, reply) => authorize(request, reply, true), now,
       publication: (taskId, actor) => persistence.definitions.in(actor.organizationId).publication(taskId, actor),

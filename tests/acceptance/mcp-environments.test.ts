@@ -145,4 +145,20 @@ describe('build and test environments through the agent tools', () => {
     await expect(createEnvironmentActions({ persistence: store }).forget(actor, path)).resolves.toBeUndefined();
     store.close();
   });
+
+  it('lets the person see their environments and stop or remove one from the app; starting stays with the agent', async () => {
+    const { admin, path } = await worktree();
+    (workspace!.list as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ environments: [{ id: 'abcd1234', services: [{ name: 'postgres', port: 30000, running: true }] }] });
+    expect((await app.inject({ url: '/api/environments', headers: headers() })).json()).toEqual({ environments: [{ id: 'abcd1234', services: [{ name: 'postgres', port: 30000, running: true }] }] });
+    expect(workspace!.list).toHaveBeenCalledWith({ organization: 'ARZ', person: admin.id });
+    expect((await app.inject({ method: 'POST', url: '/api/environments/abcd1234/down', headers: headers(), payload: { remove: true } })).json()).toEqual({ stopped: true, removed: false });
+    expect(workspace!.down).toHaveBeenCalledWith({ organization: 'ARZ', person: admin.id }, path, true);
+    await app.inject({ method: 'POST', url: '/api/environments/abcd1234/down', headers: headers() });
+    expect(workspace!.down).toHaveBeenLastCalledWith(expect.anything(), path, false);
+    expect((await app.inject({ method: 'POST', url: '/api/environments/missing1/down', headers: headers(), payload: {} })).statusCode).toBe(404);
+    expect((await app.inject({ method: 'POST', url: '/api/environments/abcd1234/down', headers: headers(), payload: { remove: 'yes' } })).statusCode).toBe(400);
+    (workspace!.list as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new WorkspaceUnavailable(503, 'The workspace is not running on this server.'));
+    expect((await app.inject({ url: '/api/environments', headers: headers() })).statusCode).toBe(503);
+    expect((await app.inject({ url: '/api/environments', headers: { origin } })).statusCode).toBe(401);
+  });
 });

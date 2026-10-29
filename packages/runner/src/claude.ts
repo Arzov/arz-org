@@ -50,8 +50,23 @@ const record = (value: unknown): Record<string, unknown> | undefined =>
   value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
 const string = (value: unknown) => typeof value === 'string' ? value : undefined;
 
-/** One activity line for a tool call: `Read /path`, `arzov · list_tasks`, `Delegate to worker`. */
+/** The workspace tools, in words: what was prepared or run, so the work log is a readable trace. */
+function describeWorkspace(tool: string, input: Record<string, unknown> | undefined): string | undefined {
+  const action = /env_(up|exec|down|status)$/.exec(tool)?.[1];
+  if (!action) return undefined;
+  if (action === 'exec') return `Workspace · ${string(input?.command) ?? 'command'}`.slice(0, 200);
+  if (action === 'status') return 'Workspace · environments';
+  if (action === 'down') return input?.remove === true ? 'Workspace · remove environment' : 'Workspace · stop environment';
+  const spec = record(input?.spec);
+  const packages = (Array.isArray(spec?.packages) ? spec.packages : []).map((entry) => record(entry)).map((entry) => `${string(entry?.name) ?? '?'}${string(entry?.version) ? ` ${entry!.version}` : ''}`);
+  const services = (Array.isArray(spec?.services) ? spec.services : []).map((entry) => string(record(entry)?.name)).filter(Boolean);
+  return `Workspace · prepare ${packages.join(', ') || 'environment'}${services.length ? ` + ${services.join(', ')}` : ''}`.slice(0, 200);
+}
+
+/** One activity line for a tool call: `Read /path`, `arzov · list_tasks`, `Workspace · npm test`, `Delegate to worker`. */
 export function describeTool(name: string, input: Record<string, unknown> | undefined): string {
+  const workspace = describeWorkspace(name, input);
+  if (workspace) return workspace;
   const mcp = /^mcp__([^_]+(?:_[^_]+)*)__(.+)$/.exec(name);
   if (mcp) return `${mcp[1]} · ${mcp[2]}`;
   if (name === 'Agent' || name === 'Task') return `Delegate to ${string(input?.subagent_type) ?? 'subagent'}`;

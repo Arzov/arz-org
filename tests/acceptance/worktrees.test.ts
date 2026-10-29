@@ -100,6 +100,13 @@ describe('worktrees for parallel work, with no naming scheme of their own', () =
     expect(commands).toContain(`git --git-dir ${clone()}/.git worktree prune`);
   });
 
+  it('says whether a worktree holds work not on GitHub yet, only for the person\'s own', async () => {
+    const made = await fakes().worktrees.add({ organization: 'ARZ', repository: 'Arzov/stg-api', branch: 'topic' });
+    expect(await fakes({ dirty: true }).worktrees.state(made.path)).toEqual({ dirty: true, unpushed: false });
+    expect(await fakes({ unpushed: true }).worktrees.state(made.path)).toEqual({ dirty: false, unpushed: true });
+    await expect(fakes().worktrees.state('/etc')).rejects.toMatchObject({ statusCode: 400 });
+  });
+
   it('removes a worktree only when no work would be lost, unless told to', async () => {
     const made = await fakes().worktrees.add({ organization: 'ARZ', repository: 'Arzov/stg-api', branch: 'topic' });
     await expect(fakes({ dirty: true }).worktrees.remove(made.path)).rejects.toMatchObject({ statusCode: 409, message: expect.stringMatching(/uncommitted changes/) });

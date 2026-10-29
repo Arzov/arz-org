@@ -31,6 +31,7 @@ describe('parallel work: who works where, and a warning instead of a collision',
         await mkdir(path, { recursive: true });
         return { id, repository: input.repository, branch: input.branch, base: 'origin/main', path, origin: 'new-branch', existsOnRemote: false };
       }),
+      state: vi.fn(async (path: string) => { if (path.includes('broken')) throw new CloneError(400, 'nope'); return { dirty: path.endsWith('wt1'), unpushed: false }; }),
       remove: vi.fn(async (path: string, options?: { force?: boolean }) => { if (failRemove) throw failRemove; removed.push({ path, force: options?.force }); await rm(path, { recursive: true, force: true }); }),
     } as never,
   });
@@ -136,6 +137,16 @@ describe('parallel work: who works where, and a warning instead of a collision',
     await rm(path, { recursive: true, force: true });
     expect((await call(grace, 'GET', '/api/worktrees')).json().worktrees).toEqual([]);
     expect((await open(grace, { branch: 'vanished' })).statusCode).toBe(201);
+  });
+
+  it('lists the person\'s own worktrees with whether they hold work not yet on GitHub', async () => {
+    await open(ada, { branch: 'topic-a' });
+    await open(ada, { branch: 'topic-b' });
+    await open(grace, { branch: 'topic-c' });
+    const mine = (await call(ada, 'GET', '/api/worktrees/mine')).json().worktrees;
+    expect(mine.map((entry: { branch: string }) => entry.branch)).toEqual(['topic-a', 'topic-b']);
+    expect(mine[0]).toMatchObject({ mine: true, changes: { uncommitted: true, unpushed: false }, path: expect.stringContaining('wt1') });
+    expect(mine[1].changes).toEqual({ uncommitted: false, unpushed: false });
   });
 
   it('answers 503 when worktrees are not configured and needs a signed-in person', async () => {

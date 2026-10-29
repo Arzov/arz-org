@@ -49,6 +49,11 @@ export function createWorktrees(options: {
   }
 
   return {
+    /** Whether a worktree has work that is not saved on GitHub yet: uncommitted changes, or commits not pushed. */
+    async state(path: string) {
+      if (!owned(resolve(path))) throw new CloneError(400, 'That folder is not one of your worktrees.');
+      return inspect(resolve(path));
+    },
     /** A folder on a branch of the person's own copy (made and refreshed here if needed). */
     async add(input: { organization: string; repository: string; branch: string; base?: string }): Promise<Worktree> {
       const root = personal(input.organization);

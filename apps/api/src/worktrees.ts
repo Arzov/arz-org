@@ -48,6 +48,15 @@ export function createWorktreeActions(options: {
     list(actor: TaskActor) {
       return registry(actor.organizationId).list().map((entry) => shape(entry, actor.id));
     },
+    /** The person's own worktrees, each with whether it holds work not yet on GitHub (so removing it can be decided knowingly). */
+    async mine(actor: TaskActor) {
+      const service = connections?.(actor.id).worktrees;
+      const own = registry(actor.organizationId).list().filter((entry) => entry.person.id === actor.id);
+      return Promise.all(own.map(async (entry) => {
+        const state = await service?.state(entry.path).catch(() => undefined);
+        return { ...shape(entry, actor.id), changes: state ? { uncommitted: state.dirty, unpushed: state.unpushed } : null };
+      }));
+    },
 
     async create(actor: TaskActor, input: { repository: string; branch: string; base?: string; task?: string; force?: boolean }) {
       const service = connections?.(actor.id).worktrees;
@@ -126,6 +135,7 @@ export function registerWorktreeRoutes(server: FastifyInstance, options: {
     }
   };
   server.get('/api/worktrees', route((_request, _reply, actor) => ({ worktrees: options.actions.list(actor) })));
+  server.get('/api/worktrees/mine', route(async (_request, _reply, actor) => ({ worktrees: await options.actions.mine(actor) })));
   server.post('/api/worktrees', route(async (request, reply, actor) => reply.code(201).send({ worktree: await options.actions.create(actor, openInput.parse(request.body)) })));
   server.delete('/api/worktrees/:id', route((request, _reply, actor) => {
     const { id } = z.strictObject({ id: z.string().min(1).max(64) }).parse(request.params);

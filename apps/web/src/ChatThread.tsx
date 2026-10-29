@@ -33,7 +33,8 @@ function stepIcon(entry: ChatActivity): LucideIcon {
   if (entry.kind === 'thinking') return Brain;
   if (entry.kind === 'delegation') return Bot;
   if (/^Read\b/.test(entry.text)) return FileText;
-  if (/^Run\b/.test(entry.text)) return Terminal;
+  // Builds and tests run in the workspace: shown like commands.
+  if (/^(Run\b|Workspace · )/.test(entry.text)) return Terminal;
   if (/^(Grep|Glob|Search|grep|glob)\b/.test(entry.text)) return Search;
   if (entry.text.includes(' · ')) return Plug;
   return Wrench;

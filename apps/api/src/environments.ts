@@ -1,3 +1,5 @@
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { z } from 'zod';
 import { TaskError, type TaskActor } from '../../../packages/domain/src/tasks.ts';
 import type { openPersistence } from '../../../packages/persistence/src/index.ts';
 import { WorkspaceUnavailable, type WorkspaceClient } from '../../../packages/workspace/src/client.ts';
@@ -32,3 +34,26 @@ export function createEnvironmentActions(options: { persistence: Persistence; wo
   };
 }
 export type EnvironmentActions = ReturnType<typeof createEnvironmentActions>;
+
+/** The person's environments, and stopping one, for the Workspaces page. Starting and running stay with the agent. */
+export function registerEnvironmentRoutes(server: FastifyInstance, options: {
+  actions: EnvironmentActions;
+  authorize: (request: FastifyRequest, reply: FastifyReply) => Promise<TaskActor | undefined>;
+}): void {
+  const route = (operation: (request: FastifyRequest, actor: TaskActor) => Promise<unknown>) => async (request: FastifyRequest, reply: FastifyReply) => {
+    const actor = await options.authorize(request, reply);
+    if (!actor) return;
+    try { return await operation(request, actor); }
+    catch (error) {
+      if (error instanceof TaskError || error instanceof WorkspaceUnavailable) return reply.code(error.statusCode).send({ error: error.message });
+      if (error instanceof z.ZodError) return reply.code(400).send({ error: 'Invalid request' });
+      throw error;
+    }
+  };
+  server.get('/api/environments', route((_request, actor) => options.actions.list(actor)));
+  server.post('/api/environments/:id/down', route((request, actor) => {
+    const { id } = z.strictObject({ id: z.string().min(1).max(64) }).parse(request.params);
+    const { remove } = z.strictObject({ remove: z.boolean().optional() }).parse(request.body ?? {});
+    return options.actions.down(actor, id, remove);
+  }));
+}
