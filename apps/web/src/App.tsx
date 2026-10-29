@@ -219,7 +219,7 @@ function Setup({ onDone }: { onDone: (notice: string) => void }) {
     <p className="muted">Create the owner account and your first organization. Everyone else joins by invitation.</p>
     <form onSubmit={submit} aria-busy={pending}>
       <fieldset disabled={pending}>
-        <Field id="setup-token" label="Setup token" hint={<>Run <code>docker compose exec app cat /data/setup-token</code> on the server.</>}>
+        <Field id="setup-token" label="Setup token" hint={<>Run <code>docker compose exec api cat /data/setup-token</code> on the server.</>}>
           <input id="setup-token" autoComplete="off" required aria-describedby="setup-token-hint" value={form.token} onChange={update('token')} />
         </Field>
         <Field id="setup-name" label="Your name"><input id="setup-name" autoComplete="name" required value={form.name} onChange={update('name')} /></Field>

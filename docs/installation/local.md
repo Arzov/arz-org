@@ -3,8 +3,8 @@
 ## Docker
 
 1. Verify the intended checkout and optional `.env` configuration; `.env.example` contains no secrets. 
-2. Run `docker compose up --build -d`. Only `127.0.0.1:3000` is published; no public bootstrap.
-3. Authorized operator only: read the one-time setup token on the server (`docker compose exec app cat /data/setup-token`; mode `0600`) and enter it in **Set up Arzov Org** with your account (12–128-character password) and the first organization's name and key. Never expose the token to an agent or general log stream; it is deleted once setup completes.
+2. Run `docker compose up --build -d`. Only `127.0.0.1:3000` (the front service) is published; the api is reachable only through it. No public bootstrap.
+3. Authorized operator only: read the one-time setup token on the server (`docker compose exec api cat /data/setup-token`; mode `0600`) and enter it in **Set up Arzov Org** with your account (12–128-character password) and the first organization's name and key. Never expose the token to an agent or general log stream; it is deleted once setup completes.
 4. Sign in. You are the instance owner and the organization's admin.
 5. The organization starts with CEO and reserved `ORG` scope; definitions live in its database. Admin invitations use a private URL fragment: share only with the intended person. The app removes it before network requests; it is single-use, expires after 24 hours and does not prove email ownership.
 6. Normal shutdown: `docker compose down`. Preserve the volume, authentication secret and database together.

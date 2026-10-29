@@ -23,6 +23,7 @@ describe('publication: owner-only settings, mandatory two-step verification, tru
     hasSecret: vi.fn(async (provider: string) => secrets.has(provider)),
     saveSecret: vi.fn(async (provider: string) => { secrets.add(provider); }),
     stop: vi.fn(async () => {}),
+    origin: 'app:8080',
   };
   const settings = (): AppOptions => ({
     databasePath: join(directory, 'app.sqlite'), baseUrl: origin, publisher: publisher as never,
@@ -58,7 +59,7 @@ describe('publication: owner-only settings, mandatory two-step verification, tru
   it('is private to the instance owner and starts switched off', async () => {
     expect((await call('GET', '/api/publication', member)).statusCode).toBe(403);
     expect((await call('PUT', '/api/publication', member, { mode: 'off' })).statusCode).toBe(403);
-    expect((await call('GET', '/api/publication', owner)).json()).toEqual({ mode: 'off', hostname: null, status: { state: 'stopped', url: null, error: null }, secrets: { cloudflare: false, ngrok: false }, mfa: { you: false, missing: 2 } });
+    expect((await call('GET', '/api/publication', owner)).json()).toEqual({ mode: 'off', hostname: null, status: { state: 'stopped', url: null, error: null }, secrets: { cloudflare: false, ngrok: false }, mfa: { you: false, missing: 2 }, origin: 'app:8080' });
     expect((await call('PUT', '/api/publication', owner, { mode: 'tailscale-private' })).statusCode).toBe(400);
     expect((await call('PUT', '/api/publication', owner, { mode: 'cloudflare', hostname: 'bad host!' })).statusCode).toBe(400);
   });

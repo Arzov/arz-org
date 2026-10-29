@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
+import { networkInterfaces } from 'node:os';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import rateLimit from '@fastify/rate-limit';
 import { betterAuth } from 'better-auth';
@@ -48,6 +49,8 @@ export interface AppOptions {
   mcpUrl?: string;
   /** Publishes the app through Cloudflare. Without one, publishing settings are unavailable. */
   publisher?: Publisher;
+  /** Behind the front service's proxy: it appends the visitor's address to X-Forwarded-For. */
+  proxied?: boolean;
   /** Pause before retrying a momentary runtime failure (tests shorten it). */
   runRetryDelayMs?: number;
   /** Whether this host can give each run a private view of the filesystem (user and mount namespaces). */
@@ -143,8 +146,12 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
     });
     // Fail startup rather than deferring invalid auth configuration to a login request.
     await auth.$context;
-    // Behind a tunnel on this host, the client address comes from the tunnel's forwarding header.
-    app = Fastify({ logger: false, trustProxy: options.publisher ? ['127.0.0.1', '::1'] : false, bodyLimit: 16 * 1024 });
+    // Behind the front proxy, the visitor is the address it appended (and, through a tunnel run here, the one before the
+    // tunnel's own hop); without it, behind a tunnel on this host, the address comes from the tunnel's forwarding header.
+    const own = new Set(Object.values(networkInterfaces()).flatMap((entries) => entries?.map((entry) => entry.address) ?? []));
+    const trustProxy = options.proxied ? (address: string, hop: number) => hop === 0 || (hop === 1 && own.has(address))
+      : options.publisher ? ['127.0.0.1', '::1'] : false;
+    app = Fastify({ logger: false, trustProxy, bodyLimit: 16 * 1024 });
     const server = app;
     // One shared fence for verification/session issuance and password rotation.
     // Only one backend process/application instance may access this database.

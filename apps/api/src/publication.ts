@@ -24,6 +24,8 @@ export function registerPublicationRoutes(server: FastifyInstance, options: {
     ...persistence.security.publication.get(), status: publishing.status(), secrets: { cloudflare: await publishing.hasSecret('cloudflare'), ngrok: await publishing.hasSecret('ngrok') },
     // Two-step verification is recommended on a public server, never required: the page warns with these numbers.
     mfa: { you: persistence.security.mfa.enabled(user.id), missing: persistence.security.mfa.missing() },
+    // What the tunnel's route must point at.
+    origin: publishing.origin,
   });
   async function owner(request: FastifyRequest, reply: FastifyReply) {
     const user = await options.authenticate(request, reply);

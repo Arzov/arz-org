@@ -23,9 +23,12 @@ class PublishError extends Error {}
  */
 export function createPublisher(options: {
   dataDirectory: string; port: number; spawn?: SpawnProcess; env?: NodeJS.ProcessEnv; readyTimeoutMs?: number;
+  /** Where the tunnel forwards visitors (host:port): the front service when there is one, otherwise the app's own port. */
+  origin?: string;
   /** Asks the public address whether it answers: `null` when it does, otherwise what went wrong. */
   probe?: (url: string) => Promise<string | null>; probeTimeoutMs?: number; probeIntervalMs?: number;
 }) {
+  const origin = options.origin ?? `127.0.0.1:${options.port}`;
   const directory = join(options.dataDirectory, 'publication');
   const secretFile = { cloudflare: join(directory, 'cloudflare-token'), ngrok: join(directory, 'ngrok.yml') } as const;
   const spawn = options.spawn ?? (nodeSpawn as unknown as SpawnProcess);
@@ -83,7 +86,7 @@ export function createPublisher(options: {
     const lost = launch('cloudflared', ['tunnel', '--no-autoupdate', 'run', '--token-file', secretFile.cloudflare], (text) => { if (REGISTERED.test(text)) done(); });
     await until(ready, lost);
     const url = `https://${hostname}`;
-    await answers(url, 'Check that the tunnel has a route for this hostname (Routes → Add route → HTTP 127.0.0.1:3000) and that its DNS is on Cloudflare.');
+    await answers(url, `Check that the tunnel has a route for this hostname (Routes → Add route → HTTP ${origin}) and that its DNS is on Cloudflare.`);
     return { state: 'running', url, error: null };
   }
 
@@ -95,7 +98,7 @@ export function createPublisher(options: {
     const ready = new Promise<void>((resolve) => { done = resolve; });
     const refused = new Promise<never>((_resolve, reject) => { refuse = reject; });
     refused.catch(() => {});
-    const lost = launch('ngrok', ['http', String(options.port), '--url', `https://${hostname}`, '--config', secretFile.ngrok, '--log', 'stdout', '--log-format', 'logfmt'], (text) => {
+    const lost = launch('ngrok', ['http', origin, '--url', `https://${hostname}`, '--config', secretFile.ngrok, '--log', 'stdout', '--log-format', 'logfmt'], (text) => {
       const code = NGROK_ERROR.exec(text)?.[0];
       const failure = NGROK_FAILED.exec(text)?.[1];
       if (code) refuse(new PublishError(`ngrok refused to start (${code}): https://ngrok.com/docs/errors/${code.toLowerCase()}`));
@@ -115,6 +118,7 @@ export function createPublisher(options: {
   }
 
   return {
+    origin,
     status: () => current,
     /** Replaces whatever is published with the requested mode; a failure leaves nothing running. */
     apply(setting: { mode: PublishMode; hostname: string | null }): Promise<PublishStatus> {

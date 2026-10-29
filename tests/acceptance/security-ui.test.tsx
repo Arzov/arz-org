@@ -152,7 +152,7 @@ it('shows server reasons, expires the session on 401, and turns two-step verific
   await waitFor(() => expect(expired).toHaveBeenCalled());
 });
 
-const publication = (over: object = {}) => ({ mode: 'off', hostname: null, status: { state: 'stopped', url: null, error: null }, secrets: { cloudflare: false, ngrok: false }, mfa: { you: true, missing: 0 }, ...over });
+const publication = (over: object = {}) => ({ mode: 'off', hostname: null, status: { state: 'stopped', url: null, error: null }, secrets: { cloudflare: false, ngrok: false }, mfa: { you: true, missing: 0 }, origin: 'app:8080', ...over });
 
 it('offers only a Cloudflare Tunnel on your own domain or ngrok: no random quick link', async () => {
   vi.stubGlobal('fetch', vi.fn(async () => json(publication())));
@@ -311,7 +311,8 @@ it('puts each radio to the left of its option and explains both methods under Mo
   expect(screen.getAllByText('More info')).toHaveLength(2);
   await userEvent.click(within(named.closest('.publish-option') as HTMLElement).getByText('More info'));
   expect(screen.getByText(/tunnel token/, { selector: 'strong' })).toBeVisible();
-  expect(screen.getByText('127.0.0.1:3000')).toBeInTheDocument();
+  // The tunnel's route points at the address this server publishes from (its front service).
+  expect(screen.getByText('app:8080')).toBeInTheDocument();
   expect(screen.getByText(/Add route/)).toBeInTheDocument();
   // Reading the steps does not choose the method.
   expect(screen.getByLabelText('Off')).toBeChecked();

@@ -54,7 +54,9 @@ async function main() {
     setupTokenFile: resolve(dataDirectory, 'setup-token'),
     agentRunner: createProcessRunner(),
     connections: personal.connections,
-    publisher: createPublisher({ dataDirectory, port }),
+    // In the container set, visitors (and the tunnel) come in through the front service.
+    publisher: createPublisher({ dataDirectory, port, origin: process.env.ARZ_PUBLISH_ORIGIN || undefined }),
+    proxied: process.env.ARZ_BEHIND_PROXY === 'true',
     sandbox: () => sandbox,
     environment: personal.environment,
     workspacesRoot,
@@ -64,7 +66,8 @@ async function main() {
     mcpUrl: `http://127.0.0.1:${port}/api/mcp`,
   });
   try {
-    // Fixed build output only: never point static serving at an environment-selected directory.
+    // Run on its own (no front service), the api serves the built web app too. Fixed build output only: never point static
+    // serving at an environment-selected directory.
     const webRoot = fileURLToPath(new URL('../../web/dist', import.meta.url));
     if (existsSync(resolve(webRoot, 'index.html'))) {
       await app.register(fastifyStatic, { root: webRoot, dotfiles: 'deny', index: ['index.html'], serveDotFiles: false });

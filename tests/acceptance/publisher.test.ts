@@ -96,7 +96,7 @@ it('serves the app on your fixed ngrok address, with the authtoken in a private 
   const pending = publisher.apply({ mode: 'ngrok', hostname: 'fixed-name.ngrok-free.dev' });
   const tunnel = await launched();
   expect(tunnel.command).toBe('ngrok');
-  expect(tunnel.args).toEqual(['http', '3000', '--url', 'https://fixed-name.ngrok-free.dev', '--config', file, '--log', 'stdout', '--log-format', 'logfmt']);
+  expect(tunnel.args).toEqual(['http', '127.0.0.1:3000', '--url', 'https://fixed-name.ngrok-free.dev', '--config', file, '--log', 'stdout', '--log-format', 'logfmt']);
   expect(tunnel.args.join(' ')).not.toContain(ngrokToken);
   tunnel.child.stdout.write(ngrokStarted);
   expect(await pending).toEqual({ state: 'running', url: 'https://fixed-name.ngrok-free.dev', error: null });
@@ -130,6 +130,16 @@ it('explains ngrok failures: missing hostname or token, a malformed token, a ref
   const missing = absent.publisher.apply({ mode: 'ngrok', hostname: 'fixed-name.ngrok-free.dev' });
   (await absent.launched()).child.emit('error', Object.assign(new Error('spawn'), { code: 'ENOENT' }));
   expect((await missing).error).toMatch(/ngrok is not installed/);
+});
+
+it('forwards to the app\'s own port by default, or to the front service it is given', async () => {
+  expect(createPublisher({ dataDirectory: directory, port: 3000 }).origin).toBe('127.0.0.1:3000');
+  const spawn = vi.fn(() => Object.assign(new EventEmitter(), { stdout: new PassThrough(), stderr: new PassThrough(), kill: vi.fn() }));
+  const publisher = createPublisher({ dataDirectory: directory, port: 3000, origin: 'app:8080', spawn: spawn as never, readyTimeoutMs: 20, probe: async () => null });
+  expect(publisher.origin).toBe('app:8080');
+  await publisher.saveSecret('ngrok', ngrokToken);
+  await publisher.apply({ mode: 'ngrok', hostname: 'fixed-name.ngrok-free.dev' });
+  expect((spawn.mock.calls[0] as unknown as [string, string[]])[1].slice(0, 2)).toEqual(['http', 'app:8080']);
 });
 
 it('works with the default process, environment and timeouts when nothing is injected', async () => {

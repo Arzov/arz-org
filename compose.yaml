@@ -1,16 +1,41 @@
 name: arzov-org
 services:
+  # The front: the web app's static files and a proxy to the api. The only published port; no data, logins or secrets.
   app:
     build:
       context: .
       dockerfile: docker/app.Dockerfile
-    init: true
     restart: unless-stopped
     ports:
-      - "127.0.0.1:${ARZ_HTTP_PORT:-3000}:3000"
+      - "127.0.0.1:${ARZ_HTTP_PORT:-3000}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 64
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--spider", "http://127.0.0.1:8080/"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+  # The api, agents and connectors. Reached only through the front (and by its own agents over loopback); not published.
+  api:
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+    init: true
+    restart: unless-stopped
     environment:
       NODE_ENV: production
       ARZ_CONTAINER: "true"
+      ARZ_BEHIND_PROXY: "true"
+      ARZ_PUBLISH_ORIGIN: app:8080
       ARZ_BASE_URL: ${ARZ_BASE_URL:-http://localhost:3000}
       ARZ_CONFIG_ROOT: /app
       ARZ_DATA_DIR: /data
@@ -37,7 +62,7 @@ services:
       timeout: 3s
       start_period: 20s
       retries: 3
-  # Builds and tests worktrees. Its own network (internet for installs), no network to the app, none of the app's data or logins.
+  # Builds and tests worktrees. Its own network (internet for installs), no network to the api, none of its data or logins.
   workspace:
     build:
       context: .

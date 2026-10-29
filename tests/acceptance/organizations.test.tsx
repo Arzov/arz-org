@@ -93,7 +93,7 @@ describe('first-run setup', () => {
     });
     render(<App />);
     expect(await screen.findByRole('heading', { name: 'Set up Arzov Org' })).toBeTruthy();
-    expect(screen.getByText(/docker compose exec app cat \/data\/setup-token/)).toBeTruthy();
+    expect(screen.getByText(/docker compose exec api cat \/data\/setup-token/)).toBeTruthy();
     expect(screen.getByLabelText('Setup token')).toHaveAttribute('aria-describedby', 'setup-token-hint');
     await fillSetup();
     expect(screen.getByLabelText('Organization key')).toHaveValue('ACM');
