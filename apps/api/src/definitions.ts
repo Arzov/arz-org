@@ -4,7 +4,7 @@ import { TaskError } from '../../../packages/domain/src/tasks.ts';
 import { DefinitionError, OrganizationError, ORGANIZATION_KEY, type openPersistence } from '../../../packages/persistence/src/index.ts';
 import type { Actor } from './organizations.ts';
 
-type Persistence = ReturnType<typeof openPersistence>;
+type Persistence = Awaited<ReturnType<typeof openPersistence>>;
 export const slug = z.string().min(1).max(64);
 export const agentInput = z.strictObject({
   name: z.string().max(60), description: z.string().max(400), reportsTo: z.string().max(40).nullable(),
@@ -54,22 +54,22 @@ export function registerDefinitionRoutes(server: FastifyInstance, options: {
   server.get('/api/catalog', route((_request, _reply, actor, definitions) => definitions.catalog(actor)));
 
   server.get('/api/agents/:key', route((request, _reply, _actor, definitions) => definitions.agent(keyParams.parse(request.params).key)));
-  server.post('/api/agents', { bodyLimit: agentBodyLimit }, route((request, reply, actor, definitions) => {
+  server.post('/api/agents', { bodyLimit: agentBodyLimit }, route(async (request, reply, actor, definitions) => {
     const { key, ...input } = agentInput.extend({ key: slug }).parse(request.body);
-    const result = definitions.createAgent(key, input, actor, now());
+    const result = await definitions.createAgent(key, input, actor, now());
     return reply.code(201).send({ agent: result.agent, task: task(result.task) });
   }));
-  server.put('/api/agents/:key', { bodyLimit: agentBodyLimit }, route((request, _reply, actor, definitions) => {
-    const result = definitions.updateAgent(keyParams.parse(request.params).key, agentInput.extend({ version }).parse(request.body), actor, now());
+  server.put('/api/agents/:key', { bodyLimit: agentBodyLimit }, route(async (request, _reply, actor, definitions) => {
+    const result = await definitions.updateAgent(keyParams.parse(request.params).key, agentInput.extend({ version }).parse(request.body), actor, now());
     return { agent: result.agent, task: task(result.task) };
   }));
-  server.delete('/api/agents/:key', route((request, _reply, actor, definitions) => {
-    const result = definitions.removeAgent(keyParams.parse(request.params).key, actor, now());
+  server.delete('/api/agents/:key', route(async (request, _reply, actor, definitions) => {
+    const result = await definitions.removeAgent(keyParams.parse(request.params).key, actor, now());
     return { removed: true, task: task(result.task) };
   }));
 
   // Publishing a personal skill to the organization is approved here, on the skill: it never depends on a task.
-  server.get('/api/publications', route((_request, _reply, actor, definitions) => ({ publications: definitions.pendingPublications(actor) })));
+  server.get('/api/publications', route(async (_request, _reply, actor, definitions) => ({ publications: await definitions.pendingPublications(actor) })));
   server.post('/api/publications/:id/decision', route((request, _reply, actor, definitions) => {
     const { id } = idParams.parse(request.params);
     const { decision } = z.strictObject({ decision: z.enum(['approve', 'reject']) }).parse(request.body);
@@ -77,55 +77,55 @@ export function registerDefinitionRoutes(server: FastifyInstance, options: {
   }));
 
   server.get('/api/skills/:id', route((request, _reply, actor, definitions) => definitions.skill(idParams.parse(request.params).id, actor)));
-  server.post('/api/skills', { bodyLimit: skillBodyLimit }, route((request, reply, actor, definitions) => {
+  server.post('/api/skills', { bodyLimit: skillBodyLimit }, route(async (request, reply, actor, definitions) => {
     const { name, scope, ...input } = skillInput.extend({ name: slug, scope: z.enum(['personal', 'organization']).default('personal') }).parse(request.body);
-    const result = definitions.createSkill(name, input, scope, actor, now());
+    const result = await definitions.createSkill(name, input, scope, actor, now());
     return reply.code(201).send({ skill: result.skill, ...result.task ? { task: task(result.task) } : {} });
   }));
-  server.put('/api/skills/:id', { bodyLimit: skillBodyLimit }, route((request, _reply, actor, definitions) => {
-    const result = definitions.updateSkill(idParams.parse(request.params).id, skillInput.extend({ version }).parse(request.body), actor, now());
+  server.put('/api/skills/:id', { bodyLimit: skillBodyLimit }, route(async (request, _reply, actor, definitions) => {
+    const result = await definitions.updateSkill(idParams.parse(request.params).id, skillInput.extend({ version }).parse(request.body), actor, now());
     return { skill: result.skill, ...result.task ? { task: task(result.task) } : {} };
   }));
-  server.delete('/api/skills/:id', route((request, _reply, actor, definitions) => {
-    const result = definitions.removeSkill(idParams.parse(request.params).id, actor, now());
+  server.delete('/api/skills/:id', route(async (request, _reply, actor, definitions) => {
+    const result = await definitions.removeSkill(idParams.parse(request.params).id, actor, now());
     return { removed: true, ...result.task ? { task: task(result.task) } : {} };
   }));
-  server.post('/api/skills/:id/publish', route((request, reply, actor, definitions) => {
-    const result = definitions.publishSkill(idParams.parse(request.params).id, actor, now());
+  server.post('/api/skills/:id/publish', route(async (request, reply, actor, definitions) => {
+    const result = await definitions.publishSkill(idParams.parse(request.params).id, actor, now());
     return result.status === 'published' ? { skill: result.skill, task: task(result.task) } : reply.code(202).send({ task: task(result.task) });
   }));
-  server.post('/api/skills/:id/fork', route((request, reply, actor, definitions) => reply.code(201).send(definitions.forkSkill(idParams.parse(request.params).id, actor, now()))));
+  server.post('/api/skills/:id/fork', route(async (request, reply, actor, definitions) => reply.code(201).send(await definitions.forkSkill(idParams.parse(request.params).id, actor, now()))));
 
-  server.post('/api/projects', route((request, reply, actor, definitions) => {
+  server.post('/api/projects', route(async (request, reply, actor, definitions) => {
     const { key, prefix, ...input } = newProjectInput.parse(request.body);
-    const result = definitions.createProject(key, { ...input, prefix: prefix ?? key }, actor, now());
+    const result = await definitions.createProject(key, { ...input, prefix: prefix ?? key }, actor, now());
     return reply.code(201).send({ project: result.project, task: task(result.task) });
   }));
-  server.put('/api/projects/:key', route((request, _reply, actor, definitions) => {
-    const result = definitions.updateProject(keyParams.parse(request.params).key, projectInput.parse(request.body), actor, now());
+  server.put('/api/projects/:key', route(async (request, _reply, actor, definitions) => {
+    const result = await definitions.updateProject(keyParams.parse(request.params).key, projectInput.parse(request.body), actor, now());
     return { project: result.project, task: task(result.task) };
   }));
-  server.post('/api/projects/:key/repositories', route((request, reply, actor, definitions) => {
-    const result = definitions.addRepository(keyParams.parse(request.params).key, repositoryInput.parse(request.body), actor, now());
+  server.post('/api/projects/:key/repositories', route(async (request, reply, actor, definitions) => {
+    const result = await definitions.addRepository(keyParams.parse(request.params).key, repositoryInput.parse(request.body), actor, now());
     return reply.code(201).send({ repository: result.repository, task: task(result.task) });
   }));
-  server.put('/api/projects/:key/repositories/:id', route((request, _reply, actor, definitions) => {
+  server.put('/api/projects/:key/repositories/:id', route(async (request, _reply, actor, definitions) => {
     const params = repositoryParams.parse(request.params);
-    const result = definitions.updateRepository(params.key, params.id, repositoryInput.parse(request.body), actor, now());
+    const result = await definitions.updateRepository(params.key, params.id, repositoryInput.parse(request.body), actor, now());
     return { repository: result.repository, task: task(result.task) };
   }));
-  server.delete('/api/projects/:key/repositories/:id', route((request, _reply, actor, definitions) => {
+  server.delete('/api/projects/:key/repositories/:id', route(async (request, _reply, actor, definitions) => {
     const params = repositoryParams.parse(request.params);
-    const result = definitions.removeRepository(params.key, params.id, actor, now());
+    const result = await definitions.removeRepository(params.key, params.id, actor, now());
     return { removed: true, task: task(result.task) };
   }));
 
   // Admins of any organization (or the instance owner) create organizations; the creator administers the new one.
-  server.post('/api/organizations', route((request, reply, actor) => {
+  server.post('/api/organizations', route(async (request, reply, actor) => {
     const input = organizationInput.parse(request.body);
-    const isAdminSomewhere = persistence.organizations.of(actor.id).some((membership) => membership.role === 'admin');
+    const isAdminSomewhere = (await persistence.organizations.of(actor.id)).some((membership) => membership.role === 'admin');
     if (!actor.instanceOwner && !isAdminSomewhere) throw new OrganizationError(403, 'Administrator required');
-    const organization = persistence.organizations.create({ ...input, createdBy: actor.id }, now());
+    const organization = await persistence.organizations.create({ ...input, createdBy: actor.id }, now());
     return reply.code(201).send({ organization: { id: organization.id, key: organization.key, name: organization.name } });
   }));
 }

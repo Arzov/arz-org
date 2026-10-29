@@ -3,8 +3,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import Database from 'better-sqlite3';
-import { createApp } from '../../apps/api/src/app.ts';
+import { sql } from 'drizzle-orm';
+import { connectionFor, createApp } from '../app-fixture.ts';
 import { undoOrganizations } from '../migration-fixture.ts';
+import { snapshotLegacy, replayLegacy } from '../legacy-postgres-fixture.ts';
 import { DEFINITIONS } from '../definitions-fixture.ts';
 
 describe('persisted task board HTTP contract', () => {
@@ -184,6 +186,7 @@ describe('persisted task board HTTP contract', () => {
   it('migrates an auth-only schema while preserving the existing admin, session and configuration', async () => {
     await app.close();
     // Synthetic isolated fixture only: reconstruct the previously deployed 0000 schema.
+    await snapshotLegacy(settings().databasePath);
     const database = new Database(settings().databasePath);
     undoOrganizations(database);
     database.exec('DROP TABLE chat_activity; DROP TABLE chat_runtime_session; DROP TABLE chat_message; DROP TABLE chat_run; DROP TABLE chat_session;');
@@ -191,6 +194,7 @@ describe('persisted task board HTTP contract', () => {
     database.exec('DROP TABLE IF EXISTS configuration_change;');
     database.prepare('DELETE FROM __drizzle_migrations WHERE created_at > (SELECT min(created_at) FROM __drizzle_migrations)').run();
     database.close();
+    await replayLegacy(settings().databasePath);
     app = await createApp(settings());
     expect((await app.inject({ url: '/api/session', headers: headers() })).json().user).toMatchObject({ role: 'admin', mustChangePassword: false });
     expect((await app.inject({ url: '/api/catalog', headers: headers() })).json().agents.map((agent: { key: string }) => agent.key)).toContain('ceo');
@@ -199,9 +203,9 @@ describe('persisted task board HTTP contract', () => {
   });
 
   it('sanitizes unexpected storage failures rather than leaking SQL details', async () => {
-    const database = new Database(settings().databasePath);
-    database.exec('DROP TABLE task_event; DROP TABLE task;');
-    database.close();
+    const database = await connectionFor(settings().databasePath);
+    await database.db.execute(sql`DROP TABLE task_event`);
+    await database.db.execute(sql`DROP TABLE task CASCADE`);
     const result = await app.inject({ url: '/api/tasks', headers: headers() });
     expect(result.statusCode).toBe(500);
     expect(result.json()).toEqual({ error: 'Request failed' });

@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createApp } from '../../apps/api/src/app.ts';
+import { createApp } from '../app-fixture.ts';
 import type { Connections } from '../../apps/api/src/connections.ts';
 import type { CommandRunner } from '../../packages/runner/src/command.ts';
 import { createGitHub, GitHubError } from '../../packages/runner/src/github.ts';

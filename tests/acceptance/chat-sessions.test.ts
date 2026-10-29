@@ -1,12 +1,15 @@
 import Database from 'better-sqlite3';
+import { count, eq, sql } from 'drizzle-orm';
+import { schema } from '../../packages/persistence/src/index.ts';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createApp } from '../../apps/api/src/app.ts';
+import { connectionFor, createApp } from '../app-fixture.ts';
 import type { AgentRunner, ClaudeEvent, RunInput } from '../../packages/runner/src/claude.ts';
 import { undoOrganizations } from '../migration-fixture.ts';
+import { snapshotLegacy, replayLegacy } from '../legacy-postgres-fixture.ts';
 import { DEFINITIONS } from '../definitions-fixture.ts';
 
 type Script = (input: RunInput) => Promise<{ exitCode: number | null; failure: string | null; stopped?: boolean }>;
@@ -278,12 +281,14 @@ describe('chat sessions with a primary agent through Claude Code', () => {
     await send(id, { body: 'hola', model: 'opencode/big-pickle', effort: null });
     await settled(id);
     await app.close();
+    await snapshotLegacy(join(directory, 'app.sqlite'));
     const legacy = new Database(join(directory, 'app.sqlite'));
     try {
       // Later migrations replay too, so what they added goes first.
       legacy.exec('DROP TABLE IF EXISTS organization_logo; ALTER TABLE organization DROP COLUMN logo_updated_at; ALTER TABLE chat_session DROP COLUMN project_key; DROP TABLE IF EXISTS task_comment; DROP TABLE IF EXISTS worktree; DROP INDEX IF EXISTS task_assignee_idx; ALTER TABLE task DROP COLUMN assignee_id;');
       legacy.prepare('DELETE FROM __drizzle_migrations WHERE created_at >= ?').run(1793000000022);
     } finally { legacy.close(); }
+    await replayLegacy(join(directory, 'app.sqlite'));
     app = await createApp(settings(runner));
     cookie = await login('admin@arzov.local', password);
     calls.length = 0;
@@ -394,9 +399,8 @@ describe('chat sessions with a primary agent through Claude Code', () => {
     script = async () => { throw new Error('unexpected'); };
     await send(id, { body: 'Boom', model: 'opus' });
     expect((await settled(id)).runs.at(-1)).toMatchObject({ status: 'failed', error: 'Agent run failed unexpectedly' });
-    const database = new Database(join(directory, 'app.sqlite'));
-    database.exec('DROP TABLE chat_message;');
-    database.close();
+    const database = await connectionFor(join(directory, 'app.sqlite'));
+    await database.db.execute(sql`DROP TABLE chat_message`);
     const result = await app.inject({ url: `/api/chat/sessions/${id}`, headers: headers() });
     expect(result.statusCode).toBe(500);
     expect(result.body).not.toContain('chat_message');
@@ -425,11 +429,12 @@ describe('chat sessions with a primary agent through Claude Code', () => {
   it('migrates task-bound conversations into titled CEO sessions that keep their Claude session', async () => {
     const task = (await app.inject({ method: 'POST', url: '/api/tasks', headers: headers(), payload: { title: 'Legacy chat', projectKey: 'ARZ' } })).json().task;
     await app.close();
+    await snapshotLegacy(join(directory, 'app.sqlite'));
     const database = new Database(join(directory, 'app.sqlite'));
     undoOrganizations(database);
     const owner = (database.prepare('SELECT id FROM user').get() as { id: string }).id;
     database.exec('DROP TABLE chat_activity; DROP TABLE chat_runtime_session; DROP TABLE chat_message; DROP TABLE chat_run; DROP TABLE chat_session;');
-    for (const statement of readFileSync('packages/persistence/migrations/0003_agent_chat.sql', 'utf8').split('--> statement-breakpoint')) database.exec(statement);
+    for (const statement of readFileSync('packages/persistence/legacy-sqlite-migrations/0003_agent_chat.sql', 'utf8').split('--> statement-breakpoint')) database.exec(statement);
     database.prepare("INSERT INTO agent_conversation VALUES ('c1', ?, 'claude', 'opus', 'claude-s1', 1, ?, 1000)").run(task.id, owner);
     database.prepare("INSERT INTO agent_run VALUES ('r1', 'c1', NULL, NULL, 'ceo', 'claude', 'opus', 'selected', 'succeeded', '', NULL, ?, 1000, 2000)").run(owner);
     database.prepare("INSERT INTO agent_run VALUES ('r2', 'c1', 'r1', 'w', 'worker', 'claude', 'opus', 'inherited', 'succeeded', 'Read', NULL, ?, 1500, 1800)").run(owner);
@@ -438,6 +443,7 @@ describe('chat sessions with a primary agent through Claude Code', () => {
     database.exec('DROP INDEX task_archived_idx; ALTER TABLE task DROP COLUMN archived_at; ALTER TABLE task DROP COLUMN repositories;');
     database.prepare('DELETE FROM __drizzle_migrations WHERE created_at >= 1793000000005').run();
     database.close();
+    await replayLegacy(join(directory, 'app.sqlite'));
     app = await createApp(settings(runner));
     cookie = await login('admin@arzov.local', password);
     const [migrated] = (await app.inject({ url: '/api/chat/sessions', headers: headers() })).json().sessions;
@@ -471,11 +477,10 @@ describe('chat sessions with a primary agent through Claude Code', () => {
     expect((await app.inject({ url: `/api/chat/sessions/${id}`, headers: headers() })).statusCode).toBe(404);
     expect((await remove(id)).statusCode).toBe(404);
     expect((await app.inject({ url: '/api/chat/sessions', headers: headers() })).json().sessions.map((entry: { id: string }) => entry.id)).toEqual([keep.id]);
-    const database = new Database(join(directory, 'app.sqlite'));
-    for (const table of ['chat_message', 'chat_run', 'chat_activity', 'chat_runtime_session']) {
-      expect((database.prepare(`SELECT count(*) AS n FROM ${table} WHERE session_id = ?`).get(id) as { n: number }).n).toBe(0);
+    const database = await connectionFor(join(directory, 'app.sqlite'));
+    for (const table of [schema.chatMessage, schema.chatRun, schema.chatActivity, schema.chatRuntimeSession]) {
+      expect((await database.db.select({ n: count() }).from(table).where(eq(table.sessionId, id)))[0]!.n).toBe(0);
     }
-    database.close();
   });
 
   it('stops a running agent on request and records the timeline of thinking, tools and delegation', async () => {

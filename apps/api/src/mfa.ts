@@ -4,8 +4,8 @@ import { verifyPassword } from 'better-auth/crypto';
 import { z } from 'zod';
 import { type openPersistence } from '../../../packages/persistence/src/index.ts';
 
-type Persistence = ReturnType<typeof openPersistence>;
-type User = NonNullable<ReturnType<Persistence['findUserById']>>;
+type Persistence = Awaited<ReturnType<typeof openPersistence>>;
+type User = NonNullable<Awaited<ReturnType<Persistence['findUserById']>>>;
 
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 const STEP_SECONDS = 30;
@@ -74,26 +74,28 @@ export function createSecondFactor(options: { persistence: Persistence; authSecr
     enabled: (userId: string) => persistence.security.mfa.enabled(userId),
     newSecret: () => encode(randomBytes(20)),
     /** The first code of an enrollment: accepted against the pending secret. */
-    firstStep(userId: string, submitted: string): number | undefined {
-      const entry = persistence.security.mfa.get(userId);
-      return entry && !entry.enabled ? matchStep(open(entry.secret), submitted.replace(/\s+/g, '')) : undefined;
+    async firstStep(userId: string, submitted: string): Promise<{ step: number; secret: string } | undefined> {
+      const entry = await persistence.security.mfa.get(userId);
+      if (!entry || entry.enabled) return undefined;
+      const step = matchStep(open(entry.secret), submitted.replace(/\s+/g, ''));
+      return step === undefined ? undefined : { step, secret: entry.secret };
     },
     /** Whether wrong codes have locked this person out for a few minutes. */
     locked: (userId: string) => (failures.get(userId)?.lockedUntil ?? 0) > now().getTime(),
     /** A sign-in or confirmation code: a fresh TOTP step, or an unused backup code. Repeated failures lock the person briefly. */
-    verify(userId: string, submitted: string): boolean {
+    async verify(userId: string, submitted: string): Promise<boolean> {
       const state = failures.get(userId);
       if (state && state.lockedUntil > now().getTime()) return false;
-      const entry = persistence.security.mfa.get(userId);
+      const entry = await persistence.security.mfa.get(userId);
       // Authenticator apps show "123 456"; spaces and case never matter.
       const value = submitted.replace(/\s+/g, '');
       let accepted = false;
       if (entry?.enabled) {
         if (/^\d{6}$/.test(value)) {
           const step = matchStep(open(entry.secret), value);
-          accepted = step !== undefined && persistence.security.mfa.useStep(userId, step);
+          accepted = step !== undefined && await persistence.security.mfa.useStep(userId, step);
         } else {
-          accepted = persistence.security.mfa.useBackupCode(userId, hashBackup(value));
+          accepted = await persistence.security.mfa.useBackupCode(userId, hashBackup(value));
         }
       }
       if (accepted) { failures.delete(userId); return true; }
@@ -123,7 +125,7 @@ export function registerMfaRoutes(server: FastifyInstance, options: {
   const { persistence, secondFactor, now } = options;
   const fail = (reply: FastifyReply, status: number, error: string) => reply.code(status).send({ error });
   const passwordMatches = async (user: User, submitted: string) => {
-    const hash = persistence.security.passwordHash(user.id);
+    const hash = await persistence.security.passwordHash(user.id);
     return !!hash && await verifyPassword({ hash, password: submitted });
   };
 
@@ -135,7 +137,7 @@ export function registerMfaRoutes(server: FastifyInstance, options: {
     return options.lock(user.email, async () => {
       if (!await passwordMatches(user, input.data.password)) return fail(reply, 403, 'Password is incorrect');
       const secret = secondFactor.newSecret();
-      if (!persistence.security.mfa.begin(user.id, secondFactor.seal(secret))) return fail(reply, 409, 'Two-step verification is already on');
+      if (!await persistence.security.mfa.begin(user.id, secondFactor.seal(secret))) return fail(reply, 409, 'Two-step verification is already on');
       return { secret, uri: secondFactor.uri(user.email, secret) };
     });
   });
@@ -145,11 +147,13 @@ export function registerMfaRoutes(server: FastifyInstance, options: {
     if (!user) return;
     const input = codeInput.safeParse(request.body);
     if (!input.success) return fail(reply, 400, 'Invalid request');
-    const step = secondFactor.firstStep(user.id, input.data.code);
-    if (step === undefined) return fail(reply, 400, 'That code is not right. Check the time on your phone and try again.');
-    const { codes, hashes } = secondFactor.backupCodes();
-    persistence.security.mfa.confirm(user.id, step, hashes, now());
-    return { backupCodes: codes };
+    return options.lock(user.email, async () => {
+      const pending = await secondFactor.firstStep(user.id, input.data.code);
+      if (!pending) return fail(reply, 400, 'That code is not right. Check the time on your phone and try again.');
+      const { codes, hashes } = secondFactor.backupCodes();
+      if (!await persistence.security.mfa.confirm(user.id, pending.step, hashes, now(), pending.secret)) return fail(reply, 400, 'Enrollment changed. Start again and verify the new code.');
+      return { backupCodes: codes };
+    });
   });
 
   server.delete('/api/account/mfa', async (request, reply) => {
@@ -158,8 +162,8 @@ export function registerMfaRoutes(server: FastifyInstance, options: {
     const input = disableInput.safeParse(request.body);
     if (!input.success) return fail(reply, 400, 'Invalid request');
     return options.lock(user.email, async () => {
-      if (!await passwordMatches(user, input.data.password) || !secondFactor.verify(user.id, input.data.code)) return fail(reply, 403, 'Password or code is incorrect');
-      persistence.security.mfa.remove(user.id);
+      if (!await passwordMatches(user, input.data.password) || !await secondFactor.verify(user.id, input.data.code)) return fail(reply, 403, 'Password or code is incorrect');
+      await persistence.security.mfa.remove(user.id);
       return { success: true };
     });
   });

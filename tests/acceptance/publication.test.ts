@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createApp, type AppOptions } from '../../apps/api/src/app.ts';
+import { createApp, type AppOptions } from '../app-fixture.ts';
 import type { PublishStatus } from '../../packages/runner/src/publisher.ts';
 import { totp } from '../totp.ts';
 

@@ -4,7 +4,7 @@ import { parse } from 'yaml';
 import { loadConfiguration } from '../../../packages/configuration/src/index.ts';
 import { DefinitionError, type openPersistence } from '../../../packages/persistence/src/index.ts';
 
-type Persistence = ReturnType<typeof openPersistence>;
+type Persistence = Awaited<ReturnType<typeof openPersistence>>;
 
 async function tree(directory: string, prefix = ''): Promise<Record<string, string>> {
   const files: Record<string, string> = {};
@@ -41,8 +41,8 @@ export async function importDefinitions(persistence: Persistence, input: { root:
     };
   }));
   const actor = { id: input.actorId, role: 'admin' as const, organizationId: input.organizationId };
-  return definitions.importRaw.transaction(() => {
-    const task = input.seed ? undefined : definitions.importRaw.record(actor, `Import definitions from ${configuration.organization.name}`, [
+  return definitions.importRaw.transaction(async () => {
+    const task = input.seed ? undefined : await definitions.importRaw.record(actor, `Import definitions from ${configuration.organization.name}`, [
       '## Objective', `Load the organization definitions from \`${input.root}\`.`, '',
       `- Projects: ${configuration.projects.map((project) => project.acronym).join(', ')}`,
       `- Agents: ${agents.map((agent) => agent.key).join(', ')}`,
@@ -50,12 +50,12 @@ export async function importDefinitions(persistence: Persistence, input: { root:
     ].join('\n'), input.now);
     for (const project of configuration.projects) {
       // Project keys are their three-letter acronym (for example WEB); the folder's lowercase keys are file names only.
-      definitions.importRaw.project(project.acronym, { name: project.name, prefix: project.acronym, description: project.description ?? '' });
-      for (const repository of project.repositories ?? []) definitions.importRaw.repository(project.acronym, repository, input.now);
+      await definitions.importRaw.project(project.acronym, { name: project.name, prefix: project.acronym, description: project.description ?? '' });
+      for (const repository of project.repositories ?? []) await definitions.importRaw.repository(project.acronym, repository, input.now);
     }
-    for (const skill of skills) definitions.importRaw.skill(skill.name, { description: skill.description, files: skill.files, note: 'Imported' }, input.actorId, task?.id ?? null, input.now);
-    for (const agent of agents) definitions.importRaw.agent(agent.key, { ...agent, note: 'Imported' }, input.actorId, task?.id ?? null, input.now);
-    definitions.importRaw.assertAgents();
+    for (const skill of skills) await definitions.importRaw.skill(skill.name, { description: skill.description, files: skill.files, note: 'Imported' }, input.actorId, task?.id ?? null, input.now);
+    for (const agent of agents) await definitions.importRaw.agent(agent.key, { ...agent, note: 'Imported' }, input.actorId, task?.id ?? null, input.now);
+    await definitions.importRaw.assertAgents();
     return { task, projects: configuration.projects.length, agents: agents.length, skills: skills.length };
   });
 }

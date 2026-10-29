@@ -1,10 +1,10 @@
-import Database from 'better-sqlite3';
+import { sql } from 'drizzle-orm';
 import { cpSync, existsSync, readFileSync, statSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createApp } from '../../apps/api/src/app.ts';
+import { connectionFor, createApp } from '../app-fixture.ts';
 import type { Connections } from '../../apps/api/src/connections.ts';
 import type { AgentRunner, RunInput } from '../../packages/runner/src/claude.ts';
 import { openPersistence } from '../../packages/persistence/src/index.ts';
@@ -134,9 +134,8 @@ describe('Arzov Org MCP management tools for agent runs', () => {
   });
 
   it('keeps a collaborator\'s agent at collaborator authority: personal skills and proposals only', async () => {
-    const database = new Database(join(directory, 'app.sqlite'));
-    database.exec("UPDATE membership SET role = 'collaborator'");
-    database.close();
+    const database = await connectionFor(join(directory, 'app.sqlite'));
+    await database.db.execute(sql`UPDATE membership SET role = 'collaborator'`);
     await withRunToken(async (token) => {
       const files = { 'SKILL.md': '# Mine' };
       expect((await call(token, 'skill_create', { name: 'shared', scope: 'organization', description: 'x', files })).data).toEqual({ error: 'Administrator required' });
@@ -155,18 +154,15 @@ describe('Arzov Org MCP management tools for agent runs', () => {
   });
 
   it('lets an agent for an admin approve or reject a pending publication, separately from its task', async () => {
-    const database = new Database(join(directory, 'app.sqlite'));
-    database.exec("UPDATE membership SET role = 'collaborator'");
-    database.close();
+    const database = await connectionFor(join(directory, 'app.sqlite'));
+    await database.db.execute(sql`UPDATE membership SET role = 'collaborator'`);
     let pending = '';
     await withRunToken(async (token) => {
       const personal = await call(token, 'skill_create', { name: 'mine', description: 'My skill.', files: { 'SKILL.md': '# Mine' } });
       await call(token, 'skill_publish', { id: personal.data.skill.id });
       pending = (await call(token, 'publication_list')).data.publications[0].id;
     });
-    const restore = new Database(join(directory, 'app.sqlite'));
-    restore.exec("UPDATE membership SET role = 'admin'");
-    restore.close();
+    await database.db.execute(sql`UPDATE membership SET role = 'admin'`);
     await withRunToken(async (token) => {
       expect((await call(token, 'publication_list')).data.publications).toHaveLength(1);
       expect(await call(token, 'publication_decide', { id: pending, decision: 'approve' })).toMatchObject({ isError: false, data: { status: 'published' } });
@@ -174,10 +170,9 @@ describe('Arzov Org MCP management tools for agent runs', () => {
   });
 
   it('refuses an agent import when the person has no home', async () => {
-    const store = openPersistence(join(directory, 'app.sqlite'));
-    const admin = store.findUser('admin@arzov.local')!;
-    const actor = { id: admin.id, organizationId: store.organizations.of(admin.id)[0]!.id };
+    const store = await openPersistence(await connectionFor(join(directory, 'app.sqlite')));
+    const admin = (await store.findUser('admin@arzov.local'))!;
+    const actor = { id: admin.id, organizationId: (await store.organizations.of(admin.id))[0]!.id };
     await expect(importFromHome(store, actor, DEFINITIONS, undefined, new Date())).rejects.toThrow('inside your own home');
-    store.close();
   });
 });

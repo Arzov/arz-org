@@ -42,11 +42,11 @@ type Service = keyof Connections;
 export function registerConnectionRoutes(server: FastifyInstance, options: {
   connections?: UserConnections; authorize: Authorize;
   /** The GitHub organization the person's organization linked, if any: repository listings show its repositories. */
-  githubOrganization?: (actor: { id: string; organizationId?: string }) => string | null | undefined;
+  githubOrganization?: (actor: { id: string; organizationId?: string }) => Promise<string | null | undefined>;
   /** Every repository registered in the person's organization. */
-  registered?: (actor: { id: string; organizationId?: string }) => string[];
+  registered?: (actor: { id: string; organizationId?: string }) => Promise<string[]>;
   /** The registered spelling of a repository the person may copy in their organization, or why not. */
-  cloneTarget?: (actor: { id: string; organizationId?: string }, repository: string) => { repository: string } | { error: string };
+  cloneTarget?: (actor: { id: string; organizationId?: string }, repository: string) => Promise<{ repository: string } | { error: string }>;
 }): void {
   // Everyone whose services were used, so shutdown can stop their pending logins.
   const used = new Set<Connections>();
@@ -116,7 +116,7 @@ export function registerConnectionRoutes(server: FastifyInstance, options: {
     if (!input.success) return reply.code(400).send({ error: 'Invalid request' });
     if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\/[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(input.data.repository)) return reply.code(400).send({ error: 'Use owner/name, for example acme/api.' });
     // Registered repositories are matched case-insensitively and copied under their registered spelling.
-    const target = options.cloneTarget?.(user, input.data.repository) ?? { repository: input.data.repository };
+    const target = await options.cloneTarget?.(user, input.data.repository) ?? { repository: input.data.repository };
     if ('error' in target) return reply.code(403).send({ error: target.error });
     return route('clones', async (clones) => reply.code(201).send({ clone: shown(await clones.ensure(target.repository)) }))(request, reply);
   });
@@ -129,13 +129,13 @@ export function registerConnectionRoutes(server: FastifyInstance, options: {
   server.get('/api/projects/access', async (request, reply) => {
     const user = await options.authorize(request, reply);
     if (!user) return;
-    return route('access', async (access) => ({ access: await access.check(options.registered?.(user) ?? [], (request.query as { refresh?: unknown }).refresh === 'true') }))(request, reply);
+    return route('access', async (access) => ({ access: await access.check(await options.registered?.(user) ?? [], (request.query as { refresh?: unknown }).refresh === 'true') }))(request, reply);
   });
   // The linked GitHub organization's repositories, or with none linked, every repository the person reaches.
   server.get('/api/repositories', async (request, reply) => {
     const user = await options.authorize(request, reply);
     if (!user) return;
-    return route('repositories', async (github) => ({ repositories: await github.repositories(options.githubOrganization?.(user)) }))(request, reply);
+    return route('repositories', async (github) => ({ repositories: await github.repositories(await options.githubOrganization?.(user)) }))(request, reply);
   });
   server.get('/api/repositories/:owner/:name', route('repositories', (github, request) => {
     const { owner, name } = repositoryParams.parse(request.params);

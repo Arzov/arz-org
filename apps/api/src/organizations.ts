@@ -7,8 +7,8 @@ import { GitHubError } from '../../../packages/runner/src/github.ts';
 import { TASK_STATUSES } from '../../../packages/domain/src/tasks.ts';
 import { OrganizationError, ORGANIZATION_KEY, type openPersistence, type OrganizationRole } from '../../../packages/persistence/src/index.ts';
 
-type Persistence = ReturnType<typeof openPersistence>;
-type User = NonNullable<ReturnType<Persistence['findUserById']>>;
+type Persistence = Awaited<ReturnType<typeof openPersistence>>;
+type User = NonNullable<Awaited<ReturnType<Persistence['findUserById']>>>;
 /** A signed-in person acting in one organization: `role` is their role there. */
 export type Actor = User & { organizationId: string; role: OrganizationRole };
 
@@ -37,13 +37,13 @@ const sameSecret = (left: string, right: string) => {
  * The organization a request acts in: the `X-Arzov-Organization` header, else the person's last organization,
  * else their first membership. A header naming an organization they do not belong to is refused.
  */
-export function resolveOrganization(persistence: Persistence, user: User, request: FastifyRequest, ignoreHeader = false): { organizationId: string; role: OrganizationRole } | 'forbidden' | undefined {
+export async function resolveOrganization(persistence: Persistence, user: User, request: FastifyRequest, ignoreHeader = false): Promise<{ organizationId: string; role: OrganizationRole } | 'forbidden' | undefined> {
   const requested = request.headers[ORGANIZATION_HEADER];
   if (!ignoreHeader && typeof requested === 'string' && requested) {
-    const role = persistence.organizations.role(requested, user.id);
+    const role = await persistence.organizations.role(requested, user.id);
     return role ? { organizationId: requested, role } : 'forbidden';
   }
-  const memberships = persistence.organizations.of(user.id);
+  const memberships = await persistence.organizations.of(user.id);
   const chosen = memberships.find((entry) => entry.id === user.lastOrganizationId) ?? memberships[0];
   return chosen && { organizationId: chosen.id, role: chosen.role };
 }
@@ -67,10 +67,10 @@ function readImage(value: unknown): { type: string; data: Buffer } | undefined {
 }
 
 /** What the web app knows about the person: their organizations and the active one with their role in it. */
-export function publicUser(persistence: Persistence, user: User, active?: { organizationId: string; role: OrganizationRole }) {
-  const organizations = persistence.organizations.of(user.id).map(({ id, key, name, role, logoUpdatedAt }) => ({ id, key, name, role, logo: logoUrl(id, logoUpdatedAt) }));
+export async function publicUser(persistence: Persistence, user: User, active?: { organizationId: string; role: OrganizationRole }) {
+  const organizations = (await persistence.organizations.of(user.id)).map(({ id, key, name, role, logoUpdatedAt }) => ({ id, key, name, role, logo: logoUrl(id, logoUpdatedAt) }));
   const current = active && organizations.find((entry) => entry.id === active.organizationId);
-  const mfa = persistence.security.mfa.enabled(user.id);
+  const mfa = await persistence.security.mfa.enabled(user.id);
   return {
     mfa,
     id: user.id, email: user.email, name: user.name, mustChangePassword: user.mustChangePassword, instanceOwner: user.instanceOwner,
@@ -92,23 +92,23 @@ export function registerOrganizationRoutes(server: FastifyInstance, options: {
 }): void {
   const { persistence, now } = options;
   const fail = (reply: FastifyReply, code: number, error: string) => reply.code(code).send({ error });
-  const guard = (operation: () => unknown, reply: FastifyReply) => {
-    try { return operation(); }
+  const guard = async (operation: () => unknown, reply: FastifyReply) => {
+    try { return await operation(); }
     catch (error) {
       if (error instanceof OrganizationError) return fail(reply, error.statusCode, error.message);
       throw error;
     }
   };
 
-  server.get('/api/setup', async () => ({ required: persistence.needsSetup() && !!options.setupToken() }));
+  server.get('/api/setup', async () => ({ required: await persistence.needsSetup() && !!options.setupToken() }));
   server.post('/api/setup', { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (request, reply) => {
-    if (!persistence.needsSetup()) return fail(reply, 409, 'This server is already set up');
+    if (!await persistence.needsSetup()) return fail(reply, 409, 'This server is already set up');
     const input = setupInput.safeParse(request.body);
     if (!input.success) return fail(reply, 400, 'Invalid setup');
     const token = options.setupToken();
     if (!token || !sameSecret(input.data.token.trim(), token)) return fail(reply, 403, 'Invalid setup token');
     const passwordHash = await hashPassword(input.data.password);
-    const organization = persistence.setup({ email: input.data.email, name: input.data.name, passwordHash, organization: input.data.organization }, now());
+    const organization = await persistence.setup({ email: input.data.email, name: input.data.name, passwordHash, organization: input.data.organization }, now());
     if (!organization) return fail(reply, 409, 'This server is already set up');
     options.onSetupComplete();
     return reply.code(201).send({ organization: { id: organization.id, key: organization.key, name: organization.name } });
@@ -119,29 +119,29 @@ export function registerOrganizationRoutes(server: FastifyInstance, options: {
     if (!user) return;
     const input = switchInput.safeParse(request.body);
     if (!input.success) return fail(reply, 400, 'Invalid request');
-    const role = persistence.organizations.role(input.data.organizationId, user.id);
+    const role = await persistence.organizations.role(input.data.organizationId, user.id);
     if (!role) return fail(reply, 403, 'Access forbidden');
-    persistence.organizations.remember(user.id, input.data.organizationId);
-    return { user: publicUser(persistence, user, { organizationId: input.data.organizationId, role }) };
+    await persistence.organizations.remember(user.id, input.data.organizationId);
+    return { user: await publicUser(persistence, user, { organizationId: input.data.organizationId, role }) };
   });
 
   // An overview of the active organization: who and what it has, and how its work stands.
   server.get('/api/organization/overview', async (request, reply) => {
     const actor = await options.authorize(request, reply);
     if (!actor) return;
-    const organization = persistence.organizations.get(actor.organizationId)!;
-    const members = persistence.organizations.members(actor.organizationId);
+    const organization = (await persistence.organizations.get(actor.organizationId))!;
+    const members = await persistence.organizations.members(actor.organizationId);
     const definitions = persistence.definitions.in(actor.organizationId);
-    const projects = definitions.projects().filter((project) => !project.system);
+    const projects = (await definitions.projects()).filter((project) => !project.system);
     const tasks = persistence.tasks.in(actor.organizationId);
-    const byStatus = Object.fromEntries(TASK_STATUSES.map((status) => [status, tasks.list({ status, limit: 1, offset: 0 }).total]));
+    const byStatus = Object.fromEntries(await Promise.all(TASK_STATUSES.map(async (status) => [status, (await tasks.list({ status, limit: 1, offset: 0 })).total] as const)));
     const total = Object.values(byStatus).reduce((sum, value) => sum + value, 0);
     return {
       organization: { id: organization.id, key: organization.key, name: organization.name, description: organization.description, githubOrganization: organization.githubOrganization, createdAt: organization.createdAt, logo: logoUrl(organization.id, organization.logoUpdatedAt) },
       counts: {
         members: members.length, admins: members.filter((member) => member.role === 'admin').length,
         projects: projects.length, repositories: new Set(projects.flatMap((project) => project.repositories.map((repository) => repository.github.toLowerCase()))).size,
-        agents: definitions.agents().length, skills: definitions.catalog(actor).skills.filter((skill) => skill.scope === 'organization').length,
+        agents: (await definitions.agents()).length, skills: (await definitions.catalog(actor)).skills.filter((skill) => skill.scope === 'organization').length,
         tasks: { total, open: total - byStatus.done! - byStatus.cancelled!, done: byStatus.done, byStatus: Object.fromEntries(Object.entries(byStatus).filter(([, value]) => value > 0)) },
       },
     };
@@ -151,7 +151,7 @@ export function registerOrganizationRoutes(server: FastifyInstance, options: {
     const user = await options.authenticate(request, reply);
     if (!user) return;
     const { id } = request.params as { id: string };
-    const logo = persistence.organizations.role(id, user.id) ? persistence.organizations.logo(id) : undefined;
+    const logo = await persistence.organizations.role(id, user.id) ? await persistence.organizations.logo(id) : undefined;
     if (!logo) return fail(reply, 404, 'No photo');
     return reply.header('content-type', logo.type).header('x-content-type-options', 'nosniff').header('content-security-policy', "default-src 'none'")
       .header('cache-control', 'private, max-age=31536000, immutable').send(logo.data);
@@ -161,21 +161,21 @@ export function registerOrganizationRoutes(server: FastifyInstance, options: {
     if (!actor) return;
     const image = readImage((request.body as { image?: unknown } | null)?.image);
     if (!image) return fail(reply, 400, 'Use a PNG, JPEG, GIF or WebP image of up to 1 MB.');
-    persistence.organizations.setLogo(actor.organizationId, image, now());
-    const organization = persistence.organizations.get(actor.organizationId)!;
+    await persistence.organizations.setLogo(actor.organizationId, image, now());
+    const organization = (await persistence.organizations.get(actor.organizationId))!;
     return { organization: { id: organization.id, logo: logoUrl(organization.id, organization.logoUpdatedAt) } };
   });
   server.delete('/api/organization/logo', async (request, reply) => {
     const actor = await options.authorize(request, reply, true);
     if (!actor) return;
-    persistence.organizations.setLogo(actor.organizationId, null, now());
+    await persistence.organizations.setLogo(actor.organizationId, null, now());
     return { organization: { id: actor.organizationId, logo: null } };
   });
 
   server.get('/api/organization/members', async (request, reply) => {
     const actor = await options.authorize(request, reply);
     if (!actor) return;
-    return { members: persistence.organizations.members(actor.organizationId).map((member) => ({ ...member, you: member.userId === actor.id })) };
+    return { members: (await persistence.organizations.members(actor.organizationId)).map((member) => ({ ...member, you: member.userId === actor.id })) };
   });
   server.patch('/api/organization/members/:userId', async (request, reply) => {
     const actor = await options.authorize(request, reply, true);
@@ -183,8 +183,8 @@ export function registerOrganizationRoutes(server: FastifyInstance, options: {
     const params = memberInput.safeParse(request.params);
     const input = roleInput.safeParse(request.body);
     if (!params.success || !input.success) return fail(reply, 400, 'Invalid request');
-    return guard(() => {
-      const member = persistence.organizations.setRole(actor.organizationId, params.data.userId, input.data.role);
+    return guard(async () => {
+      const member = await persistence.organizations.setRole(actor.organizationId, params.data.userId, input.data.role);
       return { member: { ...member, you: member.userId === actor.id } };
     }, reply);
   });
@@ -193,7 +193,7 @@ export function registerOrganizationRoutes(server: FastifyInstance, options: {
     if (!actor) return;
     const params = memberInput.safeParse(request.params);
     if (!params.success) return fail(reply, 400, 'Invalid request');
-    return guard(() => { persistence.organizations.remove(actor.organizationId, params.data.userId); return { removed: true }; }, reply);
+    return guard(async () => { await persistence.organizations.remove(actor.organizationId, params.data.userId); return { removed: true }; }, reply);
   });
 
   /** This person's standing against the organization's linked GitHub organization. */
@@ -212,7 +212,7 @@ export function registerOrganizationRoutes(server: FastifyInstance, options: {
   server.get('/api/organization/github', async (request, reply) => {
     const actor = await options.authorize(request, reply);
     if (!actor) return;
-    return githubGuard(() => githubStatus(actor.id, persistence.organizations.get(actor.organizationId)!.githubOrganization), reply);
+    return githubGuard(async () => githubStatus(actor.id, (await persistence.organizations.get(actor.organizationId))!.githubOrganization), reply);
   });
   server.put('/api/organization/github', async (request, reply) => {
     const actor = await options.authorize(request, reply, true);
@@ -224,14 +224,14 @@ export function registerOrganizationRoutes(server: FastifyInstance, options: {
       const status = await githubStatus(actor.id, input.data.login);
       if (status.membership === 'not-connected') return fail(reply, 409, 'Connect your GitHub account first.');
       if (status.membership !== 'member') return fail(reply, 409, `Your GitHub account is not a member of ${input.data.login}.`);
-      persistence.organizations.setGithubOrganization(actor.organizationId, input.data.login);
+      await persistence.organizations.setGithubOrganization(actor.organizationId, input.data.login);
       return status;
     }, reply);
   });
   server.delete('/api/organization/github', async (request, reply) => {
     const actor = await options.authorize(request, reply, true);
     if (!actor) return;
-    persistence.organizations.setGithubOrganization(actor.organizationId, null);
+    await persistence.organizations.setGithubOrganization(actor.organizationId, null);
     return { login: null, membership: 'unlinked' };
   });
 
@@ -243,14 +243,14 @@ export function registerOrganizationRoutes(server: FastifyInstance, options: {
     if (!input.success) return fail(reply, 400, 'Invalid invitation');
     const invitationToken = randomBytes(32).toString('base64url');
     const expiresAt = new Date(now().getTime() + 24 * 60 * 60 * 1000);
-    if (!persistence.issueInvitation(actor.organizationId, input.data.email, input.data.name, digest(invitationToken), expiresAt, actor.id)) {
+    if (!await persistence.issueInvitation(actor.organizationId, input.data.email, input.data.name, digest(invitationToken), expiresAt, actor.id)) {
       return fail(reply, 409, 'This person is already a member');
     }
     return reply.code(201).send({ invitationToken, expiresAt: expiresAt.toISOString() });
   });
   server.get('/api/invitations/:token', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (request, reply) => {
     const params = tokenInput.safeParse(request.params);
-    const invitation = params.success ? persistence.invitation(digest(params.data.token), now()) : undefined;
+    const invitation = params.success ? await persistence.invitation(digest(params.data.token), now()) : undefined;
     if (!invitation) return fail(reply, 404, 'Invalid or expired invitation');
     return { organization: { name: invitation.organization.name }, email: invitation.email, existingAccount: invitation.existingAccount };
   });
@@ -259,7 +259,7 @@ export function registerOrganizationRoutes(server: FastifyInstance, options: {
     if (!input.success) return fail(reply, 400, 'Invalid invitation or password');
     // Hash before claiming. A failed hash or weak password must not consume the invitation.
     const hash = await hashPassword(input.data.password);
-    if (!persistence.acceptInvitation(digest(input.data.token), hash, now())) return fail(reply, 400, 'Invalid or expired invitation');
+    if (!await persistence.acceptInvitation(digest(input.data.token), hash, now())) return fail(reply, 400, 'Invalid or expired invitation');
     return reply.code(201).send({ success: true });
   });
   server.post('/api/invitations/join', { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (request, reply) => {
@@ -268,8 +268,8 @@ export function registerOrganizationRoutes(server: FastifyInstance, options: {
     const input = tokenInput.safeParse(request.body);
     if (!input.success) return fail(reply, 400, 'Invalid invitation');
     const tokenHash = digest(input.data.token);
-    const invitation = persistence.invitation(tokenHash, now());
-    const result = persistence.joinInvitation(tokenHash, user, now());
+    const invitation = await persistence.invitation(tokenHash, now());
+    const result = await persistence.joinInvitation(tokenHash, user, now());
     if (result === 'mismatch') return fail(reply, 403, 'This invitation is for another account');
     if (result === 'invalid' || !invitation) return fail(reply, 400, 'Invalid or expired invitation');
     const { id, key, name } = invitation.organization;

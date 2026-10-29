@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createApp, type AppOptions } from '../../apps/api/src/app.ts';
+import { connectionFor, createApp, type AppOptions } from '../app-fixture.ts';
 import { openPersistence, schema } from '../../packages/persistence/src/index.ts';
 import { DEFINITIONS } from '../definitions-fixture.ts';
 
@@ -61,16 +61,16 @@ describe('organizations: first-run setup, memberships, roles and isolation', () 
   it('keeps tasks and chats inside the active organization and refuses organizations the person is not in', async () => {
     const { owner } = await setUp();
     const arzov = (await call('GET', '/api/session', owner)).json().user.organization.id as string;
-    const store = openPersistence(join(directory, 'app.sqlite'));
-    const ownerId = store.findUser('owner@example.com')!.id;
-    const acme = store.organizations.create({ key: 'ACM', name: 'Acme', createdBy: ownerId }, new Date());
-    const stranger = store.organizations.create({ key: 'STR', name: 'Stranger', createdBy: ownerId }, new Date());
+    const store = await openPersistence(await connectionFor(join(directory, 'app.sqlite')));
+    const ownerId = (await store.findUser('owner@example.com'))!.id;
+    const acme = await store.organizations.create({ key: 'ACM', name: 'Acme', createdBy: ownerId }, new Date());
+    const stranger = await store.organizations.create({ key: 'STR', name: 'Stranger', createdBy: ownerId }, new Date());
     // Another person administers `stranger`; the owner then leaves it.
     const now = new Date();
-    store.db.insert(schema.user).values({ id: 'stranger-admin', name: 'Stranger', email: 'stranger@example.com', createdAt: now, updatedAt: now }).run();
-    store.organizations.join(stranger.id, 'stranger-admin', 'admin', now);
-    store.organizations.remove(stranger.id, ownerId);
-    store.close();
+    await store.db.insert(schema.user).values({ id: 'stranger-admin', name: 'Stranger', email: 'stranger@example.com', createdAt: now, updatedAt: now });
+    await store.organizations.join(stranger.id, 'stranger-admin', 'admin', now);
+    await store.organizations.remove(stranger.id, ownerId);
+    // The app owns this shared test connection and closes it at shutdown.
     // Tasks: identifiers come from each organization's own scopes and counters.
     const first = (await call('POST', '/api/tasks', owner, { title: 'Arzov work', projectKey: 'ORG' }, arzov)).json().task;
     const other = (await call('POST', '/api/tasks', owner, { title: 'Acme work', projectKey: 'ORG' }, acme.id)).json().task;
@@ -132,9 +132,8 @@ describe('organizations: first-run setup, memberships, roles and isolation', () 
     const { owner } = await setUp();
     const memberToken = await invite(owner, 'member@example.com');
     await call('POST', '/api/invitations/accept', undefined, { token: memberToken, password });
-    const store = openPersistence(join(directory, 'app.sqlite'));
-    const acme = store.organizations.create({ key: 'ACM', name: 'Acme', createdBy: store.findUser('owner@example.com')!.id }, new Date());
-    store.close();
+    const store = await openPersistence(await connectionFor(join(directory, 'app.sqlite')));
+    const acme = await store.organizations.create({ key: 'ACM', name: 'Acme', createdBy: (await store.findUser('owner@example.com'))!.id }, new Date());
     const token = await invite(owner, 'member@example.com', acme.id);
     expect((await call('GET', `/api/invitations/${token}`)).json()).toEqual({ organization: { name: 'Acme' }, email: 'member@example.com', existingAccount: true });
     expect((await call('POST', '/api/invitations/accept', undefined, { token, password })).statusCode).toBe(400);

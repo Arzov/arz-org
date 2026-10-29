@@ -2,7 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { createApp } from '../../apps/api/src/app.ts';
+import { createApp } from '../app-fixture.ts';
 
 let directory: string;
 let app: Awaited<ReturnType<typeof createApp>>;

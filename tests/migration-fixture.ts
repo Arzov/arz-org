@@ -6,6 +6,8 @@ import type Database from 'better-sqlite3';
  */
 export function undoOrganizations(database: Database.Database): void {
   database.pragma('foreign_keys = OFF');
+  // Before organizations, the auth identity itself carried the organization's role.
+  database.exec("UPDATE user SET role = COALESCE((SELECT role FROM membership WHERE membership.user_id = user.id ORDER BY created_at LIMIT 1), role)");
   // The old task table copy below still carries the type and department columns.
   undoLabelCatalog(database);
   database.exec(`

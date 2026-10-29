@@ -1,13 +1,11 @@
-import Database from 'better-sqlite3';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createApp } from '../../apps/api/src/app.ts';
+import { createApp } from '../app-fixture.ts';
 import type { Connections } from '../../apps/api/src/connections.ts';
 import type { AgentRunner, RunInput } from '../../packages/runner/src/claude.ts';
-import { openPersistence } from '../../packages/persistence/src/index.ts';
 import { DEFINITIONS } from '../definitions-fixture.ts';
 import { createGitIdentity } from '../../packages/runner/src/git-identity.ts';
 import type { CommandRunner } from '../../packages/runner/src/command.ts';

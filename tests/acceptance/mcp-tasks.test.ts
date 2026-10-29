@@ -1,10 +1,10 @@
-import Database from 'better-sqlite3';
+import { sql } from 'drizzle-orm';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createApp } from '../../apps/api/src/app.ts';
+import { connectionFor, createApp } from '../app-fixture.ts';
 import type { Connections } from '../../apps/api/src/connections.ts';
 import type { AgentRunner, RunInput } from '../../packages/runner/src/claude.ts';
 import { openPersistence } from '../../packages/persistence/src/index.ts';
@@ -185,9 +185,8 @@ describe('Arzov Org MCP task tools for agent runs', () => {
       const history = (await app.inject({ url: `/api/tasks/${listed[0].id}/events`, headers: headers() })).json().events;
       expect(history.every((event: { agentKey: string | null }) => event.agentKey === 'ceo')).toBe(true);
       expect(new Set(history.map((event: { actorId: string }) => event.actorId)).size).toBe(1);
-      const database = new Database(join(directory, 'app.sqlite'));
-      database.exec('DROP TABLE task_event;');
-      database.close();
+      const database = await connectionFor(join(directory, 'app.sqlite'));
+      await database.db.execute(sql`DROP TABLE task_event`);
       const broken = await rpc(token, { jsonrpc: '2.0', id: 10, method: 'tools/call', params: { name: 'create_task', arguments: { title: 'x', projectKey: 'ARZ' } } });
       expect(broken.statusCode).toBe(500);
       expect(broken.body).not.toContain('task_event');
@@ -196,11 +195,10 @@ describe('Arzov Org MCP task tools for agent runs', () => {
   });
 
   it('scopes agent task tools to the organization the chat runs in', async () => {
-    const store = openPersistence(join(directory, 'app.sqlite'));
-    const admin = store.findUser('admin@arzov.local')!;
-    const home = store.organizations.of(admin.id)[0]!.id;
-    const acme = store.organizations.create({ key: 'ACM', name: 'Acme', createdBy: admin.id }, new Date());
-    store.close();
+    const store = await openPersistence(await connectionFor(join(directory, 'app.sqlite')));
+    const admin = (await store.findUser('admin@arzov.local'))!;
+    const home = (await store.organizations.of(admin.id))[0]!.id;
+    const acme = await store.organizations.create({ key: 'ACM', name: 'Acme', createdBy: admin.id }, new Date());
     organization = home;
     await app.inject({ method: 'POST', url: '/api/tasks', headers: headers(), payload: { title: 'Home work', projectKey: 'ARZ' } });
     organization = acme.id;

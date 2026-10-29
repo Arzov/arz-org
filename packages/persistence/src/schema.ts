@@ -1,61 +1,69 @@
-import { blob, foreignKey, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { bigserial, boolean, customType, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, type AnyPgColumn } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
 import { HARNESSES } from '../../domain/src/runtimes.ts';
 import type { CustomBranchModel } from '../../domain/src/branch-model.ts';
 import { TASK_STATUSES, type TaskPullRequest } from '../../domain/src/tasks.ts';
 
-export const user = sqliteTable('user', {
+/** Emails compare without case, as people type them. */
+const citext = customType<{ data: string }>({ dataType: () => 'citext' });
+const bytea = customType<{ data: Buffer; driverData: Uint8Array }>({ dataType: () => 'bytea', fromDriver: (value) => Buffer.from(value) });
+const at = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
+/** Insertion order, to break ties between rows with the same timestamp. */
+const position = () => bigserial('position', { mode: 'number' }).notNull();
+
+export const user = pgTable('user', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
-  email: text('email').notNull().unique(),
-  emailVerified: integer('email_verified', { mode: 'boolean' }).notNull().default(false),
+  email: citext('email').notNull().unique(),
+  emailVerified: boolean('email_verified').notNull().default(false),
   image: text('image'),
-  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
-  updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
+  createdAt: at('created_at').notNull(),
+  updatedAt: at('updated_at').notNull(),
   role: text('role', { enum: ['admin', 'collaborator'] }).notNull().default('collaborator'),
-  mustChangePassword: integer('must_change_password', { mode: 'boolean' }).notNull().default(false),
+  mustChangePassword: boolean('must_change_password').notNull().default(false),
   /** Legacy single-organization role; the role that counts is the membership's. */
-  instanceOwner: integer('instance_owner', { mode: 'boolean' }).notNull().default(false),
+  instanceOwner: boolean('instance_owner').notNull().default(false),
   lastOrganizationId: text('last_organization_id'),
-});
+}, (table) => [uniqueIndex('single_admin_idx').on(table.role).where(sql`${table.role} = 'admin'`)]);
 
-export const organization = sqliteTable('organization', {
+export const organization = pgTable('organization', {
   id: text('id').primaryKey(),
   key: text('key').notNull().unique(),
   name: text('name').notNull(),
   description: text('description').notNull().default(''),
   githubOrganization: text('github_organization'),
   /** When the photo last changed (the image itself is in `organization_logo`); null without one. */
-  logoUpdatedAt: integer('logo_updated_at', { mode: 'timestamp_ms' }),
-  createdBy: text('created_by'),
-  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+  logoUpdatedAt: at('logo_updated_at'),
+  createdBy: text('created_by').references(() => user.id),
+  createdAt: at('created_at').notNull(),
 });
 
-export const organizationLogo = sqliteTable('organization_logo', {
+export const organizationLogo = pgTable('organization_logo', {
   organizationId: text('organization_id').primaryKey().references(() => organization.id, { onDelete: 'cascade' }),
   type: text('type').notNull(),
-  data: blob('data', { mode: 'buffer' }).notNull(),
-  updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
+  data: bytea('data').notNull(),
+  updatedAt: at('updated_at').notNull(),
 });
 
-export const membership = sqliteTable('membership', {
+export const membership = pgTable('membership', {
   organizationId: text('organization_id').notNull().references(() => organization.id, { onDelete: 'cascade' }),
   userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
   role: text('role', { enum: ['admin', 'collaborator'] }).notNull(),
-  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+  createdAt: at('created_at').notNull(),
 }, (table) => [primaryKey({ columns: [table.organizationId, table.userId] }), index('membership_user_idx').on(table.userId)]);
 
-export const session = sqliteTable('session', {
+export const session = pgTable('session', {
   id: text('id').primaryKey(),
-  expiresAt: integer('expires_at', { mode: 'timestamp_ms' }).notNull(),
+  expiresAt: at('expires_at').notNull(),
   token: text('token').notNull().unique(),
-  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
-  updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
+  createdAt: at('created_at').notNull(),
+  updatedAt: at('updated_at').notNull(),
   ipAddress: text('ip_address'),
   userAgent: text('user_agent'),
   userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
 }, (table) => [index('session_user_idx').on(table.userId)]);
 
-export const account = sqliteTable('account', {
+export const account = pgTable('account', {
   id: text('id').primaryKey(),
   accountId: text('account_id').notNull(),
   providerId: text('provider_id').notNull(),
@@ -63,65 +71,65 @@ export const account = sqliteTable('account', {
   accessToken: text('access_token'),
   refreshToken: text('refresh_token'),
   idToken: text('id_token'),
-  accessTokenExpiresAt: integer('access_token_expires_at', { mode: 'timestamp_ms' }),
-  refreshTokenExpiresAt: integer('refresh_token_expires_at', { mode: 'timestamp_ms' }),
+  accessTokenExpiresAt: at('access_token_expires_at'),
+  refreshTokenExpiresAt: at('refresh_token_expires_at'),
   scope: text('scope'),
   password: text('password'),
-  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
-  updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
+  createdAt: at('created_at').notNull(),
+  updatedAt: at('updated_at').notNull(),
 }, (table) => [index('account_user_idx').on(table.userId), uniqueIndex('account_provider_idx').on(table.providerId, table.accountId)]);
 
-export const verification = sqliteTable('verification', {
+export const verification = pgTable('verification', {
   id: text('id').primaryKey(),
   identifier: text('identifier').notNull(),
   value: text('value').notNull(),
-  expiresAt: integer('expires_at', { mode: 'timestamp_ms' }).notNull(),
-  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
-  updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
+  expiresAt: at('expires_at').notNull(),
+  createdAt: at('created_at').notNull(),
+  updatedAt: at('updated_at').notNull(),
 }, (table) => [index('verification_identifier_idx').on(table.identifier)]);
 
-export const installation = sqliteTable('installation', {
+export const installation = pgTable('installation', {
   id: integer('id').primaryKey(),
   revision: text('revision').notNull(),
   snapshot: text('snapshot').notNull(),
-  initializedAt: integer('initialized_at', { mode: 'timestamp_ms' }).notNull(),
+  initializedAt: at('initialized_at').notNull(),
 });
 
-export const configurationChange = sqliteTable('configuration_change', {
+export const configurationChange = pgTable('configuration_change', {
   key: text('key').primaryKey(),
   kind: text('kind', { enum: ['consolidate-workers', 'content-only', 'skills-added'] }).notNull(),
   fromRevision: text('from_revision').notNull(),
   toRevision: text('to_revision').notNull(),
   beforeSnapshot: text('before_snapshot').notNull(),
-  appliedAt: integer('applied_at', { mode: 'timestamp_ms' }).notNull(),
+  appliedAt: at('applied_at').notNull(),
 });
 
 
-export const invitation = sqliteTable('invitation', {
+export const invitation = pgTable('invitation', {
   organizationId: text('organization_id').notNull().references(() => organization.id, { onDelete: 'cascade' }),
-  email: text('email').notNull(),
+  email: citext('email').notNull(),
   name: text('name').notNull(),
   tokenHash: text('token_hash').notNull().unique(),
-  expiresAt: integer('expires_at', { mode: 'timestamp_ms' }).notNull(),
+  expiresAt: at('expires_at').notNull(),
   createdBy: text('created_by').notNull().references(() => user.id),
 }, (table) => [primaryKey({ columns: [table.organizationId, table.email] })]);
 
 /** Task scopes: one per project, identified by its prefix (`WEB-12`), plus the reserved system scope `ORG`. */
-export const taskProject = sqliteTable('task_project', {
+export const taskProject = pgTable('task_project', {
   organizationId: text('organization_id').notNull().references(() => organization.id, { onDelete: 'cascade' }),
   key: text('key').notNull(),
   prefix: text('prefix').notNull(),
-  system: integer('system', { mode: 'boolean' }).notNull().default(false),
+  system: boolean('system').notNull().default(false),
   counter: integer('counter').notNull().default(0),
   name: text('name').notNull().default(''),
   description: text('description').notNull().default(''),
 }, (table) => [primaryKey({ columns: [table.organizationId, table.key] }), uniqueIndex('task_project_prefix_idx').on(table.organizationId, table.prefix)]);
 
-export const taskAgent = sqliteTable('task_agent', {
+export const taskAgent = pgTable('task_agent', {
   key: text('key').primaryKey(),
 });
 
-export const task = sqliteTable('task', {
+export const task = pgTable('task', {
   id: text('id').primaryKey(),
   organizationId: text('organization_id').notNull().references(() => organization.id),
   identifier: text('identifier').notNull(),
@@ -134,21 +142,22 @@ export const task = sqliteTable('task', {
   priority: text('priority', { enum: ['low', 'medium', 'high', 'urgent'] }).notNull().default('medium'),
   targetDate: text('target_date'),
   /** Full registered GitHub identities; historical short names remain readable. */
-  repositories: text('repositories', { mode: 'json' }).$type<string[]>().notNull().default([]),
-  labels: text('labels', { mode: 'json' }).$type<string[]>().notNull().default([]),
-  pullRequests: text('pull_requests', { mode: 'json' }).$type<TaskPullRequest[]>().notNull().default([]),
+  repositories: jsonb('repositories').$type<string[]>().notNull().default([]),
+  labels: jsonb('labels').$type<string[]>().notNull().default([]),
+  pullRequests: jsonb('pull_requests').$type<TaskPullRequest[]>().notNull().default([]),
   resolution: text('resolution'),
   /** Archived tasks are hidden from the default list and read-only until restored. */
-  archivedAt: integer('archived_at', { mode: 'timestamp_ms' }),
+  archivedAt: at('archived_at'),
   status: text('status', { enum: TASK_STATUSES }).notNull().default('backlog'),
   version: integer('version').notNull().default(1),
   createdBy: text('created_by').notNull().references(() => user.id),
-  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
-  updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
+  createdAt: at('created_at').notNull(),
+  updatedAt: at('updated_at').notNull(),
+  position: position(),
 }, (table) => [foreignKey({ columns: [table.organizationId, table.projectKey], foreignColumns: [taskProject.organizationId, taskProject.key] }),
   uniqueIndex('task_identifier_idx').on(table.organizationId, table.identifier), index('task_project_idx').on(table.organizationId, table.projectKey), index('task_created_idx').on(table.createdAt)]);
 
-export const taskEvent = sqliteTable('task_event', {
+export const taskEvent = pgTable('task_event', {
   id: text('id').primaryKey(),
   taskId: text('task_id').notNull().references(() => task.id),
   actorId: text('actor_id').notNull().references(() => user.id),
@@ -158,20 +167,20 @@ export const taskEvent = sqliteTable('task_event', {
   version: integer('version').notNull(),
   note: text('note'),
   agentKey: text('agent_key'),
-  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+  createdAt: at('created_at').notNull(),
 }, (table) => [uniqueIndex('task_event_version_idx').on(table.taskId, table.version)]);
 
-export const taskComment = sqliteTable('task_comment', {
+export const taskComment = pgTable('task_comment', {
   id: text('id').primaryKey(),
   taskId: text('task_id').notNull().references(() => task.id, { onDelete: 'cascade' }),
   authorId: text('author_id').notNull().references(() => user.id),
   agentKey: text('agent_key'),
   body: text('body').notNull(),
-  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
-  editedAt: integer('edited_at', { mode: 'timestamp_ms' }),
+  createdAt: at('created_at').notNull(),
+  editedAt: at('edited_at'),
 }, (table) => [index('task_comment_task_idx').on(table.taskId, table.createdAt)]);
 
-export const chatSession = sqliteTable('chat_session', {
+export const chatSession = pgTable('chat_session', {
   id: text('id').primaryKey(),
   organizationId: text('organization_id'),
   agentKey: text('agent_key').notNull(),
@@ -183,17 +192,18 @@ export const chatSession = sqliteTable('chat_session', {
   projectKey: text('project_key'),
   /** Legacy single-runtime columns (pre-0008); runtime sessions now live in `chat_runtime_session`. */
   runtimeSessionId: text('runtime_session_id').unique(),
-  sessionStarted: integer('session_started', { mode: 'boolean' }).notNull().default(false),
-  titled: integer('titled', { mode: 'boolean' }).notNull().default(false),
+  sessionStarted: boolean('session_started').notNull().default(false),
+  titled: boolean('titled').notNull().default(false),
   createdBy: text('created_by').notNull().references(() => user.id),
-  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
-  updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
+  createdAt: at('created_at').notNull(),
+  updatedAt: at('updated_at').notNull(),
+  position: position(),
 }, (table) => [index('chat_session_owner_idx').on(table.createdBy, table.updatedAt)]);
 
-export const chatRun = sqliteTable('chat_run', {
+export const chatRun = pgTable('chat_run', {
   id: text('id').primaryKey(),
   sessionId: text('session_id').notNull().references(() => chatSession.id),
-  parentRunId: text('parent_run_id'),
+  parentRunId: text('parent_run_id').references((): AnyPgColumn => chatRun.id),
   externalRef: text('external_ref'),
   agentKey: text('agent_key').notNull(),
   harness: text('harness', { enum: HARNESSES }).notNull(),
@@ -205,13 +215,14 @@ export const chatRun = sqliteTable('chat_run', {
   error: text('error'),
   errorKind: text('error_kind', { enum: ['limit', 'auth'] }),
   /** True when a user stopped the run. */
-  stopped: integer('stopped', { mode: 'boolean' }).notNull().default(false),
+  stopped: boolean('stopped').notNull().default(false),
   initiatedBy: text('initiated_by').notNull().references(() => user.id),
-  startedAt: integer('started_at', { mode: 'timestamp_ms' }).notNull(),
-  finishedAt: integer('finished_at', { mode: 'timestamp_ms' }),
-}, (table) => [index('chat_run_session_idx').on(table.sessionId)]);
+  startedAt: at('started_at').notNull(),
+  finishedAt: at('finished_at'),
+  position: position(),
+}, (table) => [index('chat_run_session_idx').on(table.sessionId), uniqueIndex('chat_run_active_idx').on(table.sessionId).where(sql`${table.status} = 'running' AND ${table.parentRunId} IS NULL`)]);
 
-export const chatMessage = sqliteTable('chat_message', {
+export const chatMessage = pgTable('chat_message', {
   id: text('id').primaryKey(),
   sessionId: text('session_id').notNull().references(() => chatSession.id),
   seq: integer('seq').notNull(),
@@ -219,10 +230,10 @@ export const chatMessage = sqliteTable('chat_message', {
   authorId: text('author_id').references(() => user.id),
   runId: text('run_id').references(() => chatRun.id),
   body: text('body').notNull(),
-  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+  createdAt: at('created_at').notNull(),
 }, (table) => [uniqueIndex('chat_message_seq_idx').on(table.sessionId, table.seq)]);
 
-export const chatActivity = sqliteTable('chat_activity', {
+export const chatActivity = pgTable('chat_activity', {
   id: text('id').primaryKey(),
   sessionId: text('session_id').notNull().references(() => chatSession.id),
   runId: text('run_id').notNull().references(() => chatRun.id),
@@ -230,45 +241,48 @@ export const chatActivity = sqliteTable('chat_activity', {
   agent: text('agent', { enum: ['ceo', 'worker'] }).notNull(),
   kind: text('kind', { enum: ['tool', 'thinking', 'delegation', 'output'] }).notNull().default('tool'),
   text: text('text').notNull(),
-  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+  createdAt: at('created_at').notNull(),
 }, (table) => [uniqueIndex('chat_activity_seq_idx').on(table.sessionId, table.seq)]);
 
 /** One CLI session per (chat session, agent, runtime); `syncedSeq` is the last chat message it has seen. */
-export const chatRuntimeSession = sqliteTable('chat_runtime_session', {
+export const chatRuntimeSession = pgTable('chat_runtime_session', {
   sessionId: text('session_id').notNull().references(() => chatSession.id),
   agentKey: text('agent_key').notNull(),
   harness: text('harness', { enum: HARNESSES }).notNull(),
   runtimeSessionId: text('runtime_session_id'),
-  started: integer('started', { mode: 'boolean' }).notNull().default(false),
+  started: boolean('started').notNull().default(false),
   syncedSeq: integer('synced_seq').notNull().default(0),
 }, (table) => [primaryKey({ columns: [table.sessionId, table.agentKey, table.harness] })]);
 
 /** Skills: organization-wide (`ownerUserId` null) or personal to one member. Content lives in immutable versions. */
-export const skill = sqliteTable('skill', {
+export const skill = pgTable('skill', {
   id: text('id').primaryKey(),
   organizationId: text('organization_id').notNull().references(() => organization.id, { onDelete: 'cascade' }),
   ownerUserId: text('owner_user_id').references(() => user.id, { onDelete: 'cascade' }),
   name: text('name').notNull(),
-  archivedAt: integer('archived_at', { mode: 'timestamp_ms' }),
-  publishedFrom: text('published_from'),
-  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
-  updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
-});
+  archivedAt: at('archived_at'),
+  publishedFrom: text('published_from').references((): AnyPgColumn => skill.id, { onDelete: 'set null' }),
+  createdAt: at('created_at').notNull(),
+  updatedAt: at('updated_at').notNull(),
+}, (table) => [
+  uniqueIndex('skill_organization_name_idx').on(table.organizationId, table.name).where(sql`${table.ownerUserId} IS NULL`),
+  uniqueIndex('skill_personal_name_idx').on(table.organizationId, table.ownerUserId, table.name).where(sql`${table.ownerUserId} IS NOT NULL`),
+]);
 
-export const skillVersion = sqliteTable('skill_version', {
+export const skillVersion = pgTable('skill_version', {
   id: text('id').primaryKey(),
   skillId: text('skill_id').notNull().references(() => skill.id, { onDelete: 'cascade' }),
   number: integer('number').notNull(),
   description: text('description').notNull(),
-  files: text('files', { mode: 'json' }).$type<Record<string, string>>().notNull(),
+  files: jsonb('files').$type<Record<string, string>>().notNull(),
   contentHash: text('content_hash').notNull(),
   authorId: text('author_id').notNull().references(() => user.id),
   taskId: text('task_id'),
   note: text('note').notNull().default(''),
-  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+  createdAt: at('created_at').notNull(),
 }, (table) => [uniqueIndex('skill_version_number_idx').on(table.skillId, table.number)]);
 
-export const skillPublication = sqliteTable('skill_publication', {
+export const skillPublication = pgTable('skill_publication', {
   id: text('id').primaryKey(),
   organizationId: text('organization_id').notNull().references(() => organization.id, { onDelete: 'cascade' }),
   sourceSkillId: text('source_skill_id').notNull().references(() => skill.id, { onDelete: 'cascade' }),
@@ -278,78 +292,78 @@ export const skillPublication = sqliteTable('skill_publication', {
   targetVersion: integer('target_version').notNull().default(-1),
   taskId: text('task_id').notNull().unique(),
   status: text('status', { enum: ['pending', 'published', 'rejected'] }).notNull().default('pending'),
-  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
-  decidedAt: integer('decided_at', { mode: 'timestamp_ms' }),
+  createdAt: at('created_at').notNull(),
+  decidedAt: at('decided_at'),
 });
 
 /** Agents are organization-wide; their definition lives in immutable versions. */
-export const agent = sqliteTable('agent', {
+export const agent = pgTable('agent', {
   id: text('id').primaryKey(),
   organizationId: text('organization_id').notNull().references(() => organization.id, { onDelete: 'cascade' }),
   key: text('key').notNull(),
-  archivedAt: integer('archived_at', { mode: 'timestamp_ms' }),
-  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
-  updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
+  archivedAt: at('archived_at'),
+  createdAt: at('created_at').notNull(),
+  updatedAt: at('updated_at').notNull(),
 }, (table) => [uniqueIndex('agent_key_idx').on(table.organizationId, table.key)]);
 
-export const agentVersion = sqliteTable('agent_version', {
+export const agentVersion = pgTable('agent_version', {
   id: text('id').primaryKey(),
   agentId: text('agent_id').notNull().references(() => agent.id, { onDelete: 'cascade' }),
   number: integer('number').notNull(),
   name: text('name').notNull(),
   description: text('description').notNull(),
   reportsTo: text('reports_to'),
-  skills: text('skills', { mode: 'json' }).$type<string[]>().notNull().default([]),
+  skills: jsonb('skills').$type<string[]>().notNull().default([]),
   instructions: text('instructions').notNull(),
   authorId: text('author_id').notNull().references(() => user.id),
   taskId: text('task_id'),
   note: text('note').notNull().default(''),
-  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+  createdAt: at('created_at').notNull(),
 }, (table) => [uniqueIndex('agent_version_number_idx').on(table.agentId, table.number)]);
 
-export const repository = sqliteTable('repository', {
+export const repository = pgTable('repository', {
   id: text('id').primaryKey(),
   organizationId: text('organization_id').notNull().references(() => organization.id, { onDelete: 'cascade' }),
   projectKey: text('project_key').notNull(),
   github: text('github').notNull(),
   layer: text('layer').notNull(),
   purpose: text('purpose').notNull(),
-  branchModel: text('branch_model', { mode: 'json' }).$type<CustomBranchModel>(),
-  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+  branchModel: jsonb('branch_model').$type<CustomBranchModel>(),
+  createdAt: at('created_at').notNull(),
 }, (table) => [
-  foreignKey({ columns: [table.organizationId, table.projectKey], foreignColumns: [taskProject.organizationId, taskProject.key] }),
+  foreignKey({ columns: [table.organizationId, table.projectKey], foreignColumns: [taskProject.organizationId, taskProject.key] }).onDelete('cascade'),
   uniqueIndex('repository_github_idx').on(table.organizationId, table.github),
 ]);
 
-export const userMfa = sqliteTable('user_mfa', {
+export const userMfa = pgTable('user_mfa', {
   userId: text('user_id').primaryKey().references(() => user.id, { onDelete: 'cascade' }),
   /** Encrypted TOTP secret. */
   secret: text('secret').notNull(),
-  confirmedAt: integer('confirmed_at', { mode: 'timestamp_ms' }),
+  confirmedAt: at('confirmed_at'),
   /** Last accepted 30-second step: a code works once. */
   lastStep: integer('last_step').notNull().default(0),
   /** JSON array of SHA-256 hashes of unused backup codes. */
   backupCodes: text('backup_codes').notNull().default('[]'),
 });
 
-export const publication = sqliteTable('publication', {
+export const publication = pgTable('publication', {
   id: integer('id').primaryKey(),
   mode: text('mode', { enum: ['off', 'cloudflare', 'ngrok'] }).notNull(),
   hostname: text('hostname'),
   updatedBy: text('updated_by'),
-  updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
+  updatedAt: at('updated_at').notNull(),
 });
 
 /** The labels an organization's tasks may carry: only administrators add or remove them. */
-export const taskLabel = sqliteTable('task_label', {
+export const taskLabel = pgTable('task_label', {
   organizationId: text('organization_id').notNull().references(() => organization.id, { onDelete: 'cascade' }),
   name: text('name').notNull(),
   createdBy: text('created_by'),
-  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+  createdAt: at('created_at').notNull(),
 }, (table) => [primaryKey({ columns: [table.organizationId, table.name] })]);
 
 /** A worktree an agent works in on someone's behalf; the registry exists to warn about collisions, not to name anything. */
-export const worktree = sqliteTable('worktree', {
+export const worktree = pgTable('worktree', {
   id: text('id').primaryKey(),
   organizationId: text('organization_id').notNull().references(() => organization.id, { onDelete: 'cascade' }),
   userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
@@ -357,5 +371,5 @@ export const worktree = sqliteTable('worktree', {
   branch: text('branch').notNull(),
   taskId: text('task_id').references(() => task.id, { onDelete: 'set null' }),
   path: text('path').notNull(),
-  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+  createdAt: at('created_at').notNull(),
 }, (table) => [uniqueIndex('worktree_person_branch_idx').on(table.organizationId, table.userId, table.repository, table.branch), index('worktree_branch_idx').on(table.organizationId, table.repository, table.branch)]);

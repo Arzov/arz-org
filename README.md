@@ -4,16 +4,20 @@ A self-hosted workspace where any organization's people and AI agents plan, trac
 
 ## Run Locally with Docker
 
-Requirements: Docker Engine/Desktop with Compose. Run from this repository checkout:
+Requirements: Docker Engine/Desktop with Compose. For a **fresh installation**, manually copy `.env.example` to ignored `.env`, generate a private `ARZ_DB_PASSWORD`, and set `DATABASE_URL=postgresql://arzov:<percent-encoded-password>@db:5432/arzov` using the same password (without angle brackets). Both variables are required; the checked-in placeholders are not usable credentials. Do not commit `.env` or share rendered Compose configuration. Run from this repository checkout:
 
 ```sh
 docker compose up --build -d
 docker compose ps
 ```
 
-Open `http://localhost:3000`. The application is published on loopback only, runs as a non-root user, and persists data in the `app-data` volume.
+Open `http://localhost:3000`. The application is published on loopback only and runs as a non-root user. PostgreSQL persists operational records in private `db-data`; `app-data` retains the authentication secret, setup token and private application files. Per-user CLI logins remain in `agent-home`.
 
-Three services run: **app**, the front (the web app's static files and a proxy to the api; the only published port, with no data or logins), **api** (API, agents and connectors; reached only through the front) and **workspace**, where worktrees are built and tested. The workspace preinstalls no language or database: agents read each repository, then install what it needs without root through pixi (conda-forge: Node, Python, Go, Java, Ruby, PostgreSQL, MySQL, Redis, MongoDB…), start its services on their own ports and run commands, with the `env_up`/`env_exec`/`env_status`/`env_down` tools. Nothing is written into the repository. The workspace shares only the `workspaces` volume and a socket folder with the api (no network between them), is on Docker's default bridge network for downloads (each environment gets its own private network with internet, through pasta), never sees the api's data or logins, and runs every command in bubblewrap with only that person's worktree in view. Each environment has its own process numbers and `/proc` (the workspace container runs with unmasked system paths for this, still unprivileged and without capabilities), so none sees or signals another's processes; on hosts that forbid it the workspace says so at startup. Each environment gets 2 CPUs (by affinity) and 4 GB of memory (a watchdog stops everything it runs above that), inside a 4 CPU / 8 GB container; worktrees, environments and the package cache share a 40 GB quota, freed by removing the least recently used environments. Services stop after 30 minutes without use and are removed with their worktree. Git is not available inside it (commits and pushes stay in the api, with the person's own GitHub login).
+**Existing SQLite installation: do not run this as an in-place upgrade.** Back up SQLite (including WAL/SHM), its matching auth secret and all private volumes first. Startup fails closed while `ARZ_DATA_DIR/app.sqlite` exists; no automatic migration occurs. Do not reset `app-data` or move/delete the file to bypass the guard. The tested `apps/api/src/database-cli.ts` supports explicitly authorized snapshot, transfer and full-content verification. The migrated local ORG-280 installation uses the private environment and separate target-volume override in the [cutover record](docs/architecture/postgres-cutover.md), not the fresh-install defaults above.
+
+PostgreSQL is a fourth service, **db**, pinned to PostgreSQL 17 on a private internal network shared only with the api. It has no published host port, front/workspace access, application files or CLI logins. The api waits for its healthcheck before starting. The three application services are described below.
+
+The three application services are **app**, the front (the web app's static files and a proxy to the api; the only published port, with no data or logins), **api** (API, agents and connectors; reached only through the front) and **workspace**, where worktrees are built and tested. The workspace preinstalls no language or database: agents read each repository, then install what it needs without root through pixi (conda-forge: Node, Python, Go, Java, Ruby, PostgreSQL, MySQL, Redis, MongoDB…), start its services on their own ports and run commands, with the `env_up`/`env_exec`/`env_status`/`env_down` tools. Nothing is written into the repository. The workspace shares only the `workspaces` volume and a socket folder with the api (no network between them), is on Docker's default bridge network for downloads (each environment gets its own private network with internet, through pasta), never sees the api's data or logins, and runs every command in bubblewrap with only that person's worktree in view. Each environment has its own process numbers and `/proc` (the workspace container runs with unmasked system paths for this, still unprivileged and without capabilities), so none sees or signals another's processes; on hosts that forbid it the workspace says so at startup. Each environment gets 2 CPUs (by affinity) and 4 GB of memory (a watchdog stops everything it runs above that), inside a 4 CPU / 8 GB container; worktrees, environments and the package cache share a 40 GB quota, freed by removing the least recently used environments. Services stop after 30 minutes without use and are removed with their worktree. Git is not available inside it (commits and pushes stay in the api, with the person's own GitHub login).
 
 1. First run: the server has no accounts and shows **Set up Arzov Org**. An authorized operator reads the one-time token on the host: `docker compose exec api cat /data/setup-token`. Do not paste it into chat, logs, screenshots or Git.
 2. Enter the token, your name, email and password, and the first organization's name and key. You become the instance owner and that organization's admin; the token file is deleted. There is no default account, initial password or public signup: everyone else joins by invitation.
@@ -45,7 +49,7 @@ The server owner opens **Publishing** and picks how the app is reachable; the ap
 | Primary agents with direct nondelegating subagents across three harnesses; immutable, always-included `org-*` system skills | Per-person OS users (see agent access below) |
 | Better Auth, token-protected first setup, revocable cookies | Agent-driven definition editing, PR approval and release automation |
 | Hashed, expiring, single-use collaborator invitation tokens | Google Drive, GCP and GitHub write operations |
-| SQLite/Drizzle migrations; agent/skill version history; private personal skills and reviewed organization publication | Automatic import, backup and recovery |
+| PostgreSQL/Drizzle migrations; explicit SQLite snapshot/transfer/verification CLI; agent/skill version history; private personal skills and reviewed organization publication | Automatic import, backup and recovery |
 | Responsive sidebar, light/dark theme, seven-lane board/list and task details | Backups/recovery automation, audit trail |
 | In-app publishing (Cloudflare Tunnel on your own domain, ngrok fixed address) and optional TOTP two-step verification | Custom-domain automation |
 | Tasks: markdown Objective + checklist, organization labels (an admin-managed vocabulary that replaces task type and department; Tasks → Configuration) with filter, registered repository and manual PR references; per-organization scope/counters, priority, target date; acceptance/cancellation requires resolution; comments (observations that never change the task: author edits, author or admin deletes) | Worktree creation when a task starts; connectors and release activation |
@@ -62,12 +66,12 @@ Profiles are metadata, not authenticated or running providers. Opening the catal
 
 | Concern | Source |
 |---|---|
-| Organization definitions and runtime instructions | Per-organization SQLite records; versioned agents/skills and definition-change `ORG` tasks, not Git files |
+| Organization definitions and runtime instructions | Per-organization PostgreSQL records; versioned agents/skills and definition-change `ORG` tasks, not Git files |
 | System definitions | `packages/definitions/builtins/`: immutable `org-*` skills included on every agent; default CEO |
 | Import source | A folder with `config/`, `organization/`, `projects/`, `agents/`, `skills/` ; explicit import (operator command or the `definitions_import` agent tool), never automatic Git synchronization |
 | Web/backend | `apps/web/`, `apps/api/` |
-| Definitions, import validation and SQLite adapters | `packages/definitions/`, `packages/configuration/`, `packages/persistence/` |
-| Operational data | Private data volume: accounts, sessions, invitation digests, tasks and organization definitions |
+| Definitions, import validation and PostgreSQL adapters | `packages/definitions/`, `packages/configuration/`, `packages/persistence/` |
+| Operational data | Private PostgreSQL volume: accounts, sessions, invitation digests, tasks and organization definitions; separate application/auth-secret and CLI-login volumes |
 | Persistence contract | [Ownership](docs/architecture/persistence-ownership.md); Git is not a bidirectional sync target |
 | Acceptance and evidence | `tests/acceptance/`; [first-slice contract](docs/architecture/first-slice.md) and [validation](docs/architecture/validation.md) are historical slice records, not current verification |
 | Task workflow | [Task contract](packages/definitions/builtins/skills/org-tasks/references/task-policy.md); [workspace contract](docs/architecture/tasks-slice.md) and [validation](docs/architecture/tasks-validation.md) retain historical evidence |
@@ -87,11 +91,11 @@ The database is the source of truth per organization. Startup does not reconcile
 
 The product assumes no branch model: how a company branches, opens pull requests and merges lives in its own skills. Admins may optionally describe a branch model on a project's repository (informational only; Projects shows it). This metadata never authorizes Git writes or branch deletion.
 
-Prior snapshots/reconciliation records are historical, not upgrade/recovery guarantees. Back up before upgrades/imports. Deployed migrations `0013_definitions.sql` and `0014_publication_targets.sql` remain unchanged; forward `0015_task_attachments.sql` adds `labels` and `pull_requests` JSON arrays defaulting to `[]`, preserving existing tasks, references, versions, events and counters. Definition transfer stays explicit import; no reset or automatic snapshot recovery.
+Prior SQLite migrations, snapshots and reconciliation records are historical, not PostgreSQL upgrade/recovery guarantees. Legacy SQLite migrations and the native SQLite dependency remain only for explicit offline transfer. Definition import is not database migration; no reset or automatic snapshot recovery. Follow the [migration contract](docs/architecture/postgres-migration.md) before any existing-installation cutover.
 
 ## Development and Validation
 
-Requirements: Node 24.11–24.x, pnpm 10.14.0; native SQLite dependency may require the platform's compiler toolchain.
+Requirements: Node 24.11–24.x, pnpm 10.14.0 and an operator-provided PostgreSQL database. Before starting the native API, privately export `DATABASE_URL` with a `postgres://` or `postgresql://` URL for that database (use its reachable host, not Compose-only `db`). The API requires it and has no SQLite fallback. Keep `ARZ_DATA_DIR` for auth-secret, setup tokens and private runtime files. The retained SQLite dependency is for explicit offline transfer only and may require the platform's compiler toolchain.
 
 ```sh
 pnpm install --frozen-lockfile

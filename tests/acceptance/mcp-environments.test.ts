@@ -1,10 +1,9 @@
-import Database from 'better-sqlite3';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createApp } from '../../apps/api/src/app.ts';
+import { connectionFor, createApp } from '../app-fixture.ts';
 import type { AgentRunner, RunInput } from '../../packages/runner/src/claude.ts';
 import { openPersistence } from '../../packages/persistence/src/index.ts';
 import { DEFINITIONS } from '../definitions-fixture.ts';
@@ -87,12 +86,11 @@ describe('build and test environments through the agent tools', () => {
   }
   /** A worktree of the admin's in the organization's workspace folder, as worktree_create leaves it. */
   async function worktree(id = 'abcd1234', path = join(directory, 'workspaces', 'ARZ', 'someone', 'acme', 'web', id)) {
-    const store = openPersistence(join(directory, 'app.sqlite'));
-    const admin = store.findUser('admin@arzov.local')!;
-    const organization = store.organizations.of(admin.id)[0]!;
+    const store = await openPersistence(await connectionFor(join(directory, 'app.sqlite')));
+    const admin = (await store.findUser('admin@arzov.local'))!;
+    const organization = (await store.organizations.of(admin.id))[0]!;
     await mkdir(path, { recursive: true });
-    store.worktrees.in(organization.id).add({ id, userId: admin.id, repository: 'acme/web', branch: 'topic', taskId: null, path }, new Date());
-    store.close();
+    await store.worktrees.in(organization.id).add({ id, userId: admin.id, repository: 'acme/web', branch: 'topic', taskId: null, path }, new Date());
     return { admin, path };
   }
 
@@ -150,16 +148,15 @@ describe('build and test environments through the agent tools', () => {
     await withRunToken(async (token) => {
       expect((await call(token, 'env_status')).data).toEqual({ error: 'The workspace is not running on this server.' });
     });
-    const store = openPersistence(join(directory, 'app.sqlite'));
-    const admin = store.findUser('admin@arzov.local')!;
-    const actor = { id: admin.id, role: 'admin' as const, organizationId: store.organizations.of(admin.id)[0]!.id };
+    const store = await openPersistence(await connectionFor(join(directory, 'app.sqlite')));
+    const admin = (await store.findUser('admin@arzov.local'))!;
+    const actor = { id: admin.id, role: 'admin' as const, organizationId: (await store.organizations.of(admin.id))[0]!.id };
     const client = fake();
     await createEnvironmentActions({ persistence: store, workspace: client, workspacesRoot: join(directory, 'workspaces') }).forget(actor, path);
     expect(client.down).toHaveBeenCalledWith({ organization: 'ARZ', person: admin.id }, path, true);
     (client.down as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error('gone'));
     await expect(createEnvironmentActions({ persistence: store, workspace: client, workspacesRoot: join(directory, 'workspaces') }).forget(actor, path)).resolves.toBeUndefined();
     await expect(createEnvironmentActions({ persistence: store }).forget(actor, path)).resolves.toBeUndefined();
-    store.close();
   });
 
   it('lets the person see their environments and stop or remove one from the app; starting stays with the agent', async () => {

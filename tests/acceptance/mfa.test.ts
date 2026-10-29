@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createApp } from '../../apps/api/src/app.ts';
+import { createApp } from '../app-fixture.ts';
 import { totp } from '../totp.ts';
 
 const origin = 'http://localhost:3000';
@@ -69,6 +69,13 @@ describe('two-step verification: enrollment, sign-in with a code, backup codes',
     expect((await signIn({ email: 'owner@example.com', password, code: totp(secret, clock) })).statusCode).toBe(401);
     // The next step is accepted, and one step of clock drift is tolerated.
     expect((await signIn({ email: 'owner@example.com', password, code: totp(secret, clock, 1) })).statusCode).toBe(200);
+  });
+
+  it('confirms an enrollment once when the same code is submitted concurrently', async () => {
+    const started = (await call('POST', '/api/account/mfa/start', owner, { password })).json();
+    const results = await Promise.all([1, 2].map(() => call('POST', '/api/account/mfa/confirm', owner, { code: totp(started.secret, clock) })));
+    expect(results.map((entry) => entry.statusCode).sort()).toEqual([200, 400]);
+    expect(results.filter((entry) => entry.json().backupCodes)).toHaveLength(1);
   });
 
   it('accepts each backup code once and locks a person out after repeated wrong codes', async () => {

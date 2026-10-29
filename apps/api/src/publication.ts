@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { type openPersistence } from '../../../packages/persistence/src/index.ts';
 import type { createPublisher } from '../../../packages/runner/src/publisher.ts';
 
-type Persistence = ReturnType<typeof openPersistence>;
+type Persistence = Awaited<ReturnType<typeof openPersistence>>;
 export type Publisher = ReturnType<typeof createPublisher>;
 type Owner = { id: string; instanceOwner: boolean };
 
@@ -21,9 +21,9 @@ export function registerPublicationRoutes(server: FastifyInstance, options: {
   const { persistence, publisher, now } = options;
   const fail = (reply: FastifyReply, status: number, error: string, extra: object = {}) => reply.code(status).send({ error, ...extra });
   const view = async (publishing: Publisher, user: Owner) => ({
-    ...persistence.security.publication.get(), status: publishing.status(), secrets: { cloudflare: await publishing.hasSecret('cloudflare'), ngrok: await publishing.hasSecret('ngrok') },
+    ...await persistence.security.publication.get(), status: publishing.status(), secrets: { cloudflare: await publishing.hasSecret('cloudflare'), ngrok: await publishing.hasSecret('ngrok') },
     // Two-step verification is recommended on a public server, never required: the page warns with these numbers.
-    mfa: { you: persistence.security.mfa.enabled(user.id), missing: persistence.security.mfa.missing() },
+    mfa: { you: await persistence.security.mfa.enabled(user.id), missing: await persistence.security.mfa.missing() },
     // What the tunnel's route must point at.
     origin: publishing.origin,
   });
@@ -53,7 +53,7 @@ export function registerPublicationRoutes(server: FastifyInstance, options: {
     }
     const status = await context.publisher.apply({ mode, hostname });
     // What is recorded is what is actually running: a failed start leaves publishing off.
-    persistence.security.publication.set({ mode: status.state === 'error' ? 'off' : mode, hostname: status.state === 'error' ? null : hostname }, context.user.id, now());
+    await persistence.security.publication.set({ mode: status.state === 'error' ? 'off' : mode, hostname: status.state === 'error' ? null : hostname }, context.user.id, now());
     if (status.state === 'error') return fail(reply, 502, status.error ?? 'Publishing failed', { status });
     return view(context.publisher, context.user);
   });

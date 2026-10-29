@@ -18,8 +18,8 @@ import { GitHubError } from '../../../packages/runner/src/github.ts';
 import type { Connections } from './connections.ts';
 import type { RunContext } from './chat.ts';
 
-type Tasks = ReturnType<typeof openPersistence>['tasks'];
-type Definitions = ReturnType<typeof openPersistence>['definitions'];
+type Tasks = Awaited<ReturnType<typeof openPersistence>>['tasks'];
+type Definitions = Awaited<ReturnType<typeof openPersistence>>['definitions'];
 const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 const digest = (token: string) => createHash('sha256').update(token).digest('hex');
 
@@ -143,46 +143,46 @@ const tools = {
 type ToolName = keyof typeof tools;
 const summary = ({ id: _id, description: _description, createdBy: _by, ...task }: Task) => task;
 
-export function registerMcpRoutes(server: FastifyInstance, options: { environments?: EnvironmentActions; worktrees?: WorktreeActions; tasks: Tasks; definitions: Definitions; importFolder: (actor: TaskActor, folder: string) => Promise<{ task?: { identifier: string }; projects: number; agents: number; skills: number }>; repositories?: (userId: string) => Connections['repositories']; githubOrganization?: (actor: TaskActor) => string | null | undefined; identity?: (userId: string) => Connections['gitIdentity']; tokens: RunTokens; now: () => Date }): void {
+export function registerMcpRoutes(server: FastifyInstance, options: { environments?: EnvironmentActions; worktrees?: WorktreeActions; tasks: Tasks; definitions: Definitions; importFolder: (actor: TaskActor, folder: string) => Promise<{ task?: { identifier: string }; projects: number; agents: number; skills: number }>; repositories?: (userId: string) => Connections['repositories']; githubOrganization?: (actor: TaskActor) => Promise<string | null | undefined>; identity?: (userId: string) => Connections['gitIdentity']; tokens: RunTokens; now: () => Date }): void {
   const { tasks, now } = options;
   const needEnvironments = () => { if (!options.environments) throw new WorkspaceUnavailable(503, 'The workspace is not running on this server.'); return options.environments; };
   const needWorktrees = () => { if (!options.worktrees) throw new CloneError(503, 'Worktrees are not available on this server.'); return options.worktrees; };
   const handlers: { [name in ToolName]: (input: z.infer<typeof tools[name]['input']>, actor: TaskActor) => unknown } = {
-    list_tasks: ({ limit, assignee, ...query }, actor) => {
-      const result = tasks.in(actor.organizationId).list({ ...query, ...assignee ? { assigneeId: assignee === 'me' ? actor.id : 'none' } : {}, limit: limit ?? 50, offset: 0 });
+    list_tasks: async ({ limit, assignee, ...query }, actor) => {
+      const result = await tasks.in(actor.organizationId).list({ ...query, ...assignee ? { assigneeId: assignee === 'me' ? actor.id : 'none' } : {}, limit: limit ?? 50, offset: 0 });
       return { total: result.total, tasks: result.tasks.map(summary) };
     },
     worktree_create: (input, actor) => needWorktrees().create(actor, input),
-    worktree_list: (_input, actor) => ({ worktrees: needWorktrees().list(actor) }),
+    worktree_list: async (_input, actor) => ({ worktrees: await needWorktrees().list(actor) }),
     worktree_remove: ({ id, force }, actor) => needWorktrees().remove(actor, id, { force }),
-    list_labels: (_input, actor) => ({ labels: tasks.in(actor.organizationId).labels.list() }),
+    list_labels: async (_input, actor) => ({ labels: await tasks.in(actor.organizationId).labels.list() }),
     get_task: ({ identifier }, actor) => tasks.in(actor.organizationId).byIdentifier(identifier),
     create_task: ({ assignee, ...input }, actor) => tasks.in(actor.organizationId).create({ ...input, ...assignee !== undefined ? { assigneeId: assignee === 'me' ? actor.id : null } : {} }, actor, now()),
-    update_task: ({ identifier, assignee, ...patch }, actor) => {
+    update_task: async ({ identifier, assignee, ...patch }, actor) => {
       const scope = tasks.in(actor.organizationId);
-      return scope.patch(scope.byIdentifier(identifier).id, { ...patch, ...assignee !== undefined ? { assigneeId: assignee === 'me' ? actor.id : null } : {} }, actor, now());
+      return scope.patch((await scope.byIdentifier(identifier)).id, { ...patch, ...assignee !== undefined ? { assigneeId: assignee === 'me' ? actor.id : null } : {} }, actor, now());
     },
     catalog_get: (_input, actor) => definitions(actor).catalog(actor),
     agent_get: ({ key }, actor) => definitions(actor).agent(key),
-    agent_create: ({ key, ...input }, actor) => withTask(definitions(actor).createAgent(key, input, actor, now()), 'agent'),
-    agent_update: ({ key, ...input }, actor) => withTask(definitions(actor).updateAgent(key, input, actor, now()), 'agent'),
-    agent_remove: ({ key }, actor) => ({ removed: true, task: task(definitions(actor).removeAgent(key, actor, now()).task) }),
+    agent_create: async ({ key, ...input }, actor) => withTask(await definitions(actor).createAgent(key, input, actor, now()), 'agent'),
+    agent_update: async ({ key, ...input }, actor) => withTask(await definitions(actor).updateAgent(key, input, actor, now()), 'agent'),
+    agent_remove: async ({ key }, actor) => ({ removed: true, task: task((await definitions(actor).removeAgent(key, actor, now())).task) }),
     skill_get: ({ id }, actor) => definitions(actor).skill(id, actor),
-    skill_create: ({ name, scope, ...input }, actor) => withTask(definitions(actor).createSkill(name, input, scope, actor, now()), 'skill'),
-    skill_update: ({ id, ...input }, actor) => withTask(definitions(actor).updateSkill(id, input, actor, now()), 'skill'),
-    skill_remove: ({ id }, actor) => ({ removed: true, task: task(definitions(actor).removeSkill(id, actor, now()).task) }),
+    skill_create: async ({ name, scope, ...input }, actor) => withTask(await definitions(actor).createSkill(name, input, scope, actor, now()), 'skill'),
+    skill_update: async ({ id, ...input }, actor) => withTask(await definitions(actor).updateSkill(id, input, actor, now()), 'skill'),
+    skill_remove: async ({ id }, actor) => ({ removed: true, task: task((await definitions(actor).removeSkill(id, actor, now())).task) }),
     skill_fork: ({ id }, actor) => definitions(actor).forkSkill(id, actor, now()),
-    skill_publish: ({ id }, actor) => {
-      const result = definitions(actor).publishSkill(id, actor, now());
+    skill_publish: async ({ id }, actor) => {
+      const result = await definitions(actor).publishSkill(id, actor, now());
       return result.status === 'published' ? { status: 'published', skill: result.skill, task: task(result.task) } : { status: 'pending', task: task(result.task) };
     },
-    publication_list: (_input, actor) => ({ publications: definitions(actor).pendingPublications(actor) }),
+    publication_list: async (_input, actor) => ({ publications: await definitions(actor).pendingPublications(actor) }),
     publication_decide: ({ id, decision }, actor) => definitions(actor).decidePublication(id, decision, actor, now()),
-    project_create: ({ key, prefix, ...input }, actor) => withTask(definitions(actor).createProject(key, { ...input, prefix: prefix ?? key }, actor, now()), 'project'),
-    project_update: ({ key, ...input }, actor) => withTask(definitions(actor).updateProject(key, input, actor, now()), 'project'),
-    repository_add: ({ project, ...input }, actor) => withTask(definitions(actor).addRepository(project, input, actor, now()), 'repository'),
-    repository_update: ({ project, id, ...input }, actor) => withTask(definitions(actor).updateRepository(project, id, input, actor, now()), 'repository'),
-    repository_remove: ({ project, id }, actor) => ({ removed: true, task: task(definitions(actor).removeRepository(project, id, actor, now()).task) }),
+    project_create: async ({ key, prefix, ...input }, actor) => withTask(await definitions(actor).createProject(key, { ...input, prefix: prefix ?? key }, actor, now()), 'project'),
+    project_update: async ({ key, ...input }, actor) => withTask(await definitions(actor).updateProject(key, input, actor, now()), 'project'),
+    repository_add: async ({ project, ...input }, actor) => withTask(await definitions(actor).addRepository(project, input, actor, now()), 'repository'),
+    repository_update: async ({ project, id, ...input }, actor) => withTask(await definitions(actor).updateRepository(project, id, input, actor, now()), 'repository'),
+    repository_remove: async ({ project, id }, actor) => ({ removed: true, task: task((await definitions(actor).removeRepository(project, id, actor, now())).task) }),
     git_identity_get: async (_input, actor) => {
       const identity = gitIdentity(actor);
       return { identity: await identity.adopt().catch(() => identity.get()) };
@@ -197,20 +197,20 @@ export function registerMcpRoutes(server: FastifyInstance, options: { environmen
     },
     env_status: (_input, actor) => needEnvironments().list(actor),
     env_down: ({ worktree, remove }, actor) => needEnvironments().down(actor, worktree, remove),
-    list_task_comments: ({ identifier }, actor) => {
+    list_task_comments: async ({ identifier }, actor) => {
       const scope = tasks.in(actor.organizationId);
-      return { comments: scope.comments(scope.byIdentifier(identifier).id) };
+      return { comments: await scope.comments((await scope.byIdentifier(identifier)).id) };
     },
-    add_task_comment: ({ identifier, body }, actor) => {
+    add_task_comment: async ({ identifier, body }, actor) => {
       const scope = tasks.in(actor.organizationId);
-      return scope.comment(scope.byIdentifier(identifier).id, body, actor, now());
+      return scope.comment((await scope.byIdentifier(identifier)).id, body, actor, now());
     },
     definitions_import: async ({ folder }, actor) => {
       if (actor.role !== 'admin') throw new DefinitionError(403, 'Administrator required');
       const result = await options.importFolder(actor, folder);
       return { projects: result.projects, agents: result.agents, skills: result.skills, task: result.task?.identifier ?? null };
     },
-    list_repositories: (_input, actor) => github(actor).repositories(options.githubOrganization?.(actor)),
+    list_repositories: async (_input, actor) => github(actor).repositories(await options.githubOrganization?.(actor)),
     get_repository: ({ name }, actor) => github(actor).repository(name),
   };
   // The same stores the app uses, scoped to the person's organization: every permission check is the app's own.

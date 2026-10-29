@@ -3,9 +3,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Database from 'better-sqlite3';
-import { createApp } from '../../apps/api/src/app.ts';
+import { eq, sql } from 'drizzle-orm';
+import { schema } from '../../packages/persistence/src/index.ts';
+import { connectionFor, createApp } from '../app-fixture.ts';
 import { DEFINITIONS } from '../definitions-fixture.ts';
 import { undoLabelCatalog } from '../migration-fixture.ts';
+import { snapshotLegacy, replayLegacy } from '../legacy-postgres-fixture.ts';
 
 const origin = 'http://localhost:3000';
 const password = 'Synthetic-Phase-Four-2026!';
@@ -99,9 +102,8 @@ describe('phase 4 task labels and explicit attachments', () => {
 
   it('can retain a stranded legacy short reference while attaching a new registered repository', async () => {
     const task = (await create()).json().task;
-    const database = new Database(join(directory, 'app.sqlite'));
-    try { database.prepare('UPDATE task SET repositories = ? WHERE id = ?').run(JSON.stringify(['retired-repo']), task.id); }
-    finally { database.close(); }
+    const database = await connectionFor(join(directory, 'app.sqlite'));
+    await database.db.execute(sql`UPDATE task SET repositories = ${JSON.stringify(['retired-repo'])} WHERE id = ${task.id}`);
     const response = await call('PATCH', `/api/tasks/${task.id}`, { version: 1, repositories: ['retired-repo', 'Arzov/stg-api'] });
     expect(response.statusCode).toBe(200);
     expect(response.json().task.repositories).toEqual(['retired-repo', 'Arzov/stg-api']);
@@ -110,12 +112,9 @@ describe('phase 4 task labels and explicit attachments', () => {
 
   it('bounds large ORG repository lookups and reports skipped repositories instead of failing the task collection', async () => {
     const task = (await create({ projectKey: 'ORG' })).json().task;
-    const database = new Database(join(directory, 'app.sqlite'));
-    try {
-      const organizationId = (database.prepare("SELECT organization_id FROM task_project WHERE key = 'ORG' LIMIT 1").get() as { organization_id: string }).organization_id;
-      const insert = database.prepare('INSERT INTO repository (id, organization_id, project_key, github, layer, purpose, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)');
-      for (let index = 0; index < 101; index++) insert.run(`bulk-${index}`, organizationId, 'ORG', `BulkOrg/repo-${index}`, 'Test', 'Bounded synthetic lookup', Date.now());
-    } finally { database.close(); }
+    const database = await connectionFor(join(directory, 'app.sqlite'));
+    const organizationId = (await database.db.select().from(schema.taskProject).where(eq(schema.taskProject.key, 'ORG')).limit(1))[0]!.organizationId;
+    for (let index = 0; index < 101; index++) await database.db.insert(schema.repository).values({ id: `bulk-${index}`, organizationId, projectKey: 'ORG', github: `BulkOrg/repo-${index}`, layer: 'Test', purpose: 'Bounded synthetic lookup', createdAt: new Date() });
     await app.close();
     const linkedPullRequests = vi.fn(async (names: string[], identifiers: string[]) => {
       if (names.length > 100) throw new Error('Lookup exceeded the provider boundary');
@@ -131,9 +130,8 @@ describe('phase 4 task labels and explicit attachments', () => {
 
   it('deduplicates task IDs, safely skips missing tasks, and returns empty arrays without a repository provider call', async () => {
     const task = (await create()).json().task;
-    const database = new Database(join(directory, 'app.sqlite'));
-    try { database.prepare('DELETE FROM repository').run(); }
-    finally { database.close(); }
+    const database = await connectionFor(join(directory, 'app.sqlite'));
+    await database.db.delete(schema.repository);
     await app.close();
     const linkedPullRequests = vi.fn(async () => ({ linked: {}, inaccessible: [] }));
     app = await createApp({ ...settings(), connections: () => ({ repositories: { linkedPullRequests } as never }) });
@@ -144,17 +142,16 @@ describe('phase 4 task labels and explicit attachments', () => {
   });
 
   it('caps manual PR lookup work across tasks and reports omitted references', async () => {
-    const database = new Database(join(directory, 'app.sqlite'));
-    const organizationId = (database.prepare('SELECT organization_id FROM task_project WHERE key = ? LIMIT 1').get('STG') as { organization_id: string }).organization_id;
-    const actor = database.prepare('SELECT id FROM user WHERE email = ?').get('admin@arzov.local') as { id: string };
-    database.close();
+    const database = await connectionFor(join(directory, 'app.sqlite'));
+    const organizationId = (await database.db.select().from(schema.taskProject).where(eq(schema.taskProject.key, 'STG')).limit(1))[0]!.organizationId;
+    const actor = (await database.db.select().from(schema.user).where(eq(schema.user.email, 'admin@arzov.local')))[0]!;
     const persistence = await import('../../packages/persistence/src/index.ts');
-    const store = persistence.openPersistence(join(directory, 'app.sqlite'));
-    const tasks = Array.from({ length: 6 }, (_, index) => store.tasks.in(organizationId).create({
+    const store = await persistence.openPersistence(database);
+    const tasks = [];
+    for (let index = 0; index < 6; index++) tasks.push(await store.tasks.in(organizationId).create({
       title: `Budget ${index}`, projectKey: 'STG', repositories: ['Arzov/stg-api'],
       pullRequests: Array.from({ length: 20 }, (_unused, ref) => ({ repository: 'Arzov/stg-api', number: index * 20 + ref + 1 })),
     }, { id: actor.id, role: 'admin', organizationId }, new Date()));
-    store.close();
     await app.close();
     const linkedPullRequests = vi.fn(async (names: string[], identifiers: string[], refs?: Record<string, { repository: string; number: number }[]>) => ({ linked: Object.fromEntries(identifiers.map(identifier => [identifier, refs?.[identifier] ?? []])), inaccessible: [] }));
     app = await createApp({ ...settings(), connections: () => ({ repositories: { linkedPullRequests } as never }) });
@@ -168,12 +165,14 @@ describe('phase 4 task labels and explicit attachments', () => {
     await defineLabels('old-test');
     const task = (await create({ repositories: ['Arzov/stg-api'], labels: ['old-test'], pullRequests: [] })).json().task;
     await app.close();
+    await snapshotLegacy(join(directory, 'app.sqlite'));
     const legacy = new Database(join(directory, 'app.sqlite'));
     try {
       undoLabelCatalog(legacy);
       legacy.exec('DROP TABLE user_mfa; DROP TABLE publication; ALTER TABLE task DROP COLUMN labels; ALTER TABLE task DROP COLUMN pull_requests;');
       legacy.prepare('DELETE FROM __drizzle_migrations WHERE created_at >= ?').run(1793000000015);
     } finally { legacy.close(); }
+    await replayLegacy(join(directory, 'app.sqlite'));
     app = await createApp(settings());
     expect((await call('GET', `/api/tasks/${task.id}`)).json().task).toMatchObject({ identifier: task.identifier, version: 1, repositories: task.repositories, labels: [], pullRequests: [] });
     expect((await call('GET', `/api/tasks/${task.id}/events`)).json().events).toHaveLength(1);

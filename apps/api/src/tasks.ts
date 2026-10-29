@@ -45,12 +45,12 @@ const labelInput = z.strictObject({ name: z.string().max(200) });
 const labelParams = z.strictObject({ name: z.string().min(1).max(200) });
 
 export function registerTaskRoutes(server: FastifyInstance, options: {
-  tasks: ReturnType<typeof openPersistence>['tasks'];
+  tasks: Awaited<ReturnType<typeof openPersistence>>['tasks'];
   authorize: (request: FastifyRequest, reply: FastifyReply) => Promise<TaskActor | undefined>;
   now: () => Date;
-  publication?: (taskId: string, actor: TaskActor) => ReturnType<ReturnType<ReturnType<typeof openPersistence>['definitions']['in']>['publication']>;
+  publication?: (taskId: string, actor: TaskActor) => ReturnType<ReturnType<Awaited<ReturnType<typeof openPersistence>>['definitions']['in']>['publication']>;
   /** Each project's full registered identities; ORG includes the organization's union. */
-  projects?: (organizationId: string) => { key: string; repositories: string[] }[];
+  projects?: (organizationId: string) => Promise<{ key: string; repositories: string[] }[]>;
   /** The viewer's own GitHub access: pull requests appear only where that person can read. */
   github?: (userId: string) => Pick<ReturnType<typeof createGitHub>, 'linkedPullRequests'> | undefined;
 }): void {
@@ -60,7 +60,7 @@ export function registerTaskRoutes(server: FastifyInstance, options: {
     async (request: FastifyRequest, reply: FastifyReply) => {
       const actor = await options.authorize(request, reply);
       if (!actor) return;
-      try { return operation(request, reply, actor); }
+      try { return await operation(request, reply, actor); }
       catch (error) {
         // The existing auth error handler intentionally normalizes thrown 4xx errors.
         // Send known task errors locally so genuine 403/404/409 retain their contract.
@@ -78,7 +78,11 @@ export function registerTaskRoutes(server: FastifyInstance, options: {
     if (!parsed.success) return reply.code(400).send({ error: 'Invalid request' });
     const github = options.github?.(actor.id);
     if (!github || !options.projects) return reply.code(503).send({ error: 'GitHub is not available' });
-    const tasks = [...new Set(parsed.data.ids)].flatMap((id) => { try { return [options.tasks.in(actor.organizationId).get(id)]; } catch { return []; } });
+    const tasks: Task[] = [];
+    for (const id of new Set(parsed.data.ids)) {
+      try { tasks.push(await options.tasks.in(actor.organizationId).get(id)); }
+      catch { /* Missing or inaccessible tasks do not appear in the results. */ }
+    }
     const pullRequests: Record<string, LinkedPullRequest[]> = {};
     const inaccessible: string[] = [];
     const limited: string[] = [];
@@ -87,7 +91,7 @@ export function registerTaskRoutes(server: FastifyInstance, options: {
     const selectedRepositories = new Set<string>();
     const selectedPullRequests = new Set<string>();
     try {
-      for (const project of options.projects(actor.organizationId)) {
+      for (const project of await options.projects(actor.organizationId)) {
         const scoped = tasks.filter((task) => task.projectKey === project.key);
         const groups = new Map<string, { names: string[]; tasks: Task[]; manual: Record<string, TaskPullRequest[]> }>();
         for (const task of scoped) {
@@ -144,55 +148,55 @@ export function registerTaskRoutes(server: FastifyInstance, options: {
   // The label vocabulary: everyone reads it; only administrators add or remove labels.
   const administrators = (operation: (request: FastifyRequest, reply: FastifyReply, actor: TaskActor) => unknown) =>
     route((request, reply, actor) => actor.role === 'admin' ? operation(request, reply, actor) : reply.code(403).send({ error: 'Administrator required to manage labels' }));
-  server.get('/api/labels', route((_request, _reply, actor) => ({ labels: options.tasks.in(actor.organizationId).labels.list() })));
-  server.post('/api/labels', administrators((request, reply, actor) => {
+  server.get('/api/labels', route(async (_request, _reply, actor) => ({ labels: await options.tasks.in(actor.organizationId).labels.list() })));
+  server.post('/api/labels', administrators(async (request, reply, actor) => {
     const tasks = options.tasks.in(actor.organizationId);
     const { name } = labelInput.parse(request.body);
-    const before = tasks.labels.list().length;
-    const labels = tasks.labels.add(name, actor.id, options.now());
+    const before = (await tasks.labels.list()).length;
+    const labels = await tasks.labels.add(name, actor.id, options.now());
     return reply.code(labels.length > before ? 201 : 200).send({ labels });
   }));
-  server.delete('/api/labels/:name', administrators((request, _reply, actor) => ({ labels: options.tasks.in(actor.organizationId).labels.remove(labelParams.parse(request.params).name) })));
+  server.delete('/api/labels/:name', administrators(async (request, _reply, actor) => ({ labels: await options.tasks.in(actor.organizationId).labels.remove(labelParams.parse(request.params).name) })));
 
   server.get('/api/tasks', route((request, _reply, actor) => options.tasks.in(actor.organizationId).list(listInput.parse(request.query))));
-  server.post('/api/tasks', { bodyLimit: 128 * 1024 }, route((request, reply, actor) => {
-    const task = options.tasks.in(actor.organizationId).create(createInput.parse(request.body), actor, options.now());
+  server.post('/api/tasks', { bodyLimit: 128 * 1024 }, route(async (request, reply, actor) => {
+    const task = await options.tasks.in(actor.organizationId).create(createInput.parse(request.body), actor, options.now());
     return reply.code(201).send({ task });
   }));
-  server.get('/api/tasks/:id', route((request, _reply, actor) => {
-    const task = options.tasks.in(actor.organizationId).get(idInput.parse(request.params).id);
-    return { task, publication: options.publication?.(task.id, actor) ?? null };
+  server.get('/api/tasks/:id', route(async (request, _reply, actor) => {
+    const task = await options.tasks.in(actor.organizationId).get(idInput.parse(request.params).id);
+    return { task, publication: await options.publication?.(task.id, actor) ?? null };
   }));
-  server.patch('/api/tasks/:id', { bodyLimit: 128 * 1024 }, route((request, _reply, actor) => ({
-    task: options.tasks.in(actor.organizationId).patch(idInput.parse(request.params).id, patchInput.parse(request.body), actor, options.now()),
+  server.patch('/api/tasks/:id', { bodyLimit: 128 * 1024 }, route(async (request, _reply, actor) => ({
+    task: await options.tasks.in(actor.organizationId).patch(idInput.parse(request.params).id, patchInput.parse(request.body), actor, options.now()),
   })));
-  server.post('/api/tasks/:id/archive', route((request, _reply, actor) => ({
-    task: options.tasks.in(actor.organizationId).setArchived(idInput.parse(request.params).id, true, reviewInput.parse(request.body).version, actor, options.now()),
+  server.post('/api/tasks/:id/archive', route(async (request, _reply, actor) => ({
+    task: await options.tasks.in(actor.organizationId).setArchived(idInput.parse(request.params).id, true, reviewInput.parse(request.body).version, actor, options.now()),
   })));
-  server.post('/api/tasks/:id/restore', route((request, _reply, actor) => ({
-    task: options.tasks.in(actor.organizationId).setArchived(idInput.parse(request.params).id, false, reviewInput.parse(request.body).version, actor, options.now()),
+  server.post('/api/tasks/:id/restore', route(async (request, _reply, actor) => ({
+    task: await options.tasks.in(actor.organizationId).setArchived(idInput.parse(request.params).id, false, reviewInput.parse(request.body).version, actor, options.now()),
   })));
   // Permanent deletion is an administrator action with an exact typed confirmation.
-  server.delete('/api/tasks/:id', route((request, _reply, actor) => {
+  server.delete('/api/tasks/:id', route(async (request, _reply, actor) => {
     const { id } = idInput.parse(request.params);
     deleteInput.parse(request.body ?? {});
     if (actor.role !== 'admin') throw new TaskError(403, 'Administrator required to delete tasks');
-    options.tasks.in(actor.organizationId).remove(id);
+    await options.tasks.in(actor.organizationId).remove(id);
     return { deleted: true };
   }));
   // Observations on a task: anyone in the organization writes them; only the author edits, the author or an admin deletes.
-  server.get('/api/tasks/:id/comments', route((request, _reply, actor) => ({ comments: options.tasks.in(actor.organizationId).comments(idInput.parse(request.params).id) })));
-  server.post('/api/tasks/:id/comments', { bodyLimit: 64 * 1024 }, route((request, reply, actor) => reply.code(201).send({
-    comment: options.tasks.in(actor.organizationId).comment(idInput.parse(request.params).id, commentInput.parse(request.body).body, actor, options.now()),
+  server.get('/api/tasks/:id/comments', route(async (request, _reply, actor) => ({ comments: await options.tasks.in(actor.organizationId).comments(idInput.parse(request.params).id) })));
+  server.post('/api/tasks/:id/comments', { bodyLimit: 64 * 1024 }, route(async (request, reply, actor) => reply.code(201).send({
+    comment: await options.tasks.in(actor.organizationId).comment(idInput.parse(request.params).id, commentInput.parse(request.body).body, actor, options.now()),
   })));
-  server.patch('/api/tasks/:id/comments/:commentId', { bodyLimit: 64 * 1024 }, route((request, _reply, actor) => {
+  server.patch('/api/tasks/:id/comments/:commentId', { bodyLimit: 64 * 1024 }, route(async (request, _reply, actor) => {
     const { id, commentId } = commentParams.parse(request.params);
-    return { comment: options.tasks.in(actor.organizationId).editComment(id, commentId, commentInput.parse(request.body).body, actor, options.now()) };
+    return { comment: await options.tasks.in(actor.organizationId).editComment(id, commentId, commentInput.parse(request.body).body, actor, options.now()) };
   }));
-  server.delete('/api/tasks/:id/comments/:commentId', route((request, _reply, actor) => {
+  server.delete('/api/tasks/:id/comments/:commentId', route(async (request, _reply, actor) => {
     const { id, commentId } = commentParams.parse(request.params);
-    options.tasks.in(actor.organizationId).removeComment(id, commentId, actor);
+    await options.tasks.in(actor.organizationId).removeComment(id, commentId, actor);
     return { deleted: true };
   }));
-  server.get('/api/tasks/:id/events', route((request, _reply, actor) => ({ events: options.tasks.in(actor.organizationId).events(idInput.parse(request.params).id) })));
+  server.get('/api/tasks/:id/events', route(async (request, _reply, actor) => ({ events: await options.tasks.in(actor.organizationId).events(idInput.parse(request.params).id) })));
 }

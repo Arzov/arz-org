@@ -2,7 +2,7 @@
  * Case-insensitive per-identity FIFO fencing, independent across identities.
  * Single backend process/application instance only: this in-memory lock cannot
  * coordinate replicas, cluster workers, or another application on the same DB.
- * Keep asynchronous credential work here, never inside a SQLite transaction.
+ * Keep credential hashing and provider calls outside database transactions.
  */
 export function createCredentialLock() {
   const tails = new Map<string, Promise<void>>();

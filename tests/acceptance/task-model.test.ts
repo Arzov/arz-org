@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createApp } from '../../apps/api/src/app.ts';
+import { createApp } from '../app-fixture.ts';
 import { validateTransition } from '../../packages/domain/src/tasks.ts';
 import { DEFINITIONS } from '../definitions-fixture.ts';
 

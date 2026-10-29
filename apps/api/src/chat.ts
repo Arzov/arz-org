@@ -24,7 +24,7 @@ const idInput = z.strictObject({ id: z.string().min(1).max(128) });
 // Each person's runs use their own runtime login; the reference names the source, never a credential.
 const accountRef = (userId: string, harness: Harness) => `user-${userId}-${harness}-login`;
 
-type Persistence = ReturnType<typeof openPersistence>;
+type Persistence = Awaited<ReturnType<typeof openPersistence>>;
 export type ChatActor = TaskActor & { email: string };
 /** Per-run MCP wiring (URL, token, Claude config file) and its cleanup. */
 /** `progress` puts live output (of workspace commands) into the run's work log. */
@@ -53,7 +53,7 @@ function assertChoice(harness: Harness, model: string, effort: string | null) {
   if (!isValidModel(harness, model) || !isValidEffort(harness, effort)) throw new TaskError(400, 'Unsupported model or effort for this runtime');
 }
 
-export function registerChatRoutes(server: FastifyInstance, options: {
+export async function registerChatRoutes(server: FastifyInstance, options: {
   persistence: Persistence;
   runner?: AgentRunner;
   runContext?: RunContext;
@@ -72,9 +72,9 @@ export function registerChatRoutes(server: FastifyInstance, options: {
   workspacesRoot?: string;
   /** What the person may do in each repository, as GitHub tells them. */
   access?: (userId: string, repositories: string[]) => Promise<Record<string, RepositoryAccess>> | undefined;
-}): void {
+}): Promise<void> {
   const { persistence, now } = options;
-  persistence.chat.failInterrupted(now());
+  await persistence.chat.failInterrupted(now());
   // Active runs by session, so a user can stop them.
   const active = new Map<string, AbortController>();
   const route = (operation: (request: FastifyRequest, reply: FastifyReply, actor: ChatActor) => unknown) =>
@@ -90,19 +90,19 @@ export function registerChatRoutes(server: FastifyInstance, options: {
     };
 
   /** Only primary agents (reporting to nobody) talk with people; subagents are reached by delegation. */
-  function primaryAgent(key: string, actor: ChatActor) {
-    const agent = persistence.definitions.in(actor.organizationId).agents().find((entry) => entry.key === key);
+  async function primaryAgent(key: string, actor: ChatActor) {
+    const agent = (await persistence.definitions.in(actor.organizationId).agents()).find((entry) => entry.key === key);
     if (!agent || agent.reportsTo) throw new TaskError(400, 'Only primary agents can be selected');
   }
 
   /** A project of the organization to work on (not the reserved organization scope). */
-  function findProject(key: string | null | undefined, actor: ChatActor) {
+  async function findProject(key: string | null | undefined, actor: ChatActor) {
     if (!key) return undefined;
-    const found = persistence.definitions.in(actor.organizationId).projects().find((entry) => entry.key === key && !entry.system);
+    const found = (await persistence.definitions.in(actor.organizationId).projects()).find((entry) => entry.key === key && !entry.system);
     if (!found) throw new TaskError(400, 'Unknown project');
     return found;
   }
-  type Project = NonNullable<ReturnType<typeof findProject>>;
+  type Project = NonNullable<Awaited<ReturnType<typeof findProject>>>;
   // GitHub decides access; the agent is told, so it says what is missing instead of failing on it.
   const ACCESS: Partial<Record<RepositoryAccess, string>> = {
     write: 'you can push', read: 'read only: you cannot push', none: 'no access on GitHub: tell the person and suggest they ask for it', disconnected: 'GitHub is not connected: ask the person to connect it in Connectors',
@@ -124,25 +124,34 @@ export function registerChatRoutes(server: FastifyInstance, options: {
     let resultError: string | null = null;
     // Runtimes that do not name the delegated agent (Codex) delegate to the only subagent there is; other names are ignored.
     const subagentFor = (type: string) => prepared?.subagents.some((agent) => agent.key === type) ? type : !type && prepared?.subagents.length === 1 ? prepared.subagents[0]!.key : undefined;
-    const onEvent = (event: RuntimeEvent) => {
-      if (event.kind === 'session') chat.markSessionStarted(run, adapter.presetSession ? undefined : event.sessionId);
-      else if (event.kind === 'activity') chat.activity(run, event.agent, event.text, now());
-      else if (event.kind === 'thinking') chat.activity(run, event.agent, event.text, now(), 'thinking');
-      else if (event.kind === 'text') chat.append(run.sessionId, event.agent, event.text, run.runId, null, now());
+    // Runner and MCP progress callbacks are synchronous. Serialize their writes and drain before finishing,
+    // retaining rejection state without leaving an unhandled promise while the runtime is still running.
+    let writes = Promise.resolve();
+    let writeFailure: unknown;
+    const enqueue = (operation: () => Promise<unknown>) => {
+      writes = writes.then(operation).then(() => undefined, (error: unknown) => { writeFailure ??= error; });
+    };
+    const drain = async () => { await writes; if (writeFailure !== undefined) throw writeFailure; };
+    const onEvent = async (event: RuntimeEvent) => {
+      if (event.kind === 'session') await chat.markSessionStarted(run, adapter.presetSession ? undefined : event.sessionId);
+      else if (event.kind === 'activity') await chat.activity(run, event.agent, event.text, now());
+      else if (event.kind === 'thinking') await chat.activity(run, event.agent, event.text, now(), 'thinking');
+      else if (event.kind === 'text') await chat.append(run.sessionId, event.agent, event.text, run.runId, null, now());
       else if (event.kind === 'delegation-started' && subagentFor(event.agentType)) {
         const agentKey = subagentFor(event.agentType)!;
         const inherited = inheritRuntimeSelection({ harness: run.harness, model, accountRef: accountRef(actor.id, run.harness), conversationId: run.sessionId }, [run.harness]);
-        chat.startDelegation(run, { ref: event.ref, agentKey, description: event.description, model: inherited.model, origin: inherited.origin, now: now() });
-        chat.activity(run, 'worker', `Delegated to ${agentKey}: ${event.description || 'subagent task'}`, now(), 'delegation');
+        await chat.startDelegation(run, { ref: event.ref, agentKey, description: event.description, model: inherited.model, origin: inherited.origin, now: now() });
+        await chat.activity(run, 'worker', `Delegated to ${agentKey}: ${event.description || 'subagent task'}`, now(), 'delegation');
       } else if (event.kind === 'delegation-finished') {
-        if (chat.finishDelegation(run.runId, event.ref, event.succeeded, now())) chat.activity(run, 'worker', event.succeeded ? 'Subagent finished' : 'Subagent failed', now(), 'delegation');
+        if (await chat.finishDelegation(run.runId, event.ref, event.succeeded, now())) await chat.activity(run, 'worker', event.succeeded ? 'Subagent finished' : 'Subagent failed', now(), 'delegation');
       }
       else if (event.kind === 'result') resultError = event.isError ? event.text || 'The runtime reported an error' : null;
     };
-    const context = options.runContext?.(run, actor, (text) => chat.activity(run, 'ceo', text, now(), 'output'));
+    let context: ReturnType<RunContext> | undefined;
     const controller = new AbortController();
     active.set(run.sessionId, controller);
     try {
+      context = options.runContext?.(run, actor, (text) => enqueue(() => chat.activity(run, 'ceo', text, now(), 'output')));
       const personal = options.environment?.(actor.id);
       const project = projectContext(found, found && await options.access?.(actor.id, found.repositories.map((repository) => repository.github))?.catch(() => undefined));
       prepared = await options.workspace(run, actor);
@@ -159,7 +168,7 @@ export function registerChatRoutes(server: FastifyInstance, options: {
       const plain = { ...built, env: { ...personal?.env, ...built.env } };
       // Inside the sandbox the run sees only its own home and folder: the app's data, other homes and the shared temp folder are hidden.
       // Of all worktrees, only the person's own in this organization: /workspaces/<ORG>/<person>.
-      const own = write && options.workspacesRoot ? join(options.workspacesRoot, persistence.organizations.get(actor.organizationId)!.key, actor.id) : undefined;
+      const own = write && options.workspacesRoot ? join(options.workspacesRoot, (await persistence.organizations.get(actor.organizationId))!.key, actor.id) : undefined;
       if (own) mkdirSync(own, { recursive: true, mode: 0o700 });
       const invocation = write ? sandboxed(plain, {
         uid: process.getuid?.() ?? 1000, gid: process.getgid?.() ?? 1000, home: home!, workspace: prepared.cwd, cwd: prepared.cwd,
@@ -171,10 +180,14 @@ export function registerChatRoutes(server: FastifyInstance, options: {
       // A momentary provider error before any output is tried again (up to three times in all): nothing was done yet, so repeating is safe.
       let tries = 0;
       let produced = false;
-      const attempt = () => runner.run({ invocation, prompt, parse: adapter.parse, diagnose: adapter.diagnose, signal: controller.signal, onEvent: (event) => {
-        if (event.kind !== 'session' && event.kind !== 'result') produced = true;
-        onEvent(event);
-      } });
+      const attempt = async () => {
+        const outcome = await runner.run({ invocation, prompt, parse: adapter.parse, diagnose: adapter.diagnose, signal: controller.signal, onEvent: (event) => {
+          if (event.kind !== 'session' && event.kind !== 'result') produced = true;
+          enqueue(() => onEvent(event));
+        } });
+        await drain();
+        return outcome;
+      };
       let outcome = await attempt();
       for (tries = 1; tries < MAX_TRIES && !outcome.stopped && !produced && isTransientRunError(resultError ?? outcome.failure) && !controller.signal.aborted; tries++) {
         await new Promise((resolve) => setTimeout(resolve, (options.retryDelayMs ?? 1500) * tries));
@@ -185,52 +198,54 @@ export function registerChatRoutes(server: FastifyInstance, options: {
       if (!outcome.stopped && !produced && tries > 1 && isTransientRunError(error)) error = `${error} Tried ${tries} times; the model service may be busy. Send the message again or choose another model.`;
       // The folder is shared by every run of this session: it must be gone before the run counts as finished and the next one may start.
       await prepared.release().catch(() => undefined);
-      chat.finish(run, error, outcome.stopped ? null : classifyRunError(error), now(), !!outcome.stopped);
+      await drain();
+      await chat.finish(run, error, outcome.stopped ? null : classifyRunError(error), now(), !!outcome.stopped);
     } catch {
       // Persistence may already be closed during shutdown; startup then marks the run interrupted.
-      try { chat.finish(run, 'Agent run failed unexpectedly', null, now()); } catch { /* see above */ }
+      await writes;
+      try { await chat.finish(run, 'Agent run failed unexpectedly', null, now()); } catch { /* see above */ }
     } finally { active.delete(run.sessionId); context?.release(); await prepared?.release().catch(() => undefined); }
   }
 
-  server.get('/api/chat/sessions', route((_request, _reply, actor) => ({ sessions: persistence.chat.list(actor) })));
-  server.post('/api/chat/sessions', route((request, reply, actor) => {
+  server.get('/api/chat/sessions', route(async (_request, _reply, actor) => ({ sessions: await persistence.chat.list(actor) })));
+  server.post('/api/chat/sessions', route(async (request, reply, actor) => {
     const input = sessionInput.parse(request.body);
-    primaryAgent(input.agentKey, actor);
+    await primaryAgent(input.agentKey, actor);
     assertChoice(input.harness, input.model, input.effort);
-    findProject(input.projectKey, actor);
-    const session = persistence.chat.create({ ...input, owner: actor, now: now() });
+    await findProject(input.projectKey, actor);
+    const session = await persistence.chat.create({ ...input, owner: actor, now: now() });
     return reply.code(201).send({ session });
   }));
-  server.delete('/api/chat/sessions/:id', route((request, _reply, actor) => {
-    persistence.chat.remove(idInput.parse(request.params).id, actor);
+  server.delete('/api/chat/sessions/:id', route(async (request, _reply, actor) => {
+    await persistence.chat.remove(idInput.parse(request.params).id, actor);
     return { deleted: true };
   }));
-  server.post('/api/chat/sessions/:id/stop', route((request, reply, actor) => {
+  server.post('/api/chat/sessions/:id/stop', route(async (request, reply, actor) => {
     const { id } = idInput.parse(request.params);
-    persistence.chat.thread(id, actor);
+    await persistence.chat.thread(id, actor);
     const controller = active.get(id);
     if (!controller) throw new TaskError(409, 'No agent is running in this session');
     controller.abort();
     return reply.code(202).send({ stopping: true });
   }));
   server.get('/api/chat/sessions/:id', route((request, _reply, actor) => persistence.chat.thread(idInput.parse(request.params).id, actor)));
-  server.post('/api/chat/sessions/:id/messages', route((request, reply, actor) => {
+  server.post('/api/chat/sessions/:id/messages', route(async (request, reply, actor) => {
     const { id } = idInput.parse(request.params);
     const input = messageInput.parse(request.body);
-    const { session } = persistence.chat.thread(id, actor);
+    const { session } = await persistence.chat.thread(id, actor);
     // Agent and runtime may change on any message; omitted values keep the session's last choice.
     const agentKey = input.agentKey ?? session.agentKey;
     const harness = input.harness ?? session.harness;
-    primaryAgent(agentKey, actor);
+    await primaryAgent(agentKey, actor);
     assertChoice(harness, input.model, input.effort);
     // Omitted keeps the session's project; null works without one.
-    const project = findProject(input.projectKey === undefined ? session.projectKey : input.projectKey, actor);
+    const project = await findProject(input.projectKey === undefined ? session.projectKey : input.projectKey, actor);
     if (!options.runner) return reply.code(503).send({ error: 'Agent runtime unavailable' });
-    const run = persistence.chat.begin({
+    const run = await persistence.chat.begin({
       id, agentKey, harness, presetSession: adapters[harness].presetSession, model: input.model, effort: input.effort, projectKey: input.projectKey,
       actor, body: input.body, now: now(),
     });
-    void execute(run, input.model, promptWithHistory(run.unseen, actor.email, input.body), actor, options.runner, project);
-    return reply.code(202).send({ thread: persistence.chat.thread(id, actor) });
+    void execute(run, input.model, promptWithHistory(run.unseen, actor.email, input.body), actor, options.runner, project).catch(() => undefined);
+    return reply.code(202).send({ thread: await persistence.chat.thread(id, actor) });
   }));
 }

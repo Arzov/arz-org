@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { networkInterfaces } from 'node:os';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import rateLimit from '@fastify/rate-limit';
@@ -6,11 +6,11 @@ import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { hashPassword, verifyPassword } from 'better-auth/crypto';
 import { z } from 'zod';
-import { openPersistence, schema, writePrivateFile } from '../../../packages/persistence/src/index.ts';
+import { openPersistence, schema, writePrivateFile, type Connection } from '../../../packages/persistence/src/index.ts';
 import { readFile, rm } from 'node:fs/promises';
 import { createCredentialLock } from './credential-lock.ts';
 import type { AgentRunner } from '../../../packages/runner/src/claude.ts';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { registerChatRoutes } from './chat.ts';
 import { createRunTokens, mcpRunContext, registerMcpRoutes } from './mcp.ts';
 import { registerConnectionRoutes, type UserConnections } from './connections.ts';
@@ -26,7 +26,10 @@ import { registerPublicationRoutes, type Publisher } from './publication.ts';
 import { publicUser, registerOrganizationRoutes, resolveOrganization, type Actor } from './organizations.ts';
 
 export interface AppOptions {
-  databasePath: string;
+  /** Embedding-only plugin registration, before readiness; initialization failures release the database. */
+  beforeReady?: (server: FastifyInstance) => Promise<void>;
+  database: Connection;
+  dataDirectory: string;
   baseUrl: string;
   authSecret: string;
   /** Automation and tests only: create a first admin with a one-use password file. Servers use first-run setup instead. */
@@ -86,31 +89,33 @@ function copyCookies(response: Response, reply: FastifyReply, request: FastifyRe
 }
 
 export async function createApp(options: AppOptions): Promise<FastifyInstance> {
-  const base = new URL(options.baseUrl);
-  if (!['http:', 'https:'].includes(base.protocol) || base.username || base.password || base.pathname !== '/' || base.search || base.hash) {
-    throw new Error('ARZ_BASE_URL must be an HTTP(S) origin without credentials, path, query or fragment.');
-  }
-  if (options.authSecret.length < 32) throw new Error('A persistent authentication secret of at least 32 characters is required.');
-  const bootstrapEmail = email.parse(options.bootstrapEmail ?? 'admin@example.com');
-  const now = options.now ?? (() => new Date());
-  const persistence = openPersistence(options.databasePath);
-  // Each agent run gets a throwaway workspace next to the database.
-  const workspaces = createRunWorkspaces(join(dirname(options.databasePath), 'runs'));
-  await workspaces.clear();
   let app: FastifyInstance | undefined;
+  let closing: Promise<void> | undefined;
+  const closeDatabase = () => closing ??= Promise.resolve().then(() => options.database.close());
   try {
-    if (options.bootstrapPasswordFile && persistence.needsSetup()) {
-      const temporaryPassword = randomBytes(32).toString('base64url');
-      persistence.bootstrap(options.bootstrapOrganization ?? { key: 'ACM', name: 'My organization' }, bootstrapEmail, await hashPassword(temporaryPassword), options.bootstrapPasswordFile, temporaryPassword);
-      const admin = persistence.findUser(bootstrapEmail)!;
-      if (options.bootstrapImport) await importDefinitions(persistence, { root: options.bootstrapImport, organizationId: persistence.organizations.of(admin.id)[0]!.id, actorId: admin.id, now: now(), seed: true });
+    const base = new URL(options.baseUrl);
+    if (!['http:', 'https:'].includes(base.protocol) || base.username || base.password || base.pathname !== '/' || base.search || base.hash) {
+      throw new Error('ARZ_BASE_URL must be an HTTP(S) origin without credentials, path, query or fragment.');
     }
-    persistence.tasks.initializeCatalog();
+    if (options.authSecret.length < 32) throw new Error('A persistent authentication secret of at least 32 characters is required.');
+    const bootstrapEmail = email.parse(options.bootstrapEmail ?? 'admin@example.com');
+    const now = options.now ?? (() => new Date());
+    const persistence = await openPersistence(options.database);
+    // Each agent run gets a throwaway workspace in the data directory.
+    const workspaces = createRunWorkspaces(join(options.dataDirectory, 'runs'));
+    await workspaces.clear();
+    if (options.bootstrapPasswordFile && await persistence.needsSetup()) {
+      const temporaryPassword = randomBytes(32).toString('base64url');
+      await persistence.bootstrap(options.bootstrapOrganization ?? { key: 'ACM', name: 'My organization' }, bootstrapEmail, await hashPassword(temporaryPassword), options.bootstrapPasswordFile, temporaryPassword);
+      const admin = (await persistence.findUser(bootstrapEmail))!;
+      if (options.bootstrapImport) await importDefinitions(persistence, { root: options.bootstrapImport, organizationId: (await persistence.organizations.of(admin.id))[0]!.id, actorId: admin.id, now: now(), seed: true });
+    }
+    await persistence.tasks.initializeCatalog();
     // An organization is never without agents (also for organizations that predate stored definitions).
-    persistence.organizations.ensureAgents((organizationId, adminId) => persistence.definitions.in(organizationId).seedDefaultAgent(adminId, now()));
+    await persistence.organizations.ensureAgents((organizationId, adminId) => persistence.definitions.in(organizationId).seedDefaultAgent(adminId, now()));
     // A server without accounts waits for its owner: the one-time token is only readable on the host.
     let setupToken: string | undefined;
-    if (persistence.needsSetup() && options.setupTokenFile) {
+    if (await persistence.needsSetup() && options.setupTokenFile) {
       try { setupToken = (await readFile(options.setupTokenFile, 'utf8')).trim(); }
       catch {
         setupToken = randomBytes(24).toString('base64url');
@@ -127,7 +132,7 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
       baseURL: base.origin,
       basePath: '/api/auth',
       secret: options.authSecret,
-      database: drizzleAdapter(persistence.db, { provider: 'sqlite', schema }),
+      database: drizzleAdapter(persistence.db, { provider: 'pg', schema }),
       emailAndPassword: { enabled: true, disableSignUp: true, minPasswordLength: 12, maxPasswordLength: 128 },
       trustedOrigins: () => trustedOrigins(),
       user: {
@@ -157,7 +162,6 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
     // Only one backend process/application instance may access this database.
     const credentialLock = createCredentialLock();
     const secondFactor = createSecondFactor({ persistence, authSecret: options.authSecret, now });
-    server.addHook('onClose', async () => { persistence.close(); });
     server.addHook('onRequest', async (request, reply) => {
       reply.header('cache-control', 'no-store');
       reply.header('x-content-type-options', 'nosniff');
@@ -181,7 +185,7 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
     /** Signed in (optionally with a rotated password), regardless of organization. */
     async function authenticate(request: FastifyRequest, reply: FastifyReply, rotated = false) {
       const session = await auth.api.getSession({ headers: authHeaders(request) });
-      const user = session ? persistence.findUserById(session.user.id) : undefined;
+      const user = session ? await persistence.findUserById(session.user.id) : undefined;
       if (!user) { fail(reply, 401, 'Authentication required'); return; }
       if (rotated && user.mustChangePassword) { fail(reply, 403, 'Access forbidden'); return; }
       return user;
@@ -191,15 +195,15 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
     async function authorize(request: FastifyRequest, reply: FastifyReply, rotated = false, admin = false): Promise<Actor | undefined> {
       const user = await authenticate(request, reply, rotated);
       if (!user) return;
-      const active = resolveOrganization(persistence, user, request);
+      const active = await resolveOrganization(persistence, user, request);
       if (!active || active === 'forbidden' || (admin && active.role !== 'admin')) { fail(reply, 403, 'Access forbidden'); return; }
       return { ...user, ...active };
     }
 
     // Only repositories registered in the organization (or owned by its linked GitHub organization) may be copied or worked in.
-    const repositoryTarget = (actor: { id: string; organizationId: string }, repository: string): { repository: string } | { error: string } => {
+    const repositoryTarget = async (actor: { id: string; organizationId: string }, repository: string): Promise<{ repository: string } | { error: string }> => {
       const wanted = repository.toLowerCase();
-      const registered = persistence.definitions.in(actor.organizationId).projects().flatMap((project) => project.repositories).find((entry) => entry.github.toLowerCase() === wanted);
+      const registered = (await persistence.definitions.in(actor.organizationId).projects()).flatMap((project) => project.repositories).find((entry) => entry.github.toLowerCase() === wanted);
       // Registered repositories keep their registered spelling; any other is work without a project, and GitHub decides access.
       return { repository: registered?.github ?? repository };
     };
@@ -210,8 +214,8 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
     registerTaskRoutes(server, {
       tasks: persistence.tasks, authorize: (request, reply) => authorize(request, reply, true), now,
       publication: (taskId, actor) => persistence.definitions.in(actor.organizationId).publication(taskId, actor),
-      projects: (organizationId) => {
-        const projects = persistence.definitions.in(organizationId).projects();
+      projects: async (organizationId) => {
+        const projects = await persistence.definitions.in(organizationId).projects();
         const all = projects.flatMap((project) => project.repositories.map((repository) => repository.github));
         return projects.map((project) => ({ key: project.key, repositories: project.system ? all : project.repositories.map((repository) => repository.github) }));
       },
@@ -223,27 +227,27 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
     registerDefinitionRoutes(server, { persistence, authorize: (request, reply) => authorize(request, reply, true), now });
     registerConnectionRoutes(server, {
       connections: options.connections, authorize: (request, reply) => authorize(request, reply, true),
-      githubOrganization: (actor) => persistence.organizations.get(actor.organizationId!)?.githubOrganization,
-      registered: (actor) => [...new Set(persistence.definitions.in(actor.organizationId!).projects().flatMap((project) => project.repositories.map((repository) => repository.github)))],
+      githubOrganization: async (actor) => (await persistence.organizations.get(actor.organizationId!))?.githubOrganization,
+      registered: async (actor) => [...new Set((await persistence.definitions.in(actor.organizationId!).projects()).flatMap((project) => project.repositories.map((repository) => repository.github)))],
       cloneTarget: (actor, repository) => repositoryTarget({ id: actor.id, organizationId: actor.organizationId! }, repository),
     });
     const runTokens = createRunTokens();
-    registerMcpRoutes(server, { environments: environmentActions, githubOrganization: (actor) => persistence.organizations.get(actor.organizationId)?.githubOrganization, worktrees: worktreeActions, tasks: persistence.tasks, definitions: persistence.definitions, importFolder: (actor, folder) => importFromHome(persistence, actor, folder, options.environment?.(actor.id).env.HOME, now()), repositories: (userId) => options.connections?.(userId).repositories, identity: (userId) => options.connections?.(userId).gitIdentity, tokens: runTokens, now });
-    registerChatRoutes(server, { persistence, runContext: mcpRunContext(runTokens, options.mcpUrl ?? `${base.origin}/api/mcp`), runner: options.agentRunner, workspace: (run, actor) => {
+    registerMcpRoutes(server, { environments: environmentActions, githubOrganization: async (actor) => (await persistence.organizations.get(actor.organizationId))?.githubOrganization, worktrees: worktreeActions, tasks: persistence.tasks, definitions: persistence.definitions, importFolder: (actor, folder) => importFromHome(persistence, actor, folder, options.environment?.(actor.id).env.HOME, now()), repositories: (userId) => options.connections?.(userId).repositories, identity: (userId) => options.connections?.(userId).gitIdentity, tokens: runTokens, now });
+    await registerChatRoutes(server, { persistence, runContext: mcpRunContext(runTokens, options.mcpUrl ?? `${base.origin}/api/mcp`), runner: options.agentRunner, workspace: async (run, actor) => {
       const definitions = persistence.definitions.in(actor.organizationId);
       return workspaces.prepare({
         // One folder per chat session (recreated for each run): runtimes remember the folder a conversation started in.
-        runId: run.sessionId, organization: persistence.organizations.get(actor.organizationId)!.name, agents: definitions.agents(), primaryKey: run.agentKey, skills: definitions.runtimeSkills(actor.id),
+        runId: run.sessionId, organization: (await persistence.organizations.get(actor.organizationId))!.name, agents: await definitions.agents(), primaryKey: run.agentKey, skills: await definitions.runtimeSkills(actor.id),
       });
-    }, environment: options.environment, access: (userId, repositories) => options.connections?.(userId).access?.check(repositories), retryDelayMs: options.runRetryDelayMs, sandbox: options.sandbox, dataRoot: dirname(options.databasePath), workspacesRoot: options.workspacesRoot, authorize: (request, reply) => authorize(request, reply, true), now });
+    }, environment: options.environment, access: (userId, repositories) => options.connections?.(userId).access?.check(repositories), retryDelayMs: options.runRetryDelayMs, sandbox: options.sandbox, dataRoot: options.dataDirectory, workspacesRoot: options.workspacesRoot, authorize: (request, reply) => authorize(request, reply, true), now });
     server.get('/api/health', async () => ({ status: 'ok' }));
     const sessionHandler = async (request: FastifyRequest, reply: FastifyReply) => {
       const user = await authenticate(request, reply);
       if (!user) return;
       // A stale or foreign organization remembered by the browser falls back to the person's own default.
-      const requested = resolveOrganization(persistence, user, request);
-      const active = requested === 'forbidden' ? resolveOrganization(persistence, user, request, true) : requested;
-      return { user: publicUser(persistence, user, active === 'forbidden' ? undefined : active) };
+      const requested = await resolveOrganization(persistence, user, request);
+      const active = requested === 'forbidden' ? await resolveOrganization(persistence, user, request, true) : requested;
+      return { user: await publicUser(persistence, user, active === 'forbidden' ? undefined : active) };
     };
     server.get('/api/session', sessionHandler);
     server.get('/api/auth/get-session', sessionHandler);
@@ -253,14 +257,14 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
       if (!input.success) return fail(reply, 400, 'Invalid request');
       return credentialLock.run(input.data.email, async () => {
         // With two-step verification on, the code is checked before any session exists, and only after the password is right.
-        const person = persistence.findUser(input.data.email);
-        if (person && secondFactor.enabled(person.id)) {
-          const hash = persistence.security.passwordHash(person.id);
+        const person = await persistence.findUser(input.data.email);
+        if (person && await secondFactor.enabled(person.id)) {
+          const hash = await persistence.security.passwordHash(person.id);
           if (!hash || !await verifyPassword({ hash, password: input.data.password })) return fail(reply, 401, 'Authentication failed');
           if (!input.data.code) return reply.code(401).send({ error: 'Authentication failed', mfaRequired: true });
           // The password was right, so saying what is wrong with the code reveals nothing.
           if (secondFactor.locked(person.id)) return fail(reply, 429, 'Too many wrong codes. Wait a few minutes and try again.');
-          if (!secondFactor.verify(person.id, input.data.code)) return reply.code(401).send({ error: secondFactor.locked(person.id) ? 'Too many wrong codes. Wait a few minutes and try again.' : 'That code is not right.', mfaRequired: true });
+          if (!await secondFactor.verify(person.id, input.data.code)) return reply.code(401).send({ error: secondFactor.locked(person.id) ? 'Too many wrong codes. Wait a few minutes and try again.' : 'That code is not right.', mfaRequired: true });
         }
         const response = await auth.api.signInEmail({ headers: authHeaders(request), body: { email: input.data.email, password: input.data.password }, asResponse: true });
         if (!response.ok) return fail(reply, response.status === 429 ? 429 : 401, 'Authentication failed');
@@ -295,7 +299,7 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
           headers: authHeaders(request), body: { ...input.data, revokeOtherSessions: true }, asResponse: true,
         });
         if (!response.ok) return fail(reply, 400, 'Password change failed');
-        persistence.finishPasswordRotation(user.id);
+        await persistence.finishPasswordRotation(user.id);
         copyCookies(response, reply, request);
         return { success: true };
       });
@@ -308,7 +312,7 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
     registerPublicationRoutes(server, { persistence, publisher: options.publisher, now, authenticate: (request, reply) => authenticate(request, reply, true) });
     server.addHook('onReady', async () => {
       // A restart brings back whatever was published; failures show in the status, not at startup.
-      const saved = persistence.security.publication.get();
+      const saved = await persistence.security.publication.get();
       if (options.publisher && saved.mode !== 'off') void options.publisher.apply(saved);
     });
     server.addHook('onClose', async () => { await options.publisher?.stop(); });
@@ -319,10 +323,14 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
       authenticate: (request, reply) => authenticate(request, reply),
       onSetupComplete: () => { setupToken = undefined; if (options.setupTokenFile) void rm(options.setupTokenFile, { force: true }); },
     });
+    // Connector and publisher cleanup hooks finish before the owned connection closes.
+    server.addHook('onClose', closeDatabase);
+    await options.beforeReady?.(server);
+    await server.ready();
     return server;
   } catch (error) {
-    if (app) await app.close();
-    else persistence.close();
+    try { await app?.close(); }
+    finally { await closeDatabase(); }
     throw error;
   }
 }

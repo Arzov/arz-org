@@ -3,9 +3,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createApp } from '../../apps/api/src/app.ts';
+import { createApp } from '../app-fixture.ts';
 import { DEFINITIONS } from '../definitions-fixture.ts';
 import { undoLabelCatalog } from '../migration-fixture.ts';
+import { snapshotLegacy, replayLegacy } from '../legacy-postgres-fixture.ts';
 
 const origin = 'http://localhost:3000';
 const password = 'Synthetic-Labels-Passw0rd-2026!';
@@ -109,12 +110,14 @@ describe('organization labels: an admin-managed vocabulary that replaces task ty
     const task = (await call(admin, 'POST', '/api/tasks', { title: 'Legacy', projectKey: 'STG', labels: ['old'] })).json().task;
     const plain = (await call(admin, 'POST', '/api/tasks', { title: 'Default type', projectKey: 'STG' })).json().task;
     await app.close();
+    await snapshotLegacy(join(directory, 'app.sqlite'));
     const legacy = new Database(join(directory, 'app.sqlite'));
     try {
       undoLabelCatalog(legacy);
       legacy.prepare("UPDATE task SET type = 'bug', department = 'tch' WHERE id = ?").run(task.id);
       legacy.prepare('DELETE FROM __drizzle_migrations WHERE created_at >= ?').run(1793000000021);
     } finally { legacy.close(); }
+    await replayLegacy(join(directory, 'app.sqlite'));
     app = await createApp(settings());
     admin = await login('admin@arzov.local', password);
     expect((await call(admin, 'GET', `/api/tasks/${task.id}`)).json().task).toMatchObject({ labels: ['old', 'type:bug', 'dept:tch'], version: 1 });

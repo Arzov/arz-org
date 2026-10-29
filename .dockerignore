@@ -1,0 +1,11 @@
+.git
+.ai
+.env*
+node_modules
+.runtime
+var
+coverage
+apps/*/dist
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm

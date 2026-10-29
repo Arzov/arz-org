@@ -39,8 +39,15 @@ services:
       ARZ_BASE_URL: ${ARZ_BASE_URL:-http://localhost:3000}
       ARZ_CONFIG_ROOT: /app
       ARZ_DATA_DIR: /data
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in your private .env to the matching PostgreSQL URL}
       ARZ_WORKSPACES_DIR: /workspaces
       ARZ_WORKSPACE_SOCKET_DIR: /run/arzov-workspace
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - default
+      - database
     volumes:
       - app-data:/data
       - agent-home:/home/node
@@ -62,7 +69,25 @@ services:
       timeout: 3s
       start_period: 20s
       retries: 3
-  # Builds and tests worktrees. Its own network (internet for installs), no network to the api, none of its data or logins.
+  # Operational records only; no application files, auth secret or CLI logins.
+  db:
+    image: postgres:17.11-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: arzov
+      POSTGRES_DB: arzov
+      POSTGRES_PASSWORD: ${ARZ_DB_PASSWORD:?Set ARZ_DB_PASSWORD in your private .env}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    networks:
+      - database
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U arzov -d arzov"]
+      interval: 10s
+      timeout: 5s
+      start_period: 20s
+      retries: 5
+  # Builds and tests worktrees. Its own network (internet for installs), no network to the api or db, none of their data or logins.
   workspace:
     build:
       context: .
@@ -97,8 +122,12 @@ services:
     mem_limit: 8g
     stop_grace_period: 20s
 volumes:
+  db-data:
   app-data:
   agent-home:
   workspaces:
   workspace-tools:
   workspace-socket:
+networks:
+  database:
+    internal: true
