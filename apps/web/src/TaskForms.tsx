@@ -108,13 +108,14 @@ export function NewTask({ catalog, user, onClose, onCreated, onSessionExpired }:
 
 interface TaskDetailsProps {
   initialTask: Task; catalog: CatalogData; user: User; onClose: () => void; onSaved: () => void; onSessionExpired: () => void; onDeleted?: () => void;
+  onWorkInChat?: (task: Task) => void;
 }
 
 export function TaskDetails(props: TaskDetailsProps) {
   return <TaskDetailsForm key={`${props.catalog.organization.id ?? props.catalog.organization.key}:${props.user.id}:${props.initialTask.id}`} {...props} />;
 }
 
-function TaskDetailsForm({ initialTask, catalog, user, onClose, onSaved, onSessionExpired, onDeleted }: TaskDetailsProps) {
+function TaskDetailsForm({ initialTask, catalog, user, onClose, onSaved, onSessionExpired, onDeleted, onWorkInChat }: TaskDetailsProps) {
   const [task, setTask] = useState(initialTask);
   const [publication, setPublication] = useState<SubmittedSkill | null>(null);
   const [draft, setDraft] = useState(() => draftFrom(initialTask));
@@ -187,6 +188,7 @@ function TaskDetailsForm({ initialTask, catalog, user, onClose, onSaved, onSessi
   if (status !== task.status) changes.status = status;
   const dirty = Object.keys(changes).length > 1;
   const unsavedEdits = dirty || draft.title !== task.title || attachmentsBlocked;
+  const handoffBlocked = loading || stale || pending || archived || unsavedEdits;
   const required = requiredConfirmation(task.status, status);
   const closing = status !== task.status && (status === 'done' || status === 'cancelled');
   async function save(event: FormEvent) {
@@ -244,6 +246,8 @@ function TaskDetailsForm({ initialTask, catalog, user, onClose, onSaved, onSessi
   return <Modal title="Task details" detail onClose={onClose} busy={pending} actions={!loading && !stale && <Menu label="Task actions" actions={taskActions} />}>
     <div className="task-context"><code>{task.identifier}</code><span>{catalog.projects.find(project => project.key === task.projectKey)?.name ?? task.projectKey}</span><span>Version {task.version}</span></div>
     {loading && <p role="status" className="muted">Loading current details…</p>}
+    {onWorkInChat && <div className="form-actions"><button type="button" disabled={handoffBlocked} onClick={() => { if (!handoffBlocked && !inFlight.current) onWorkInChat(task); }}>Work in Chat</button>
+      {unsavedEdits && <p className="form-note">Save or discard changes first before working in Chat.</p>}</div>}
     {!loading && !stale && publication && <section aria-labelledby="submitted-skill-title">
       <h3 id="submitted-skill-title">Submitted skill version</h3>
       <p>This immutable snapshot is the exact content submitted for review, not the personal skill's current draft. An admin approves or rejects it in Skills; this task only tracks it.</p>

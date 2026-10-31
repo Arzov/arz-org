@@ -24,7 +24,7 @@ export interface Connections {
   worktrees?: ReturnType<typeof createWorktrees>;
   githubMembership?: ReturnType<typeof createGitHubMembership>;
   opencode?: Pick<ReturnType<typeof createOpenCodeCredentials>, 'list' | 'setApiKey' | 'remove'>;
-  repositories?: Pick<ReturnType<typeof createGitHub>, 'repositories' | 'repository'> & Partial<Pick<ReturnType<typeof createGitHub>, 'linkedPullRequests'>>;
+  repositories?: Pick<ReturnType<typeof createGitHub>, 'repositories' | 'repository'> & Partial<Pick<ReturnType<typeof createGitHub>, 'linkedPullRequests' | 'validationAccess' | 'validationBranch' | 'validationIdentity' | 'assertValidationIdentity'>>;
   usage?: { usage(refresh?: boolean, harness?: Harness): Promise<RuntimeUsage[]> };
 }
 /** Connections are personal: every signed-in user connects and uses their own subscriptions and GitHub. */

@@ -16,7 +16,7 @@ import type { PreparedRun } from './workspace.ts';
 
 const choice = { model: z.string().min(1).max(160), effort: z.string().min(1).max(16).nullable().default(null) };
 const project = { projectKey: z.string().min(1).max(16).nullable().optional() };
-const sessionInput = z.strictObject({ agentKey: z.string().min(1).max(64), harness: z.enum(HARNESSES), ...choice, ...project });
+const sessionInput = z.strictObject({ agentKey: z.string().min(1).max(64), harness: z.enum(HARNESSES), ...choice, ...project, taskId: z.string().min(1).max(128).optional() });
 const messageInput = z.strictObject({
   body: z.string().trim().min(1).max(8000), agentKey: z.string().min(1).max(64).optional(), harness: z.enum(HARNESSES).optional(), ...choice, ...project,
 });

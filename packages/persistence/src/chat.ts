@@ -53,21 +53,33 @@ export function createChatStore(transactions: Transactions) {
   }
 
   return {
-    async create(input: { agentKey: string; harness: Harness; model: ChatModel; effort: ChatEffort | null; projectKey?: string | null; owner: Owner; now: Date }): Promise<ChatSession> {
+    async create(input: { agentKey: string; harness: Harness; model: ChatModel; effort: ChatEffort | null; projectKey?: string | null; taskId?: string; owner: Owner; now: Date }): Promise<ChatSession> {
+      return transaction(async () => {
+      let projectKey = input.projectKey ?? null;
+      if (input.taskId) {
+        const [task] = await db().select({ id: schema.task.id, projectKey: schema.task.projectKey }).from(schema.task).where(and(eq(schema.task.id, input.taskId), eq(schema.task.organizationId, input.owner.organizationId), isNull(schema.task.archivedAt)));
+        if (!task) throw new TaskError(404, 'Task not found');
+        if (input.projectKey && input.projectKey !== task.projectKey) throw new TaskError(400, 'A task-linked chat must use the task project');
+        // ORG is a reserved task scope, not a selectable Chat project; the task link remains the authority.
+        projectKey = task.projectKey === 'ORG' ? null : task.projectKey;
+      }
       const [row] = await db().insert(schema.chatSession).values({
-        id: randomUUID(), organizationId: input.owner.organizationId, agentKey: input.agentKey, title: 'New session', harness: input.harness, model: input.model, effort: input.effort, projectKey: input.projectKey ?? null,
+        id: randomUUID(), organizationId: input.owner.organizationId, agentKey: input.agentKey, title: 'New session', harness: input.harness, model: input.model, effort: input.effort, projectKey,
         createdBy: input.owner.id, createdAt: input.now, updatedAt: input.now,
       }).returning();
-      return sessionDTO(row!);
+      if (input.taskId) await db().insert(schema.chatTaskLink).values({ sessionId: row!.id, taskId: input.taskId });
+      return { ...sessionDTO(row!), taskId: input.taskId ?? null };
+      });
     },
     async list(owner: Owner): Promise<ChatSession[]> {
-      return (await db().select().from(schema.chatSession).where(and(eq(schema.chatSession.createdBy, owner.id), eq(schema.chatSession.organizationId, owner.organizationId)))
-        .orderBy(desc(schema.chatSession.updatedAt), desc(schema.chatSession.position))).map(sessionDTO);
+      const sessions = await db().select().from(schema.chatSession).where(and(eq(schema.chatSession.createdBy, owner.id), eq(schema.chatSession.organizationId, owner.organizationId)))
+        .orderBy(desc(schema.chatSession.updatedAt), desc(schema.chatSession.position));
+      return Promise.all(sessions.map(async row => ({ ...sessionDTO(row), taskId: (await db().select().from(schema.chatTaskLink).where(eq(schema.chatTaskLink.sessionId, row.id)))[0]?.taskId ?? null })));
     },
     async thread(id: string, owner: Owner): Promise<ChatThread> {
       const session = await owned(id, owner);
       return {
-        session: sessionDTO(session),
+        session: { ...sessionDTO(session), taskId: (await db().select().from(schema.chatTaskLink).where(eq(schema.chatTaskLink.sessionId, id)))[0]?.taskId ?? null },
         messages: (await db().select().from(schema.chatMessage).where(eq(schema.chatMessage.sessionId, id))
           .orderBy(asc(schema.chatMessage.seq))).map(messageDTO),
         runs: (await db().select().from(schema.chatRun).where(eq(schema.chatRun.sessionId, id))

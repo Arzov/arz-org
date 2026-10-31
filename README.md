@@ -95,6 +95,14 @@ Prior SQLite migrations, snapshots and reconciliation records are historical, no
 
 ## Development and Validation
 
+### Web Local Validation
+
+Task details offers **Work in Chat**, opening an unsent task reference; only explicit Send creates a task-linked session and starts an agent. Tasks and Chat contain no automatic Testing panels, revision cards or feedback forms. After implementation, the agent offers conversational visual review only for changes needing human visual inspection and a verified LOC preview. User acceptance precedes preview preparation; localhost or Docker alone does not establish LOC. Existing validation records/APIs remain preserved but are not prerequisites for this flow. No automatic local commands, publication, installation or task closure. See the [current workflow and historical evidence](docs/architecture/local-validation.md).
+
+An isolated synthetic preview is available on `http://localhost:3001`; account, GitHub and repository data are fake. The preview has no real model runtime, so Chat handoff fills an unsent draft but cannot send it. The current installation at `http://localhost:3000` remains on the prior checkpoint. Source changes require a separately authorized application update. Local helper, managed emulator/device execution, Rust and desktop packaging remain deferred.
+
+### Checks
+
 Requirements: Node 24.11–24.x, pnpm 10.14.0 and an operator-provided PostgreSQL database. Before starting the native API, privately export `DATABASE_URL` with a `postgres://` or `postgresql://` URL for that database (use its reachable host, not Compose-only `db`). The API requires it and has no SQLite fallback. Keep `ARZ_DATA_DIR` for auth-secret, setup tokens and private runtime files. The retained SQLite dependency is for explicit offline transfer only and may require the platform's compiler toolchain.
 
 ```sh

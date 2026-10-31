@@ -16,6 +16,8 @@ export interface ChatSession {
   effort: ChatEffort | null;
   /** The project this chat works on, or null for none. */
   projectKey: string | null;
+  /** Task context is optional; old chats remain unlinked. */
+  taskId?: string | null;
   createdAt: string;
   updatedAt: string;
 }

@@ -12,12 +12,14 @@ const catalog = { organization: { key: 'ARZ', name: 'Arzov' }, revision: 'test',
 const base: Task = { id: 'task', identifier: 'ARZ-1', title: 'Synthetic task', description: 'Description', projectKey: 'ARZ', priority: 'medium', assigneeId: null, assignee: null, targetDate: null, repositories: [], resolution: null, archivedAt: null, status: 'backlog', version: 1, createdBy: 'admin', createdAt: '2026-10-26T00:00:00Z', updatedAt: '2026-10-26T00:00:00Z' };
 const user = { id: 'admin', email: 'admin@example.com', role: 'admin' as const, mustChangePassword: false, name: 'Synthetic Person', instanceOwner: false, organization: { id: 'org-arzov', key: 'ARZ', name: 'Arzov' }, organizations: [{ id: 'org-arzov', key: 'ARZ', name: 'Arzov', role: 'admin' as const }] };
 const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status });
+const emptyTestingHistory = { revisions: [], restricted: false, truncated: false };
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 const callbacks = () => ({ onClose: vi.fn(), onSaved: vi.fn(), onSessionExpired: vi.fn() });
 
 function server(task: Task = base, mutationStatus = 200, auditStatus = 200) {
   let current = task;
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url.endsWith('/local-validation')) return json(emptyTestingHistory);
     if (url.endsWith('/events')) return json({ events: [] }, auditStatus);
     if (url.endsWith('/comments')) return json({ comments: [] });
     if (init?.method === 'PATCH') {
@@ -184,7 +186,7 @@ describe('new task and details forms', () => {
   });
 
   it.each([401, 404, 500])('handles detail loading errors HTTP %s', async (status) => {
-    const fetchMock = vi.fn(async (url: string) => url.endsWith('/events') ? json({ events: [] }) : json({}, status));
+    const fetchMock = vi.fn(async (url: string) => url.endsWith('/local-validation') ? json(emptyTestingHistory) : url.endsWith('/events') ? json({ events: [] }) : json({}, status));
     vi.stubGlobal('fetch', fetchMock);
     const { props } = await details();
     if (status === 401) await waitFor(() => expect(props.onSessionExpired).toHaveBeenCalled());
@@ -205,7 +207,7 @@ describe('new task and details forms', () => {
 
   it('rejects invalid audit data and renders actual transition history', async () => {
     let valid = false;
-    vi.stubGlobal('fetch', vi.fn(async (url: string) => url.endsWith('/comments') ? json({ comments: [] }) : url.endsWith('/events')
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => url.endsWith('/local-validation') ? json(emptyTestingHistory) : url.endsWith('/comments') ? json({ comments: [] }) : url.endsWith('/events')
       ? json({ events: valid ? [{ id: 'event', taskId: base.id, actorId: 'human', action: 'transitioned', fromStatus: 'backlog', toStatus: 'todo', version: 2, createdAt: base.createdAt }] : null })
       : json({ task: base })));
     await details();
@@ -218,6 +220,7 @@ describe('new task and details forms', () => {
 
   it('archives and restores a task, keeping archived tasks read-only', async () => {
     const fetchMock = vi.fn(async (url: string) => {
+      if (url.endsWith('/local-validation')) return json(emptyTestingHistory);
       if (url.endsWith('/events')) return json({ events: [] });
       if (url.endsWith('/archive')) return json({ task: { ...base, version: 2, archivedAt: '2026-10-27T00:00:00Z' } });
       if (url.endsWith('/restore')) return json({ task: { ...base, version: 3, archivedAt: null } });
@@ -240,6 +243,7 @@ describe('new task and details forms', () => {
 
   it('lets an administrator delete a task permanently only after typing delete', async () => {
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith('/local-validation')) return json(emptyTestingHistory);
       if (url.endsWith('/events')) return json({ events: [] });
       if (init?.method === 'DELETE') return json({ deleted: true });
       return json({ task: base });
@@ -260,6 +264,7 @@ describe('new task and details forms', () => {
 
   it('reports failed archive and delete requests', async () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith('/local-validation')) return json(emptyTestingHistory);
       if (url.endsWith('/events')) return json({ events: [] });
       if (url.endsWith('/comments')) return json({ comments: [] });
       if (url.endsWith('/archive') || init?.method === 'DELETE') return json({ error: 'conflict' }, 409);

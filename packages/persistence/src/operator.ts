@@ -88,15 +88,17 @@ export async function verifySqliteTransfer(source: string, connection: Connectio
     try {
       db.exec('BEGIN');
       const reference = new Sqlite(':memory:');
+      let sourceTables: PgTable[];
       try {
         migrate(drizzle(reference), { migrationsFolder: fileURLToPath(new URL('../legacy-sqlite-migrations', import.meta.url)) });
         const names = (database: Sqlite.Database) => database.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all() as { name: string }[];
         if (JSON.stringify(names(db)) !== JSON.stringify(names(reference))) throw new Error('schema');
         const journal = (database: Sqlite.Database) => database.prepare('SELECT hash, created_at FROM __drizzle_migrations ORDER BY created_at').all();
         if (JSON.stringify(journal(db)) !== JSON.stringify(journal(reference))) throw new Error('schema');
-        if (JSON.stringify(names(db).map(({ name }) => name).filter(name => name !== '__drizzle_migrations')) !==
-          JSON.stringify(tables.map(table => getTableConfig(table).name).sort())) throw new Error('schema');
-        for (const table of tables) {
+        const applicationNames = names(reference).map(({ name }) => name).filter(name => name !== '__drizzle_migrations');
+        sourceTables = tables.filter(table => applicationNames.includes(getTableConfig(table).name));
+        if (JSON.stringify(applicationNames) !== JSON.stringify(sourceTables.map(table => getTableConfig(table).name).sort())) throw new Error('schema');
+        for (const table of sourceTables) {
           const { name } = getTableConfig(table);
           const columns = (database: Sqlite.Database) => (database.prepare(`PRAGMA table_info(${quote(name)})`).all() as (Row & { name: string })[])
             .map(({ cid: _cid, ...column }) => column).sort((a, b) => a.name.localeCompare(b.name));
@@ -109,7 +111,11 @@ export async function verifySqliteTransfer(source: string, connection: Connectio
 
       return await connection.db.transaction(async tx => {
         const counts: Record<string, number> = {};
-        for (const table of tables) {
+        // A legacy source cannot represent PostgreSQL-only evidence. Nonempty additions are an honest mismatch.
+        for (const table of tables.filter(table => !sourceTables.includes(table))) {
+          if ((await tx.select().from(table).limit(1)).length) throw new Error('content');
+        }
+        for (const table of sourceTables) {
           const { name } = getTableConfig(table);
           const columns = Object.entries(getTableColumns(table)).filter(([, column]) => column.name !== 'position')
             .sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);

@@ -27,10 +27,11 @@ export async function transferSqlite(sourcePath: string, connection: Connection)
     const names = (db: Sqlite.Database) => db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all();
     if (JSON.stringify(names(source)) !== JSON.stringify(names(reference))) throw new Error('schema');
     const applicationNames = (names(reference) as { name: string }[]).map(table => table.name).filter(name => name !== '__drizzle_migrations');
-    if (JSON.stringify(applicationNames) !== JSON.stringify(tables.map(table => getTableConfig(table).name).sort())) throw new Error('schema mapping');
+    const sourceTables = tables.filter(table => applicationNames.includes(getTableConfig(table).name));
+    if (JSON.stringify(applicationNames) !== JSON.stringify(sourceTables.map(table => getTableConfig(table).name).sort())) throw new Error('schema mapping');
     const columns = (db: Sqlite.Database, name: string) => (db.prepare(`PRAGMA table_info(${quote(name)})`).all() as (Row & { name: string })[])
       .map(({ cid: _cid, ...column }) => column).sort((a, b) => a.name.localeCompare(b.name));
-    for (const table of tables) {
+    for (const table of sourceTables) {
       const name = getTableConfig(table).name;
       if (JSON.stringify(columns(source, name)) !== JSON.stringify(columns(reference, name))) throw new Error('schema');
       const expected = new Set(Object.values(getTableColumns(table)).map(column => column.name).filter(name => name !== 'position'));
@@ -51,7 +52,7 @@ export async function transferSqlite(sourcePath: string, connection: Connection)
       }
       stage = 'copy';
       // Order tables by their actual PostgreSQL dependencies, not their export order.
-      const pending = new Set(tables);
+      const pending = new Set(sourceTables);
       const ordered: PgTable[] = [];
       while (pending.size) {
         const ready = [...pending].filter(table => getTableConfig(table).foreignKeys.every(key => {

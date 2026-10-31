@@ -26,7 +26,12 @@ export async function snapshotLegacy(path: string): Promise<void> {
   try {
     migrate(drizzle(sqlite), { migrationsFolder: folder });
     sqlite.pragma('foreign_keys = OFF');
+    const legacyNames = new Set((sqlite.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[]).map(row => row.name));
     for (const table of tables) {
+      if (!legacyNames.has(getTableConfig(table).name)) {
+        if ((await connection.db.select().from(table)).length) throw new Error('Cannot represent PostgreSQL-only records in a legacy SQLite fixture.');
+        continue;
+      }
       const columns = Object.entries(getTableColumns(table)).filter(([, column]) => column.name !== 'position');
       const rows = await connection.db.select().from(table) as Record<string, unknown>[];
       if (getTableColumns(table).position) rows.sort((a, b) => Number(a.position) - Number(b.position));

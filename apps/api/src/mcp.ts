@@ -17,6 +17,8 @@ import { MCP_SERVER } from '../../../packages/runner/src/claude.ts';
 import { GitHubError } from '../../../packages/runner/src/github.ts';
 import type { Connections } from './connections.ts';
 import type { RunContext } from './chat.ts';
+import { LocalValidationError } from '../../../packages/domain/src/local-validation.ts';
+import type { LocalValidationActions } from './local-validation.ts';
 
 type Tasks = Awaited<ReturnType<typeof openPersistence>>['tasks'];
 type Definitions = Awaited<ReturnType<typeof openPersistence>>['definitions'];
@@ -139,14 +141,20 @@ const tools = {
   list_task_comments: { description: 'Read the observations people (and agents) wrote on a task, oldest first.', input: z.strictObject({ identifier: text(32) }) },
   add_task_comment: { description: 'Write an observation on a task, as the person you act for (markdown). Use it for notes, findings or questions about the task; it does not change the task.', input: z.strictObject({ identifier: text(32), body: text(COMMENT_MAX_LENGTH) }) },
   definitions_import: { description: 'Load a definitions folder (config/instance.yaml, agents/, skills/, projects/) into the organization (admin only). The folder must be inside the person\'s own home, for example a repository cloned with the GitHub tools under ~/repos or ~/work. Existing definitions get a new version; the import is recorded as one closed ORG task.', input: z.strictObject({ folder: z.string().min(1).max(500) }) },
+  list_task_validations: { description: 'Read published task revisions and human-reported local feedback, with the same permissions as the web. Read-only: no provider writes, Git push, code changes or task-state changes.', input: z.strictObject({ identifier: text(32) }) },
+  publish_task_validation: {
+    description: 'Record an already published branch revision for human local validation. The fresh GitHub commit must match expectedCommit. Does not write to the provider, push Git, change code or task state, or record human local results.',
+    input: z.strictObject({ identifier: text(32), requestId: z.uuid(), repository: z.string(), branch: z.string(), expectedCommit: z.string().regex(/^[a-f0-9]{40}$/i), instructions: z.string() }),
+  },
 } as const;
 type ToolName = keyof typeof tools;
 const summary = ({ id: _id, description: _description, createdBy: _by, ...task }: Task) => task;
 
-export function registerMcpRoutes(server: FastifyInstance, options: { environments?: EnvironmentActions; worktrees?: WorktreeActions; tasks: Tasks; definitions: Definitions; importFolder: (actor: TaskActor, folder: string) => Promise<{ task?: { identifier: string }; projects: number; agents: number; skills: number }>; repositories?: (userId: string) => Connections['repositories']; githubOrganization?: (actor: TaskActor) => Promise<string | null | undefined>; identity?: (userId: string) => Connections['gitIdentity']; tokens: RunTokens; now: () => Date }): void {
+export function registerMcpRoutes(server: FastifyInstance, options: { localValidation?: LocalValidationActions; environments?: EnvironmentActions; worktrees?: WorktreeActions; tasks: Tasks; definitions: Definitions; importFolder: (actor: TaskActor, folder: string) => Promise<{ task?: { identifier: string }; projects: number; agents: number; skills: number }>; repositories?: (userId: string) => Connections['repositories']; githubOrganization?: (actor: TaskActor) => Promise<string | null | undefined>; identity?: (userId: string) => Connections['gitIdentity']; tokens: RunTokens; now: () => Date }): void {
   const { tasks, now } = options;
   const needEnvironments = () => { if (!options.environments) throw new WorkspaceUnavailable(503, 'The workspace is not running on this server.'); return options.environments; };
   const needWorktrees = () => { if (!options.worktrees) throw new CloneError(503, 'Worktrees are not available on this server.'); return options.worktrees; };
+  const needLocalValidation = () => { if (!options.localValidation) throw new LocalValidationError(503, 'Local validation unavailable'); return options.localValidation; };
   const handlers: { [name in ToolName]: (input: z.infer<typeof tools[name]['input']>, actor: TaskActor) => unknown } = {
     list_tasks: async ({ limit, assignee, ...query }, actor) => {
       const result = await tasks.in(actor.organizationId).list({ ...query, ...assignee ? { assigneeId: assignee === 'me' ? actor.id : 'none' } : {}, limit: limit ?? 50, offset: 0 });
@@ -212,6 +220,16 @@ export function registerMcpRoutes(server: FastifyInstance, options: { environmen
     },
     list_repositories: async (_input, actor) => github(actor).repositories(await options.githubOrganization?.(actor)),
     get_repository: ({ name }, actor) => github(actor).repository(name),
+    list_task_validations: async ({ identifier }, actor) => {
+      const actions = needLocalValidation();
+      const task = await tasks.in(actor.organizationId).byIdentifier(identifier);
+      return actions.history(actor, task.id);
+    },
+    publish_task_validation: async ({ identifier, expectedCommit, ...input }, actor) => {
+      const actions = needLocalValidation();
+      const task = await tasks.in(actor.organizationId).byIdentifier(identifier);
+      return actions.publish(actor, task.id, input, expectedCommit);
+    },
   };
   // The same stores the app uses, scoped to the person's organization: every permission check is the app's own.
   const definitions = (actor: TaskActor) => options.definitions.in(actor.organizationId);
@@ -257,6 +275,7 @@ export function registerMcpRoutes(server: FastifyInstance, options: { environmen
         if (!input.success) return output({ error: 'Invalid arguments' }, true);
         try { return output(await handlers[name](input.data as never, actor)); }
         catch (error) {
+          if (error instanceof LocalValidationError) return output({ error: error.message, statusCode: error.statusCode, ...(error.reason ? { reason: error.reason } : {}) }, true);
           if (error instanceof DefinitionError || error instanceof OrganizationError || error instanceof TaskError || error instanceof GitHubError || error instanceof CloneError || error instanceof IdentityError || error instanceof WorkspaceUnavailable) return output({ error: error.message }, true);
           if (error instanceof WorktreeConflict) return output({ error: error.message, conflicts: error.conflicts }, true);
           throw error;

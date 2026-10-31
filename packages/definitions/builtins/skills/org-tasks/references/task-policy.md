@@ -17,6 +17,7 @@ Tasks are the work record: plans, evidence, status and resolution. GitHub is the
 | Responsible | At most one person per task, so work is not duplicated (agents are never assigned). A collaborator takes a free task for themselves or lets go of their own; admins assign any member. Removing someone from the organization frees their tasks. `assignee: "me"` in the MCP tools means the person the agent acts for |
 | Resolution | Accepting (`done`) or cancelling requires a resolution: outcome, validation, references, omissions, residual risk |
 | Comments | Observations on a task (`add_task_comment`, `list_task_comments`), written as the person you act for and marked with your agent key. They never change the task or its version. Only the author edits; the author or an admin deletes; archived tasks take none |
+| Visual review | Optional conversation in Chat after implementation, only for changes requiring human visual review and a verified LOC preview; user acceptance precedes preview preparation. No task Testing panel, automatic Chat card, revision-selection requirement or feedback form. Historical validation records remain preserved; agents never fabricate human reports or infer lifecycle changes |
 | Archive / delete | Any collaborator may archive (hidden and read-only until restored, history kept). Deletion is permanent, admin-only, typed `delete`. Agents do neither |
 
 ## Status and permissions

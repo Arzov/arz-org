@@ -1,5 +1,5 @@
 import { CircleAlert, SquarePen } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ChatSession } from '../../../packages/domain/src/chat';
 import { HARNESS_NAMES, type RuntimeOption } from '../../../packages/domain/src/runtimes';
 import { ApiError, failureMessage, request } from './api';
@@ -8,6 +8,7 @@ import { ChatThread } from './ChatThread';
 import { Composer } from './Composer';
 import { defaultChoice, type RuntimeChoice } from './RuntimePicker';
 import { reachable, useRepositoryAccess } from './access';
+import { taskChatPrompt, type TaskChatDraft } from './taskChat';
 
 function ago(iso: string) {
   const minutes = Math.round((Date.now() - Date.parse(iso)) / 60000);
@@ -17,7 +18,7 @@ function ago(iso: string) {
   return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 
-export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500 }: { catalog: CatalogData; onSessionExpired: () => void; pollMs?: number; retryMs?: number }) {
+export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, taskDraft, onTaskDraftConsumed }: { catalog: CatalogData; onSessionExpired: () => void; pollMs?: number; retryMs?: number; taskDraft?: TaskChatDraft; onTaskDraftConsumed?: () => void }) {
   // Subagents (agents that report to another agent) are reached only through delegation.
   const primary = catalog.agents.filter(agent => !agent.reportsTo);
   const [sessions, setSessions] = useState<ChatSession[] | null>(null);
@@ -25,6 +26,7 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500 }: { ca
   const [runtimes, setRuntimes] = useState<RuntimeOption[]>([]);
   const [choice, setChoice] = useState<RuntimeChoice>({ agentKey: primary[0]?.key ?? '', harness: '', model: '', effort: '' });
   const [body, setBody] = useState('');
+  const [draftTaskId, setDraftTaskId] = useState<string | undefined>();
   // The reserved organization scope is not a project to work on. Each one says how many of its repositories the person reaches.
   const { access } = useRepositoryAccess(onSessionExpired);
   const projects = catalog.projects.filter(entry => !entry.system).map(entry => {
@@ -36,6 +38,23 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500 }: { ca
   const [project, setProject] = useState('');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
+  const seenDrafts = useRef(new Set<string>());
+  const [offeredDraft, setOfferedDraft] = useState<TaskChatDraft | null>(null);
+  const applyTaskDraft = useCallback((draft: TaskChatDraft) => {
+    const prompt = taskChatPrompt(draft);
+    setSelected(null); setBody(prompt); setDraftTaskId(draft.taskId); setError('');
+    setProject(draft.projectKey !== 'ORG' && catalog.projects.some(entry => !entry.system && entry.key === draft.projectKey) ? draft.projectKey : '');
+    setOfferedDraft(null); onTaskDraftConsumed?.();
+  }, [catalog.projects, onTaskDraftConsumed]);
+  useEffect(() => {
+    if (!taskDraft) { setOfferedDraft(null); return; }
+    if (seenDrafts.current.has(taskDraft.id)) return;
+    seenDrafts.current.add(taskDraft.id);
+    try { taskChatPrompt(taskDraft); }
+    catch { setError('Unable to open an invalid task reference.'); onTaskDraftConsumed?.(); return; }
+    if (body || selected || pending) setOfferedDraft(taskDraft);
+    else applyTaskDraft(taskDraft);
+  }, [taskDraft, body, selected, pending, applyTaskDraft, onTaskDraftConsumed]);
 
   const fail = useCallback((caught: unknown, fallback: string) => {
     if (caught instanceof ApiError && caught.status === 401) onSessionExpired();
@@ -72,11 +91,11 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500 }: { ca
     setPending(true); setError('');
     try {
       const picked = { ...choice, effort: choice.effort || null };
-      const { session } = await (await request('/api/chat/sessions', { ...picked, ...project ? { projectKey: project } : {} })).json() as { session: ChatSession };
+      const { session } = await (await request('/api/chat/sessions', { ...picked, ...project ? { projectKey: project } : {}, ...draftTaskId ? { taskId: draftTaskId } : {} })).json() as { session: ChatSession };
       setSessions(current => [session, ...(current ?? [])]);
       try { await request(`/api/chat/sessions/${encodeURIComponent(session.id)}/messages`, { body, ...picked }); }
       catch (caught) { fail(caught, 'The chat was created but the message was not sent.'); }
-      setBody(''); setProject('');
+      setBody(''); setProject(''); setDraftTaskId(undefined);
       setSelected(session.id);
       void refresh();
     } catch (caught) { fail(caught, 'Unable to start a chat.'); }
@@ -95,6 +114,9 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500 }: { ca
         : <p className="chat-sessions-empty">No chats yet.</p>)}
     </aside>
     <div className="chat-main">
+      {offeredDraft && <div className="confirmation-panel" role="region" aria-label="Task draft handoff"><p>Use the task draft in a new chat? Your current composer or selected chat will be replaced.</p>
+        <div className="form-actions"><button type="button" disabled={pending} onClick={() => applyTaskDraft(offeredDraft)}>Use task draft</button>
+          <button type="button" onClick={() => { setOfferedDraft(null); onTaskDraftConsumed?.(); }}>Keep current draft</button></div></div>}
       {selected ? <ChatThread key={selected} sessionId={selected} agents={catalog.agents} projects={projects} runtimes={runtimes} pollMs={pollMs} onSessionExpired={onSessionExpired} onUpdated={refresh} onBack={() => select(null)}
         onDeleted={() => { select(null); void refresh(); }} />
         : <section className="chat-thread" aria-label="New chat">

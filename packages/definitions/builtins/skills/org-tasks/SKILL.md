@@ -11,7 +11,7 @@ description: How to work with Arzov Org tasks through the `arzov` MCP tools. Alw
 - If a request might be work worth tracking, ask whether they want a task; do not create it on your own.
 - Never create a task to record the conversation itself or to "investigate a message".
 
-Tasks: organization work record; read/write only through `arzov` MCP `list_tasks`, `get_task`, `create_task`, `update_task`.
+Tasks: organization work record; read/write through `arzov` MCP. Work in Chat opens an unsent task reference, not a testing workflow.
 
 | Field | Rule |
 |---|---|
@@ -29,4 +29,19 @@ Tasks: organization work record; read/write only through `arzov` MCP `list_tasks
 
 - `get_task` first; update current `version`, never duplicate; conflict → reread/reapply.
 - Decisions/evidence in Task, not chat alone.
+- Existing local-validation records remain optional historical evidence. Do not require revision publication, a commit selector, or a feedback form for ordinary visual review in Chat.
+- Never infer acceptance, close a task, or change its status from visual feedback alone.
 - Limits, normalization, attachment and GitHub lookup rules (the viewer's own connection): [task contract](references/task-policy.md#task-record).
+
+## Optional visual review in LOC
+
+| Condition | Action |
+|---|---|
+| Implementation finished | Summarize the changes and actual automated checks first |
+| User-visible layout, styling or interaction needs human visual review AND the intended preview environment is verified as LOC | Ask naturally in Chat: "The changes are implemented. Would you like to test them locally to review how they look?" |
+| Backend-only work, nonvisual changes, DEV or PRD | Do not offer local visual testing automatically |
+| Preview environment unknown | Verify available application/deployment context; if unavailable, ask whether the intended preview is LOC before offering or starting it |
+| LOC evidence | Explicit user confirmation or trusted execution/deployment context; a localhost URL, loopback API, server-side workspace or Docker container alone is not proof of the user's local environment |
+| User accepts | Prepare or update only the authorized local preview, provide its actual URL and brief visual checks, and receive feedback conversationally; no automatic installation, publication, device control or real-installation replacement |
+| User declines or has not answered | Do not start or update a preview |
+| Feedback received | Discuss or implement requested adjustments within the approved task; human acceptance and task closure remain separate |

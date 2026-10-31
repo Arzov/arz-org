@@ -1,4 +1,5 @@
 import type { CommandRunner } from './command.ts';
+import { validValidationBranch } from '../../domain/src/local-validation.ts';
 
 export class GitHubError extends Error {
   constructor(public readonly statusCode: 400 | 403 | 404 | 503, message: string) { super(message); }
@@ -130,6 +131,38 @@ export function createGitHub(options: { run: CommandRunner; ttlMs?: number; iden
     });
   }
   return {
+    /** Opaque generation token for one multi-request validation read; never exposes the account identity. */
+    validationIdentity(): Promise<number> { return checkIdentity(); },
+    /** Reject a multi-request response if the connected account changed at any point. */
+    async assertValidationIdentity(expected: number): Promise<void> {
+      await checkIdentity();
+      assertGeneration(expected);
+    },
+    /** Fresh minimal repository access; no pull-request or repository-detail cache. */
+    async validationAccess(repository: string): Promise<void> {
+      const target = scope(repository);
+      const expected = await checkIdentity();
+      const value = await api([`/repos/${target.fullName}`], 'this repository');
+      await checkIdentity();
+      assertGeneration(expected);
+      if (!isObject(value) || typeof value.full_name !== 'string' || value.full_name.toLowerCase() !== target.key) throw unreadable();
+    },
+    /** Resolve exactly one published branch, never a search, local ref, or abbreviated SHA. */
+    async validationBranch(repository: string, branch: string): Promise<{ repository: string; branch: string; commitSha: string }> {
+      const target = scope(repository);
+      if (!validValidationBranch(branch)) throw new GitHubError(400, 'Invalid branch');
+      const expected = await checkIdentity();
+      let value: unknown;
+      try { value = await api([`/repos/${target.fullName}/branches/${encodeURIComponent(branch)}`], 'this repository', true); }
+      catch (error) {
+        if (error instanceof GitHubError && error.statusCode === 404) throw new GitHubError(404, 'Branch unavailable');
+        throw error;
+      }
+      await checkIdentity();
+      assertGeneration(expected);
+      if (!isObject(value) || value.name !== branch || !isObject(value.commit) || typeof value.commit.sha !== 'string' || !/^[a-f0-9]{40}$/i.test(value.commit.sha)) throw unreadable();
+      return { repository, branch, commitSha: value.commit.sha };
+    },
     /**
      * Pull requests that mention a task identifier (for example WEB-12) in their branch, title or body,
      * by identifier. Branches follow `type/web-12-topic`, so matching ignores case.

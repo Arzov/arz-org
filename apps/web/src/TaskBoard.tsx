@@ -9,7 +9,7 @@ import { Checkbox } from './ui/Checkbox';
 import { Select } from './ui/Select';
 import { TASK_STATUSES, dragTransition, isTask, normalizeTaskLabels, statusNames, taskFailure, taskJson, taskRecord, type Task, type TaskStatus } from './tasks';
 
-export function TaskBoard({ catalog, user, onSessionExpired, onCatalogChanged }: { catalog: CatalogData; user: User; onSessionExpired: () => void; onCatalogChanged?: () => void }) {
+export function TaskBoard({ catalog, user, onSessionExpired, onCatalogChanged, onWorkInChat }: { catalog: CatalogData; user: User; onSessionExpired: () => void; onCatalogChanged?: () => void; onWorkInChat?: (task: Task) => void }) {
   const [query, setQuery] = useState({ search: '', label: '', projectKey: '', status: '' as TaskStatus | '', assignee: '', archived: false, offset: 0 });
   const [tasks, setTasks] = useState<Task[]>([]);
   const [total, setTotal] = useState(0);
@@ -139,6 +139,6 @@ export function TaskBoard({ catalog, user, onSessionExpired, onCatalogChanged }:
     <p className="task-footnote">Drag cards between lanes, or change the status in task details. Accepting or cancelling a task needs an administrator and a resolution comment.</p>
     {configuring && <LabelsConfig labels={catalog.labels ?? []} admin={user.role === 'admin'} onClose={() => setConfiguring(false)} onChanged={() => onCatalogChanged?.()} onSessionExpired={onSessionExpired} />}
     {creating && <NewTask catalog={catalog} user={user} onClose={() => setCreating(false)} onCreated={refresh} onSessionExpired={onSessionExpired} />}
-    {selected && <TaskDetails initialTask={selected} catalog={catalog} user={user} onClose={() => setSelected(null)} onSaved={refresh} onSessionExpired={onSessionExpired} onDeleted={() => { setSelected(null); refresh(); }} />}
+    {selected && <TaskDetails initialTask={selected} catalog={catalog} user={user} onClose={() => setSelected(null)} onSaved={refresh} onSessionExpired={onSessionExpired} onDeleted={() => { setSelected(null); refresh(); }} onWorkInChat={onWorkInChat ? task => { onWorkInChat(task); setSelected(null); } : undefined} />}
   </div>;
 }

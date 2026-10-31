@@ -15,6 +15,7 @@ import { registerChatRoutes } from './chat.ts';
 import { createRunTokens, mcpRunContext, registerMcpRoutes } from './mcp.ts';
 import { registerConnectionRoutes, type UserConnections } from './connections.ts';
 import { registerTaskRoutes } from './tasks.ts';
+import { createLocalValidationActions, registerLocalValidationRoutes } from './local-validation.ts';
 import { registerDefinitionRoutes } from './definitions.ts';
 import { createRunWorkspaces } from './workspace.ts';
 import { importDefinitions, importFromHome } from './import.ts';
@@ -32,6 +33,8 @@ export interface AppOptions {
   dataDirectory: string;
   baseUrl: string;
   authSecret: string;
+  /** Explicit namespace for isolated embedded previews; absent preserves the standard cookies. */
+  authCookiePrefix?: string;
   /** Automation and tests only: create a first admin with a one-use password file. Servers use first-run setup instead. */
   bootstrapEmail?: string;
   bootstrapPasswordFile?: string;
@@ -143,6 +146,7 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
       },
       session: { expiresIn: 60 * 60 * 24, cookieCache: { enabled: false } },
       advanced: {
+        cookiePrefix: options.authCookiePrefix,
         useSecureCookies: base.protocol === 'https:',
         defaultCookieAttributes: { httpOnly: true, sameSite: 'lax', secure: base.protocol === 'https:' },
         ipAddress: { disableIpTracking: true },
@@ -225,6 +229,19 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
       },
     });
     registerDefinitionRoutes(server, { persistence, authorize: (request, reply) => authorize(request, reply, true), now });
+    const localValidation = createLocalValidationActions({
+      persistence, now,
+      github: async (userId) => {
+        const mine = options.connections?.(userId);
+        if (mine?.github && !(await mine.github.status()).connected) return undefined;
+        const repositories = mine?.repositories;
+        return repositories?.validationAccess && repositories.validationBranch && repositories.validationIdentity && repositories.assertValidationIdentity ? {
+          validationAccess: repositories.validationAccess, validationBranch: repositories.validationBranch,
+          validationIdentity: repositories.validationIdentity, assertValidationIdentity: repositories.assertValidationIdentity,
+        } : undefined;
+      },
+    });
+    registerLocalValidationRoutes(server, { actions: localValidation, authorize: (request, reply) => authorize(request, reply, true) });
     registerConnectionRoutes(server, {
       connections: options.connections, authorize: (request, reply) => authorize(request, reply, true),
       githubOrganization: async (actor) => (await persistence.organizations.get(actor.organizationId!))?.githubOrganization,
@@ -232,7 +249,7 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
       cloneTarget: (actor, repository) => repositoryTarget({ id: actor.id, organizationId: actor.organizationId! }, repository),
     });
     const runTokens = createRunTokens();
-    registerMcpRoutes(server, { environments: environmentActions, githubOrganization: async (actor) => (await persistence.organizations.get(actor.organizationId))?.githubOrganization, worktrees: worktreeActions, tasks: persistence.tasks, definitions: persistence.definitions, importFolder: (actor, folder) => importFromHome(persistence, actor, folder, options.environment?.(actor.id).env.HOME, now()), repositories: (userId) => options.connections?.(userId).repositories, identity: (userId) => options.connections?.(userId).gitIdentity, tokens: runTokens, now });
+    registerMcpRoutes(server, { localValidation, environments: environmentActions, githubOrganization: async (actor) => (await persistence.organizations.get(actor.organizationId))?.githubOrganization, worktrees: worktreeActions, tasks: persistence.tasks, definitions: persistence.definitions, importFolder: (actor, folder) => importFromHome(persistence, actor, folder, options.environment?.(actor.id).env.HOME, now()), repositories: (userId) => options.connections?.(userId).repositories, identity: (userId) => options.connections?.(userId).gitIdentity, tokens: runTokens, now });
     await registerChatRoutes(server, { persistence, runContext: mcpRunContext(runTokens, options.mcpUrl ?? `${base.origin}/api/mcp`), runner: options.agentRunner, workspace: async (run, actor) => {
       const definitions = persistence.definitions.in(actor.organizationId);
       return workspaces.prepare({

@@ -16,6 +16,8 @@ import { RuntimePage } from './ClaudeRuntime';
 import { TaskBoard } from './TaskBoard';
 import { useFocusScope } from './Modal';
 import { UsageButton } from './UsageButton';
+import type { Task } from './tasks';
+import { taskChatPrompt, type TaskChatDraft } from './taskChat';
 
 const routes = [
   { key: 'overview', label: 'Overview', icon: Building2 },
@@ -45,6 +47,16 @@ export function Workspace({ user, onSessionExpired, onSessionChange, onSessionRe
   const [route, setRoute] = useState<Route>(readRoute);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [theme, setTheme] = useState(initialTheme);
+  const scope = JSON.stringify([user.id, user.organization?.id ?? null]);
+  const [handoff, setHandoff] = useState<{ scope: string; draft: TaskChatDraft } | null>(null);
+  useEffect(() => { setHandoff(null); }, [scope]);
+  useEffect(() => { if (route !== 'chat') setHandoff(null); }, [route]);
+  function workInChat(task: Task) {
+    taskChatPrompt(task);
+    setHandoff({ scope, draft: { id: crypto.randomUUID(), taskId: task.id, identifier: task.identifier, projectKey: task.projectKey } });
+    window.location.hash = '#chat';
+    setRoute('chat'); setSidebarOpen(false);
+  }
   const sidebar = useFocusScope(sidebarOpen, () => setSidebarOpen(false));
   const { data, error, retry } = useCatalog(onSessionExpired);
   useEffect(() => {
@@ -87,8 +99,8 @@ export function Workspace({ user, onSessionExpired, onSessionChange, onSessionRe
       <main id="main" className={`workspace-content${route === 'tasks' ? ' tasks-content' : route === 'chat' ? ' chat-content' : ''}`} tabIndex={-1}>
         {error ? <section className="auth-panel"><h1>Catalog unavailable</h1><p role="alert" className="error">{error}</p><button type="button" onClick={retry}>Retry catalog</button></section>
           : !data ? <p role="status" className="loading">Loading the organization catalog…</p>
-          : route === 'tasks' ? <TaskBoard catalog={data} user={user} onSessionExpired={onSessionExpired} onCatalogChanged={retry} />
-          : route === 'chat' ? <Chat catalog={data} onSessionExpired={onSessionExpired} />
+          : route === 'tasks' ? <TaskBoard key={scope} catalog={data} user={user} onSessionExpired={onSessionExpired} onCatalogChanged={retry} onWorkInChat={workInChat} />
+          : route === 'chat' ? <Chat key={scope} catalog={data} onSessionExpired={onSessionExpired} taskDraft={handoff?.scope === scope ? handoff.draft : undefined} onTaskDraftConsumed={() => setHandoff(null)} />
           : route === 'connectors' ? <RuntimePage admin={user.role === 'admin'} onSessionExpired={onSessionExpired} />
           : route === 'security' ? <SecurityPage user={user} onChanged={() => onSessionReload?.()} onSessionExpired={onSessionExpired} />
           : route === 'publishing' && user.instanceOwner ? <PublishingPage onSessionExpired={onSessionExpired} />

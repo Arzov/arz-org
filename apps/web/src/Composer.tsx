@@ -13,7 +13,8 @@ export function Composer({ body, onBody, choice, onChoice, agents, runtimes, run
   /** Optional project the chat works on ('' for none). */
   projects?: { key: string; name: string }[]; project?: string; onProject?: (key: string) => void;
 }) {
-  const ready = !sending && !running && !!body.trim() && !!choice.harness && !!choice.model;
+  const available = runtimes.some(runtime => runtime.harness === choice.harness && runtime.installed && runtime.connected && runtime.models.some(model => model.id === choice.model));
+  const ready = !sending && !running && !!body.trim() && available;
   function submit(event: FormEvent) {
     event.preventDefault();
     if (ready) onSend();

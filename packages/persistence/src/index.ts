@@ -9,6 +9,7 @@ import { createOrganizationStore } from './organizations.ts';
 import { createDefinitionStore } from './definitions.ts';
 import { createSecurityStore } from './security.ts';
 import { createWorktreeStore } from './worktrees.ts';
+import { createLocalValidationStore } from './local-validation.ts';
 
 export { DefinitionError } from '../../definitions/src/index.ts';
 export { type PublicationMode, type PublicationSetting } from './security.ts';
@@ -69,6 +70,7 @@ export async function openPersistence(connection: Connection) {
     chat: createChatStore(transactions),
     security: createSecurityStore(transactions),
     worktrees: createWorktreeStore(transactions),
+    localValidation: createLocalValidationStore(transactions),
     /** No account exists yet: the server waits for first-run setup. */
     needsSetup: async () => !await hasUsers(),
     /** First-run setup: the instance owner and the first organization, which they administer. */

@@ -1,4 +1,4 @@
-import { bigserial, boolean, customType, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, type AnyPgColumn } from 'drizzle-orm/pg-core';
+import { bigserial, boolean, check, customType, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 import { HARNESSES } from '../../domain/src/runtimes.ts';
 import type { CustomBranchModel } from '../../domain/src/branch-model.ts';
@@ -200,6 +200,11 @@ export const chatSession = pgTable('chat_session', {
   position: position(),
 }, (table) => [index('chat_session_owner_idx').on(table.createdBy, table.updatedAt)]);
 
+export const chatTaskLink = pgTable('chat_task_link', {
+  sessionId: text('session_id').primaryKey().references(() => chatSession.id, { onDelete: 'cascade' }),
+  taskId: text('task_id').notNull().references(() => task.id, { onDelete: 'cascade' }),
+});
+
 export const chatRun = pgTable('chat_run', {
   id: text('id').primaryKey(),
   sessionId: text('session_id').notNull().references(() => chatSession.id),
@@ -373,3 +378,29 @@ export const worktree = pgTable('worktree', {
   path: text('path').notNull(),
   createdAt: at('created_at').notNull(),
 }, (table) => [uniqueIndex('worktree_person_branch_idx').on(table.organizationId, table.userId, table.repository, table.branch), index('worktree_branch_idx').on(table.organizationId, table.repository, table.branch)]);
+
+export const localValidationRevision = pgTable('local_validation_revision', {
+  id: text('id').primaryKey(),
+  taskId: text('task_id').notNull().references(() => task.id, { onDelete: 'cascade' }),
+  requestId: text('request_id').notNull().unique(),
+  payload: jsonb('payload').$type<Record<string, string>>().notNull(),
+  repository: text('repository').notNull(), branch: text('branch').notNull(), commitSha: text('commit_sha').notNull(),
+  instructions: text('instructions').notNull(),
+  createdBy: text('created_by').notNull().references(() => user.id), authorName: text('author_name').notNull(),
+  createdAt: at('created_at').notNull(), position: position(),
+}, table => [index('local_validation_revision_task_idx').on(table.taskId, table.position),
+  check('local_validation_revision_sha', sql`${table.commitSha} ~ '^[a-fA-F0-9]{40}$'`),
+  check('local_validation_revision_instructions', sql`length(trim(${table.instructions})) > 0 AND length(${table.instructions}) <= 8000`)]);
+
+export const localValidationReport = pgTable('local_validation_report', {
+  id: text('id').primaryKey(),
+  revisionId: text('revision_id').notNull().references(() => localValidationRevision.id, { onDelete: 'cascade' }),
+  requestId: text('request_id').notNull().unique(), payload: jsonb('payload').$type<Record<string, string>>().notNull(),
+  outcome: text('outcome', { enum: ['passed', 'changes_requested', 'blocked'] }).notNull(),
+  feedback: text('feedback').notNull(), environment: text('environment').notNull(),
+  createdBy: text('created_by').notNull().references(() => user.id), authorName: text('author_name').notNull(),
+  createdAt: at('created_at').notNull(), position: position(),
+}, table => [index('local_validation_report_revision_idx').on(table.revisionId, table.position),
+  check('local_validation_report_outcome', sql`${table.outcome} IN ('passed', 'changes_requested', 'blocked')`),
+  check('local_validation_report_feedback', sql`length(trim(${table.feedback})) > 0 AND length(${table.feedback}) <= 8000`),
+  check('local_validation_report_environment', sql`length(trim(${table.environment})) > 0 AND length(${table.environment}) <= 2000`)]);
