@@ -52,7 +52,7 @@ describe('Arzov Org MCP task tools for agent runs', () => {
     return { isError: !!result.isError, data: JSON.parse(result.content[0]!.text) };
   };
 
-  /** Admins define the label vocabulary in the app; agents can only use it. */
+  /** HTTP and agent tools share the same organization vocabulary. */
   const defineLabels = async (...names: string[]) => { for (const name of names) await app.inject({ method: 'POST', url: '/api/labels', headers: headers(), payload: { name } }); };
 
   /** Runs one chat message and hands the test the per-run MCP token while the run is active. */
@@ -115,6 +115,108 @@ describe('Arzov Org MCP task tools for agent runs', () => {
       expect((await call(token, 'update_task', { identifier: created.data.identifier, version: 2, repositories: [] })).isError).toBe(true);
       expect((await call(token, 'update_task', { identifier: created.data.identifier, version: 2, repositories: [], pullRequests: [] })).data).toMatchObject({ version: 3, repositories: [], pullRequests: [] });
     });
+  });
+
+  it('lets an admin create normalized labels from Chat and use them on a task without manual UI steps', async () => {
+    await withRunToken(async token => {
+      expect((await call(token, 'create_label', { name: ' TYPE:Feature ' })).data.labels).toEqual(['type:feature']);
+      expect((await call(token, 'create_label', { name: 'type:feature' })).data.labels).toEqual(['type:feature']);
+      const created = await call(token, 'create_task', { title: 'Existing repository work', projectKey: 'STG', labels: ['type:feature'], repositories: ['Arzov/stg-api'], pullRequests: [{ repository: 'Arzov/stg-api', number: 47 }] });
+      expect(created).toMatchObject({ isError: false, data: { labels: ['type:feature'], pullRequests: [{ number: 47 }] } });
+      expect((await call(token, 'remove_label', { name: 'type:feature' })).isError).toBe(true);
+      expect((await call(token, 'remove_label', { name: 'type:feature', confirmation: 'remove' })).data.labels).toEqual([]);
+      expect((await call(token, 'get_task', { identifier: created.data.identifier })).data.labels).toEqual(['type:feature']);
+    });
+  });
+
+  it('rechecks role and membership on every call instead of retaining the run-token admin snapshot', async () => {
+    const store = await openPersistence(await connectionFor(join(directory, 'app.sqlite')));
+    const person = (await store.findUser('admin@arzov.local'))!;
+    const org = (await store.organizations.of(person.id))[0]!.id;
+    await withRunToken(async token => {
+      const administrative = ['create_label', 'remove_label', 'delete_task', 'project_create', 'project_update', 'agent_create', 'agent_update', 'agent_remove', 'repository_add', 'repository_update', 'repository_remove', 'definitions_import', 'publication_decide', 'member_set_role', 'member_remove', 'organization_create', 'organization_github_unlink'];
+      const names = async () => (await rpc(token, { jsonrpc: '2.0', id: 12, method: 'tools/list' })).json().result.tools.map((tool: { name: string }) => tool.name);
+      expect(await names()).toEqual(expect.arrayContaining(administrative));
+      await store.db.execute(sql`UPDATE membership SET role = 'collaborator' WHERE user_id = ${person.id} AND organization_id = ${org}`);
+      const collaboratorTools = await names();
+      expect(collaboratorTools).toEqual(expect.arrayContaining(['list_tasks', 'create_task', 'update_task', 'list_labels', 'list_members', 'skill_create', 'skill_update', 'skill_remove']));
+      for (const name of administrative) expect(collaboratorTools).not.toContain(name);
+      expect((await call(token, 'create_label', { name: 'must-not-create' })).isError).toBe(true);
+      expect((await call(token, 'agent_create', { key: 'forged-admin', name: 'Forged', description: '', reportsTo: 'ceo', instructions: '', skills: [] })).data.error).toMatch(/admin/i);
+      expect((await call(token, 'list_labels')).isError).toBe(false);
+      await store.db.execute(sql`UPDATE membership SET role = 'admin' WHERE user_id = ${person.id} AND organization_id = ${org}`);
+      expect(await names()).toEqual(expect.arrayContaining(administrative));
+      expect((await call(token, 'create_label', { name: 'restored' })).data.labels).toEqual(['restored']);
+      await store.db.execute(sql`DELETE FROM membership WHERE user_id = ${person.id} AND organization_id = ${org}`);
+      expect((await rpc(token, { jsonrpc: '2.0', id: 11, method: 'tools/call', params: { name: 'list_tasks', arguments: {} } })).statusCode).toBe(401);
+      await store.organizations.join(org, person.id, 'admin', new Date());
+    });
+  });
+
+  it('does not advertise another organization admin authority in a collaborator-scoped run', async () => {
+    const store = await openPersistence(await connectionFor(join(directory, 'app.sqlite')));
+    const person = (await store.findUser('admin@arzov.local'))!;
+    const home = (await store.organizations.of(person.id))[0]!.id;
+    const other = await store.organizations.create({ key: 'OTH', name: 'Other organization', createdBy: person.id }, new Date());
+    await store.db.execute(sql`UPDATE membership SET role = 'collaborator' WHERE user_id = ${person.id} AND organization_id = ${other.id}`);
+    organization = other.id;
+    await withRunToken(async token => {
+      const result = await rpc(token, { jsonrpc: '2.0', id: 12, method: 'tools/list' });
+      const names = result.json().result.tools.map((tool: { name: string }) => tool.name);
+      expect(names).not.toContain('create_label');
+      expect(names).not.toContain('project_create');
+      expect((await call(token, 'create_label', { name: 'forbidden' })).isError).toBe(true);
+      expect((await call(token, 'project_create', { key: 'NEW', name: 'Forbidden project', description: '' })).isError).toBe(true);
+      expect((await call(token, 'organization_get')).data.organization.id).toBe(other.id);
+      expect(await store.organizations.role(home, person.id)).toBe('admin');
+    });
+  });
+
+  it('supports task archive, archived pagination, member assignment and comment management through Chat', async () => {
+    await withRunToken(async token => {
+      const members = await call(token, 'list_members');
+      const me = members.data.members.find((member: { you: boolean }) => member.you);
+      expect(me.userId).toEqual(expect.any(String));
+      expect((await call(token, 'member_set_role', { userId: me.userId, role: 'collaborator', confirmation: 'change-role' })).isError).toBe(true);
+      expect((await call(token, 'member_remove', { userId: me.userId, confirmation: 'remove' })).isError).toBe(true);
+      const created = await call(token, 'create_task', { title: 'Manage from Chat', projectKey: 'STG', assigneeId: me.userId });
+      expect(created.data.assigneeId).toBe(me.userId);
+      const note = await call(token, 'add_task_comment', { identifier: created.data.identifier, body: 'Original note' });
+      expect((await call(token, 'edit_task_comment', { identifier: created.data.identifier, commentId: note.data.id, body: 'Updated note' })).data.body).toBe('Updated note');
+      expect((await call(token, 'delete_task_comment', { identifier: created.data.identifier, commentId: note.data.id, confirmation: 'delete' })).isError).toBe(false);
+      const archived = await call(token, 'archive_task', { identifier: created.data.identifier, version: 1 });
+      expect(archived.isError).toBe(false);
+      expect((await call(token, 'list_tasks', { archived: true, offset: 0, limit: 1 })).data.tasks).toHaveLength(1);
+      expect((await call(token, 'restore_task', { identifier: created.data.identifier, version: archived.data.version })).isError).toBe(false);
+      expect((await call(token, 'list_task_events', { identifier: created.data.identifier })).data.events.length).toBeGreaterThan(0);
+      expect((await call(token, 'delete_task', { identifier: created.data.identifier, confirmation: 'delete' })).isError).toBe(false);
+      expect((await call(token, 'get_task', { identifier: created.data.identifier })).isError).toBe(true);
+    });
+  });
+
+  it('denies tools when password rotation becomes mandatory during an existing run', async () => {
+    const store = await openPersistence(await connectionFor(join(directory, 'app.sqlite')));
+    const person = (await store.findUser('admin@arzov.local'))!;
+    await withRunToken(async token => {
+      await store.db.execute(sql`UPDATE "user" SET must_change_password = true WHERE id = ${person.id}`);
+      expect((await rpc(token, { jsonrpc: '2.0', id: 11, method: 'tools/list' })).statusCode).toBe(401);
+      await store.db.execute(sql`UPDATE "user" SET must_change_password = false WHERE id = ${person.id}`);
+    });
+  });
+
+  it('creates an organization without changing the remembered selection or the fixed run scope', async () => {
+    const store = await openPersistence(await connectionFor(join(directory, 'app.sqlite')));
+    const person = (await store.findUser('admin@arzov.local'))!;
+    const original = person.lastOrganizationId;
+    await withRunToken(async token => {
+      const created = await call(token, 'organization_create', { key: 'NEW', name: 'New organization' });
+      expect(created).toMatchObject({ isError: false, data: { organization: { key: 'NEW' }, activeOrganizationId: original } });
+      expect((await store.findUserById(person.id))!.lastOrganizationId).toBe(original);
+      expect((await call(token, 'organization_get')).data.organization.id).toBe(original);
+      expect((await call(token, 'list_labels')).data.labels).toEqual([]);
+    });
+    const browser = await app.inject({ url: '/api/session', headers: headers() });
+    expect(browser.json().user.organization.id).toBe(original);
   });
 
   it('lets an agent open, list and remove worktrees for parallel work, passing on conflicts for the person to decide', async () => {

@@ -103,6 +103,8 @@ An isolated synthetic preview is available on `http://localhost:3001`; account, 
 
 ### Checks
 
+Agent management tools now cover admin label vocabulary, task archive/restore/deletion, comment editing/deletion/history, members/roles, organization creation and GitHub association, personal runtime diagnostics and own-worktree state alongside existing definition tools. Each MCP request rechecks current account/membership authority; creating an organization from Chat does not change the user's selected organization. Typed destructive confirmations remain. Password/MFA/OAuth secrets, invitations, public server publishing, binary logo upload and other remaining UI-only operations are explicitly inventoried in [agent management tool coverage](docs/architecture/agent-management-tools.md); this is not full UI parity. These source changes require an authorized installation update before they appear in existing Chat runtimes.
+
 Requirements: Node 24.11–24.x, pnpm 10.14.0 and an operator-provided PostgreSQL database. Before starting the native API, privately export `DATABASE_URL` with a `postgres://` or `postgresql://` URL for that database (use its reachable host, not Compose-only `db`). The API requires it and has no SQLite fallback. Keep `ARZ_DATA_DIR` for auth-secret, setup tokens and private runtime files. The retained SQLite dependency is for explicit offline transfer only and may require the platform's compiler toolchain.
 
 ```sh

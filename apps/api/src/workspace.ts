@@ -20,7 +20,7 @@ function prompt(agent: RunAgent, organization: string, skills: RunSkill[], prima
     ...BUILTIN_SKILLS.map((skill) => skill.files['SKILL.md']!),
     ...own.length ? [`Your skills:\n${index(own)}`] : [],
     ...personal.length ? [`The person's own skills (use when they apply):\n${index(personal, 'skills/personal')}`] : [],
-    ...primary ? ['Tasks live in Arzov Org: read and update them with the `arzov` MCP tools (`list_tasks`, `get_task`, `create_task`, `update_task`, `list_labels`; `list_repositories`, `get_repository` for read-only GitHub). Create or edit a task only when the person asks you to create, edit or work on one. Greetings, questions and conversation never create a task: just answer. If a request might be work worth tracking, ask whether they want a task instead of creating one.'] : [],
+    ...primary ? ['Tasks live in Arzov Org: read and update them with the `arzov` MCP tools (`list_tasks`, `get_task`, `create_task`, `update_task`, `list_labels`; an admin can manage vocabulary with `create_label`/`remove_label`; `list_repositories`, `get_repository` for read-only GitHub). Tools act with the initiating user current membership and role; use listed management tools instead of requiring manual interface steps when supported. Destructive operations still need explicit human intent and confirmations. Create or edit a task only when the person asks you to create, edit or work on one. Greetings, questions and conversation never create a task: just answer. If a request might be work worth tracking, ask whether they want a task instead of creating one.'] : [],
     '---',
     agent.instructions,
   ].join('\n\n');

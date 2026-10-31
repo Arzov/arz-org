@@ -19,6 +19,8 @@ import type { Connections } from './connections.ts';
 import type { RunContext } from './chat.ts';
 import { LocalValidationError } from '../../../packages/domain/src/local-validation.ts';
 import type { LocalValidationActions } from './local-validation.ts';
+import type { ManagementTool } from './management-tools.ts';
+import { ConnectionError } from '../../../packages/runner/src/device-login.ts';
 
 type Tasks = Awaited<ReturnType<typeof openPersistence>>['tasks'];
 type Definitions = Awaited<ReturnType<typeof openPersistence>>['definitions'];
@@ -59,10 +61,17 @@ const editable = {
   description: z.string().max(8000).optional(),
   priority: z.enum(['low', 'medium', 'high', 'urgent']).optional(), targetDate: date.nullable().optional(),
   assignee: z.literal('me').nullable().optional().describe('"me" makes the person you act for responsible (only one person per task, and only if nobody else is); null releases it. Agents are never assigned.'),
+  assigneeId: text(128).nullable().optional().describe('Member user id; assigning another person requires an administrator. Cannot be combined with assignee.'),
   repositories: z.array(z.string().min(1).max(140)).max(20).optional().describe('Registered owner/name identities, for example acme/api; unambiguous legacy short names are accepted'),
-  labels: z.array(z.string()).max(20).optional().describe('Organization labels only (see list_labels); normalized and deduplicated. Only admins add labels, in the app.'),
+  labels: z.array(z.string()).max(20).optional().describe('Organization labels only (see list_labels); normalized and deduplicated. Admins can add labels with create_label.'),
   pullRequests: z.array(z.strictObject({ repository: z.string().min(1).max(140), number: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER) })).max(20).optional().describe('Explicit PR numbers in repositories attached to the task'),
 };
+const oneAssignee = (input: { assignee?: unknown; assigneeId?: unknown }) => input.assignee === undefined || input.assigneeId === undefined;
+function assignment({ assignee, assigneeId }: { assignee?: 'me' | null; assigneeId?: string | null }, actor: TaskActor) {
+  const id = assignee === 'me' ? actor.id : assignee === null ? null : assigneeId;
+  if (id != null && id !== actor.id && actor.role !== 'admin') throw new TaskError(403, 'Administrator required');
+  return id === undefined ? {} : { assigneeId: id };
+}
 /** What a workspace command prints, in the run's work log as it comes: gathered for a second at a time, without terminal colors. */
 export function liveOutput(progress: (text: string) => void, everyMs = 1000) {
   let pending = '';
@@ -86,9 +95,10 @@ const tools = {
       projectKey: z.string().optional(), status: z.enum(TASK_STATUSES).optional(),
       label: z.string().optional(), assignee: z.enum(['me', 'none']).optional().describe('"me": tasks the person you act for is responsible for; "none": tasks nobody is responsible for'),
       search: z.string().max(200).optional(), limit: z.number().int().min(1).max(100).optional(),
-    }),
+      assigneeId: text(128).optional(), archived: z.boolean().optional(), offset: z.number().int().min(0).max(1_000_000).optional(),
+    }).refine(oneAssignee, 'Provide only one assignee filter'),
   },
-  list_labels: { description: 'List the organization labels a task may carry. Only administrators add labels, in the app; you cannot create them.', input: z.strictObject({}) },
+  list_labels: { description: 'List the organization labels a task may carry. Administrators can add labels with create_label.', input: z.strictObject({}) },
   worktree_create: {
     description: 'Open a folder (a git worktree) on a branch of a repository (registered or not: GitHub decides whether the person may). Every change to a repository happens in a worktree, even with nobody else working on it: the person\'s copies are bare (history only), so there is nothing to edit elsewhere. You choose the branch name: the product imposes no convention, so follow your organization\'s skills. Optionally link a task (task: "KEY-12"). If someone else already works on that branch or task you get a conflict: tell the person you act for and retry with force only once they confirm. Returns the folder to work in, under /workspaces/<organization>/<person>.',
     input: z.strictObject({ repository: z.string().min(1).max(200).describe('owner/name of a repository the person can reach on GitHub'), branch: z.string().min(1).max(200), base: z.string().min(1).max(200).optional().describe('Where a new branch starts; defaults to the repository\'s default branch'), task: text(32).optional(), force: z.boolean().optional() }),
@@ -98,11 +108,11 @@ const tools = {
   get_task: { description: 'Read one task by identifier (for example WEB-12), including its markdown description and checklist.', input: z.strictObject({ identifier: text(32) }) },
   create_task: {
     description: 'Create a task in Backlog. Only when the person asks you to create one or to work on something as a task; never for greetings, questions or conversation. Description is markdown with an Objective and a Tasks checklist.',
-    input: z.strictObject({ title: text(180), projectKey: z.string(), ...editable }),
+    input: z.strictObject({ title: text(180), projectKey: z.string(), ...editable }).refine(oneAssignee, 'Provide only one assignee'),
   },
   update_task: {
     description: 'Update a task (requires its current version), including its status: anyone, an agent acting for them too, may move a task through any status. Closing or cancelling needs confirmation ("accept" or "cancel") and a resolution comment, and reopening needs "reopen". Do it when the person asks.',
-    input: z.strictObject({ identifier: text(32), version: z.number().int().min(1), title: text(180).optional(), status: z.enum(TASK_STATUSES).optional(), confirmation: z.enum(['accept', 'cancel', 'reopen']).optional().describe('Required to close ("accept"), cancel ("cancel") or reopen ("reopen") a task'), resolution: z.string().optional(), ...editable }),
+    input: z.strictObject({ identifier: text(32), version: z.number().int().min(1), title: text(180).optional(), status: z.enum(TASK_STATUSES).optional(), confirmation: z.enum(['accept', 'cancel', 'reopen']).optional().describe('Required to close ("accept"), cancel ("cancel") or reopen ("reopen") a task'), resolution: z.string().optional(), ...editable }).refine(oneAssignee, 'Provide only one assignee'),
   },
   list_repositories: { description: 'List GitHub repositories (read-only): the linked GitHub organization\'s, or with none linked, every repository the person reaches.', input: z.strictObject({}) },
   get_repository: { description: 'Read one GitHub repository by owner/name: metadata, README, branches and open pull requests (read-only).', input: z.strictObject({ name: text(201).describe('owner/name') }) },
@@ -146,29 +156,31 @@ const tools = {
     description: 'Record an already published branch revision for human local validation. The fresh GitHub commit must match expectedCommit. Does not write to the provider, push Git, change code or task state, or record human local results.',
     input: z.strictObject({ identifier: text(32), requestId: z.uuid(), repository: z.string(), branch: z.string(), expectedCommit: z.string().regex(/^[a-f0-9]{40}$/i), instructions: z.string() }),
   },
+  worktrees_mine: { description: 'List the person’s own worktrees in this organization.', input: z.strictObject({}) },
 } as const;
 type ToolName = keyof typeof tools;
 const summary = ({ id: _id, description: _description, createdBy: _by, ...task }: Task) => task;
 
-export function registerMcpRoutes(server: FastifyInstance, options: { localValidation?: LocalValidationActions; environments?: EnvironmentActions; worktrees?: WorktreeActions; tasks: Tasks; definitions: Definitions; importFolder: (actor: TaskActor, folder: string) => Promise<{ task?: { identifier: string }; projects: number; agents: number; skills: number }>; repositories?: (userId: string) => Connections['repositories']; githubOrganization?: (actor: TaskActor) => Promise<string | null | undefined>; identity?: (userId: string) => Connections['gitIdentity']; tokens: RunTokens; now: () => Date }): void {
+export function registerMcpRoutes(server: FastifyInstance, options: { resolveActor: (actor: RunActor) => Promise<RunActor | undefined>; management?: Record<string, ManagementTool>; localValidation?: LocalValidationActions; environments?: EnvironmentActions; worktrees?: WorktreeActions; tasks: Tasks; definitions: Definitions; importFolder: (actor: TaskActor, folder: string) => Promise<{ task?: { identifier: string }; projects: number; agents: number; skills: number }>; repositories?: (userId: string) => Connections['repositories']; githubOrganization?: (actor: TaskActor) => Promise<string | null | undefined>; identity?: (userId: string) => Connections['gitIdentity']; tokens: RunTokens; now: () => Date }): void {
   const { tasks, now } = options;
   const needEnvironments = () => { if (!options.environments) throw new WorkspaceUnavailable(503, 'The workspace is not running on this server.'); return options.environments; };
   const needWorktrees = () => { if (!options.worktrees) throw new CloneError(503, 'Worktrees are not available on this server.'); return options.worktrees; };
   const needLocalValidation = () => { if (!options.localValidation) throw new LocalValidationError(503, 'Local validation unavailable'); return options.localValidation; };
   const handlers: { [name in ToolName]: (input: z.infer<typeof tools[name]['input']>, actor: TaskActor) => unknown } = {
-    list_tasks: async ({ limit, assignee, ...query }, actor) => {
-      const result = await tasks.in(actor.organizationId).list({ ...query, ...assignee ? { assigneeId: assignee === 'me' ? actor.id : 'none' } : {}, limit: limit ?? 50, offset: 0 });
+    list_tasks: async ({ limit, offset, assignee, ...query }, actor) => {
+      const result = await tasks.in(actor.organizationId).list({ ...query, ...assignee ? { assigneeId: assignee === 'me' ? actor.id : 'none' } : {}, limit: limit ?? 50, offset: offset ?? 0 });
       return { total: result.total, tasks: result.tasks.map(summary) };
     },
     worktree_create: (input, actor) => needWorktrees().create(actor, input),
     worktree_list: async (_input, actor) => ({ worktrees: await needWorktrees().list(actor) }),
+    worktrees_mine: (_input, actor) => needWorktrees().mine(actor),
     worktree_remove: ({ id, force }, actor) => needWorktrees().remove(actor, id, { force }),
     list_labels: async (_input, actor) => ({ labels: await tasks.in(actor.organizationId).labels.list() }),
     get_task: ({ identifier }, actor) => tasks.in(actor.organizationId).byIdentifier(identifier),
-    create_task: ({ assignee, ...input }, actor) => tasks.in(actor.organizationId).create({ ...input, ...assignee !== undefined ? { assigneeId: assignee === 'me' ? actor.id : null } : {} }, actor, now()),
-    update_task: async ({ identifier, assignee, ...patch }, actor) => {
+    create_task: ({ assignee, assigneeId, ...input }, actor) => tasks.in(actor.organizationId).create({ ...input, ...assignment({ assignee, assigneeId }, actor) }, actor, now()),
+    update_task: async ({ identifier, assignee, assigneeId, ...patch }, actor) => {
       const scope = tasks.in(actor.organizationId);
-      return scope.patch((await scope.byIdentifier(identifier)).id, { ...patch, ...assignee !== undefined ? { assigneeId: assignee === 'me' ? actor.id : null } : {} }, actor, now());
+      return scope.patch((await scope.byIdentifier(identifier)).id, { ...patch, ...assignment({ assignee, assigneeId }, actor) }, actor, now());
     },
     catalog_get: (_input, actor) => definitions(actor).catalog(actor),
     agent_get: ({ key }, actor) => definitions(actor).agent(key),
@@ -231,6 +243,16 @@ export function registerMcpRoutes(server: FastifyInstance, options: { localValid
       return actions.publish(actor, task.id, input, expectedCommit);
     },
   };
+  // Built-in names are reserved; optional registries cannot replace their schemas or handlers.
+  const management = Object.fromEntries(Object.entries(options.management ?? {}).filter(([name]) => !Object.hasOwn(tools, name)));
+  const registry = { ...tools, ...management };
+  // Discovery and dispatch use the same role policy; mixed personal/organization tools retain store-level checks.
+  const administrative = new Set<string>([
+    'agent_create', 'agent_update', 'agent_remove', 'project_create', 'project_update',
+    'repository_add', 'repository_update', 'repository_remove', 'publication_decide', 'definitions_import',
+    ...Object.entries(management).filter(([, tool]) => tool.requiredRole === 'admin').map(([name]) => name),
+  ]);
+  const permitted = (name: string, actor: TaskActor) => actor.role === 'admin' || !administrative.has(name);
   // The same stores the app uses, scoped to the person's organization: every permission check is the app's own.
   const definitions = (actor: TaskActor) => options.definitions.in(actor.organizationId);
   const task = (value: { identifier: string } | undefined) => value && { identifier: value.identifier };
@@ -251,7 +273,11 @@ export function registerMcpRoutes(server: FastifyInstance, options: { localValid
   server.post('/api/mcp', { bodyLimit: 128 * 1024, config: { rateLimit: { max: 600, timeWindow: '1 minute' } } }, async (request, reply) => {
     if (!LOOPBACK.has(request.ip)) return reply.code(403).send({ error: 'Loopback only' });
     const header = request.headers.authorization;
-    const actor = header?.startsWith('Bearer ') ? options.tokens.resolve(header.slice(7)) : undefined;
+    const snapshot = header?.startsWith('Bearer ') ? options.tokens.resolve(header.slice(7)) : undefined;
+    if (!snapshot) return reply.code(401).send({ error: 'Authentication required' });
+    let actor: RunActor | undefined;
+    try { actor = await options.resolveActor(snapshot); }
+    catch { return reply.code(401).send({ error: 'Authentication required' }); }
     if (!actor) return reply.code(401).send({ error: 'Authentication required' });
     const message = request.body as { id?: string | number; method?: unknown; params?: { name?: string; arguments?: unknown; protocolVersion?: string } } | unknown[];
     if (!message || typeof message !== 'object' || Array.isArray(message)) {
@@ -266,17 +292,18 @@ export function registerMcpRoutes(server: FastifyInstance, options: { localValid
       case 'ping':
         return respond({});
       case 'tools/list':
-        return respond({ tools: Object.entries(tools).map(([name, tool]) => ({ name, description: tool.description, inputSchema: z.toJSONSchema(tool.input) })) });
+        return respond({ tools: Object.entries(registry).filter(([name]) => permitted(name, actor)).map(([name, tool]) => ({ name, description: tool.description, inputSchema: z.toJSONSchema(tool.input) })) });
       case 'tools/call': {
         const name = message.params?.name as ToolName;
-        if (!Object.hasOwn(tools, name)) return fail(-32602, 'Unknown tool');
+        if (!Object.hasOwn(registry, name)) return fail(-32602, 'Unknown tool');
         const output = (data: unknown, isError = false) => respond({ content: [{ type: 'text', text: JSON.stringify(data) }], ...(isError ? { isError } : {}) });
-        const input = tools[name].input.safeParse(message.params?.arguments ?? {});
+        if (!permitted(name, actor)) return output({ error: 'Administrator required' }, true);
+        const input = registry[name].input.safeParse(message.params?.arguments ?? {});
         if (!input.success) return output({ error: 'Invalid arguments' }, true);
-        try { return output(await handlers[name](input.data as never, actor)); }
+        try { return output(await (Object.hasOwn(tools, name) ? handlers[name](input.data as never, actor) : management[name]!.execute(input.data, actor))); }
         catch (error) {
           if (error instanceof LocalValidationError) return output({ error: error.message, statusCode: error.statusCode, ...(error.reason ? { reason: error.reason } : {}) }, true);
-          if (error instanceof DefinitionError || error instanceof OrganizationError || error instanceof TaskError || error instanceof GitHubError || error instanceof CloneError || error instanceof IdentityError || error instanceof WorkspaceUnavailable) return output({ error: error.message }, true);
+          if (error instanceof DefinitionError || error instanceof OrganizationError || error instanceof TaskError || error instanceof GitHubError || error instanceof CloneError || error instanceof IdentityError || error instanceof WorkspaceUnavailable || error instanceof ConnectionError) return output({ error: error.message }, true);
           if (error instanceof WorktreeConflict) return output({ error: error.message, conflicts: error.conflicts }, true);
           throw error;
         }

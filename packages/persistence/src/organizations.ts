@@ -34,7 +34,7 @@ export function createOrganizationStore(transactions: Transactions, onCreated: (
       .map((row) => ({ ...row, joinedAt: row.joinedAt.toISOString() }));
   }
 
-  async function insert(input: { key: string; name: string; description?: string; createdBy: string }, now: Date): Promise<Organization> {
+  async function insert(input: { key: string; name: string; description?: string; createdBy: string }, now: Date, options: { remember?: boolean } = {}): Promise<Organization> {
     if (!ORGANIZATION_KEY.test(input.key)) throw new OrganizationError(400, 'Organization keys are 3 uppercase letters');
     const name = input.name.trim();
     if (!name || name.length > 80) throw new OrganizationError(400, 'Invalid organization name');
@@ -44,7 +44,7 @@ export function createOrganizationStore(transactions: Transactions, onCreated: (
       }
       const [row] = await db().insert(schema.organization).values({ id: randomUUID(), key: input.key, name, description: input.description ?? '', createdBy: input.createdBy, createdAt: now }).returning();
       await db().insert(schema.membership).values({ organizationId: row!.id, userId: input.createdBy, role: 'admin', createdAt: now });
-      await db().update(schema.user).set({ lastOrganizationId: row!.id }).where(eq(schema.user.id, input.createdBy));
+      if (options.remember !== false) await db().update(schema.user).set({ lastOrganizationId: row!.id }).where(eq(schema.user.id, input.createdBy));
       await onCreated(row!.id, input.createdBy, now);
       return view(row!);
     });
