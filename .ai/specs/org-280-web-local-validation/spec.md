@@ -18,6 +18,8 @@ Earlier sections below are historical where they describe Testing panels, cards,
 
 Human accepted the simplified interface after preview review and approved the proposed checkpoint/push and data-preserving local installation update. This does not authorize merge, Issue closure, public exposure, provider login changes or volume reset. Deployment receipts follow separately after actual execution.
 
+The accepted code was committed/pushed as `00169dddba72ae44c666fc4e35923eac89f6c391` and deployed to the real local installation using retained migrated volumes. API/front healthy; five checked table counts/fingerprints and auth-secret bytes unchanged. Backups and the current three-file Compose command are recorded in [the local operator receipt](../../../docs/architecture/postgres-cutover.md#accepted-chat-update--00169dd). Earlier uncommitted/no-deployment statements below are historical checkpoints; live-model acceptance remains pending.
+
 | Executor | Command / observed result |
 |---|---|
 | CEO | `pnpm exec vitest run tests/acceptance/task-chat-handoff.test.tsx --maxWorkers=1` · four expected failures before removal |

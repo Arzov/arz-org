@@ -91,3 +91,29 @@ Do not use an unqualified `docker compose up` from this working tree: the local 
 | `final-workspace-socket.tar.gz` | 193 |
 
 The final standalone SQLite snapshot is retained alongside these archives. Archive integrity was verified, but restoring the entire live installation from every archive was not rehearsed; rollback currently relies on preserved original volumes and images. After new PostgreSQL writes, any return to SQLite requires explicit data reconciliation.
+
+## Accepted Chat Update — 00169dd
+
+Human accepted the simplified task-to-Chat interface and approved checkpoint/push plus a bounded update of the local installation. No merge, Issue closure, volume reset, provider login changes or external exposure.
+
+| Concern | CEO-executed receipt |
+|---|---|
+| Code | `00169dddba72ae44c666fc4e35923eac89f6c391`; published branch `feat/org-280-port-paperclip`, PR #281 remains open to `dev` |
+| Source verification | `pnpm test:coverage` · 684 tests / 104 files; statements97.47%, branches95.08%, functions97.44%, lines99.35%; `pnpm typecheck`, `pnpm build`, `git diff --check` passed |
+| Candidate build | Existing private `.env.postgres-cutover`, base Compose, cutover override and ignored `update-chat-00169dd.override.yaml`; `build api app` passed before stopping writers |
+| Images | `arzov-org-api:chat-00169dd`, `arzov-org-app:chat-00169dd`; prior PostgreSQL candidate images retained |
+| Quiescence | No running Chat runs; stopped only `app api`, not database or workspace |
+| Private backup | Ignored `backups/chat-00169dd-before.dump` (1196570 bytes) and `chat-00169dd-app-data.tar.gz` (19605465 bytes), both mode0600; `pg_restore --list` and `gzip -t` succeeded; no full restore rehearsal claimed |
+| Update | `up -d --no-build --no-deps --wait --wait-timeout 180 api app` with all three Compose files; API/front healthy; forward migrations created evidence tables and `chat_task_link` |
+| Data | Counts and sorted-row fingerprints unchanged for users2, organizations1, tasks11, chats3, messages129; not a full-database row comparison |
+| Authentication | Backup/current auth-secret byte comparison passed without printing contents; same migrated app-data and agent-home mounts retained |
+| HTTP | Health `{"status":"ok"}`, root200 with new `index-CmJDL4X8.js`, unauthenticated catalog401 |
+| Excluded | Database/workspace unchanged; synthetic preview and `stg-mongo` stayed running; no volume deletion or public exposure |
+| Remaining | Human authenticated browser/model validation after update: NOT PERFORMED by the agent; no provider account activation or live model call |
+
+Current operations must include the update override; omitting it selects the older pinned candidate images:
+
+```sh
+docker compose --env-file .env.postgres-cutover -f compose.yaml -f .runtime/postgres-cutover-20261029/cutover.override.yaml -f .runtime/postgres-cutover-20261029/update-chat-00169dd.override.yaml ps
+docker compose --env-file .env.postgres-cutover -f compose.yaml -f .runtime/postgres-cutover-20261029/cutover.override.yaml -f .runtime/postgres-cutover-20261029/update-chat-00169dd.override.yaml up -d --no-build
+```
