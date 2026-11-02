@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { connectionFor, createApp } from '../app-fixture.ts';
+import { openPersistence } from '../../packages/persistence/src/index.ts';
 import type { AgentRunner, ClaudeEvent, RunInput } from '../../packages/runner/src/claude.ts';
 import { undoOrganizations } from '../migration-fixture.ts';
 import { snapshotLegacy, replayLegacy } from '../legacy-postgres-fixture.ts';
@@ -77,6 +78,23 @@ describe('chat sessions with a primary agent through Claude Code', () => {
     const listed = (await app.inject({ url: '/api/chat/sessions', headers: headers() })).json().sessions;
     expect(listed.map((entry: { id: string }) => entry.id).slice(0, 2)).toEqual([second.id, created.json().session.id]);
     expect(await thread(second.id)).toEqual({ session: expect.objectContaining({ id: second.id }), messages: [], runs: [], activity: [] });
+  });
+
+  it('starts a local runner event as an audited run without fabricating a human message', async () => {
+    const id = (await session()).id;
+    const connection = await connectionFor(join(directory, 'app.sqlite'));
+    const store = await openPersistence(connection);
+    try {
+      const user = (await app.inject({ url: '/api/session', headers: headers() })).json().user;
+      const actor = { id: user.id, organizationId: user.organization.id };
+      const run = await store.chat.beginLocalEvent({ id, actor, eventRef: 'job-1:analysis', now: new Date('2026-11-01T12:00:00Z'), presetSession: true });
+      const current = await store.chat.thread(id, actor);
+      expect(current.messages).toEqual([]);
+      expect(current.runs).toMatchObject([{ id: run.runId, origin: 'local-event', description: 'Local review job-1:analysis', status: 'running' }]);
+      await expect(store.chat.beginLocalEvent({ id, actor, eventRef: 'job-1:result', now: new Date(), presetSession: true })).rejects.toThrow(/already working/i);
+      await store.chat.finish(run, null, null, new Date());
+      await expect(store.chat.beginLocalEvent({ id, actor, eventRef: 'job-1:analysis', now: new Date(), presetSession: true })).rejects.toThrow(/already handled/i);
+    } finally { await connection.close(); }
   });
 
   it('works on an optional project: chosen when opening or on any message, cleared with null, and described to the agent', async () => {

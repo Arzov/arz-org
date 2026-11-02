@@ -5,7 +5,6 @@ import { ApiError, failureMessage, request } from './api';
 import { DeviceConnection } from './DeviceConnection';
 import { GitIdentityCard } from './GitIdentity';
 import { useProviderUsage } from './providerUsage';
-import { GitHubOrganization, type GitHubLink } from './GitHubOrganization';
 import type { RuntimeUsage } from '../../../packages/domain/src/runtimes';
 import { ClaudeIcon, GitHubIcon, OpenAIIcon } from './ui/BrandIcons';
 import { Button } from './ui/Button';
@@ -74,49 +73,24 @@ export function ClaudeRuntime({ onSessionExpired, usage }: { onSessionExpired: (
   </ConnectorCard>;
 }
 
-/** Administrator page: connect the agent runtimes and GitHub. Everything is stored in private runtime volumes. */
-type Tab = 'organization' | 'mine';
-const tabs: { key: Tab; label: string }[] = [{ key: 'organization', label: 'Organization' }, { key: 'mine', label: 'Mine' }];
-
-/** Connectors: the organization's GitHub link (admins only) and the person's own subscriptions and GitHub. */
-export function RuntimePage({ admin = false, onSessionExpired }: { admin?: boolean; onSessionExpired: () => void }) {
-  // Only admins see the organization's GitHub; members see their own connectors directly.
-  const [tab, setTab] = useState<Tab>(admin ? 'organization' : 'mine');
-  const [github, setGithub] = useState<GitHubLink | null>(null);
+/** Each person connects and uses their own provider accounts. */
+export function RuntimePage({ onSessionExpired }: { onSessionExpired: () => void }) {
   const [githubConnected, setGithubConnected] = useState<boolean | null>(null);
   // The last reading appears at once; opening the page always asks every provider for a fresh one.
   const { usage, updating, error: usageError, load: loadUsage, refresh: refreshUsage } = useProviderUsage(onSessionExpired);
-  useEffect(() => { void loadUsage().then(refreshUsage); }, [loadUsage, refreshUsage]);
-  // Members never see the organization's GitHub card; they only need to know whether they belong to it.
-  useEffect(() => {
-    if (admin) return;
-    void request('/api/organization/github').then(async response => setGithub(await response.json() as GitHubLink)).catch(caught => {
-      if (caught instanceof ApiError && caught.status === 401) onSessionExpired();
-    });
-  }, [admin, onSessionExpired]);
+  useEffect(() => { void loadUsage().then(() => refreshUsage()); }, [loadUsage, refreshUsage]);
   const of = (harness: RuntimeUsage['harness']) => usage?.find(entry => entry.harness === harness);
-  // Nothing waits for the organization's GitHub: GitHub decides access. A member outside the linked organization is only warned.
-  const githubWarning = github?.login && github.membership === 'not-member'
-    ? `Your GitHub account is not a member of the ${github.login} organization on GitHub, so you may not reach its repositories. You can still connect and work with any repository you can access.` : undefined;
   return <div className="runtime-page">
-    <PageHeader title="Connectors" description={`${admin ? "The organization's GitHub, and your" : 'Your'} own subscriptions and GitHub. Agents in your chats run with yours; nobody else can use them.`}
-      actions={tab === 'mine' && <Button icon={RefreshCw} aria-busy={updating.length > 0} className={updating.length ? 'is-refreshing' : ''} disabled={updating.length > 0} onClick={() => void refreshUsage()}>Refresh usage</Button>} />
-    {admin && <div className="tabs" role="tablist" aria-label="Connector groups">{tabs.map(entry => <button key={entry.key} type="button" role="tab" id={`connectors-tab-${entry.key}`} aria-controls="connectors-panel" aria-selected={tab === entry.key}
-      className={tab === entry.key ? 'is-active' : undefined} onClick={() => setTab(entry.key)}>{entry.label}</button>)}</div>}
-    <div id="connectors-panel" {...admin ? { role: 'tabpanel', 'aria-labelledby': `connectors-tab-${tab}` } : {}}>
-      {/* Both panels stay mounted so the organization link is known when the GitHub card is shown; members never see this one. */}
-      {admin && <div hidden={tab !== 'organization'}><GitHubOrganization admin onSessionExpired={onSessionExpired} onLink={setGithub} /></div>}
-      <div hidden={tab !== 'mine'}>
-        {/* With values on screen a failed refresh keeps them quietly; an error shows only when there is nothing to show. */}
-        {usageError && !usage?.length && <Notice tone="error">{usageError}</Notice>}
-        <ClaudeRuntime onSessionExpired={onSessionExpired} usage={of('claude')} />
-        <DeviceConnection name="codex" title="Codex" icon={OpenAIIcon} description="Your ChatGPT plan, signed in with a one-time device code." usage={of('codex')} onSessionExpired={onSessionExpired} />
-        <OpenCodeProviders onSessionExpired={onSessionExpired} usage={of('opencode')} />
-        <DeviceConnection name="github" title="GitHub" icon={GitHubIcon} description="Your GitHub account: you and your agents see the repositories you can access."
-          note="You and your agents use this login for git and gh, with exactly your permissions on GitHub." warning={githubWarning} onSessionExpired={onSessionExpired} onConnected={connected => setGithubConnected(connected)} />
-        {/* Connecting GitHub takes that account's name and email, so the card reads them again. */}
-        <GitIdentityCard key={String(githubConnected)} onSessionExpired={onSessionExpired} />
-      </div>
-    </div>
+    <PageHeader title="Connectors" description="Connect your own subscriptions and GitHub account. Agents in your chats use your connections and permissions; nobody else can use them."
+      actions={<Button icon={RefreshCw} aria-busy={updating.length > 0} className={updating.length ? 'is-refreshing' : ''} disabled={updating.length > 0} onClick={() => void refreshUsage()}>Refresh usage</Button>} />
+    {/* With values on screen a failed refresh keeps them quietly; an error shows only when there is nothing to show. */}
+    {usageError && !usage?.length && <Notice tone="error">{usageError}</Notice>}
+    <ClaudeRuntime onSessionExpired={onSessionExpired} usage={of('claude')} />
+    <DeviceConnection name="codex" title="Codex" icon={OpenAIIcon} description="Your ChatGPT plan, signed in with a one-time device code." usage={of('codex')} onSessionExpired={onSessionExpired} />
+    <OpenCodeProviders onSessionExpired={onSessionExpired} usage={of('opencode')} onUsageRefresh={() => refreshUsage('opencode')} />
+    <DeviceConnection name="github" title="GitHub" icon={GitHubIcon} description="Your GitHub account: you and your agents see the repositories you can access."
+      note="You and your agents use this login for git and gh, with exactly your permissions on GitHub." onSessionExpired={onSessionExpired} onConnected={connected => setGithubConnected(connected)} />
+    {/* Connecting GitHub takes that account's name and email, so the card reads them again. */}
+    <GitIdentityCard key={String(githubConnected)} onSessionExpired={onSessionExpired} />
   </div>;
 }

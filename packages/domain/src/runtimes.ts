@@ -44,5 +44,7 @@ export interface UsageWindow { label: string; usedPercent: number; resetsAt: str
 export interface RuntimeUsage {
   harness: Harness; available: boolean; plan: string | null; windows: UsageWindow[];
   spend: { period: string; cost: string; input: string; output: string } | null; note: string | null;
+  /** OpenCode Go subscription setting: whether quota exhaustion may fall back to Console credits. Not a balance. */
+  extraUsage?: boolean;
 }
 export interface RuntimeOption { harness: Harness; name: string; installed: boolean; connected: boolean; models: RuntimeModel[] }

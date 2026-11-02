@@ -78,3 +78,263 @@ Forward PostgreSQL migration `0001_local_validation.sql` adds separate revision/
 | Deferred | Automatic local preparation/Docker/device control; SDK/emulator installation; screenshots/uploads; Rust/desktop work; remote-public access activation |
 | Deployment | Main installation update: NOT PERFORMED; habitual app remains on the prior PostgreSQL checkpoint. Human separately authorized the [synthetic localhost:3001 preview](local-validation-preview.md) |
 | Publication/commit | No new code commit/push/merge authorized by this implementation request |
+
+## Agent-Guided Local Review — Experimental
+
+The agent-guided path is **not restricted to a list of stacks** and needs no app Task or Project. It starts from the person's owned worktree and carries two bounded source kinds: `published-commit` (clean worktree HEAD matches the published full SHA) and `worktree-snapshot` (a person-approved frozen capture of uncommitted/unpushed tracked and nonignored untracked files over its verified base commit). The task-linked published revision path remains optional. The locally launched runner inspects a bounded Git tree or materially verifies the frozen snapshot without running project code. The agent reads the job with `list_local_review_jobs`, `read_local_review_file` (published SHA only) or `read_local_snapshot_file` (frozen snapshot only), and proposes one exact command at a time with `propose_local_action`. Repository text is untrusted evidence, not instructions.
+
+1. Run the updated API/web from this worktree, connect the person's GitHub account in the app, and ask the agent to reuse or create an owned worktree for an exact accessible `owner/name` repository and branch. No Task or Project is required. The host runner requires Node 24, pnpm, `gh` authenticated as the local working user, and Git; Docker is optional for agent-guided host actions. Native Android/iOS checks need their platform SDKs and devices separately.
+2. Ask Chat to test it locally. The agent calls `offer_local_review` and a **review card appears in that chat**: it shows one exact paste-anywhere command, the runner asks the chat for approval, and the person allows the computer with **one click — no code is typed or pasted**. The same card starts the review. Workspaces and task pages no longer start local reviews. Keep the runner terminal open. A clean worktree is reviewed at its published branch's full SHA. If the worktree has uncommitted or unpushed changes, the card starts with a taskless, bounded, frozen workspace snapshot; no automatic commit/push is authorized.
+3. For a snapshot, review the file manifest shown on the card (path, size, hash, executable bit) and approve its transfer explicitly. The server freezes only Git-tracked plus nonignored untracked files within size/count limits, excluding secret-like names, symlink escapes and paths that change during capture; a changing, oversized or sensitive source is refused with a reason. Only after approval does the runner receive those exact bytes and inspect them. For either source, the card follows inspection automatically; the agent analyzes that exact job and proposes the next precise action. The agent must explain incompatible or unknown OS, hardware, tool and license requirements rather than inventing an installation.
+4. Review the executable, arguments, revision, source/version for an installation, target, network expectations, privilege and effects. Host project code is **not OS-sandboxed**: it can access user files and network even with a minimized environment. Approve only a trusted action. Persistent installations require the additional typed `install` confirmation. Elevated execution is not supported. A proposed `service` with a disclosed local port is held open until stop or a one-hour timeout; a successful port check does not prove the app is healthy or that it is not also publicly bound. Refresh to see the result; repeat for another action if needed.
+5. Stop from the panel or terminate the runner. It attempts to stop every process/service it owns, including sequential services, before removing its disposable checkout. If cleanup cannot be verified it retains the checkout for manual inspection. It cannot roll back a host installation, device change or side effect of an approved command. Crash, process kill, provider denial and power loss may leave effects; inspect manually.
+
+This path does not automatically install arbitrary system dependencies, create an emulator, know every license, infer a safe command from metadata alone, or make any untrusted repository code safe. An unavailable executable is reported as incompatible. Provider authentication and actual native/mobile execution remain user-run evidence, not a mocked test guarantee. Source file reads are bounded to 8 KiB and intentionally reject common credential filenames; this does not prove a repository contains no secrets.
+
+## User-Launched Local Runner — Web Preview Slice
+
+**Implementation status: experimental.** The API, UI and foreground runner are implemented, but the end-to-end Docker, GitHub and browser flow has not been exercised. An existing deployed application does not automatically contain these uncommitted changes. This slice is separate from the server-side workspace and from the manual workflow above.
+
+The server serves the foreground runner as **one self-contained file**, built by `pnpm build` into `apps/local-runner/dist/runner.mjs` (Node builtins only, dependencies inlined). From the chat review card, copy the command shown for the current operating system; it carries the offer id, not an authority, and can be pasted in any folder:
+
+```zsh
+curl -fsSL "http://localhost:3000/api/local-review/runner.mjs?v=<build-hash>" -o "${TMPDIR:-/tmp}/arz-runner.mjs" && node "${TMPDIR:-/tmp}/arz-runner.mjs" --api "http://localhost:3000" --offer <offer-id>
+```
+
+Windows PowerShell uses `curl.exe` and `$env:TEMP`. The runner asks the chat for approval and waits; approve the computer on the card. The card always shows a collapsed **View instructions** block with the Node/Git/gh/Docker prerequisites, per-OS install commands, detected/not-detected state reported by the runner, and both OS commands. Nothing is installed automatically. A development checkout can still run `pnpm exec tsx apps/local-runner/src/cli.ts --api … --offer …` (or `--pair <one-time-code>`, which leaves the code in shell history).
+
+Keep the runner terminal open. For the fixed web path, request a preview, review and approve installation and then start separately. Stop from the panel or terminate the runner with Ctrl-C. The official Node image tag is mutable and unverified by digest; the first run may download it and dependencies from the network. Port availability, private GitHub authentication, preview readiness and cleanup on abrupt termination remain unverified. The following table applies to the **fixed web preview only**, not the agent-guided host execution path.
+
+| Concern | Contract |
+|---|---|
+| Who starts it | The person starts the runner on their own computer; the browser never scans, fingerprints or starts anything on the host |
+| Pairing | Single-use code from an authenticated, organization-scoped session; 5-minute code, 12-hour in-memory device token; a server restart invalidates every pairing and job |
+| Scope | One existing task revision already published through local validation and pinned to a 40-character SHA; no branch tip, no app credential, no GitHub token transfer |
+| Detection | Reads only `package.json` and `pnpm-lock.yaml` as regular files; requires pinned pnpm, Node 24 and a Vite dependency; refuses workspaces, symlinks and lockless repositories |
+| Execution | Fixed `node-pnpm-vite` profile: `corepack pnpm@<pinned> install --frozen-lockfile --ignore-scripts`, then `corepack pnpm@<pinned> exec vite --host 0.0.0.0 --port 5173 --strictPort` inside a disposable task-scoped Docker container |
+| Approvals | The detected plan and its hash are shown before installation; installation and preview start are approved separately and the app refuses a stale hash or out-of-order step |
+| Isolation | No host home, credential, Docker socket, privileged mode or host networking; bounded container resources; only a loopback port is published |
+| Preview | `http://127.0.0.1`/`localhost`/`[::1]` with port 1024–65535, root path, no credentials/query/fragment; anything else is rejected by the server |
+| Stop | Explicit confirmation; cancels only the runner-owned container and review files. Revoking a computer cancels its jobs, and a foreign job cannot be read, approved or stopped |
+| Not included | Android/ADB/emulators, iOS, desktop packaging, screenshots, repository-supplied Dockerfiles, lifecycle hooks, system package managers and public previews |
+| Evidence | Human visual acceptance stays conversational, revision-bound and independent of task lifecycle; live local Docker/browser execution is not exercised by the source implementation |
+
+Server API: `/api/local-review/pairings`, `/pairings/claim`, `/devices`, `/api/tasks/:id/local-review/jobs`, `/api/local-review/jobs/:id` (`approve`, `stop`) and the bearer-authenticated `/api/local-review/runner/*` transport. State is process-local by design; it is not durable job history.
+
+## Local `localhost:3000` Update — Agent-Guided Trial
+
+Human explicitly authorized updating the existing local `localhost:3000` installation for a new test organization. Organizations share the same database and application volumes; creating another organization is **not** a separate database or rollback boundary. No cloud or production deployment, commit, push or merge is implied.
+
+| Check | Observed receipt |
+|---|---|
+| Source | Existing `feat/org-280-port-paperclip` worktree at `703a8ce478333f097f6846e413fe961732e0135a` plus uncommitted local-review implementation; `.dockerignore` excluded `.env*`, `.runtime`, `.ai`, Git metadata and dependencies |
+| Candidate images | `arzov-org-api:guided-org280-20261101` (`sha256:417544476bebe3f2adc13f434af6dbec5739cc01c9b871fc586d06fa2b952510`), `arzov-org-app:guided-org280-20261101` (`sha256:962f7c2d1742afb8e39299e3fe97869b032a601da2afbbc185f6437d9ce5b7af`); both built before live mutation |
+| Quiescence | PostgreSQL `chat_run` rows with `status = 'running'`: `0` immediately before update |
+| Private backup | Ignored `.runtime/postgres-cutover-20261029/backups/guided-org280-before-20261101.dump` (1,214,413 bytes, mode 0600); `pg_restore --list` passed. Same folder: `guided-org280-app-data-20261101.tar.gz` (19,605,453 bytes) and `guided-org280-agent-home-20261101.tar.gz` (104,218,417 bytes), both mode 0600; `gzip -t` passed. No restore rehearsal claimed. |
+| Deployment | `docker compose --env-file .env.postgres-cutover -f compose.yaml -f .runtime/postgres-cutover-20261029/cutover.override.yaml -f .runtime/postgres-cutover-20261029/update-chat-00169dd.override.yaml -f .runtime/postgres-cutover-20261029/update-admin-703a8ce.override.yaml -f .runtime/postgres-cutover-20261029/guided-org280-20261101.override.yaml up -d --no-build --no-deps --wait --wait-timeout 180 api app` → both healthy; database and workspace containers were not recreated |
+| Data/access | Same `arzov-org_db-data`, `arzov-org_app-data-postgres-20261029`, `agent-home`, `workspaces` and socket mounts; before/after counts `running runs=0`, `users=2`, `organizations=1`, `tasks=12`; HTTP health `{"status":"ok"}`, root `200`, unauthenticated catalog/devices/pairing `401` |
+| Excluded | Synthetic preview on port 3001 and `stg-mongo` remained running; no user/provider login, local host install, mobile emulator, full database-content comparison or authenticated browser/model trial |
+
+Future `docker compose` operations for this installation must keep the ignored `guided-org280-20261101.override.yaml` after the cutover, Chat and admin overrides, followed by the newer Flutter guidance override described below; otherwise Compose selects older pinned images. Retain the former tags and private backups. A rollback must first inspect any writes made after this update: an image rollback alone is not a data rollback. The remaining human trial is to connect that user's GitHub account, publish a test revision, manually pair the host runner, and approve one bounded agent-proposed action at a time.
+
+### Flutter Trial Guidance Update — API Only
+
+The human created a new test organization and reported that its Codex agent tried to install Flutter in the **server Linux ARM workspace**, then stopped with manual commands. Read-only aggregate checks found organization `PRU` with zero tasks and zero published revisions; its recent Chat runs were neither project-selected nor task-linked. A guided local job therefore did not exist. The local host reports `Darwin arm64`; Flutter was not found on `PATH`, while Xcode and ADB executables were found. These are presence checks only, not installation or compatibility evidence.
+
+The shipped `org-tasks` built-in skill and per-run CEO prompt now distinguish explicit local repository testing from ordinary conversation. They guide the agent to reuse/create an unambiguous work task, register an already-published full-SHA validation revision, guide manual pairing and **Start agent-guided local review**, then inspect/propose one consent-gated local action. No instruction authorizes an agent to run a host installer without the person's exact action approval.
+
+| Check | Observed receipt |
+|---|---|
+| Source verification | `pnpm exec vitest run tests/acceptance/runtime-workspace.test.ts tests/acceptance/mcp-tasks.test.ts tests/acceptance/local-guided-tools.test.ts --maxWorkers=1` → 3 files, 25 tests passed; `pnpm typecheck`, `git diff --check` passed |
+| New image | `arzov-org-api:guided-flutter-help-20261101` · `sha256:aec74a9c3786eebb852fae451fffb629853409d17341bfb3a7dc06ce144fdd04` |
+| Backup before restart | Private ignored `backups/flutter-help-before-20261101.dump` (1,217,766 bytes, mode 0600; `pg_restore --list` passed), `flutter-help-app-data-20261101.tar.gz` (19,615,514 bytes), `flutter-help-agent-home-20261101.tar.gz` (105,541,582 bytes); both archives mode 0600 and `gzip -t` passed. No full restore rehearsal. |
+| Update | Compose with prior cutover, Chat, admin and guided overrides plus ignored `flutter-help-20261101.override.yaml` **last**; `up -d --no-build --no-deps --wait --wait-timeout 180 api` → API healthy; front/database/workspace not recreated |
+| Receipts | Health `{"status":"ok"}`, root `200`, unauthenticated local-devices `401`; before/after DB counts: running runs `0`, users `2`, organizations `2`, tasks `12`, chat runs `73`; same PostgreSQL/app-data/agent-home/workspace mounts |
+| Remaining | A new authenticated Chat/model attempt, GitHub branch publication, pairing, Flutter host installation and local Flutter tests: NOT PERFORMED. The reported agent response predates this update; behavior has not been re-observed. |
+
+Keep `flutter-help-20261101.override.yaml` last for future operations on this installation. The new organization shares the production-local database and volumes; the API-only update did not create a task or publish a revision in that organization. A fresh Chat may avoid old Codex thread context while checking the revised prompt; never copy secrets into Chat or the runner code input.
+
+### Taskless Repository Workspace and Frozen Snapshot Update — API + Front
+
+Human authorized extending `localhost:3000` so local testing originates from an owned repository worktree without an app Task or Project, including uncommitted/unpushed work via a person-approved frozen snapshot. Organizations still share one production-local database and volumes.
+
+| Check | Observed receipt |
+|---|---|
+| Source verification | Agent-executed `pnpm exec vitest run` across 13 focused files → 103 tests passed; `pnpm typecheck`, `pnpm build` (chunk warning only), `git diff --check` passed |
+| New images | `arzov-org-api:taskless-workspace-20261101` · `sha256:67a6d5282995f4d3eaf6467ee7f81b291afd3e0980ca0075a08b8cfbf86dae06`; `arzov-org-app:taskless-workspace-20261101` · `sha256:ff8693ba0269ae1cd714acb6360a62526e03394995623e38277fe3e4dfe6cba8` |
+| Quiescence | Active `chat_run` rows `0` immediately before update |
+| Private backup | `backups/taskless-before-20261101.dump` (1,217,766 bytes, mode 0600; `pg_restore --list` passed); `taskless-app-data-20261101.tar.gz` (19,615,479 bytes), `taskless-agent-home-20261101.tar.gz` (105,541,582 bytes), both mode 0600 and `gzip -t` passed. No restore rehearsal. |
+| Update | Compose chain with prior cutover/Chat/admin/guided/flutter overrides plus ignored `taskless-workspace-20261101.override.yaml` **last**; `up -d --no-build --no-deps --wait --wait-timeout 180 api app` → both healthy; database/workspace not recreated |
+| Receipts | Health `{"status":"ok"}`, root `200`, unauthenticated `worktrees/mine` `401`; before/after counts `running=0`, `users=2`, `organizations=2`, `tasks=12`, `chat_runs=73`; same shared mounts |
+| Remaining | Authenticated browser, creating a real worktree via Chat, GitHub branch publication, host pairing, snapshot transfer over a real link, Flutter host execution and coverage: NOT PERFORMED; `V3 unverified` |
+
+### Chat Card and One-Click Pairing Update — API + Front
+
+Human asked to test a repository from Chat instead of navigating Workspaces, and to pair the computer without transcribing a code. Implemented as `offer_local_review` plus a chat card and runner-initiated pairing; the transcribed code remains a fallback.
+
+| Check | Observed receipt |
+|---|---|
+| Source verification | Agent-executed focused set across 15 files → 107 tests passed; `pnpm typecheck`, `pnpm build` (chunk warning only), `git diff --check` passed. Real browser, cross-machine transfer and host execution: NOT PERFORMED |
+| New images | `arzov-org-api:chat-card-20261101` · `sha256:0ae9e810c0841125b8e352227c7ff7b0e40acee9f04a0d814922fb07170bc556`; `arzov-org-app:chat-card-20261101` · `sha256:61227a26b81ae8aed2237c1ae68554dec436cf52c9d11963510a5e3cdfb49ea7` |
+| Quiescence | Active `chat_run` rows `0` immediately before update |
+| Private backup | `backups/chat-card-before-20261101.dump` (1,224,696 bytes, mode 0600; `pg_restore --list` passed); `chat-card-app-data-20261101.tar.gz` (19,617,692 bytes), `chat-card-agent-home-20261101.tar.gz` (105,436,315 bytes), both mode 0600 and `gzip -t` passed. No restore rehearsal. |
+| Update | Compose chain with prior overrides plus ignored `chat-card-20261101.override.yaml` **last**; `up -d --no-build --no-deps --wait --wait-timeout 180 api app` → both healthy; database/workspace not recreated |
+| Receipts | Health `{"status":"ok"}`, root `200`, unauthenticated `local-review/devices` `401`, pairing request without an authorized origin `403` and with JSON but unknown offer `404`; before/after counts `running=0`, `users=2`, `organizations=2`, `tasks=13`, `chat_runs=76` (data grew between captures, unchanged by the update) |
+
+### Paste-Anywhere Runner Launcher Update — API + Front
+
+Human reported that the card command failed with `ERR_PNPM_RECURSIVE_EXEC_NO_PACKAGE` when pasted outside the `arz-org` checkout, asked for the review to live only in Chat, and asked for per-OS prerequisites. Implemented as a single-file runner served by the API, chat-only entry points, and an always-visible instructions block. Also fixed a real pairing block: a browser-less runner was rejected with `403 Same-origin request required`.
+
+| Check | Observed receipt |
+|---|---|
+| Source verification | Agent-executed focused set across 19 files → 140 tests passed; `pnpm typecheck`, `pnpm build` (web + runner bundle, chunk warning only) and `git diff --check` passed. Real browser paste on macOS, Windows and Linux hosts: NOT PERFORMED |
+| Bundle | `apps/local-runner/dist/runner.mjs` 220,664 bytes, only `node:` imports; `node … --help` prints the usage line; served at `/api/local-review/runner.mjs` (`text/javascript`, `x-runner-version: 01cdaed37f0c`) |
+| New images | `arzov-org-api:runner-launcher-20261101` · `sha256:b244543d2204f2fc8ec736ad0ebd9f13883e99e78b8d97b476e2a0552223d8c0`; `arzov-org-app:runner-launcher-20261101` · `sha256:49742ef2313ec827e88cb93bfc702a892d7b53109fdddc1619ce61a36ec27c43` |
+| Quiescence | Active `chat_run` rows `0` immediately before each update |
+| Private backup | `backups/runner-launcher-before-20261101.dump` (1,225,795 bytes, mode 0600; `pg_restore --list` passed); `runner-launcher-app-data-20261101.tar.gz` (19,617,691 bytes), `runner-launcher-agent-home-20261101.tar.gz` (105,423,914 bytes), both mode 0600 and `gzip -t` passed. No restore rehearsal. |
+| Update | Compose chain with prior overrides plus ignored `runner-launcher-20261101.override.yaml` **last**; `up -d --no-build --no-deps --wait --wait-timeout 180 api app` → both healthy; database/workspace not recreated |
+| Receipts | Health `200`; both services healthy on the new images; counts `running=0`, `users=2`, `organizations=2`, `tasks=13`, `chat_runs=77`; from `/tmp`, the downloaded bundle printed usage and, with an unknown offer, `This review is no longer available. Ask in the chat for a fresh command.` |
+| Removed | `apps/web/src/LocalReview.tsx`, its 18-case test, the Workspaces `Review this worktree locally` button and its panel, and the task-page `Set up local review` entry |
+
+Keep `runner-launcher-20261101.override.yaml` last for future operations. Shape of the flow: Chat offers the review, the person pastes one `curl`+`node` line anywhere, approves the computer on the card, and approves each exact action; Workspaces and task pages no longer start reviews. Nothing was committed, pushed, published or released.
+
+### zsh Launcher Repair — API Only
+
+Human reported `zsh: no matches found` for the unquoted `?v=` URL. The command also lacked the runner's required `--api` argument. Both OS commands now quote the URL, pass `--api`, and the PowerShell form runs Node only after a successful download.
+
+| Check | Observed receipt |
+|---|---|
+| Source | Regression first failed on the previous POSIX command; `pnpm exec vitest run tests/acceptance/local-review-offer.test.ts tests/acceptance/local-review-chat-card.test.tsx --maxWorkers=1` → 2 files, 7 tests passed after the fix; `pnpm typecheck`, `pnpm build`, `git diff --check` passed (Vite chunk warning only) |
+| Image and backup | `arzov-org-api:runner-zsh-20261101` · `sha256:35a66683d6e55565e21599638f4b213932dba767234fd53b3e2b4c8c0e25dad7`; `runner-zsh-before-20261101.dump` (1,228,354 bytes, `pg_restore --list` passed), `runner-zsh-app-data-20261101.tar.gz` (19,618,343 bytes) and `runner-zsh-agent-home-20261101.tar.gz` (106,059,368 bytes), mode 0600; both archives passed `gzip -t` |
+| Deployment | Existing Compose chain plus ignored `runner-zsh-20261101.override.yaml` last; API healthy, front unchanged and healthy; health `200`; counts `running=0`, `users=2`, `organizations=2`, `tasks=13`, `chat_runs=82` |
+| Terminal proof | Agent ran the corrected `curl`+`node --api … --offer …` form with `zsh -f -c` from outside the repo. An intentionally unknown offer produced `This review is no longer available. Ask in the chat for a fresh command.`; authenticated offer approval and actual host repository run: NOT PERFORMED |
+
+### Repository-Scoped Autonomy Update — API + Front
+
+Human approved one-time, repository-scoped autonomy: while a local session stays connected, project-local dependency, build and test actions may run without another click; `sudo`, shell execution, system-wide installs and automatic Git commits/pushes stay forbidden.
+
+| Check | Observed receipt |
+|---|---|
+| Consent | `POST /api/local-review/pairings/:code/authorize` with `scope: repository-user` stores the grant on that offer and copies it to its jobs; the card's button is `Allow and start local session` |
+| Automatic actions | `createGuidedActions` auto-approves only `flutter`/`dart`/`npm`/`pnpm`/`yarn` subcommands (`get`, `install`, `ci`, `test`, `analyze`, `build`, `run`), in-checkout `cwd`, `privilege: user`, `shell: false`, no absolute/global flags, at most 20 per job; shell, `git`, `sudo`, and install-marked commands are rejected outright |
+| Continuation | Runner `analysis`/`result` events start a real agent run through `chat.beginLocalEvent` (`origin: local-event`, migration `0003_local_event_run`) with no forged user message, dedupe per event, 8 events per session and three attempts; `Disconnect local computer` aborts it |
+| Source verification | Focused `pnpm exec vitest run tests/acceptance/local-review-offer.test.ts tests/acceptance/local-review-chat-card.test.tsx tests/acceptance/local-guided-actions.test.ts tests/acceptance/chat-sessions.test.ts --maxWorkers=1` → 4 files, 44 tests passed; `pnpm typecheck`, `pnpm build`, `git diff --check` passed. Full `pnpm test:coverage` → 122 files, 789 tests passed but failed the configured branch gate at 92.13% |
+| Images | `arzov-org-api:autonomy-20261101` · `sha256:72c831d80f40493471fb8577b58840c531d13a77701e571a90365f7ec37bbebf`; `arzov-org-app:autonomy-20261101` · `sha256:8cb95b2341dc1f005c4a4d4f4138919c210cba5fff9b0e8a6f959d7fa5034a66` |
+| Backup | `autonomy-before-20261101.dump` (1,231,364 bytes, `pg_restore --list` passed), `autonomy-app-data-20261101.tar.gz` (19,617,693 bytes) and `autonomy-agent-home-20261101.tar.gz` (106,116,452 bytes), mode 0600, `gzip -t` passed; no restore rehearsal |
+| Deployment | Existing chain plus ignored `autonomy-20261101.override.yaml` last; both services healthy; migration applied (`chat_run_origin_check` now allows `local-event`); health `200`; unauthenticated disconnect `401`; counts `running=0`, `users=2`, `organizations=2`, `tasks=13`, `chat_runs=84` |
+| Remaining | Real Flutter Hello World, emulator, cross-machine reconnect and host-install trial: `NOT PERFORMED`; branch coverage still below the configured gate; `V3 unverified` |
+
+### Local Inspection Diagnostics Update — API + Front
+
+Human reported `inspection-unavailable` twice from two computers with no terminal evidence. The runner now classifies its own inspection failures, the chat card names the cause with the exact fix, and a failed inspection is pushed to the agent instead of leaving the card silent.
+
+| Check | Observed receipt |
+|---|---|
+| Cause codes | `apps/local-runner/src/diagnostics.ts` maps `github-cli-missing`, `github-unauthenticated`, `github-denied`, `network-unreachable`, `analysis-rejected`, `timeout` and the generic fallback; GitHub reads keep a bounded stderr used only for classification |
+| Preflight | The pairing probe now records `githubCli.authenticated` (`gh auth status`), so the instructions distinguish "not installed" from "installed but not signed in" before any review runs |
+| Fluid start | After the one-time approval the review starts automatically once the computer is connected; a `failed`/`stopped` job exposes `Retry local review`, and the agent is notified of the failure so it explains the fix instead of proposing project commands |
+| Source verification | `pnpm exec vitest run tests/acceptance/local-review-chat-card.test.tsx tests/acceptance/local-runner-stop-hint.test.ts tests/acceptance/local-runner-diagnostics.test.ts tests/acceptance/local-guided-actions.test.ts tests/acceptance/local-review-offer.test.ts --maxWorkers=1` → 5 files, 30 tests passed; `pnpm typecheck`, `pnpm build`, `git diff --check` passed |
+| Images | `arzov-org-api:diagnostics-20261101` · `sha256:5e35447fbee3315165cff278804bd6b8320fec5b6e272ba4205872277e9fdd8d`; `arzov-org-app:diagnostics-20261101` · `sha256:fd02142f777951baee624a276153a0dc6e4c3b9c6e9aee0677f6fe63c035ff1c`; served bundle `x-runner-version: 7b3c5bb819d5` |
+| Deployment | Chain plus ignored `diagnostics-20261101.override.yaml` last; both services healthy; health `200`; counts `running=0`, `users=2`, `organizations=2`, `tasks=13`, `chat_runs=86` (the two failed trials added runs) |
+| Remaining | The real cause on the person's Mac is still unknown until the new card reports it; Flutter execution and emulator remain `NOT PERFORMED`; branch coverage still below the gate |
+
+Keep `autonomy-20261101.override.yaml` last for future operations. Autonomy is bounded to the selected repository checkout and the connected session; a host process still runs with the person's account permissions, so this is not an OS sandbox. A new card load is needed for the corrected command; previously copied commands do not update themselves.
+
+## OpenCode Provider Usage Update — API + Front
+
+The requester explicitly authorized this `localhost:3000` update. It remains local-only; no commit, push, merge or external release.
+
+| Check | Observed receipt |
+|---|---|
+| Source verification | `pnpm exec vitest run tests/acceptance/runtime-usage.test.ts tests/acceptance/runtime-connections.test.ts tests/acceptance/connectors-usage.test.tsx --maxWorkers=1` → 3 files, 23 tests passed; `pnpm typecheck`, `pnpm build`, `git diff --check` passed. Full coverage ran 127 files / 829 tests, but statements 94.93% and branches 91.51% missed the 95% gate. |
+| Candidate images | `arzov-org-app:opencode-usage-20261102` · `sha256:5a6a0c32b02410e102159cc080dc0892b6f78a68b694ecf3f73942e2e3f19f57`; `arzov-org-api:opencode-usage-20261102` · `sha256:f7bfa0a14d3a5e00ba2a2c08c60b393ce7c5fc737dcb971b5f634d6bdb3b4d46` |
+| Pre-update state | Running Chat runs `0`; users `2`, organizations `2`, tasks `14`, chat runs `100`. |
+| Private backup | Ignored `backups/opencode-usage-before-20261102.dump` (1,313,898 bytes), `opencode-usage-app-data-20261102.tar.gz` (19,618,335 bytes), `opencode-usage-agent-home-20261102.tar.gz` (106,920,999 bytes), all mode `0600`; container `pg_restore --list` and host `gzip -t` passed. No restore rehearsal. |
+| Update | Existing Compose chain plus ignored `opencode-usage-20261102.override.yaml` last; `up -d --no-build --no-deps --wait --wait-timeout 180 api app` → both healthy. DB and workspace not recreated. |
+| Readback | Root HTTP `200`; `/api/health` `{"status":"ok"}`; DB counts unchanged after update; `stg-mongo` was not touched. |
+| Limitation | No user Go/Zen key was queried; live upstream response, real account usage and browser rendering: NOT PERFORMED. API restart invalidated local runner pairings/jobs; re-pair required. `V3 unverified`. |
+
+### Single OpenCode Key Update — API + Front
+
+The requester clarified that Go and Console should not appear as separate connectors. One API key now backs both internal OpenCode provider IDs, while provider routing remains internal. This is a second explicitly authorized update to the same local app/API and shared local data.
+
+| Check | Observed receipt |
+|---|---|
+| Source validation | Focused `pnpm exec vitest run` → 5 files, 34 tests passed; `pnpm typecheck`, `pnpm build`, `git diff --check` passed. Full coverage → 127 files / 830 tests; statements 94.83%, branches 91.38%, below the 95% configured gate. |
+| Candidate images | `arzov-org-app:opencode-single-key-20261102` · `sha256:70cebea42e906dbcc26da5f66561d985e3aec6d7534163aba5ff1f54447277f9`; `arzov-org-api:opencode-single-key-20261102` · `sha256:31587f1ffe5946aa85581364f3ef0d482751edd48eb445c719247c162736043b` |
+| Pre-update state | Running Chat runs `0`; users `2`, organizations `2`, tasks `14`, chat runs `100`. |
+| Private backup | Ignored `backups/opencode-single-key-before-20261102.dump` (1,313,898 bytes), `opencode-single-key-app-data-20261102.tar.gz` (19,618,335 bytes), `opencode-single-key-agent-home-20261102.tar.gz` (106,923,942 bytes), all mode `0600`; container `pg_restore --list` and host `gzip -t` passed. No restore rehearsal. |
+| Update | Existing Compose chain plus ignored `opencode-single-key-20261102.override.yaml` last; `up -d --no-build --no-deps --wait --wait-timeout 180 api app` → both healthy. DB and workspace were not recreated. |
+| Readback | Root HTTP `200`; `/api/health` `{"status":"ok"}`; old provider-specific key route `404`; unauthenticated unified OpenCode status `401`; DB counts unchanged. |
+| Limitation | No user's OpenCode key was read by the agent, and a real upstream Go usage response or browser view was NOT PERFORMED. Zen balance remains console-only via supported APIs. API restart invalidated local runner pairings/jobs; re-pair required. `V3 unverified`. |
+
+## Organization Overview and Personal GitHub Update — API + Front
+
+The requester authorized implementing this ORG-280 slice on `feat/org-280-port-paperclip` and updating the existing `localhost:3000` app. This is a local container update only; it does not authorize commit, push, merge, cloud deployment or release.
+
+| Check | Observed receipt |
+|---|---|
+| Source verification | Focused `pnpm exec vitest run` → 9 files, 79 tests passed; `pnpm typecheck`, `pnpm build`, `git diff --check` passed. Full `pnpm test:coverage` → 127 files, 826 tests passed, but statements 94.98% and branches 91.55% are below the 95% configured threshold. |
+| Candidate images | `arzov-org-app:overview-github-20261102` · `sha256:27371cc34b4d517c837a22bf14b8341897501b76bea6a8ba41fe8d5a081ea70e`; `arzov-org-api:overview-github-20261102` · `sha256:6e3d41a0ccf8ca146cbe8c2c6081c4bfdf3ab81fa03a80361f8cca7e9b758ca7` |
+| Pre-update state | Docker Compose labels identified the live config chain. PostgreSQL counts: running chat runs `0`, users `2`, organizations `2`, tasks `14`, chat runs `100`. |
+| Private backup | Ignored `backups/overview-github-before-20261102.dump` (1,313,898 bytes), `overview-github-app-data-20261102.tar.gz` (19,618,335 bytes), `overview-github-agent-home-20261102.tar.gz` (106,919,835 bytes), all mode `0600`; PostgreSQL `pg_restore --list` and archive `gzip -t` passed. No restore rehearsal. |
+| Update | The existing Compose chain plus ignored `overview-github-20261102.override.yaml` last; `up -d --no-build --no-deps --wait --wait-timeout 180 api app` → API/front healthy. DB and workspace containers were not recreated. |
+| Readback | Root HTTP `200`; `/api/health` `{"status":"ok"}`; removed `/api/organization/github` route `404`; unauthenticated `/api/repositories` `401`; post-update counts unchanged. |
+| Limitation | API restart invalidated process-local local-runner pairings/jobs; pair the runner again. Real browser review and live GitHub-denial workflow: NOT PERFORMED; `V3 unverified`. |
+
+### No-Go-Key Usage Message — API Only
+
+The user reported that rolling, weekly and monthly usage were not appearing. When no Go key is configured, the API now explicitly says an active OpenCode Go subscription/key is required instead of returning only the generic Zen credit note.
+
+| Check | Observed receipt |
+|---|---|
+| Focused validation | `pnpm exec vitest run tests/acceptance/runtime-usage.test.ts tests/acceptance/runtime-connections.test.ts tests/acceptance/runtime-api.test.ts tests/acceptance/runtime-page.test.tsx tests/acceptance/connectors-usage.test.tsx --maxWorkers=1` → 5 files, 34 tests passed; `pnpm typecheck`, `pnpm build`, `git diff --check` passed. Full coverage: 127 files / 830 tests, configured gate failed (statements 94.83%, branches 91.39%). |
+| Candidate API image | `arzov-org-api:opencode-usage-guidance-20261102` · `sha256:bff0a9d92af05ad3b51308368c45c685d7e5eb0aa881521e00128f7308c162ef` |
+| Private backup | Ignored `backups/opencode-usage-guidance-before-20261102.dump` (1,313,898 bytes), app-data archive (19,618,335 bytes), agent-home archive (106,927,306 bytes), all mode `0600`; `pg_restore --list` and `gzip -t` passed. No restore rehearsal. |
+| API-only update | Existing Compose chain plus ignored `opencode-usage-guidance-20261102.override.yaml` last; API healthy; app/DB/workspace not recreated. Health `{"status":"ok"}`; DB counts unchanged. |
+| Limitation | No actual OpenCode key/Go entitlement was inspected or queried; the user's current connector status and displayed note remain NOT PERFORMED. API restart invalidated local runner pairing/job state; re-pair required. `V3 unverified`. |
+
+### OpenCode Usage Contract Fix — API + Front
+
+The user reported that only local spend appeared. The production endpoints return a different shape than the merged PR: `{"usage":{"rolling":{status,percent,resetsAt},...}}` and `Console /api/go/status` with `useBalance` plus micro-cent meters. The reader now prefers the Console status (meters + Extra Usage flag), falls back to the percentage endpoint, and keeps the legacy shape.
+
+| Check | Observed receipt |
+|---|---|
+| Secret-safe live probe | Inside the API container, using the already stored key without printing it: status `200`, `useBalance: true`, Rolling `34`, Weekly `16`, Monthly `58`, ISO resets returned. `billing/status` returned `403`. |
+| Focused validation | 6 files, 38 tests passed; `pnpm typecheck`, `pnpm build`, `git diff --check` passed. |
+| Images | `arzov-org-app:opencode-usage-real-20261102`; `arzov-org-api:opencode-usage-real-20261102`. |
+| Update | Existing Compose chain plus `opencode-usage-real-20261102.override.yaml` last; app/API healthy, health `{"status":"ok"}`, DB/workspace unchanged, counts unchanged; stale `usage-opencode.json` removed before reload. |
+| Limitation | Numeric credit balance unavailable via supported API; browser rendering by the agent NOT PERFORMED; API restart requires re-pairing the local runner. `V3 unverified`. |
+
+### OpenCode Usage Without Local Spend — API Only
+
+Removed the OpenCode `Last 7 days on this server`, cost and token block at the user's request. The card keeps rolling/weekly/monthly meters and the Extra Usage flag. `opencode stats` is no longer invoked for this card.
+
+| Check | Observed receipt |
+|---|---|
+| Focused validation | 6 files, 38 tests passed; `pnpm typecheck`, `git diff --check` passed. |
+| Image | `arzov-org-api:opencode-usage-meters-20261102` · `sha256:e3a70bbfcc2e52d904501051f05629f55518f8c2cdc765ae60f1ae289bd9a3f0`; app unchanged. |
+| Update | API-only via existing Compose chain plus `opencode-usage-meters-20261102.override.yaml`; API healthy, health `{"status":"ok"}`, DB counts unchanged, stale usage cache removed. |
+| Limitation | Browser rendering by the agent NOT PERFORMED; API restart requires re-pairing the local runner. `V3 unverified`. |
+
+### OpenCode Button Consistency — Front Only
+
+The connected OpenCode card now shows a single `Disconnect` button like Claude Code and Codex, and the `Change API key` control was removed. Re-keying is done by disconnecting first.
+
+| Check | Observed receipt |
+|---|---|
+| Focused validation | 6 files, 38 tests passed; `pnpm typecheck`, `pnpm build`, `git diff --check` passed. |
+| Image | `arzov-org-app:opencode-disconnect-20261102`; API unchanged (`opencode-usage-meters-20261102`). |
+| Update | Front-only `up -d --no-build --no-deps --wait app`; app healthy, health `{"status":"ok"}`, API not restarted so the local pairing stayed valid; served JS has 0 `Change API key`. |
+| Limitation | Browser rendering by the agent NOT PERFORMED. |
+
+### OpenCode Connect Reveal — Front Only
+
+The OpenCode card now shows only `Connect OpenCode` when disconnected; pressing it reveals the key form, matching Claude Code and Codex.
+
+| Check | Observed receipt |
+|---|---|
+| Focused validation | 6 files, 38 tests passed; `pnpm typecheck`, `pnpm build`, `git diff --check` passed. |
+| Image | `arzov-org-app:opencode-connect-reveal-20261102`; API unchanged (`opencode-usage-meters-20261102`). |
+| Update | Front-only `up -d --no-build --no-deps --wait app`; app healthy, health `{"status":"ok"}`, API not restarted so pairing stayed valid. |
+| Limitation | Browser rendering by the agent NOT PERFORMED. |

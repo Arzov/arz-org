@@ -51,6 +51,33 @@ function mockServer(initial = [task]) {
 }
 
 describe('Paperclip-inspired workspace with real task endpoints', () => {
+  it('collapses and restores the navigation without losing access to the workspace', async () => {
+    mockServer();
+    render(<Workspace user={user} onSessionExpired={vi.fn()} />);
+    await screen.findByRole('button', { name: /STG-1.*Match filters/i });
+    expect(screen.queryByRole('slider')).toBeNull();
+    const resizer = screen.getByRole('separator', { name: 'Resize navigation' });
+    fireEvent.pointerDown(resizer, { pointerId: 1, clientX: 300 });
+    fireEvent.pointerMove(resizer, { pointerId: 1, clientX: 360 });
+    expect(JSON.parse(localStorage.getItem('arz-panel-navigation')!)).toMatchObject({ width: 296 });
+    fireEvent.pointerMove(resizer, { pointerId: 1, clientX: 9000 });
+    expect(JSON.parse(localStorage.getItem('arz-panel-navigation')!)).toMatchObject({ width: 360 });
+    fireEvent.pointerUp(resizer, { pointerId: 1 });
+    fireEvent.keyDown(resizer, { key: 'ArrowLeft' });
+    expect(JSON.parse(localStorage.getItem('arz-panel-navigation')!)).toMatchObject({ width: 352 });
+    fireEvent.keyDown(resizer, { key: 'Home' });
+    expect(JSON.parse(localStorage.getItem('arz-panel-navigation')!)).toMatchObject({ width: 180 });
+    await userEvent.click(screen.getByRole('button', { name: 'Collapse navigation' }));
+    expect(screen.getByRole('button', { name: 'Expand navigation' })).toBeInTheDocument();
+    expect(screen.getByRole('complementary', { name: 'Workspace sidebar' })).not.toHaveAttribute('inert');
+    for (const name of ['Tasks', 'Projects', 'Agents']) {
+      const link = screen.getByRole('link', { name });
+      expect(link).toHaveAttribute('title', name);
+      expect(link.querySelector('svg')).not.toBeNull();
+    }
+    await userEvent.click(screen.getByRole('button', { name: 'Expand navigation' }));
+    expect(screen.getByRole('navigation', { name: 'Workspace' })).toBeInTheDocument();
+  });
   it('shows single-company navigation, seven board columns and no fake execution controls', async () => {
     mockServer();
     render(<Workspace user={user} onSessionExpired={vi.fn()} />);

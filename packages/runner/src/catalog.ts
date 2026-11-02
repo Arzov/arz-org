@@ -29,7 +29,8 @@ async function codex(run: CommandRunner): Promise<RuntimeOption> {
 
 async function opencode(run: CommandRunner): Promise<RuntimeOption> {
   const listed = await run('opencode', ['models']);
-  const models = (listed?.stdout ?? '').split('\n').map((line) => line.trim()).filter((line) => /^[a-z0-9-]+\/\S+$/.test(line))
+  // Provider ids may contain dots or underscores (for example `z.ai`); filter only on shape, never hide a provider.
+  const models = (listed?.stdout ?? '').split('\n').map((line) => line.trim()).filter((line) => /^[A-Za-z0-9][A-Za-z0-9._-]*\/[A-Za-z0-9._:-]+$/.test(line))
     .map((id) => ({ id, label: id, efforts: [...HARNESS_EFFORTS.opencode] }));
   // Free OpenCode Zen models need no login, so an installed OpenCode is always usable.
   return { harness: 'opencode', name: HARNESS_NAMES.opencode, installed: !!listed, connected: !!listed, models };

@@ -89,6 +89,19 @@ describe('per-run agent workspaces', () => {
     // Tasks are never created on their own: not for greetings, questions or exploration.
     expect(run.systemPrompt).toContain('Create or edit a task only when the person asks you to create, edit or work on one');
     expect(run.systemPrompt).toContain('Greetings, questions and conversation never create a task');
+    expect(run.systemPrompt).toContain('A request to test or run a repository locally is work intent');
+    expect(run.systemPrompt).toContain('If no guided job exists');
+    expect(run.systemPrompt).toContain('the server Linux environment is not the person\'s computer');
+    expect(run.systemPrompt).toContain('no Task or Project is required');
+    expect(run.systemPrompt).toContain('worktree_create');
+    expect(run.systemPrompt).toContain('Never invent or switch branches for local testing');
+    expect(run.systemPrompt).toContain('offer_local_review');
+    expect(run.systemPrompt).toContain('review card appears in this chat');
+    expect(run.systemPrompt).toContain('read_local_snapshot_file');
+    expect(run.systemPrompt).toContain('frozen workspace snapshot');
+    expect(await readFile(join(run.cwd, 'skills/org-tasks/SKILL.md'), 'utf8')).toContain('## Explicit local repository execution');
+    expect(await readFile(join(run.cwd, 'skills/org-tasks/SKILL.md'), 'utf8')).toContain('never invent or switch a branch');
+    expect(await readFile(join(run.cwd, 'skills/org-tasks/SKILL.md'), 'utf8')).toContain('no Task or Project is required');
     expect(await readFile(join(run.cwd, 'skills/org-tasks/SKILL.md'), 'utf8')).toContain('## When to create a task');
     expect(run.subagents).toEqual([{ key: 'helper', description: 'HELPER: helper work', prompt: expect.stringMatching(/a subagent of Acme/) }]);
     expect(run.subagents[0]!.prompt).not.toContain('The person');

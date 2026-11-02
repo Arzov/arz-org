@@ -426,6 +426,23 @@ export function createDefinitionStore(transactions: Transactions, tasks: Tasks) 
           return { project: await projectView(await findProject(key)), task };
         });
       },
+      async deleteProject(key: string, actor: Actor, now: Date) {
+        admin(actor);
+        return transaction(async () => {
+          const row = await findProject(key);
+          if (row.system) throw new DefinitionError(400, 'The ORG scope cannot be deleted');
+          // Deleting a project would cascade its repository registrations and orphan the work that points at it.
+          const [existingTask] = await db().select({ id: schema.task.id }).from(schema.task)
+            .where(and(eq(schema.task.organizationId, organizationId), eq(schema.task.projectKey, key))).limit(1);
+          if (existingTask) throw new DefinitionError(409, 'This project still has tasks; archive or move them before deleting it');
+          const [chat] = await db().select({ id: schema.chatSession.id }).from(schema.chatSession)
+            .where(and(eq(schema.chatSession.organizationId, organizationId), eq(schema.chatSession.projectKey, key))).limit(1);
+          if (chat) throw new DefinitionError(409, 'A chat uses this project; delete or move those chats before deleting it');
+          const task = await record(actor, `Delete project ${row.name || key}`, `## Objective\nDelete the project \`${key}\` and its repository registrations.`, now);
+          await db().delete(schema.taskProject).where(and(eq(schema.taskProject.organizationId, organizationId), eq(schema.taskProject.key, key)));
+          return { deleted: true as const, task };
+        });
+      },
       async addRepository(projectKey: string, input: RepositoryInput, actor: Actor, now: Date) {
         admin(actor);
         return transaction(async () => {

@@ -9,7 +9,7 @@ import { createClones, createMirrors } from '../../../packages/runner/src/clones
 import { createGitIdentity } from '../../../packages/runner/src/git-identity.ts';
 import { createRepositoryAccess } from '../../../packages/runner/src/repository-access.ts';
 import { createWorktrees } from '../../../packages/runner/src/worktrees.ts';
-import { createGitHub, createGitHubMembership } from '../../../packages/runner/src/github.ts';
+import { createGitHub } from '../../../packages/runner/src/github.ts';
 import type { createUserHomes } from '../../../packages/runner/src/homes.ts';
 import { createOpenCodeCredentials } from '../../../packages/runner/src/opencode-auth.ts';
 import { createUsageReader } from '../../../packages/runner/src/usage.ts';
@@ -38,14 +38,15 @@ export function createPersonalServices(options: { homes: ReturnType<typeof creat
       const run = createCommandRunner({ env, spawn: options.spawn });
       // Last known runtimes and usage, in the person's own home, so they show at once even right after a restart.
       const cacheDir = join(env.HOME!, '.cache', 'arzov-org');
+      const openCodeCredentials = createOpenCodeCredentials(env.HOME!);
       const github = githubLogin({ env, spawn: options.spawn });
       mine = {
         claude: createClaudeAuth({ env, spawn: options.spawn }), catalog: createRuntimeCatalog({ run, cacheDir }),
-        codex: codexLogin({ env, spawn: options.spawn }), github, gitIdentity: createGitIdentity({ run }), access: createRepositoryAccess({ run }), githubMembership: createGitHubMembership({ run }),
-        opencode: createOpenCodeCredentials(env.HOME!), repositories: createGitHub({ run, identity: async () => {
+        codex: codexLogin({ env, spawn: options.spawn }), github, gitIdentity: createGitIdentity({ run }), access: createRepositoryAccess({ run }),
+        opencode: openCodeCredentials, repositories: createGitHub({ run, identity: async () => {
           const status = await github.status();
           return status.connected ? status.account : null;
-        } }), usage: createUsageReader({ run, cacheDir }),
+        } }), usage: createUsageReader({ run, cacheDir, openCodeGoKey: () => openCodeCredentials.getApiKey('opencode-go') }),
         // Copying a large repository takes far longer than a status check.
         ...mirrors ? (() => {
           const long = createCommandRunner({ env, spawn: options.spawn, timeoutMs: 15 * 60_000 });

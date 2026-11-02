@@ -50,6 +50,14 @@ describe('projects page', () => {
     expect(screen.getAllByRole('button').map(button => button.textContent)).toEqual(['Check my access']);
   });
 
+  it('names GitHub as the authority and tells a person what to do when a referenced repo is inaccessible', async () => {
+    server(path => path === '/api/projects/access' ? json({ access: { 'Arzov/arz-org': 'none', 'Arzov/arz-credentials': 'read' } }) : undefined);
+    render(<ProjectsPage data={catalog} user={{ ...admin, role: 'collaborator' }} onSessionExpired={vi.fn()} onChanged={vi.fn()} />);
+    expect(await screen.findByText(/Your GitHub account cannot access Arzov\/arz-org/)).toBeInTheDocument();
+    expect(screen.getByText(/Ask the repository owner or GitHub organization admin to grant access/)).toBeInTheDocument();
+    expect(screen.getByText('No access')).toBeInTheDocument();
+  });
+
   it('lets an admin create a project with a live identifier preview', async () => {
     const fetchMock = server(() => json({ project: { key: 'STG' }, task: { identifier: 'ORG-21' } }, 201));
     const changed = vi.fn();
@@ -223,5 +231,22 @@ describe('what the person may do in each repository', () => {
     server(path => path.startsWith('/api/projects/access') ? json({}, 401) : undefined);
     render(<ProjectsPage data={catalog} user={admin} onSessionExpired={expired} onChanged={vi.fn()} />);
     await waitFor(() => expect(expired).toHaveBeenCalled());
+  });
+});
+
+describe('project deletion', () => {
+  it('deletes a project only after an explicit confirmation', async () => {
+    const changed = vi.fn();
+    const fetchMock = server((path, init) => init?.method === 'DELETE' && path === '/api/projects/empty'
+      ? json({ deleted: true, task: { identifier: 'ORG-30' } }) : undefined);
+    render(<ProjectsPage data={catalog} user={admin} onSessionExpired={vi.fn()} onChanged={changed} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Delete Empty' }));
+    const dialog = screen.getByRole('dialog', { name: 'Delete Empty?' });
+    expect(within(dialog).getByText(/repository registrations are removed/i)).toBeInTheDocument();
+    expect(sent(fetchMock, '/api/projects/empty', 'DELETE')).toHaveLength(0);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Delete project' }));
+    expect(sent(fetchMock, '/api/projects/empty', 'DELETE')).toHaveLength(1);
+    expect(await screen.findByRole('status')).toHaveTextContent('Empty was deleted. Recorded as ORG-30.');
+    expect(changed).toHaveBeenCalled();
   });
 });

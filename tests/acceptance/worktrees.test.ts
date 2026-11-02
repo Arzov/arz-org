@@ -14,7 +14,7 @@ afterEach(async () => { await rm(directory, { recursive: true, force: true }); }
 const clone = () => join(home, 'repos', 'Arzov', 'stg-api.git');
 const workspaces = () => join(directory, 'workspaces');
 /** A pretend git: records commands, knows which branches exist, and creates the folder `worktree add` would. */
-function fakes(options: { local?: string[]; remote?: string[]; badRef?: boolean; headless?: boolean; commonDir?: string; dirty?: boolean; unpushed?: boolean; addFails?: string } = {}) {
+function fakes(options: { local?: string[]; remote?: string[]; badRef?: boolean; headless?: boolean; commonDir?: string; dirty?: boolean; unpushed?: boolean; addFails?: string; commitSha?: string; files?: string[] } = {}) {
   const commands: string[] = [];
   const ensured: string[] = [];
   const run: CommandRunner = async (command, args) => {
@@ -34,6 +34,8 @@ function fakes(options: { local?: string[]; remote?: string[]; badRef?: boolean;
       return { code: 0, stdout: '' };
     }
     if (args.includes('--git-common-dir')) return { code: 0, stdout: options.commonDir ? `${options.commonDir}\n` : '' };
+    if (args.includes('rev-parse')) return { code: 0, stdout: `${options.commitSha ?? 'a'.repeat(40)}\n` };
+    if (args.includes('ls-files')) return { code: 0, stdout: `${(options.files ?? []).join('\0')}\0` };
     if (args.includes('status')) return { code: 0, stdout: options.dirty ? ' M a.txt\n' : '' };
     if (args.includes('log')) return { code: 0, stdout: options.unpushed ? 'abc wip\n' : '' };
     return { code: 0, stdout: '' };
@@ -103,8 +105,27 @@ describe('worktrees for parallel work, with no naming scheme of their own', () =
   it('says whether a worktree holds work not on GitHub yet, only for the person\'s own', async () => {
     const made = await fakes().worktrees.add({ organization: 'ARZ', repository: 'Arzov/stg-api', branch: 'topic' });
     expect(await fakes({ dirty: true }).worktrees.state(made.path)).toEqual({ dirty: true, unpushed: false });
-    expect(await fakes({ unpushed: true }).worktrees.state(made.path)).toEqual({ dirty: false, unpushed: true });
+    const unpushed = fakes({ unpushed: true });
+    expect(await unpushed.worktrees.state(made.path)).toEqual({ dirty: false, unpushed: true });
+    expect(unpushed.commands).toContain(`git -C ${made.path} log HEAD --not --remotes --oneline`);
     await expect(fakes().worktrees.state('/etc')).rejects.toMatchObject({ statusCode: 400 });
+  });
+
+  it('resolves only a full commit from an owned worktree for local review', async () => {
+    const made = await fakes().worktrees.add({ organization: 'ARZ', repository: 'Arzov/stg-api', branch: 'topic' });
+    const reader = fakes({ commitSha: 'b'.repeat(40) });
+    expect(await reader.worktrees.revision(made.path)).toBe('b'.repeat(40));
+    expect(reader.commands).toContain(`git -C ${made.path} rev-parse --verify HEAD^{commit}`);
+    await expect(reader.worktrees.revision('/etc')).rejects.toMatchObject({ statusCode: 400 });
+    await expect(fakes({ commitSha: 'short' }).worktrees.revision(made.path)).rejects.toMatchObject({ statusCode: 409 });
+  });
+
+  it('lists only tracked and nonignored untracked paths in an owned worktree for a bounded snapshot', async () => {
+    const made = await fakes().worktrees.add({ organization: 'ARZ', repository: 'Arzov/stg-api', branch: 'topic' });
+    const reader = fakes({ files: ['pubspec.yaml', 'lib/main.dart'] });
+    expect(await reader.worktrees.files(made.path)).toEqual(['pubspec.yaml', 'lib/main.dart']);
+    expect(reader.commands).toContain(`git -C ${made.path} ls-files --cached --others --exclude-standard -z`);
+    await expect(reader.worktrees.files('/etc')).rejects.toMatchObject({ statusCode: 400 });
   });
 
   it('removes a worktree only when no work would be lost, unless told to', async () => {

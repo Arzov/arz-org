@@ -1,4 +1,4 @@
-import { Bot, Building2, FolderGit2, Folder, Globe, Menu as MenuIcon, MessageSquare, Moon, Plug, Puzzle, ShieldCheck, SquareKanban, Sun, Users, X } from 'lucide-react';
+import { Bot, Building2, FolderGit2, Folder, Globe, Menu as MenuIcon, MessageSquare, Moon, PanelLeftClose, PanelLeftOpen, Plug, Puzzle, ShieldCheck, SquareKanban, Sun, Users, X } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import type { Role, User } from './api';
 import { AgentsPage } from './Agents';
@@ -18,6 +18,7 @@ import { useFocusScope } from './Modal';
 import { UsageButton } from './UsageButton';
 import type { Task } from './tasks';
 import { taskChatPrompt, type TaskChatDraft } from './taskChat';
+import { PanelResizer, usePanelSettings } from './ui/PanelSettings';
 
 const routes = [
   { key: 'overview', label: 'Overview', icon: Building2 },
@@ -46,6 +47,7 @@ function initialTheme(): 'light' | 'dark' {
 export function Workspace({ user, onSessionExpired, onSessionChange, onSessionReload, accountControls }: { user: User; onSessionExpired: () => void; onSessionChange?: (user: User) => void; onSessionReload?: () => void; accountControls?: ReactNode }) {
   const [route, setRoute] = useState<Route>(readRoute);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const navigation = usePanelSettings('navigation', 236, 180, 360);
   const [theme, setTheme] = useState(initialTheme);
   const scope = JSON.stringify([user.id, user.organization?.id ?? null]);
   const [handoff, setHandoff] = useState<{ scope: string; draft: TaskChatDraft } | null>(null);
@@ -80,28 +82,32 @@ export function Workspace({ user, onSessionExpired, onSessionChange, onSessionRe
     setTheme(next);
     try { localStorage.setItem('arz-theme', next); } catch { /* Storage is optional; never block navigation. */ }
   }
+  const navigationState = navigation.collapsed ? ' navigation-collapsed' : '';
+  const resizingState = navigation.resizing ? ' is-resizing' : '';
   const current = routes.find(item => item.key === route)!;
   function changeOwnRole(role: Role) {
     onSessionChange?.({ ...user, role, organizations: user.organizations.map(organization => organization.id === user.organization?.id ? { ...organization, role } : organization) });
   }
 
-  return <div className="workspace-shell">
+  return <div className={`workspace-shell${navigationState}${resizingState}`}>
     {sidebarOpen && <button type="button" className="sidebar-scrim" data-focus-dismiss="" tabIndex={-1} aria-label="Close navigation" onClick={() => setSidebarOpen(false)} />}
-    <div ref={sidebar} id="workspace-sidebar" className={`workspace-sidebar${sidebarOpen ? ' is-open' : ''}`} role={sidebarOpen ? 'dialog' : 'complementary'} aria-modal={sidebarOpen || undefined} aria-label="Workspace sidebar" tabIndex={-1}>
+    <div ref={sidebar} id="workspace-sidebar" className={`workspace-sidebar${sidebarOpen ? ' is-open' : ''}`} style={{ width: navigation.width, flexBasis: navigation.width }} role={sidebarOpen ? 'dialog' : 'complementary'} aria-modal={sidebarOpen || undefined} aria-label="Workspace sidebar" tabIndex={-1}>
       <div className="workspace-brand"><OrganizationSwitcher user={user} onSessionChange={onSessionChange} onSessionExpired={onSessionExpired} /><button type="button" className="mobile-nav-close ghost icon-button" aria-label="Close sidebar" onClick={() => setSidebarOpen(false)}><X size={16} aria-hidden="true" /></button></div>
       <p className="nav-caption">Workspace</p>
-      <nav aria-label="Workspace">{routes.filter(item => item.key !== 'publishing' || user.instanceOwner).map(item => <a key={item.key} href={`#${item.key}`} aria-current={route === item.key ? 'page' : undefined} onClick={() => { setRoute(item.key); setSidebarOpen(false); }}><span className="nav-icon" aria-hidden="true"><item.icon size={16} /></span>{item.label}</a>)}</nav>
-      <div className="sidebar-bottom"><p className="sidebar-boundary">Intentional, persisted work.</p><button className="theme-toggle" type="button" onClick={toggleTheme}>{theme === 'light' ? <Sun size={16} aria-hidden="true" /> : <Moon size={16} aria-hidden="true" />} Theme: {theme === 'light' ? 'Light' : 'Dark'}</button>
+      <nav aria-label="Workspace">{routes.filter(item => item.key !== 'publishing' || user.instanceOwner).map(item => <a key={item.key} href={`#${item.key}`} aria-current={route === item.key ? 'page' : undefined} aria-label={navigation.collapsed ? item.label : undefined} title={navigation.collapsed ? item.label : undefined} onClick={() => { setRoute(item.key); setSidebarOpen(false); }}><span className="nav-icon" aria-hidden="true"><item.icon size={16} /></span><span className="nav-label">{item.label}</span></a>)}</nav>
+      <div className="sidebar-bottom"><p className="sidebar-boundary">Intentional, persisted work.</p><button className="theme-toggle" type="button" aria-label={navigation.collapsed ? `Theme: ${theme === 'light' ? 'Light' : 'Dark'}` : undefined} title={navigation.collapsed ? `Theme: ${theme === 'light' ? 'Light' : 'Dark'}` : undefined} onClick={toggleTheme}>{theme === 'light' ? <Sun size={16} aria-hidden="true" /> : <Moon size={16} aria-hidden="true" />} <span className="nav-label">Theme: {theme === 'light' ? 'Light' : 'Dark'}</span></button>
         <div className="workspace-account"><span className="avatar" aria-hidden="true">{user.email.slice(0, 1).toUpperCase()}</span><div><span className="account-email">{user.email}</span><span className="account-role">{user.role}</span></div></div>{accountControls}
       </div>
     </div>
-    <div className="workspace-body"><header className="workspace-header"><button className="mobile-nav-toggle ghost icon-button" type="button" aria-label="Open sidebar" aria-expanded={sidebarOpen} aria-controls="workspace-sidebar" onClick={() => setSidebarOpen(true)}><MenuIcon size={18} aria-hidden="true" /></button><span className="breadcrumb-org">{user.organization?.name ?? 'Arzov Org'}</span><span className="breadcrumb-divider" aria-hidden="true">/</span><span>{current.label}</span><UsageButton onSessionExpired={onSessionExpired} /></header>
+    <PanelResizer label="navigation" side="right" width={navigation.width} initialWidth={navigation.initialWidth} min={navigation.min} max={navigation.max}
+      onChange={navigation.setWidth} onStart={navigation.beginResize} onEnd={navigation.endResize} />
+    <div className="workspace-body"><header className="workspace-header"><button className="mobile-nav-toggle ghost icon-button" type="button" aria-label="Open sidebar" aria-expanded={sidebarOpen} aria-controls="workspace-sidebar" onClick={() => setSidebarOpen(true)}><MenuIcon size={18} aria-hidden="true" /></button><button className="desktop-nav-toggle ghost icon-button" type="button" aria-label={navigation.collapsed ? 'Expand navigation' : 'Collapse navigation'} aria-expanded={!navigation.collapsed} aria-controls="workspace-sidebar" onClick={navigation.toggle} title={navigation.collapsed ? 'Expand navigation' : 'Collapse navigation'}>{navigation.collapsed ? <PanelLeftOpen size={18} aria-hidden="true" /> : <PanelLeftClose size={18} aria-hidden="true" />}</button><span className="breadcrumb-org">{user.organization?.name ?? 'Arzov Org'}</span><span className="breadcrumb-divider" aria-hidden="true">/</span><span>{current.label}</span><UsageButton onSessionExpired={onSessionExpired} /></header>
       <main id="main" className={`workspace-content${route === 'tasks' ? ' tasks-content' : route === 'chat' ? ' chat-content' : ''}`} tabIndex={-1}>
         {error ? <section className="auth-panel"><h1>Catalog unavailable</h1><p role="alert" className="error">{error}</p><button type="button" onClick={retry}>Retry catalog</button></section>
           : !data ? <p role="status" className="loading">Loading the organization catalog…</p>
           : route === 'tasks' ? <TaskBoard key={scope} catalog={data} user={user} onSessionExpired={onSessionExpired} onCatalogChanged={retry} onWorkInChat={workInChat} />
           : route === 'chat' ? <Chat key={scope} catalog={data} onSessionExpired={onSessionExpired} taskDraft={handoff?.scope === scope ? handoff.draft : undefined} onTaskDraftConsumed={() => setHandoff(null)} />
-          : route === 'connectors' ? <RuntimePage admin={user.role === 'admin'} onSessionExpired={onSessionExpired} />
+           : route === 'connectors' ? <RuntimePage onSessionExpired={onSessionExpired} />
           : route === 'security' ? <SecurityPage user={user} onChanged={() => onSessionReload?.()} onSessionExpired={onSessionExpired} />
           : route === 'publishing' && user.instanceOwner ? <PublishingPage onSessionExpired={onSessionExpired} />
           : route === 'workspaces' ? <WorkspacesPage onSessionExpired={onSessionExpired} />

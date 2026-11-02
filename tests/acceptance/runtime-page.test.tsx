@@ -61,38 +61,54 @@ describe('device-code connections (Codex, GitHub)', () => {
   });
 });
 
-describe('OpenCode Go connection', () => {
-  it('connects the OpenCode Go subscription with an API key that is never shown again, and disconnects', async () => {
-    let providers: { provider: string; type: string }[] = [];
+describe('OpenCode connections', () => {
+  it('connects both service modes with one secret API key and disconnects them together', async () => {
+    let status = { connected: false, configured: false };
     const fetchMock = vi.fn(async (_path: string, init?: RequestInit) => {
-      if (init?.method === 'PUT') providers = [{ provider: 'opencode-go', type: 'api' }];
-      if (init?.method === 'DELETE') providers = [];
-      return json({ providers });
+      if (init?.method === 'PUT') status = { connected: true, configured: true };
+      if (init?.method === 'DELETE') status = { connected: false, configured: false };
+      return json({ status });
     });
+    const refresh = vi.fn(async () => undefined);
     vi.stubGlobal('fetch', fetchMock);
-    const view = render(<OpenCodeProviders onSessionExpired={vi.fn()} />);
+    const view = render(<OpenCodeProviders onSessionExpired={vi.fn()} onUsageRefresh={refresh} />);
     expect(await screen.findByText('Free models only')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /opencode.ai\/auth/ })).toHaveAttribute('href', 'https://opencode.ai/auth');
-    expect(screen.getByText(/free OpenCode Zen models/)).toBeInTheDocument();
-    await userEvent.type(screen.getByLabelText('OpenCode Go API key'), 'sk-go-synthetic-secret');
-    expect(screen.getByLabelText('OpenCode Go API key')).toHaveAttribute('type', 'password');
-    await userEvent.click(screen.getByRole('button', { name: 'Connect OpenCode Go' }));
-    expect(fetchMock).toHaveBeenCalledWith('/api/runtime/opencode/providers/opencode-go', expect.objectContaining({ method: 'PUT', body: JSON.stringify({ apiKey: 'sk-go-synthetic-secret' }) }));
-    expect(await screen.findByText('Connected to OpenCode Go')).toBeInTheDocument();
+    // The key field appears only after pressing the connect button, like the other providers.
+    expect(screen.queryByLabelText('OpenCode API key')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Connect OpenCode' }));
+    const input = await screen.findByLabelText('OpenCode API key');
+    await userEvent.type(input, 'oc_sk_synthetic-secret');
+    expect(input).toHaveAttribute('type', 'password');
+    await userEvent.click(screen.getByRole('button', { name: 'Connect OpenCode' }));
+    expect(fetchMock).toHaveBeenCalledWith('/api/runtime/opencode/key', expect.objectContaining({ method: 'PUT', body: JSON.stringify({ apiKey: 'oc_sk_synthetic-secret' }) }));
+    expect(await screen.findByText('Connected')).toBeInTheDocument();
+    expect(view.container.textContent).not.toMatch(/\b(?:Go|Zen)\b/);
     expect(screen.queryByLabelText('OpenCode Go API key')).toBeNull();
-    expect(view.container.textContent).not.toContain('sk-go-synthetic-secret');
+    expect(screen.queryByLabelText('OpenCode Zen API key')).toBeNull();
+    expect(view.container.textContent).not.toContain('oc_sk_synthetic-secret');
+    expect(refresh).toHaveBeenCalledOnce();
     await userEvent.click(screen.getByRole('button', { name: 'Disconnect' }));
-    expect(fetchMock).toHaveBeenCalledWith('/api/runtime/opencode/providers/opencode-go', expect.objectContaining({ method: 'DELETE' }));
+    expect(fetchMock).toHaveBeenCalledWith('/api/runtime/opencode/key', expect.objectContaining({ method: 'DELETE' }));
     expect(await screen.findByText('Free models only')).toBeInTheDocument();
   });
 
-  it('reports rejected keys, unavailable runtimes and expired sessions', async () => {
-    vi.stubGlobal('fetch', vi.fn(async (_path: string, init?: RequestInit) => init?.method === 'PUT' ? json({ error: 'Invalid provider or API key' }, 400) : json({ providers: [] })));
+  it('asks for one key to consolidate an existing split configuration', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => json({ status: { connected: false, configured: true } })));
     render(<OpenCodeProviders onSessionExpired={vi.fn()} />);
-    await userEvent.type(await screen.findByLabelText('OpenCode Go API key'), 'short');
-    await userEvent.click(screen.getByRole('button', { name: 'Connect OpenCode Go' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('Reconnect with one key');
+    expect(screen.queryByLabelText('OpenCode API key')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Connect OpenCode' }));
+    expect(await screen.findByLabelText('OpenCode API key')).toBeInTheDocument();
+  });
+
+  it('reports rejected keys, unavailable runtimes and expired sessions', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (_path: string, init?: RequestInit) => init?.method === 'PUT' ? json({ error: 'Invalid provider or API key' }, 400) : json({ status: { connected: false, configured: false } })));
+    render(<OpenCodeProviders onSessionExpired={vi.fn()} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Connect OpenCode' }));
+    await userEvent.type(await screen.findByLabelText('OpenCode API key'), 'short');
+    await userEvent.click(screen.getByRole('button', { name: 'Connect OpenCode' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('The API key was rejected.');
-    expect(screen.getByLabelText('OpenCode Go API key')).toHaveValue('');
+    expect(screen.getByLabelText('OpenCode API key')).toHaveValue('short');
     cleanup();
     vi.stubGlobal('fetch', vi.fn(async () => json({ error: 'x' }, 500)));
     render(<OpenCodeProviders onSessionExpired={vi.fn()} />);
@@ -104,5 +120,3 @@ describe('OpenCode Go connection', () => {
     await waitFor(() => expect(expire).toHaveBeenCalled());
   });
 });
-
-

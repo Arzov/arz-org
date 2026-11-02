@@ -16,7 +16,8 @@ function resets(value: string) {
 export function ProviderUsage({ usage }: { usage: RuntimeUsage }) {
   if (!usage.available) return <p className="form-note">{usage.note}</p>;
   return <section className="provider-usage" aria-label="Usage">
-    <div className="provider-usage-heading"><span className="card-label">Usage</span>{usage.plan && <Badge tone="brand">{usage.plan}</Badge>}</div>
+    <div className="provider-usage-heading"><span className="card-label">Usage</span>{usage.plan && <Badge tone="brand">{usage.plan}</Badge>}
+      {usage.extraUsage !== undefined && <Badge tone={usage.extraUsage ? 'success' : 'neutral'}>Extra Usage {usage.extraUsage ? 'on' : 'off'}</Badge>}</div>
     {usage.windows.map(window => <UsageMeter key={window.label} label={window.label} usedPercent={window.usedPercent} detail={window.resetsAt ? `Resets ${resets(window.resetsAt)}` : null} />)}
     {usage.spend && <dl className="usage-spend"><div><dt>{usage.spend.period}</dt><dd>{usage.spend.cost}</dd></div><div><dt>Input tokens</dt><dd>{usage.spend.input}</dd></div><div><dt>Output tokens</dt><dd>{usage.spend.output}</dd></div></dl>}
     {usage.note && <p className="form-note">{usage.note}</p>}

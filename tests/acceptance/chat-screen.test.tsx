@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import '@testing-library/jest-dom/vitest';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Chat } from '../../apps/web/src/Chat.tsx';
@@ -33,6 +33,20 @@ function stubFetch(handler: (path: string, init?: RequestInit) => Promise<Respon
 const bodyOf = (mock: ReturnType<typeof vi.fn>, path: string) => mock.mock.calls.filter(([url, init]) => url === path && (init as RequestInit | undefined)?.method === 'POST').map(([, init]) => JSON.parse(String((init as RequestInit).body)));
 
 describe('chat screen', () => {
+  it('collapses and restores the chats list while keeping the composer', async () => {
+    stubFetch(async () => json({ sessions: [] }));
+    render(<Chat catalog={catalog} onSessionExpired={vi.fn()} />);
+    await screen.findByRole('heading', { name: 'What should we work on?' });
+    const resizer = screen.getByRole('separator', { name: 'Resize chats' });
+    fireEvent.pointerDown(resizer, { pointerId: 1, clientX: 260 });
+    fireEvent.pointerMove(resizer, { pointerId: 1, clientX: 220 });
+    fireEvent.pointerUp(resizer, { pointerId: 1 });
+    expect(JSON.parse(localStorage.getItem('arz-panel-chats')!)).toMatchObject({ width: 224 });
+    await userEvent.click(screen.getByRole('button', { name: 'Collapse chats' }));
+    expect(screen.getByLabelText('Message')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Expand chats' }));
+    expect(screen.getByRole('complementary', { name: 'Chats' })).toBeInTheDocument();
+  });
   it('starts a chat by typing, then shows the answer with a collapsible log of thinking, tools and Worker delegation', async () => {
     const created = session('s1', 'New session', { effort: 'high' });
     const finished: ChatThread = {
@@ -51,9 +65,9 @@ describe('chat screen', () => {
     render(<Chat catalog={catalog} onSessionExpired={vi.fn()} />);
     expect(await screen.findByRole('heading', { name: 'What should we work on?' })).toBeInTheDocument();
     expect(await screen.findByText('No chats yet.')).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByLabelText('Model')).toHaveTextContent('opus'));
+    await waitFor(() => expect(screen.getByLabelText('Model')).toHaveTextContent('Opus'));
     expect((await optionsOf(userEvent, 'Agent')).labels).toEqual(['CEO']);
-    await choose(userEvent, 'Model', 'sonnet');
+    await choose(userEvent, 'Model', 'Sonnet');
     await choose(userEvent, 'Effort', 'high');
     expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled();
     await userEvent.type(screen.getByLabelText('Message'), 'Plan the release');
@@ -89,7 +103,7 @@ describe('chat screen', () => {
       return json({ session: current, messages: [], runs: [], activity: [] });
     });
     render(<Chat catalog={withProjects} onSessionExpired={vi.fn()} />);
-    await waitFor(() => expect(screen.getByLabelText('Model')).toHaveTextContent('opus'));
+    await waitFor(() => expect(screen.getByLabelText('Model')).toHaveTextContent('Opus'));
     expect(screen.getByLabelText('Project')).toHaveTextContent('No project');
     // The reserved organization scope is not offered as a project.
     expect((await optionsOf(userEvent, 'Project')).labels).toEqual(['No project', 'Streeling']);
@@ -111,7 +125,7 @@ describe('chat screen', () => {
     const withRepos = { ...catalog, projects: [{ key: 'STG', name: 'Streeling', acronym: 'STG', repositories: [{ id: 'a', github: 'Arzov/stg-api' }, { id: 'b', github: 'Arzov/stg-app' }, { id: 'c', github: 'Arzov/stg-infra' }] }, { key: 'WEB', name: 'Website', acronym: 'WEB', repositories: [{ id: 'd', github: 'Arzov/web' }] }] };
     stubFetch(async (path) => path.startsWith('/api/projects/access') ? json({ access: { 'Arzov/stg-api': 'write', 'Arzov/stg-app': 'read', 'Arzov/stg-infra': 'none', 'Arzov/web': 'unknown' } }) : path === '/api/chat/sessions' ? json({ sessions: [] }) : json({}));
     render(<Chat catalog={withRepos as never} onSessionExpired={vi.fn()} />);
-    await waitFor(async () => expect((await optionsOf(userEvent, 'Project')).labels).toEqual(['No project', 'Streeling · 2 of 3 repositories', 'Website']));
+    await waitFor(async () => expect((await optionsOf(userEvent, 'Project')).labels).toEqual(['No project', 'Streeling · 2 of 3 repositories accessible to you', 'Website']));
   });
 
   it('sends on Enter, keeps Shift+Enter for new lines, and keeps the draft when sending fails', async () => {
@@ -125,7 +139,7 @@ describe('chat screen', () => {
     await userEvent.click(await screen.findByRole('button', { name: /Earlier work/ }));
     expect(await screen.findByText(/Run failed: Model overloaded/)).toBeInTheDocument();
     expect(view.container.querySelector('img')).toBeNull();
-    expect(screen.getByLabelText('Model')).toHaveTextContent('opus');
+    expect(screen.getByLabelText('Model')).toHaveTextContent('Opus');
     await userEvent.type(screen.getByLabelText('Message'), 'Line one{Shift>}{Enter}{/Shift}line two');
     expect(screen.getByLabelText('Message')).toHaveValue('Line one\nline two');
     expect(bodyOf(fetchMock, '/api/chat/sessions/s2/messages')).toEqual([]);
@@ -174,9 +188,9 @@ describe('chat screen', () => {
     render(<Chat catalog={catalog} onSessionExpired={vi.fn()} pollMs={60_000} />);
     await userEvent.click(await screen.findByRole('button', { name: /Ongoing/ }));
     expect(await screen.findByText(/Codex reached its usage or credit limit/)).toBeInTheDocument();
-    expect(await optionsOf(userEvent, 'Runtime')).toEqual({ labels: ['Claude Code', 'Codex (not installed)', 'OpenCode'], disabled: ['Codex (not installed)'] });
-    await choose(userEvent, 'Runtime', 'OpenCode');
-    expect(screen.getByLabelText('Model')).toHaveTextContent('opencode/big-pickle');
+    await choose(userEvent, 'Model', 'Big Pickle');
+    // The provider is the group heading, so the trigger shows the short model label.
+    expect(screen.getByLabelText('Model')).toHaveTextContent('Big Pickle');
     await userEvent.type(screen.getByLabelText('Message'), 'Continue on OpenCode');
     await userEvent.click(screen.getByRole('button', { name: 'Send' }));
     await waitFor(() => expect(bodyOf(fetchMock, '/api/chat/sessions/s4/messages')).toEqual([{ body: 'Continue on OpenCode', agentKey: 'ceo', harness: 'opencode', model: 'opencode/big-pickle', effort: null }]));
@@ -231,7 +245,7 @@ describe('chat screen', () => {
     });
     render(<Chat catalog={catalog} onSessionExpired={expire} pollMs={60_000} />);
     expect(await screen.findByText(/retired · Claude Code · haiku/)).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByLabelText('Model')).toHaveTextContent('opus'));
+    await waitFor(() => expect(screen.getByLabelText('Model')).toHaveTextContent('Opus'));
     await userEvent.type(screen.getByLabelText('Message'), 'Hello');
     await userEvent.click(screen.getByRole('button', { name: 'Send' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(/temporarily unavailable/);
@@ -286,9 +300,9 @@ describe('chat screen', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Send' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('The agent is already working in this session.');
     await choose(userEvent, 'Agent', 'CMO');
-    expect(screen.getByLabelText('Runtime')).toHaveTextContent('OpenCode');
+    expect(screen.getByLabelText('Model')).toHaveTextContent('Big Pickle');
     await choose(userEvent, 'Agent', 'CEO');
-    expect(screen.getByLabelText('Runtime')).toHaveTextContent('OpenCode');    await userEvent.click(screen.getByRole('button', { name: 'All chats' }));
+    expect(screen.getByLabelText('Model')).toHaveTextContent('Big Pickle');    await userEvent.click(screen.getByRole('button', { name: 'All chats' }));
     expect(screen.getByRole('heading', { name: 'What should we work on?' })).toBeInTheDocument();
   });
 
@@ -375,7 +389,7 @@ describe('message actions', () => {
   it('resends a message of yours as a new message with the runtime currently chosen, without touching the draft', async () => {
     const fetchMock = await open(() => thread());
     await userEvent.type(screen.getByLabelText('Message'), 'half-written follow-up');
-    await choose(userEvent, 'Model', 'haiku');
+    await choose(userEvent, 'Model', 'Haiku');
     await userEvent.click(screen.getByRole('button', { name: 'Resend message' }));
     await waitFor(() => expect(bodyOf(fetchMock, '/api/chat/sessions/s9/messages')).toEqual([{ body: 'Plan the release\nwith two steps', agentKey: 'ceo', harness: 'claude', model: 'haiku', effort: null }]));
     expect(screen.getByLabelText('Message')).toHaveValue('half-written follow-up');
@@ -391,4 +405,47 @@ describe('message actions', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Resend message' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(/Unable to send the message/);
   });
+});
+
+it('renames a chat from its menu without touching the conversation', async () => {
+  const original = session('s9', 'Untitled chat');
+  let title = original.title;
+  const fetchMock = stubFetch(async (path, init) => {
+    if (init?.method === 'PATCH') {
+      const body = JSON.parse(String(init.body)) as { title: string };
+      title = body.title;
+      return json({ session: { ...original, title } });
+    }
+    if (path === '/api/chat/sessions') return json({ sessions: [{ ...original, title }] });
+    return json({ session: { ...original, title }, messages: [], runs: [], activity: [] });
+  });
+  render(<Chat catalog={catalog} onSessionExpired={vi.fn()} />);
+  await userEvent.click(await screen.findByRole('button', { name: /Untitled chat/ }));
+  await screen.findByText(/No messages yet/);
+  await userEvent.click(screen.getByRole('button', { name: 'Chat actions' }));
+  await userEvent.click(screen.getByRole('menuitem', { name: 'Rename chat' }));
+  const input = screen.getByLabelText('Chat title');
+  await userEvent.clear(input);
+  await userEvent.type(input, 'Release planning');
+  await userEvent.click(screen.getByRole('button', { name: 'Save title' }));
+  expect(fetchMock).toHaveBeenCalledWith('/api/chat/sessions/s9', expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ title: 'Release planning' }) }));
+  expect(await screen.findByRole('heading', { name: 'Release planning' })).toBeInTheDocument();
+  expect(screen.queryByRole('form', { name: 'Rename chat' })).toBeNull();
+});
+
+it('keeps Local Connect on the Chats screen, independent of a selected conversation', async () => {
+  const fetchMock = stubFetch(async (path, init) => {
+    if (path === '/api/chat/sessions') return json({ sessions: [] });
+    if (path === '/api/local-review') return json({ offer: null, pendingPairing: null, devices: [], job: null });
+    if (path === '/api/local-review/connections' && init?.method === 'POST') return json({ offer: { id: '11111111-1111-4111-8111-111111111111' } }, 201);
+    throw new Error(`Unexpected request: ${path}`);
+  });
+  render(<Chat catalog={catalog} onSessionExpired={vi.fn()} />);
+  await screen.findByRole('heading', { name: 'What should we work on?' });
+  await userEvent.click(screen.getByRole('button', { name: 'Show local panel' }));
+  expect(screen.getByRole('heading', { name: 'Local Connect' })).toBeInTheDocument();
+  expect(screen.getByText('Connect your computer so the agent can clone repositories and run local checks. Nothing runs until you approve an action.')).toBeInTheDocument();
+  expect(fetchMock.mock.calls.some(([path, init]) => path === '/api/local-review/connections' && (init as RequestInit | undefined)?.method === 'POST')).toBe(false);
+  await userEvent.click(screen.getByRole('button', { name: 'Connect local' }));
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/local-review/connections', expect.objectContaining({ method: 'POST' })));
 });

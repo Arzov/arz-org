@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { HARNESSES, type Harness, type RuntimeOption, type RuntimeUsage } from '../../../packages/domain/src/runtimes.ts';
 import { ConnectionError, type DeviceLogin } from '../../../packages/runner/src/device-login.ts';
-import { GitHubError, type createGitHub, type createGitHubMembership } from '../../../packages/runner/src/github.ts';
+import { GitHubError, type createGitHub } from '../../../packages/runner/src/github.ts';
 import type { createOpenCodeCredentials } from '../../../packages/runner/src/opencode-auth.ts';
 import { CloneError, type createClones } from '../../../packages/runner/src/clones.ts';
 import type { createWorktrees } from '../../../packages/runner/src/worktrees.ts';
@@ -22,15 +22,13 @@ export interface Connections {
   access?: ReturnType<typeof createRepositoryAccess>;
   clones?: ReturnType<typeof createClones>;
   worktrees?: ReturnType<typeof createWorktrees>;
-  githubMembership?: ReturnType<typeof createGitHubMembership>;
-  opencode?: Pick<ReturnType<typeof createOpenCodeCredentials>, 'list' | 'setApiKey' | 'remove'>;
-  repositories?: Pick<ReturnType<typeof createGitHub>, 'repositories' | 'repository'> & Partial<Pick<ReturnType<typeof createGitHub>, 'linkedPullRequests' | 'validationAccess' | 'validationBranch' | 'validationIdentity' | 'assertValidationIdentity'>>;
+  opencode?: Pick<ReturnType<typeof createOpenCodeCredentials>, 'list' | 'getApiKey' | 'getUnifiedStatus' | 'setUnifiedApiKey' | 'removeUnifiedApiKey'>;
+  repositories?: Pick<ReturnType<typeof createGitHub>, 'repositories' | 'repository'> & Partial<Pick<ReturnType<typeof createGitHub>, 'linkedPullRequests' | 'validationAccess' | 'validationBranch' | 'validationIdentity' | 'assertValidationIdentity' | 'readRevisionFile'>>;
   usage?: { usage(refresh?: boolean, harness?: Harness): Promise<RuntimeUsage[]> };
 }
 /** Connections are personal: every signed-in user connects and uses their own subscriptions and GitHub. */
 export type UserConnections = (userId: string) => Connections;
 
-const providerInput = z.strictObject({ provider: z.string().min(1).max(64) });
 const keyInput = z.strictObject({ apiKey: z.string().min(1).max(512) });
 const repositoryParams = z.strictObject({ owner: z.string().min(1).max(100), name: z.string().min(1).max(100) });
 const codeInput = z.strictObject({ code: z.string().max(4096) });
@@ -41,8 +39,6 @@ type Service = keyof Connections;
 
 export function registerConnectionRoutes(server: FastifyInstance, options: {
   connections?: UserConnections; authorize: Authorize;
-  /** The GitHub organization the person's organization linked, if any: repository listings show its repositories. */
-  githubOrganization?: (actor: { id: string; organizationId?: string }) => Promise<string | null | undefined>;
   /** Every repository registered in the person's organization. */
   registered?: (actor: { id: string; organizationId?: string }) => Promise<string[]>;
   /** The registered spelling of a repository the person may copy in their organization, or why not. */
@@ -93,16 +89,16 @@ export function registerConnectionRoutes(server: FastifyInstance, options: {
     return { identity: connected ? await identity.adopt().catch(() => identity.get()) : await identity.get() };
   }));
   server.put('/api/runtime/github/identity', route('gitIdentity', async (identity, request) => ({ identity: await identity.set(identityInput.parse(request.body)) })));
-  server.get('/api/runtime/opencode', route('opencode', async (credentials) => ({ providers: await credentials.list() })));
-  server.put('/api/runtime/opencode/providers/:provider', route('opencode', async (credentials, request, mine) => {
-    await credentials.setApiKey(providerInput.parse(request.params).provider, keyInput.parse(request.body).apiKey);
+  server.get('/api/runtime/opencode', route('opencode', async (credentials) => ({ status: await credentials.getUnifiedStatus() })));
+  server.put('/api/runtime/opencode/key', route('opencode', async (credentials, request, mine) => {
+    const status = await credentials.setUnifiedApiKey(keyInput.parse(request.body).apiKey);
     changed(mine);
-    return { providers: await credentials.list() };
+    return { status };
   }));
-  server.delete('/api/runtime/opencode/providers/:provider', route('opencode', async (credentials, request, mine) => {
-    await credentials.remove(providerInput.parse(request.params).provider);
+  server.delete('/api/runtime/opencode/key', route('opencode', async (credentials, _request, mine) => {
+    const status = await credentials.removeUnifiedApiKey();
     changed(mine);
-    return { providers: await credentials.list() };
+    return { status };
   }));
   // Local copies of any repository the person reaches on GitHub, in their own folder (shown relative to it).
   const shown = <T extends { repository: string; path: string }>(clone: T): T => ({ ...clone, path: `~/repos/${clone.repository}` });
@@ -131,11 +127,11 @@ export function registerConnectionRoutes(server: FastifyInstance, options: {
     if (!user) return;
     return route('access', async (access) => ({ access: await access.check(await options.registered?.(user) ?? [], (request.query as { refresh?: unknown }).refresh === 'true') }))(request, reply);
   });
-  // The linked GitHub organization's repositories, or with none linked, every repository the person reaches.
+  // Repository discovery always uses the requesting person's own GitHub authorization.
   server.get('/api/repositories', async (request, reply) => {
     const user = await options.authorize(request, reply);
     if (!user) return;
-    return route('repositories', async (github) => ({ repositories: await github.repositories(await options.githubOrganization?.(user)) }))(request, reply);
+    return route('repositories', async (github) => ({ repositories: await github.repositories() }))(request, reply);
   });
   server.get('/api/repositories/:owner/:name', route('repositories', (github, request) => {
     const { owner, name } = repositoryParams.parse(request.params);

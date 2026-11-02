@@ -12,7 +12,7 @@ const json = (value: unknown, status = 200) => new Response(JSON.stringify(value
 const usage: RuntimeUsage[] = [
   { harness: 'claude', available: true, plan: 'Subscription', spend: null, note: null, windows: [{ label: 'Current session', usedPercent: 51, resetsAt: 'Oct 27, 8:10am (UTC)' }, { label: 'Current week (all models)', usedPercent: 92, resetsAt: null }] },
   { harness: 'codex', available: true, plan: 'Plus', spend: null, note: null, windows: [{ label: 'Weekly', usedPercent: 80, resetsAt: '2026-11-02T09:00:00.000Z' }] },
-  { harness: 'opencode', available: true, plan: null, windows: [], spend: { period: 'Last 7 days on this server', cost: '$1.25', input: '34.2K', output: '1.6K' }, note: 'OpenCode Go limits are not exposed by the CLI.' },
+  { harness: 'opencode', available: true, plan: null, windows: [], spend: null, note: null },
 ];
 
 function stub(answer: (refresh: boolean) => Response) {
@@ -41,10 +41,9 @@ describe('provider usage on Connectors', () => {
     expect(codex.getByText('Plus')).toBeInTheDocument();
     expect(codex.getByRole('meter', { name: 'Weekly' })).toHaveClass('is-warning');
     expect(codex.getByText(/^Resets /)).toBeInTheDocument();
-    const opencode = within(card('OpenCode Go'));
-    expect(opencode.getByText('$1.25')).toBeInTheDocument();
-    expect(opencode.getByText('34.2K')).toBeInTheDocument();
-    expect(opencode.getByText(/not exposed by the CLI/)).toBeInTheDocument();
+    const opencode = within(card('OpenCode'));
+    expect(opencode.queryByText(/\$1\.25/)).toBeNull();
+    expect(opencode.queryByText(/Last 7 days/)).toBeNull();
     expect(within(card('GitHub')).queryByText('Usage')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Refresh usage' }));
     // Opening the page and pressing Refresh both ask each provider on its own for a fresh reading.
@@ -65,5 +64,38 @@ describe('provider usage on Connectors', () => {
     stub(() => json({ error: 'auth' }, 401));
     render(<RuntimePage onSessionExpired={expire} />);
     await waitFor(() => expect(expire).toHaveBeenCalled());
+  });
+
+  it('refreshes usage immediately after connecting and explains that credit balance stays in Console', async () => {
+    let connected = false;
+    const goUsage: RuntimeUsage = { harness: 'opencode', available: true, plan: 'OpenCode', windows: [
+      { label: 'Rolling 5-hour', usedPercent: 23, resetsAt: '2026-11-02T15:00:00.000Z' },
+      { label: 'Weekly', usedPercent: 41, resetsAt: '2026-11-03T15:00:00.000Z' },
+      { label: 'Monthly', usedPercent: 50, resetsAt: '2026-11-20T15:00:00.000Z' },
+    ], spend: null, note: 'Extra Usage is enabled.', extraUsage: true };
+    const fetchMock = vi.fn(async (path: string, init?: RequestInit) => {
+      if (path.startsWith('/api/runtime/usage')) return json({ usage: path.includes('harness=opencode') && connected ? [goUsage] : [] });
+      if (path === '/api/runtime/opencode') return json({ status: { connected, configured: connected } });
+      if (path === '/api/runtime/opencode/key' && init?.method === 'PUT') { connected = true; return json({ status: { connected, configured: true } }); }
+      if (path === '/api/runtime/opencode/key' && init?.method === 'DELETE') { connected = false; return json({ status: { connected, configured: false } }); }
+      if (path === '/api/runtime/claude') return json({ status: { available: true, loggedIn: false, loginPending: false } });
+      return json({ status: { installed: true, connected: false, account: null, loginPending: false }, usage: [], providers: [], runtimes: [] });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<RuntimePage onSessionExpired={vi.fn()} />);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Connect OpenCode' }));
+    const apiKey = await screen.findByLabelText('OpenCode API key');
+    await userEvent.type(apiKey, 'oc_synthetic_unified_key_789');
+    await userEvent.click(screen.getByRole('button', { name: 'Connect OpenCode' }));
+    expect(await screen.findByRole('meter', { name: 'Rolling 5-hour' })).toHaveAttribute('aria-valuenow', '23');
+    expect(fetchMock).toHaveBeenCalledWith('/api/runtime/usage?harness=opencode&refresh=true', expect.anything());
+    expect(screen.getByText('Extra Usage is enabled.')).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith('/api/runtime/opencode/key', expect.objectContaining({ method: 'PUT', body: JSON.stringify({ apiKey: 'oc_synthetic_unified_key_789' }) }));
+    expect(screen.queryByLabelText('OpenCode Go API key')).toBeNull();
+    expect(screen.queryByLabelText('OpenCode Zen API key')).toBeNull();
+    expect(await screen.findByRole('button', { name: 'Disconnect' })).toBeInTheDocument();
+    expect(screen.getByText((_, element) => element?.tagName === 'P' && !!element.textContent?.includes('Account credit balance is not available through the supported API'))).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'OpenCode Console' })).toHaveAttribute('href', 'https://opencode.ai/console');
   });
 });

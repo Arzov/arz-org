@@ -317,4 +317,22 @@ describe('organization definitions in the database', () => {
     expect((await call('GET', '/api/tasks', admin, undefined, acme)).json().total).toBe(0);
     expect((await call('GET', '/api/agents/ceo', admin, undefined, acme)).json().versions[0]).toMatchObject({ note: 'Default agent', task: null });
   });
+
+
+
+  it('deletes an empty project and refuses one that still has tasks', async () => {
+    expect((await call('POST', '/api/projects', admin, { key: 'DEL', name: 'Deletable', prefix: 'DEL', description: '' })).statusCode).toBe(201);
+    expect((await call('DELETE', '/api/projects/ORG', admin)).statusCode).toBe(400);
+    expect((await call('DELETE', '/api/projects/missing', admin)).statusCode).toBe(404);
+    expect((await call('DELETE', '/api/projects/DEL', member)).statusCode).toBe(403);
+    await call('POST', '/api/projects/DEL/repositories', admin, { github: 'Arzov/arz-del', layer: 'Service', purpose: 'Deletion fixture.' });
+    const deleted = await call('DELETE', '/api/projects/DEL', admin);
+    expect(deleted.json()).toMatchObject({ deleted: true, task: { identifier: expect.stringMatching(/^ORG-/) } });
+    expect((await call('GET', '/api/catalog', admin)).json().projects.some((project: { key: string }) => project.key === 'DEL')).toBe(false);
+    await call('POST', '/api/projects', admin, { key: 'BSY', name: 'Busy', prefix: 'BSY', description: '' });
+    await app.inject({ method: 'POST', url: '/api/tasks', headers: { origin, cookie: member }, payload: { title: 'Work', projectKey: 'BSY' } });
+    const refused = await call('DELETE', '/api/projects/BSY', admin);
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json().error).toMatch(/tasks/i);
+  });
 });

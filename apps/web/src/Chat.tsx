@@ -1,4 +1,4 @@
-import { CircleAlert, SquarePen } from 'lucide-react';
+import { CircleAlert, Plug, Square, SquarePen } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ChatSession } from '../../../packages/domain/src/chat';
 import { HARNESS_NAMES, type RuntimeOption } from '../../../packages/domain/src/runtimes';
@@ -6,9 +6,11 @@ import { ApiError, failureMessage, request } from './api';
 import type { CatalogData } from './Catalog';
 import { ChatThread } from './ChatThread';
 import { Composer } from './Composer';
+import { LocalReviewCard } from './LocalReviewCard';
 import { defaultChoice, type RuntimeChoice } from './RuntimePicker';
 import { reachable, useRepositoryAccess } from './access';
 import { taskChatPrompt, type TaskChatDraft } from './taskChat';
+import { PanelResizer, usePanelSettings } from './ui/PanelSettings';
 
 function ago(iso: string) {
   const minutes = Math.round((Date.now() - Date.parse(iso)) / 60000);
@@ -19,6 +21,8 @@ function ago(iso: string) {
 }
 
 export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, taskDraft, onTaskDraftConsumed }: { catalog: CatalogData; onSessionExpired: () => void; pollMs?: number; retryMs?: number; taskDraft?: TaskChatDraft; onTaskDraftConsumed?: () => void }) {
+  const chats = usePanelSettings('chats', 264, 180, 400);
+  const localPanel = usePanelSettings('local', 360, 260, 600, true);
   // Subagents (agents that report to another agent) are reached only through delegation.
   const primary = catalog.agents.filter(agent => !agent.reportsTo);
   const [sessions, setSessions] = useState<ChatSession[] | null>(null);
@@ -33,11 +37,17 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, taskDr
     const repositories = entry.repositories ?? [];
     const known = repositories.some(repository => access[repository.github] && access[repository.github] !== 'unknown');
     const open = repositories.filter(repository => reachable(access[repository.github])).length;
-    return { key: entry.key, name: known ? `${entry.name} · ${open} of ${repositories.length} repositories` : entry.name, plain: entry.name };
+    return { key: entry.key, name: known ? `${entry.name} · ${open} of ${repositories.length} repositories accessible to you` : entry.name, plain: entry.name };
   });
   const [project, setProject] = useState('');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
+  const [localConnection, setLocalConnection] = useState<'none' | 'online' | 'offline'>('none');
+  const [localOffer, setLocalOffer] = useState(false);
+  const [connectRequested, setConnectRequested] = useState(false);
+  const [disconnectingLocal, setDisconnectingLocal] = useState(false);
+  const [connectHint, setConnectHint] = useState('');
+  const [localReviewVersion, setLocalReviewVersion] = useState(0);
   const seenDrafts = useRef(new Set<string>());
   const [offeredDraft, setOfferedDraft] = useState<TaskChatDraft | null>(null);
   const applyTaskDraft = useCallback((draft: TaskChatDraft) => {
@@ -86,6 +96,20 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, taskDr
   useEffect(() => { if (runtimes.length) setChoice(current => current.harness ? current : defaultChoice(catalog.agents, runtimes)); }, [runtimes, catalog.agents]);
   const select = (id: string | null) => { setError(''); setSelected(id); };
 
+  async function openLocal() {
+    setConnectHint(''); setConnectRequested(true); localPanel.open();
+    if (localOffer) return;
+    try { await request('/api/local-review/connections', {}); }
+    catch (caught) { if (caught instanceof ApiError && caught.status === 401) onSessionExpired(); else setConnectHint(failureMessage(caught, 'Unable to open the local connection.')); }
+  }
+
+  async function disconnectLocal() {
+    setDisconnectingLocal(true); setConnectHint('');
+    try { await request('/api/local-review/disconnect', {}); setLocalConnection('none'); setLocalReviewVersion(version => version + 1); }
+    catch (caught) { if (caught instanceof ApiError && caught.status === 401) onSessionExpired(); else setConnectHint(failureMessage(caught, 'Unable to disconnect the local computer.')); }
+    finally { setDisconnectingLocal(false); }
+  }
+
   /** A new chat starts with its first message: create the session, then send. */
   async function start() {
     setPending(true); setError('');
@@ -102,22 +126,26 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, taskDr
     finally { setPending(false); }
   }
 
-  return <div className={`chat-page${selected ? ' has-selection' : ''}`}>
-    <aside className="chat-sessions" aria-label="Chats">
-      <div className="chat-sessions-header"><h1>Chats</h1>
-        <button type="button" className="ghost icon-button" aria-label="New chat" onClick={() => select(null)}><SquarePen size={16} aria-hidden="true" /></button></div>
-      {sessions && (sessions.length ? <ul className="chat-session-list">{sessions.map(session => <li key={session.id}>
+  const localCard = <LocalReviewCard key={localReviewVersion} onSessionExpired={onSessionExpired} onConnectionChange={setLocalConnection} onOfferChange={setLocalOffer} launcherVisible={connectRequested || localConnection !== 'none'} />;
+  return <div className={`chat-page${selected ? ' has-selection' : ''}${chats.collapsed ? ' chats-collapsed' : ''}${chats.resizing ? ' is-resizing' : ''}`} style={{ gridTemplateColumns: `${chats.collapsed ? 48 : chats.width}px minmax(0, 1fr) ${localPanel.collapsed ? 48 : localPanel.width}px` }}>
+    <aside className={`chat-sessions${chats.resizing ? ' is-resizing' : ''}`} aria-label="Chats">
+      <div className="chat-sessions-header">{!chats.collapsed && <h1>Chats</h1>}
+        <button type="button" className="ghost icon-button" aria-label={chats.collapsed ? 'Expand chats' : 'Collapse chats'} aria-expanded={!chats.collapsed} aria-controls="chat-session-list" onClick={chats.toggle}>{chats.collapsed ? '›' : '‹'}</button></div>
+      {!chats.collapsed && <div className="chat-sessions-new"><button type="button" className="ghost" onClick={() => select(null)}><SquarePen size={16} aria-hidden="true" /> New chat</button></div>}
+      {!chats.collapsed && <PanelResizer label="chats" side="right" width={chats.width} initialWidth={chats.initialWidth} min={chats.min} max={chats.max}
+        onChange={chats.setWidth} onStart={chats.beginResize} onEnd={chats.endResize} />}
+      <div id="chat-session-list" hidden={chats.collapsed} className="chat-sessions-body">{sessions && (sessions.length ? <ul className="chat-session-list">{sessions.map(session => <li key={session.id}>
         <button type="button" aria-current={selected === session.id || undefined} onClick={() => select(session.id)}>
           <strong>{session.title}</strong>
           <span className="session-meta">{session.projectKey ? `${projects.find(entry => entry.key === session.projectKey)?.plain ?? session.projectKey} · ` : ''}{catalog.agents.find(entry => entry.key === session.agentKey)?.name ?? session.agentKey} · {HARNESS_NAMES[session.harness]} · {session.model}{session.effort ? ` · ${session.effort}` : ''} · {ago(session.updatedAt)}</span>
         </button></li>)}</ul>
-        : <p className="chat-sessions-empty">No chats yet.</p>)}
+        : <p className="chat-sessions-empty">No chats yet.</p>)}</div>
     </aside>
-    <div className="chat-main">
+      <div className="chat-main">
       {offeredDraft && <div className="confirmation-panel" role="region" aria-label="Task draft handoff"><p>Use the task draft in a new chat? Your current composer or selected chat will be replaced.</p>
         <div className="form-actions"><button type="button" disabled={pending} onClick={() => applyTaskDraft(offeredDraft)}>Use task draft</button>
           <button type="button" onClick={() => { setOfferedDraft(null); onTaskDraftConsumed?.(); }}>Keep current draft</button></div></div>}
-      {selected ? <ChatThread key={selected} sessionId={selected} agents={catalog.agents} projects={projects} runtimes={runtimes} pollMs={pollMs} onSessionExpired={onSessionExpired} onUpdated={refresh} onBack={() => select(null)}
+        {selected ? <ChatThread key={selected} sessionId={selected} agents={catalog.agents} projects={projects} runtimes={runtimes} pollMs={pollMs} onSessionExpired={onSessionExpired} onUpdated={refresh} onBack={() => select(null)}
         onDeleted={() => { select(null); void refresh(); }} />
         : <section className="chat-thread" aria-label="New chat">
           <div className="chat-empty"><h2>What should we work on?</h2><p>The CEO reads the repositories, plans with tasks and delegates to its Worker.</p></div>
@@ -129,6 +157,22 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, taskDr
           </div>
         </section>}
       {selected && error && <p className="error" role="alert"><CircleAlert size={16} aria-hidden="true" />{error}</p>}
-    </div>
-  </div>;
+      </div>
+      <div className="local-panel-slot">
+        {!localPanel.collapsed && <PanelResizer label="local panel" side="left" width={localPanel.width} initialWidth={localPanel.initialWidth} min={localPanel.min} max={localPanel.max}
+          onChange={localPanel.setWidth} onStart={localPanel.beginResize} onEnd={localPanel.endResize} />}
+        <aside id="local-session-panel" className={`local-session-panel${localPanel.collapsed ? ' is-collapsed' : ''}${localPanel.resizing ? ' is-resizing' : ''}`} aria-label="Local session">
+          <button type="button" className="ghost icon-button local-rail-toggle" aria-label="Show local panel" aria-expanded={false} aria-controls="local-session-panel" hidden={!localPanel.collapsed} onClick={localPanel.open}>‹</button>
+          <div className="local-panel-content" hidden={localPanel.collapsed} aria-hidden={localPanel.collapsed || undefined} inert={localPanel.collapsed}>
+            <div className="local-panel-header"><button type="button" className="ghost icon-button" aria-label="Hide local panel" onClick={localPanel.toggle}>›</button><h2>Local Connect</h2></div>
+            <p className="form-note">Connect your computer so the agent can clone repositories and run local checks. Nothing runs until you approve an action.</p>
+            <div className="local-panel-bar">{localConnection === 'none'
+              ? <button type="button" className="primary" onClick={() => void openLocal()}><Plug size={14} aria-hidden="true" /> Connect local</button>
+              : <button type="button" className="local-disconnect" disabled={disconnectingLocal} onClick={() => void disconnectLocal()}><Square size={14} aria-hidden="true" /> Disconnect</button>}</div>
+            {localCard}
+            {!localOffer && connectHint && <section className="local-review-card" aria-label="Local connection"><p className="notice is-warning" role="status">{connectHint}</p></section>}
+          </div>
+        </aside>
+      </div>
+    </div>;
 }

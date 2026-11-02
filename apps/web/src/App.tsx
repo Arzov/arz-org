@@ -379,7 +379,7 @@ export function App() {
     <a className="skip-link" href="#main" onClick={event => { event.preventDefault(); document.getElementById('main')?.focus(); }}>Skip to content</a>
     {/* Keyed by organization so every page reloads its data after a switch. */}
     <Workspace key={session.organization?.id} user={session} onSessionExpired={expireSession} onSessionChange={setSession} onSessionReload={() => { void readSession().then(next => setSession(next)).catch(() => expireSession()); }} accountControls={<>
-      <button className="workspace-signout" type="button" disabled={signingOut} onClick={() => void signOut()}><LogOut size={16} aria-hidden="true" />{signingOut ? 'Signing out…' : 'Sign out'}</button>
+      <button className="workspace-signout" type="button" aria-label={signingOut ? 'Signing out…' : 'Sign out'} disabled={signingOut} onClick={() => void signOut()}><LogOut size={16} aria-hidden="true" /><span className="nav-label">{signingOut ? 'Signing out…' : 'Sign out'}</span></button>
       {signOutError && <p className="error" role="alert">{signOutError}</p>}
     </>} />
   </div>;

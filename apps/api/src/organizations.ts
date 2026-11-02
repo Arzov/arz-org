@@ -2,8 +2,6 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { hashPassword } from 'better-auth/crypto';
 import { z } from 'zod';
-import type { UserConnections } from './connections.ts';
-import { GitHubError } from '../../../packages/runner/src/github.ts';
 import { TASK_STATUSES } from '../../../packages/domain/src/tasks.ts';
 import { OrganizationError, ORGANIZATION_KEY, type openPersistence, type OrganizationRole } from '../../../packages/persistence/src/index.ts';
 
@@ -19,7 +17,7 @@ const setupInput = z.strictObject({
   token: z.string().min(1).max(256), name: z.string().trim().min(1).max(120), email, password,
   organization: z.strictObject({ name: z.string().trim().min(1).max(80), key: z.string().regex(ORGANIZATION_KEY) }),
 });
-const githubInput = z.strictObject({ login: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/) });
+const descriptionInput = z.strictObject({ description: z.string().trim().max(1000) });
 const switchInput = z.strictObject({ organizationId: z.string().min(1).max(64) });
 const memberInput = z.strictObject({ userId: z.string().min(1).max(128) });
 const roleInput = z.strictObject({ role: z.enum(['admin', 'collaborator']) });
@@ -87,7 +85,6 @@ export function registerOrganizationRoutes(server: FastifyInstance, options: {
   /** One-time first-run token, present only while the server waits for setup. */
   setupToken: () => string | undefined;
   onSetupComplete: () => void;
-  connections?: UserConnections;
   now: () => Date;
 }): void {
   const { persistence, now } = options;
@@ -137,7 +134,7 @@ export function registerOrganizationRoutes(server: FastifyInstance, options: {
     const byStatus = Object.fromEntries(await Promise.all(TASK_STATUSES.map(async (status) => [status, (await tasks.list({ status, limit: 1, offset: 0 })).total] as const)));
     const total = Object.values(byStatus).reduce((sum, value) => sum + value, 0);
     return {
-      organization: { id: organization.id, key: organization.key, name: organization.name, description: organization.description, githubOrganization: organization.githubOrganization, createdAt: organization.createdAt, logo: logoUrl(organization.id, organization.logoUpdatedAt) },
+      organization: { id: organization.id, key: organization.key, name: organization.name, description: organization.description, createdAt: organization.createdAt, logo: logoUrl(organization.id, organization.logoUpdatedAt) },
       counts: {
         members: members.length, admins: members.filter((member) => member.role === 'admin').length,
         projects: projects.length, repositories: new Set(projects.flatMap((project) => project.repositories.map((repository) => repository.github.toLowerCase()))).size,
@@ -145,6 +142,14 @@ export function registerOrganizationRoutes(server: FastifyInstance, options: {
         tasks: { total, open: total - byStatus.done! - byStatus.cancelled!, done: byStatus.done, byStatus: Object.fromEntries(Object.entries(byStatus).filter(([, value]) => value > 0)) },
       },
     };
+  });
+  server.patch('/api/organization', async (request, reply) => {
+    const actor = await options.authorize(request, reply, true);
+    if (!actor) return;
+    const input = descriptionInput.safeParse(request.body);
+    if (!input.success) return fail(reply, 400, 'Description must be at most 1000 characters.');
+    await persistence.organizations.setDescription(actor.organizationId, input.data.description);
+    return { organization: { description: input.data.description } };
   });
   // The photo: any member sees it; only an admin changes it.
   server.get('/api/organizations/:id/logo', async (request, reply) => {
@@ -194,45 +199,6 @@ export function registerOrganizationRoutes(server: FastifyInstance, options: {
     const params = memberInput.safeParse(request.params);
     if (!params.success) return fail(reply, 400, 'Invalid request');
     return guard(async () => { await persistence.organizations.remove(actor.organizationId, params.data.userId); return { removed: true }; }, reply);
-  });
-
-  /** This person's standing against the organization's linked GitHub organization. */
-  const githubStatus = async (userId: string, login: string | null) => {
-    if (!login) return { login, membership: 'unlinked' as const };
-    const checker = options.connections?.(userId).githubMembership;
-    return { login, membership: checker ? await checker.check(login) : 'not-connected' as const };
-  };
-  const githubGuard = async (operation: () => Promise<unknown>, reply: FastifyReply) => {
-    try { return await operation(); }
-    catch (error) {
-      if (error instanceof GitHubError) return fail(reply, error.statusCode, error.message);
-      throw error;
-    }
-  };
-  server.get('/api/organization/github', async (request, reply) => {
-    const actor = await options.authorize(request, reply);
-    if (!actor) return;
-    return githubGuard(async () => githubStatus(actor.id, (await persistence.organizations.get(actor.organizationId))!.githubOrganization), reply);
-  });
-  server.put('/api/organization/github', async (request, reply) => {
-    const actor = await options.authorize(request, reply, true);
-    if (!actor) return;
-    const input = githubInput.safeParse(request.body);
-    if (!input.success) return fail(reply, 400, 'Invalid GitHub organization');
-    return githubGuard(async () => {
-      // The admin must belong to it, so a typo or someone else's organization cannot be linked.
-      const status = await githubStatus(actor.id, input.data.login);
-      if (status.membership === 'not-connected') return fail(reply, 409, 'Connect your GitHub account first.');
-      if (status.membership !== 'member') return fail(reply, 409, `Your GitHub account is not a member of ${input.data.login}.`);
-      await persistence.organizations.setGithubOrganization(actor.organizationId, input.data.login);
-      return status;
-    }, reply);
-  });
-  server.delete('/api/organization/github', async (request, reply) => {
-    const actor = await options.authorize(request, reply, true);
-    if (!actor) return;
-    await persistence.organizations.setGithubOrganization(actor.organizationId, null);
-    return { login: null, membership: 'unlinked' };
   });
 
   // Invitations: only admins invite, always as collaborators of their active organization.

@@ -31,7 +31,8 @@ export const organization = pgTable('organization', {
   key: text('key').notNull().unique(),
   name: text('name').notNull(),
   description: text('description').notNull().default(''),
-  githubOrganization: text('github_organization'),
+  /** Legacy data retained in-place for compatibility; no current product route or query reads/writes it. */
+  legacyGithubOrganization: text('github_organization'),
   /** When the photo last changed (the image itself is in `organization_logo`); null without one. */
   logoUpdatedAt: at('logo_updated_at'),
   createdBy: text('created_by').references(() => user.id),
@@ -214,7 +215,7 @@ export const chatRun = pgTable('chat_run', {
   harness: text('harness', { enum: HARNESSES }).notNull(),
   model: text('model').notNull(),
   effort: text('effort'),
-  origin: text('origin', { enum: ['selected', 'inherited'] }).notNull(),
+  origin: text('origin', { enum: ['selected', 'inherited', 'local-event'] }).notNull(),
   status: text('status', { enum: ['running', 'succeeded', 'failed'] }).notNull(),
   description: text('description').notNull().default(''),
   error: text('error'),

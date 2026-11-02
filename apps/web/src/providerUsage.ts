@@ -11,8 +11,8 @@ const merge = (current: RuntimeUsage[] | null, fresh: RuntimeUsage[]) => HARNESS
   fresh.find(entry => entry.harness === harness) ?? current?.find(entry => entry.harness === harness) ?? []);
 
 /**
- * The person's provider usage. `load` shows the last reading at once; `refresh` asks every provider for a new one in
- * parallel, and each provider's reading appears as soon as it arrives (Claude's takes seconds, the others less).
+ * The person's provider usage. `load` shows the last reading at once; `refresh` asks every provider, or one selected
+ * provider, for a new reading in parallel, and each provider appears as soon as it arrives.
  */
 export function useProviderUsage(onSessionExpired: () => void) {
   const [usage, setUsage] = useState<RuntimeUsage[] | null>(null);
@@ -26,10 +26,11 @@ export function useProviderUsage(onSessionExpired: () => void) {
   const load = useCallback(async () => {
     try { const known = await read(); setUsage(current => merge(current, known)); } catch (caught) { fail(caught); }
   }, [fail]);
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (only?: Harness) => {
     setError('');
-    setUpdating([...HARNESSES]);
-    await Promise.all(HARNESSES.map(async harness => {
+    const targets = only ? [only] : HARNESSES;
+    setUpdating(current => [...new Set([...current, ...targets])]);
+    await Promise.all(targets.map(async harness => {
       try {
         const fresh = (await read(`?harness=${harness}&refresh=true`)).filter(entry => entry.harness === harness);
         setUsage(current => merge(current, fresh));

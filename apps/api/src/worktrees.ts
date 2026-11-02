@@ -5,6 +5,7 @@ import { TaskError, type TaskActor } from '../../../packages/domain/src/tasks.ts
 import type { openPersistence } from '../../../packages/persistence/src/index.ts';
 import { CloneError } from '../../../packages/runner/src/clones.ts';
 import type { UserConnections } from './connections.ts';
+import { captureWorktreeSnapshot } from './local-worktree-snapshot.ts';
 
 type Persistence = Awaited<ReturnType<typeof openPersistence>>;
 export interface Conflict { kind: 'branch' | 'task'; person: string; message: string }
@@ -54,8 +55,26 @@ export function createWorktreeActions(options: {
       const own = (await (await registry(actor.organizationId)).list()).filter((entry) => entry.person.id === actor.id);
       return Promise.all(own.map(async (entry) => {
         const state = await service?.state(entry.path).catch(() => undefined);
-        return { ...shape(entry, actor.id), changes: state ? { uncommitted: state.dirty, unpushed: state.unpushed } : null };
+        const headSha = await service?.revision?.(entry.path).catch(() => undefined);
+        return { ...shape(entry, actor.id), changes: state ? { uncommitted: state.dirty, unpushed: state.unpushed, ...(headSha ? { headSha } : {}) } : null };
       }));
+    },
+    /** Freeze one owned worktree without mutating, committing or publishing it. */
+    async capture(actor: TaskActor, id: string) {
+      const entry = await (await registry(actor.organizationId)).get(id);
+      if (!entry || entry.person.id !== actor.id) throw new TaskError(404, 'Owned worktree not found');
+      const service = connections?.(actor.id).worktrees;
+      if (!service?.files || !service.revision) throw new CloneError(503, 'Worktree snapshot is unavailable');
+      try {
+        const headSha = await service.revision(entry.path);
+        const paths = await service.files(entry.path);
+        const snapshot = await captureWorktreeSnapshot(entry.path, paths);
+        if (await service.revision(entry.path) !== headSha || JSON.stringify(await service.files(entry.path)) !== JSON.stringify(paths)) throw new CloneError(409, 'Worktree changed during snapshot capture');
+        return { id, repository: entry.repository, branch: entry.branch, headSha, snapshot };
+      } catch (error) {
+        if (error instanceof CloneError) throw error;
+        throw new CloneError(409, 'Worktree snapshot contains unsupported, sensitive or changing files');
+      }
     },
 
     async create(actor: TaskActor, input: { repository: string; branch: string; base?: string; task?: string; force?: boolean }) {

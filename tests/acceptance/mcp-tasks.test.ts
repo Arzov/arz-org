@@ -134,9 +134,10 @@ describe('Arzov Org MCP task tools for agent runs', () => {
     const person = (await store.findUser('admin@arzov.local'))!;
     const org = (await store.organizations.of(person.id))[0]!.id;
     await withRunToken(async token => {
-      const administrative = ['create_label', 'remove_label', 'delete_task', 'project_create', 'project_update', 'agent_create', 'agent_update', 'agent_remove', 'repository_add', 'repository_update', 'repository_remove', 'definitions_import', 'publication_decide', 'member_set_role', 'member_remove', 'organization_create', 'organization_github_unlink'];
+      const administrative = ['create_label', 'remove_label', 'delete_task', 'project_create', 'project_update', 'agent_create', 'agent_update', 'agent_remove', 'repository_add', 'repository_update', 'repository_remove', 'definitions_import', 'publication_decide', 'member_set_role', 'member_remove', 'organization_create'];
       const names = async () => (await rpc(token, { jsonrpc: '2.0', id: 12, method: 'tools/list' })).json().result.tools.map((tool: { name: string }) => tool.name);
       expect(await names()).toEqual(expect.arrayContaining(administrative));
+      expect((await names()).some((name: string) => name.startsWith('organization_github_'))).toBe(false);
       await store.db.execute(sql`UPDATE membership SET role = 'collaborator' WHERE user_id = ${person.id} AND organization_id = ${org}`);
       const collaboratorTools = await names();
       expect(collaboratorTools).toEqual(expect.arrayContaining(['list_tasks', 'create_task', 'update_task', 'list_labels', 'list_members', 'skill_create', 'skill_update', 'skill_remove']));
@@ -338,6 +339,16 @@ describe('Arzov Org MCP task tools for agent runs', () => {
       expect(remote.statusCode).toBe(403);
       expect((await rpc(token, { jsonrpc: '2.0', id: 1, method: 'ping' }, { origin: 'https://evil.example' })).statusCode).toBe(200);
       expect((await app.inject({ method: 'GET', url: '/api/mcp', headers: { authorization: `Bearer ${token}` } })).statusCode).toBe(405);
+    });
+  });
+
+  it('exposes guided local review tools and returns scoped job errors to the agent', async () => {
+    await withRunToken(async token => {
+      const response = await rpc(token, { jsonrpc: '2.0', id: 10, method: 'tools/list' });
+      const names = (response.json().result.tools as { name: string }[]).map(tool => tool.name);
+      expect(names).toEqual(expect.arrayContaining(['list_local_review_jobs', 'read_local_review_file', 'read_local_snapshot_file', 'propose_local_action']));
+      const id = '01234567-89ab-4cde-8fab-0123456789ab';
+      expect(await call(token, 'read_local_review_file', { jobId: id, path: 'README.md' })).toMatchObject({ isError: true, data: { statusCode: 404 } });
     });
   });
 });

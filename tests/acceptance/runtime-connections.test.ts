@@ -124,6 +124,9 @@ describe('OpenCode credentials', () => {
     expect(JSON.parse(await readFile(file, 'utf8')).openai).toEqual({ type: 'api', key: 'sk-synthetic-key-123' });
     await credentials.setApiKey('opencode-go', '  oc_synthetic_go_key_789\n');
     expect(JSON.parse(await readFile(file, 'utf8'))['opencode-go']).toEqual({ type: 'api', key: 'oc_synthetic_go_key_789' });
+    expect(await credentials.getApiKey('opencode-go')).toBe('oc_synthetic_go_key_789');
+    expect(await credentials.getApiKey('missing')).toBeNull();
+    expect(JSON.stringify(await credentials.list())).not.toContain('oc_synthetic_go_key_789');
     await credentials.remove('opencode-go');
     await credentials.remove('openai');
     expect(await credentials.list()).toEqual([{ provider: 'anthropic', type: 'api' }]);
@@ -132,6 +135,20 @@ describe('OpenCode credentials', () => {
     }
     await writeFile(file, 'not json');
     await expect(credentials.list()).rejects.toThrow('Unreadable OpenCode credentials');
+  });
+
+  it('uses one OpenCode key for both internal providers without exposing it in connection status', async () => {
+    const credentials = createOpenCodeCredentials(home);
+    expect(await credentials.getUnifiedStatus()).toEqual({ connected: false, configured: false });
+    await credentials.setUnifiedApiKey(' oc_synthetic_unified_key_789\n');
+    expect(await credentials.getApiKey('opencode')).toBe('oc_synthetic_unified_key_789');
+    expect(await credentials.getApiKey('opencode-go')).toBe('oc_synthetic_unified_key_789');
+    expect(await credentials.getUnifiedStatus()).toEqual({ connected: true, configured: true });
+    expect(JSON.stringify(await credentials.getUnifiedStatus())).not.toContain('oc_synthetic_unified_key_789');
+    await credentials.setApiKey('openai', 'sk-other-provider-123');
+    await credentials.removeUnifiedApiKey();
+    expect(await credentials.getUnifiedStatus()).toEqual({ connected: false, configured: false });
+    expect(await credentials.getApiKey('openai')).toBe('sk-other-provider-123');
   });
 });
 
@@ -146,7 +163,7 @@ describe('runtime catalog', () => {
       if (key === 'claude auth status --json') return { code: 0, stdout: '{"loggedIn":true}' };
       if (key === 'codex debug models') return { code: 0, stdout: codexModels };
       if (key === 'codex login status') return { code: 1, stdout: 'Not logged in' };
-      if (key === 'opencode models') return { code: 0, stdout: 'opencode/big-pickle\nopenai/gpt-4.1\n\n' };
+      if (key === 'opencode models') return { code: 0, stdout: 'opencode/big-pickle\nopenai/gpt-4.1\nz.ai/glm-4.6\n  \n' };
       return null;
     });
     const options = await createRuntimeCatalog({ run, ttlMs: 60_000 }).options();
@@ -160,7 +177,8 @@ describe('runtime catalog', () => {
         { id: 'gpt-6-astra', label: 'GPT-6-Astra', efforts: ['low', 'ultra'] }] },
       { harness: 'opencode', name: 'OpenCode', installed: true, connected: true, models: [
         { id: 'opencode/big-pickle', label: 'opencode/big-pickle', efforts: ['minimal', 'low', 'medium', 'high', 'max'] },
-        { id: 'openai/gpt-4.1', label: 'openai/gpt-4.1', efforts: ['minimal', 'low', 'medium', 'high', 'max'] }] },
+        { id: 'openai/gpt-4.1', label: 'openai/gpt-4.1', efforts: ['minimal', 'low', 'medium', 'high', 'max'] },
+        { id: 'z.ai/glm-4.6', label: 'z.ai/glm-4.6', efforts: ['minimal', 'low', 'medium', 'high', 'max'] }] },
     ]);
     await createRuntimeCatalog({ run, ttlMs: 60_000 }).options();
   });
@@ -197,9 +215,8 @@ describe('GitHub read-only repository access', () => {
     return vi.fn(async (_command: string, args: string[]) => responses[args.join(' ')] ?? { code: 1, stdout: '' }) as unknown as CommandRunner & ReturnType<typeof vi.fn>;
   }
 
-  it('lists a GitHub organization\'s repositories, or else every repository the person reaches, and reads one by owner/name', async () => {
+  it('lists only repositories the person reaches and reads one by owner/name', async () => {
     const run = gh({
-      'api --paginate --slurp /orgs/Arzov/repos?per_page=100&sort=updated': { code: 0, stdout: JSON.stringify([[repo]]) },
       'api --paginate --slurp /user/repos?per_page=100&sort=updated&affiliation=owner,collaborator,organization_member': { code: 0, stdout: JSON.stringify([[{ ...repo, name: 'own', full_name: 'someone/own' }]]) },
       'api /repos/Arzov/arz-org': { code: 0, stdout: JSON.stringify(repo) },
       'api /repos/Arzov/arz-org/readme -H Accept: application/vnd.github.raw': { code: 0, stdout: '# Arzov org' },
@@ -207,9 +224,8 @@ describe('GitHub read-only repository access', () => {
       'api /repos/Arzov/arz-org/pulls?state=open&per_page=20': { code: 0, stdout: JSON.stringify([{ number: 281, title: 'Port', user: { login: 'franco' }, html_url: 'u', draft: false, head: { ref: 'feat' }, updated_at: '2026-10-26T00:00:00Z' }]) },
     });
     const github = createGitHub({ run });
-    // With no GitHub organization linked, the person's own reach decides; nothing is assumed about the company.
     expect((await github.repositories()).map((entry) => entry.fullName)).toEqual(['someone/own']);
-    expect(await github.repositories('Arzov')).toEqual([{ fullName: 'Arzov/arz-org', name: 'arz-org', description: 'Org config', private: true, defaultBranch: 'main', updatedAt: '2026-10-26T00:00:00Z', url: 'https://github.com/Arzov/arz-org', language: 'TypeScript', archived: false }]);
+    expect(run.mock.calls.some(([, args]) => args.includes('/orgs/Arzov/repos?per_page=100&sort=updated'))).toBe(false);
     expect(await github.repository('Arzov/arz-org')).toMatchObject({
       repository: { name: 'arz-org' }, readme: '# Arzov org',
       branches: [{ name: 'main', protected: true }, { name: 'dev', protected: false }],
@@ -235,10 +251,10 @@ describe('GitHub read-only repository access', () => {
     await expect(github.repository('Arzov/missing')).rejects.toMatchObject({ statusCode: 503, message: 'GitHub could not be reached. Try again later.' });
     const offline = createGitHub({ run: vi.fn(async () => null) as unknown as CommandRunner });
     await expect(offline.repositories()).rejects.toMatchObject({ statusCode: 503, message: 'GitHub CLI is not installed' });
-    const unauthenticated = createGitHub({ run: gh({ 'api --paginate --slurp /orgs/Arzov/repos?per_page=100&sort=updated': { code: 4, stdout: '', stderr: 'To get started with GitHub CLI, please run:  gh auth login' } }) });
-    await expect(unauthenticated.repositories('Arzov')).rejects.toMatchObject({ statusCode: 503, message: 'Connect GitHub in Connectors to see repositories.' });
-    const garbled = createGitHub({ run: gh({ 'api --paginate --slurp /orgs/Arzov/repos?per_page=100&sort=updated': { code: 0, stdout: 'nope' } }) });
-    await expect(garbled.repositories('Arzov')).rejects.toThrow('Unreadable GitHub response');
+    const unauthenticated = createGitHub({ run: gh({ 'api --paginate --slurp /user/repos?per_page=100&sort=updated&affiliation=owner,collaborator,organization_member': { code: 4, stdout: '', stderr: 'To get started with GitHub CLI, please run:  gh auth login' } }) });
+    await expect(unauthenticated.repositories()).rejects.toMatchObject({ statusCode: 503, message: 'Connect GitHub in Connectors to see repositories.' });
+    const garbled = createGitHub({ run: gh({ 'api --paginate --slurp /user/repos?per_page=100&sort=updated&affiliation=owner,collaborator,organization_member': { code: 0, stdout: 'nope' } }) });
+    await expect(garbled.repositories()).rejects.toThrow('Unreadable GitHub response');
   });
 });
 
@@ -283,7 +299,6 @@ describe('edge cases of runtime services', () => {
     expect(claude).toMatchObject({ installed: true, connected: false });
     expect(codex!.models).toEqual([{ id: 'default', label: 'Default', efforts: ['minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra'] }, { id: 'plain', label: 'plain', efforts: [] }]);
     expect(opencode!.models).toEqual([]);
-    await expect(createGitHub({ run }).repositories('../x')).rejects.toMatchObject({ statusCode: 400 });
     const sparse = { name: 'bare', private: false, default_branch: 'main', updated_at: 't', html_url: 'u' };
     const github = createGitHub({ run: vi.fn(async (_command: string, args: string[]) => {
       const key = args.join(' ');

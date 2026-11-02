@@ -14,7 +14,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
-    "build": "vite build --config apps/web/vite.config.ts"
+    "build": "vite build --config apps/web/vite.config.ts && vite build --config apps/local-runner/vite.config.ts"
   },
   "dependencies": {
     "@fastify/rate-limit": "11.2.1",

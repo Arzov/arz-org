@@ -4,7 +4,7 @@ import type { Transactions } from './database.ts';
 import * as schema from './schema.ts';
 
 export type OrganizationRole = 'admin' | 'collaborator';
-export interface Organization { id: string; key: string; name: string; description: string; githubOrganization: string | null; logoUpdatedAt: string | null; createdAt: string }
+export interface Organization { id: string; key: string; name: string; description: string; logoUpdatedAt: string | null; createdAt: string }
 export interface Member { userId: string; name: string; email: string; role: OrganizationRole; joinedAt: string }
 
 export class OrganizationError extends Error {
@@ -14,7 +14,7 @@ export class OrganizationError extends Error {
 /** Organization keys are three uppercase letters, like `ARZ`. */
 export const ORGANIZATION_KEY = /^[A-Z]{3}$/;
 const view = (row: typeof schema.organization.$inferSelect): Organization => ({
-  id: row.id, key: row.key, name: row.name, description: row.description, githubOrganization: row.githubOrganization,
+  id: row.id, key: row.key, name: row.name, description: row.description,
   logoUpdatedAt: row.logoUpdatedAt ? row.logoUpdatedAt.toISOString() : null, createdAt: row.createdAt.toISOString(),
 });
 
@@ -38,11 +38,13 @@ export function createOrganizationStore(transactions: Transactions, onCreated: (
     if (!ORGANIZATION_KEY.test(input.key)) throw new OrganizationError(400, 'Organization keys are 3 uppercase letters');
     const name = input.name.trim();
     if (!name || name.length > 80) throw new OrganizationError(400, 'Invalid organization name');
+    const description = input.description?.trim() ?? '';
+    if (description.length > 1000) throw new OrganizationError(400, 'Organization description must be at most 1000 characters');
     return transaction(async () => {
       if ((await db().select().from(schema.organization).where(eq(schema.organization.key, input.key))).length) {
         throw new OrganizationError(409, 'An organization with this key already exists');
       }
-      const [row] = await db().insert(schema.organization).values({ id: randomUUID(), key: input.key, name, description: input.description ?? '', createdBy: input.createdBy, createdAt: now }).returning();
+      const [row] = await db().insert(schema.organization).values({ id: randomUUID(), key: input.key, name, description, createdBy: input.createdBy, createdAt: now }).returning();
       await db().insert(schema.membership).values({ organizationId: row!.id, userId: input.createdBy, role: 'admin', createdAt: now });
       if (options.remember !== false) await db().update(schema.user).set({ lastOrganizationId: row!.id }).where(eq(schema.user.id, input.createdBy));
       await onCreated(row!.id, input.createdBy, now);
@@ -77,9 +79,9 @@ export function createOrganizationStore(transactions: Transactions, onCreated: (
     async remember(userId: string, organizationId: string) {
       await db().update(schema.user).set({ lastOrganizationId: organizationId }).where(eq(schema.user.id, userId));
     },
-    /** The linked GitHub organization login, or `null` to unlink. */
-    async setGithubOrganization(organizationId: string, login: string | null) {
-      await db().update(schema.organization).set({ githubOrganization: login }).where(eq(schema.organization.id, organizationId));
+    /** Updates the active organization's public description. */
+    async setDescription(organizationId: string, description: string) {
+      await db().update(schema.organization).set({ description }).where(eq(schema.organization.id, organizationId));
     },
     members,
     /** The organization's photo, if it has one. */

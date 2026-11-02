@@ -20,6 +20,7 @@ import type { RunContext } from './chat.ts';
 import { LocalValidationError } from '../../../packages/domain/src/local-validation.ts';
 import type { LocalValidationActions } from './local-validation.ts';
 import type { ManagementTool } from './management-tools.ts';
+import { LocalReviewError } from './local-review.ts';
 import { ConnectionError } from '../../../packages/runner/src/device-login.ts';
 
 type Tasks = Awaited<ReturnType<typeof openPersistence>>['tasks'];
@@ -29,7 +30,7 @@ const digest = (token: string) => createHash('sha256').update(token).digest('hex
 
 /** Bearer tokens that exist only while one agent run is active. */
 /** Who a run's token acts for, and where the live output of its workspace commands goes (the run's work log). */
-export type RunActor = TaskActor & { progress?: (text: string) => void };
+export type RunActor = TaskActor & { progress?: (text: string) => void; sessionId?: string };
 export function createRunTokens() {
   const active = new Map<string, RunActor>();
   return {
@@ -47,7 +48,7 @@ type RunTokens = ReturnType<typeof createRunTokens>;
 export function mcpRunContext(tokens: RunTokens, url: string): RunContext {
   return (run, actor, progress) => {
     // Agents act with exactly the authority of the person they work for: an admin's agent manages what an admin manages in the app.
-    const { token, revoke } = tokens.issue({ id: actor.id, role: actor.role, organizationId: actor.organizationId, agentKey: run.agentKey, progress });
+    const { token, revoke } = tokens.issue({ id: actor.id, role: actor.role, organizationId: actor.organizationId, agentKey: run.agentKey, progress, sessionId: run.sessionId });
     // Claude Code reads MCP servers from a file; Codex and OpenCode receive the token through their run environment.
     const path = run.harness === 'claude' ? join(tmpdir(), `arz-mcp-${run.runId}.json`) : undefined;
     if (path) writeFileSync(path, JSON.stringify({ mcpServers: { [MCP_SERVER]: { type: 'http', url, headers: { Authorization: `Bearer ${token}` } } } }), { mode: 0o600, flag: 'wx' });
@@ -114,7 +115,7 @@ const tools = {
     description: 'Update a task (requires its current version), including its status: anyone, an agent acting for them too, may move a task through any status. Closing or cancelling needs confirmation ("accept" or "cancel") and a resolution comment, and reopening needs "reopen". Do it when the person asks.',
     input: z.strictObject({ identifier: text(32), version: z.number().int().min(1), title: text(180).optional(), status: z.enum(TASK_STATUSES).optional(), confirmation: z.enum(['accept', 'cancel', 'reopen']).optional().describe('Required to close ("accept"), cancel ("cancel") or reopen ("reopen") a task'), resolution: z.string().optional(), ...editable }).refine(oneAssignee, 'Provide only one assignee'),
   },
-  list_repositories: { description: 'List GitHub repositories (read-only): the linked GitHub organization\'s, or with none linked, every repository the person reaches.', input: z.strictObject({}) },
+  list_repositories: { description: 'List repositories visible to the initiating person’s own GitHub account (read-only).', input: z.strictObject({}) },
   get_repository: { description: 'Read one GitHub repository by owner/name: metadata, README, branches and open pull requests (read-only).', input: z.strictObject({ name: text(201).describe('owner/name') }) },
   catalog_get: { description: 'Read the organization catalog the person sees in the app: agents, skills (organization, their personal and built-in) and projects with their repositories.', input: z.strictObject({}) },
   agent_get: { description: 'Read one agent: its instructions, skills, reporting line and current version.', input: z.strictObject({ key: slug }) },
@@ -161,7 +162,7 @@ const tools = {
 type ToolName = keyof typeof tools;
 const summary = ({ id: _id, description: _description, createdBy: _by, ...task }: Task) => task;
 
-export function registerMcpRoutes(server: FastifyInstance, options: { resolveActor: (actor: RunActor) => Promise<RunActor | undefined>; management?: Record<string, ManagementTool>; localValidation?: LocalValidationActions; environments?: EnvironmentActions; worktrees?: WorktreeActions; tasks: Tasks; definitions: Definitions; importFolder: (actor: TaskActor, folder: string) => Promise<{ task?: { identifier: string }; projects: number; agents: number; skills: number }>; repositories?: (userId: string) => Connections['repositories']; githubOrganization?: (actor: TaskActor) => Promise<string | null | undefined>; identity?: (userId: string) => Connections['gitIdentity']; tokens: RunTokens; now: () => Date }): void {
+export function registerMcpRoutes(server: FastifyInstance, options: { resolveActor: (actor: RunActor) => Promise<RunActor | undefined>; management?: Record<string, ManagementTool>; localValidation?: LocalValidationActions; environments?: EnvironmentActions; worktrees?: WorktreeActions; tasks: Tasks; definitions: Definitions; importFolder: (actor: TaskActor, folder: string) => Promise<{ task?: { identifier: string }; projects: number; agents: number; skills: number }>; repositories?: (userId: string) => Connections['repositories']; identity?: (userId: string) => Connections['gitIdentity']; tokens: RunTokens; now: () => Date }): void {
   const { tasks, now } = options;
   const needEnvironments = () => { if (!options.environments) throw new WorkspaceUnavailable(503, 'The workspace is not running on this server.'); return options.environments; };
   const needWorktrees = () => { if (!options.worktrees) throw new CloneError(503, 'Worktrees are not available on this server.'); return options.worktrees; };
@@ -230,7 +231,7 @@ export function registerMcpRoutes(server: FastifyInstance, options: { resolveAct
       const result = await options.importFolder(actor, folder);
       return { projects: result.projects, agents: result.agents, skills: result.skills, task: result.task?.identifier ?? null };
     },
-    list_repositories: async (_input, actor) => github(actor).repositories(await options.githubOrganization?.(actor)),
+    list_repositories: async (_input, actor) => github(actor).repositories(),
     get_repository: ({ name }, actor) => github(actor).repository(name),
     list_task_validations: async ({ identifier }, actor) => {
       const actions = needLocalValidation();
@@ -302,7 +303,9 @@ export function registerMcpRoutes(server: FastifyInstance, options: { resolveAct
         if (!input.success) return output({ error: 'Invalid arguments' }, true);
         try { return output(await (Object.hasOwn(tools, name) ? handlers[name](input.data as never, actor) : management[name]!.execute(input.data, actor))); }
         catch (error) {
+          if (error instanceof z.ZodError) return output({ error: 'Invalid arguments' }, true);
           if (error instanceof LocalValidationError) return output({ error: error.message, statusCode: error.statusCode, ...(error.reason ? { reason: error.reason } : {}) }, true);
+          if (error instanceof LocalReviewError) return output({ error: error.message, statusCode: error.statusCode }, true);
           if (error instanceof DefinitionError || error instanceof OrganizationError || error instanceof TaskError || error instanceof GitHubError || error instanceof CloneError || error instanceof IdentityError || error instanceof WorkspaceUnavailable || error instanceof ConnectionError) return output({ error: error.message }, true);
           if (error instanceof WorktreeConflict) return output({ error: error.message, conflicts: error.conflicts }, true);
           throw error;

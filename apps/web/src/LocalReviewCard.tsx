@@ -1,0 +1,289 @@
+import { Check, Copy, LoaderCircle, MonitorSmartphone, Terminal } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ApiError, failureMessage, request } from './api';
+
+interface Capabilities { platform: string; arch: string; elevated?: boolean; git: { available: boolean }; githubCli: { available: boolean; authenticated?: boolean }; docker: { available: boolean } }
+interface Device { id: string; capabilities: Capabilities; connected: boolean }
+interface Proposal { executable: string; args: string[]; cwd: string; target: string; privilege: string; network: string; effects: string[]; installation?: boolean; source?: string; version?: string; mode?: string; port?: number; expiresAt: string }
+interface Job {
+  id: string; status: string; commitSha: string; failure?: string; sourceKind?: 'published-commit' | 'worktree-snapshot'; sourceDigest?: string;
+  autonomy?: 'repository-user';
+  output?: { text: string; truncated: boolean };
+  sourceFiles?: { path: string; size: number; sha256: string; mode?: number }[];
+  guided?: { state: string; analysis?: { paths: string[]; notes?: string[] }; proposal?: Proposal; digest?: string; result?: { outcome: string; summary: string } };
+}
+interface View {
+  offer: { id: string; worktreeId: string; repository: string; branch: string; autonomy?: 'repository-user'; connectionOnly?: boolean; worktree?: { changes?: { uncommitted: boolean; unpushed: boolean } } } | null;
+  pendingPairing: { code: string; capabilities: Capabilities; expiresAt: string; authorized: boolean } | null;
+  devices: Device[];
+  job: Job | null;
+  automationPaused?: boolean;
+  automationError?: string | null;
+  launcher?: { version: string; posix: string; posixElevated?: string; windows: string; fallback: string } | null;
+}
+
+const failureHelp: Record<string, string> = {
+  'github-cli-missing': 'This computer does not have the GitHub CLI. Install it (macOS: brew install gh) and run gh auth login, then paste the command again.',
+  'github-unauthenticated': 'The GitHub CLI is not signed in on this computer. Run gh auth login, then paste the command again.',
+  'github-denied': 'GitHub refused this repository or branch for that account. Check the exact owner/name and that your account can read it.',
+  'network-unreachable': 'This computer could not reach api.github.com. Check VPN, proxy or firewall, then try again.',
+  'analysis-rejected': 'The app rejected the inspection, usually because the review changed. Start the review again from a fresh card.',
+  timeout: 'Reading the repository from GitHub timed out. Try again on a stable connection.',
+  'inspection-unavailable': 'The runner could not inspect this revision. Its terminal shows the cause; send that line in this chat.',
+};
+const failureText = (error: unknown, fallback: string) => error instanceof ApiError && error.status < 500 ? (error.detail ?? fallback) : failureMessage(error, fallback);
+
+/**
+ * The Chats-level local connection: one card with the command to start the runner, an approval for that computer,
+ * and the exact action consent. Opening it contacts nothing on the host.
+ */
+export function LocalReviewCard({ sessionId, onSessionExpired, onConnectionChange, onLocalStatusChange, onOfferChange, launcherVisible = true }: {
+  sessionId?: string; onSessionExpired: () => void; onConnectionChange?: (state: 'none' | 'online' | 'offline') => void; onLocalStatusChange?: (status: string | null) => void; onOfferChange?: (present: boolean) => void;
+  /** The launcher stays hidden until the person asks to connect from the panel. */
+  launcherVisible?: boolean;
+}) {
+  const [view, setView] = useState<View | null>(null);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [pending, setPending] = useState(false);
+  const [pendingLabel, setPendingLabel] = useState('');
+  const [connecting, setConnecting] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const mounted = useRef(true);
+  const loadVersion = useRef(0);
+  const autoStartedFor = useRef('');
+
+  const apply = useCallback((caught: unknown, fallback: string) => {
+    if (caught instanceof ApiError && caught.status === 401) onSessionExpired();
+    else setError(failureText(caught, fallback));
+  }, [onSessionExpired]);
+
+  const load = useCallback(async (signal?: AbortSignal) => {
+    const version = ++loadVersion.current;
+    try {
+      const path = sessionId ? `/api/chat/sessions/${encodeURIComponent(sessionId)}/local-review` : '/api/local-review';
+      const data = await (await request(path, undefined, signal)).json() as View;
+      if (mounted.current && !signal?.aborted && version === loadVersion.current) {
+        setView(data);
+        onOfferChange?.(!!data.offer);
+        onConnectionChange?.(!data.offer || !data.devices.length ? 'none' : data.devices.some(device => device.connected) ? 'online' : 'offline');
+        onLocalStatusChange?.(!data.offer || !data.job ? null : !data.devices.some(device => device.connected) ? 'offline' : data.job.guided?.state === 'running' ? 'executing' : data.job.status);
+      }
+    } catch (caught) {
+      if (!signal?.aborted && mounted.current && version === loadVersion.current) apply(caught, 'Unable to read the local review card.');
+    }
+  }, [sessionId, apply, onConnectionChange, onLocalStatusChange, onOfferChange]);
+
+  useEffect(() => {
+    mounted.current = true;
+    const controller = new AbortController();
+    void load(controller.signal);
+    const timer = setInterval(() => { void load(controller.signal); }, 3_000);
+    return () => { mounted.current = false; clearInterval(timer); controller.abort(); };
+  }, [load]);
+
+  async function act(work: () => Promise<void>, fallback: string, label = '') {
+    const started = Date.now();
+    setPending(true); setPendingLabel(label); setError(''); setNotice('');
+    try { await work(); await load(); }
+    catch (caught) { apply(caught, fallback); }
+    finally {
+      // A local request can finish before the browser paints; hold the state briefly so the control never just blinks.
+      const remaining = 500 - (Date.now() - started);
+      if (remaining > 0) await new Promise(resolve => setTimeout(resolve, remaining));
+      setPending(false); setPendingLabel('');
+    }
+  }
+
+  async function authorize(code: string) {
+    // Keep the control loading until the runner is connected, not just until the request returns.
+    setPending(true); setPendingLabel('authorizing'); setError(''); setNotice('');
+    try {
+      await request(`/api/local-review/pairings/${encodeURIComponent(code)}/authorize`, { scope: 'repository-user' });
+      setNotice('This computer has your repository-scoped session consent. Keep the runner open.');
+      setConnecting(true);
+    } catch (caught) {
+      apply(caught, 'Unable to approve this computer.');
+      setPending(false); setPendingLabel('');
+    }
+    void load();
+  }
+
+  async function start(view: View) {
+    const device = view.devices.find(candidate => candidate.connected) ?? view.devices[0];
+    if (!device || !view.offer) return;
+    const snapshot = !!view.offer.worktree?.changes?.uncommitted || !!view.offer.worktree?.changes?.unpushed;
+    await act(async () => {
+      await request(`/api/local-review/worktrees/${encodeURIComponent(view.offer!.worktreeId)}/jobs`, {
+        deviceId: device.id, offerId: view.offer!.id, ...(snapshot ? { source: 'snapshot' } : {}),
+      });
+      setNotice(snapshot ? 'The runner is preparing a frozen snapshot for your approval.' : 'The runner is inspecting the published revision.');
+    }, 'Unable to start the local review.');
+  }
+
+  async function approveSource(view: View) {
+    if (!view.job?.sourceDigest) return;
+    await act(async () => {
+      await request(`/api/local-review/jobs/${encodeURIComponent(view.job!.id)}/source/approve`, { digest: view.job!.sourceDigest });
+      setNotice('These exact frozen files are approved for transfer. Keep the runner open.');
+    }, 'Unable to approve the workspace transfer.');
+  }
+
+  async function approveAction(view: View) {
+    const proposal = view.job?.guided?.proposal;
+    const digest = view.job?.guided?.digest;
+    if (!proposal || !digest) return;
+    await act(async () => {
+      await request(`/api/local-review/jobs/${encodeURIComponent(view.job!.id)}/actions/approve`, { digest, ...(proposal.installation ? { confirmation: 'install' } : {}) });
+      setNotice('This exact action is approved. Its result appears here.');
+    }, 'Unable to approve this action.', 'approving');
+  }
+
+  async function copy(command: string) {
+    try {
+      await navigator.clipboard.writeText(command);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2_000);
+    } catch { setError('Copy failed. Select the command and copy it yourself.'); }
+  }
+
+  useEffect(() => {
+    const offer = view?.offer;
+    if (!offer || offer.connectionOnly || offer.autonomy !== 'repository-user' || view?.job || pending || !view.devices.some(device => device.connected)) return;
+    const key = `${offer.id}:new`;
+    if (autoStartedFor.current === key) return;
+    autoStartedFor.current = key;
+    void start(view);
+  }, [view, pending]);
+
+  // The approval control stays loading until the runner is really connected; the timer covers a runner that never shows up.
+  useEffect(() => {
+    if (!connecting) return;
+    if (view?.devices.some(device => device.connected)) { setConnecting(false); setPending(false); setPendingLabel(''); }
+  }, [view, connecting]);
+  useEffect(() => {
+    if (!connecting) return;
+    const timer = setTimeout(() => {
+      setConnecting(false); setPending(false); setPendingLabel('');
+      setError('The computer did not connect. Keep the runner terminal open, then allow this computer again.');
+    }, 90_000);
+    return () => clearTimeout(timer);
+  }, [connecting]);
+
+  // The person usually runs the launcher in a terminal; move them straight to the approval control instead of
+  // leaving them to hunt for it at the bottom of the panel.
+  const allowButton = useRef<HTMLButtonElement>(null);
+  const pairingCode = view?.pendingPairing?.code ?? null;
+  const focusedPairing = useRef<string | null>(null);
+  useEffect(() => {
+    if (!pairingCode || focusedPairing.current === pairingCode) return;
+    focusedPairing.current = pairingCode;
+    const button = allowButton.current;
+    if (!button) return;
+    button.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+    button.focus({ preventScroll: true });
+  }, [pairingCode]);
+
+  if (!view?.offer) return null;
+  const { offer, job, pendingPairing, devices, launcher, automationPaused, automationError } = view;
+  const dirty = !!offer.worktree?.changes?.uncommitted || !!offer.worktree?.changes?.unpushed;
+  const windows = /Windows/i.test(navigator.userAgent);
+  // One command: the administrator session, which drops to the person's account for repository access.
+  const command = launcher ? (windows ? launcher.windows : launcher.posixElevated ?? launcher.posix) : '';
+  const capabilities = pendingPairing?.capabilities ?? devices[0]?.capabilities;
+  const elevatedSession = pendingPairing?.capabilities.elevated === true || devices.some(device => device.capabilities.elevated === true);
+  const live = job && !['stopped', 'failed'].includes(job.status) ? job : null;
+  return <section className="local-review-card" aria-label="Local review">
+    <header>
+      <Terminal size={16} aria-hidden="true" />
+      <strong>Test this on your computer</strong>
+      <span className="muted">{offer.connectionOnly ? 'Free connection' : offer.repository + ' · ' + offer.branch}</span>
+    </header>
+    <p className="form-note">Output may contain sensitive information and is sent to this server. It is not an interactive terminal. For long-running services, only startup output is shown.</p>
+    <p className="muted">{offer.connectionOnly
+      ? 'Your computer is connected. Nothing runs yet: ask in the chat and the agent decides which repository to clone and what to run.'
+      : dirty
+      ? 'Your unpublished changes transfer as a frozen snapshot you approve here. No commit or push happens.'
+      : offer.autonomy === 'repository-user'
+        ? 'A clean worktree is reviewed at its published commit. While this computer stays connected, project-local dependency, build and run actions may execute without another click.'
+        : 'A clean worktree is reviewed at its published commit. Nothing runs without your approval.'}</p>
+    {error && <p className="error" role="alert">{error}</p>}
+    {notice && <p className="notice">{notice}</p>}
+    {job?.status === 'failed' && job.failure && <p className="notice is-warning" role="alert">Inspection failed ({job.failure}). {failureHelp[job.failure] ?? 'Send the runner terminal output in this chat.'}</p>}
+    {automationError && <p className="notice is-warning" role="alert">{automationError}</p>}
+    {automationPaused && <p className="notice is-warning">Automatic follow-ups are paused for this session. Send a message to continue, or disconnect.</p>}
+    {job?.output && <section aria-label="Local process output"><p>Local command output</p><pre className="work-output" aria-label="Local command output">{job.output.text}</pre>{job.output.truncated && <p className="notice is-warning">Output truncated.</p>}</section>}
+    {launcherVisible && !elevatedSession && <div className="local-review-card-step">
+      <p>{devices.length ? 'Your computer is connected without administrator rights. To install tools, disconnect it and start an administrator session with this command:' : 'Paste this in any folder on your computer and leave it open:'}</p>
+      {command
+        ? <div className="device-code"><code className="device-code-value">{command}</code>
+          <button type="button" className="ghost" onClick={() => void copy(command)}>
+            {copied ? <><Check size={14} aria-hidden="true" /> Copied</> : <><Copy size={14} aria-hidden="true" /> Copy</>}
+          </button></div>
+        : <p className="notice is-warning">This server was built without the single-file runner. Use the development command in View instructions.</p>}
+      {!windows && launcher?.posixElevated && <p className="form-note">Administrator session: your terminal asks for the password once, and every action still waits for your click here.</p>}
+      <p className="form-note">The runner asks this chat for approval; no code is typed or pasted.</p>
+      <p className="form-note">Reopen this chat later: the command is bound to this review and expires with it.</p>
+    </div>}
+    <details className="local-review-instructions">
+      <summary>View instructions</summary>
+      <p className="form-note">Needed on your computer before the command works. Nothing is installed for you.</p>
+      <ul>
+        <li>Node 24.11 or newer{capabilities ? '' : ' · not checked yet'} — macOS <code>brew install node@24</code> · Linux <code>nvm install 24</code> · Windows <code>winget install OpenJS.NodeJS.LTS</code></li>
+        <li>Git{capabilities ? ` · ${capabilities.git.available ? 'detected' : 'not detected'}` : ''} — macOS <code>xcode-select --install</code> · Linux <code>sudo apt install git</code> · Windows <code>winget install Git.Git</code></li>
+        <li>GitHub CLI signed in{capabilities ? ` · ${!capabilities.githubCli.available ? 'not installed' : capabilities.githubCli.authenticated === false ? 'installed but not signed in' : 'detected'}` : ''} — <code>gh auth login</code>; install with <code>brew install gh</code>, <code>sudo apt install gh</code> or <code>winget install GitHub.cli</code></li>
+        <li>Docker, only for the container-based published-commit path{capabilities ? ` · ${capabilities.docker.available ? 'detected' : 'not detected'}` : ''} — install Docker Desktop</li>
+        {launcher && <li>Development fallback inside an <code>arz-org</code> checkout: <code>corepack enable</code> and the command below.</li>}
+      </ul>
+      <p>Checks: <code>node --version</code>, <code>git --version</code>, <code>gh auth status</code>, <code>docker info</code>. If one fails, install it, reopen the terminal and run the command again.</p>
+      {launcher && <>
+        <p>Windows (PowerShell):</p>
+        <div className="device-code"><code className="device-code-value">{launcher.windows}</code>
+          <button type="button" className="ghost" onClick={() => void copy(launcher.windows)}>Copy</button></div>
+        <p>macOS or Linux:</p>
+        <div className="device-code"><code className="device-code-value">{launcher.posix}</code>
+          <button type="button" className="ghost" onClick={() => void copy(launcher.posix)}>Copy</button></div>
+        {launcher.posixElevated && <>
+          <p>Administrator session. Your terminal asks for the password once, and the runner drops to your own account for repository access:</p>
+          <div className="device-code"><code className="device-code-value">{launcher.posixElevated}</code>
+            <button type="button" className="ghost" onClick={() => void copy(launcher.posixElevated!)}>Copy</button></div>
+          <p className="form-note">In an administrator session every action waits for your click; nothing runs automatically.</p>
+        </>}
+        <p>Development checkout only:</p>
+        <div className="device-code"><code className="device-code-value">{launcher.fallback}</code>
+          <button type="button" className="ghost" onClick={() => void copy(launcher.fallback)}>Copy</button></div>
+      </>}
+      <p className="form-note">The command downloads a single file from this server over your own connection and needs no inbound port, tunnel or administrator password. It never installs system packages; each later action is proposed here and needs your approval.</p>
+    </details>
+    {pendingPairing && <div className="local-review-card-step">
+      <p><MonitorSmartphone size={15} aria-hidden="true" /> A computer is asking to connect: {pendingPairing.capabilities.platform} · {pendingPairing.capabilities.arch}. Pairing code <code>{pendingPairing.code}</code>.</p>
+      <p className="form-note">Only approve a runner you started for {offer.repository} · {offer.branch}. While connected, project-local dependency, build and run commands may execute without another click, and the agent may fix failures on its own; tool installations it proposes appear here and stay installed after you confirm that action. In an administrator session every action waits for your click and runs with full system privileges. No automatic Git publication. Command output is sent to this server and the agent can read it. It may contain sensitive information; redaction is best effort and cannot guarantee removal of secrets. Host project code is not OS-sandboxed and may access files your account can read. Expires {new Date(pendingPairing.expiresAt).toLocaleTimeString()}.</p>
+      <div className="form-actions"><button ref={allowButton} type="button" className="primary" disabled={pending} aria-busy={pendingLabel === 'authorizing' || undefined} onClick={() => void authorize(pendingPairing.code)}>{pendingLabel === 'authorizing' ? <><LoaderCircle className="spinner" size={14} aria-hidden="true" />{connecting ? 'Waiting for the computer…' : 'Allowing…'}</> : 'Allow and start local session'}</button></div>
+    </div>}
+    {devices.length > 0 && elevatedSession && <p className="notice is-warning" role="status">Administrator session: actions you approve run with full system privileges. Nothing runs without your click.</p>}
+    {devices.length > 0 && !pending && !connecting && (job ? ['failed', 'stopped'].includes(job.status) : offer.autonomy !== 'repository-user') && <div className="form-actions">
+      <button type="button" className="primary" onClick={() => void start(view)}>{job ? 'Retry local review' : 'Start local review'}</button>
+    </div>}
+    {live && <div className="local-review-card-step">
+      <p role="status"><LoaderCircle size={14} aria-hidden="true" /> Status: {live.status.replace(/_/g, ' ')}</p>
+      {live.sourceKind === 'worktree-snapshot' && live.sourceDigest && live.sourceFiles && <section aria-label="Workspace source transfer">
+        <p>Frozen snapshot <code>{live.sourceDigest.slice(0, 12)}</code> from commit <code>{live.commitSha.slice(0, 12)}</code>. Files:</p>
+        <ul>{live.sourceFiles.slice(0, 40).map(file => <li key={file.path}><code>{file.path}</code> · {file.size} bytes</li>)}</ul>
+        {live.sourceFiles.length > 40 && <p className="form-note">and {live.sourceFiles.length - 40} more files</p>}
+        <p className="notice is-warning">Filenames cannot prove the absence of secrets. Transfer only files you intend to review on that computer.</p>
+        {live.status === 'awaiting_source_approval' && <button type="button" disabled={pending} onClick={() => void approveSource(view)}>Approve transferring these files</button>}
+      </section>}
+      {live.guided?.proposal && <section aria-label="Agent-guided action">
+        <p>Exact command: <code>{[live.guided.proposal.executable, ...live.guided.proposal.args].join(' ')}</code></p>
+        <p className="form-note">In <code>{live.guided.proposal.cwd}</code> · target {live.guided.proposal.target} · privilege {live.guided.proposal.privilege} · network {live.guided.proposal.network}</p>
+        <p>Effects: {live.guided.proposal.effects.join('; ')}</p>
+        {live.guided.proposal.installation && <p>Installs {live.guided.proposal.source} {live.guided.proposal.version}. It persists on this computer after the review.</p>}
+        {live.guided.state === 'awaiting_approval'
+          ? <div className="form-actions"><button type="button" className="primary" disabled={pending} aria-busy={pendingLabel === 'approving' || undefined} onClick={() => void approveAction(view)}>{pendingLabel === 'approving' ? <><LoaderCircle className="spinner" size={14} aria-hidden="true" />Approving…</> : live.guided.proposal.installation ? 'Install and continue' : live.guided.proposal.privilege === 'elevated' ? 'Run as administrator' : 'Approve this action'}</button></div>
+          : <p className="form-note">Executing under the consent for this repository session; you can disconnect at any time.</p>}
+      </section>}
+      {!live.guided?.proposal && <p className="form-note">The agent analyzes this job and proposes one exact action; nothing runs before you approve it.</p>}
+      {live.guided?.result && <p className={live.guided.result.outcome === 'completed' ? 'notice' : 'notice is-warning'}>{live.guided.result.summary}</p>}
+    </div>}
+  </section>;
+}

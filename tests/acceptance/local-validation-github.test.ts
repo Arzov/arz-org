@@ -5,6 +5,17 @@ import type { CommandRunner } from '../../packages/runner/src/command.ts';
 const sha = 'a'.repeat(40);
 const response = (value: unknown) => ({ code: 0, stdout: JSON.stringify(value), stderr: '' });
 describe('published validation revisions through each viewer GitHub identity', () => {
+  it('reads only a bounded regular file at the exact published SHA for agent analysis', async () => {
+    const run = vi.fn(async (_command: string, args: string[]) => response({ type: 'file', path: 'README.md', encoding: 'base64', size: 12, content: Buffer.from('Hello world!').toString('base64') }));
+    const github = createGitHub({ run: run as CommandRunner });
+    expect(await github.readRevisionFile('Acme/app', sha, 'README.md')).toBe('Hello world!');
+    expect(run.mock.calls[0]?.[1]).toContain(`/repos/Acme/app/contents/README.md?ref=${sha}`);
+    await expect(github.readRevisionFile('Acme/app', sha, '../secret')).rejects.toMatchObject({ statusCode: 400 });
+    await expect(github.readRevisionFile('Acme/app', sha, '.env')).rejects.toMatchObject({ statusCode: 400 });
+    await expect(github.readRevisionFile('Acme/app', sha, '.npmrc')).rejects.toMatchObject({ statusCode: 400 });
+    await expect(github.readRevisionFile('Acme/app', sha, '.pypirc')).rejects.toMatchObject({ statusCode: 400 });
+    expect(run).toHaveBeenCalledTimes(1);
+  });
   it('uses only bounded GET endpoints and resolves slash-containing branch names to a complete SHA', async () => {
     const run = vi.fn(async (_command: string, args: string[]) => args.some((arg) => arg.includes('/branches/')) ? response({ name: 'feat/pilot', commit: { sha } }) : response({ full_name: 'Acme/app' }));
     const github = createGitHub({ run: run as CommandRunner, identity: async () => 'account-a' });

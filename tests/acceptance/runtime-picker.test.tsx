@@ -32,9 +32,35 @@ describe('runtime picker', () => {
     expect(defaultChoice([], [])).toEqual({ agentKey: '', harness: '', model: '', effort: '' });
     render(<Harness initial={{ agentKey: 'ceo', harness: 'claude', model: 'legacy-model', effort: 'max' }} />);
     expect((await optionsOf(userEvent, 'Agent')).labels).toEqual(['CEO', 'Designer']);
-    expect(await optionsOf(userEvent, 'Runtime')).toEqual({ labels: ['Claude Code (connect in Connectors)', 'Codex'], disabled: ['Claude Code (connect in Connectors)'] });
-    expect((await optionsOf(userEvent, 'Model')).labels).toEqual(['legacy-model', 'opus']);
+    // One grouped list: the previous model stays reachable, and a disconnected provider's models stay visible but disabled.
+    expect(await optionsOf(userEvent, 'Model')).toEqual({ labels: ['Legacy Model', 'Opus', 'Default'], disabled: ['Opus'] });
     expect((await optionsOf(userEvent, 'Effort')).labels).toEqual(['Auto effort', 'max']);
+  });
+
+  it('searches a long model list by text and still exposes option roles', async () => {
+    const many: RuntimeOption[] = [{ harness: 'opencode', name: 'OpenCode', installed: true, connected: true,
+      models: ['opencode/big-pickle', 'opencode-go/glm-5.3', 'opencode-go/kimi-k3', 'z.ai/glm-4.6'].map(id => ({ id, label: id, efforts: [] })) }];
+    const only = [{ key: 'ceo', name: 'CEO', role: 'ceo', profiles: ['opencode'] }];
+    function Local() {
+      const [value, setValue] = useState<RuntimeChoice>({ agentKey: 'ceo', harness: 'opencode', model: 'opencode/big-pickle', effort: '' });
+      return <><RuntimePicker agents={only} runtimes={many} value={value} onChange={setValue} idPrefix="m" /><output>{JSON.stringify(value)}</output></>;
+    }
+    render(<Local />);
+    await userEvent.click(screen.getByLabelText('Model'));
+    const search = await screen.findByRole('combobox', { name: 'Search models' });
+    // The model picker keeps the OpenCode providers separated by their model-id prefix.
+    expect(screen.getByText('OpenCode Zen')).toBeInTheDocument();
+    expect(screen.getByText('OpenCode Go')).toBeInTheDocument();
+    expect(screen.getByText('z.ai')).toBeInTheDocument();
+    await userEvent.type(search, 'kimi');
+    const list = screen.getByRole('listbox', { name: 'Model' });
+    expect(within(list).getAllByRole('option').map(option => option.textContent)).toEqual(['Kimi K3']);
+    expect(screen.getByText('OpenCode Go')).toBeInTheDocument();
+    await userEvent.clear(search);
+    await userEvent.type(search, 'z.ai');
+    expect(within(screen.getByRole('listbox', { name: 'Model' })).getAllByRole('option').map(option => option.textContent)).toEqual(['Glm 4.6']);
+    await userEvent.click(within(screen.getByRole('listbox', { name: 'Model' })).getByRole('option', { name: 'Glm 4.6' }));
+    expect(output()).toMatchObject({ model: 'z.ai/glm-4.6' });
   });
 
   it('keeps the runtime when the new agent supports it and otherwise moves to its first connected runtime', async () => {

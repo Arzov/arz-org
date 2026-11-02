@@ -18,6 +18,7 @@ function server(options: { mine?: object[]; others?: object[]; environments?: ob
     if (url === '/api/worktrees/mine') return json({ worktrees: mine });
     if (url === '/api/worktrees') return json({ worktrees: [...mine, ...options.others ?? [{ id: 'cccc3333', repository: 'acme/api', branch: 'feature', task: null, since: '2026-10-27T10:00:00Z', mine: false, person: { id: 'g', name: 'Grace Hopper' } }]] });
     if (url === '/api/environments') return environments === 'down' ? json({ error: 'The workspace is not running on this server.' }, 503) : json({ environments });
+    if (url === '/api/local-review/devices') return json({ devices: [] });
     if (url.startsWith('/api/environments/') && init?.method === 'POST') {
       const removed = JSON.parse(String(init.body)).remove === true;
       environments = removed ? [] : (environments as typeof environment[]).map(entry => ({ ...entry, services: entry.services.map(service => ({ ...service, running: false })) }));
@@ -45,9 +46,19 @@ it('shows each of the person\'s worktrees with its saved state, environment and 
   const second = screen.getByRole('article', { name: 'acme/web · topic-bbbb2222' });
   expect(second).toHaveTextContent('Uncommitted changes');
   expect(second).toHaveTextContent('Not pushed');
+  expect(within(second).queryByRole('button', { name: 'Review this worktree locally' })).toBeNull();
   expect(second).toHaveTextContent('No environment yet');
   const others = screen.getByRole('table', { name: 'Others in the organization' });
   expect(within(others).getByRole('row', { name: /Grace Hopper/ })).toHaveTextContent('acme/api');
+});
+
+it('leaves local review to Chat and contacts nothing about the person\'s computer', async () => {
+  const fetchMock = server({ mine: [tree('aaaa1111', { task: null })], others: [] });
+  render(<WorkspacesPage onSessionExpired={vi.fn()} />);
+  const first = await screen.findByRole('article', { name: 'acme/web · topic-aaaa1111' });
+  expect(within(first).queryByRole('button', { name: /review/i })).toBeNull();
+  expect(fetchMock.mock.calls.some(([url]) => String(url).startsWith('/api/local-review/'))).toBe(false);
+  expect(fetchMock.mock.calls.some(([url]) => String(url).startsWith('/api/tasks/'))).toBe(false);
 });
 
 it('stops and removes an environment, and removes a worktree, asking first and warning when work would be lost', async () => {
@@ -123,4 +134,3 @@ it('explains a failed stop, and shows an environment with no packages', async ()
   await userEvent.click(within(first).getByRole('button', { name: 'Stop environment' }));
   expect(await screen.findByText(/temporarily unavailable/)).toBeInTheDocument();
 });
-

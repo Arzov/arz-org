@@ -41,14 +41,16 @@ describe('runtime connections, options and GitHub repositories over HTTP', () =>
     people.length = 0;
     codex = device('https://auth.openai.com/codex/device');
     github = device('https://github.com/login/device');
-    const providers: { provider: string; type: string }[] = [];
+    let openCodeKey: string | null = null;
     connections = {
       catalog: { options: vi.fn(async () => options), invalidate: vi.fn() },
       codex, github,
       opencode: {
-        list: vi.fn(async () => [...providers]),
-        setApiKey: vi.fn(async (provider: string, key: string) => { if (key.length < 8) throw new Error('Invalid provider or API key'); providers.push({ provider, type: 'api' }); }),
-        remove: vi.fn(async (provider: string) => { providers.splice(providers.findIndex((entry) => entry.provider === provider), 1); }),
+        list: vi.fn(async () => openCodeKey ? [{ provider: 'opencode', type: 'api' }, { provider: 'opencode-go', type: 'api' }] : []),
+        getApiKey: vi.fn(async (provider: string) => ['opencode', 'opencode-go'].includes(provider) ? openCodeKey : null),
+        getUnifiedStatus: vi.fn(async () => ({ connected: !!openCodeKey, configured: !!openCodeKey })),
+        setUnifiedApiKey: vi.fn(async (key: string) => { if (key.length < 8) throw new Error('Invalid provider or API key'); openCodeKey = key; return { connected: true, configured: true }; }),
+        removeUnifiedApiKey: vi.fn(async () => { openCodeKey = null; return { connected: false, configured: false }; }),
       },
       usage: { usage: vi.fn(async () => [{ harness: 'codex' as const, available: true, plan: 'Plus', windows: [{ label: 'Weekly', usedPercent: 28, resetsAt: null }], spend: null, note: null }]) },
       repositories: {
@@ -95,15 +97,22 @@ describe('runtime connections, options and GitHub repositories over HTTP', () =>
     expect((await call('GET', '/api/runtime/usage?harness=gemini')).statusCode).toBe(400);
   });
 
-  it('stores OpenCode API keys without echoing them and lists providers', async () => {
-    expect((await call('GET', '/api/runtime/opencode')).json()).toEqual({ providers: [] });
-    const saved = await call('PUT', '/api/runtime/opencode/providers/openai', { apiKey: 'sk-synthetic-secret-123' });
-    expect(saved.json()).toEqual({ providers: [{ provider: 'openai', type: 'api' }] });
-    expect(saved.body).not.toContain('sk-synthetic-secret-123');
-    expect((await call('PUT', '/api/runtime/opencode/providers/openai', { apiKey: 'short' })).statusCode).toBe(400);
-    expect((await call('PUT', '/api/runtime/opencode/providers/openai', { key: 'x' })).statusCode).toBe(400);
-    expect((await call('DELETE', '/api/runtime/opencode/providers/openai')).json()).toEqual({ providers: [] });
-    (connections.opencode!.list as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error('disk failure'));
+  it('stores one OpenCode API key without echoing it and removes both internal provider credentials', async () => {
+    expect((await call('GET', '/api/runtime/opencode')).json()).toEqual({ status: { connected: false, configured: false } });
+    const key = 'oc_sk_synthetic-secret-123';
+    const saved = await call('PUT', '/api/runtime/opencode/key', { apiKey: key });
+    expect(saved.json()).toEqual({ status: { connected: true, configured: true } });
+    expect(saved.body).not.toContain(key);
+    expect(connections.opencode!.setUnifiedApiKey).toHaveBeenCalledWith(key);
+    expect(await connections.opencode!.getApiKey('opencode')).toBe(key);
+    expect(await connections.opencode!.getApiKey('opencode-go')).toBe(key);
+    expect((await call('PUT', '/api/runtime/opencode/key', { apiKey: 'short' })).statusCode).toBe(400);
+    expect((await call('PUT', '/api/runtime/opencode/key', { key: 'x' })).statusCode).toBe(400);
+    expect((await call('DELETE', '/api/runtime/opencode/key')).json()).toEqual({ status: { connected: false, configured: false } });
+    expect(await connections.opencode!.getApiKey('opencode')).toBeNull();
+    expect(await connections.opencode!.getApiKey('opencode-go')).toBeNull();
+    expect((await call('PUT', '/api/runtime/opencode/providers/opencode-go', { apiKey: key })).statusCode).toBe(404);
+    (connections.opencode!.getUnifiedStatus as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error('disk failure'));
     const broken = await call('GET', '/api/runtime/opencode');
     expect(broken.statusCode).toBe(500);
     expect(broken.body).not.toContain('disk failure');

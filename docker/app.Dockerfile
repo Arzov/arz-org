@@ -7,7 +7,8 @@ RUN pnpm install --frozen-lockfile --ignore-scripts
 COPY tsconfig.base.json tsconfig.json ./
 COPY apps/web ./apps/web
 COPY packages ./packages
-RUN pnpm build
+# The front builds only the web app; the API image carries the foreground runner bundle.
+RUN pnpm exec vite build --config apps/web/vite.config.ts
 
 FROM nginxinc/nginx-unprivileged:1.29.3-alpine AS production
 COPY docker/app/nginx.conf /etc/nginx/nginx.conf

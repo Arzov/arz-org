@@ -147,6 +147,23 @@ export function createGitHub(options: { run: CommandRunner; ttlMs?: number; iden
       assertGeneration(expected);
       if (!isObject(value) || typeof value.full_name !== 'string' || value.full_name.toLowerCase() !== target.key) throw unreadable();
     },
+    /** A small regular text file from the exact pinned commit, for a user-requested agent analysis. */
+    async readRevisionFile(repository: string, sha: string, path: string): Promise<string> {
+      const target = scope(repository);
+      if (!/^[a-f0-9]{40}$/i.test(sha) || typeof path !== 'string' || path.length > 256 || !path.split('/').every(part => part && part !== '.' && part !== '..' && !/[\p{Cc}\p{Cf}]/u.test(part)) ||
+        /(^|\/)(?:\.env(?:\.|$)|\.npmrc$|\.pypirc$|\.netrc$|\.gitconfig$|id_(?:rsa|ed25519)(?:\.|$)|(?:secrets?|credentials?)(?:\.|$))|\.(?:pem|key|p12|pfx|jks|keystore|mobileprovision)$/i.test(path)) throw new GitHubError(400, 'Invalid revision file path');
+      const expected = await checkIdentity();
+      const encoded = path.split('/').map(encodeURIComponent).join('/');
+      const value = await api([`/repos/${target.fullName}/contents/${encoded}?ref=${sha}`], target.fullName);
+      await checkIdentity();
+      assertGeneration(expected);
+      if (!isObject(value) || value.type !== 'file' || value.path !== path || value.encoding !== 'base64' || !Number.isInteger(value.size) || (value.size as number) > 8192 || (value.size as number) < 0 || typeof value.content !== 'string' || value.content.length > 16_000) throw unreadable();
+      const bytes = Buffer.from(value.content.replace(/\s/g, ''), 'base64');
+      if (bytes.length !== value.size || bytes.includes(0)) throw unreadable();
+      const content = bytes.toString('utf8');
+      if (/-----BEGIN [A-Z ]*PRIVATE KEY-----|(?:password|api[_-]?key|auth[_-]?token|private[_-]?key)\s*[:=]\s*["']?\S{12,}/i.test(content)) throw new GitHubError(400, 'Potential credential content; do not share through Chat');
+      return content;
+    },
     /** Resolve exactly one published branch, never a search, local ref, or abbreviated SHA. */
     async validationBranch(repository: string, branch: string): Promise<{ repository: string; branch: string; commitSha: string }> {
       const target = scope(repository);
@@ -243,11 +260,10 @@ export function createGitHub(options: { run: CommandRunner; ttlMs?: number; iden
       assertGeneration(requestGeneration);
       return { linked, inaccessible, ...(limited.length ? { limited } : {}), ...(unavailableRefs.length ? { unavailable: unavailableRefs } : {}) };
     },
-    /** A GitHub organization's repositories, or with none given, every repository the person reaches. */
-    async repositories(organization?: string | null) {
-      if (organization && !NAME.test(organization)) throw new GitHubError(400, 'Invalid GitHub organization');
-      const path = organization ? `/orgs/${organization}/repos?per_page=100&sort=updated` : '/user/repos?per_page=100&sort=updated&affiliation=owner,collaborator,organization_member';
-      const pages = await api(['--paginate', '--slurp', path], organization ? `the ${organization} organization` : 'your repositories') as Json[][];
+    /** Lists the repositories visible to this person's own GitHub login. */
+    async repositories() {
+      const path = '/user/repos?per_page=100&sort=updated&affiliation=owner,collaborator,organization_member';
+      const pages = await api(['--paginate', '--slurp', path], 'your repositories') as Json[][];
       return pages.flat().map(repositoryDTO);
     },
     async repository(fullName: string) {
@@ -265,27 +281,6 @@ export function createGitHub(options: { run: CommandRunner; ttlMs?: number; iden
           url: pull.html_url as string, draft: pull.draft === true, branch: (pull.head as Json | null)?.ref as string ?? null, updatedAt: pull.updated_at as string,
         })),
       };
-    },
-  };
-}
-
-export type GitHubMembership = 'member' | 'not-member' | 'not-connected';
-
-/** Whether the signed-in `gh` account is an active member of a GitHub organization (read-only). */
-export function createGitHubMembership(options: { run: CommandRunner }) {
-  return {
-    async check(login: string): Promise<GitHubMembership> {
-      if (!NAME.test(login)) throw new GitHubError(400, 'Invalid GitHub organization');
-      const result = await options.run('gh', ['api', `/user/memberships/orgs/${login}`]).catch(() => { throw new GitHubError(503, 'GitHub could not be reached. Try again later.'); });
-      if (!result) throw new GitHubError(503, 'GitHub CLI is not installed');
-      const detail = `${result.stderr ?? ''}\n${result.stdout}`;
-      if (result.code === 0) {
-        try { return (JSON.parse(result.stdout) as { state?: unknown }).state === 'active' ? 'member' : 'not-member'; }
-        catch { throw new GitHubError(503, 'GitHub could not be reached. Try again later.'); }
-      }
-      if (/not logged in|gh auth login|authentication required|HTTP 401/i.test(detail)) return 'not-connected';
-      if (/HTTP 40[34]|Not Found/i.test(detail)) return 'not-member';
-      throw new GitHubError(503, 'GitHub could not be reached. Try again later.');
     },
   };
 }

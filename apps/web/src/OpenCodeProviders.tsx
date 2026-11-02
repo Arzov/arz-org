@@ -4,43 +4,74 @@ import type { RuntimeUsage } from '../../../packages/domain/src/runtimes';
 import { OpenCodeIcon } from './ui/BrandIcons';
 import { ConnectorCard } from './ui/ConnectorCard';
 
-const GO = '/api/runtime/opencode/providers/opencode-go';
+interface ConnectionStatus { connected: boolean; configured: boolean }
 
-/** OpenCode Go subscription: an API key from opencode.ai/auth, sent once and never shown again. */
-export function OpenCodeProviders({ onSessionExpired, usage }: { onSessionExpired: () => void; usage?: RuntimeUsage | null }) {
-  const [connected, setConnected] = useState<boolean | null>(null);
+/** One OpenCode key drives every internal provider; the provider IDs stay hidden from the person. */
+export function OpenCodeProviders({ onSessionExpired, usage, onUsageRefresh }: { onSessionExpired: () => void; usage?: RuntimeUsage | null; onUsageRefresh?: () => Promise<void> | void }) {
+  const [status, setStatus] = useState<ConnectionStatus | null>(null);
   const [apiKey, setApiKey] = useState('');
+  const [formOpen, setFormOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
 
-  const act = useCallback(async (path: string, body?: object, method?: 'PUT' | 'DELETE') => {
-    setPending(true); setError('');
+  const load = useCallback(async () => {
     try {
-      const data = await (await request(path, body, undefined, method)).json() as { providers: { provider: string }[] };
-      setConnected(data.providers.some(entry => entry.provider === 'opencode-go'));
+      const data = await (await request('/api/runtime/opencode')).json() as { status: ConnectionStatus };
+      setStatus(data.status);
     } catch (caught) {
       if (caught instanceof ApiError && caught.status === 401) onSessionExpired();
-      else setError(caught instanceof ApiError && caught.status === 400 ? 'The API key was rejected.' : failureMessage(caught, 'Unable to update the OpenCode connection.'));
-    } finally { setPending(false); }
+      else setError(failureMessage(caught, 'Unable to read the OpenCode connection.'));
+    }
   }, [onSessionExpired]);
+  useEffect(() => { void load(); }, [load]);
 
-  useEffect(() => { void act('/api/runtime/opencode'); }, [act]);
-
-  async function connect(event: FormEvent) {
+  async function save(event: FormEvent) {
     event.preventDefault();
-    await act(GO, { apiKey }, 'PUT');
-    setApiKey('');
+    setPending(true); setError('');
+    try {
+      const data = await (await request('/api/runtime/opencode/key', { apiKey }, undefined, 'PUT')).json() as { status: ConnectionStatus };
+      setStatus(data.status);
+      setApiKey('');
+      await onUsageRefresh?.();
+    } catch (caught) {
+      if (caught instanceof ApiError && caught.status === 401) onSessionExpired();
+      else if (caught instanceof ApiError && caught.status === 400) setError('The API key was rejected.');
+      else setError(failureMessage(caught, 'Unable to connect OpenCode.'));
+    } finally { setPending(false); }
   }
 
-  return <ConnectorCard id="opencode" icon={OpenCodeIcon} title="OpenCode Go" usage={usage}
-    state={connected === null ? null : connected ? { label: 'Connected to OpenCode Go', tone: 'success' } : { label: 'Free models only', tone: 'neutral' }}>
-    <p className="muted">Create an API key for your OpenCode Go subscription at <a href="https://opencode.ai/auth" target="_blank" rel="noopener noreferrer">opencode.ai/auth</a> and paste it here. Without it, OpenCode can still use the free OpenCode Zen models.</p>
-    {connected === true && <div className="form-actions"><button type="button" disabled={pending} onClick={() => void act(GO, undefined, 'DELETE')}>Disconnect</button></div>}
-    {connected === false && <form className="inline-form" onSubmit={connect}>
-      <div><label htmlFor="opencode-go-key">OpenCode Go API key</label>
-        <input id="opencode-go-key" type="password" autoComplete="off" placeholder="oc_…" value={apiKey} onChange={event => setApiKey(event.target.value)} /></div>
-      <button className="primary" type="submit" disabled={pending || !apiKey}>Connect OpenCode Go</button>
-    </form>}
+  async function disconnect() {
+    setPending(true); setError('');
+    try {
+      const data = await (await request('/api/runtime/opencode/key', {}, undefined, 'DELETE')).json() as { status: ConnectionStatus };
+      setStatus(data.status);
+      setApiKey('');
+      await onUsageRefresh?.();
+    } catch (caught) {
+      if (caught instanceof ApiError && caught.status === 401) onSessionExpired();
+      else setError(failureMessage(caught, 'Unable to disconnect OpenCode.'));
+    } finally { setPending(false); }
+  }
+
+  const state = !status ? null : status.connected
+    ? { label: 'Connected', tone: 'success' as const }
+    : status.configured ? { label: 'Reconnect with one key', tone: 'warning' as const }
+      : { label: 'Free models only', tone: 'neutral' as const };
+
+  return <ConnectorCard id="opencode" icon={OpenCodeIcon} title="OpenCode" usage={usage} state={state}>
+    <p className="muted">Connect one OpenCode API key for your OpenCode models. The key is sent once and is never shown again.</p>
+    {status?.connected
+      ? <div className="form-actions"><button type="button" disabled={pending} onClick={() => void disconnect()}>Disconnect</button></div>
+      : formOpen
+        ? <form className="inline-form" onSubmit={event => void save(event)}>
+          <div><label htmlFor="opencode-key">OpenCode API key</label>
+            <input id="opencode-key" type="password" autoComplete="off" placeholder="oc_sk_…" value={apiKey} onChange={event => setApiKey(event.target.value)} /></div>
+          <button className="primary" type="submit" disabled={pending || !apiKey}>{pending ? 'Connecting…' : 'Connect OpenCode'}</button>
+          <button type="button" className="ghost" disabled={pending} onClick={() => { setApiKey(''); setError(''); setFormOpen(false); }}>Cancel</button>
+        </form>
+        : <div className="form-actions"><button type="button" className="primary" onClick={() => { setError(''); setFormOpen(true); }}>Connect OpenCode</button></div>}
+    {status?.configured && !status.connected && <p className="notice is-warning">Existing OpenCode credentials are split. Enter one key to consolidate the connection.</p>}
+    {status?.connected && <p className="form-note">Account credit balance is not available through the supported API. Check credits in the <a href="https://opencode.ai/console" target="_blank" rel="noopener noreferrer">OpenCode Console</a>.</p>}
     {error && <p className="error" role="alert">{error}</p>}
   </ConnectorCard>;
 }

@@ -17,6 +17,7 @@ import { createManagementTools } from './management-tools.ts';
 import { registerConnectionRoutes, type UserConnections } from './connections.ts';
 import { registerTaskRoutes } from './tasks.ts';
 import { createLocalValidationActions, registerLocalValidationRoutes } from './local-validation.ts';
+import { createLocalReviewRuntime, LocalReviewError, registerLocalReviewRoutes } from './local-review.ts';
 import { registerDefinitionRoutes } from './definitions.ts';
 import { createRunWorkspaces } from './workspace.ts';
 import { importDefinitions, importFromHome } from './import.ts';
@@ -175,8 +176,11 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
       reply.header('permissions-policy', 'camera=(), microphone=(), geolocation=()');
       reply.header('content-security-policy', "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'");
       if (base.protocol === 'https:' || options.publisher?.status().state === 'running') reply.header('strict-transport-security', 'max-age=31536000');
-      // The MCP endpoint is bearer-authenticated and cookie-free, so browser same-origin rules do not apply.
-      if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method) && !trustedOrigins().includes(request.headers.origin ?? '') && request.url !== '/api/mcp') {
+      // MCP and local-runner transport are bearer/code authenticated and cookie-free; browser writes remain same-origin only.
+      const localRunnerTransport = !request.headers.origin && request.url.startsWith('/api/local-review/runner/') && request.headers.authorization?.startsWith('Bearer ');
+      // A foreground runner is not a browser: it pairs with an offer id (request) or a one-time code (claim).
+      const localRunnerClaim = !request.headers.origin && (request.url === '/api/local-review/pairings/claim' || request.url === '/api/local-review/pairings/request');
+      if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method) && !trustedOrigins().includes(request.headers.origin ?? '') && request.url !== '/api/mcp' && !localRunnerTransport && !localRunnerClaim) {
         return fail(reply, 403, 'Same-origin request required');
       }
     });
@@ -205,7 +209,7 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
       return { ...user, ...active };
     }
 
-    // Only repositories registered in the organization (or owned by its linked GitHub organization) may be copied or worked in.
+    // Registered repositories keep their spelling; otherwise the initiating person's GitHub access decides availability.
     const repositoryTarget = async (actor: { id: string; organizationId: string }, repository: string): Promise<{ repository: string } | { error: string }> => {
       const wanted = repository.toLowerCase();
       const registered = (await persistence.definitions.in(actor.organizationId).projects()).flatMap((project) => project.repositories).find((entry) => entry.github.toLowerCase() === wanted);
@@ -243,15 +247,62 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
       },
     });
     registerLocalValidationRoutes(server, { actions: localValidation, authorize: (request, reply) => authorize(request, reply, true) });
+    // The chat route surface is registered after local review; this holder closes the loop without giving
+    // runner tokens any chat authority: only a validated, offer-bound local event can resume the agent.
+    const localReviewBridge: { chat?: { continueLocalReview: (input: { sessionId: string; actor: { id: string; organizationId: string; role: 'admin' | 'collaborator'; email: string }; eventRef: string; jobId: string; kind: 'analysis' | 'result'; summary: string }) => Promise<void>; stopLocalReview: (sessionId: string) => void } } = {};
+    const localReview = createLocalReviewRuntime({
+      persistence, localValidation, worktrees: worktreeActions, chat: persistence.chat, now,
+      onLocalEvent: async ({ actor, sessionId, jobId, kind, eventRef, summary }) => {
+        if (!localReviewBridge.chat) throw new Error('Chat is unavailable');
+        const person = await persistence.findUserById(actor.id);
+        if (!person || person.mustChangePassword) throw new Error('The person is unavailable');
+        await localReviewBridge.chat.continueLocalReview({ sessionId, actor: { ...actor, email: person.email }, jobId, kind, eventRef, summary });
+      },
+      onDisconnect: sessionId => localReviewBridge.chat?.stopLocalReview(sessionId),
+      assertRepositoryAccess: async (actor, repository) => {
+        const mine = options.connections?.(actor.id);
+        if (mine?.github && !(await mine.github.status()).connected) throw new LocalReviewError(503, 'Connect GitHub before transferring a workspace snapshot');
+        if (!mine?.repositories?.validationAccess) throw new LocalReviewError(503, 'GitHub repository access is unavailable');
+        try { await mine.repositories.validationAccess(repository); }
+        catch (error) {
+          const code = error && typeof error === 'object' && 'statusCode' in error ? error.statusCode : 503;
+          throw new LocalReviewError(code === 403 ? 403 : 503, 'Repository access cannot be verified with your GitHub account');
+        }
+      },
+      resolveBranch: async (actor, repository, branch) => {
+        const mine = options.connections?.(actor.id);
+        if (mine?.github && !(await mine.github.status()).connected) throw new LocalReviewError(503, 'Connect GitHub before reviewing a local repository');
+        const provider = mine?.repositories;
+        if (!provider?.validationAccess || !provider.validationBranch) throw new LocalReviewError(503, 'GitHub branch verification is unavailable');
+        try {
+          const identity = provider.validationIdentity && provider.assertValidationIdentity ? await provider.validationIdentity() : undefined;
+          await provider.validationAccess(repository);
+          const result = await provider.validationBranch(repository, branch);
+          if (identity !== undefined) await provider.assertValidationIdentity!(identity);
+          if (result.repository.toLowerCase() !== repository.toLowerCase() || result.branch !== branch || !/^[a-f0-9]{40}$/i.test(result.commitSha)) throw new LocalReviewError(503, 'GitHub returned an invalid published revision');
+          return result.commitSha;
+        } catch (error) {
+          if (error instanceof LocalReviewError) throw error;
+          const code = error && typeof error === 'object' && 'statusCode' in error ? error.statusCode : 503;
+          throw new LocalReviewError(code === 403 ? 403 : code === 404 ? 404 : 503, 'Published repository branch cannot be verified with your GitHub account');
+        }
+      },
+      resolveActor: async ({ id, organizationId }) => {
+        const user = await persistence.findUserById(id);
+        if (!user || user.mustChangePassword) return undefined;
+        const role = await persistence.organizations.role(organizationId, id);
+        return role ? { id, organizationId, role } : undefined;
+      },
+    });
+    registerLocalReviewRoutes(server, { runtime: localReview, authorize: (request, reply) => authorize(request, reply, true) });
     registerConnectionRoutes(server, {
       connections: options.connections, authorize: (request, reply) => authorize(request, reply, true),
-      githubOrganization: async (actor) => (await persistence.organizations.get(actor.organizationId!))?.githubOrganization,
       registered: async (actor) => [...new Set((await persistence.definitions.in(actor.organizationId!).projects()).flatMap((project) => project.repositories.map((repository) => repository.github)))],
       cloneTarget: (actor, repository) => repositoryTarget({ id: actor.id, organizationId: actor.organizationId! }, repository),
     });
     const runTokens = createRunTokens();
     registerMcpRoutes(server, {
-      management: createManagementTools({ persistence, now, connections: options.connections }),
+      management: createManagementTools({ persistence, now, connections: options.connections, localReview }),
       resolveActor: async (actor) => {
         const user = await persistence.findUserById(actor.id);
         if (!user || user.mustChangePassword) return undefined;
@@ -259,9 +310,9 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
         if (!role) return undefined;
         return { ...actor, role };
       },
-      localValidation, environments: environmentActions, githubOrganization: async (actor) => (await persistence.organizations.get(actor.organizationId))?.githubOrganization, worktrees: worktreeActions, tasks: persistence.tasks, definitions: persistence.definitions, importFolder: (actor, folder) => importFromHome(persistence, actor, folder, options.environment?.(actor.id).env.HOME, now()), repositories: (userId) => options.connections?.(userId).repositories, identity: (userId) => options.connections?.(userId).gitIdentity, tokens: runTokens, now,
+      localValidation, environments: environmentActions, worktrees: worktreeActions, tasks: persistence.tasks, definitions: persistence.definitions, importFolder: (actor, folder) => importFromHome(persistence, actor, folder, options.environment?.(actor.id).env.HOME, now()), repositories: (userId) => options.connections?.(userId).repositories, identity: (userId) => options.connections?.(userId).gitIdentity, tokens: runTokens, now,
     });
-    await registerChatRoutes(server, { persistence, runContext: mcpRunContext(runTokens, options.mcpUrl ?? `${base.origin}/api/mcp`), runner: options.agentRunner, workspace: async (run, actor) => {
+    localReviewBridge.chat = await registerChatRoutes(server, { persistence, runContext: mcpRunContext(runTokens, options.mcpUrl ?? `${base.origin}/api/mcp`), runner: options.agentRunner, workspace: async (run, actor) => {
       const definitions = persistence.definitions.in(actor.organizationId);
       return workspaces.prepare({
         // One folder per chat session (recreated for each run): runtimes remember the folder a conversation started in.
@@ -346,7 +397,7 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
     server.addHook('onClose', async () => { await options.publisher?.stop(); });
     registerMfaRoutes(server, { persistence, secondFactor, now, authenticate: (request, reply) => authenticate(request, reply), lock: (key, operation) => credentialLock.run(key, operation) });
     registerOrganizationRoutes(server, {
-      persistence, now, setupToken: () => setupToken, connections: options.connections,
+      persistence, now, setupToken: () => setupToken,
       authorize: (request, reply, admin = false) => authorize(request, reply, true, admin),
       authenticate: (request, reply) => authenticate(request, reply),
       onSetupComplete: () => { setupToken = undefined; if (options.setupTokenFile) void rm(options.setupTokenFile, { force: true }); },

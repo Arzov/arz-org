@@ -7,7 +7,11 @@ RUN pnpm install --frozen-lockfile
 COPY tsconfig.base.json tsconfig.json ./
 # The web app is built and served by the front service (docker/app.Dockerfile).
 COPY apps/api ./apps/api
+# The single-file foreground runner served by the API. Built here because workspace build output is not
+# part of the Docker context.
+COPY apps/local-runner ./apps/local-runner
 COPY packages ./packages
+RUN pnpm exec vite build --config apps/local-runner/vite.config.ts
 RUN pnpm prune --prod
 
 FROM node:24.22.0-bookworm-slim AS production

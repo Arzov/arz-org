@@ -25,10 +25,43 @@ export function createOpenCodeCredentials(home: string) {
     await writeFile(temporary, JSON.stringify(data, null, 2), { mode: 0o600 });
     await rename(temporary, file);
   }
+  const apiKey = (entry: { type?: unknown; key?: unknown } | undefined) => entry?.type === 'api' && typeof entry.key === 'string' ? entry.key : null;
+  function unifiedStatus(credentials: Record<string, { type?: unknown }>): { connected: boolean; configured: boolean } {
+    const zen = apiKey(credentials.opencode as { type?: unknown; key?: unknown } | undefined);
+    const go = apiKey(credentials['opencode-go'] as { type?: unknown; key?: unknown } | undefined);
+    return { connected: !!zen && zen === go, configured: !!zen || !!go };
+  }
   return {
     async list() {
       return Object.entries(await read()).map(([provider, entry]) => ({ provider, type: typeof entry?.type === 'string' ? entry.type : 'unknown' }))
         .sort((left, right) => left.provider.localeCompare(right.provider));
+    },
+    /** Server-internal use only: retrieve a provider key for its authenticated read-only usage request. */
+    async getApiKey(provider: string): Promise<string | null> {
+      if (!PROVIDER.test(provider)) return null;
+      const entry = (await read())[provider] as { type?: unknown; key?: unknown } | undefined;
+      return apiKey(entry);
+    },
+    /** One user-facing OpenCode key backs both internal Console and Go provider IDs. */
+    async getUnifiedStatus(): Promise<{ connected: boolean; configured: boolean }> {
+      const credentials = await read();
+      const zen = apiKey(credentials.opencode as { type?: unknown; key?: unknown } | undefined);
+      const go = apiKey(credentials['opencode-go'] as { type?: unknown; key?: unknown } | undefined);
+      return { connected: !!zen && zen === go, configured: !!zen || !!go };
+    },
+    async setUnifiedApiKey(raw: string): Promise<{ connected: boolean; configured: boolean }> {
+      const key = raw.trim();
+      if (!API_KEY.test(key)) throw new Error('Invalid provider or API key');
+      await write({ ...await read(),
+        opencode: { type: 'api', key },
+        'opencode-go': { type: 'api', key },
+      });
+      return { connected: true, configured: true };
+    },
+    async removeUnifiedApiKey(): Promise<{ connected: boolean; configured: boolean }> {
+      const { opencode: _zen, 'opencode-go': _go, ...rest } = await read();
+      await write(rest);
+      return { connected: false, configured: false };
     },
     async setApiKey(provider: string, raw: string) {
       // Keys are often pasted with surrounding spaces or a trailing newline.

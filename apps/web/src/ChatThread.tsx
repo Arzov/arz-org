@@ -1,4 +1,4 @@
-import { Bot, Brain, ChevronLeft, ChevronRight, CircleAlert, FileText, LoaderCircle, Plug, Search, Terminal, Trash2, Wrench, type LucideIcon } from 'lucide-react';
+import { Bot, Brain, ChevronLeft, ChevronRight, CircleAlert, FileText, LoaderCircle, Pencil, Plug, Search, Terminal, Trash2, Wrench, type LucideIcon } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AgentRun, ChatActivity, ChatMessage, ChatThread as Thread } from '../../../packages/domain/src/chat';
 import { HARNESS_NAMES, type RuntimeOption } from '../../../packages/domain/src/runtimes';
@@ -87,6 +87,8 @@ export function ChatThread({ sessionId, agents = [], projects, runtimes = [], on
   const [sending, setSending] = useState(false);
   const [stopping, setStopping] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [renamePending, setRenamePending] = useState(false);
   const chosen = useRef(false);
   const scroller = useRef<HTMLDivElement>(null);
   const path = `/api/chat/sessions/${encodeURIComponent(sessionId)}`;
@@ -164,6 +166,22 @@ export function ChatThread({ sessionId, agents = [], projects, runtimes = [], on
     }
   }
 
+  async function rename(event: React.FormEvent) {
+    event.preventDefault();
+    const title = (renaming ?? '').replace(/\s+/g, ' ').trim();
+    if (!title || !thread) return;
+    setRenamePending(true);
+    setSendError('');
+    try {
+      const data = await (await request(path, { title }, undefined, 'PATCH')).json() as { session: { title: string } };
+      setThread(current => current ? { ...current, session: { ...current.session, title: data.session.title } } : current);
+      setRenaming(null);
+      onUpdated?.();
+    } catch (error) {
+      setSendError(error instanceof ApiError && error.status === 401 ? 'Your session expired. Sign in again.' : failureMessage(error, 'Unable to rename this chat.'));
+    } finally { setRenamePending(false); }
+  }
+
   async function remove() {
     setSendError('');
     try {
@@ -175,7 +193,7 @@ export function ChatThread({ sessionId, agents = [], projects, runtimes = [], on
     }
   }
 
-  if (!thread) return <section className="chat-thread" aria-label="Chat">{loadError ? <p className="error" role="alert"><CircleAlert size={16} aria-hidden="true" />{loadError}</p> : <p className="loading" role="status">Loading chat…</p>}</section>;
+  if (!thread || thread.session.id !== sessionId) return <section className="chat-thread" aria-label="Chat">{loadError ? <p className="error" role="alert"><CircleAlert size={16} aria-hidden="true" />{loadError}</p> : <p className="loading" role="status">Loading chat…</p>}</section>;
 
   const topRuns = thread.runs.filter(run => run.parentRunId === null);
   const shownRuns = new Set(topRuns.map(run => run.id));
@@ -189,14 +207,23 @@ export function ChatThread({ sessionId, agents = [], projects, runtimes = [], on
       {onBack && <button type="button" className="ghost icon-button chat-back" aria-label="All chats" onClick={onBack}><ChevronLeft size={16} aria-hidden="true" /></button>}
       <h2>{thread.session.title}</h2>
       <span className="chat-header-meta">{HARNESS_NAMES[thread.session.harness]} · {thread.session.model}</span>
-      <Menu label="Chat actions" actions={[{ label: 'Delete chat', icon: Trash2, danger: true, onSelect: () => setConfirmDelete(true) }]} />
+      <Menu label="Chat actions" actions={[
+        { label: 'Rename chat', icon: Pencil, onSelect: () => { setSendError(''); setRenaming(thread.session.title); } },
+        { label: 'Delete chat', icon: Trash2, danger: true, onSelect: () => setConfirmDelete(true) },
+      ]} />
     </header>
+    {renaming !== null && <form className="notice chat-confirm" aria-label="Rename chat" onSubmit={event => void rename(event)}>
+      <label htmlFor="chat-title" className="sr-only">Chat title</label>
+      <input id="chat-title" autoFocus maxLength={80} value={renaming} onChange={event => setRenaming(event.target.value)} />
+      <span className="button-group"><button type="button" onClick={() => setRenaming(null)}>Cancel</button>
+        <button type="submit" className="primary" disabled={renamePending || !renaming.trim()}>{renamePending ? 'Saving…' : 'Save title'}</button></span>
+    </form>}
     {confirmDelete && <div className="notice is-warning chat-confirm" role="alertdialog" aria-label="Delete chat">
       <span>Delete this chat and its history? This cannot be undone.</span>
       <span className="button-group"><button type="button" onClick={() => setConfirmDelete(false)}>Cancel</button>
         <button type="button" className="danger solid" onClick={() => void remove()}>Delete chat</button></span>
     </div>}
-    <div className="chat-scroll" ref={scroller}>
+    <div className="chat-workspace"><div className="chat-main"><div className="chat-scroll" ref={scroller}>
       <div className="chat-column">
         {!thread.messages.length && !topRuns.length && <p className="muted">No messages yet. Ask the CEO to plan, review or work on a task.</p>}
         {orphans.map(message => message.role === 'user' ? own(message) : answer(message))}
@@ -209,11 +236,11 @@ export function ChatThread({ sessionId, agents = [], projects, runtimes = [], on
             <div className="turn-agent">
               <div className="turn-agent-label"><strong>CEO</strong><span>{HARNESS_NAMES[run.harness]} · {run.model}{run.effort ? ` · ${run.effort}` : ''}</span></div>
               {messages.filter(message => message.role === 'ceo').map(answer)}
-              {/* The work log always follows the answer: in sight while the agent writes, and kept there afterwards as the trace of its work. */}
-              <WorkBlock run={run} steps={steps} reports={messages.filter(message => message.role === 'worker')} delegated={delegated} />
               {run.status === 'failed' && run.error && (run.stopped
                 ? <p className="notice">Stopped. Send a new message to continue.</p>
                 : <p className="error"><CircleAlert size={16} aria-hidden="true" />{runFailure(run)}</p>)}
+              {/* The work log remains the final item in this agent turn. */}
+               <WorkBlock run={run} steps={steps} reports={messages.filter(message => message.role === 'worker')} delegated={delegated} />
             </div>
           </div>;
         })}
@@ -224,7 +251,8 @@ export function ChatThread({ sessionId, agents = [], projects, runtimes = [], on
       <Composer body={body} onBody={setBody} choice={choice} onChoice={next => { chosen.current = true; setChoice(next); }} agents={agents} runtimes={runtimes}
         projects={projects} project={project} onProject={next => { chosen.current = true; setProject(next); }}
         running={running} sending={sending} stopping={stopping} onSend={() => void send()} onStop={() => void stop()} placeholder="Ask for follow-up changes" />
-      <p className="composer-hint">Enter to send · Shift+Enter for a new line</p>
-    </div>
+       <p className="composer-hint">Enter to send · Shift+Enter for a new line</p>
+     </div>
+     </div></div>
   </section>;
 }

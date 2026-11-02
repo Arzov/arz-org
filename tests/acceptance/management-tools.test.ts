@@ -16,7 +16,6 @@ const organizations = {
   of: vi.fn(async () => [{ id: 'org-a', role: 'admin' }]), members: vi.fn(async () => [{ userId: 'person', role: 'collaborator' }]),
   setRole: vi.fn(async () => ({ userId: 'person', role: 'admin' })), remove: vi.fn(async () => undefined),
   create: vi.fn(async () => ({ id: 'new-org', key: 'NEW', name: 'New organization' })),
-  setGithubOrganization: vi.fn(async () => undefined),
 };
 const persistence = { tasks: { in: vi.fn(() => scope) }, organizations };
 const now = () => new Date('2026-10-31T12:00:00Z');
@@ -119,36 +118,9 @@ it('creates an organization as admin without silently retargeting the active run
   expect(result).toMatchObject({ organization: { id: 'new-org' }, activeOrganizationId: 'org-a' });
 });
 
-it('links a GitHub organization only after verifying the initiating admin membership', async () => {
-  const check = vi.fn(async () => 'member');
-  const connections = vi.fn(() => ({ githubMembership: { check } }));
-  const registry = createManagementTools({ persistence: persistence as never, now, connections: connections as never });
-  await registry.organization_github_link!.execute({ login: 'Acme' }, admin);
-  expect(check).toHaveBeenCalledWith('Acme');
-  expect(organizations.setGithubOrganization).toHaveBeenCalledWith('org-a', 'Acme');
-  expect(connections).toHaveBeenCalledWith('admin');
-  check.mockResolvedValueOnce('not-connected');
-  await expect(registry.organization_github_link!.execute({ login: 'Other' }, admin)).rejects.toMatchObject({ statusCode: 409 });
-  await expect(registry.organization_github_link!.execute({ login: 'Acme' }, collaborator)).rejects.toMatchObject({ statusCode: 403 });
-  await registry.organization_github_unlink!.execute({ confirmation: 'unlink' }, admin);
-  expect(organizations.setGithubOrganization).toHaveBeenCalledWith('org-a', null);
-});
-
-it('reads GitHub link status and fails nonmember or missing-connector linking without mutating the association', async () => {
-  const linkedOrganizations = { ...organizations, get: vi.fn(async (): Promise<{ id: string; githubOrganization: string | null }> => ({ id: 'org-a', githubOrganization: 'Acme' })) };
-  const check = vi.fn(async () => 'member');
-  const options = { persistence: { ...persistence, organizations: linkedOrganizations } as never, now };
-  const registry = createManagementTools({ ...options, connections: (() => ({ githubMembership: { check } })) as never });
-  expect(await registry.organization_github_get!.execute({}, admin)).toEqual({ login: 'Acme', membership: 'member' });
-  check.mockResolvedValueOnce('not-member');
-  await expect(registry.organization_github_link!.execute({ login: 'Other' }, admin)).rejects.toMatchObject({ statusCode: 409 });
-  expect(organizations.setGithubOrganization).not.toHaveBeenCalled();
-
-  const disconnected = createManagementTools({ ...options, connections: (() => ({})) as never });
-  expect(await disconnected.organization_github_get!.execute({}, admin)).toEqual({ login: 'Acme', membership: 'not-connected' });
-  await expect(disconnected.organization_github_link!.execute({ login: 'Other' }, admin)).rejects.toMatchObject({ statusCode: 409 });
-  expect(organizations.setGithubOrganization).not.toHaveBeenCalled();
-
-  linkedOrganizations.get.mockResolvedValueOnce({ id: 'org-a', githubOrganization: null });
-  expect(await registry.organization_github_get!.execute({}, admin)).toEqual({ login: null, membership: 'unlinked' });
+it('does not expose tools for an organization-wide GitHub link', () => {
+  const registry = tools();
+  expect('organization_github_get' in registry).toBe(false);
+  expect('organization_github_link' in registry).toBe(false);
+  expect('organization_github_unlink' in registry).toBe(false);
 });

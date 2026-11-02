@@ -44,17 +44,91 @@ async function codex(run: CommandRunner): Promise<RuntimeUsage> {
   return { harness: 'codex', available: true, plan, windows, spend: null, note: null };
 }
 
-/** OpenCode exposes no subscription quota; `opencode stats` reports what this server spent. */
-async function opencode(run: CommandRunner): Promise<RuntimeUsage> {
-  const result = await run('opencode', ['stats', '--days', '7']);
-  if (!result) return unavailable('opencode', 'OpenCode is not installed.');
-  const value = (label: string) => new RegExp(`│\\s*${label}\\s+(\\S+)\\s*│`).exec(result.stdout)?.[1];
-  const cost = value('Total Cost');
-  if (!cost) return unavailable('opencode', 'OpenCode reported no usage yet.');
+const GO_STATUS_URL = 'https://opencode.ai/console/api/go/status';
+const GO_USAGE_URL = 'https://opencode.ai/zen/go/v1/usage';
+interface PercentWindow { status?: unknown; percent?: unknown; resetsAt?: unknown; usagePercent?: unknown; resetInSec?: unknown }
+interface Meter { limitMicroCents?: unknown; usedMicroCents?: unknown; resetsAt?: unknown }
+interface GoStatusResponse { useBalance?: unknown; access?: { meters?: { fiveHour?: Meter; week?: Meter; month?: Meter } } }
+interface GoUsageResponse {
+  useBalance?: unknown;
+  usage?: { rolling?: PercentWindow; weekly?: PercentWindow; monthly?: PercentWindow };
+  rollingUsage?: PercentWindow;
+  weeklyUsage?: PercentWindow;
+  monthlyUsage?: PercentWindow;
+}
+
+function resetsAt(value: unknown, now: number, seconds?: unknown): string | null {
+  if (typeof value === 'string' && !Number.isNaN(Date.parse(value))) return value;
+  if (typeof seconds === 'number' && Number.isFinite(seconds) && seconds >= 0) return new Date(now + seconds * 1000).toISOString();
+  return null;
+}
+/** Current production shape: `{status, percent, resetsAt}`; the older PR used `{usagePercent, resetInSec}`. */
+function percentWindow(label: string, value: PercentWindow | undefined, now: number): UsageWindow | undefined {
+  if (!value) return undefined;
+  const percent = typeof value.percent === 'number' ? value.percent : value.usagePercent;
+  if (typeof percent !== 'number' || !Number.isFinite(percent)) return undefined;
+  const usedPercent = String(value.status) === 'rate-limited' ? 100 : Math.max(0, Math.min(100, Math.floor(percent)));
+  return { label, usedPercent, resetsAt: resetsAt(value.resetsAt, now, value.resetInSec) };
+}
+/** `/console/api/go/status` reports each meter as used/limit micro-cents plus an ISO reset. */
+function meterWindow(label: string, meter: Meter | undefined): UsageWindow | undefined {
+  if (!meter) return undefined;
+  const limit = Number(meter.limitMicroCents);
+  const used = Number(meter.usedMicroCents);
+  if (!Number.isFinite(limit) || !Number.isFinite(used) || limit <= 0 || used < 0) return undefined;
+  return { label, usedPercent: Math.max(0, Math.min(100, Math.floor((used / limit) * 100))), resetsAt: resetsAt(meter.resetsAt, Date.now()) };
+}
+
+/** Subscription meters come from the key-authenticated OpenCode Console endpoints; local spend is not shown here. */
+async function opencode(options: { openCodeGoKey?: () => Promise<string | null>; fetch: typeof globalThis.fetch }): Promise<RuntimeUsage> {
+  const goKey = await (options.openCodeGoKey?.().catch(() => null) ?? Promise.resolve(null));
+  if (!goKey) return unavailable('opencode', 'Connect an OpenCode API key with an active subscription to see rolling, weekly and monthly limits.');
+  let windows: UsageWindow[] = [];
+  let extraUsage: boolean | undefined;
+  let goNote = '';
+  const headers = { Authorization: `Bearer ${goKey}` };
+  let settled = false;
+  // Preferred: the Console status carries the Extra Usage flag plus used/limit meters.
+  try {
+    const status = await options.fetch(GO_STATUS_URL, { headers, cache: 'no-store' });
+    if (status.status === 401) { goNote = 'OpenCode rejected the API key. Reconnect OpenCode to refresh usage.'; settled = true; }
+    else if (status.ok) {
+      const payload = await status.json() as GoStatusResponse;
+      const meters = payload.access?.meters;
+      windows = [
+        meterWindow('Rolling 5-hour', meters?.fiveHour),
+        meterWindow('Weekly', meters?.week),
+        meterWindow('Monthly', meters?.month),
+      ].filter((entry): entry is UsageWindow => !!entry);
+      if (typeof payload.useBalance === 'boolean') extraUsage = payload.useBalance;
+      if (windows.length) settled = true;
+    }
+  } catch { /* fall back to the percentage endpoint */ }
+  if (!settled) {
+    try {
+      const response = await options.fetch(GO_USAGE_URL, { headers, cache: 'no-store' });
+      if (response.status === 401) goNote = 'OpenCode rejected the API key. Reconnect OpenCode to refresh usage.';
+      else if (response.status === 403) goNote = 'This OpenCode account has no active subscription usage.';
+      else if (!response.ok) goNote = 'OpenCode usage is temporarily unavailable.';
+      else {
+        const payload = await response.json() as GoUsageResponse;
+        const now = Date.now();
+        const rolling = payload.usage ? payload.usage.rolling : payload.rollingUsage;
+        const weekly = payload.usage ? payload.usage.weekly : payload.weeklyUsage;
+        const monthly = payload.usage ? payload.usage.monthly : payload.monthlyUsage;
+        windows = [
+          percentWindow('Rolling 5-hour', rolling, now),
+          percentWindow('Weekly', weekly, now),
+          percentWindow('Monthly', monthly, now),
+        ].filter((entry): entry is UsageWindow => !!entry);
+        if (typeof payload.useBalance === 'boolean') extraUsage = payload.useBalance;
+        if (!windows.length) goNote = 'OpenCode returned no recognized usage windows.';
+      }
+    } catch { goNote = 'OpenCode usage is temporarily unavailable.'; }
+  }
   return {
-    harness: 'opencode', available: true, plan: null, windows: [],
-    spend: { period: 'Last 7 days on this server', cost, input: value('Input') ?? '0', output: value('Output') ?? '0' },
-    note: 'OpenCode Go limits are not exposed by the CLI; see opencode.ai for the subscription balance.',
+    harness: 'opencode', available: true, plan: windows.length ? 'OpenCode' : null, windows, spend: null, note: goNote || null,
+    ...(extraUsage !== undefined ? { extraUsage } : {}),
   };
 }
 
@@ -62,10 +136,13 @@ async function opencode(run: CommandRunner): Promise<RuntimeUsage> {
  * Provider usage, one provider at a time: reading Claude's takes seconds, so each provider answers on its own, the last
  * reading is served at once and refreshed in the background, and `refresh` waits for a new one.
  */
-export function createUsageReader(options: { run: CommandRunner; ttlMs?: number; cacheDir?: string }) {
+export function createUsageReader(options: { run: CommandRunner; ttlMs?: number; cacheDir?: string; openCodeGoKey?: () => Promise<string | null>; fetch?: typeof globalThis.fetch }) {
   const ttlMs = options.ttlMs ?? 60_000;
-  const readers = { claude, codex, opencode } satisfies Record<Harness, (run: CommandRunner) => Promise<RuntimeUsage>>;
-  const checks = Object.fromEntries(HARNESSES.map((harness) => [harness, staleWhileRevalidate(() => readers[harness](options.run), {
+  const readers: Record<Harness, () => Promise<RuntimeUsage>> = {
+    claude: () => claude(options.run), codex: () => codex(options.run),
+    opencode: () => opencode({ openCodeGoKey: options.openCodeGoKey, fetch: options.fetch ?? globalThis.fetch }),
+  };
+  const checks = Object.fromEntries(HARNESSES.map((harness) => [harness, staleWhileRevalidate(() => readers[harness](), {
     ttlMs, ...options.cacheDir ? { store: fileStore<RuntimeUsage>(join(options.cacheDir, `usage-${harness}.json`)) } : {},
   })])) as Record<Harness, ReturnType<typeof staleWhileRevalidate<RuntimeUsage>>>;
   return {

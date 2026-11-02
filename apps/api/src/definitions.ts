@@ -105,6 +105,10 @@ export function registerDefinitionRoutes(server: FastifyInstance, options: {
     const result = await definitions.updateProject(keyParams.parse(request.params).key, projectInput.parse(request.body), actor, now());
     return { project: result.project, task: task(result.task) };
   }));
+  server.delete('/api/projects/:key', route(async (request, _reply, actor, definitions) => {
+    const result = await definitions.deleteProject(keyParams.parse(request.params).key, actor, now());
+    return { deleted: true, task: task(result.task) };
+  }));
   server.post('/api/projects/:key/repositories', route(async (request, reply, actor, definitions) => {
     const result = await definitions.addRepository(keyParams.parse(request.params).key, repositoryInput.parse(request.body), actor, now());
     return reply.code(201).send({ repository: result.repository, task: task(result.task) });

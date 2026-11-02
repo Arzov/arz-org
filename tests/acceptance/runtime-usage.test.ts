@@ -27,6 +27,64 @@ function runner(outputs: Partial<Record<string, string | null>>): CommandRunner 
 }
 
 describe('subscription usage on the Connectors page', () => {
+  it('reads subscription meters from Console status with the stored key and never echoes it', async () => {
+    const goKey = 'oc_synthetic_go_key_789';
+    const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      expect(String(input)).toBe('https://opencode.ai/console/api/go/status');
+      expect(init?.headers).toEqual({ Authorization: `Bearer ${goKey}` });
+      return new Response(JSON.stringify({ useBalance: true, access: { meters: {
+        fiveHour: { limitMicroCents: '1200000000', usedMicroCents: '276000000', resetsAt: '2026-11-02T21:14:32.000Z' },
+        week: { limitMicroCents: '3000000000', usedMicroCents: '1230000000', resetsAt: '2026-11-09T00:00:00.000Z' },
+        month: { limitMicroCents: '6000000000', usedMicroCents: '6000000000', resetsAt: '2026-11-06T15:39:20.000Z' },
+      } } }), { status: 200 });
+    });
+    const result = await createUsageReader({ run: runner({ opencode: stats }), openCodeGoKey: async () => goKey, fetch }).usage(false, 'opencode');
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(result[0]).toMatchObject({ harness: 'opencode', available: true, plan: 'OpenCode',
+      windows: [
+        { label: 'Rolling 5-hour', usedPercent: 23, resetsAt: '2026-11-02T21:14:32.000Z' },
+        { label: 'Weekly', usedPercent: 41, resetsAt: '2026-11-09T00:00:00.000Z' },
+        { label: 'Monthly', usedPercent: 100, resetsAt: '2026-11-06T15:39:20.000Z' },
+      ],
+      spend: null,
+      extraUsage: true,
+    });
+    expect(JSON.stringify(result)).not.toContain(goKey);
+  });
+
+  it('falls back to the percentage usage endpoint when Console status is unavailable', async () => {
+    const goKey = 'oc_synthetic_go_key_789';
+    const fetch = vi.fn(async (input: RequestInfo | URL) => String(input) === 'https://opencode.ai/console/api/go/status'
+      ? new Response('', { status: 404 })
+      : new Response(JSON.stringify({ usage: {
+        rolling: { status: 'ok', percent: 34, resetsAt: '2026-11-02T21:14:32.000Z' },
+        weekly: { status: 'ok', percent: 16, resetsAt: '2026-11-09T00:00:00.000Z' },
+        monthly: { status: 'rate-limited', percent: 99, resetsAt: '2026-11-06T15:39:20.000Z' },
+      } }), { status: 200 }));
+    const result = await createUsageReader({ run: runner({ opencode: stats }), openCodeGoKey: async () => goKey, fetch }).usage(false, 'opencode');
+    expect(fetch.mock.calls.map(([url]) => String(url))).toEqual(['https://opencode.ai/console/api/go/status', 'https://opencode.ai/zen/go/v1/usage']);
+    expect(result[0]!.windows).toEqual([
+      { label: 'Rolling 5-hour', usedPercent: 34, resetsAt: '2026-11-02T21:14:32.000Z' },
+      { label: 'Weekly', usedPercent: 16, resetsAt: '2026-11-09T00:00:00.000Z' },
+      { label: 'Monthly', usedPercent: 100, resetsAt: '2026-11-06T15:39:20.000Z' },
+    ]);
+  });
+
+  it('does not call OpenCode usage without a key and explains missing entitlement or upstream failures', async () => {
+    const fetch = vi.fn(async () => new Response(JSON.stringify({ error: { type: 'EntitlementError', message: 'OpenCode Go subscription required.' } }), { status: 403 }));
+    const noKey = await createUsageReader({ run: runner({ opencode: stats }), fetch }).usage(false, 'opencode');
+    expect(fetch).not.toHaveBeenCalled();
+    expect(noKey[0]).toMatchObject({ plan: null, windows: [], note: expect.stringMatching(/Connect an OpenCode API key/) });
+    expect(noKey[0]!.note).not.toMatch(/\b(?:Go|Zen)\b/);
+
+    const noSubscription = await createUsageReader({ run: runner({ opencode: stats }), openCodeGoKey: async () => 'oc_synthetic_go_key_789', fetch }).usage(false, 'opencode');
+    expect(noSubscription[0]).toMatchObject({ available: true, windows: [], note: expect.stringMatching(/subscription|permission/i) });
+    expect(noSubscription[0]!.note).not.toMatch(/\b(?:Go|Zen)\b/);
+
+    const broken = await createUsageReader({ run: runner({ opencode: stats }), openCodeGoKey: async () => 'oc_synthetic_go_key_789', fetch: vi.fn(async () => new Response('not json', { status: 200 })) }).usage(false, 'opencode');
+    expect(broken[0]).toMatchObject({ windows: [], note: expect.stringMatching(/OpenCode usage is temporarily unavailable/i) });
+  });
+
   it('reads Claude and Codex limit windows and OpenCode local spend from their CLIs', async () => {
     const run = runner({ claude: JSON.stringify({ result: claudeText }), codex: codexLines.join('\n'), opencode: stats });
     const [claude, codex, opencode] = await createUsageReader({ run }).usage();
@@ -39,14 +97,14 @@ describe('subscription usage on the Connectors page', () => {
       { label: '5-hour window', usedPercent: 4, resetsAt: new Date(1793086675 * 1000).toISOString() },
       { label: 'Weekly', usedPercent: 28, resetsAt: new Date(1793633400 * 1000).toISOString() },
     ] });
-    expect(opencode).toMatchObject({ available: true, windows: [], spend: { period: 'Last 7 days on this server', cost: '$1.25', input: '34.2K', output: '1.6K' }, note: expect.stringMatching(/opencode\.ai/) });
-    expect(run.calls.map(({ command, args }) => [command, ...args].join(' '))).toEqual(['claude -p /usage --output-format json', 'codex app-server', 'opencode stats --days 7']);
+    expect(opencode).toMatchObject({ available: false, spend: null, windows: [], note: expect.stringMatching(/Connect an OpenCode API key/) });
+    expect(run.calls.map(({ command, args }) => [command, ...args].join(' '))).toEqual(['claude -p /usage --output-format json', 'codex app-server']);
     expect(run.calls[1]!.stdin!.trim().split('\n').map((line) => JSON.parse(line).method)).toEqual(['initialize', 'initialized', 'account/rateLimits/read']);
   });
 
   it('explains missing CLIs, disconnected accounts and unreadable output, and caches until refreshed', async () => {
     const missing = await createUsageReader({ run: runner({}) }).usage();
-    expect(missing.map((entry) => [entry.available, entry.note])).toEqual([[false, 'Claude Code is not installed.'], [false, 'Codex is not installed.'], [false, 'OpenCode is not installed.']]);
+    expect(missing.map((entry) => [entry.available, entry.note])).toEqual([[false, 'Claude Code is not installed.'], [false, 'Codex is not installed.'], [false, 'Connect an OpenCode API key with an active subscription to see rolling, weekly and monthly limits.']]);
     const odd = runner({
       claude: JSON.stringify({ result: 'Not logged in' }), opencode: 'no data',
       codex: '{"id":2,"result":{"rateLimits":{"primary":{"usedPercent":10,"windowDurationMins":1440},"secondary":{"usedPercent":1,"windowDurationMins":120},"planType":null}}}',
@@ -55,18 +113,18 @@ describe('subscription usage on the Connectors page', () => {
     const [claude, codex, opencode] = await reader.usage();
     expect(claude!.note).toMatch(/no subscription limits/);
     expect(codex).toMatchObject({ plan: null, windows: [{ label: '1-day window', resetsAt: null }, { label: '2-hour window' }] });
-    expect(opencode!.note).toBe('OpenCode reported no usage yet.');
+    expect(opencode!.note).toMatch(/Connect an OpenCode API key/);
     await reader.usage();
-    expect(odd.calls).toHaveLength(3);
+    expect(odd.calls).toHaveLength(2);
     await reader.usage(true);
-    expect(odd.calls).toHaveLength(6);
+    expect(odd.calls).toHaveLength(4);
     const sparse = await createUsageReader({ run: runner({
       claude: JSON.stringify({ result: 'Current session: 5% used' }), opencode: '│Total Cost   $0.00 │',
       codex: '{"id":2,"result":{"rateLimits":{"primary":null,"secondary":{"usedPercent":"x"}}}}',
     }) }).usage();
     expect(sparse[0]).toMatchObject({ plan: null, windows: [{ label: 'Current session', usedPercent: 5, resetsAt: null }] });
     expect(sparse[1]!.windows).toEqual([]);
-    expect(sparse[2]!.spend).toMatchObject({ cost: '$0.00', input: '0', output: '0' });
+    expect(sparse[2]!.spend).toBeNull();
     const broken = await createUsageReader({ run: runner({ claude: 'not json', codex: '{"id":2,"error":{"message":"auth"}}', opencode: stats }) }).usage();
     expect(broken[0]!.note).toBe('Connect Claude Code to see its usage.');
     expect(broken[1]!.note).toMatch(/Connect Codex/);

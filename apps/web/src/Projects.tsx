@@ -96,13 +96,19 @@ export function ProjectsPage({ data, user, onSessionExpired, onChanged }: { data
   const [editing, setEditing] = useState<{ project?: Project } | null>(null);
   const [repository, setRepository] = useState<{ project: Project; repository?: Repository } | null>(null);
   const [removing, setRemoving] = useState<{ project: Project; repository: Repository } | null>(null);
+  const [removingProject, setRemovingProject] = useState<Project | null>(null);
   const removal = useWrite(onSessionExpired);
+  const projectRemoval = useWrite(onSessionExpired);
   // Registering a repository never grants access: each person sees what GitHub lets them do.
   const access = useRepositoryAccess(onSessionExpired);
   const projects = data.projects.filter(project => !project.system && project.key !== 'ORG');
 
-  function saved(message: string) { setEditing(null); setRepository(null); setRemoving(null); setNotice(message); onChanged(); }
+  function saved(message: string) { setEditing(null); setRepository(null); setRemoving(null); setRemovingProject(null); setNotice(message); onChanged(); }
   const open = <T,>(set: (value: T) => void) => (value: T) => { setNotice(''); set(value); };
+  async function removeProject(target: Project) {
+    const result = await projectRemoval.run(() => send<{ task: RecordedTask }>(projectPath(target), undefined, 'DELETE'), 'Unable to delete the project.');
+    if (result) saved(recorded(`${target.name} was deleted.`, result.task));
+  }
   async function remove(target: { project: Project; repository: Repository }) {
     const result = await removal.run(() => send<{ task: RecordedTask }>(`${projectPath(target.project)}/repositories/${encodeURIComponent(target.repository.id)}`, undefined, 'DELETE'), 'Unable to remove the repository.');
     if (result) saved(recorded(`${target.repository.github} was removed.`, result.task));
@@ -112,7 +118,9 @@ export function ProjectsPage({ data, user, onSessionExpired, onChanged }: { data
     return <>
       {project.repositories?.length ? <ul className="repository-purposes" aria-label={`${project.name} repositories`}>{project.repositories.map(entry => <li key={entry.id}>
         <FolderGit2 size={16} aria-hidden="true" />
-        <div><a href={`https://github.com/${entry.github}`} target="_blank" rel="noopener noreferrer">{entry.github.split('/')[1]}</a> <Badge tone="solid">{entry.layer}</Badge>{ACCESS_LABELS[access.access[entry.github]!] && <> <Badge tone={ACCESS_LABELS[access.access[entry.github]!]!.tone}>{ACCESS_LABELS[access.access[entry.github]!]!.label}</Badge></>}<p>{entry.purpose}</p><BranchModelSummary model={entry.branchModel} /></div>
+        <div><a href={`https://github.com/${entry.github}`} target="_blank" rel="noopener noreferrer">{entry.github.split('/')[1]}</a> <Badge tone="solid">{entry.layer}</Badge>{ACCESS_LABELS[access.access[entry.github]!] && <> <Badge tone={ACCESS_LABELS[access.access[entry.github]!]!.tone}>{ACCESS_LABELS[access.access[entry.github]!]!.label}</Badge></>}<p>{entry.purpose}</p>
+          {access.access[entry.github] === 'none' && <p className="notice is-warning">Your GitHub account cannot access {entry.github}. Ask the repository owner or GitHub organization admin to grant access. Adding a project reference does not grant GitHub access.</p>}
+          <BranchModelSummary model={entry.branchModel} /></div>
         {admin && <Menu label={`Actions for ${entry.github}`} actions={[
           { label: 'Edit repository', icon: Pencil, onSelect: () => open(setRepository)({ project, repository: entry }) },
           { label: 'Remove repository', icon: Trash2, danger: true, onSelect: () => { removal.setError(''); open(setRemoving)({ project, repository: entry }); } },
@@ -131,6 +139,7 @@ export function ProjectsPage({ data, user, onSessionExpired, onChanged }: { data
         <span className="project-icon" aria-hidden="true">{(project.acronym ?? project.name).slice(0, 5).toUpperCase()}</span>
         <div><h2>{project.name}</h2><p>{project.description || 'No description yet.'}</p></div>
         {admin && <Button icon={Pencil} aria-label={`Edit ${project.name}`} onClick={() => open(setEditing)({ project })}>Edit</Button>}
+        {admin && <Button icon={Trash2} aria-label={`Delete ${project.name}`} onClick={() => { projectRemoval.setError(''); open(setRemovingProject)(project); }}>Delete</Button>}
       </div>
       {repositoryControls(project)}
     </li>)}</ul>
@@ -139,6 +148,9 @@ export function ProjectsPage({ data, user, onSessionExpired, onChanged }: { data
     {repository && <RepositoryEditor project={repository.project} repository={repository.repository} onSessionExpired={onSessionExpired} onClose={() => setRepository(null)} onSaved={saved} />}
     {removing && <Confirm title={`Remove ${removing.repository.github}?`} action="Remove repository" pending={removal.pending} error={removal.error} onClose={() => setRemoving(null)} onConfirm={() => void remove(removing)}>
       <p>The repository leaves {removing.project.name}. Tasks keep their references. The change is recorded as an ORG task.</p>
+    </Confirm>}
+    {removingProject && <Confirm title={`Delete ${removingProject.name}?`} action="Delete project" pending={projectRemoval.pending} error={projectRemoval.error} onClose={() => setRemovingProject(null)} onConfirm={() => void removeProject(removingProject)}>
+      <p>The project and its repository registrations are removed. It is recorded as an ORG task. A project that still has tasks or chats cannot be deleted.</p>
     </Confirm>}
   </div>;
 }

@@ -122,6 +122,31 @@ export function createChatStore(transactions: Transactions) {
         };
       });
     },
+    /** An authorized local event starts a CEO run, never a forged human message or an invented model choice. */
+    beginLocalEvent(input: { id: string; actor: Owner; eventRef: string; presetSession: boolean; now: Date }): Promise<BegunRun> {
+      return transaction(async () => {
+        if (!/^[A-Za-z0-9:-]{1,100}$/.test(input.eventRef)) throw new TaskError(400, 'Invalid local event');
+        const session = await owned(input.id, input.actor);
+        const [active] = await db().select({ id: schema.chatRun.id }).from(schema.chatRun).where(and(
+          eq(schema.chatRun.sessionId, session.id), eq(schema.chatRun.status, 'running'), isNull(schema.chatRun.parentRunId)));
+        if (active) throw new TaskError(409, 'The agent is already working in this session');
+        const [repeated] = await db().select({ id: schema.chatRun.id }).from(schema.chatRun).where(and(
+          eq(schema.chatRun.sessionId, session.id), eq(schema.chatRun.origin, 'local-event'), eq(schema.chatRun.externalRef, input.eventRef)));
+        if (repeated) throw new TaskError(409, 'Local event was already handled');
+        const key = { sessionId: session.id, agentKey: session.agentKey, harness: session.harness };
+        let [runtime] = await db().select().from(schema.chatRuntimeSession).where(runtimeKey(key));
+        if (!runtime) [runtime] = await db().insert(schema.chatRuntimeSession).values({ ...key, runtimeSessionId: input.presetSession ? randomUUID() : null }).returning();
+        const unseen = await db().select({ role: schema.chatMessage.role, body: schema.chatMessage.body }).from(schema.chatMessage)
+          .where(and(eq(schema.chatMessage.sessionId, session.id), gt(schema.chatMessage.seq, runtime!.syncedSeq)))
+          .orderBy(asc(schema.chatMessage.seq));
+        const runId = randomUUID();
+        await db().insert(schema.chatRun).values({ id: runId, ...key, model: session.model, effort: session.effort,
+          origin: 'local-event', externalRef: input.eventRef, description: `Local review ${input.eventRef}`, status: 'running', initiatedBy: input.actor.id, startedAt: input.now });
+        await db().update(schema.chatSession).set({ updatedAt: input.now }).where(eq(schema.chatSession.id, session.id));
+        return { ...key, effort: session.effort, runId, unseen, runtimeSessionId: runtime!.runtimeSessionId,
+          resume: runtime!.started && runtime!.runtimeSessionId !== null };
+      });
+    },
     append,
     activity(run: Pick<BegunRun, 'sessionId' | 'runId'>, agent: 'ceo' | 'worker', text: string, now: Date, kind: ActivityKind = 'tool') {
       return transaction(async () => {
@@ -158,6 +183,14 @@ export function createChatStore(transactions: Transactions) {
       });
     },
     /** Deletes a session with its messages, runs, activity and runtime-session links; never while a run is active. */
+    /** Renames a session without touching its activity order or its agent-authored history. */
+    async rename(id: string, owner: Owner, title: string): Promise<ChatSession> {
+      const session = await owned(id, owner);
+      const clean = title.replace(/\s+/g, ' ').trim().slice(0, TITLE_LENGTH);
+      if (!clean) throw new TaskError(400, 'A chat title cannot be empty');
+      if (clean !== session.title) await db().update(schema.chatSession).set({ title: clean, titled: true }).where(eq(schema.chatSession.id, id));
+      return { ...sessionDTO({ ...session, title: clean, titled: true }), taskId: (await db().select().from(schema.chatTaskLink).where(eq(schema.chatTaskLink.sessionId, id)))[0]?.taskId ?? null };
+    },
     remove(id: string, owner: Owner) {
       return transaction(async () => {
         await owned(id, owner);

@@ -37,7 +37,7 @@ export interface AgentRun {
   harness: Harness;
   model: string;
   effort: ChatEffort | null;
-  origin: 'selected' | 'inherited';
+  origin: 'selected' | 'inherited' | 'local-event';
   parentRunId: string | null;
   status: RunStatus;
   description: string;

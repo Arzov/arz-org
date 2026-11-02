@@ -44,7 +44,7 @@ export function createWorktrees(options: {
 
   async function inspect(path: string) {
     const status = await run('git', ['-C', path, 'status', '--porcelain']);
-    const unpushed = await run('git', ['-C', path, 'log', '--branches', '--not', '--remotes', '--oneline']);
+    const unpushed = await run('git', ['-C', path, 'log', 'HEAD', '--not', '--remotes', '--oneline']);
     return { dirty: !!status?.stdout.trim(), unpushed: !!unpushed?.stdout.trim() };
   }
 
@@ -53,6 +53,25 @@ export function createWorktrees(options: {
     async state(path: string) {
       if (!owned(resolve(path))) throw new CloneError(400, 'That folder is not one of your worktrees.');
       return inspect(resolve(path));
+    },
+    /** The current full commit ID of one owned worktree, independent of uncommitted files. */
+    async revision(path: string): Promise<string> {
+      const target = resolve(path);
+      if (!owned(target)) throw new CloneError(400, 'That folder is not one of your worktrees.');
+      const result = await run('git', ['-C', target, 'rev-parse', '--verify', 'HEAD^{commit}']);
+      const sha = first(result?.stdout);
+      if (result?.code !== 0 || !/^[a-f0-9]{40}$/i.test(sha)) throw new CloneError(409, 'Worktree has no verifiable full Git commit.');
+      return sha;
+    },
+    /** Git's tracked plus nonignored untracked filenames; bounded before any file is read. */
+    async files(path: string): Promise<string[]> {
+      const target = resolve(path);
+      if (!owned(target)) throw new CloneError(400, 'That folder is not one of your worktrees.');
+      const result = await run('git', ['-C', target, 'ls-files', '--cached', '--others', '--exclude-standard', '-z'], { until: output => output.length > 64 * 1024 });
+      if (result?.code !== 0 || result.stdout.length > 64 * 1024) throw new CloneError(409, 'Worktree source file list cannot be safely captured');
+      const paths = result.stdout.split('\0').filter(Boolean);
+      if (paths.length > 200) throw new CloneError(409, 'Worktree source file count exceeds snapshot limit');
+      return paths;
     },
     /** A folder on a branch of the person's own copy (made and refreshed here if needed). */
     async add(input: { organization: string; repository: string; branch: string; base?: string }): Promise<Worktree> {
