@@ -145,4 +145,21 @@ describe('worktrees for parallel work, with no naming scheme of their own', () =
     await expect(fakes().worktrees.remove(join(workspaces(), 'ARZ', 'u2', 'Arzov', 'stg-api', 'abcd1234'))).rejects.toMatchObject({ statusCode: 400 });
     await expect(fakes().worktrees.add({ organization: '../x', repository: 'Arzov/stg-api', branch: 'topic' })).rejects.toMatchObject({ statusCode: 400 });
   });
+  it('reports per-file Git state for the file explorer, and only for the person\'s own folders', async () => {
+    const output = [' M a.txt', 'A  added.txt', ' D gone.txt', 'R  new.txt\0old.txt', '?? fresh.txt', '!! .env'].join('\0') + '\0';
+    const commands: string[] = [];
+    const run: CommandRunner = async (command, args) => {
+      commands.push([command, ...args].join(' '));
+      return { code: args.includes('status') ? 0 : 1, stdout: args.includes('status') ? output : '' };
+    };
+    const worktrees = createWorktrees({ run, workspaces: workspaces(), person: 'u1', legacyRoot: join(home, 'work'), clones: { ensure: async () => { throw new Error('unused'); } } as never });
+    const own = join(workspaces(), 'ARZ', 'u1', 'acme', 'web', 'abcd1234');
+    expect(await worktrees.status(own)).toEqual({ 'a.txt': 'modified', 'added.txt': 'added', 'gone.txt': 'deleted', 'new.txt': 'renamed', 'fresh.txt': 'untracked', '.env': 'ignored' });
+    expect(commands.some(line => line.includes('--ignored=matching'))).toBe(true);
+    await expect(worktrees.status(join(workspaces(), 'ARZ', 'u2', 'acme', 'web', 'abcd1234'))).rejects.toMatchObject({ statusCode: 400 });
+    // A Git that cannot answer leaves the tree usable without state rather than failing the whole panel.
+    const failing = createWorktrees({ run: async () => ({ code: 128, stdout: '' }), workspaces: workspaces(), person: 'u1', legacyRoot: join(home, 'work'), clones: { ensure: async () => { throw new Error('unused'); } } as never });
+    expect(await failing.status(own)).toEqual({});
+  });
+
 });

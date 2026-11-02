@@ -1,4 +1,4 @@
-import { CircleAlert, Plug, Square, SquarePen } from 'lucide-react';
+import { CircleAlert, FolderTree, Plug, Square, SquarePen } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ChatSession } from '../../../packages/domain/src/chat';
 import { HARNESS_NAMES, type RuntimeOption } from '../../../packages/domain/src/runtimes';
@@ -10,6 +10,7 @@ import { LocalReviewCard } from './LocalReviewCard';
 import { defaultChoice, type RuntimeChoice } from './RuntimePicker';
 import { reachable, useRepositoryAccess } from './access';
 import { taskChatPrompt, type TaskChatDraft } from './taskChat';
+import { FileViewer, WorktreeFiles } from './WorktreeFiles';
 import { PanelResizer, usePanelSettings } from './ui/PanelSettings';
 
 function ago(iso: string) {
@@ -23,6 +24,7 @@ function ago(iso: string) {
 export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, taskDraft, onTaskDraftConsumed }: { catalog: CatalogData; onSessionExpired: () => void; pollMs?: number; retryMs?: number; taskDraft?: TaskChatDraft; onTaskDraftConsumed?: () => void }) {
   const chats = usePanelSettings('chats', 264, 180, 400);
   const localPanel = usePanelSettings('local', 360, 260, 600, true);
+  const filesPanel = usePanelSettings('files', 340, 260, 600, true);
   // Subagents (agents that report to another agent) are reached only through delegation.
   const primary = catalog.agents.filter(agent => !agent.reportsTo);
   const [sessions, setSessions] = useState<ChatSession[] | null>(null);
@@ -48,6 +50,7 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, taskDr
   const [disconnectingLocal, setDisconnectingLocal] = useState(false);
   const [connectHint, setConnectHint] = useState('');
   const [localReviewVersion, setLocalReviewVersion] = useState(0);
+  const [viewer, setViewer] = useState<{ worktreeId: string; label: string; path: string } | null>(null);
   const seenDrafts = useRef(new Set<string>());
   const [offeredDraft, setOfferedDraft] = useState<TaskChatDraft | null>(null);
   const applyTaskDraft = useCallback((draft: TaskChatDraft) => {
@@ -94,10 +97,14 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, taskDr
     return () => { cancelled = true; clearTimeout(timer); };
   }, [retryMs]);
   useEffect(() => { if (runtimes.length) setChoice(current => current.harness ? current : defaultChoice(catalog.agents, runtimes)); }, [runtimes, catalog.agents]);
-  const select = (id: string | null) => { setError(''); setSelected(id); };
+  const select = (id: string | null) => { setError(''); setSelected(id); setViewer(null); };
+
+  /** The right rail shows one inspector at a time: files or the local connection. */
+  function openFiles() { localPanel.collapse(); filesPanel.open(); }
+  function showLocal() { filesPanel.collapse(); localPanel.open(); }
 
   async function openLocal() {
-    setConnectHint(''); setConnectRequested(true); localPanel.open();
+    filesPanel.collapse(); setConnectHint(''); setConnectRequested(true); localPanel.open();
     if (localOffer) return;
     try { await request('/api/local-review/connections', {}); }
     catch (caught) { if (caught instanceof ApiError && caught.status === 401) onSessionExpired(); else setConnectHint(failureMessage(caught, 'Unable to open the local connection.')); }
@@ -127,7 +134,10 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, taskDr
   }
 
   const localCard = <LocalReviewCard key={localReviewVersion} onSessionExpired={onSessionExpired} onConnectionChange={setLocalConnection} onOfferChange={setLocalOffer} launcherVisible={connectRequested || localConnection !== 'none'} />;
-  return <div className={`chat-page${selected ? ' has-selection' : ''}${chats.collapsed ? ' chats-collapsed' : ''}${chats.resizing ? ' is-resizing' : ''}`} style={{ gridTemplateColumns: `${chats.collapsed ? 48 : chats.width}px minmax(0, 1fr) ${localPanel.collapsed ? 48 : localPanel.width}px` }}>
+  const inspector = !filesPanel.collapsed ? 'files' : !localPanel.collapsed ? 'local' : null;
+  const inspectorWidth = inspector === 'files' ? filesPanel.width : inspector === 'local' ? localPanel.width : 48;
+  const inspectorResizer = inspector === 'files' ? filesPanel : localPanel;
+  return <div className={`chat-page${selected || viewer ? ' has-selection' : ''}${chats.collapsed ? ' chats-collapsed' : ''}${chats.resizing || inspectorResizer.resizing ? ' is-resizing' : ''}`} style={{ gridTemplateColumns: `${chats.collapsed ? 48 : chats.width}px minmax(0, 1fr) ${inspectorWidth}px` }}>
     <aside className={`chat-sessions${chats.resizing ? ' is-resizing' : ''}`} aria-label="Chats">
       <div className="chat-sessions-header">{!chats.collapsed && <h1>Chats</h1>}
         <button type="button" className="ghost icon-button" aria-label={chats.collapsed ? 'Expand chats' : 'Collapse chats'} aria-expanded={!chats.collapsed} aria-controls="chat-session-list" onClick={chats.toggle}>{chats.collapsed ? '›' : '‹'}</button></div>
@@ -142,6 +152,8 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, taskDr
         : <p className="chat-sessions-empty">No chats yet.</p>)}</div>
     </aside>
       <div className="chat-main">
+      {viewer ? <FileViewer worktreeId={viewer.worktreeId} label={viewer.label} path={viewer.path} onBack={() => setViewer(null)} onSessionExpired={onSessionExpired} />
+      : <>
       {offeredDraft && <div className="confirmation-panel" role="region" aria-label="Task draft handoff"><p>Use the task draft in a new chat? Your current composer or selected chat will be replaced.</p>
         <div className="form-actions"><button type="button" disabled={pending} onClick={() => applyTaskDraft(offeredDraft)}>Use task draft</button>
           <button type="button" onClick={() => { setOfferedDraft(null); onTaskDraftConsumed?.(); }}>Keep current draft</button></div></div>}
@@ -157,13 +169,21 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, taskDr
           </div>
         </section>}
       {selected && error && <p className="error" role="alert"><CircleAlert size={16} aria-hidden="true" />{error}</p>}
+      </>}
       </div>
       <div className="local-panel-slot">
-        {!localPanel.collapsed && <PanelResizer label="local panel" side="left" width={localPanel.width} initialWidth={localPanel.initialWidth} min={localPanel.min} max={localPanel.max}
-          onChange={localPanel.setWidth} onStart={localPanel.beginResize} onEnd={localPanel.endResize} />}
-        <aside id="local-session-panel" className={`local-session-panel${localPanel.collapsed ? ' is-collapsed' : ''}${localPanel.resizing ? ' is-resizing' : ''}`} aria-label="Local session">
-          <button type="button" className="ghost icon-button local-rail-toggle" aria-label="Show local panel" aria-expanded={false} aria-controls="local-session-panel" hidden={!localPanel.collapsed} onClick={localPanel.open}>‹</button>
-          <div className="local-panel-content" hidden={localPanel.collapsed} aria-hidden={localPanel.collapsed || undefined} inert={localPanel.collapsed}>
+        {inspector && <PanelResizer label={`${inspector} panel`} side="left" width={inspectorResizer.width} initialWidth={inspectorResizer.initialWidth} min={inspectorResizer.min} max={inspectorResizer.max}
+          onChange={inspectorResizer.setWidth} onStart={inspectorResizer.beginResize} onEnd={inspectorResizer.endResize} />}
+        <aside id="chat-inspector" className={`local-session-panel${inspector ? '' : ' is-collapsed'}${inspectorResizer.resizing ? ' is-resizing' : ''}`} aria-label="Chat inspector">
+          {!inspector && <div className="local-rail-toggle-group">
+            <button type="button" className="ghost icon-button local-rail-toggle" aria-label="Show files panel" aria-expanded={false} aria-controls="chat-inspector-files" onClick={openFiles}><FolderTree size={16} aria-hidden="true" /></button>
+            <button type="button" className="ghost icon-button local-rail-toggle" aria-label="Show local panel" aria-expanded={false} aria-controls="chat-inspector-local" onClick={showLocal}><Plug size={16} aria-hidden="true" /></button>
+          </div>}
+          <div id="chat-inspector-files" className="local-panel-content" hidden={inspector !== 'files'} aria-hidden={inspector !== 'files' || undefined} inert={inspector !== 'files'}>
+            <div className="local-panel-header"><button type="button" className="ghost icon-button" aria-label="Hide files panel" onClick={filesPanel.toggle}>›</button><h2>Files</h2></div>
+            <WorktreeFiles onOpen={setViewer} onSessionExpired={onSessionExpired} />
+          </div>
+          <div id="chat-inspector-local" className="local-panel-content" hidden={inspector !== 'local'} aria-hidden={inspector !== 'local' || undefined} inert={inspector !== 'local'}>
             <div className="local-panel-header"><button type="button" className="ghost icon-button" aria-label="Hide local panel" onClick={localPanel.toggle}>›</button><h2>Local Connect</h2></div>
             <p className="form-note">Connect your computer so the agent can clone repositories and run local checks. Nothing runs until you approve an action.</p>
             <div className="local-panel-bar">{localConnection === 'none'

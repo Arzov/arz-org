@@ -63,6 +63,25 @@ export function createWorktrees(options: {
       if (result?.code !== 0 || !/^[a-f0-9]{40}$/i.test(sha)) throw new CloneError(409, 'Worktree has no verifiable full Git commit.');
       return sha;
     },
+    /** Per-path Git state (modified, added, deleted, renamed, untracked, ignored) for the file explorer. */
+    async status(path: string): Promise<Record<string, 'modified' | 'added' | 'deleted' | 'renamed' | 'untracked' | 'ignored'>> {
+      const target = resolve(path);
+      if (!owned(target)) throw new CloneError(400, 'That folder is not one of your worktrees.');
+      const result = await run('git', ['-C', target, 'status', '--porcelain=v1', '-z', '--untracked-files=all', '--ignored=matching']);
+      if (result?.code !== 0) return {};
+      const states: Record<string, 'modified' | 'added' | 'deleted' | 'renamed' | 'untracked' | 'ignored'> = {};
+      const tokens = result.stdout.split('\0');
+      for (let index = 0; index < tokens.length; index++) {
+        const token = tokens[index]!;
+        if (!token || token.length < 4) continue;
+        const code = token.slice(0, 2);
+        const file = token.slice(3);
+        // A rename or copy carries the previous path in the next token.
+        if (code[0] === 'R' || code[0] === 'C') index++;
+        states[file] = code === '??' ? 'untracked' : code === '!!' ? 'ignored' : code.includes('D') ? 'deleted' : code.includes('A') ? 'added' : code.includes('R') ? 'renamed' : 'modified';
+      }
+      return states;
+    },
     /** Git's tracked plus nonignored untracked filenames; bounded before any file is read. */
     async files(path: string): Promise<string[]> {
       const target = resolve(path);

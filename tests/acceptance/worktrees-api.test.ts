@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -21,6 +21,7 @@ describe('parallel work: who works where, and a warning instead of a collision',
   const added: { user: string; input: Record<string, unknown> }[] = [];
   const removed: { path: string; force?: boolean }[] = [];
   let failRemove: CloneError | undefined;
+  let states: Record<string, string> = {};
   let counter = 0;
   const connections = (userId: string): Connections => ({
     worktrees: {
@@ -32,6 +33,7 @@ describe('parallel work: who works where, and a warning instead of a collision',
         return { id, repository: input.repository, branch: input.branch, base: 'origin/main', path, origin: 'new-branch', existsOnRemote: false };
       }),
       state: vi.fn(async (path: string) => { if (path.includes('broken')) throw new CloneError(400, 'nope'); return { dirty: path.endsWith('wt1'), unpushed: false }; }),
+      status: vi.fn(async () => states),
       remove: vi.fn(async (path: string, options?: { force?: boolean }) => { if (failRemove) throw failRemove; removed.push({ path, force: options?.force }); await rm(path, { recursive: true, force: true }); }),
     } as never,
   });
@@ -47,7 +49,7 @@ describe('parallel work: who works where, and a warning instead of a collision',
   const open = (cookie: string, payload: object) => call(cookie, 'POST', '/api/worktrees', { repository: 'Arzov/stg-api', ...payload });
 
   beforeEach(async () => {
-    added.length = 0; removed.length = 0; failRemove = undefined; counter = 0;
+    added.length = 0; removed.length = 0; failRemove = undefined; states = {}; counter = 0;
     directory = await mkdtemp(join(tmpdir(), 'arz-worktrees-api-'));
     app = await createApp(settings());
     const initial = (await readFile(join(directory, 'initial'), 'utf8')).trim();
@@ -154,5 +156,46 @@ describe('parallel work: who works where, and a warning instead of a collision',
     app = await createApp({ ...settings(), connections: () => ({}) });
     expect((await open(ada, { branch: 'x' })).statusCode).toBe(503);
     expect((await app.inject({ method: 'GET', url: '/api/worktrees', headers: { origin } })).statusCode).toBe(401);
+  });
+
+  it('browses and reads only the owner\'s worktree files, including ignored secrets, and refuses escapes and binaries', async () => {
+    const id = (await open(ada, { branch: 'explore' })).json().worktree.id as string;
+    const root = join(directory, 'users', adaId, 'work', 'Arzov/stg-api', id);
+    await mkdir(join(root, 'src')); await mkdir(join(root, '.git'));
+    await writeFile(join(root, 'README.md'), '# Hello\n');
+    await writeFile(join(root, '.env'), 'TOKEN=secret\n');
+    await writeFile(join(root, 'src', 'main.ts'), 'export const value = 1;\n');
+    await writeFile(join(root, '.git', 'config'), 'ignored\n');
+    states = { 'README.md': 'modified', '.env': 'ignored', 'src/main.ts': 'untracked' };
+
+    const tree = await call(ada, 'GET', `/api/worktrees/${id}/tree`);
+    expect(tree.statusCode).toBe(200);
+    expect(tree.json().entries.map((entry: { name: string }) => entry.name)).toEqual(['src', '.env', 'README.md']);
+    expect(tree.json().entries.find((entry: { name: string }) => entry.name === 'src')).toMatchObject({ type: 'dir', size: null });
+    expect(tree.json().entries.find((entry: { name: string }) => entry.name === '.env')).toMatchObject({ type: 'file', status: 'ignored', sensitive: true });
+    expect(tree.json().entries.find((entry: { name: string }) => entry.name === 'README.md')).toMatchObject({ status: 'modified', sensitive: false });
+
+    const folder = await call(ada, 'GET', `/api/worktrees/${id}/tree?path=src`);
+    expect(folder.json()).toMatchObject({ path: 'src', entries: [expect.objectContaining({ name: 'main.ts', path: 'src/main.ts', status: 'untracked' })] });
+
+    const file = await call(ada, 'GET', `/api/worktrees/${id}/file?path=src/main.ts`);
+    expect(file.json()).toMatchObject({ path: 'src/main.ts', text: 'export const value = 1;\n', sensitive: false });
+    const secret = await call(ada, 'GET', `/api/worktrees/${id}/file?path=.env`);
+    expect(secret.json()).toMatchObject({ text: 'TOKEN=secret\n', sensitive: true });
+
+    expect((await call(ada, 'GET', `/api/worktrees/${id}/file?path=../escape`)).statusCode).toBe(400);
+    expect((await call(ada, 'GET', `/api/worktrees/${id}/tree?path=../../etc`)).statusCode).toBe(400);
+    expect((await call(ada, 'GET', `/api/worktrees/${id}/file?path=.git/config`)).statusCode).toBe(404);
+    await symlink('/etc/passwd', join(root, 'link'));
+    expect((await call(ada, 'GET', `/api/worktrees/${id}/file?path=link`)).statusCode).toBe(409);
+    await writeFile(join(root, 'image.bin'), Buffer.from([1, 0, 2]));
+    expect((await call(ada, 'GET', `/api/worktrees/${id}/file?path=image.bin`)).statusCode).toBe(409);
+    await writeFile(join(root, 'big.txt'), 'x'.repeat(512 * 1024 + 1));
+    expect((await call(ada, 'GET', `/api/worktrees/${id}/file?path=big.txt`)).statusCode).toBe(409);
+
+    // Another person can never read or list it, even knowing the id.
+    expect((await call(grace, 'GET', `/api/worktrees/${id}/tree`)).statusCode).toBe(404);
+    expect((await call(grace, 'GET', `/api/worktrees/${id}/file?path=README.md`)).statusCode).toBe(404);
+    expect((await call(admin, 'GET', `/api/worktrees/${id}/file?path=README.md`)).statusCode).toBe(404);
   });
 });

@@ -338,3 +338,16 @@ The OpenCode card now shows only `Connect OpenCode` when disconnected; pressing 
 | Image | `arzov-org-app:opencode-connect-reveal-20261102`; API unchanged (`opencode-usage-meters-20261102`). |
 | Update | Front-only `up -d --no-build --no-deps --wait app`; app healthy, health `{"status":"ok"}`, API not restarted so pairing stayed valid. |
 | Limitation | Browser rendering by the agent NOT PERFORMED. |
+
+### Chat Worktree Explorer — App and API
+
+Chat now has one inspector column with `Files` and `Local Connect`. Files lists every file of the person's server-side worktree, including ignored ones, with Git state; opening a file replaces the chat with a read-only viewer and `Back to chat`. Worktree and environment management moved from the removed Workspaces page into the Files panel.
+
+| Check | Observed receipt |
+|---|---|
+| Focused validation | `worktrees-api` 8 tests, `worktree-explorer` 3 tests, `worktrees` 10 tests; full suite 127 files, 830 tests passed; `pnpm typecheck`, `pnpm build`, `git diff --check` passed. |
+| Coverage | 94.51% statements, 90.79% branches, 94.97% functions: below the configured 95% threshold and reported as failing. |
+| Database backup | `backups/arzov-20261102-185850.dump` (mode 0600), verified with `pg_restore --list`. |
+| Images | `arzov-org-app:chat-files-20261102` · `sha256:b85b89d5bf2abeefefcdf1f1641f7d678b79252d89857c2ea81d1ad0fef5e49b`; `arzov-org-api:chat-files-20261102` · `sha256:37b3943b371187fa6e39c1680580991ea3bd5cf302da418787edd422db7cb742`. |
+| Update | Existing Compose chain plus `chat-files-20261102.override.yaml`; app and API healthy, health `{"status":"ok"}`, `GET /api/worktrees/aaaa/tree` returns `401` unauthenticated, served bundle contains `Back to chat` and `Manage worktree`. |
+| Limitation | Browser rendering and real worktree browsing by the agent NOT PERFORMED; the API restart requires re-pairing the local runner. `V3 unverified`. |

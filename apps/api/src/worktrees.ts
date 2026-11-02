@@ -1,4 +1,6 @@
 import { existsSync } from 'node:fs';
+import { lstat, readFile, readdir } from 'node:fs/promises';
+import { basename, resolve, sep } from 'node:path';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { TaskError, type TaskActor } from '../../../packages/domain/src/tasks.ts';
@@ -9,6 +11,21 @@ import { captureWorktreeSnapshot } from './local-worktree-snapshot.ts';
 
 type Persistence = Awaited<ReturnType<typeof openPersistence>>;
 export interface Conflict { kind: 'branch' | 'task'; person: string; message: string }
+
+const MAX_PREVIEW_BYTES = 512 * 1024;
+const MAX_TREE_ENTRIES = 2000;
+/** Names that usually hold credentials: still readable by their owner, but flagged in the viewer. */
+const SECRET_NAME = /^(?:\.env(?:\..*)?|\.npmrc|\.pypirc|\.netrc|id_(?:rsa|ed25519)(?:\..*)?|.*\.(?:pem|key|p12|pfx|jks|keystore|mobileprovision))$/i;
+
+/** Resolve a relative path inside one worktree and refuse anything that escapes it. */
+function inside(root: string, relative: string): string {
+  if (typeof relative !== 'string' || relative.includes('\0')) throw new TaskError(400, 'Invalid path');
+  const base = resolve(root);
+  if (relative.split(/[\\/]/).includes('.git')) throw new TaskError(404, 'Not found');
+  const target = resolve(base, relative || '.');
+  if (target !== base && !target.startsWith(base + sep)) throw new TaskError(400, 'Invalid path');
+  return target;
+}
 /** Raised with the conflicts, so the caller (an agent) can tell the person and decide whether to go ahead. */
 export class WorktreeConflict extends Error {
   readonly statusCode = 409;
@@ -45,6 +62,13 @@ export function createWorktreeActions(options: {
     };
   };
 
+  async function ownedEntry(actor: TaskActor, id: string) {
+    const store = await registry(actor.organizationId);
+    const entry = await store.get(id);
+    if (!entry || entry.person.id !== actor.id) throw new TaskError(404, 'Owned worktree not found');
+    return entry;
+  }
+
   return {
     async list(actor: TaskActor) {
       return (await (await registry(actor.organizationId)).list()).map((entry) => shape(entry, actor.id));
@@ -58,6 +82,42 @@ export function createWorktreeActions(options: {
         const headSha = await service?.revision?.(entry.path).catch(() => undefined);
         return { ...shape(entry, actor.id), changes: state ? { uncommitted: state.dirty, unpushed: state.unpushed, ...(headSha ? { headSha } : {}) } : null };
       }));
+    },
+    /** One directory of an owned worktree, with Git state per entry, for the Chat file explorer. */
+    async tree(actor: TaskActor, id: string, relative = '') {
+      const entry = await ownedEntry(actor, id);
+      const target = inside(entry.path, relative);
+      const info = await lstat(target).catch(() => undefined);
+      if (!info || !info.isDirectory()) throw new TaskError(404, 'Folder not found');
+      const statuses: Record<string, string> = (await connections?.(actor.id).worktrees?.status(entry.path).catch(() => ({}))) ?? {};
+      const prefix = relative.replace(/^\/+|\/+$/g, '');
+      const dirents = await readdir(target, { withFileTypes: true });
+      const entries = [];
+      for (const dirent of dirents) {
+        if (dirent.name === '.git') continue;
+        if (entries.length >= MAX_TREE_ENTRIES) break;
+        const child = prefix ? prefix + '/' + dirent.name : dirent.name;
+        const stats = await lstat(inside(entry.path, child)).catch(() => undefined);
+        const type = stats?.isDirectory() ? 'dir' : stats?.isSymbolicLink() ? 'symlink' : stats?.isFile() ? 'file' : 'other';
+        entries.push({ name: dirent.name, path: child, type, size: type === 'file' ? stats?.size ?? 0 : null,
+          status: statuses[child] ?? null, sensitive: type === 'file' && SECRET_NAME.test(dirent.name) });
+      }
+      entries.sort((left, right) => (left.type === 'dir' ? 0 : 1) - (right.type === 'dir' ? 0 : 1) || left.name.localeCompare(right.name));
+      return { path: prefix, entries, truncated: dirents.length > MAX_TREE_ENTRIES };
+    },
+    /** Read one owned worktree file as text; binaries and oversized files are refused instead of guessed. */
+    async file(actor: TaskActor, id: string, relative: string) {
+      const entry = await ownedEntry(actor, id);
+      if (!relative) throw new TaskError(400, 'A file path is required');
+      const target = inside(entry.path, relative);
+      const info = await lstat(target).catch(() => undefined);
+      if (!info) throw new TaskError(404, 'File not found');
+      if (info.isSymbolicLink()) throw new TaskError(409, 'Symbolic links cannot be previewed');
+      if (!info.isFile()) throw new TaskError(409, 'That path is not a file');
+      if (info.size > MAX_PREVIEW_BYTES) throw new TaskError(409, 'File is larger than 512 KB to preview');
+      const bytes = await readFile(target);
+      if (bytes.subarray(0, 8192).includes(0)) throw new TaskError(409, 'Binary file preview is not supported');
+      return { path: relative, size: info.size, text: bytes.toString('utf8'), sensitive: SECRET_NAME.test(basename(relative)) };
     },
     /** Freeze one owned worktree without mutating, committing or publishing it. */
     async capture(actor: TaskActor, id: string) {
@@ -155,6 +215,16 @@ export function registerWorktreeRoutes(server: FastifyInstance, options: {
   };
   server.get('/api/worktrees', route(async (_request, _reply, actor) => ({ worktrees: await options.actions.list(actor) })));
   server.get('/api/worktrees/mine', route(async (_request, _reply, actor) => ({ worktrees: await options.actions.mine(actor) })));
+  server.get('/api/worktrees/:id/tree', route((request, _reply, actor) => {
+    const { id } = z.strictObject({ id: z.string().min(1).max(64) }).parse(request.params);
+    const { path } = z.strictObject({ path: z.string().max(2048).optional() }).parse(request.query);
+    return options.actions.tree(actor, id, path ?? '');
+  }));
+  server.get('/api/worktrees/:id/file', route((request, _reply, actor) => {
+    const { id } = z.strictObject({ id: z.string().min(1).max(64) }).parse(request.params);
+    const { path } = z.strictObject({ path: z.string().min(1).max(2048) }).parse(request.query);
+    return options.actions.file(actor, id, path);
+  }));
   server.post('/api/worktrees', route(async (request, reply, actor) => reply.code(201).send({ worktree: await options.actions.create(actor, openInput.parse(request.body)) })));
   server.delete('/api/worktrees/:id', route((request, _reply, actor) => {
     const { id } = z.strictObject({ id: z.string().min(1).max(64) }).parse(request.params);

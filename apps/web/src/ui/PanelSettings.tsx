@@ -31,6 +31,7 @@ export function usePanelSettings(name: string, initialWidth: number, min: number
     setWidth: (width: number) => update({ width: clamp(width, min, max) }),
     toggle: () => update({ collapsed: !latest.current.collapsed }),
     open: () => update({ collapsed: false }),
+    collapse: () => update({ collapsed: true }),
     beginResize: () => setResizing(true),
     endResize: () => setResizing(false),
   };
