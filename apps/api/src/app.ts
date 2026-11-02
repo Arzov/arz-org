@@ -18,6 +18,7 @@ import { registerConnectionRoutes, type UserConnections } from './connections.ts
 import { registerTaskRoutes } from './tasks.ts';
 import { createLocalValidationActions, registerLocalValidationRoutes } from './local-validation.ts';
 import { createLocalReviewRuntime, LocalReviewError, registerLocalReviewRoutes } from './local-review.ts';
+import { localConnectionOrigin } from './launcher.ts';
 import { registerDefinitionRoutes } from './definitions.ts';
 import { createRunWorkspaces } from './workspace.ts';
 import { importDefinitions, importFromHome } from './import.ts';
@@ -294,7 +295,9 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
         return role ? { id, organizationId, role } : undefined;
       },
     });
-    registerLocalReviewRoutes(server, { runtime: localReview, authorize: (request, reply) => authorize(request, reply, true) });
+    registerLocalReviewRoutes(server, { runtime: localReview, authorize: (request, reply) => authorize(request, reply, true),
+      launcherOrigin: async () => localConnectionOrigin(options.baseUrl, await persistence.security.publication.get(), options.publisher?.status().url),
+    });
     registerConnectionRoutes(server, {
       connections: options.connections, authorize: (request, reply) => authorize(request, reply, true),
       registered: async (actor) => [...new Set((await persistence.definitions.in(actor.organizationId!).projects()).flatMap((project) => project.repositories.map((repository) => repository.github)))],

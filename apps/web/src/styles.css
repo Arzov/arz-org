@@ -567,6 +567,7 @@ textarea.mono, input.mono { font-family: var(--font-mono); font-size: var(--text
 .chats-collapsed .chat-sessions-header { justify-content: center; padding: 12px 0; }
 .chat-sessions-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 12px 10px 8px 14px; }
 .chat-sessions-header h1 { font-size: var(--text-md); margin: 0; }
+.chat-sessions-header h1, .local-panel-header .select-trigger.is-compact { font-family: var(--font-sans); font-size: var(--text-md); font-weight: 600; line-height: 1.25; letter-spacing: -0.02em; color: var(--text); }
 .chat-session-list { list-style: none; margin: 0; padding: 0 6px 12px; overflow-y: auto; display: grid; gap: 1px; align-content: start; }
 .chat-session-list li { position: relative; }
 .chat-session-list li > button { width: 100%; height: auto; display: grid; gap: 2px; justify-content: stretch; text-align: left; padding: 8px 10px; border: 0; background: transparent; border-radius: var(--radius-sm); white-space: normal; line-height: 1.35; }
@@ -783,3 +784,41 @@ textarea.mono, input.mono { font-family: var(--font-mono); font-size: var(--text
 .file-line:hover { background: var(--hover); }
 .file-line-number { flex: 0 0 56px; padding: 0 12px 0 8px; text-align: right; color: var(--muted); user-select: none; }
 .file-line-text { white-space: pre; }
+.local-panel-header .select-trigger { flex: 1; min-width: 0; }
+
+/* Inspector polish: stable chrome, contained commands, and explicit body scrolling. */
+.files-select { margin: 0; }
+.local-session-panel { overflow: hidden; }
+.local-panel-header { flex-shrink: 0; }
+.file-content .hljs-keyword, .file-content .hljs-selector-tag, .file-content .hljs-name { color: #a277da; }
+.file-content .hljs-string, .file-content .hljs-attr { color: #32956d; }
+.file-content .hljs-number, .file-content .hljs-literal { color: #c88736; }
+.file-content .hljs-comment, .file-content .hljs-meta { color: var(--muted); }
+.file-content .hljs-title, .file-content .hljs-built_in { color: #438dcc; }
+.local-panel-content { min-width: 0; }
+#chat-inspector-local.local-panel-content { flex: 1; overflow-y: auto; overflow-x: hidden; }
+.files-toolbar, .files-manage { flex-shrink: 0; }
+.local-review-card { min-width: 0; display: grid; gap: 12px; overflow-wrap: anywhere; }
+.local-review-card > header { display: grid; grid-template-columns: 16px minmax(0, 1fr); column-gap: 8px; row-gap: 4px; align-items: start; }
+.local-review-card > header > svg { margin-top: 2px; }
+.local-review-card > header > .muted { grid-column: 2; min-width: 0; }
+.local-review-card > p, .local-review-card-step > p { margin: 0; }
+.local-review-card-step { display: grid; gap: 8px; min-width: 0; padding-top: 12px; border-top: 1px solid var(--line); }
+.local-review-card-step > p > svg { display: inline-block; vertical-align: -0.15em; margin-right: 4px; }
+.local-review-card .device-code { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px; min-width: 0; margin-top: 0; padding: 10px; }
+.local-review-card .device-code-value { display: block; min-width: 0; max-width: 100%; padding: 0; border: 0; background: transparent; font-size: var(--text-sm); line-height: 1.5; letter-spacing: normal; white-space: pre-wrap; overflow-wrap: anywhere; }
+.local-review-card .device-code > button { align-self: start; }
+.local-review-card .work-output { min-width: 0; max-width: 100%; max-height: 240px; overflow: auto; margin: 0; padding: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm); font-size: var(--text-xs); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+@media (max-width: 760px) {
+  .chat-page { position: relative; }
+  .local-panel-slot:has(> .local-session-panel:not(.is-collapsed)) { position: absolute; inset: 0 0 0 auto; width: min(360px, calc(100% - 48px)); z-index: 10; box-shadow: var(--shadow-lg); }
+  .local-panel-slot > .panel-resizer { display: none; }
+}
+@media (max-width: 720px) {
+  .chat-page { grid-template-columns: minmax(0, 1fr) 48px !important; }
+  .chat-sessions { grid-column: 1; grid-row: 1; }
+  .chat-main { grid-column: 1; grid-row: 2; }
+  .chat-page.has-selection .chat-main { grid-row: 1; }
+  .local-panel-slot { grid-column: 2; grid-row: 1 / -1; }
+}

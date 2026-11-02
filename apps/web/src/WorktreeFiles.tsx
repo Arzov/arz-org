@@ -1,5 +1,6 @@
 import { ChevronRight, File as FileIcon, Folder, FolderOpen, RefreshCw } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { highlightedLines } from './fileSyntax';
 import { ApiError, failureMessage, request } from './api';
 import { Confirm } from './Definitions';
 import { Button } from './ui/Button';
@@ -148,6 +149,7 @@ export function FileViewer({ worktreeId, label, path, onBack, onSessionExpired }
   const [error, setError] = useState('');
   useEffect(() => {
     let alive = true;
+    setFile(null); setError('');
     void (async () => {
       try {
         const result = await json<{ path: string; size: number; text: string; sensitive: boolean }>(`/api/worktrees/${encodeURIComponent(worktreeId)}/file?path=${encodeURIComponent(path)}`);
@@ -165,6 +167,7 @@ export function FileViewer({ worktreeId, label, path, onBack, onSessionExpired }
     return () => window.removeEventListener('keydown', escape);
   }, [onBack]);
   const lines = file ? file.text.split('\n') : [];
+  const highlighted = useMemo(() => file ? highlightedLines(path, file.text) : [], [path, file]);
   return <section className="file-viewer" aria-label={`Viewing ${path}`}>
     <header className="file-viewer-header">
       <button type="button" className="ghost" onClick={onBack}><ChevronRight size={14} className="file-back-icon" aria-hidden="true" />Back to chat</button>
@@ -174,6 +177,6 @@ export function FileViewer({ worktreeId, label, path, onBack, onSessionExpired }
     {file?.sensitive && <Notice tone="warning">This file may hold credentials. It is shown only to you and stays read-only.</Notice>}
     {error ? <Notice tone="error">{error}</Notice> : !file ? <p role="status" className="muted">Loading file…</p>
       : <pre className="file-content" tabIndex={0}>{lines.map((line, index) => <div className="file-line" key={index}>
-        <span className="file-line-number" aria-hidden="true">{index + 1}</span><span className="file-line-text">{line}</span></div>)}</pre>}
+        <span className="file-line-number" aria-hidden="true">{index + 1}</span><span className="file-line-text" dangerouslySetInnerHTML={{ __html: highlighted[index] ?? '' }} /></div>)}</pre>}
   </section>;
 }

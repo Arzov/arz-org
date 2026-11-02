@@ -613,6 +613,7 @@ export type LocalReviewRuntime = ReturnType<typeof createLocalReviewRuntime>;
 
 export function registerLocalReviewRoutes(server: FastifyInstance, options: {
   runtime: LocalReviewRuntime;
+  launcherOrigin?: () => Promise<string>;
   authorize: (request: FastifyRequest, reply: FastifyReply) => Promise<TaskActor | undefined>;
 }): void {
   const route = (operation: (request: FastifyRequest, actor: TaskActor) => unknown, created = false) => async (request: FastifyRequest, reply: FastifyReply) => {
@@ -679,13 +680,13 @@ export function registerLocalReviewRoutes(server: FastifyInstance, options: {
   }, true));
   server.get('/api/chat/sessions/:id/local-review', route(async (request, actor) => {
     const view = await options.runtime.sessionView(actor, z.strictObject({ id: z.string().min(1).max(128) }).parse(request.params).id);
-    const origin = requestOrigin(request.protocol, request.headers.host, request.headers['x-forwarded-proto'] as string | undefined);
+    const origin = options.launcherOrigin ? await options.launcherOrigin() : requestOrigin(request.protocol, request.headers.host, request.headers['x-forwarded-proto'] as string | undefined);
     const launcher = view.offer ? await launcherFor(origin, view.offer.id).catch(() => null) : null;
     return { ...view, launcher };
   }));
   server.get('/api/local-review', route(async (request, actor) => {
     const view = await options.runtime.connectionView(actor);
-    const origin = requestOrigin(request.protocol, request.headers.host, request.headers['x-forwarded-proto'] as string | undefined);
+    const origin = options.launcherOrigin ? await options.launcherOrigin() : requestOrigin(request.protocol, request.headers.host, request.headers['x-forwarded-proto'] as string | undefined);
     const launcher = view.offer ? await launcherFor(origin, view.offer.id).catch(() => null) : null;
     return { ...view, launcher };
   }));

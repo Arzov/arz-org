@@ -1,4 +1,4 @@
-import { CircleAlert, FolderTree, Plug, Square, SquarePen } from 'lucide-react';
+import { CircleAlert, FolderTree, LoaderCircle, Plug, Square, SquarePen } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ChatSession } from '../../../packages/domain/src/chat';
 import { HARNESS_NAMES, type RuntimeOption } from '../../../packages/domain/src/runtimes';
@@ -11,6 +11,7 @@ import { defaultChoice, type RuntimeChoice } from './RuntimePicker';
 import { reachable, useRepositoryAccess } from './access';
 import { taskChatPrompt, type TaskChatDraft } from './taskChat';
 import { FileViewer, WorktreeFiles } from './WorktreeFiles';
+import { Select } from './ui/Select';
 import { PanelResizer, usePanelSettings } from './ui/PanelSettings';
 
 function ago(iso: string) {
@@ -47,6 +48,7 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, taskDr
   const [localConnection, setLocalConnection] = useState<'none' | 'online' | 'offline'>('none');
   const [localOffer, setLocalOffer] = useState(false);
   const [connectRequested, setConnectRequested] = useState(false);
+  const [connectingLocal, setConnectingLocal] = useState(false);
   const [disconnectingLocal, setDisconnectingLocal] = useState(false);
   const [connectHint, setConnectHint] = useState('');
   const [localReviewVersion, setLocalReviewVersion] = useState(0);
@@ -104,10 +106,13 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, taskDr
   function showLocal() { filesPanel.collapse(); localPanel.open(); }
 
   async function openLocal() {
+    if (connectingLocal) return;
     filesPanel.collapse(); setConnectHint(''); setConnectRequested(true); localPanel.open();
     if (localOffer) return;
+    setConnectingLocal(true);
     try { await request('/api/local-review/connections', {}); }
     catch (caught) { if (caught instanceof ApiError && caught.status === 401) onSessionExpired(); else setConnectHint(failureMessage(caught, 'Unable to open the local connection.')); }
+    finally { setConnectingLocal(false); }
   }
 
   async function disconnectLocal() {
@@ -179,15 +184,17 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, taskDr
             <button type="button" className="ghost icon-button local-rail-toggle" aria-label="Show files panel" aria-expanded={false} aria-controls="chat-inspector-files" onClick={openFiles}><FolderTree size={16} aria-hidden="true" /></button>
             <button type="button" className="ghost icon-button local-rail-toggle" aria-label="Show local panel" aria-expanded={false} aria-controls="chat-inspector-local" onClick={showLocal}><Plug size={16} aria-hidden="true" /></button>
           </div>}
+          {inspector && <div className="local-panel-header">
+            <button type="button" className="ghost icon-button" aria-label={`Hide ${inspector === 'files' ? 'files' : 'local'} panel`} onClick={inspector === 'files' ? filesPanel.toggle : localPanel.toggle}>›</button>
+            <Select id="chat-inspector-select" ariaLabel="Panel" compact value={inspector} onChange={value => value === 'files' ? openFiles() : showLocal()} options={[{ value: 'files', label: 'Files' }, { value: 'local', label: 'Local Connect' }]} />
+          </div>}
           <div id="chat-inspector-files" className="local-panel-content" hidden={inspector !== 'files'} aria-hidden={inspector !== 'files' || undefined} inert={inspector !== 'files'}>
-            <div className="local-panel-header"><button type="button" className="ghost icon-button" aria-label="Hide files panel" onClick={filesPanel.toggle}>›</button><h2>Files</h2></div>
             <WorktreeFiles onOpen={setViewer} onSessionExpired={onSessionExpired} />
           </div>
           <div id="chat-inspector-local" className="local-panel-content" hidden={inspector !== 'local'} aria-hidden={inspector !== 'local' || undefined} inert={inspector !== 'local'}>
-            <div className="local-panel-header"><button type="button" className="ghost icon-button" aria-label="Hide local panel" onClick={localPanel.toggle}>›</button><h2>Local Connect</h2></div>
             <p className="form-note">Connect your computer so the agent can clone repositories and run local checks. Nothing runs until you approve an action.</p>
             <div className="local-panel-bar">{localConnection === 'none'
-              ? <button type="button" className="primary" onClick={() => void openLocal()}><Plug size={14} aria-hidden="true" /> Connect local</button>
+              ? <button type="button" className="primary" disabled={connectingLocal} aria-busy={connectingLocal} onClick={() => void openLocal()}>{connectingLocal ? <LoaderCircle size={14} className="spinner" aria-hidden="true" /> : <Plug size={14} aria-hidden="true" />} {connectingLocal ? 'Connecting…' : 'Connect local'}</button>
               : <button type="button" className="local-disconnect" disabled={disconnectingLocal} onClick={() => void disconnectLocal()}><Square size={14} aria-hidden="true" /> Disconnect</button>}</div>
             {localCard}
             {!localOffer && connectHint && <section className="local-review-card" aria-label="Local connection"><p className="notice is-warning" role="status">{connectHint}</p></section>}

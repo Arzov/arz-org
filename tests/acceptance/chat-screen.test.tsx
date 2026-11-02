@@ -434,18 +434,30 @@ it('renames a chat from its menu without touching the conversation', async () =>
 });
 
 it('keeps Local Connect on the Chats screen, independent of a selected conversation', async () => {
+  let finishConnection!: (response: Response) => void;
+  const connection = new Promise<Response>(resolve => { finishConnection = resolve; });
   const fetchMock = stubFetch(async (path, init) => {
     if (path === '/api/chat/sessions') return json({ sessions: [] });
     if (path === '/api/local-review') return json({ offer: null, pendingPairing: null, devices: [], job: null });
-    if (path === '/api/local-review/connections' && init?.method === 'POST') return json({ offer: { id: '11111111-1111-4111-8111-111111111111' } }, 201);
+    if (path === '/api/local-review/connections' && init?.method === 'POST') return connection;
     throw new Error(`Unexpected request: ${path}`);
   });
   render(<Chat catalog={catalog} onSessionExpired={vi.fn()} />);
   await screen.findByRole('heading', { name: 'What should we work on?' });
   await userEvent.click(screen.getByRole('button', { name: 'Show local panel' }));
-  expect(screen.getByRole('heading', { name: 'Local Connect' })).toBeInTheDocument();
+  expect(screen.queryByText('Inspector panel')).toBeNull();
+  await userEvent.click(screen.getByRole('combobox', { name: 'Panel' }));
+  await userEvent.click(screen.getByRole('option', { name: 'Files' }));
+  expect(screen.getByRole('combobox', { name: 'Panel' })).toHaveTextContent('Files');
+  await userEvent.click(screen.getByRole('combobox', { name: 'Panel' }));
+  await userEvent.click(screen.getByRole('option', { name: 'Local Connect' }));
+  expect(screen.getByRole('combobox', { name: 'Panel' })).toHaveTextContent('Local Connect');
   expect(screen.getByText('Connect your computer so the agent can clone repositories and run local checks. Nothing runs until you approve an action.')).toBeInTheDocument();
   expect(fetchMock.mock.calls.some(([path, init]) => path === '/api/local-review/connections' && (init as RequestInit | undefined)?.method === 'POST')).toBe(false);
   await userEvent.click(screen.getByRole('button', { name: 'Connect local' }));
+  expect(screen.getByRole('button', { name: 'Connecting…' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Connecting…' })).toHaveAttribute('aria-busy', 'true');
+  finishConnection(json({ offer: { id: '11111111-1111-4111-8111-111111111111' } }, 201));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Connect local' })).toBeEnabled());
   await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/local-review/connections', expect.objectContaining({ method: 'POST' })));
 });

@@ -182,6 +182,12 @@ describe('parallel work: who works where, and a warning instead of a collision',
     expect(file.json()).toMatchObject({ path: 'src/main.ts', text: 'export const value = 1;\n', sensitive: false });
     const secret = await call(ada, 'GET', `/api/worktrees/${id}/file?path=.env`);
     expect(secret.json()).toMatchObject({ text: 'TOKEN=secret\n', sensitive: true });
+    for (const name of ['index.html', 'notes.txt', 'data.unknown']) {
+      await writeFile(join(root, name), '<p>Readable text</p>\n');
+      const preview = await call(ada, 'GET', `/api/worktrees/${id}/file?path=${name}`);
+      expect(preview.statusCode).toBe(200);
+      expect(preview.json().text).toBe('<p>Readable text</p>\n');
+    }
 
     expect((await call(ada, 'GET', `/api/worktrees/${id}/file?path=../escape`)).statusCode).toBe(400);
     expect((await call(ada, 'GET', `/api/worktrees/${id}/tree?path=../../etc`)).statusCode).toBe(400);

@@ -351,3 +351,41 @@ Chat now has one inspector column with `Files` and `Local Connect`. Files lists 
 | Images | `arzov-org-app:chat-files-20261102` · `sha256:b85b89d5bf2abeefefcdf1f1641f7d678b79252d89857c2ea81d1ad0fef5e49b`; `arzov-org-api:chat-files-20261102` · `sha256:37b3943b371187fa6e39c1680580991ea3bd5cf302da418787edd422db7cb742`. |
 | Update | Existing Compose chain plus `chat-files-20261102.override.yaml`; app and API healthy, health `{"status":"ok"}`, `GET /api/worktrees/aaaa/tree` returns `401` unauthenticated, served bundle contains `Back to chat` and `Manage worktree`. |
 | Limitation | Browser rendering and real worktree browsing by the agent NOT PERFORMED; the API restart requires re-pairing the local runner. `V3 unverified`. |
+
+### Chat Inspector Panel Selector — Front Only
+
+The expanded inspector header now carries a dropdown to switch between `Files` and `Local Connect` without collapsing the column.
+
+| Check | Observed receipt |
+|---|---|
+| Focused validation | `chat-screen` and `worktree-explorer` 21 tests passed; `pnpm typecheck`, `pnpm build`, `git diff --check` passed. |
+| Image | `arzov-org-app:chat-inspector-select-20261102` · `sha256:11519a1bb03eef3846536017089afe1014bc5589eb32796211f56965b8ba90a5`; API unchanged. |
+| Update | Front-only `up -d --no-deps app`; app recreated, health `{"status":"ok"}`, served bundle contains the `Inspector panel` selector. |
+| Limitation | Browser rendering by the agent NOT PERFORMED. |
+
+### Inspector Polish and Publishing-Aware Local Launcher
+
+- Reference: https://github.com/pbakaus/impeccable (read-only review; no installation).
+- CSS polish: aligned worktree selector and refresh, local-card icons and metadata, contained command typography and Copy controls, deliberate body scrolling and narrow-screen inspector overlay.
+- Launcher origin: active Publishing URL, then configured hostname; Publishing off or missing address uses the service's localhost port. Both connection views use the same server-side resolver, never the request Host header.
+- CEO-executed validation: `pnpm typecheck`, `pnpm build`, `git diff --check` passed; 24 tests across launcher-origin/chat-screen/worktree-explorer and 29 local-review protocol/card/offer tests passed. Resolver tests were observed failing before implementation.
+- Worker-executed UI checks: `pnpm typecheck`, `pnpm build`, `git diff --check` passed. Build retains the >500 kB bundle warning.
+- Backup: private `inspector-polish-20261102.dump`, verified through `pg_restore --list`.
+- Deployment: app/API `inspector-polish-20261102`, Compose `--no-build --no-deps --wait app api`; both healthy, `/api/health` returned `{"status":"ok"}`. API restart requires local-runner re-pairing.
+- Browser rendering and live tunnel connection NOT PERFORMED. Full coverage was not rerun; previous global coverage failure remains unresolved. `V3 unverified`.
+
+### Inspector Controls and Text Syntax
+
+- Removed the literal Inspector panel label and replaced the native selector with the shared themed Radix Select used by runtime controls. Accessible name remains `Panel`.
+- Connect local is disabled and shows a spinner while the connection request is pending; finally restores the control on success or failure.
+- Added pinned `highlight.js` 11.12.0 with a bounded grammar set for HTML/XML/SVG, JavaScript/TypeScript, JSON, CSS, YAML, shell, Python, Markdown and SQL. Unknown extensions and TXT remain escaped plain text; HTML is displayed as source, never executed. Existing 512 KiB and binary-preview limits remain.
+- CEO observed Red before implementation; subsequent focused run: 4 files, 31 tests passed. `pnpm typecheck`, `pnpm build`, `git diff --check` passed. Build retains the >500 kB chunk warning.
+- Front-only deployment: `arzov-org-app:inspector-syntax-20261102`, image `sha256:b63fbf49c285a71842fbbbd3a01bce3b4dfa3bb52ea5be82504bbc51bf11ce07`; Compose `--no-build --no-deps --wait app`, healthy, API health `{"status":"ok"}`. API not restarted.
+- Browser rendering NOT PERFORMED; full suite/coverage not rerun. `V3 unverified`.
+
+### Inspector Title Typography
+
+- Files/Local Connect retain the shared dropdown and now share Chats title typography: sans family, `--text-md`, weight 600, line-height 1.25, tracking -0.02em and text color.
+- CEO executed `pnpm build` and `git diff --check`: passed; existing bundle-size warning remains. CSS-only change; tests not rerun.
+- Front-only rebuild/update of `inspector-syntax-20261102`, image `sha256:714636f7517f9f59040a967e9d9d008741bc1e114eaf09bc62ebb7f978c57f72`; app healthy and API health returned `{"status":"ok"}`. API unchanged.
+- Browser rendering NOT PERFORMED.
