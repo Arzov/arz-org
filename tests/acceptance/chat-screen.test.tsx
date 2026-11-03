@@ -461,3 +461,64 @@ it('keeps Local Connect on the Chats screen, independent of a selected conversat
   await waitFor(() => expect(screen.getByRole('button', { name: 'Connect local' })).toBeEnabled());
   await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/local-review/connections', expect.objectContaining({ method: 'POST' })));
 });
+
+it('uploads global artifacts without creating a chat or changing its draft', async () => {
+  localStorage.clear();
+  const fetchMock = stubFetch(async (path, init) => {
+    if (path === '/api/chat/sessions') return json({ sessions: [] });
+    if (path.endsWith('/artifacts') && init?.method === 'POST') return json({ artifact: { id: 'file', name: 'brief.txt', source: 'upload', size: 5 } }, 201);
+    if (path.startsWith('/api/artifacts?')) return json({ artifacts: [] });
+    return json({});
+  });
+  render(<Chat catalog={catalog} onSessionExpired={vi.fn()} />);
+  await waitFor(() => expect(screen.getByLabelText('Model')).toHaveTextContent('Opus'));
+  await userEvent.type(screen.getByLabelText('Message'), 'Use this brief');
+  await userEvent.click(screen.getByRole('button', { name: 'Show artifacts panel' }));
+  expect(screen.getByRole('combobox', { name: 'Panel' })).toHaveTextContent('Artifacts');
+  await userEvent.upload(screen.getByLabelText('Upload files'), new File(['facts'], 'brief.txt'));
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/artifacts', expect.objectContaining({ method: 'POST' })));
+  expect(screen.getByLabelText('Message')).toHaveValue('Use this brief');
+  expect(fetchMock.mock.calls.some(([path]) => path.endsWith('/messages'))).toBe(false);
+  expect(fetchMock.mock.calls.some(([path, init]) => path === '/api/chat/sessions' && init?.method === 'POST')).toBe(false);
+});
+
+it('opens artifact previews in place of chat and returns to the preserved composer', async () => {
+  localStorage.clear();
+  const fetchMock = stubFetch(async (path, init) => {
+    if (path === '/api/chat/sessions') return json({ sessions: [] });
+    if (path === '/api/artifacts?all=true') return json({ artifacts: [{ id: 'file', name: 'brief.txt', projectKey: null, source: 'upload', size: 5 }] });
+    if (path === '/api/artifacts/file/preview') return json({ kind: 'text', path: 'brief.txt', size: 5, text: 'Facts', sensitive: false });
+    return json({});
+  });
+  render(<Chat catalog={catalog} onSessionExpired={vi.fn()} />);
+  await waitFor(() => expect(screen.getByLabelText('Model')).toHaveTextContent('Opus'));
+  await userEvent.type(screen.getByLabelText('Message'), 'First draft');
+  await userEvent.click(screen.getByRole('button', { name: 'Show artifacts panel' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Preview brief.txt' }));
+  expect(await screen.findByText('Facts')).toBeInTheDocument();
+  expect(screen.queryByLabelText('Message')).toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: 'Back to chat' }));
+  expect(screen.getByLabelText('Message')).toHaveValue('First draft');
+  expect(fetchMock.mock.calls.some(([path, init]) => path === '/api/chat/sessions' && init?.method === 'POST')).toBe(false);
+});
+
+it('opens the Artifacts panel filtered by the file linked in an answer', async () => {
+  localStorage.clear();
+  const current = session('linked-chat', 'Document work');
+  stubFetch(async path => {
+    if (path === '/api/chat/sessions') return json({ sessions: [current] });
+    if (path === '/api/chat/sessions/linked-chat') return json({ session: current, messages: [message('ceo', '[Open report](/api/artifacts/report-id/download)')], runs: [], activity: [] });
+    if (path === '/api/artifacts?all=true') return json({ artifacts: [
+      { id: 'report-id', name: 'report.html', projectKey: 'STG', source: 'generated', size: 12 },
+      { id: 'other-id', name: 'other.txt', projectKey: null, source: 'upload', size: 12 },
+    ] });
+    return json({});
+  });
+  render(<Chat catalog={catalog} onSessionExpired={vi.fn()} />);
+  await userEvent.click(await screen.findByRole('button', { name: /Document work/ }));
+  await userEvent.click(await screen.findByRole('link', { name: 'Open report' }));
+  expect(screen.getByRole('combobox', { name: 'Panel' })).toHaveTextContent('Artifacts');
+  expect(await screen.findByText('report.html')).toBeInTheDocument();
+  expect(screen.queryByText('other.txt')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Show all artifacts' })).toBeInTheDocument();
+});

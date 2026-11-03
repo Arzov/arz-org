@@ -50,7 +50,12 @@ export function createRunWorkspaces(root: string) {
       }
       assertFileTree(files.map(([path]) => path));
       const cwd = join(root, input.runId);
-      await mkdir(cwd, { recursive: true, mode: 0o700 });
+      await mkdir(root, { recursive: true, mode: 0o700 });
+      try { await mkdir(cwd, { mode: 0o700 }); }
+      catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'EEXIST') throw new DefinitionError(409, 'Previous run workspace requires recovery before another run can start');
+        throw error;
+      }
       // The runtime's own temp folder: OpenCode unpacks a native library there on every run, and it goes away with the workspace.
       await mkdir(join(cwd, 'tmp'), { recursive: true, mode: 0o700 });
       const write = async (path: string, content: string) => {

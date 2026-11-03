@@ -438,6 +438,11 @@ export function createDefinitionStore(transactions: Transactions, tasks: Tasks) 
           const [chat] = await db().select({ id: schema.chatSession.id }).from(schema.chatSession)
             .where(and(eq(schema.chatSession.organizationId, organizationId), eq(schema.chatSession.projectKey, key))).limit(1);
           if (chat) throw new DefinitionError(409, 'A chat uses this project; delete or move those chats before deleting it');
+          const [artifact] = await db().select({ id: schema.chatArtifact.id }).from(schema.chatArtifact)
+            .where(and(eq(schema.chatArtifact.organizationId, organizationId), eq(schema.chatArtifact.projectKey, key))).limit(1);
+          const [runContext] = await db().select({ id: schema.artifactRunContext.runId }).from(schema.artifactRunContext)
+            .where(and(eq(schema.artifactRunContext.organizationId, organizationId), eq(schema.artifactRunContext.projectKey, key))).limit(1);
+          if (artifact || runContext) throw new DefinitionError(409, 'This project has artifacts or pending artifact runs; move its artifacts and finish recovery before deleting it');
           const task = await record(actor, `Delete project ${row.name || key}`, `## Objective\nDelete the project \`${key}\` and its repository registrations.`, now);
           await db().delete(schema.taskProject).where(and(eq(schema.taskProject.organizationId, organizationId), eq(schema.taskProject.key, key)));
           return { deleted: true as const, task };

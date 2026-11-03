@@ -48,7 +48,7 @@ function duration(run: AgentRun) {
 }
 
 /** The provider's work for one run: thinking, tools, delegation and Worker reports, collapsible. */
-function WorkBlock({ run, steps, reports, delegated }: { run: AgentRun; steps: ChatActivity[]; reports: ChatMessage[]; delegated: boolean }) {
+function WorkBlock({ run, steps, reports, delegated, onArtifact }: { run: AgentRun; steps: ChatActivity[]; reports: ChatMessage[]; delegated: boolean; onArtifact?: (id: string) => void }) {
   const running = run.status === 'running';
   if (!running && !steps.length && !reports.length) return null;
   const count = `${steps.length} ${steps.length === 1 ? 'step' : 'steps'}`;
@@ -71,12 +71,12 @@ function WorkBlock({ run, steps, reports, delegated }: { run: AgentRun; steps: C
         </li>;
       })}
     </ol>
-    {reports.map(report => <div key={report.id} className="worker-report"><Markdown>{report.body}</Markdown></div>)}
+    {reports.map(report => <div key={report.id} className="worker-report"><Markdown onArtifact={onArtifact}>{report.body}</Markdown></div>)}
   </details>;
 }
 
-export function ChatThread({ sessionId, agents = [], projects, runtimes = [], onSessionExpired, onUpdated, onDeleted, onBack, pollMs = 2000 }: {
-  sessionId: string; onBack?: () => void; agents?: CatalogData['agents']; projects?: { key: string; name: string }[]; runtimes?: RuntimeOption[]; onSessionExpired: () => void; onUpdated?: () => void; onDeleted?: () => void; pollMs?: number;
+export function ChatThread({ sessionId, agents = [], projects, runtimes = [], onSessionExpired, onUpdated, onDeleted, onBack, onArtifact, pollMs = 2000 }: {
+  sessionId: string; onArtifact?: (id: string) => void; onBack?: () => void; agents?: CatalogData['agents']; projects?: { key: string; name: string }[]; runtimes?: RuntimeOption[]; onSessionExpired: () => void; onUpdated?: () => void; onDeleted?: () => void; pollMs?: number;
 }) {
   const [thread, setThread] = useState<Thread | null>(null);
   const [loadError, setLoadError] = useState('');
@@ -200,7 +200,7 @@ export function ChatThread({ sessionId, agents = [], projects, runtimes = [], on
   const orphans = thread.messages.filter(message => !message.runId || !shownRuns.has(message.runId));
   const own = (message: ChatMessage) => <div key={message.id} className="message message-user"><div className="turn-user">{message.body}</div>
     <MessageActions text={message.body} copyLabel="Copy your message" align="end" resendDisabled={running || sending} onResend={() => void send(message.body)} /></div>;
-  const answer = (message: ChatMessage) => <div key={message.id} className="message message-answer"><div className="turn-answer"><Markdown>{message.body}</Markdown></div>
+  const answer = (message: ChatMessage) => <div key={message.id} className="message message-answer"><div className="turn-answer"><Markdown onArtifact={onArtifact}>{message.body}</Markdown></div>
     <MessageActions text={message.body} copyLabel="Copy answer" /></div>;
   return <section className="chat-thread" aria-label="Chat">
     <header className="chat-header">
@@ -240,7 +240,7 @@ export function ChatThread({ sessionId, agents = [], projects, runtimes = [], on
                 ? <p className="notice">Stopped. Send a new message to continue.</p>
                 : <p className="error"><CircleAlert size={16} aria-hidden="true" />{runFailure(run)}</p>)}
               {/* The work log remains the final item in this agent turn. */}
-               <WorkBlock run={run} steps={steps} reports={messages.filter(message => message.role === 'worker')} delegated={delegated} />
+                <WorkBlock run={run} steps={steps} reports={messages.filter(message => message.role === 'worker')} delegated={delegated} onArtifact={onArtifact} />
             </div>
           </div>;
         })}

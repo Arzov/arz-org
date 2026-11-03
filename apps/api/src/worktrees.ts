@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { lstat, readFile, readdir } from 'node:fs/promises';
-import { basename, resolve, sep } from 'node:path';
+import { resolve, sep } from 'node:path';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { TaskError, type TaskActor } from '../../../packages/domain/src/tasks.ts';
@@ -8,28 +8,12 @@ import type { openPersistence } from '../../../packages/persistence/src/index.ts
 import { CloneError } from '../../../packages/runner/src/clones.ts';
 import type { UserConnections } from './connections.ts';
 import { captureWorktreeSnapshot } from './local-worktree-snapshot.ts';
+import { MAX_PREVIEW_BYTES, MAX_IMAGE_BYTES, imageExtension, SECRET_NAME, previewBytes } from './file-preview.ts';
 
 type Persistence = Awaited<ReturnType<typeof openPersistence>>;
 export interface Conflict { kind: 'branch' | 'task'; person: string; message: string }
 
-const MAX_PREVIEW_BYTES = 512 * 1024;
-const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
-const imageExtension = /\.(?:png|jpe?g|gif|webp|avif|bmp|ico|svg)$/i;
-
-/** Content signatures prevent arbitrary binary files from being labelled as images. */
-function imageMime(bytes: Buffer, path: string): string | undefined {
-  if (bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) return 'image/png';
-  if (bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255) return 'image/jpeg';
-  if (/^GIF8[79]a$/.test(bytes.subarray(0, 6).toString('ascii'))) return 'image/gif';
-  if (bytes.subarray(0, 4).toString() === 'RIFF' && bytes.subarray(8, 12).toString() === 'WEBP') return 'image/webp';
-  if (bytes.subarray(4, 8).toString() === 'ftyp' && /^(?:avif|avis)$/.test(bytes.subarray(8, 12).toString())) return 'image/avif';
-  if (bytes.subarray(0, 2).toString() === 'BM') return 'image/bmp';
-  if (bytes.subarray(0, 4).equals(Buffer.from([0, 0, 1, 0]))) return 'image/x-icon';
-  if (/\.svg$/i.test(path) && /^\s*(?:<\?xml[^>]*>\s*)?(?:<!--[\s\S]*?-->\s*)*<svg[\s>]/i.test(bytes.toString('utf8'))) return 'image/svg+xml';
-}
 const MAX_TREE_ENTRIES = 2000;
-/** Names that usually hold credentials: still readable by their owner, but flagged in the viewer. */
-const SECRET_NAME = /^(?:\.env(?:\..*)?|\.npmrc|\.pypirc|\.netrc|id_(?:rsa|ed25519)(?:\..*)?|.*\.(?:pem|key|p12|pfx|jks|keystore|mobileprovision))$/i;
 
 /** Resolve a relative path inside one worktree and refuse anything that escapes it. */
 function inside(root: string, relative: string): string {
@@ -132,11 +116,10 @@ export function createWorktreeActions(options: {
       if (info.size > (image ? MAX_IMAGE_BYTES : MAX_PREVIEW_BYTES)) throw new TaskError(409, image ? 'Image is larger than 10 MB to preview' : 'File is larger than 512 KB to preview');
       const bytes = await readFile(target);
       if (bytes.length > (image ? MAX_IMAGE_BYTES : MAX_PREVIEW_BYTES)) throw new TaskError(409, 'File changed or exceeds preview limit');
-      const mime = image ? imageMime(bytes, relative) : undefined;
-      if (mime) return { kind: 'image' as const, path: relative, size: bytes.length, mime, dataUrl: `data:${mime};base64,${bytes.toString('base64')}`, sensitive: false };
-      if (bytes.length > MAX_PREVIEW_BYTES) throw new TaskError(409, 'File is larger than 512 KB to preview');
-      if (bytes.subarray(0, 8192).includes(0)) throw new TaskError(409, 'Binary file preview is not supported');
-      return { path: relative, size: info.size, text: bytes.toString('utf8'), sensitive: SECRET_NAME.test(basename(relative)) };
+      const preview = previewBytes(bytes, relative, info.size);
+      if (preview.kind === 'image') return preview;
+      const { kind: _kind, ...text } = preview;
+      return text;
     },
     /** Freeze one owned worktree without mutating, committing or publishing it. */
     async capture(actor: TaskActor, id: string) {

@@ -11,6 +11,8 @@ import { transferSqlite } from '../packages/persistence/src/sqlite-transfer.ts';
 import { connectionFor } from './app-fixture.ts';
 
 const tables = Object.values(schema) as PgTable[];
+// Run-scope provenance is operational recovery metadata, not durable conversation history in legacy SQLite.
+const operationalPostgresTables = new Set(['artifact_run_context']);
 const folder = fileURLToPath(new URL('../packages/persistence/legacy-sqlite-migrations', import.meta.url));
 const quote = (name: string) => `"${name.replaceAll('"', '""')}"`;
 function syntheticOnly(path: string) {
@@ -29,6 +31,7 @@ export async function snapshotLegacy(path: string): Promise<void> {
     const legacyNames = new Set((sqlite.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[]).map(row => row.name));
     for (const table of tables) {
       if (!legacyNames.has(getTableConfig(table).name)) {
+        if (operationalPostgresTables.has(getTableConfig(table).name)) continue;
         if ((await connection.db.select().from(table)).length) throw new Error('Cannot represent PostgreSQL-only records in a legacy SQLite fixture.');
         continue;
       }

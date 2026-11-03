@@ -201,6 +201,31 @@ export const chatSession = pgTable('chat_session', {
   position: position(),
 }, (table) => [index('chat_session_owner_idx').on(table.createdBy, table.updatedAt)]);
 
+export const chatArtifact = pgTable('chat_artifact', {
+  id: text('id').primaryKey(),
+  organizationId: text('organization_id').notNull().references(() => organization.id, { onDelete: 'cascade' }),
+  ownerId: text('owner_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+  originSessionId: text('origin_session_id').references(() => chatSession.id, { onDelete: 'set null' }),
+  projectKey: text('project_key'),
+  name: text('name').notNull(),
+  size: integer('size').notNull(),
+  mime: text('mime').notNull(),
+  sha256: text('sha256').notNull(),
+  source: text('source').$type<'upload' | 'generated'>().notNull(),
+  runId: text('run_id'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+}, table => [index('chat_artifact_session_idx').on(table.originSessionId), foreignKey({ columns: [table.organizationId, table.projectKey], foreignColumns: [taskProject.organizationId, taskProject.key] }).onDelete('restrict'), check('chat_artifact_source_check', sql`${table.source} in ('upload', 'generated')`), check('chat_artifact_size_check', sql`${table.size} >= 0 AND ${table.size} <= 10485760`)]);
+
+export const artifactRunContext = pgTable('artifact_run_context', {
+  runId: text('run_id').primaryKey(),
+  ownerId: text('owner_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+  organizationId: text('organization_id').notNull().references(() => organization.id, { onDelete: 'cascade' }),
+  originSessionId: text('origin_session_id').references(() => chatSession.id, { onDelete: 'set null' }),
+  projectKey: text('project_key'),
+  createdAt: at('created_at').notNull(),
+  position: position(),
+}, table => [foreignKey({ columns: [table.organizationId, table.projectKey], foreignColumns: [taskProject.organizationId, taskProject.key] }).onDelete('restrict'), index('artifact_run_context_session_idx').on(table.originSessionId)]);
+
 export const chatTaskLink = pgTable('chat_task_link', {
   sessionId: text('session_id').primaryKey().references(() => chatSession.id, { onDelete: 'cascade' }),
   taskId: text('task_id').notNull().references(() => task.id, { onDelete: 'cascade' }),

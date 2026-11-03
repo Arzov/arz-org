@@ -30,7 +30,7 @@ const digest = (token: string) => createHash('sha256').update(token).digest('hex
 
 /** Bearer tokens that exist only while one agent run is active. */
 /** Who a run's token acts for, and where the live output of its workspace commands goes (the run's work log). */
-export type RunActor = TaskActor & { progress?: (text: string) => void; sessionId?: string };
+export type RunActor = TaskActor & { progress?: (text: string) => void; sessionId?: string; runId?: string };
 export function createRunTokens() {
   const active = new Map<string, RunActor>();
   return {
@@ -48,7 +48,7 @@ type RunTokens = ReturnType<typeof createRunTokens>;
 export function mcpRunContext(tokens: RunTokens, url: string): RunContext {
   return (run, actor, progress) => {
     // Agents act with exactly the authority of the person they work for: an admin's agent manages what an admin manages in the app.
-    const { token, revoke } = tokens.issue({ id: actor.id, role: actor.role, organizationId: actor.organizationId, agentKey: run.agentKey, progress, sessionId: run.sessionId });
+    const { token, revoke } = tokens.issue({ id: actor.id, role: actor.role, organizationId: actor.organizationId, agentKey: run.agentKey, progress, sessionId: run.sessionId, runId: run.runId });
     // Claude Code reads MCP servers from a file; Codex and OpenCode receive the token through their run environment.
     const path = run.harness === 'claude' ? join(tmpdir(), `arz-mcp-${run.runId}.json`) : undefined;
     if (path) writeFileSync(path, JSON.stringify({ mcpServers: { [MCP_SERVER]: { type: 'http', url, headers: { Authorization: `Bearer ${token}` } } } }), { mode: 0o600, flag: 'wx' });

@@ -49,6 +49,7 @@ services:
       - default
       - database
     volumes:
+      # API-owned private chat artifacts live under /data/artifacts; retain this volume on container updates.
       - app-data:/data
       - agent-home:/home/node
       - workspaces:/workspaces

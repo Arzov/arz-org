@@ -191,19 +191,30 @@ export function createChatStore(transactions: Transactions) {
       if (clean !== session.title) await db().update(schema.chatSession).set({ title: clean, titled: true }).where(eq(schema.chatSession.id, id));
       return { ...sessionDTO({ ...session, title: clean, titled: true }), taskId: (await db().select().from(schema.chatTaskLink).where(eq(schema.chatTaskLink.sessionId, id)))[0]?.taskId ?? null };
     },
-    remove(id: string, owner: Owner) {
-      return transaction(async () => {
+    async remove(id: string, owner: Owner, beforeRemove?: () => Promise<() => Promise<void>>) {
+      const cleanup = await transaction(async () => {
         await owned(id, owner);
         if ((await db().select({ id: schema.chatRun.id }).from(schema.chatRun).where(and(eq(schema.chatRun.sessionId, id), eq(schema.chatRun.status, 'running')))).length) {
           throw new TaskError(409, 'Wait for the running agent to finish before deleting this session');
         }
+        const cleanup = await beforeRemove?.();
         await db().delete(schema.chatActivity).where(eq(schema.chatActivity.sessionId, id));
         await db().delete(schema.chatRuntimeSession).where(eq(schema.chatRuntimeSession.sessionId, id));
         await db().delete(schema.chatMessage).where(eq(schema.chatMessage.sessionId, id));
         await db().delete(schema.chatRun).where(and(eq(schema.chatRun.sessionId, id), isNotNull(schema.chatRun.parentRunId)));
         await db().delete(schema.chatRun).where(eq(schema.chatRun.sessionId, id));
         await db().delete(schema.chatSession).where(eq(schema.chatSession.id, id));
+        return cleanup;
       });
+      // A rollback never unlinks live bytes. Failed post-commit cleanup is retried by startup reconciliation.
+      await cleanup?.().catch(() => { console.error('Artifact byte cleanup deferred until startup reconciliation.'); });
+    },
+    /** Internal startup recovery only; request handlers must use the owner-checked thread API. */
+    async artifactContext(id: string, runId?: string) {
+      const [session] = await db().select().from(schema.chatSession).where(eq(schema.chatSession.id, id));
+      if (!session?.organizationId) return undefined;
+      const [run] = await db().select({ id: schema.chatRun.id }).from(schema.chatRun).where(and(eq(schema.chatRun.sessionId, id), isNull(schema.chatRun.parentRunId), ...runId ? [eq(schema.chatRun.id, runId)] : [])).orderBy(desc(schema.chatRun.startedAt), desc(schema.chatRun.position)).limit(1);
+      return run ? { owner: { id: session.createdBy, organizationId: session.organizationId }, runId: run.id } : undefined;
     },
     async failInterrupted(now: Date) {
       await db().update(schema.chatRun).set({ status: 'failed', error: 'Interrupted by an application restart', finishedAt: now })

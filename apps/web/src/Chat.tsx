@@ -1,4 +1,4 @@
-import { CircleAlert, FolderTree, LoaderCircle, Plug, Square, SquarePen } from 'lucide-react';
+import { CircleAlert, Files, FolderTree, LoaderCircle, Plug, Square, SquarePen } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ChatSession } from '../../../packages/domain/src/chat';
 import { HARNESS_NAMES, type RuntimeOption } from '../../../packages/domain/src/runtimes';
@@ -12,6 +12,8 @@ import { reachable, useRepositoryAccess } from './access';
 import { taskChatPrompt, type TaskChatDraft } from './taskChat';
 import { FileViewer, WorktreeFiles } from './WorktreeFiles';
 import { Select } from './ui/Select';
+import { ArtifactsPanel } from './ArtifactsPanel';
+import { ArtifactViewer } from './ArtifactViewer';
 import { PanelResizer, usePanelSettings } from './ui/PanelSettings';
 
 function ago(iso: string) {
@@ -26,6 +28,7 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, taskDr
   const chats = usePanelSettings('chats', 264, 180, 400);
   const localPanel = usePanelSettings('local', 360, 260, 600, true);
   const filesPanel = usePanelSettings('files', 340, 260, 600, true);
+  const artifactsPanel = usePanelSettings('artifacts', 340, 260, 600, true);
   // Subagents (agents that report to another agent) are reached only through delegation.
   const primary = catalog.agents.filter(agent => !agent.reportsTo);
   const [sessions, setSessions] = useState<ChatSession[] | null>(null);
@@ -52,7 +55,9 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, taskDr
   const [disconnectingLocal, setDisconnectingLocal] = useState(false);
   const [connectHint, setConnectHint] = useState('');
   const [localReviewVersion, setLocalReviewVersion] = useState(0);
-  const [viewer, setViewer] = useState<{ worktreeId: string; label: string; path: string } | null>(null);
+  const [viewer, setViewer] = useState<{ kind: 'worktree'; worktreeId: string; label: string; path: string } | { kind: 'artifact'; id: string; name: string } | null>(null);
+  const [artifactFocus, setArtifactFocus] = useState<{ id: string; version: number } | null>(null);
+  const artifactFocusVersion = useRef(0);
   const seenDrafts = useRef(new Set<string>());
   const [offeredDraft, setOfferedDraft] = useState<TaskChatDraft | null>(null);
   const applyTaskDraft = useCallback((draft: TaskChatDraft) => {
@@ -101,13 +106,18 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, taskDr
   useEffect(() => { if (runtimes.length) setChoice(current => current.harness ? current : defaultChoice(catalog.agents, runtimes)); }, [runtimes, catalog.agents]);
   const select = (id: string | null) => { setError(''); setSelected(id); setViewer(null); };
 
-  /** The right rail shows one inspector at a time: files or the local connection. */
-  function openFiles() { localPanel.collapse(); filesPanel.open(); }
-  function showLocal() { filesPanel.collapse(); localPanel.open(); }
+  /** The right rail shows one inspector at a time. */
+  function openFiles() { localPanel.collapse(); artifactsPanel.collapse(); filesPanel.open(); }
+  function showLocal() { filesPanel.collapse(); artifactsPanel.collapse(); localPanel.open(); }
+  function showArtifacts() { setArtifactFocus(null); filesPanel.collapse(); localPanel.collapse(); artifactsPanel.open(); }
+  function openLinkedArtifact(id: string) {
+    showArtifacts(); setViewer(null);
+    setArtifactFocus({ id, version: ++artifactFocusVersion.current });
+  }
 
   async function openLocal() {
     if (connectingLocal) return;
-    filesPanel.collapse(); setConnectHint(''); setConnectRequested(true); localPanel.open();
+    filesPanel.collapse(); artifactsPanel.collapse(); setConnectHint(''); setConnectRequested(true); localPanel.open();
     if (localOffer) return;
     setConnectingLocal(true);
     try { await request('/api/local-review/connections', {}); }
@@ -139,9 +149,9 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, taskDr
   }
 
   const localCard = <LocalReviewCard key={localReviewVersion} onSessionExpired={onSessionExpired} onConnectionChange={setLocalConnection} onOfferChange={setLocalOffer} launcherVisible={connectRequested || localConnection !== 'none'} />;
-  const inspector = !filesPanel.collapsed ? 'files' : !localPanel.collapsed ? 'local' : null;
-  const inspectorWidth = inspector === 'files' ? filesPanel.width : inspector === 'local' ? localPanel.width : 48;
-  const inspectorResizer = inspector === 'files' ? filesPanel : localPanel;
+  const inspector = !filesPanel.collapsed ? 'files' : !localPanel.collapsed ? 'local' : !artifactsPanel.collapsed ? 'artifacts' : null;
+  const inspectorResizer = inspector === 'files' ? filesPanel : inspector === 'artifacts' ? artifactsPanel : localPanel;
+  const inspectorWidth = inspector ? inspectorResizer.width : 48;
   return <div className={`chat-page${selected || viewer ? ' has-selection' : ''}${chats.collapsed ? ' chats-collapsed' : ''}${chats.resizing || inspectorResizer.resizing ? ' is-resizing' : ''}`} style={{ gridTemplateColumns: `${chats.collapsed ? 48 : chats.width}px minmax(0, 1fr) ${inspectorWidth}px` }}>
     <aside className={`chat-sessions${chats.resizing ? ' is-resizing' : ''}`} aria-label="Chats">
       <div className="chat-sessions-header">{!chats.collapsed && <h1>Chats</h1>}
@@ -157,12 +167,13 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, taskDr
         : <p className="chat-sessions-empty">No chats yet.</p>)}</div>
     </aside>
       <div className="chat-main">
-      {viewer ? <FileViewer worktreeId={viewer.worktreeId} label={viewer.label} path={viewer.path} onBack={() => setViewer(null)} onSessionExpired={onSessionExpired} />
+      {viewer ? viewer.kind === 'artifact' ? <ArtifactViewer key={viewer.id} artifactId={viewer.id} name={viewer.name} onBack={() => setViewer(null)} onSessionExpired={onSessionExpired} />
+      : <FileViewer worktreeId={viewer.worktreeId} label={viewer.label} path={viewer.path} onBack={() => setViewer(null)} onSessionExpired={onSessionExpired} />
       : <>
       {offeredDraft && <div className="confirmation-panel" role="region" aria-label="Task draft handoff"><p>Use the task draft in a new chat? Your current composer or selected chat will be replaced.</p>
         <div className="form-actions"><button type="button" disabled={pending} onClick={() => applyTaskDraft(offeredDraft)}>Use task draft</button>
           <button type="button" onClick={() => { setOfferedDraft(null); onTaskDraftConsumed?.(); }}>Keep current draft</button></div></div>}
-        {selected ? <ChatThread key={selected} sessionId={selected} agents={catalog.agents} projects={projects} runtimes={runtimes} pollMs={pollMs} onSessionExpired={onSessionExpired} onUpdated={refresh} onBack={() => select(null)}
+        {selected ? <ChatThread key={selected} sessionId={selected} agents={catalog.agents} projects={projects} runtimes={runtimes} pollMs={pollMs} onArtifact={openLinkedArtifact} onSessionExpired={onSessionExpired} onUpdated={refresh} onBack={() => select(null)}
         onDeleted={() => { select(null); void refresh(); }} />
         : <section className="chat-thread" aria-label="New chat">
           <div className="chat-empty"><h2>What should we work on?</h2><p>The CEO reads the repositories, plans with tasks and delegates to its Worker.</p></div>
@@ -182,14 +193,18 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, taskDr
         <aside id="chat-inspector" className={`local-session-panel${inspector ? '' : ' is-collapsed'}${inspectorResizer.resizing ? ' is-resizing' : ''}`} aria-label="Chat inspector">
           {!inspector && <div className="local-rail-toggle-group">
             <button type="button" className="ghost icon-button local-rail-toggle" aria-label="Show files panel" aria-expanded={false} aria-controls="chat-inspector-files" onClick={openFiles}><FolderTree size={16} aria-hidden="true" /></button>
+            <button type="button" className="ghost icon-button local-rail-toggle" aria-label="Show artifacts panel" aria-expanded={false} aria-controls="chat-inspector-artifacts" onClick={showArtifacts}><Files size={16} aria-hidden="true" /></button>
             <button type="button" className="ghost icon-button local-rail-toggle" aria-label="Show local panel" aria-expanded={false} aria-controls="chat-inspector-local" onClick={showLocal}><Plug size={16} aria-hidden="true" /></button>
           </div>}
           {inspector && <div className="local-panel-header">
-            <button type="button" className="ghost icon-button" aria-label={`Hide ${inspector === 'files' ? 'files' : 'local'} panel`} onClick={inspector === 'files' ? filesPanel.toggle : localPanel.toggle}>›</button>
-            <Select id="chat-inspector-select" ariaLabel="Panel" compact value={inspector} onChange={value => value === 'files' ? openFiles() : showLocal()} options={[{ value: 'files', label: 'Files' }, { value: 'local', label: 'Local Connect' }]} />
+            <button type="button" className="ghost icon-button" aria-label={`Hide ${inspector} panel`} onClick={inspectorResizer.toggle}>›</button>
+            <Select id="chat-inspector-select" ariaLabel="Panel" compact value={inspector} onChange={value => value === 'files' ? openFiles() : value === 'artifacts' ? showArtifacts() : showLocal()} options={[{ value: 'files', label: 'Files' }, { value: 'artifacts', label: 'Artifacts' }, { value: 'local', label: 'Local Connect' }]} />
           </div>}
           <div id="chat-inspector-files" className="local-panel-content" hidden={inspector !== 'files'} aria-hidden={inspector !== 'files' || undefined} inert={inspector !== 'files'}>
-            <WorktreeFiles onOpen={setViewer} onSessionExpired={onSessionExpired} />
+            <WorktreeFiles onOpen={file => setViewer({ ...file, kind: 'worktree' })} onSessionExpired={onSessionExpired} />
+          </div>
+          <div id="chat-inspector-artifacts" className="local-panel-content" hidden={inspector !== 'artifacts'} aria-hidden={inspector !== 'artifacts' || undefined} inert={inspector !== 'artifacts'}>
+            {inspector === 'artifacts' && <ArtifactsPanel projects={projects.map(entry => ({ key: entry.key, name: entry.plain }))} focusArtifact={artifactFocus} onFocusCleared={() => setArtifactFocus(null)} onOpen={artifact => setViewer({ kind: 'artifact', id: artifact.id, name: artifact.name })} onSessionExpired={onSessionExpired} />}
           </div>
           <div id="chat-inspector-local" className="local-panel-content" hidden={inspector !== 'local'} aria-hidden={inspector !== 'local' || undefined} inert={inspector !== 'local'}>
             <p className="form-note">Connect your computer so the agent can clone repositories and run local checks. Nothing runs until you approve an action.</p>

@@ -405,3 +405,50 @@ The expanded inspector header now carries a dropdown to switch between `Files` a
 - Private backup `file-images-20261102.dump` verified through `pg_restore --list`. App `file-images-20261102`: `sha256:f4f75610fd59b83bcdf9a81f8cc0e20c24a34c1f13642c42be6f67ea55268b33`; API: `sha256:4723387e593996bedbbdb9ae68b64937995200ccd3c189c556722137559b8b2a`.
 - Compose `--no-build --no-deps --wait app api`: both healthy; health `{"status":"ok"}` and served CSP includes `img-src 'self' data:`. API restart requires local-runner re-pairing.
 - Browser image rendering NOT PERFORMED. Full suite and coverage not rerun; `V3 unverified`.
+
+### Private Chat Artifacts
+
+- Added the third inspector panel for supporting uploads and generated deliverables, with authenticated downloads and uploaded/generated labels. First upload can create the chat without sending a prompt or losing its draft.
+- Durable bytes: API `/data/artifacts`, actual local volume `arzov-org_app-data-postgres-20261029`; PostgreSQL `chat_artifact` holds owner/org/chat/source/digest/run metadata. No artifact mount is exposed to nginx or the workspace container. Contract: `chat-artifacts.md` and `.ai/specs/org-280-chat-artifacts/spec.md`.
+- Agent input is copied into its private run; small deliverables can use MCP `create_artifact`, other deliverables use `artifacts/output/`. Output is retained before finalization, recovered on restart and isolated on incomplete retention. No arbitrary-directory harvesting or document/OCR capability is claimed.
+- CEO-authored tests cover private scope, immutable bytes, quotas, input materialization, interrupted/failed outputs, parent-directory replacement, integrity, rollback, quarantine deletion, failed-isolation reuse and late upload draft changes. Workers implemented bounded backend/UI packages; a separate worker statically reviewed security, with final blockers corrected by the CEO.
+- CEO native full `pnpm test:coverage`: 132 files, 849 passed, 6 Linux-only cases skipped. Coverage threshold FAILED: statements 92.94%, branches 89.28%, functions 94.50%, lines 96.35%. Linux isolated Docker run: 4 files, 35 passed, including all platform-specific cases. Final UI/tool refinement: 3 files, 24 passed. `pnpm typecheck`, `pnpm build`, `git diff --check` passed; existing bundle-size warning remains.
+- Pre-update running jobs: 0. Private backups: `chat-artifacts-20261102.dump` verified with `pg_restore --list`; `chat-artifacts-app-data-20261102.tar.gz` verified with `gzip -t`.
+- App `arzov-org-app:chat-artifacts-20261102`: `sha256:cc5cae5a7d4ba320790d5330883b8bbc1a370d4f1abed19a08079245c5a28735`; API `arzov-org-api:chat-artifacts-20261102`: `sha256:5074139ee73efb502c4bf020ccfb9b9140a0137cda36c2103f8a569bb518d03c`.
+- Existing Compose chain plus `chat-artifacts-20261102.override.yaml`, `config --quiet` and `up -d --no-build --no-deps --wait app api` succeeded. Both healthy; health `{"status":"ok"}`; table exists with 0 initial artifacts, running jobs remain 0; `nginx -t` passed; unauthorized list returns 401; served bundle includes the panel. `rg` was unavailable for bundle verification; fallback grep confirmed the marker.
+- Browser rendering/live model document generation NOT PERFORMED; `V3 unverified`. API restart requires local-runner re-pairing. Quarantine requires operator disk monitoring; it is not covered by the chat artifact quota. Non-Linux secure collection is unsupported without working directory anchors; Docker/Linux is the evidenced runtime.
+
+### Independent Global and Project Artifact Scopes
+
+- **Scope correction:** uploaded/generated artifacts are owned by a user in the active organization and are independent of chats. Global means all of that owner's projects; project scope is exact. Other organization members do not get access automatically. Chat/run is optional provenance only.
+- Panel adds Global/project selection and explicit reassignment, preserves authenticated downloads, and opens text/image previews in the main viewer. HTML is escaped/highlighted source, never executable markup. Uploads no longer create chats.
+- MCP tools see the owner's Global plus the current run's immutable project snapshot. Generated artifacts inherit that project or Global when projectless. Deleting the origin chat sets provenance to null but preserves bytes and scope.
+- Appended additive `0005_artifact_scopes`; deployed `0004` remains unchanged. Existing `logo-symbol.png` (15,954 bytes, previous chat with no project) retained its ID/bytes and migrated to Global. Owner/auth checks, migration copy, project quota and run-context persistence validated in PGlite acceptance tests.
+- CEO final `pnpm test`: 134 files, 858 passed, 7 Linux-only skipped. Docker/Linux acceptance: 7 files, 53 passed. `pnpm typecheck`, `pnpm build`, `git diff --check` passed; existing bundle-size warning remains.
+- `pnpm test:coverage` failed under instrumentation on 2 chat-session timeouts/cleanup races (856 passed/7 Linux-only skipped, `ENOTEMPTY` cleanup errors); resulting 18.14% statement summary is partial/invalid for full coverage. No coverage-pass claim.
+- Pre-update jobs: 0. Backups `artifact-scopes-20261103.dump` (`pg_restore --list`) and `artifact-scopes-app-data-20261103.tar.gz` (`gzip -t`).
+- App `arzov-org-app:artifact-scopes-20261103` · `sha256:5a6386c206ca9516f35fb9fc80f0eb501fe14e881948f029d3834e66b421e399`; API `arzov-org-api:artifact-scopes-20261103` · `sha256:1de434cbac20970e64c5497e2bbf3e6fc4fab7e0765694efd780a234bcb13bce`.
+- Existing Compose chain + `artifact-scopes-20261103.override.yaml`, `config --quiet`, `up -d --no-build --no-deps --wait app api`. Both healthy; `/api/health` OK, migration applied, one prior artifact preserved, zero active runs, `nginx -t` passed, unauthenticated list returns 401, bundle contains Artifacts panel.
+- Browser visual QA and live agent/project generation NOT PERFORMED; `V3 unverified`. API restart invalidated Local Connect pairing; re-pair runner. Global privacy assumption remains owner-private, not organization-shared.
+
+### Artifact Project Deletion Guard — Final API Update
+
+- Added a friendly project-deletion conflict when project artifacts or pending artifact runs remain. Final focused check: 6 files, 39 passed, 7 Linux-only skipped; typecheck/build/diff passed.
+- A subsequent full-suite rerun was aborted by the human, who requested fewer tests. No further test suites or coverage runs performed; preceding full/Linux suite receipts are earlier checkpoints.
+- Private backup `artifact-project-guard-20261103.dump` verified with `pg_restore --list`; no schema change. API-only image `arzov-org-api:artifact-project-guard-20261103`, `sha256:f8aae5ab62e2f85c663300ac9b5d41cad2c9ec313249efa0362c04a53bfb8ef0`; Compose `up -d --no-build --no-deps --wait api` succeeded. API healthy, `/api/health` returned `{"status":"ok"}`; one existing artifact remains Global, zero active runs. App unchanged.
+
+### Artifact Search, Optional Filters and Chat Links
+
+- Panel defaults to all owned Global/project artifacts via `?all=true`, adds name search and optional project filter, and moves per-item project selection behind Change project. Same owner/organization authorization and narrow agent visibility remain.
+- Canonical `#artifact=ID` and same-origin API artifact links open the inspector filtered by exact ID, not a download/new tab; external URLs are not intercepted. Assistant and Worker report Markdown share the callback. Text artifact creation returns the canonical href and runtime instructions explain its use.
+- CEO observed Red, then executed focused link/panel/chat/API scope validation: 4 files, 34 passed, 1 unchanged Linux-only test skipped. Typecheck/build/diff passed. Full-suite/coverage reruns skipped per human request; browser rendering NOT PERFORMED.
+- Private `artifact-navigation-20261103.dump` verified via `pg_restore --list`; no schema change. App `artifact-navigation-20261103`: `sha256:e6167341dadb80121958acc3054c500ea6487d62d4cbe23834892e999eec805f`; API: `sha256:4a53885d785b1e064d8e4e8c6839af9a398a948ee87b0f01e28527552f621753`.
+- Compose `up -d --no-build --no-deps --wait app api` succeeded; both healthy, `/api/health` OK, unauthorized `?all=true` returns 401; two stored artifacts and zero active runs observed. API restart invalidates Local Connect pairing.
+
+### Artifact Deletion and Unified Search
+
+- Added permanent owner-only artifact deletion with an explicit confirmation modal/body. Metadata commits before byte unlink; orphan cleanup is retried at startup. Pending generated-run recovery blocks deletion to prevent re-collection. No live user artifacts were deleted during implementation.
+- Search is below Upload files and matches name, project name/key or extension with combined case-insensitive words; separate project filter removed. Linked-file filters remain clearable.
+- CEO Red observed; final focused panel/API validation: 2 files, 13 passed, 1 unchanged Linux-only skipped. Typecheck/build/diff passed. Full suite/coverage deliberately not rerun; browser rendering NOT PERFORMED.
+- Private backup `artifact-delete-search-20261103.dump` verified with `pg_restore --list`, data snapshot `artifact-delete-search-data-20261103.tar.gz` with `gzip -t`. No migration. App image `artifact-delete-search-20261103`: `sha256:889f9c7816a7866013dfa67389b1e8ee26a9bc47f38f415a1c9c7e73bf22613f`; API: `sha256:c7e81df67e3c968be8c5e9fbe18747d3c3dc94386f96a5c172aad43bbf8435e0`.
+- Compose `up -d --no-build --no-deps --wait app api` succeeded; both healthy, `/api/health` OK, four stored artifacts and zero active runs observed. Local Connect needs re-pairing after API restart.

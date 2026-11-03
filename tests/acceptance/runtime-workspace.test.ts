@@ -20,6 +20,15 @@ afterEach(async () => { await rm(directory, { recursive: true, force: true }); }
 const agent = (key: string, reportsTo: string | null, skills: string[] = []) => ({ key, name: key.toUpperCase(), description: `${key} work`, reportsTo, skills, instructions: `# ${key}\n\nRules.` });
 
 describe('per-run agent workspaces', () => {
+  it('never reuses a workspace left behind by failed finalization', async () => {
+    const workspaces = createRunWorkspaces(join(directory, 'runs'));
+    const input = { runId: 'blocked-session', organization: 'Acme', primaryKey: 'lead', agents: [agent('lead', null)], skills: [] };
+    const first = await workspaces.prepare(input);
+    await expect(workspaces.prepare(input)).rejects.toThrow(/recovery|previous/i);
+    await first.release();
+    const clean = await workspaces.prepare(input);
+    await clean.release();
+  });
   it.each(['personal', 'arzov'])('rejects generated namespace collisions with the valid skill name %s before writing', async (name) => {
     const runId = `collision-${name}`;
     const skills: RunSkill[] = [

@@ -1,6 +1,6 @@
 import { ChevronRight, File as FileIcon, Folder, FolderOpen, RefreshCw } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { highlightedLines } from './fileSyntax';
+import { useCallback, useEffect, useState } from 'react';
+import { FilePreviewBody, type FilePreview } from './FilePreviewBody';
 import { ApiError, failureMessage, request } from './api';
 import { Confirm } from './Definitions';
 import { Button } from './ui/Button';
@@ -14,9 +14,6 @@ export interface WorktreeSummary {
 }
 interface Entry { name: string; path: string; type: 'dir' | 'file' | 'symlink' | 'other'; size: number | null; status: string | null; sensitive: boolean }
 interface Environment { id: string; services: { name: string; running: boolean }[] }
-type FilePreview = { path: string; size: number; sensitive: boolean } & (
-  { kind?: 'text'; text: string } | { kind: 'image'; mime: string; dataUrl: string }
-);
 
 const json = async <T,>(path: string, body?: object, method?: 'DELETE') => (await request(path, body, undefined, method)).json() as Promise<T>;
 const statusMark: Record<string, string> = { modified: 'M', added: 'A', deleted: 'D', renamed: 'R', untracked: '?', ignored: '•' };
@@ -172,7 +169,6 @@ export function FileViewer({ worktreeId, label, path, onBack, onSessionExpired }
   }, [onBack]);
   const text = file && file.kind !== 'image' ? file.text : '';
   const lines = text.split('\n');
-  const highlighted = useMemo(() => text ? highlightedLines(path, text) : [], [path, text]);
   return <section className="file-viewer" aria-label={`Viewing ${path}`}>
     <header className="file-viewer-header">
       <button type="button" className="ghost" onClick={onBack}><ChevronRight size={14} className="file-back-icon" aria-hidden="true" />Back to chat</button>
@@ -181,8 +177,6 @@ export function FileViewer({ worktreeId, label, path, onBack, onSessionExpired }
     </header>
     {file?.sensitive && <Notice tone="warning">This file may hold credentials. It is shown only to you and stays read-only.</Notice>}
     {error ? <Notice tone="error">{error}</Notice> : !file ? <p role="status" className="muted">Loading file…</p>
-      : file.kind === 'image' ? <div className="file-image-preview"><img src={file.dataUrl} alt={path} /></div>
-      : <pre className="file-content" tabIndex={0}>{lines.map((line, index) => <div className="file-line" key={index}>
-        <span className="file-line-number" aria-hidden="true">{index + 1}</span><span className="file-line-text" dangerouslySetInnerHTML={{ __html: highlighted[index] ?? '' }} /></div>)}</pre>}
+      : <FilePreviewBody file={file} />}
   </section>;
 }

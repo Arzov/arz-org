@@ -4,6 +4,7 @@ import { and, eq, gt } from 'drizzle-orm';
 import * as schema from './schema.ts';
 import { createTransactions, MIGRATIONS, type Connection } from './database.ts';
 import { createChatStore } from './chat.ts';
+import { createArtifactStore } from './artifacts.ts';
 import { createTaskStore } from './tasks.ts';
 import { createOrganizationStore } from './organizations.ts';
 import { createDefinitionStore } from './definitions.ts';
@@ -68,6 +69,7 @@ export async function openPersistence(connection: Connection) {
     organizations,
     definitions,
     chat: createChatStore(transactions),
+    artifacts: createArtifactStore(transactions),
     security: createSecurityStore(transactions),
     worktrees: createWorktreeStore(transactions),
     localValidation: createLocalValidationStore(transactions),

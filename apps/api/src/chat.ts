@@ -13,6 +13,7 @@ import { adapters, runtimeInstructions, type RuntimeEvent } from '../../../packa
 import type { AgentRunner } from '../../../packages/runner/src/claude.ts';
 import type { RepositoryAccess } from '../../../packages/runner/src/repository-access.ts';
 import type { PreparedRun } from './workspace.ts';
+import { DefinitionError } from '../../../packages/definitions/src/index.ts';
 
 const choice = { model: z.string().min(1).max(160), effort: z.string().min(1).max(16).nullable().default(null) };
 const project = { projectKey: z.string().min(1).max(16).nullable().optional() };
@@ -60,6 +61,7 @@ function assertChoice(harness: Harness, model: string, effort: string | null) {
 export async function registerChatRoutes(server: FastifyInstance, options: {
   persistence: Persistence;
   runner?: AgentRunner;
+  beforeDelete?: (id: string, actor: ChatActor) => Promise<() => Promise<void>>;
   runContext?: RunContext;
   /** The run's private workspace and instructions, built from the organization's current agents and skills. */
   workspace: (run: BegunRun, actor: ChatActor) => Promise<PreparedRun>;
@@ -127,6 +129,8 @@ export async function registerChatRoutes(server: FastifyInstance, options: {
     const adapter = adapters[run.harness];
     let prepared: PreparedRun | undefined;
     let resultError: string | null = null;
+    let runError: string | null = null;
+    let stopped = false;
     // Runtimes that do not name the delegated agent (Codex) delegate to the only subagent there is; other names are ignored.
     const subagentFor = (type: string) => prepared?.subagents.some((agent) => agent.key === type) ? type : !type && prepared?.subagents.length === 1 ? prepared.subagents[0]!.key : undefined;
     // Runner and MCP progress callbacks are synchronous. Serialize their writes and drain before finishing,
@@ -199,17 +203,24 @@ export async function registerChatRoutes(server: FastifyInstance, options: {
         resultError = null;
         outcome = await attempt();
       }
-      let error = outcome.stopped ? outcome.failure : resultError ?? outcome.failure;
-      if (!outcome.stopped && !produced && tries > 1 && isTransientRunError(error)) error = `${error} Tried ${tries} times; the model service may be busy. Send the message again or choose another model.`;
-      // The folder is shared by every run of this session: it must be gone before the run counts as finished and the next one may start.
-      await prepared.release().catch(() => undefined);
+      stopped = !!outcome.stopped;
+      runError = outcome.stopped ? outcome.failure : resultError ?? outcome.failure;
+      if (!outcome.stopped && !produced && tries > 1 && isTransientRunError(runError)) runError = `${runError} Tried ${tries} times; the model service may be busy. Send the message again or choose another model.`;
       await drain();
-      await chat.finish(run, error, outcome.stopped ? null : classifyRunError(error), now(), !!outcome.stopped);
-    } catch {
-      // Persistence may already be closed during shutdown; startup then marks the run interrupted.
+    } catch (error) {
+      runError = error instanceof DefinitionError || error instanceof TaskError ? error.message : 'Agent run failed unexpectedly';
+    } finally {
+      // Keep the run and its active guard installed through artifact retention and cleanup.
       await writes;
-      try { await chat.finish(run, 'Agent run failed unexpectedly', null, now()); } catch { /* see above */ }
-    } finally { active.delete(run.sessionId); context?.release(); await prepared?.release().catch(() => undefined); }
+      try {
+        await prepared?.release();
+        await persistence.artifacts.forgetRunContext(run.runId);
+      }
+      catch { runError = 'Generated artifacts could not be saved completely; remaining output retained for recovery'; }
+      try { await chat.finish(run, runError, stopped ? null : classifyRunError(runError), now(), stopped); }
+      catch { /* Startup marks runs interrupted if persistence closed during shutdown. */ }
+      finally { active.delete(run.sessionId); context?.release(); }
+    }
   }
 
   async function continueLocalReview(input: { sessionId: string; actor: ChatActor; eventRef: string; jobId: string; kind: 'analysis' | 'result'; summary: string }) {
@@ -251,7 +262,8 @@ export async function registerChatRoutes(server: FastifyInstance, options: {
     return { session: await persistence.chat.rename(idInput.parse(request.params).id, actor, title) };
   }));
   server.delete('/api/chat/sessions/:id', route(async (request, _reply, actor) => {
-    await persistence.chat.remove(idInput.parse(request.params).id, actor);
+    const id = idInput.parse(request.params).id;
+    await persistence.chat.remove(id, actor, options.beforeDelete ? () => options.beforeDelete!(id, actor) : undefined);
     return { deleted: true };
   }));
   server.post('/api/chat/sessions/:id/stop', route(async (request, reply, actor) => {
