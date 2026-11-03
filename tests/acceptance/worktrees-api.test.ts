@@ -196,6 +196,16 @@ describe('parallel work: who works where, and a warning instead of a collision',
     expect((await call(ada, 'GET', `/api/worktrees/${id}/file?path=link`)).statusCode).toBe(409);
     await writeFile(join(root, 'image.bin'), Buffer.from([1, 0, 2]));
     expect((await call(ada, 'GET', `/api/worktrees/${id}/file?path=image.bin`)).statusCode).toBe(409);
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a8V8AAAAASUVORK5CYII=', 'base64');
+    await writeFile(join(root, 'image.png'), png);
+    const image = await call(ada, 'GET', `/api/worktrees/${id}/file?path=image.png`);
+    expect(image.statusCode).toBe(200);
+    expect(image.json()).toMatchObject({ kind: 'image', mime: 'image/png', dataUrl: `data:image/png;base64,${png.toString('base64')}` });
+    expect((await call(grace, 'GET', `/api/worktrees/${id}/file?path=image.png`)).statusCode).toBe(404);
+    await writeFile(join(root, 'image.svg'), '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>');
+    expect((await call(ada, 'GET', `/api/worktrees/${id}/file?path=image.svg`)).json()).toMatchObject({ kind: 'image', mime: 'image/svg+xml' });
+    await writeFile(join(root, 'large.png'), Buffer.concat([png, Buffer.alloc(10 * 1024 * 1024)]));
+    expect((await call(ada, 'GET', `/api/worktrees/${id}/file?path=large.png`)).statusCode).toBe(409);
     await writeFile(join(root, 'big.txt'), 'x'.repeat(512 * 1024 + 1));
     expect((await call(ada, 'GET', `/api/worktrees/${id}/file?path=big.txt`)).statusCode).toBe(409);
 

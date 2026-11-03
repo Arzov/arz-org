@@ -5,6 +5,7 @@ import { ApiError, failureMessage, request } from './api';
 import { Confirm } from './Definitions';
 import { Button } from './ui/Button';
 import { Notice } from './ui/Notice';
+import { Select } from './ui/Select';
 
 export interface WorktreeSummary {
   id: string; repository: string; branch: string; task: string | null; since: string; mine: boolean;
@@ -13,6 +14,9 @@ export interface WorktreeSummary {
 }
 interface Entry { name: string; path: string; type: 'dir' | 'file' | 'symlink' | 'other'; size: number | null; status: string | null; sensitive: boolean }
 interface Environment { id: string; services: { name: string; running: boolean }[] }
+type FilePreview = { path: string; size: number; sensitive: boolean } & (
+  { kind?: 'text'; text: string } | { kind: 'image'; mime: string; dataUrl: string }
+);
 
 const json = async <T,>(path: string, body?: object, method?: 'DELETE') => (await request(path, body, undefined, method)).json() as Promise<T>;
 const statusMark: Record<string, string> = { modified: 'M', added: 'A', deleted: 'D', renamed: 'R', untracked: '?', ignored: '•' };
@@ -115,10 +119,10 @@ export function WorktreeFiles({ onOpen, onSessionExpired, onLoaded }: {
 
   return <div className="files-panel">
     <div className="files-toolbar">
-      <label className="files-select"><span className="visually-hidden">Worktree</span>
-        <select value={worktree.id} onChange={event => setSelected(event.target.value)} aria-label="Worktree">
-          {worktrees.map(entry => <option key={entry.id} value={entry.id}>{entry.repository} · {entry.branch}{entry.changes?.uncommitted ? ' · uncommitted' : ''}{entry.changes?.unpushed ? ' · not pushed' : ''}</option>)}
-        </select></label>
+      <div className="files-select">
+        <Select id="chat-worktree-select" ariaLabel="Worktree" compact value={worktree.id} onChange={setSelected}
+          options={worktrees.map(entry => ({ value: entry.id, label: `${entry.repository} · ${entry.branch}${entry.changes?.uncommitted ? ' · uncommitted' : ''}${entry.changes?.unpushed ? ' · not pushed' : ''}` }))} />
+      </div>
       <button type="button" className="ghost icon-button" aria-label="Refresh files" disabled={!!busy} onClick={() => { setChildren({}); setExpanded(new Set([''])); void folder(worktree.id, ''); }}><RefreshCw size={14} aria-hidden="true" /></button>
     </div>
     {error && <Notice tone="error">{error}</Notice>}
@@ -145,14 +149,14 @@ export function WorktreeFiles({ onOpen, onSessionExpired, onLoaded }: {
 export function FileViewer({ worktreeId, label, path, onBack, onSessionExpired }: {
   worktreeId: string; label: string; path: string; onBack: () => void; onSessionExpired: () => void;
 }) {
-  const [file, setFile] = useState<{ path: string; size: number; text: string; sensitive: boolean } | null>(null);
+  const [file, setFile] = useState<FilePreview | null>(null);
   const [error, setError] = useState('');
   useEffect(() => {
     let alive = true;
     setFile(null); setError('');
     void (async () => {
       try {
-        const result = await json<{ path: string; size: number; text: string; sensitive: boolean }>(`/api/worktrees/${encodeURIComponent(worktreeId)}/file?path=${encodeURIComponent(path)}`);
+        const result = await json<FilePreview>(`/api/worktrees/${encodeURIComponent(worktreeId)}/file?path=${encodeURIComponent(path)}`);
         if (alive) setFile(result);
       } catch (caught) {
         if (caught instanceof ApiError && caught.status === 401) onSessionExpired();
@@ -166,16 +170,18 @@ export function FileViewer({ worktreeId, label, path, onBack, onSessionExpired }
     window.addEventListener('keydown', escape);
     return () => window.removeEventListener('keydown', escape);
   }, [onBack]);
-  const lines = file ? file.text.split('\n') : [];
-  const highlighted = useMemo(() => file ? highlightedLines(path, file.text) : [], [path, file]);
+  const text = file && file.kind !== 'image' ? file.text : '';
+  const lines = text.split('\n');
+  const highlighted = useMemo(() => text ? highlightedLines(path, text) : [], [path, text]);
   return <section className="file-viewer" aria-label={`Viewing ${path}`}>
     <header className="file-viewer-header">
       <button type="button" className="ghost" onClick={onBack}><ChevronRight size={14} className="file-back-icon" aria-hidden="true" />Back to chat</button>
       <div className="file-crumb"><span>{label}</span><code>{path}</code></div>
-      {file && <span className="muted">{Math.max(lines.length - (file.text.endsWith('\n') ? 1 : 0), 0)} lines · {file.size.toLocaleString()} bytes</span>}
+      {file && <span className="muted">{file.kind === 'image' ? `${file.mime} · ` : `${Math.max(lines.length - (text.endsWith('\n') ? 1 : 0), 0)} lines · `}{file.size.toLocaleString()} bytes</span>}
     </header>
     {file?.sensitive && <Notice tone="warning">This file may hold credentials. It is shown only to you and stays read-only.</Notice>}
     {error ? <Notice tone="error">{error}</Notice> : !file ? <p role="status" className="muted">Loading file…</p>
+      : file.kind === 'image' ? <div className="file-image-preview"><img src={file.dataUrl} alt={path} /></div>
       : <pre className="file-content" tabIndex={0}>{lines.map((line, index) => <div className="file-line" key={index}>
         <span className="file-line-number" aria-hidden="true">{index + 1}</span><span className="file-line-text" dangerouslySetInnerHTML={{ __html: highlighted[index] ?? '' }} /></div>)}</pre>}
   </section>;

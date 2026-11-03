@@ -175,7 +175,7 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
       reply.header('x-frame-options', 'DENY');
       reply.header('referrer-policy', 'no-referrer');
       reply.header('permissions-policy', 'camera=(), microphone=(), geolocation=()');
-      reply.header('content-security-policy', "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'");
+      reply.header('content-security-policy', "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'");
       if (base.protocol === 'https:' || options.publisher?.status().state === 'running') reply.header('strict-transport-security', 'max-age=31536000');
       // MCP and local-runner transport are bearer/code authenticated and cookie-free; browser writes remain same-origin only.
       const localRunnerTransport = !request.headers.origin && request.url.startsWith('/api/local-review/runner/') && request.headers.authorization?.startsWith('Bearer ');

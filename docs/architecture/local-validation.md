@@ -389,3 +389,19 @@ The expanded inspector header now carries a dropdown to switch between `Files` a
 - CEO executed `pnpm build` and `git diff --check`: passed; existing bundle-size warning remains. CSS-only change; tests not rerun.
 - Front-only rebuild/update of `inspector-syntax-20261102`, image `sha256:714636f7517f9f59040a967e9d9d008741bc1e114eaf09bc62ebb7f978c57f72`; app healthy and API health returned `{"status":"ok"}`. API unchanged.
 - Browser rendering NOT PERFORMED.
+
+### Shared Worktree Dropdown
+
+- Replaced the native worktree select with the shared themed Radix Select; preserved repository/branch/state labels and constrained long trigger labels.
+- CEO observed regression test Red before implementation. `pnpm typecheck`, `pnpm build`, `git diff --check` passed; chat-screen/worktree-explorer: 22 tests passed. Existing bundle-size warning remains.
+- Front-only rebuild of `inspector-syntax-20261102`, image `sha256:16268969cd6afb5b7a749c4b43e0a87d412c5ba418851a83b819ccba88209249`; Compose `--no-build --no-deps --wait app`, app healthy and API health `{"status":"ok"}`. API unchanged.
+- Browser rendering NOT PERFORMED; full suite/coverage not rerun.
+
+### Worktree Image Preview
+
+- The owned-file endpoint returns a bounded base64 image preview for recognized PNG, JPEG, GIF, WebP, AVIF, BMP, ICO and SVG content. Image limit: 10 MiB; existing text limit: 512 KiB. Ownership, traversal, `.git` and symlink restrictions remain.
+- The viewer uses an `img` element with contained sizing rather than active HTML; SVG scripts are not embedded as document markup. Front/API CSP permits `data:` for images only; script and object policies remain unchanged.
+- CEO observed Red before implementation; `pnpm typecheck`, `pnpm build`, `git diff --check` passed; worktree API/explorer, chat-screen and syntax: 33 tests passed. Existing build-size warning remains.
+- Private backup `file-images-20261102.dump` verified through `pg_restore --list`. App `file-images-20261102`: `sha256:f4f75610fd59b83bcdf9a81f8cc0e20c24a34c1f13642c42be6f67ea55268b33`; API: `sha256:4723387e593996bedbbdb9ae68b64937995200ccd3c189c556722137559b8b2a`.
+- Compose `--no-build --no-deps --wait app api`: both healthy; health `{"status":"ok"}` and served CSP includes `img-src 'self' data:`. API restart requires local-runner re-pairing.
+- Browser image rendering NOT PERFORMED. Full suite and coverage not rerun; `V3 unverified`.
