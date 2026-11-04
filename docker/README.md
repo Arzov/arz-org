@@ -15,6 +15,7 @@ Before fresh startup, manually copy `.env.example` to ignored `.env` and replace
 | Codex / GitHub login (per person) | **Connectors** → Connect: open the link and type the one-time code; the CLI finishes the login itself |
 | OpenCode Go (per person) | **Connectors** → paste the API key from opencode.ai/auth (stored only in OpenCode's `auth.json`); free OpenCode Zen models work without it |
 | CLI versions | Pinned `@anthropic-ai/claude-code@2.1.296`, `@openai/codex@0.162.1`, `opencode-ai@1.19.0`, GitHub CLI `2.102.0` (release tarball verified against its checksums); auto-updates disabled |
+| Sandbox seccomp | api and workspace run with `docker/seccomp-sandbox.json`: Docker's default profile plus the unprivileged user-namespace syscalls bubblewrap needs (`unshare`, `setns`, `mount`, `umount`, `umount2`, `pivot_root`, `clone`), no capabilities. Docker's default profile refuses them, so the isolation self-test fails and agents stay read-only. Check startup logs for `Isolation self-test: available` and `Environments: processes private to each` |
 | Normal shutdown | `docker compose down` without `--volumes`; all named volumes preserved |
 | Destructive reset | Not ordinary startup or upgrade repair; preserve `db-data`, `app-data`, `agent-home`, `workspaces`, `workspace-tools` and `workspace-socket` |
 

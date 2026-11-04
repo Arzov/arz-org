@@ -60,6 +60,9 @@ services:
       - /tmp:rw,noexec,nosuid,size=256m
     security_opt:
       - no-new-privileges:true
+      # Docker's default seccomp profile plus the unprivileged user namespaces bubblewrap needs; without it every agent
+      # run fails the isolation self-test and stays read-only.
+      - seccomp=docker/seccomp-sandbox.json
     cap_drop:
       - ALL
     pids_limit: 128
@@ -113,6 +116,8 @@ services:
       # Lets each environment's sandbox mount its own /proc, so environments cannot see or signal each other's processes. The
       # unmasked kernel paths stay root-only, and nothing here runs as root or with capabilities.
       - systempaths=unconfined
+      # Same profile as the api: each environment's sandbox is an unprivileged user namespace.
+      - seccomp=docker/seccomp-sandbox.json
     cap_drop:
       - ALL
     # The network tunnel device lets each environment have a private network (pasta) without any privilege.
