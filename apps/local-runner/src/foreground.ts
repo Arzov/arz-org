@@ -11,7 +11,7 @@ import { detectWebStack } from './stack.ts';
 import { createRunnerSession, type RunnerJob } from './session.ts';
 import { createDockerLifecycle } from './lifecycle.ts';
 import { createGuidedExecutor, describeActionFailure } from './guided-executor.ts';
-import { elevatedUser, isElevated, ownForUser } from './elevation.ts';
+import { asInvokingPerson, elevatedUser, isElevated, ownForUser } from './elevation.ts';
 import { actionDigest, parseActionProposal } from '../../../packages/domain/src/local-action-proposal.ts';
 import { materializeSnapshot, validateSnapshot } from './snapshot.ts';
 import { describeLocalCheckout, openLocalRepository } from './repository-session.ts';
@@ -63,9 +63,7 @@ function apiOrigin(value: string): URL {
 function command(file: string, args: string[], signal?: AbortSignal, timeout = 10_000): Promise<string> {
   return new Promise((resolve, reject) => {
     // Preparation (gh, git) keeps the invoking person's credentials even when the runner itself is elevated.
-    const owner = isElevated() ? elevatedUser() : null;
-    const child = spawn(file, args, { shell: false, stdio: ['ignore', 'pipe', 'pipe'], signal,
-      env: owner?.home ? { ...commandEnv(), HOME: owner.home } : commandEnv(), ...(owner ? { uid: owner.uid, gid: owner.gid } : {}) });
+    const child = spawn(file, args, { shell: false, stdio: ['ignore', 'pipe', 'pipe'], signal, ...asInvokingPerson(commandEnv()) });
     const timer = setTimeout(() => child.kill('SIGKILL'), timeout);
     let bytes = 0;
     let stderr = '';
@@ -155,7 +153,8 @@ async function github(path: string, signal: AbortSignal): Promise<unknown> {
 
 function commandWithDiagnostics(file: string, args: string[], signal: AbortSignal, timeout = 30_000): Promise<string> {
   return new Promise((resolve, reject) => {
-    const child = spawn(file, args, { shell: false, stdio: ['ignore', 'pipe', 'pipe'], signal, env: commandEnv() });
+    // Same identity as the preparation commands: under sudo, root has no gh sign-in.
+    const child = spawn(file, args, { shell: false, stdio: ['ignore', 'pipe', 'pipe'], signal, ...asInvokingPerson(commandEnv()) });
     let timedOut = false;
     const timer = setTimeout(() => { timedOut = true; child.kill('SIGKILL'); }, timeout);
     let bytes = 0;
