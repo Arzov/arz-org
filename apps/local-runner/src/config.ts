@@ -1,4 +1,5 @@
 import { constants } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { access, chmod, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { isAbsolute, join, resolve } from 'node:path';
@@ -10,6 +11,14 @@ function userHome(): string {
 const directory = join(userHome(), '.zorg-runner');
 const file = join(directory, 'config.json');
 export const defaultRoot = join(userHome(), 'Zorg');
+/** User-space toolchains the person approved (for example a Flutter SDK); never needs administrator rights. */
+export const toolsDirectory = join(directory, 'tools');
+
+/** Each installed tool's `bin` folder, first on PATH for host actions, so an approved install works on the next action. */
+export function toolPaths(): string[] {
+  try { return readdirSync(toolsDirectory, { withFileTypes: true }).filter(entry => entry.isDirectory()).map(entry => join(toolsDirectory, entry.name, 'bin')).filter(path => existsSync(path)); }
+  catch { return []; }
+}
 
 function expand(value: string): string {
   const trimmed = value.trim();

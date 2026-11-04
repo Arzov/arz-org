@@ -1,4 +1,4 @@
-import { Check, ChevronRight, Copy, LoaderCircle, MonitorSmartphone, Terminal } from 'lucide-react';
+import { Check, Copy, LoaderCircle, MonitorSmartphone, Terminal } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, failureMessage, request } from './api';
 
@@ -20,6 +20,7 @@ interface View {
   job: Job | null;
   automationPaused?: boolean;
   automationError?: string | null;
+  connectionRequested?: boolean;
   launcher?: { version: string; posix: string; posixElevated?: string; windows: string; fallback: string } | null;
 }
 
@@ -35,12 +36,19 @@ const failureHelp: Record<string, string> = {
 };
 const failureText = (error: unknown, fallback: string) => error instanceof ApiError && error.status < 500 ? (error.detail ?? fallback) : failureMessage(error, fallback);
 
+/** What the local runner is doing now, shown in the agent's work block. */
+export interface LocalWork { active: boolean; waiting: boolean; attention: boolean; step: string; detail?: string }
+
 /**
  * The Chats-level local connection: one card with the command to start the runner, an approval for that computer,
  * and the exact action consent. Opening it contacts nothing on the host.
  */
-export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpired, onConnectionChange, onLocalStatusChange, onOfferChange, launcherVisible = true }: {
+export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpired, onConnectionChange, onLocalStatusChange, onOfferChange, onWork, onConnectionRequested, launcherVisible = true }: {
   sessionId?: string; mode?: 'connection' | 'work'; onSessionExpired: () => void; onConnectionChange?: (state: 'none' | 'online' | 'offline') => void; onLocalStatusChange?: (status: string | null) => void; onOfferChange?: (present: boolean) => void;
+  /** Work mode: the runner state for the agent's work block, or null when there is nothing local to show. */
+  onWork?: (work: LocalWork | null) => void;
+  /** Work mode: the agent asked for a computer and none is connected yet. */
+  onConnectionRequested?: (requested: boolean) => void;
   /** The launcher stays hidden until the person asks to connect from the panel. */
   launcherVisible?: boolean;
 }) {
@@ -69,13 +77,14 @@ export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpir
       if (mounted.current && !signal?.aborted && version === loadVersion.current) {
         setView(data);
         onOfferChange?.(!!data.offer);
+        onConnectionRequested?.(!!data.connectionRequested);
         onConnectionChange?.(!data.offer || !data.devices.length ? 'none' : data.devices.some(device => device.connected) ? 'online' : 'offline');
         onLocalStatusChange?.(!data.offer || !data.job ? null : !data.devices.some(device => device.connected) ? 'offline' : data.job.guided?.state === 'running' ? 'executing' : data.job.status);
       }
     } catch (caught) {
       if (!signal?.aborted && mounted.current && version === loadVersion.current) apply(caught, 'Unable to read the local review card.');
     }
-  }, [sessionId, apply, onConnectionChange, onLocalStatusChange, onOfferChange]);
+  }, [sessionId, apply, onConnectionChange, onLocalStatusChange, onOfferChange, onConnectionRequested]);
 
   useEffect(() => {
     mounted.current = true;
@@ -187,7 +196,14 @@ export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpir
     button.focus({ preventScroll: true });
   }, [pairingCode]);
 
+  const work = view?.offer ? localWork(view, pending || connecting) : null;
+  const workKey = work ? JSON.stringify(work) : '';
+  // Only after a load: a card moved into another turn remounts empty and must not clear the state it is moving for.
+  const loaded = view !== null;
+  useEffect(() => { if (mode === 'work' && loaded) onWork?.(workKey ? JSON.parse(workKey) as LocalWork : null); }, [mode, loaded, workKey, onWork]);
+
   if (!view?.offer) return null;
+  if (mode === 'work' && !work) return null;
   const { offer, job, pendingPairing, devices, launcher, automationPaused, automationError } = view;
   const dirty = !!offer.worktree?.changes?.uncommitted || !!offer.worktree?.changes?.unpushed;
   const windows = /Windows/i.test(navigator.userAgent);
@@ -198,32 +214,20 @@ export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpir
   const capabilities = pendingPairing?.capabilities ?? devices[0]?.capabilities;
   const elevatedSession = pendingPairing?.capabilities.elevated === true || devices.some(device => device.capabilities.elevated === true);
   const live = job && !['stopped', 'failed'].includes(job.status) ? job : null;
-  const activeStatuses = new Set(['queued', 'inspecting', 'installing', 'running', 'starting', 'executing']);
-  const waiting = !!live && (live.status === 'awaiting_source_approval' || live.status === 'awaiting_approval' || live.guided?.state === 'awaiting_approval');
-  // The agent preparing a proposal and an approved action not yet picked up are work too, not a finished card.
-  const activeGuided = new Set(['awaiting_analysis', 'awaiting_proposal', 'approved', 'running']);
-  const working = pending || connecting || (!!live && !waiting && (activeStatuses.has(live.status) || activeGuided.has(live.guided?.state ?? '')));
-  const workedFor = (() => {
-    const start = Date.parse(job?.createdAt ?? ''); const end = Date.parse(job?.updatedAt ?? '');
-    if (!Number.isFinite(start) || !Number.isFinite(end)) return '';
-    const seconds = Math.max(1, Math.round((end - start) / 1000));
-    return seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
-  })();
-  const label = working ? 'Working Local' : waiting ? 'Waiting for your approval' : job ? 'Worked Local' : 'Local work';
   const content = <>
     {mode === 'connection' && <header>
       <Terminal size={16} aria-hidden="true" />
       <strong>Test this on your computer</strong>
       <span className="muted">{offer.connectionOnly ? 'Free connection' : offer.repository + ' · ' + offer.branch}</span>
     </header>}
-    {mode === 'work' && <p className="form-note">Output may contain sensitive information and is sent to this server. It is not an interactive terminal. For long-running services, only startup output is shown.</p>}
-    <p className="muted">{offer.connectionOnly
+
+    {mode === 'connection' && <p className="muted">{offer.connectionOnly
       ? 'Your computer is connected. Nothing runs yet: ask in the chat and the agent decides which repository to clone and what to run.'
       : dirty
       ? 'Your unpublished changes transfer as a frozen snapshot you approve here. No commit or push happens.'
       : offer.autonomy === 'repository-user'
         ? 'A clean worktree is reviewed at its published commit. While this computer stays connected, project-local dependency, build and run actions may execute without another click.'
-        : 'A clean worktree is reviewed at its published commit. Nothing runs without your approval.'}</p>
+        : 'A clean worktree is reviewed at its published commit. Nothing runs without your approval.'}</p>}
     {devices[0]?.capabilities.worktreesRoot && <p className="form-note">Work folder: <code>{devices[0].capabilities.worktreesRoot}</code>{capabilities?.docker.usable ? ' · Docker ready' : ''}</p>}
     {error && <p className="error" role="alert">{error}</p>}
     {notice && <p className="notice">{notice}</p>}
@@ -241,7 +245,8 @@ export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpir
     {mode === 'work' && automationError && <p className="notice is-warning" role="alert">{automationError}</p>}
     {mode === 'work' && automationPaused && <p className="notice is-warning">Automatic follow-ups are paused for this session. Send a message to continue, or disconnect.</p>}
     {mode === 'work' && !!job?.activity?.length && <section aria-label="Local runner activity"><p>Activity</p><pre className="work-output">{job.activity.map(entry => `${new Date(entry.at).toLocaleTimeString()}  ${entry.text}`).join('\n')}</pre></section>}
-    {mode === 'work' && job?.output && <section aria-label="Local process output"><p>Local command output</p><pre className="work-output" aria-label="Local command output">{job.output.text}</pre>{job.output.truncated && <p className="notice is-warning">Output truncated.</p>}</section>}
+    {mode === 'work' && job?.output && <section aria-label="Local process output"><p>Local command output</p><pre className="work-output" aria-label="Local command output">{job.output.text}</pre>{job.output.truncated && <p className="notice is-warning">Output truncated.</p>}
+      <p className="form-note">Output may contain sensitive information and is sent to this server. For long-running services, only startup output is shown.</p></section>}
     {mode === 'connection' && launcherVisible && !elevatedSession && <div className="local-review-card-step">
       <p>{devices.length ? 'Your computer is connected without administrator rights. To install tools, disconnect it and start an administrator session with this command:' : 'Paste this in any folder on your computer and leave it open:'}</p>
       <label className="form-note">Work folder<input aria-label="Work folder" placeholder="~/Zorg" value={workRoot} onChange={event => setWorkRoot(event.target.value)} /></label>
@@ -296,7 +301,6 @@ export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpir
       <button type="button" className="primary" onClick={() => void start(view)}>{job ? 'Retry local review' : 'Start local review'}</button>
     </div>}
     {mode === 'work' && live && <div className="local-review-card-step">
-      <p role="status"><LoaderCircle size={14} aria-hidden="true" /> Status: {live.status.replace(/_/g, ' ')}</p>
       {live.sourceKind === 'worktree-snapshot' && live.sourceDigest && live.sourceFiles && <section aria-label="Workspace source transfer">
         <p>Frozen snapshot <code>{live.sourceDigest.slice(0, 12)}</code> from commit <code>{live.commitSha.slice(0, 12)}</code>. Files:</p>
         <ul>{live.sourceFiles.slice(0, 40).map(file => <li key={file.path}><code>{file.path}</code> · {file.size} bytes</li>)}</ul>
@@ -317,15 +321,34 @@ export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpir
       {live.guided?.result && <p className={live.guided.result.outcome === 'completed' ? 'notice' : 'notice is-warning'}>{live.guided.result.summary}</p>}
     </div>}
   </>;
-  if (mode === 'work') return <section className="local-review-card local-work-card" aria-label="Local work">
-    <details className="work-block local-work-block" open={working || waiting || pending || undefined}>
-      <summary>
-        {working ? <LoaderCircle className="spinner" size={14} aria-hidden="true" /> : <ChevronRight className="disclosure-chevron" size={14} aria-hidden="true" />}
-        <span>{label}</span>
-        <span className="work-summary-meta">{offer.repository} · {offer.branch}{workedFor ? ` · ${workedFor}` : ''}</span>
-      </summary>
-      <div className="local-work-body">{content}</div>
-    </details>
-  </section>;
+  if (mode === 'work') return <section className="local-turn" aria-label="Local work">{content}</section>;
   return <section className="local-review-card" aria-label="Local review">{content}</section>;
+}
+
+/** The step the agent's work block shows for the runner, from the job the card is showing. */
+function localWork(view: View, busy: boolean): LocalWork | null {
+  const { offer, job, devices } = view;
+  if (!offer || (offer.connectionOnly && !job)) return null;
+  const online = devices.some(device => device.connected);
+  const live = job && !['stopped', 'failed'].includes(job.status) ? job : null;
+  const proposal = live?.guided?.proposal;
+  const state = live?.guided?.state ?? '';
+  const command = proposal ? [proposal.executable, ...proposal.args].join(' ') : '';
+  const shown = command.length > 120 ? `${command.slice(0, 117)}…` : command;
+  const where = proposal?.target === 'container' ? 'in a container' : proposal?.target === 'device' ? 'on a device' : 'on your computer';
+  const detail = job?.activity?.at(-1)?.text;
+  const waiting = !!live && (live.status === 'awaiting_source_approval' || live.status === 'awaiting_approval' || state === 'awaiting_approval');
+  const base = { waiting, attention: waiting, ...(detail ? { detail } : {}) };
+  if (job?.status === 'failed') return { ...base, active: false, attention: true, step: `Local inspection failed${job.failure ? ` (${job.failure})` : ''}` };
+  if (view.automationError) return { ...base, active: false, attention: true, step: view.automationError };
+  if (!devices.length) return busy ? { ...base, active: true, step: 'Waiting for your computer to connect' } : null;
+  if (!online && live) return { ...base, active: false, attention: true, step: 'Your computer is offline: start the runner again to continue' };
+  if (waiting) return { ...base, active: true, step: live!.status === 'awaiting_source_approval' ? 'Waiting for your approval to transfer the files' : `Waiting for your approval: ${shown}` };
+  if (state === 'running' || state === 'approved') return { ...base, active: true, step: `Running ${where}: ${shown}` };
+  if (state === 'awaiting_proposal') return { ...base, active: true, step: 'Preparing the next local action' };
+  if (live && (state === 'awaiting_analysis' || ['queued', 'inspecting', 'installing', 'starting'].includes(live.status))) return { ...base, active: true, step: 'Local runner: inspecting the repository' };
+  if (busy) return { ...base, active: true, step: 'Starting the local review' };
+  const result = job?.guided?.result;
+  if (result) return { ...base, active: false, step: `Local result: ${result.summary}` };
+  return job ? { ...base, active: false, step: `Local job ${job.status.replace(/_/g, ' ')}` } : { ...base, active: false, step: 'Local review ready on your computer' };
 }

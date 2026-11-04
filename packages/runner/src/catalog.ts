@@ -8,7 +8,12 @@ function parse(text: string): unknown {
 }
 
 async function claude(run: CommandRunner): Promise<RuntimeOption> {
-  const status = await run('claude', ['auth', 'status', '--json']);
+  // Claude rewrites its config while a chat runs; an unreadable answer is retried once instead of reported as signed out.
+  let status = await run('claude', ['auth', 'status', '--json']);
+  if (status && typeof (parse(status.stdout) as { loggedIn?: unknown } | undefined)?.loggedIn !== 'boolean') {
+    await new Promise(resolve => setTimeout(resolve, 500));
+    status = await run('claude', ['auth', 'status', '--json']);
+  }
   const models = CLAUDE_MODELS.map((id) => ({ id, label: id, efforts: [...HARNESS_EFFORTS.claude] }));
   return { harness: 'claude', name: HARNESS_NAMES.claude, installed: !!status, connected: (parse(status?.stdout ?? '') as { loggedIn?: unknown })?.loggedIn === true, models };
 }
@@ -43,7 +48,10 @@ async function opencode(run: CommandRunner): Promise<RuntimeOption> {
 export function createRuntimeCatalog(options: { run: CommandRunner; ttlMs?: number; cacheDir?: string }) {
   // Models rarely change, so the list is refreshed every few minutes; it is also kept on disk so a restart shows it at once.
   const catalog = staleWhileRevalidate(() => Promise.all([claude(options.run), codex(options.run), opencode(options.run)]), {
-    ttlMs: options.ttlMs ?? 10 * 60_000, ...options.cacheDir ? { store: fileStore<RuntimeOption[]>(join(options.cacheDir, 'runtimes.json')) } : {},
+    ttlMs: options.ttlMs ?? 10 * 60_000,
+    // A runtime shown as disconnected is checked again within a minute, so a one-off bad read heals itself.
+    ttlFor: (runtimes) => runtimes.some(runtime => runtime.installed && !runtime.connected) ? Math.min(60_000, options.ttlMs ?? 60_000) : options.ttlMs ?? 10 * 60_000,
+    ...options.cacheDir ? { store: fileStore<RuntimeOption[]>(join(options.cacheDir, 'runtimes.json')) } : {},
   });
   return {
     options: () => catalog.get(),

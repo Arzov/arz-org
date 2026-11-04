@@ -205,7 +205,7 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, taskDr
       {offeredDraft && <div className="confirmation-panel" role="region" aria-label="Task draft handoff"><p>Use the task draft in a new chat? Your current composer or selected chat will be replaced.</p>
         <div className="form-actions"><button type="button" disabled={pending} onClick={() => applyTaskDraft(offeredDraft)}>Use task draft</button>
           <button type="button" onClick={() => { setOfferedDraft(null); onTaskDraftConsumed?.(); }}>Keep current draft</button></div></div>}
-        {selected ? <ChatThread key={selected} sessionId={selected} agents={catalog.agents} projects={projects} referenceOptions={referenceOptions} referenceError={myRepositories.error} runtimes={runtimes} pollMs={pollMs} onArtifact={openLinkedArtifact} onSessionExpired={onSessionExpired} onUpdated={refresh} onBack={() => select(null)}
+        {selected ? <ChatThread key={selected} sessionId={selected} agents={catalog.agents} projects={projects} referenceOptions={referenceOptions} referenceError={myRepositories.error} runtimes={runtimes} pollMs={pollMs} onArtifact={openLinkedArtifact} onLocalConnect={() => void openLocal()} onSessionExpired={onSessionExpired} onUpdated={refresh} onBack={() => select(null)}
         onDeleted={() => { select(null); void refresh(); }} />
         : <section className="chat-thread" aria-label="New chat">
           <div className="chat-empty"><h2>What should we work on?</h2><p>The CEO reads the repositories, plans with tasks and delegates to its Worker.</p></div>

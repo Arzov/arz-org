@@ -259,7 +259,7 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
     registerLocalValidationRoutes(server, { actions: localValidation, authorize: (request, reply) => authorize(request, reply, true) });
     // The chat route surface is registered after local review; this holder closes the loop without giving
     // runner tokens any chat authority: only a validated, offer-bound local event can resume the agent.
-    const localReviewBridge: { chat?: { continueLocalReview: (input: { sessionId: string; actor: { id: string; organizationId: string; role: 'admin' | 'collaborator'; email: string }; eventRef: string; jobId: string; kind: 'analysis' | 'result'; summary: string }) => Promise<void>; stopLocalReview: (sessionId: string) => void } } = {};
+    const localReviewBridge: { chat?: { continueLocalReview: (input: { sessionId: string; actor: { id: string; organizationId: string; role: 'admin' | 'collaborator'; email: string }; eventRef: string; jobId: string; kind: 'analysis' | 'result' | 'connected'; summary: string }) => Promise<void>; stopLocalReview: (sessionId: string) => void } } = {};
     const localReview = createLocalReviewRuntime({
       persistence, localValidation, worktrees: worktreeActions, chat: persistence.chat, now,
       onLocalEvent: async ({ actor, sessionId, jobId, kind, eventRef, summary }) => {

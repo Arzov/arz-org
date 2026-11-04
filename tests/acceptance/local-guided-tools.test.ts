@@ -8,7 +8,7 @@ it('lets the agent read only its own pinned guided job and submit an inert propo
   const readRevisionFile = vi.fn(async () => 'Project setup instructions');
   const getJob = vi.fn(() => ({ mode: 'guided' as const, repository: 'Acme/demo', commitSha: sha }));
   const proposeGuided = vi.fn(() => ({ digest: 'd'.repeat(64) }));
-  const tools = createManagementTools({ persistence: {} as never, now: () => new Date(), localReview: { getJob, proposeGuided, getAgentOutput: vi.fn(async () => ({ text: '', truncated: false })), getSnapshotFile: vi.fn(() => ''), listGuided: () => [{ id }], createOffer: async () => ({ id }) },
+  const tools = createManagementTools({ persistence: {} as never, now: () => new Date(), localReview: { getJob, proposeGuided, getAgentOutput: vi.fn(async () => ({ text: '', truncated: false })), getSnapshotFile: vi.fn(() => ''), listGuided: () => [{ id }], createOffer: async () => ({ id }), requestConnection: async () => ({ connected: true }) },
     connections: (() => ({ github: { status: async () => ({ connected: true }) }, repositories: { readRevisionFile } })) as never });
   expect(await tools.list_local_review_jobs!.execute({}, actor)).toEqual({ jobs: [{ id }] });
   expect(await tools.read_local_review_file!.execute({ jobId: id, path: 'README.md' }, actor)).toMatchObject({ content: 'Project setup instructions', revision: sha });

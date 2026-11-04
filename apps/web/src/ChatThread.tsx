@@ -1,5 +1,6 @@
 import { Bot, Brain, ChevronLeft, ChevronRight, CircleAlert, FileText, LoaderCircle, Pencil, Plug, Search, Terminal, Trash2, Wrench, type LucideIcon } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { AgentRun, ChatActivity, ChatMessage, ChatThread as Thread } from '../../../packages/domain/src/chat';
 import { HARNESS_NAMES, type RuntimeOption } from '../../../packages/domain/src/runtimes';
 import { ApiError, failureMessage, request } from './api';
@@ -8,7 +9,7 @@ import { Composer } from './Composer';
 import { Markdown } from './Markdown';
 import { useChatAttachments } from './useChatAttachments';
 import { MessageAttachments } from './MessageAttachments';
-import { LocalReviewCard } from './LocalReviewCard';
+import { LocalReviewCard, type LocalWork } from './LocalReviewCard';
 import type { RuntimeChoice } from './RuntimePicker';
 import { MessageActions } from './MessageActions';
 import { Menu } from './ui/Menu';
@@ -51,14 +52,20 @@ function duration(run: AgentRun) {
 }
 
 /** The provider's work for one run: thinking, tools, delegation and Worker reports, collapsible. */
-function WorkBlock({ run, steps, reports, delegated, onArtifact }: { run: AgentRun; steps: ChatActivity[]; reports: ChatMessage[]; delegated: boolean; onArtifact?: (id: string) => void }) {
-  const running = run.status === 'running';
-  if (!running && !steps.length && !reports.length) return null;
+function WorkBlock({ run, steps, reports, delegated, onArtifact, local, localSlot }: {
+  run: AgentRun; steps: ChatActivity[]; reports: ChatMessage[]; delegated: boolean; onArtifact?: (id: string) => void;
+  /** The local runner work this turn started, which keeps the block working after the agent's own turn ends. */
+  local?: LocalWork | null; localSlot?: (element: HTMLDivElement | null) => void;
+}) {
+  const agentRunning = run.status === 'running';
+  const running = agentRunning || !!local?.active;
+  if (!running && !steps.length && !reports.length && !local) return null;
   const count = `${steps.length} ${steps.length === 1 ? 'step' : 'steps'}`;
-  const label = running ? 'Working' : run.stopped ? 'Stopped' : `Worked for ${duration(run)}`;
-  return <details className="work-block" open={running || undefined}>
+  const label = agentRunning ? 'Working' : local?.waiting ? 'Waiting for your approval' : local?.active ? 'Working on your computer' : run.stopped ? 'Stopped' : `Worked for ${duration(run)}`;
+  const spinning = agentRunning || (!!local?.active && !local.waiting);
+  return <details className="work-block" open={running || local?.attention || undefined}>
     <summary>
-      {running ? <LoaderCircle className="spinner" size={14} aria-hidden="true" /> : <ChevronRight className="disclosure-chevron" size={14} aria-hidden="true" />}
+      {spinning ? <LoaderCircle className="spinner" size={14} aria-hidden="true" /> : <ChevronRight className="disclosure-chevron" size={14} aria-hidden="true" />}
       <span>{label}</span>
       <span className="work-summary-meta">{count}{delegated ? ' · delegated to Worker' : ''}</span>
     </summary>
@@ -73,13 +80,20 @@ function WorkBlock({ run, steps, reports, delegated, onArtifact }: { run: AgentR
           </span>}
         </li>;
       })}
+      {local && <li className={`work-step is-local${local.attention ? ' is-attention' : ''}`} aria-live="polite">
+        <Terminal size={14} aria-hidden="true" />
+        <span className="work-text">{local.step}{local.detail && local.detail !== local.step ? <span className="work-agent"> · {local.detail}</span> : null}</span>
+      </li>}
     </ol>
+    {localSlot && <div ref={localSlot} className="work-local" />}
     {reports.map(report => <div key={report.id} className="worker-report"><Markdown onArtifact={onArtifact}>{report.body}</Markdown></div>)}
   </details>;
 }
 
-export function ChatThread({ sessionId, agents = [], projects, referenceOptions = [], referenceError, runtimes = [], onSessionExpired, onUpdated, onDeleted, onBack, onArtifact, pollMs = 2000 }: {
-  sessionId: string; onArtifact?: (id: string) => void; onBack?: () => void; agents?: CatalogData['agents']; projects?: { key: string; name: string }[]; referenceOptions?: string[]; referenceError?: string; runtimes?: RuntimeOption[]; onSessionExpired: () => void; onUpdated?: () => void; onDeleted?: () => void; pollMs?: number;
+export function ChatThread({ sessionId, agents = [], projects, referenceOptions = [], referenceError, runtimes = [], onSessionExpired, onUpdated, onDeleted, onBack, onArtifact, onLocalConnect, pollMs = 2000 }: {
+  sessionId: string; onArtifact?: (id: string) => void;
+  /** The agent asked for the person's computer: open the connection panel beside the chat. */
+  onLocalConnect?: () => void; onBack?: () => void; agents?: CatalogData['agents']; projects?: { key: string; name: string }[]; referenceOptions?: string[]; referenceError?: string; runtimes?: RuntimeOption[]; onSessionExpired: () => void; onUpdated?: () => void; onDeleted?: () => void; pollMs?: number;
 }) {
   const [thread, setThread] = useState<Thread | null>(null);
   const [loadError, setLoadError] = useState('');
@@ -97,6 +111,15 @@ export function ChatThread({ sessionId, agents = [], projects, referenceOptions 
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [renamePending, setRenamePending] = useState(false);
+  // The runner's state shows in the latest agent turn; the card itself renders inside that turn's work block.
+  const [localWork, setLocalWork] = useState<LocalWork | null>(null);
+  const [localSlot, setLocalSlot] = useState<HTMLDivElement | null>(null);
+  const [localFallback, setLocalFallback] = useState<HTMLDivElement | null>(null);
+  const connectAsked = useRef(false);
+  const connectionRequested = useCallback((requested: boolean) => {
+    if (requested && !connectAsked.current) onLocalConnect?.();
+    connectAsked.current = requested;
+  }, [onLocalConnect]);
   const chosen = useRef(false);
   const scroller = useRef<HTMLDivElement>(null);
   const path = `/api/chat/sessions/${encodeURIComponent(sessionId)}`;
@@ -252,7 +275,8 @@ export function ChatThread({ sessionId, agents = [], projects, referenceOptions 
       <div className="chat-column">
         {!thread.messages.length && !topRuns.length && <p className="muted">No messages yet. Ask the CEO to plan, review or work on a task.</p>}
         {orphans.map(message => message.role === 'user' ? own(message) : answer(message))}
-        {topRuns.map(run => {
+        {topRuns.map((run, index) => {
+          const latest = index === topRuns.length - 1;
           const messages = thread.messages.filter(message => message.runId === run.id);
           const delegated = thread.runs.some(entry => entry.parentRunId === run.id);
           const steps = thread.activity.filter(entry => entry.runId === run.id);
@@ -265,11 +289,16 @@ export function ChatThread({ sessionId, agents = [], projects, referenceOptions 
                 ? <p className="notice">Stopped. Send a new message to continue.</p>
                 : <p className="error"><CircleAlert size={16} aria-hidden="true" />{runFailure(run)}</p>)}
               {/* The work log remains the final item in this agent turn. */}
-                <WorkBlock run={run} steps={steps} reports={messages.filter(message => message.role === 'worker')} delegated={delegated} onArtifact={onArtifact} />
+                <WorkBlock run={run} steps={steps} reports={messages.filter(message => message.role === 'worker')} delegated={delegated} onArtifact={onArtifact}
+                  {...latest && localWork ? { local: localWork, localSlot: setLocalSlot } : {}} />
             </div>
           </div>;
         })}
-        <div className="chat-local-work"><LocalReviewCard sessionId={sessionId} mode="work" onSessionExpired={onSessionExpired} /></div>
+        <div className="chat-local-work" ref={setLocalFallback} />
+        {(() => {
+          const target = (topRuns.length && localWork && localSlot?.isConnected ? localSlot : null) ?? localFallback;
+          return target && createPortal(<LocalReviewCard sessionId={sessionId} mode="work" onSessionExpired={onSessionExpired} onWork={setLocalWork} onConnectionRequested={connectionRequested} />, target);
+        })()}
       </div>
     </div>
     <div className="composer-dock">

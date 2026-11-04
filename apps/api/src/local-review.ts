@@ -56,6 +56,10 @@ const runnerJob = (job: LocalReviewJob, action: 'inspect' | 'install' | 'start' 
 });
 
 /** Pairings, bearer tokens, devices and jobs are process-local; restart invalidates them and requires a fresh pairing. */
+export type LocalEventKind = 'analysis' | 'result' | 'connected';
+/** Automatic follow-ups in a row without a completed action before the agent is asked to report and stop. */
+const AUTO_FOLLOW_UPS = 12;
+
 export function createLocalReviewRuntime(options: {
   persistence: Persistence;
   localValidation: LocalValidationActions;
@@ -66,7 +70,7 @@ export function createLocalReviewRuntime(options: {
   assertRepositoryAccess?: (actor: TaskActor, repository: string) => Promise<void>;
   now: () => Date;
   resolveActor: (actor: { id: string; organizationId: string }) => Promise<TaskActor | undefined>;
-  onLocalEvent?: (event: { actor: TaskActor; sessionId: string; jobId: string; kind: 'analysis' | 'result'; eventRef: string; summary: string }) => Promise<void>;
+  onLocalEvent?: (event: { actor: TaskActor; sessionId: string; jobId: string; kind: LocalEventKind; eventRef: string; summary: string }) => Promise<void>;
   onDisconnect?: (sessionId: string) => void;
 }) {
   const pairings = new Map<string, Pairing>();
@@ -89,27 +93,50 @@ export function createLocalReviewRuntime(options: {
   const sentEvents = new Set<string>();
   const eventCounts = new Map<string, number>();
   const eventFailures = new Map<string, string>();
+  /** Chats whose agent asked the person to connect a computer, by person, so the agent resumes once it connects. */
+  const connectionRequests = new Map<string, { sessionId: string; at: number }>();
+  const personKey = (actor: { id: string; organizationId: string }) => `${actor.organizationId}:${actor.id}`;
 
-  function notifyLocalEvent(actor: TaskActor, job: LocalReviewJob, kind: 'analysis' | 'result', summary: string, digest?: string) {
-    if (!job.autonomy || !job.offerId || !options.onLocalEvent) return;
-    const offer = offers.get(job.offerId);
-    if (!offer || offer.actorId !== job.actorId || offer.organizationId !== job.organizationId || offer.autonomy !== job.autonomy) return;
-    const eventRef = `${job.id}:${kind}${digest ? `:${digest.slice(0, 12)}` : ''}`;
-    if (sentEvents.has(eventRef) || (eventCounts.get(offer.id) ?? 0) >= 8) return;
-    sentEvents.add(eventRef);
-    eventCounts.set(offer.id, (eventCounts.get(offer.id) ?? 0) + 1);
+  function deliver(actor: TaskActor, offer: Offer | undefined, event: { sessionId: string; jobId: string; kind: LocalEventKind; eventRef: string; summary: string }) {
     void (async () => {
-      for (let attempt = 0; attempt < 3 && offers.get(offer.id) === offer; attempt++) {
+      for (let attempt = 0; attempt < 3 && (!offer || offers.get(offer.id) === offer); attempt++) {
         try {
-          await options.onLocalEvent!({ actor,
-            sessionId: offer.sessionId!, jobId: job.id, kind, eventRef, summary: summary.slice(0, 600) });
+          await options.onLocalEvent!({ actor, ...event, summary: event.summary.slice(0, 600) });
+          if (offer) eventFailures.delete(offer.id);
           return;
         } catch {
           if (attempt < 2) await new Promise<void>(resolve => setTimeout(resolve, 1000));
         }
       }
-      eventFailures.set(offer.id, 'The agent did not resume automatically. Send a message in this chat to continue.');
+      if (offer) eventFailures.set(offer.id, 'The agent did not resume automatically. Send a message in this chat to continue.');
     })();
+  }
+
+  function notifyLocalEvent(actor: TaskActor, job: LocalReviewJob, kind: 'analysis' | 'result', summary: string, digest?: string, completed = false) {
+    if (!job.autonomy || !job.offerId || !options.onLocalEvent) return;
+    const offer = offers.get(job.offerId);
+    if (!offer || offer.actorId !== job.actorId || offer.organizationId !== job.organizationId || offer.autonomy !== job.autonomy) return;
+    const eventRef = `${job.id}:${kind}${digest ? `:${digest.slice(0, 12)}` : ''}`;
+    // A completed action is progress: only follow-ups in a row without one count toward the limit.
+    if (completed) eventCounts.set(offer.id, 0);
+    const count = eventCounts.get(offer.id) ?? 0;
+    if (sentEvents.has(eventRef) || count > AUTO_FOLLOW_UPS) return;
+    sentEvents.add(eventRef);
+    eventCounts.set(offer.id, count + 1);
+    // The last automatic follow-up tells the agent to report in the chat instead of pausing silently.
+    const text = count === AUTO_FOLLOW_UPS
+      ? `${summary.slice(0, 300)} Automatic follow-ups reached their limit of ${AUTO_FOLLOW_UPS} actions in a row without a completed one. Do not propose another action now: tell the person what was tried, what is still failing and what you suggest; they reply to continue.`
+      : summary;
+    deliver(actor, offer, { sessionId: offer.sessionId!, jobId: job.id, kind, eventRef, summary: text });
+  }
+
+  /** A computer connected for a person whose chat asked for it: the agent continues there without a new message. */
+  function notifyConnected(actor: TaskActor, deviceId: string) {
+    const request = connectionRequests.get(personKey(actor));
+    if (!request || !options.onLocalEvent) return;
+    connectionRequests.delete(personKey(actor));
+    deliver(actor, undefined, { sessionId: request.sessionId, jobId: '', kind: 'connected', eventRef: `connected:${deviceId}`,
+      summary: 'The person connected their computer through the local runner. Continue the local work they asked for: offer the local review of the worktree if it is not offered yet, then work through the guided job.' });
   }
 
   function deviceFor(token: string | undefined): Device | undefined {
@@ -152,7 +179,7 @@ export function createLocalReviewRuntime(options: {
     offers.delete(offer.id);
   }
   /** Creates the paired device for an authorized actor; the token is returned once and only its hash is kept. */
-  function issueDevice(actor: { id: string; organizationId: string }, capabilities: z.infer<typeof localRunnerCapabilitiesSchema>, offerId?: string) {
+  function issueDevice(actor: TaskActor, capabilities: z.infer<typeof localRunnerCapabilitiesSchema>, offerId?: string) {
     // One live computer per chat offer. A re-pair replaces the previous device; otherwise a job could be created for
     // an old device id while the running runner polls as a different one, and every approved action would fail as
     // "changed or incompatible" with no output.
@@ -165,6 +192,7 @@ export function createLocalReviewRuntime(options: {
     const now = options.now();
     devices.set(id, { id, actorId: actor.id, organizationId: actor.organizationId, ...(offerId ? { offerId } : {}), tokenHash, capabilities, expiresAt: new Date(now.getTime() + tokenLifetimeMs), lastSeenAt: now, revoked: false });
     tokens.set(tokenHash, id);
+    notifyConnected(actor, id);
     return { device: { id }, token };
   }
   function ownedOffer(actor: TaskActor, id: string): Offer {
@@ -290,10 +318,26 @@ export function createLocalReviewRuntime(options: {
           ...(worktree ? { worktree: { id: worktree.id, repository: worktree.repository, branch: worktree.branch, path: worktree.path, changes: worktree.changes } } : {}) } : null,
         pendingPairing: pending ? { code: pending.code, capabilities: pending.capabilities, expiresAt: pending.expiresAt.toISOString(), authorized: pending.authorized } : null,
         devices: mine ? await devicesFor(actor, mine.id) : [],
-        automationPaused: mine ? (eventCounts.get(mine.id) ?? 0) >= 8 : false,
+        automationPaused: mine ? (eventCounts.get(mine.id) ?? 0) > AUTO_FOLLOW_UPS : false,
         automationError: mine ? eventFailures.get(mine.id) ?? null : null,
+        // The agent asked for a computer in this chat and none is connected yet: the chat opens the connection panel.
+        connectionRequested: connectionRequests.get(personKey(actor))?.sessionId === sessionId
+          && !(await devicesFor(actor)).some(device => device.connected),
         job: job ? { ...jobView(actor, job), ...(outputs.has(job.id) ? { output: outputs.get(job.id) } : {}) } : null,
       };
+    },
+    /** The agent needs the person's computer: reports a live connection, or asks the chat to open the connection panel. */
+    async requestConnection(actor: TaskActor & { sessionId?: string }) {
+      if (!actor.sessionId) throw new LocalReviewError(400, 'A chat session is required to request a local connection');
+      const live = (await devicesFor(actor)).filter(device => device.connected);
+      if (live.length) {
+        connectionRequests.delete(personKey(actor));
+        return { connected: true, computers: live.map(device => ({ platform: device.capabilities.platform, arch: device.capabilities.arch, docker: device.capabilities.docker.usable ? 'running' : device.capabilities.docker.available ? 'installed, not ready' : 'missing' })),
+          next: 'A computer is connected. Offer the local review of the worktree with offer_local_review and continue.' };
+      }
+      connectionRequests.set(personKey(actor), { sessionId: actor.sessionId, at: options.now().getTime() });
+      return { connected: false,
+        next: 'The connection panel is opening on the right of this chat with the runner command. Tell the person to paste it in a terminal and allow the computer there, then end your turn: you resume automatically when it connects.' };
     },
     /** The connection panel belongs to the person's Chats screen, not a particular conversation. */
     async connectionView(actor: TaskActor) {
@@ -308,7 +352,7 @@ export function createLocalReviewRuntime(options: {
           ...(mine.connectionOnly ? { connectionOnly: true } : {}), ...(mine.autonomy ? { autonomy: mine.autonomy } : {}),
           ...(worktree ? { worktree: { id: worktree.id, repository: worktree.repository, branch: worktree.branch, path: worktree.path, changes: worktree.changes } } : {}) } : null,
         pendingPairing: pending ? { code: pending.code, capabilities: pending.capabilities, expiresAt: pending.expiresAt.toISOString(), authorized: pending.authorized } : null,
-        devices: mine ? await devicesFor(actor, mine.id) : [], automationPaused: mine ? (eventCounts.get(mine.id) ?? 0) >= 8 : false,
+        devices: mine ? await devicesFor(actor, mine.id) : [], automationPaused: mine ? (eventCounts.get(mine.id) ?? 0) > AUTO_FOLLOW_UPS : false,
         automationError: mine ? eventFailures.get(mine.id) ?? null : null, job: job ? { ...jobView(actor, job), ...(outputs.has(job.id) ? { output: outputs.get(job.id) } : {}) } : null,
       };
     },
@@ -541,7 +585,7 @@ export function createLocalReviewRuntime(options: {
       try {
         const completed = guided.complete(resolved.device.id, id, digest, result);
         record(id, `Action ${result.outcome}: ${result.summary}`);
-        notifyLocalEvent(resolved.actor, job, 'result', `Action outcome: ${result.outcome}. Runner summary: ${result.summary}`, digest);
+        notifyLocalEvent(resolved.actor, job, 'result', `Action outcome: ${result.outcome}. Runner summary: ${result.summary}`, digest, result.outcome === 'completed');
         return completed;
       }
       catch { throw new LocalReviewError(409, 'Invalid or stale action result'); }

@@ -3,7 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdtemp, mkdir, realpath, rm, writeFile } from 'node:fs/promises';
 import { connect, createServer } from 'node:net';
 import { platform, arch, tmpdir } from 'node:os';
-import { dirname, join, relative, resolve, sep } from 'node:path';
+import { delimiter, dirname, join, relative, resolve, sep } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { z } from 'zod';
 import { validateLocalReviewPlan } from '../../../packages/domain/src/local-review.ts';
@@ -15,11 +15,11 @@ import { elevatedUser, isElevated, ownForUser } from './elevation.ts';
 import { actionDigest, parseActionProposal } from '../../../packages/domain/src/local-action-proposal.ts';
 import { materializeSnapshot, validateSnapshot } from './snapshot.ts';
 import { openLocalRepository } from './repository-session.ts';
-import { loadRoot, stacksDirectory } from './config.ts';
+import { loadRoot, stacksDirectory, toolPaths, toolsDirectory } from './config.ts';
 import { composeDefinition, composeProject, composeRunArgs, detectFromPaths, executionTarget, imageFor, serviceFor, toolVolumes, worktreeHash } from './containers.ts';
 import { boundNotes, boundPaths, describeDevices, discoverDevices } from './devices.ts';
 import { describeCapabilities, progress } from './progress.ts';
-import { probeTechnologies } from './tools.ts';
+import { probeTechnologies, withDeviceToolchain } from './tools.ts';
 import { classifyInspectionFailure } from './diagnostics.ts';
 import { createOutputPublisher } from './output-publisher.ts';
 
@@ -90,6 +90,7 @@ function commandEnv(): NodeJS.ProcessEnv {
   for (const key of Object.keys(env)) if (/^GIT_/i.test(key)) delete env[key];
   // sudo resets PATH; Homebrew and manual tool installs live in these prefixes.
   if (isElevated()) env.PATH = `${env.PATH ?? '/usr/bin:/bin'}:/opt/homebrew/bin:/usr/local/bin`;
+  env.PATH = [...toolPaths(), env.PATH ?? '/usr/bin:/bin'].join(delimiter);
   return { ...env, GH_PROMPT_DISABLED: '1', GIT_TERMINAL_PROMPT: '0', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: process.platform === 'win32' ? 'NUL' : '/dev/null', GIT_LFS_SKIP_SMUDGE: '1' };
 }
 
@@ -208,7 +209,7 @@ async function inspectGuided(job: Job, signal: AbortSignal, dockerUsable: boolea
   const stack = detectFromPaths(paths);
   report(`Detected ${stack.technologies.join(', ') || 'no known technology'} in ${paths.length} files; checking local tools and devices`);
   report(`Docker ${dockerUsable ? 'ready' : 'unavailable'}; probing ${stack.technologies.join(', ') || 'no'} tools`);
-  const toolNotes = await probeTechnologies(stack.technologies, (file, args, probeSignal) => command(file, args, probeSignal, 5_000), signal);
+  const toolNotes = await probeTechnologies(withDeviceToolchain(stack.technologies, platform()), (file, args, probeSignal) => command(file, args, probeSignal, 5_000), signal);
   let deviceNotes: string[] = [];
   try {
     const devices = await discoverDevices((file, args, deviceSignal) => command(file, args, deviceSignal, 5_000), platform(), signal);
@@ -221,6 +222,7 @@ async function inspectGuided(job: Job, signal: AbortSignal, dockerUsable: boolea
       ...stack.declared ? [`Repository declares ${stack.declared}; require approval before using it.`] : [],
       ...toolNotes,
       ...deviceNotes,
+      `User-space tools folder ${toolsDirectory}: install an approved SDK into its own subfolder (for example ${join(toolsDirectory, 'flutter')}); every <tool>/bin there is on PATH for later host actions, no administrator rights needed.`,
       dockerUsable
         ? 'Docker-first: use target=container for the toolchain, dependencies, builds, tests and dev servers (mode=service with a port, listening on 0.0.0.0 inside the container), even when the tool exists on the host. Mobile apps on an emulator, simulator or device run with the host SDK (target=device, mode=device); Docker stays for their tests, web preview and backends.'
         : 'Docker is unavailable: propose installing or starting Docker first, with source and version; propose host execution only as a separate action after that is refused or impossible.']) };
@@ -271,7 +273,7 @@ async function executeGuided(input: ReturnType<typeof parseActionProposal>, sour
     }
     // Named volumes start root-owned; give the person's uid write access without running the project as root.
     const owned = ['/cache', ...toolVolumes(image, hash).map(entry => entry.path)];
-    await command('docker', ['compose', '-p', project, '-f', file, 'run', '--rm', '-T', '--user', '0', '--entrypoint', 'chown', service, '-R', `${uid}:${gid}`, ...owned], signal, 10 * 60_000)
+    await command('docker', ['compose', '-p', project, '-f', file, 'run', '--rm', '-T', '--user', '0', '--cap-add', 'CHOWN', '--cap-add', 'FOWNER', '--cap-add', 'DAC_OVERRIDE', '--entrypoint', 'chown', service, '-R', `${uid}:${gid}`, ...owned], signal, 10 * 60_000)
       .catch(() => note('Could not hand the Docker volumes to your user; the command may fail with permission errors.'));
     containerName = `${project}-${service}-${randomUUID().slice(0, 8)}`;
     note(`Docker image ${image} ready; running ${input.executable} in Compose project ${project} (container ${containerName}).`);
@@ -283,7 +285,7 @@ async function executeGuided(input: ReturnType<typeof parseActionProposal>, sour
   const home = join(dirname(root), 'home');
   await mkdir(home, { recursive: true });
   // An elevated session keeps this temporary home for project output, but installers still need the usual prefix paths on PATH.
-  const basePath = process.env.PATH ?? '/usr/bin:/bin';
+  const basePath = [...toolPaths(), process.env.PATH ?? '/usr/bin:/bin'].join(delimiter);
   // Project commands run as the person even in an administrator session: root is reserved for approved installs.
   const owner = isElevated() && input.privilege === 'user' ? elevatedUser() : null;
   if (owner) ownForUser(home, owner);
