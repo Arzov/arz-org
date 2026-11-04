@@ -12,7 +12,7 @@ export type Actor = User & { organizationId: string; role: OrganizationRole };
 
 export const ORGANIZATION_HEADER = 'x-zorg-organization';
 const email = z.email().max(254).transform((value) => value.toLowerCase());
-const password = z.string().min(12).max(128);
+const password = z.string().min(8).max(128);
 const setupInput = z.strictObject({
   token: z.string().min(1).max(256), name: z.string().trim().min(1).max(120), email, password,
   organization: z.strictObject({ name: z.string().trim().min(1).max(80), key: z.string().regex(ORGANIZATION_KEY) }),

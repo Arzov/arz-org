@@ -105,7 +105,8 @@ describe('first-slice authenticated application', () => {
     const invitation = await app.inject({ method: 'POST', url: '/api/invitations', headers: { origin, cookie }, payload: { email: 'weak@example.com', name: 'Weak' } });
     const token = invitation.json().invitationToken;
     expect((await app.inject({ method: 'POST', url: '/api/invitations/accept', headers: { origin }, payload: { token, password: 'short' } })).statusCode).toBe(400);
-    expect((await app.inject({ method: 'POST', url: '/api/invitations/accept', headers: { origin }, payload: { token, password } })).statusCode).toBe(201);
+    expect((await app.inject({ method: 'POST', url: '/api/invitations/accept', headers: { origin }, payload: { token, password: 'seven77' } })).statusCode).toBe(400);
+    expect((await app.inject({ method: 'POST', url: '/api/invitations/accept', headers: { origin }, payload: { token, password: 'eight888' } })).statusCode).toBe(201);
     expect((await app.inject({ method: 'POST', url: '/api/invitations/accept', headers: { origin }, payload: { token: 'invented', password } })).statusCode).toBe(400);
   });
 
