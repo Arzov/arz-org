@@ -33,13 +33,16 @@ export function describeActionFailure(error: unknown, executable: string): { out
     return { outcome: 'failed', summary: redactOutput(`${name} exited with code ${exitCode}${detail ? `: ${detail}` : ' and printed nothing'}.`) };
   }
   const message = typeof record?.message === 'string' && record.message ? record.message : 'the action could not run';
+  // A conflict with the person's own local changes is the whole message the agent explains in the chat.
+  if ((record as { name?: unknown } | undefined)?.name === 'LocalCheckoutConflict') return { outcome: 'failed', summary: redactOutput(message.slice(0, 600)) };
   return { outcome: 'failed', summary: redactOutput(`Action failed: ${tail(message)}.`) };
 }
 
 
 /** Consent binding and ownership for any stack; this is not an OS sandbox. */
 export function createGuidedExecutor(deps: {
-  prepare: (repository: string, sha: string, signal: AbortSignal, binding: Binding) => Promise<string>;
+  /** `asIs` hands over the checkout without updating it, for the person-approved Git command that resolves a local conflict. */
+  prepare: (repository: string, sha: string, signal: AbortSignal, binding: Binding, asIs?: boolean) => Promise<string>;
   execute: (proposal: Proposal, directory: string, signal: AbortSignal) => Promise<void | { stop: () => Promise<void>; summary: string }>;
   cleanup: (directory: string) => Promise<void>;
   now: () => Date;
@@ -86,9 +89,12 @@ export function createGuidedExecutor(deps: {
       entries.set(binding.id, entry);
       seen.add(key);
       const work = (async () => {
-        if (!entry.directory) entry.directory = await deps.prepare(binding.repository, binding.commitSha, entry.controller.signal, binding);
+        // A Git action resolves a local conflict in the checkout as it is; it is not kept, so the next action checks again.
+        const asIs = proposal.executable === 'git' && !binding.sourceDigest;
+        const directory = entry.directory ?? await deps.prepare(binding.repository, binding.commitSha, entry.controller.signal, binding, asIs);
+        if (!asIs) entry.directory = directory;
         if (entry.stopped || entry.controller.signal.aborted) throw new Error('Local job stopped');
-        const result = await deps.execute(proposal, entry.directory, entry.controller.signal);
+        const result = await deps.execute(proposal, directory, entry.controller.signal);
         if (result) {
           entry.services.push(result);
           if (entry.stopped || entry.controller.signal.aborted) throw new Error('Local job stopped');

@@ -262,7 +262,7 @@ export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpir
     {mode === 'connection' && launcherVisible && !elevatedSession && <div className="local-review-card-step">
       <p>{devices.length ? 'Your computer is connected without administrator rights. To install tools, disconnect it and start an administrator session with this command:' : 'Paste this in any folder on your computer and leave it open:'}</p>
       <label className="form-note">Work folder<input aria-label="Work folder" placeholder="~/Zorg" value={workRoot} onChange={event => changeWorkRoot(event.target.value)} /></label>
-      <p className="form-note">Clones and worktrees will be stored in {devices[0]?.capabilities.worktreesRoot ?? '~/Zorg'}. The runner validates and saves the folder; the server never chooses it.</p>
+      <p className="form-note">Clones will be stored in <code>{`${(workRoot.trim() || devices[0]?.capabilities.worktreesRoot || '~/Zorg').replace(/\/+$/, '')}/<repo>`}</code>, with each branch as a worktree in <code>{'<repo>/.worktrees/<branch>'}</code>. They stay on your computer after you disconnect. The runner validates and saves the folder; the server never chooses it.</p>
       {command
         ? <div className="device-code"><code className="device-code-value">{command}</code>
           <button type="button" className="ghost" onClick={() => void copy(command)}>

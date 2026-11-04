@@ -3,7 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdtemp, mkdir, realpath, rm, writeFile } from 'node:fs/promises';
 import { connect, createServer } from 'node:net';
 import { platform, arch, tmpdir } from 'node:os';
-import { delimiter, dirname, join, relative, resolve, sep } from 'node:path';
+import { basename, delimiter, dirname, join, relative, resolve, sep } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { z } from 'zod';
 import { validateLocalReviewPlan } from '../../../packages/domain/src/local-review.ts';
@@ -14,7 +14,7 @@ import { createGuidedExecutor, describeActionFailure } from './guided-executor.t
 import { elevatedUser, isElevated, ownForUser } from './elevation.ts';
 import { actionDigest, parseActionProposal } from '../../../packages/domain/src/local-action-proposal.ts';
 import { materializeSnapshot, validateSnapshot } from './snapshot.ts';
-import { openLocalRepository } from './repository-session.ts';
+import { describeLocalCheckout, openLocalRepository } from './repository-session.ts';
 import { loadRoot, stacksDirectory, toolPaths, toolsDirectory } from './config.ts';
 import { composeDefinition, composeProject, composeRunArgs, detectFromPaths, executionTarget, imageFor, serviceFor, toolVolumes, worktreeHash } from './containers.ts';
 import { boundNotes, boundPaths, describeDevices, discoverDevices } from './devices.ts';
@@ -210,13 +210,16 @@ async function inspectGuided(job: Job, signal: AbortSignal, dockerUsable: boolea
   report(`Detected ${stack.technologies.join(', ') || 'no known technology'} in ${paths.length} files; checking local tools and devices`);
   report(`Docker ${dockerUsable ? 'ready' : 'unavailable'}; probing ${stack.technologies.join(', ') || 'no'} tools`);
   const toolNotes = await probeTechnologies(withDeviceToolchain(stack.technologies, platform()), (file, args, probeSignal) => command(file, args, probeSignal, 5_000), signal);
+  const branch = (job as { branch?: string }).branch;
+  const checkoutNotes = branch ? await describeLocalCheckout({ repository: job.repository, branch, sha: job.commitSha, signal,
+    run: (file, args, checkSignal) => command(file, args, checkSignal, 15_000) }).catch(() => ['Local checkout state could not be read.']) : [];
   let deviceNotes: string[] = [];
   try {
     const devices = await discoverDevices((file, args, deviceSignal) => command(file, args, deviceSignal, 5_000), platform(), signal);
     deviceNotes = describeDevices(devices);
   } catch { deviceNotes = ['Device discovery was unavailable.']; }
   return { paths: boundPaths(paths),
-    notes: boundNotes([`Local ${platform()}/${arch()}`, `Docker ${dockerUsable ? 'available' : 'unavailable'}`,
+    notes: boundNotes([`Local ${platform()}/${arch()}`, ...checkoutNotes, `Docker ${dockerUsable ? 'available' : 'unavailable'}`,
       `Detected technologies: ${stack.technologies.join(', ') || 'none'}`, `Suggested Docker images: ${stack.images.join(', ') || 'none'}`,
       ...stack.hostOnly.length ? [`Host-only technologies: ${stack.hostOnly.join(', ')}`] : [],
       ...stack.declared ? [`Repository declares ${stack.declared}; require approval before using it.`] : [],
@@ -229,11 +232,13 @@ async function inspectGuided(job: Job, signal: AbortSignal, dockerUsable: boolea
 }
 
 /** Keep the exact user-selected published branch as a Git checkout for the lifetime of this review job. */
-async function prepareGuided(repository: string, branch: string, sha: string, signal: AbortSignal): Promise<string> {
-  const local = await openLocalRepository({ repository, branch, sha, signal,
+async function prepareGuided(repository: string, branch: string, sha: string, signal: AbortSignal, asIs = false): Promise<string> {
+  const local = await openLocalRepository({ repository, branch, sha, signal, asIs,
     run: (file, args, jobSignal) => command(file, args, jobSignal, 300_000) });
   return local.source;
 }
+
+const gitResolution = new Set(['status', 'diff', 'log', 'show', 'stash', 'restore', 'clean', 'reset']);
 
 /** Execute the exact approved argv without shell or inherited provider credentials; not an OS filesystem sandbox. */
 async function executeGuided(input: ReturnType<typeof parseActionProposal>, source: string, signal: AbortSignal, output?: (stream: 'stdout' | 'stderr', chunk: Buffer) => void, options?: { docker?: boolean; report?: (message: string) => void }) {
@@ -241,6 +246,8 @@ async function executeGuided(input: ReturnType<typeof parseActionProposal>, sour
   const cwd = await realpath(resolve(root, input.cwd));
   const within = relative(root, cwd);
   if (within === '..' || within.startsWith(`..${sep}`)) throw new Error('Working directory escaped the review checkout');
+  // Git runs only to look at or resolve the person's own local changes: never to commit, publish or switch branches.
+  if (input.executable === 'git' && (input.target !== 'host' || !gitResolution.has(input.args[0] ?? ''))) throw new Error(`git ${input.args[0] ?? ''} is not allowed here; only ${[...gitResolution].join(', ')} on the host resolve a local checkout conflict`);
   // Default the repository toolchain to Docker even if an older proposal says host; OS/GUI/device tools stay on the host.
   // The approved target is where the command runs: a host or device action is never moved into Docker behind the person's back.
   const container = executionTarget(input, !!options?.docker) === 'container';
@@ -467,10 +474,10 @@ export async function runForeground(api: string, input: ForegroundInput, signal:
   const snapshots = new Map<string, { worktreeId: string; commitSha: string; digest: string; files: unknown[] }>();
   const outputs = new Map<string, ReturnType<typeof createOutputPublisher>>();
   const reports = new Map<string, (message: string) => void>();
-  const guided = createGuidedExecutor({ prepare: async (repository, sha, jobSignal, binding) => {
+  const guided = createGuidedExecutor({ prepare: async (repository, sha, jobSignal, binding, asIs) => {
        if (!binding.sourceDigest) {
          if (!binding.branch) throw new Error('A user-selected branch is required for local work');
-         return prepareGuided(repository, binding.branch, sha, jobSignal);
+         return prepareGuided(repository, binding.branch, sha, jobSignal, asIs);
        }
       const saved = snapshots.get(binding.id);
       if (!saved || saved.worktreeId !== binding.worktreeId || saved.commitSha.toLowerCase() !== sha.toLowerCase() || saved.digest !== binding.sourceDigest) throw new Error('Approved snapshot is unavailable or changed');
@@ -486,7 +493,11 @@ export async function runForeground(api: string, input: ForegroundInput, signal:
       } catch (error) { await rm(directory, { recursive: true, force: true }); throw error; }
     }, execute: (proposal, source, jobSignal) => executeGuided(proposal, source, jobSignal,
       (stream, chunk) => outputs.get(actionDigest(proposal))?.write(stream, chunk), { docker: dockerUsable, report: message => (reports.get(actionDigest(proposal)) ?? progress)(message) }),
-    cleanup: async source => { await rm(resolve(source, '..'), { recursive: true, force: true }); }, now: () => new Date() });
+    // Only a frozen snapshot is temporary; the person's clone and worktrees persist after the session.
+    cleanup: async source => {
+      const parent = resolve(source, '..');
+      if (basename(parent).startsWith('arz-guided-snapshot-') && resolve(parent, '..') === resolve(tmpdir())) await rm(parent, { recursive: true, force: true });
+    }, now: () => new Date() });
   const lifecycle = createDockerLifecycle({
     run: (args, jobSignal) => command('docker', args[0] === 'run'
       ? [args[0], '--env', 'HOME=/tmp', '--env', 'COREPACK_HOME=/tmp/corepack', ...args.slice(1)]

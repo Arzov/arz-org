@@ -88,7 +88,10 @@ export function createGuidedActions(now: () => Date) {
       }
       if (entry.platform && entry.platform !== 'darwin' && ['xcodebuild', 'xcrun', 'simctl'].includes(executable)) throw new Error('Xcode tools require macOS; this computer is incompatible');
       if (['sudo', 'doas', 'su', 'pkexec', 'runas'].includes(executable)) throw new Error('Elevated execution is not supported by this runner');
-      if (entry.autonomy && shellCommands.has(executable)) throw new Error('Shell and publication commands are not supported in autonomous sessions');
+      // Git only looks at or resolves the person's own uncommitted changes in their checkout, always with a click.
+      const gitResolution = executable === 'git' && input.target === 'host' && ['status', 'diff', 'log', 'show', 'stash', 'restore', 'clean', 'reset'].includes(input.args[0] ?? '');
+      if (executable === 'git' && !gitResolution) throw new Error('Git actions may only inspect or resolve local changes (status, diff, log, show, stash, restore, clean, reset) on the host; never commit, push or switch branches');
+      if (entry.autonomy && shellCommands.has(executable) && !gitResolution) throw new Error('Shell and publication commands are not supported in autonomous sessions');
       if (['brew', 'apt', 'apt-get', 'dnf', 'yum', 'winget', 'choco', 'scoop', 'cargo', 'gem', 'pip', 'pip3'].includes(executable) && input.args.includes('install') && !input.installation) {
         throw new Error('Tool installation requires a source, version and separate installation confirmation');
       }
