@@ -1,0 +1,56 @@
+schema_version: 1
+workspace:
+  # Resolve against the primary arz-org checkout, never a task worktree.
+  clone_root: ..
+  # Machine-specific paths belong in the task envelope, not this registry.
+# Schema-v1 configuration origin only; never a mandatory task route/worktree.
+central_repository:
+  github: Arzov/arz-org
+  directory: arz-org
+  layer: Company configuration
+  purpose: Canonical agents, skills, policies, project registry and Zorg itself.
+projects:
+  arzov:
+    scope: ARZ
+    context: projects/arzov/README.md
+    repositories:
+      - github: Arzov/arz-credentials
+        directory: arz-credentials
+        role: signing
+        layer: iOS signing
+        purpose: Private Fastlane Match certificates and profiles; one signing branch per project and environment.
+        access: explicit-credential-sensitive-envelope
+        # Absent branch_model means GitFlow. Only administrators register another model.
+        branch_model:
+          description: Fastlane Match signing repository, not GitFlow. Administrative main plus one persistent signing branch per project and environment; Match selects the branch from its git_branch and commits directly. LOC has no credentials branch.
+          branches:
+            - pattern: main
+              purpose: Permanent administrative and default branch
+            - pattern: "{project}-dev"
+              purpose: Permanent DEV signing state (current streeling-dev)
+            - pattern: "{project}-prd"
+              purpose: Permanent PRD signing state (current streeling-prd)
+          merge_strategy: direct
+          never_delete:
+            - main
+            - "{project}-dev"
+            - "{project}-prd"
+  streeling:
+    scope: STG
+    context: projects/streeling/README.md
+    repositories:
+      - github: Arzov/stg-api
+        directory: stg-api
+        role: backend
+        layer: Backend API
+        purpose: Ktor REST API for auth, users, teams and matches.
+      - github: Arzov/stg-app
+        directory: stg-app
+        role: mobile
+        layer: Mobile app
+        purpose: Kotlin Multiplatform app for Android and iOS.
+      - github: Arzov/stg-infra
+        directory: stg-infra
+        role: infrastructure
+        layer: Infrastructure
+        purpose: Terraform for the DEV and PRD environments.

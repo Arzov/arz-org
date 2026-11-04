@@ -1,0 +1,234 @@
+import * as filesystem from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, readdir, writeFile, symlink, link, rename, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { createApp, connectionFor } from '../app-fixture.ts';
+import { openPersistence } from '../../packages/persistence/src/index.ts';
+import { createArtifactActions } from '../../apps/api/src/artifacts.ts';
+import { DEFINITIONS } from '../definitions-fixture.ts';
+
+vi.mock('node:fs/promises', async importOriginal => {
+  const original = await importOriginal<typeof import('node:fs/promises')>();
+  return { ...original, open: vi.fn(original.open), rename: vi.fn(original.rename) };
+});
+
+let directory: string;
+let app: Awaited<ReturnType<typeof createApp>>;
+let cookie: string;
+const origin = 'http://localhost:3000';
+const password = 'Synthetic-Artifacts-Password-2026!';
+const settings = () => ({ databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-artifacts-auth-not-real-credentials', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS });
+const call = (method: 'GET' | 'POST' | 'DELETE', url: string, payload?: object, auth = cookie) => app.inject({ method, url, headers: { origin, cookie: auth }, ...(payload ? { payload } : {}) });
+const login = async (email: string, secret: string) => (await app.inject({ method: 'POST', url: '/api/auth/sign-in/email', headers: { origin }, payload: { email, password: secret } })).cookies.map(entry => `${entry.name}=${entry.value}`).join('; ');
+const session = async () => (await call('POST', '/api/chat/sessions', { agentKey: 'ceo', harness: 'claude', model: 'sonnet' })).json().session.id as string;
+const upload = (name = 'notes.txt', text = 'Supporting facts') => call('POST', '/api/artifacts', { name, base64: Buffer.from(text).toString('base64') });
+beforeEach(async () => {
+  directory = await mkdtemp(join(tmpdir(), 'arz-artifacts-'));
+  app = await createApp(settings());
+  const initial = (await readFile(join(directory, 'initial'), 'utf8')).trim();
+  cookie = await login('admin@arzov.local', initial);
+  await call('POST', '/api/account/password', { currentPassword: initial, newPassword: password });
+  cookie = await login('admin@arzov.local', password);
+});
+afterEach(async () => { vi.restoreAllMocks(); await app?.close(); await rm(directory, { recursive: true, force: true }); });
+
+it('keeps uploaded bytes durable and independently owner-scoped', async () => {
+  const created = await upload();
+  expect(created.statusCode).toBe(201);
+  const artifact = created.json().artifact;
+  expect(artifact).toMatchObject({ name: 'notes.txt', source: 'upload', size: 16 });
+  expect(artifact.sha256).toMatch(/^[a-f0-9]{64}$/);
+  expect(artifact).not.toHaveProperty('storagePath');
+  expect((await call('GET', '/api/artifacts')).json().artifacts).toHaveLength(1);
+  const downloaded = await call('GET', `/api/artifacts/${artifact.id}/download`);
+  expect(downloaded.body).toBe('Supporting facts');
+  expect(downloaded.headers['content-disposition']).toMatch(/^attachment;/);
+  expect(downloaded.headers['cache-control']).toContain('no-store');
+  expect((await call('GET', '/api/artifacts', undefined, '')).statusCode).toBe(401);
+  await app.close(); app = await createApp(settings());
+  expect((await call('GET', `/api/artifacts/${artifact.id}/download`)).body).toBe('Supporting facts');
+});
+
+it('rejects unsafe names, forged generated attribution and invalid encodings', async () => {
+  expect((await upload('../escape')).statusCode).toBe(400);
+  expect((await call('POST', '/api/artifacts', { name: 'x', base64: 'not base64' })).statusCode).toBe(400);
+  expect((await call('POST', '/api/artifacts', { name: 'x', base64: 'eA==', source: 'generated' })).statusCode).toBe(400);
+  expect((await upload('large.txt', 'x'.repeat(10 * 1024 * 1024 + 1))).statusCode).toBe(400);
+});
+
+it('denies other users access, including the artifact download', async () => {
+  const artifact = (await upload()).json().artifact;
+  const invitation = (await call('POST', '/api/invitations', { email: 'ada@example.com', name: 'Ada' })).json().invitationToken;
+  await app.inject({ method: 'POST', url: '/api/invitations/accept', headers: { origin }, payload: { token: invitation, password } });
+  const ada = await login('ada@example.com', password);
+  expect((await call('GET', '/api/artifacts', undefined, ada)).json().artifacts).toHaveLength(0);
+  expect((await call('GET', `/api/artifacts/${artifact.id}/download`, undefined, ada)).statusCode).toBe(404);
+});
+
+it.runIf(process.platform === 'linux')('materializes inputs and retains safe output before cleanup without duplicating it', async () => {
+  const id = await session(); const input = (await upload()).json().artifact;
+  const user = (await call('GET', '/api/session')).json().user;
+  const connection = await connectionFor(join(directory, 'app.db'));
+  try {
+    const persistence = await openPersistence(connection);
+    const actions = createArtifactActions({ persistence, root: join(directory, 'artifacts'), now: () => new Date() });
+    const owner = { id: user.id, organizationId: user.organization.id };
+    const cwd = join(directory, 'run');
+    const manifest = await actions.prepare(owner, null, cwd);
+    expect(manifest).toContain('untrusted');
+    expect(await readFile(join(cwd, 'artifacts', 'input', input.id, 'notes.txt'), 'utf8')).toBe('Supporting facts');
+    await writeFile(join(cwd, 'artifacts/output', 'mockup.html'), '<h1>Mockup</h1>');
+    await symlink(join(directory, 'initial'), join(cwd, 'artifacts/output', 'unsafe'));
+    await link(join(directory, 'initial'), join(cwd, 'artifacts/output', 'hardlink'));
+    await symlink(directory, join(cwd, 'artifacts/output', 'escape-directory'));
+    await persistence.artifacts.recordRunContext(owner, { sessionId: id, runId: 'test-run', projectKey: null }, new Date());
+    await actions.collect(owner, null, cwd, { sessionId: id, runId: 'test-run' });
+    await actions.collect(owner, null, cwd, { sessionId: id, runId: 'test-run' });
+    const artifacts = await actions.list(owner, null);
+    expect(artifacts.filter(entry => entry.source === 'generated')).toMatchObject([{ name: 'mockup.html', runId: 'test-run' }]);
+    expect(artifacts.some(entry => entry.name === 'unsafe')).toBe(false);
+    expect(artifacts.some(entry => entry.name === 'hardlink')).toBe(false);
+  } finally { await connection.close(); }
+});
+
+it('enforces file-count quotas and rejects the same user in another organization', async () => {
+  for (let index = 0; index < 50; index++) expect((await upload(`note-${index}.txt`, '')).statusCode).toBe(201);
+  expect((await upload()).statusCode).toBe(400);
+  const user = (await call('GET', '/api/session')).json().user;
+  const connection = await connectionFor(join(directory, 'app.db'));
+  const persistence = await openPersistence(connection);
+  const org = await persistence.organizations.create({ key: 'OTH', name: 'Other', createdBy: user.id }, new Date());
+  const response = await app.inject({ method: 'GET', url: '/api/artifacts', headers: { origin, cookie, 'x-zorg-organization': org.id } });
+  expect(response.statusCode).toBe(200); expect(response.json().artifacts).toHaveLength(0);
+});
+
+it.runIf(process.platform === 'linux')('retains generated output on runtime failure and after its origin chat is deleted', async () => {
+  const id = await session(); await upload();
+  await app.close();
+  app = await createApp({ ...settings(), agentRunner: { run: async ({ invocation }) => {
+    expect(await readFile(join(invocation.cwd!, 'artifacts/input'), 'utf8').catch(() => 'directory')).toBe('directory');
+    const prompt = invocation.args.join(' ');
+    expect(prompt).toContain('artifacts/output/');
+    await writeFile(join(invocation.cwd!, 'artifacts/output', 'report.html'), '<h1>Draft</h1>');
+    return { exitCode: 1, failure: 'Synthetic runtime failed' };
+  } } });
+  expect((await call('POST', `/api/chat/sessions/${id}/messages`, { body: 'Make a report', model: 'sonnet' })).statusCode).toBe(202);
+  await vi.waitFor(async () => {
+    const thread = (await call('GET', `/api/chat/sessions/${id}`)).json();
+    expect(thread.runs[0].status).not.toBe('running');
+  });
+  const artifacts = (await call('GET', '/api/artifacts')).json().artifacts;
+  const report = artifacts.find((entry: { source: string }) => entry.source === 'generated');
+  expect(report).toMatchObject({ name: 'report.html', source: 'generated' });
+  expect((await call('GET', `/api/artifacts/${report.id}/download`)).body).toBe('<h1>Draft</h1>');
+  expect((await call('DELETE', `/api/chat/sessions/${id}`)).statusCode).toBe(200);
+  expect((await call('GET', `/api/artifacts/${report.id}/download`)).body).toBe('<h1>Draft</h1>');
+  expect((await call('GET', '/api/artifacts')).json().artifacts.find((entry: { id: string }) => entry.id === report.id).originSessionId).toBeNull();
+});
+
+it('keeps live bytes when deletion rolls back and detects byte corruption', async () => {
+  const id = await session(); const artifact = (await upload()).json().artifact;
+  const user = (await call('GET', '/api/session')).json().user;
+  const persistence = await openPersistence(await connectionFor(join(directory, 'app.db')));
+  const owner = { id: user.id, organizationId: user.organization.id };
+  await expect(persistence.chat.remove(id, owner, async () => {
+    throw new Error('Synthetic rollback');
+  })).rejects.toThrow('Synthetic rollback');
+  expect((await call('GET', `/api/artifacts/${artifact.id}/download`)).body).toBe('Supporting facts');
+  await writeFile(join(directory, 'artifacts', artifact.id), 'Tampered');
+  expect((await call('GET', `/api/artifacts/${artifact.id}/download`)).statusCode).toBe(409);
+});
+
+it.runIf(process.platform === 'linux')('recovers interrupted output before deleting ephemeral run folders at startup', async () => {
+  const id = await session();
+  const user = (await call('GET', '/api/session')).json().user;
+  const persistence = await openPersistence(await connectionFor(join(directory, 'app.db')));
+  const owner = { id: user.id, organizationId: user.organization.id };
+  const begun = await persistence.chat.begin({ id, actor: owner, agentKey: 'ceo', harness: 'claude', presetSession: false, model: 'sonnet', effort: null, body: 'Make a report', now: new Date() });
+  await persistence.artifacts.recordRunContext(owner, { sessionId: id, runId: begun.runId, projectKey: null }, new Date());
+  await mkdir(join(directory, 'runs', id, 'artifacts/output'), { recursive: true });
+  await writeFile(join(directory, 'runs', id, 'artifacts/output', 'recovered.html'), '<p>Recovered</p>');
+  await app.close(); app = await createApp(settings());
+  const artifacts = (await call('GET', '/api/artifacts')).json().artifacts;
+  expect(artifacts).toMatchObject([{ name: 'recovered.html', source: 'generated' }]);
+  expect((await call('GET', `/api/artifacts/${artifacts[0].id}/download`)).body).toBe('<p>Recovered</p>');
+});
+
+it.runIf(process.platform === 'linux')('pins output directories against replacement and retains safe files beside oversized outputs', async () => {
+  const id = await session();
+  const user = (await call('GET', '/api/session')).json().user;
+  const persistence = await openPersistence(await connectionFor(join(directory, 'app.db')));
+  const actions = createArtifactActions({ persistence, root: join(directory, 'artifacts'), now: () => new Date() });
+  const owner = { id: user.id, organizationId: user.organization.id };
+  const cwd = join(directory, 'pinned-run');
+  await actions.prepare(owner, null, cwd);
+  await persistence.artifacts.recordRunContext(owner, { sessionId: id, runId: 'test-run', projectKey: null }, new Date());
+  const output = join(cwd, 'artifacts/output');
+  await writeFile(join(output, 'safe.txt'), 'Safe output');
+  await writeFile(join(output, 'huge.bin'), Buffer.alloc(10 * 1024 * 1024 + 1));
+  const external = join(directory, 'external');
+  await mkdir(external); await writeFile(join(external, 'safe.txt'), 'Private external data');
+  const { open: originalOpen } = await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises');
+  let swapped = false;
+  vi.spyOn(filesystem, 'open').mockImplementation(async (...args: Parameters<typeof filesystem.open>) => {
+    if (!swapped && String(args[0]).startsWith('/proc/self/fd/') && String(args[0]).endsWith('/safe.txt')) {
+      swapped = true;
+      await rename(output, `${output}-moved`);
+      await symlink(external, output);
+    }
+    return originalOpen(...args);
+  });
+  await expect(actions.collect(owner, null, cwd, { sessionId: id, runId: 'test-run' })).rejects.toThrow(/incomplete/);
+  expect(swapped).toBe(true);
+  const [artifact] = await actions.list(owner, null);
+  expect((await actions.read(owner, artifact!.id)).bytes.toString()).toBe('Safe output');
+});
+
+it.runIf(process.platform === 'linux')('preserves pending deliverables and recovers them even after origin chat deletion', async () => {
+  const id = await session();
+  await app.close();
+  app = await createApp({ ...settings(), agentRunner: { run: async ({ invocation }) => {
+    await writeFile(join(invocation.cwd!, 'artifacts/output', 'valid.txt'), 'Retain me');
+    await writeFile(join(invocation.cwd!, 'artifacts/output', 'too-large.bin'), Buffer.alloc(10 * 1024 * 1024 + 1));
+    throw new Error('Synthetic exception');
+  } } });
+  await call('POST', `/api/chat/sessions/${id}/messages`, { body: 'Make files', model: 'sonnet' });
+  await vi.waitFor(async () => expect((await call('GET', `/api/chat/sessions/${id}`)).json().runs[0].status).toBe('failed'));
+  const recovery = (await readdir(join(directory, 'artifact-recovery'))).find(name => name.startsWith(`${id}.`));
+  expect(recovery).toBeTruthy();
+  const artifacts = (await call('GET', '/api/artifacts')).json().artifacts;
+  expect(artifacts).toMatchObject([{ name: 'valid.txt' }]);
+  await writeFile(join(directory, 'artifact-recovery', recovery!, 'artifacts/output', 'late.txt'), 'Independent pending output');
+  expect((await call('DELETE', `/api/chat/sessions/${id}`)).statusCode).toBe(200);
+  expect(await readdir(join(directory, 'artifact-recovery'))).toContain(recovery);
+  await rm(join(directory, 'artifact-recovery', recovery!, 'artifacts/output', 'too-large.bin'));
+  await app.close(); app = await createApp(settings());
+  const retained = (await call('GET', '/api/artifacts')).json().artifacts;
+  expect(retained).toHaveLength(2);
+  expect(retained.find((entry: { name: string }) => entry.name === 'late.txt')).toMatchObject({ originSessionId: null, source: 'generated', projectKey: null });
+});
+
+it.runIf(process.platform === 'linux')('blocks reuse if quarantine fails after a collection error', async () => {
+  const id = await session(); let runs = 0;
+  await app.close();
+  app = await createApp({ ...settings(), agentRunner: { run: async ({ invocation }) => {
+    runs++;
+    await writeFile(join(invocation.cwd!, 'artifacts/output', 'too-large.bin'), Buffer.alloc(10 * 1024 * 1024 + 1));
+    return { exitCode: 0, failure: null };
+  } } });
+  const { rename: originalRename } = await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises');
+  vi.spyOn(filesystem, 'rename').mockImplementation(async (...args: Parameters<typeof filesystem.rename>) => {
+    if (String(args[1]).includes('artifact-recovery')) throw Object.assign(new Error('Synthetic rename failure'), { code: 'EACCES' });
+    return originalRename(...args);
+  });
+  await call('POST', `/api/chat/sessions/${id}/messages`, { body: 'Make files', model: 'sonnet' });
+  await vi.waitFor(async () => expect((await call('GET', `/api/chat/sessions/${id}`)).json().runs[0].status).toBe('failed'));
+  await call('POST', `/api/chat/sessions/${id}/messages`, { body: 'Try again', model: 'sonnet' });
+  await vi.waitFor(async () => {
+    const current = (await call('GET', `/api/chat/sessions/${id}`)).json();
+    expect(current.runs.at(-1).status).toBe('failed');
+    expect(current.runs.at(-1).error).toMatch(/recovery/);
+  });
+  expect(runs).toBe(1);
+});

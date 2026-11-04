@@ -1,0 +1,14 @@
+key: worker
+name: Worker
+role: general
+reportsTo: ceo
+description: General-purpose executor for the CEO. Takes one complete, bounded package (research, review, implementation or evidence), works on the CEO's runtime and model, and reports results without delegating further.
+skills:
+  - arzov/arz-str-worker
+profiles:
+  - claude
+  - codex
+  - opencode
+runtimePolicy: inherit_parent
+instructions:
+  - agents/worker/AGENTS.md
