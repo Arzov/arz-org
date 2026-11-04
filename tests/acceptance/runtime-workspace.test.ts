@@ -147,7 +147,7 @@ describe('definition rules', () => {
 
 describe('importing a definitions folder', () => {
   it('loads projects, repositories, skills and agents, records the import as a closed ORG task and versions repeats', async () => {
-    const connection = await connectionFor(join(directory, 'app.sqlite'));
+    const connection = await connectionFor(join(directory, 'app.db'));
     const store = await openPersistence(connection);
     try {
       await initialize(store, { organization: { key: 'ARZ', name: 'Arzov' } } as never, 'admin@example.com', 'hash', join(directory, 'initial'), 'pw');
@@ -164,12 +164,12 @@ describe('importing a definitions folder', () => {
   });
 
   it('runs as an operator command against the data directory', async () => {
-    const connection = await connectionFor(join(directory, 'app.sqlite'));
+    const connection = await connectionFor(join(directory, 'app.db'));
     const store = await openPersistence(connection);
     await initialize(store, { organization: { key: 'ARZ', name: 'Arzov' } } as never, 'admin@example.com', 'hash', join(directory, 'initial'), 'pw');
     await connection.close();
     // The operator core uses an isolated connection; the executable still validates its argument boundary in a subprocess.
-    const cli = async (...args: string[]) => importForOperator(args, await connectionFor(join(directory, 'app.sqlite')));
+    const cli = async (...args: string[]) => importForOperator(args, await connectionFor(join(directory, 'app.db')));
     expect(await cli(DEFINITIONS, 'ARZ', 'ADMIN@example.com')).toMatch(/^Imported 2 projects, 2 agents and 18 skills into Arzov \(recorded as ORG-1\)\./);
     await expect(cli(DEFINITIONS, 'other', 'admin@example.com')).rejects.toThrow(/not an admin of that organization/);
     expect(() => execFileSync(process.execPath, ['--import', 'tsx', 'apps/api/src/import-cli.ts'], { env: { ...process.env, ARZ_DATA_DIR: directory }, encoding: 'utf8', stdio: 'pipe' })).toThrow(/Usage: import-cli/);

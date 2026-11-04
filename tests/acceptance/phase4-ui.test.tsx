@@ -14,7 +14,7 @@ import { choose, json, sent } from '../ui.ts';
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 const organization = { id: 'org-test', key: 'test', name: 'Test' };
 const user = { id: 'admin', email: 'admin@example.com', name: 'Synthetic Admin', role: 'admin' as const, instanceOwner: false, mustChangePassword: false, organization, organizations: [{ ...organization, role: 'admin' as const }] };
-const repository = { id: 'repo', github: 'Arzov/stg-api', layer: 'API', purpose: 'Backend' };
+const repository = { id: 'repo', github: 'Arzov/stg-api', purpose: 'Backend' };
 const catalog = { organization, revision: 'r', agents: [], skills: [], labels: ['release ready', 'ux'], projects: [{ key: 'STG', name: 'Streeling', acronym: 'STG', repositories: [repository] }, { key: 'ORG', name: 'Organization', acronym: 'ORG', system: true, repositories: [] }] };
 const task: Task = { id: 'task', identifier: 'STG-1', title: 'Attachment task', description: '', projectKey: 'STG', priority: 'medium', assigneeId: null, assignee: null, targetDate: null, repositories: ['Arzov/stg-api'], labels: ['ux'], pullRequests: [{ repository: 'Arzov/stg-api', number: 1001 }], resolution: null, archivedAt: null, status: 'todo', version: 1, createdBy: 'admin', createdAt: '2026-10-27T00:00:00Z', updatedAt: '2026-10-27T00:00:00Z' };
 

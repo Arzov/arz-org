@@ -20,7 +20,7 @@ describe('clones over HTTP: any repository the person can reach, personal, with 
   const remove = vi.fn(async (full: string) => { if (full === 'Arzov/stg-app') throw new CloneError(409, 'Arzov/stg-app has uncommitted changes. Commit and push or discard them first.'); });
   const connections = (): Connections => ({ clones: { ensure, list, remove } as never });
   const sandbox = vi.fn(async () => ({ available: true, detail: 'User and mount namespaces work.' }));
-  const settings = () => ({ databasePath: join(directory, 'app.sqlite'), baseUrl: origin, connections, sandbox, authSecret: 'synthetic-clones-not-real-credentials', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS });
+  const settings = () => ({ databasePath: join(directory, 'app.db'), baseUrl: origin, connections, sandbox, authSecret: 'synthetic-clones-not-real-credentials', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS });
   const call = (cookie: string, method: 'GET' | 'POST' | 'DELETE', url: string, payload?: object) => app.inject({ method, url, headers: { origin, cookie }, ...payload ? { payload } : {} });
   const login = async (email: string, secret: string) => (await app.inject({ method: 'POST', url: '/api/auth/sign-in/email', headers: { origin }, payload: { email, password: secret } })).cookies.map((entry) => `${entry.name}=${entry.value}`).join('; ');
 

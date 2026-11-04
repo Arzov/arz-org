@@ -14,7 +14,8 @@ type Actor = TaskActor & { name?: string };
 export interface AgentInput { name: string; description: string; reportsTo: string | null; skills: string[]; instructions: string; note?: string }
 export interface SkillInput { description: string; files: Record<string, string>; note?: string }
 export interface ProjectInput { name: string; prefix: string; description: string }
-export interface RepositoryInput { github: string; layer: string; purpose: string; branchModel?: CustomBranchModel | null }
+/** An omitted branch model keeps what an existing repository had; a new one starts without it. */
+export interface RepositoryInput { github: string; purpose: string; branchModel?: CustomBranchModel | null }
 export interface VersionSummary { number: number; authorName: string; note: string; createdAt: string; task: string | null }
 
 const GITHUB = /^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9._-]{1,100}$/;
@@ -167,13 +168,13 @@ export function createDefinitionStore(transactions: Transactions, tasks: Tasks) 
       if (input.description.length > 2000) throw new DefinitionError(400, 'Invalid description');
       return { name, prefix: input.prefix, description: input.description.trim() };
     }
-    async function checkRepository(input: RepositoryInput, id?: string) {
+    async function checkRepository(input: RepositoryInput, id?: string, current?: typeof schema.repository.$inferSelect) {
       if (!GITHUB.test(input.github)) throw new DefinitionError(400, 'Repositories are owner/name');
       if ((await repositoryRows()).some((row) => row.github.toLowerCase() === input.github.toLowerCase() && row.id !== id)) throw new DefinitionError(409, 'This repository is already registered');
       if (input.branchModel && !input.branchModel.description?.trim()) throw new DefinitionError(400, 'A custom branch model needs a description');
-      return { github: input.github, layer: text(input.layer, 60, 'layer'), purpose: text(input.purpose, 400, 'purpose'), branchModel: input.branchModel ?? null };
+      return { github: input.github, purpose: text(input.purpose, 400, 'purpose'), branchModel: input.branchModel === undefined ? current?.branchModel ?? null : input.branchModel };
     }
-    const repositoryView = (row: typeof schema.repository.$inferSelect) => ({ id: row.id, github: row.github, layer: row.layer, purpose: row.purpose, ...row.branchModel ? { branchModel: row.branchModel } : {} });
+    const repositoryView = (row: typeof schema.repository.$inferSelect) => ({ id: row.id, github: row.github, purpose: row.purpose, ...row.branchModel ? { branchModel: row.branchModel } : {} });
     async function projectViews(rows: (typeof schema.taskProject.$inferSelect)[]) {
       const repositories = await repositoryRows();
       return rows.map((row) => ({
@@ -453,7 +454,7 @@ export function createDefinitionStore(transactions: Transactions, tasks: Tasks) 
         return transaction(async () => {
           await findProject(projectKey);
           const values = await checkRepository(input);
-          const task = await record(actor, `Add repository ${values.github}`, `## Objective\nRegister \`${values.github}\` (${values.layer}) in the project \`${projectKey}\`: ${values.purpose}`, now);
+          const task = await record(actor, `Add repository ${values.github}`, `## Objective\nRegister \`${values.github}\` in the project \`${projectKey}\`: ${values.purpose}`, now);
           const id = randomUUID();
           await db().insert(schema.repository).values({ id, organizationId, projectKey, ...values, createdAt: now });
           return { repository: repositoryView(await findRepository(projectKey, id)), task };
@@ -462,8 +463,8 @@ export function createDefinitionStore(transactions: Transactions, tasks: Tasks) 
       async updateRepository(projectKey: string, id: string, input: RepositoryInput, actor: Actor, now: Date) {
         admin(actor);
         return transaction(async () => {
-          await findRepository(projectKey, id);
-          const values = await checkRepository(input, id);
+          const current = await findRepository(projectKey, id);
+          const values = await checkRepository(input, id, current);
           const task = await record(actor, `Update repository ${values.github}`, `## Objective\nUpdate \`${values.github}\` in the project \`${projectKey}\`.`, now);
           await db().update(schema.repository).set(values).where(eq(schema.repository.id, id));
           return { repository: repositoryView(await findRepository(projectKey, id)), task };

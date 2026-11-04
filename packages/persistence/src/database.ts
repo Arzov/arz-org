@@ -35,7 +35,7 @@ export async function connectPostgres(url: string): Promise<Connection> {
 
 /**
  * Runs `work` in one transaction, and everything it calls through `use()` in that same transaction. Write transactions
- * queue behind each other (one advisory lock), as SQLite's single writer did: counters and checks-then-inserts stay safe.
+ * queue behind each other (one advisory lock): counters and checks-then-inserts stay safe.
  */
 export function createTransactions(db: Database) {
   const current = new AsyncLocalStorage<Database>();

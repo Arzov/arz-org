@@ -24,7 +24,7 @@ describe('each person\'s access to the repositories of a project', () => {
   const origin = 'http://localhost:3000';
   const password = 'Synthetic-Chat-Password-2026!';
   let sandboxAvailable = false;
-  const settings = (agentRunner?: AgentRunner) => ({ connections: () => ({ access }), sandbox: async () => ({ available: sandboxAvailable, detail: 'test' }), databasePath: join(directory, 'app.sqlite'), baseUrl: origin, authSecret: 'synthetic-chat-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, agentRunner,
+  const settings = (agentRunner?: AgentRunner) => ({ connections: () => ({ access }), sandbox: async () => ({ available: sandboxAvailable, detail: 'test' }), databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-chat-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, agentRunner,
     environment: (userId: string) => ({ env: { HOME: `/homes/${userId}`, PATH: '/bin' }, deniedPaths: ['/homes'] }), runRetryDelayMs: 1 });
   const headers = () => ({ origin, cookie });
 

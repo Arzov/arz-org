@@ -3,11 +3,12 @@ import { useRef, type FormEvent, type KeyboardEvent } from 'react';
 import { safeAttachmentImage, type DraftChatAttachment } from './useChatAttachments';
 import type { RuntimeOption } from '../../../packages/domain/src/runtimes';
 import type { CatalogData } from './Catalog';
+import { RepositoryPicker } from './RepositoryPicker';
 import { RuntimePicker, type RuntimeChoice } from './RuntimePicker';
 import { Select } from './ui/Select';
 
 /** Docked message composer: text, agent/runtime/model/effort pills, and Send that turns into Stop while a run is active. */
-export function Composer({ body, onBody, choice, onChoice, agents, runtimes, running, sending, stopping, locked = false, onSend, onStop, placeholder, projects, project = '', onProject, attachments = [], onAddFiles, onRemoveAttachment, attachmentsBusy = false, attachmentError, onRetryAttachments }: {
+export function Composer({ body, onBody, choice, onChoice, agents, runtimes, running, sending, stopping, locked = false, onSend, onStop, placeholder, projects, project = '', onProject, references = [], onReferences, referenceOptions = [], referenceError, attachments = [], onAddFiles, onRemoveAttachment, attachmentsBusy = false, attachmentError, onRetryAttachments }: {
   body: string; onBody: (value: string) => void; choice: RuntimeChoice; onChoice: (choice: RuntimeChoice) => void;
   agents: CatalogData['agents']; runtimes: RuntimeOption[]; running: boolean; sending: boolean; stopping?: boolean;
   /** Blocks typing and sending while a local runner step owns the conversation. */
@@ -15,6 +16,8 @@ export function Composer({ body, onBody, choice, onChoice, agents, runtimes, run
   onSend: () => void; onStop?: () => void; placeholder: string;
   /** Optional project the chat works on ('' for none). */
   projects?: { key: string; name: string }[]; project?: string; onProject?: (key: string) => void;
+  /** Optional reference repositories (owner/name) for the chat, picked from the person's own GitHub repositories. */
+  references?: string[]; onReferences?: (names: string[]) => void; referenceOptions?: string[]; referenceError?: string;
   attachments?: DraftChatAttachment[]; onAddFiles?: (files: File[]) => void; onRemoveAttachment?: (clientId: string) => void;
   attachmentsBusy?: boolean; attachmentError?: string | null; onRetryAttachments?: () => void;
 }) {
@@ -56,6 +59,7 @@ export function Composer({ body, onBody, choice, onChoice, agents, runtimes, run
       }} /><button type="button" className="composer-attach" aria-label="Choose attachments" title="Attach files" disabled={attachmentLocked} onClick={() => picker.current?.click()}><Paperclip size={16} aria-hidden="true" /></button></>}
       {projects && onProject && <><label className="sr-only" htmlFor="chat-project">Project</label>
         <Select id="chat-project" compact icon={Folder} value={project} onChange={onProject} options={[{ value: '', label: 'No project' }, ...projects.map(entry => ({ value: entry.key, label: entry.name }))]} /></>}
+      {onReferences && <RepositoryPicker value={references} onChange={onReferences} repositories={referenceOptions} error={referenceError} />}
       <RuntimePicker agents={agents} runtimes={runtimes} value={choice} onChange={onChoice} idPrefix="chat" />
       {running && onStop
         ? <button type="button" className="primary composer-send" aria-label="Stop" disabled={stopping} onClick={onStop}><Square size={12} fill="currentColor" aria-hidden="true" /></button>

@@ -64,7 +64,7 @@ export function createChatStore(transactions: Transactions) {
   }
 
   return {
-    async create(input: { agentKey: string; harness: Harness; model: ChatModel; effort: ChatEffort | null; projectKey?: string | null; taskId?: string; owner: Owner; now: Date }): Promise<ChatSession> {
+    async create(input: { agentKey: string; harness: Harness; model: ChatModel; effort: ChatEffort | null; projectKey?: string | null; repositories?: string[]; taskId?: string; owner: Owner; now: Date }): Promise<ChatSession> {
       return transaction(async () => {
       let projectKey = input.projectKey ?? null;
       if (input.taskId) {
@@ -75,7 +75,7 @@ export function createChatStore(transactions: Transactions) {
         projectKey = task.projectKey === 'ORG' ? null : task.projectKey;
       }
       const [row] = await db().insert(schema.chatSession).values({
-        id: randomUUID(), organizationId: input.owner.organizationId, agentKey: input.agentKey, title: 'New session', harness: input.harness, model: input.model, effort: input.effort, projectKey,
+        id: randomUUID(), organizationId: input.owner.organizationId, agentKey: input.agentKey, title: 'New session', harness: input.harness, model: input.model, effort: input.effort, projectKey, repositories: input.repositories ?? [],
         createdBy: input.owner.id, createdAt: input.now, updatedAt: input.now,
       }).returning();
       if (input.taskId) await db().insert(schema.chatTaskLink).values({ sessionId: row!.id, taskId: input.taskId });
@@ -103,13 +103,13 @@ export function createChatStore(transactions: Transactions) {
      * Atomically records the human message and the agent run; one active run per session. The agent and runtime
      * may change on any message: each (agent, runtime) keeps its own CLI session and receives what it has not seen.
      */
-    begin(input: { id: string; agentKey: string; harness: Harness; presetSession: boolean; model: ChatModel; effort: ChatEffort | null; projectKey?: string | null; actor: Owner; body: string; now: Date; attachmentIds?: string[]; clientMessageId?: string }): Promise<BegunRun> {
+    begin(input: { id: string; agentKey: string; harness: Harness; presetSession: boolean; model: ChatModel; effort: ChatEffort | null; projectKey?: string | null; repositories?: string[]; actor: Owner; body: string; now: Date; attachmentIds?: string[]; clientMessageId?: string }): Promise<BegunRun> {
       return transaction(async () => {
         const session = await owned(input.id, input.actor);
         const ids = input.attachmentIds ?? [];
         if (ids.length > 8 || new Set(ids).size !== ids.length || ids.some(id => !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id))) throw new TaskError(400, 'Invalid attachment IDs');
         if (input.clientMessageId !== undefined && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(input.clientMessageId)) throw new TaskError(400, 'Invalid client message ID');
-        const payload = JSON.stringify([input.body, ids, input.model, input.effort, input.agentKey, input.harness, input.projectKey === undefined ? { unchanged: true } : { projectKey: input.projectKey }]);
+        const payload = JSON.stringify([input.body, ids, input.model, input.effort, input.agentKey, input.harness, input.projectKey === undefined ? { unchanged: true } : { projectKey: input.projectKey }, ...input.repositories === undefined ? [] : [{ repositories: input.repositories }]]);
         if (input.clientMessageId) {
           const [previous] = await db().select().from(schema.chatMessage).where(and(eq(schema.chatMessage.sessionId, session.id), eq(schema.chatMessage.authorId, input.actor.id), eq(schema.chatMessage.clientMessageId, input.clientMessageId)));
           if (previous) {
@@ -131,7 +131,7 @@ export function createChatStore(transactions: Transactions) {
         ));
         if (active) throw new TaskError(409, 'The agent is already working in this session');
         const title = session.titled ? {} : { title: (input.body.replace(/\s+/g, ' ').trim() || attachments[0]?.name || 'Attached files').slice(0, TITLE_LENGTH), titled: true };
-        await db().update(schema.chatSession).set({ agentKey: input.agentKey, harness: input.harness, model: input.model, effort: input.effort, ...input.projectKey !== undefined ? { projectKey: input.projectKey } : {}, ...title })
+        await db().update(schema.chatSession).set({ agentKey: input.agentKey, harness: input.harness, model: input.model, effort: input.effort, ...input.projectKey !== undefined ? { projectKey: input.projectKey } : {}, ...input.repositories !== undefined ? { repositories: input.repositories } : {}, ...title })
           .where(eq(schema.chatSession.id, session.id));
         const key = { sessionId: session.id, agentKey: input.agentKey, harness: input.harness };
         let [runtime] = await db().select().from(schema.chatRuntimeSession).where(runtimeKey(key));

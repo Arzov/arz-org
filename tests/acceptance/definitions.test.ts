@@ -24,7 +24,7 @@ describe('organization definitions in the database', () => {
 
   beforeEach(async () => {
     directory = await mkdtemp(join(tmpdir(), 'arz-definitions-'));
-    app = await createApp({ databasePath: join(directory, 'app.sqlite'), baseUrl: origin, authSecret: 'synthetic-definitions-key-not-real-credentials', bootstrapEmail: 'admin@arzov.local', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS });
+    app = await createApp({ databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-definitions-key-not-real-credentials', bootstrapEmail: 'admin@arzov.local', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS });
     const initial = (await readFile(join(directory, 'initial'), 'utf8')).trim();
     admin = await login('admin@arzov.local', initial);
     await call('POST', '/api/account/password', admin, { currentPassword: initial, newPassword: password });
@@ -184,18 +184,25 @@ describe('organization definitions in the database', () => {
     expect((await call('PUT', '/api/projects/missing', admin, { name: 'X', prefix: 'XX', description: '' })).statusCode).toBe(404);
     // Repositories.
     const model = { description: 'Trunk only.', branches: [{ pattern: 'main', purpose: 'Everything' }], mergeStrategy: 'squash', neverDelete: ['main'] };
-    const repository = await call('POST', '/api/projects/WEB/repositories', admin, { github: 'Arzov/arz-web', layer: 'Website', purpose: 'Marketing site.', branchModel: model });
+    const repository = await call('POST', '/api/projects/WEB/repositories', admin, { github: 'Arzov/arz-web', purpose: 'Marketing site.', branchModel: model });
     expect(repository.json()).toMatchObject({ repository: { github: 'Arzov/arz-web', branchModel: model }, task: { identifier: expect.any(String) } });
     const id = repository.json().repository.id;
     for (const [body, status] of [
-      [{ github: 'no-owner', layer: 'x', purpose: 'x' }, 400],
-      [{ github: 'Arzov/stg-api', layer: 'x', purpose: 'x' }, 409],
-      [{ github: 'Arzov/other', layer: 'x', purpose: 'x', branchModel: { ...model, description: ' ' } }, 400],
+      [{ github: 'no-owner', purpose: 'x' }, 400],
+      [{ github: 'Arzov/stg-api', purpose: 'x' }, 409],
+      [{ github: 'Arzov/other', purpose: 'x', branchModel: { ...model, description: ' ' } }, 400],
     ] as const) expect((await call('POST', '/api/projects/WEB/repositories', admin, body)).statusCode).toBe(status);
-    expect((await call('POST', '/api/projects/ORG/repositories', admin, { github: 'Arzov/x', layer: 'x', purpose: 'x' })).statusCode).toBe(201);
-    expect((await call('POST', '/api/projects/WEB/repositories', member, { github: 'Arzov/y', layer: 'x', purpose: 'x' })).statusCode).toBe(403);
-    expect((await call('PUT', `/api/projects/WEB/repositories/${id}`, admin, { github: 'Arzov/arz-web', layer: 'Website', purpose: 'Site and blog.', branchModel: null })).json().repository).toEqual({ id, github: 'Arzov/arz-web', layer: 'Website', purpose: 'Site and blog.' });
-    expect((await call('PUT', `/api/projects/ARZ/repositories/${id}`, admin, { github: 'Arzov/arz-web', layer: 'x', purpose: 'x' })).statusCode).toBe(404);
+    expect((await call('POST', '/api/projects/ORG/repositories', admin, { github: 'Arzov/x', purpose: 'x' })).statusCode).toBe(201);
+    // The add form asks only for the repository and its purpose; an edit without a branch model keeps the one it had.
+    const plain = await call('POST', '/api/projects/WEB/repositories', admin, { github: 'Arzov/arz-docs', purpose: 'Documentation.' });
+    expect(plain.statusCode, plain.body).toBe(201);
+    expect(plain.json().repository).toEqual({ id: expect.any(String), github: 'Arzov/arz-docs', purpose: 'Documentation.' });
+    const modelled = (await call('PUT', `/api/projects/WEB/repositories/${plain.json().repository.id}`, admin, { github: 'Arzov/arz-docs', purpose: 'Docs.', branchModel: model })).json().repository;
+    expect((await call('PUT', `/api/projects/WEB/repositories/${modelled.id}`, admin, { github: 'Arzov/arz-docs', purpose: 'Docs and guides.' })).json().repository).toMatchObject({ purpose: 'Docs and guides.', branchModel: model });
+    await call('DELETE', `/api/projects/WEB/repositories/${modelled.id}`, admin);
+    expect((await call('POST', '/api/projects/WEB/repositories', member, { github: 'Arzov/y', purpose: 'x' })).statusCode).toBe(403);
+    expect((await call('PUT', `/api/projects/WEB/repositories/${id}`, admin, { github: 'Arzov/arz-web', purpose: 'Site and blog.', branchModel: null })).json().repository).toEqual({ id, github: 'Arzov/arz-web', purpose: 'Site and blog.' });
+    expect((await call('PUT', `/api/projects/ARZ/repositories/${id}`, admin, { github: 'Arzov/arz-web', purpose: 'x' })).statusCode).toBe(404);
     expect((await app.inject({ method: 'POST', url: '/api/tasks', headers: { origin, cookie: member }, payload: { title: 'Tagged', projectKey: 'WEB', repositories: ['arz-web'] } })).json().task.repositories).toEqual(['Arzov/arz-web']);
     expect((await call('DELETE', `/api/projects/WEB/repositories/${id}`, admin)).json()).toMatchObject({ removed: true });
     expect((await call('GET', '/api/catalog', admin)).json().projects.find((project: { key: string }) => project.key === 'WEB').repositories).toEqual([]);
@@ -325,7 +332,7 @@ describe('organization definitions in the database', () => {
     expect((await call('DELETE', '/api/projects/ORG', admin)).statusCode).toBe(400);
     expect((await call('DELETE', '/api/projects/missing', admin)).statusCode).toBe(404);
     expect((await call('DELETE', '/api/projects/DEL', member)).statusCode).toBe(403);
-    await call('POST', '/api/projects/DEL/repositories', admin, { github: 'Arzov/arz-del', layer: 'Service', purpose: 'Deletion fixture.' });
+    await call('POST', '/api/projects/DEL/repositories', admin, { github: 'Arzov/arz-del', purpose: 'Deletion fixture.' });
     const deleted = await call('DELETE', '/api/projects/DEL', admin);
     expect(deleted.json()).toMatchObject({ deleted: true, task: { identifier: expect.stringMatching(/^ORG-/) } });
     expect((await call('GET', '/api/catalog', admin)).json().projects.some((project: { key: string }) => project.key === 'DEL')).toBe(false);

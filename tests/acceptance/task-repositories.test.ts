@@ -48,7 +48,7 @@ describe('task repositories and their pull requests', () => {
     return response.cookies.map((entry) => `${entry.name}=${entry.value}`).join('; ');
   }
   async function start(connections?: Connections) {
-    app = await createApp({ databasePath: join(directory, 'app.sqlite'), baseUrl: origin, authSecret: 'synthetic-repos-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, connections: connections && (() => connections) });
+    app = await createApp({ databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-repos-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, connections: connections && (() => connections) });
   }
   beforeEach(async () => {
     directory = await mkdtemp(join(tmpdir(), 'arz-task-repos-'));

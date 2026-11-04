@@ -128,7 +128,7 @@ it('reopens only its known marked synthetic installation without reseeding repor
   const organization = (await store.organizations.of(owner!.id))[0]!;
   await store.tasks.initializeCatalog(organization.id);
   await store.definitions.in(organization.id).importRaw.project('WEB', { name: 'Synthetic web preview', prefix: 'WEB', description: 'Synthetic preview fixtures only.' });
-  await store.definitions.in(organization.id).importRaw.repository('WEB', { github: LOCAL_VALIDATION_PREVIEW.repository, layer: 'web', purpose: 'SIMULATED only.' }, new Date());
+  await store.definitions.in(organization.id).importRaw.repository('WEB', { github: LOCAL_VALIDATION_PREVIEW.repository, purpose: 'SIMULATED only.' }, new Date());
   const task = await store.tasks.in(organization.id).create({ projectKey: 'WEB', title: 'Try local validation — synthetic demo', repositories: [LOCAL_VALIDATION_PREVIEW.repository] }, { id: owner!.id, organizationId: organization.id, role: 'admin' }, new Date());
   const validation = store.localValidation.in(organization.id);
   const revision = await validation.createRevision(task.id, { requestId: crypto.randomUUID(), repository: LOCAL_VALIDATION_PREVIEW.repository, branch: 'preview/v1', instructions: 'SIMULATED only.' }, 'a'.repeat(40), owner!.id, new Date());

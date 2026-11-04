@@ -191,6 +191,8 @@ export const chatSession = pgTable('chat_session', {
   effort: text('effort'),
   /** The project this chat works on, if any. */
   projectKey: text('project_key'),
+  /** Reference repositories (owner/name) the person picked for this chat. */
+  repositories: jsonb('repositories').$type<string[]>().notNull().default([]),
   /** Legacy single-runtime columns (pre-0008); runtime sessions now live in `chat_runtime_session`. */
   runtimeSessionId: text('runtime_session_id').unique(),
   sessionStarted: boolean('session_started').notNull().default(false),
@@ -377,7 +379,6 @@ export const repository = pgTable('repository', {
   organizationId: text('organization_id').notNull().references(() => organization.id, { onDelete: 'cascade' }),
   projectKey: text('project_key').notNull(),
   github: text('github').notNull(),
-  layer: text('layer').notNull(),
   purpose: text('purpose').notNull(),
   branchModel: jsonb('branch_model').$type<CustomBranchModel>(),
   createdAt: at('created_at').notNull(),

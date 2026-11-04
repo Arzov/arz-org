@@ -20,7 +20,7 @@ describe('Zorg MCP task tools for agent runs', () => {
   const password = 'Synthetic-Mcp-Password-2026!';
   let repositories: Connections['repositories'];
   let worktrees: Connections['worktrees'];
-  const settings = () => ({ connections: repositories || worktrees ? () => ({ repositories, worktrees }) : undefined,  databasePath: join(directory, 'app.sqlite'), baseUrl: origin, authSecret: 'synthetic-mcp-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, agentRunner: runner, mcpUrl: 'http://127.0.0.1:3000/api/mcp' });
+  const settings = () => ({ connections: repositories || worktrees ? () => ({ repositories, worktrees }) : undefined,  databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-mcp-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, agentRunner: runner, mcpUrl: 'http://127.0.0.1:3000/api/mcp' });
   let organization = '';
   const headers = () => ({ origin, cookie, ...organization ? { 'x-zorg-organization': organization } : {} });
 
@@ -130,7 +130,7 @@ describe('Zorg MCP task tools for agent runs', () => {
   });
 
   it('rechecks role and membership on every call instead of retaining the run-token admin snapshot', async () => {
-    const store = await openPersistence(await connectionFor(join(directory, 'app.sqlite')));
+    const store = await openPersistence(await connectionFor(join(directory, 'app.db')));
     const person = (await store.findUser('admin@arzov.local'))!;
     const org = (await store.organizations.of(person.id))[0]!.id;
     await withRunToken(async token => {
@@ -155,7 +155,7 @@ describe('Zorg MCP task tools for agent runs', () => {
   });
 
   it('does not advertise another organization admin authority in a collaborator-scoped run', async () => {
-    const store = await openPersistence(await connectionFor(join(directory, 'app.sqlite')));
+    const store = await openPersistence(await connectionFor(join(directory, 'app.db')));
     const person = (await store.findUser('admin@arzov.local'))!;
     const home = (await store.organizations.of(person.id))[0]!.id;
     const other = await store.organizations.create({ key: 'OTH', name: 'Other organization', createdBy: person.id }, new Date());
@@ -196,7 +196,7 @@ describe('Zorg MCP task tools for agent runs', () => {
   });
 
   it('denies tools when password rotation becomes mandatory during an existing run', async () => {
-    const store = await openPersistence(await connectionFor(join(directory, 'app.sqlite')));
+    const store = await openPersistence(await connectionFor(join(directory, 'app.db')));
     const person = (await store.findUser('admin@arzov.local'))!;
     await withRunToken(async token => {
       await store.db.execute(sql`UPDATE "user" SET must_change_password = true WHERE id = ${person.id}`);
@@ -206,7 +206,7 @@ describe('Zorg MCP task tools for agent runs', () => {
   });
 
   it('creates an organization without changing the remembered selection or the fixed run scope', async () => {
-    const store = await openPersistence(await connectionFor(join(directory, 'app.sqlite')));
+    const store = await openPersistence(await connectionFor(join(directory, 'app.db')));
     const person = (await store.findUser('admin@arzov.local'))!;
     const original = person.lastOrganizationId;
     await withRunToken(async token => {
@@ -288,7 +288,7 @@ describe('Zorg MCP task tools for agent runs', () => {
       const history = (await app.inject({ url: `/api/tasks/${listed[0].id}/events`, headers: headers() })).json().events;
       expect(history.every((event: { agentKey: string | null }) => event.agentKey === 'ceo')).toBe(true);
       expect(new Set(history.map((event: { actorId: string }) => event.actorId)).size).toBe(1);
-      const database = await connectionFor(join(directory, 'app.sqlite'));
+      const database = await connectionFor(join(directory, 'app.db'));
       await database.db.execute(sql`DROP TABLE task_event`);
       const broken = await rpc(token, { jsonrpc: '2.0', id: 10, method: 'tools/call', params: { name: 'create_task', arguments: { title: 'x', projectKey: 'ARZ' } } });
       expect(broken.statusCode).toBe(500);
@@ -298,7 +298,7 @@ describe('Zorg MCP task tools for agent runs', () => {
   });
 
   it('scopes agent task tools to the organization the chat runs in', async () => {
-    const store = await openPersistence(await connectionFor(join(directory, 'app.sqlite')));
+    const store = await openPersistence(await connectionFor(join(directory, 'app.db')));
     const admin = (await store.findUser('admin@arzov.local'))!;
     const home = (await store.organizations.of(admin.id))[0]!.id;
     const acme = await store.organizations.create({ key: 'ACM', name: 'Acme', createdBy: admin.id }, new Date());

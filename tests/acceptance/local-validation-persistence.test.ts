@@ -21,7 +21,7 @@ it('upgrades baseline PostgreSQL in place, retains task history and serializes c
     await connection.db.insert(schema.organization).values({ id: 'org', key: 'ACM', name: 'Acme', createdBy: 'owner', createdAt: now });
     await connection.db.insert(schema.membership).values({ organizationId: 'org', userId: 'owner', role: 'admin', createdAt: now });
     await connection.db.insert(schema.taskProject).values({ organizationId: 'org', key: 'ORG', prefix: 'ORG', system: true });
-    await connection.db.insert(schema.repository).values({ id: 'repo', organizationId: 'org', projectKey: 'ORG', github: 'Acme/app', layer: 'Web', purpose: 'Synthetic validation', createdAt: now });
+    await connection.db.insert(schema.repository).values({ id: 'repo', organizationId: 'org', projectKey: 'ORG', github: 'Acme/app', purpose: 'Synthetic validation', createdAt: now });
     await connection.db.insert(schema.task).values({ id: 'task', organizationId: 'org', identifier: 'ORG-1', title: 'Keep this task', projectKey: 'ORG', createdBy: 'owner', createdAt: now, updatedAt: now });
     await connection.db.insert(schema.taskEvent).values({ id: 'event', taskId: 'task', actorId: 'owner', action: 'created', toStatus: 'backlog', version: 1, createdAt: now });
     const before = await connection.db.select().from(schema.task);

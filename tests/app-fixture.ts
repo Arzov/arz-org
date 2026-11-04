@@ -12,7 +12,7 @@ export type AppOptions = Omit<ProductionOptions, 'database' | 'dataDirectory' | 
 
 const connections = new Map<string, Connection>();
 
-/** Keep each existing test's reopen boundary while replacing SQLite with isolated PostgreSQL. */
+/** Each test's database path names its own isolated PostgreSQL engine and keeps its reopen boundary. */
 export async function connectionFor(databasePath: string): Promise<Connection> {
   if (databasePath === ':memory:') return testConnection();
   const existing = connections.get(databasePath);

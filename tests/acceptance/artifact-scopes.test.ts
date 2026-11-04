@@ -12,7 +12,7 @@ let app: Awaited<ReturnType<typeof createApp>>;
 let cookie: string;
 const origin = 'http://localhost:3000';
 const password = 'Synthetic-Artifact-Scopes-2026!';
-const settings = () => ({ databasePath: join(directory, 'app.sqlite'), baseUrl: origin, authSecret: 'synthetic-scoped-artifacts-not-real-credentials', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS });
+const settings = () => ({ databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-scoped-artifacts-not-real-credentials', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS });
 const call = (method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: string, payload?: object, auth = cookie) => app.inject({ method, url, headers: { origin, cookie: auth }, ...(payload ? { payload } : {}) });
 const login = async (email: string, secret: string) => (await app.inject({ method: 'POST', url: '/api/auth/sign-in/email', headers: { origin }, payload: { email, password: secret } })).cookies.map(entry => `${entry.name}=${entry.value}`).join('; ');
 const upload = (name = 'brief.txt', text = 'Facts', projectKey: string | null = null) => call('POST', '/api/artifacts', { name, base64: Buffer.from(text).toString('base64'), projectKey });
@@ -62,7 +62,7 @@ it('deletes an owned artifact only with explicit confirmation and unlinks its st
 it('prevents project deletion until scoped artifacts are moved', async () => {
   await upload('project.txt', 'Project facts', 'STG');
   const user = (await call('GET', '/api/session')).json().user;
-  const persistence = await openPersistence(await connectionFor(join(directory, 'app.sqlite')));
+  const persistence = await openPersistence(await connectionFor(join(directory, 'app.db')));
   await expect(persistence.definitions.in(user.organization.id).deleteProject('STG', { id: user.id, organizationId: user.organization.id, role: 'admin' }, new Date()))
     .rejects.toMatchObject({ statusCode: 409, message: expect.stringMatching(/artifacts/) });
 });
@@ -94,7 +94,7 @@ it('agent context sees globals plus its project, never another project', async (
   const project = (await upload('project.txt', 'Facts', 'STG')).json().artifact;
   const projectless = await chat(); const stg = await chat('STG');
   const user = (await call('GET', '/api/session')).json().user;
-  const persistence = await openPersistence(await connectionFor(join(directory, 'app.sqlite')));
+  const persistence = await openPersistence(await connectionFor(join(directory, 'app.db')));
   const actions = createArtifactActions({ persistence, root: join(directory, 'artifacts'), now: () => new Date() });
   const owner = { id: user.id, organizationId: user.organization.id };
   expect((await actions.listForChat(owner, projectless)).map(a => a.id)).toEqual([global.id]);

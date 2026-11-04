@@ -18,7 +18,7 @@ import { createPersonalServices } from './personal.ts';
 async function main() {
   process.umask(0o077);
   const dataDirectory = resolve(process.env.ARZ_DATA_DIR ?? './var');
-  const url = databaseUrl(process.env.DATABASE_URL, existsSync(resolve(dataDirectory, 'app.sqlite')));
+  const url = databaseUrl(process.env.DATABASE_URL);
   await mkdir(dataDirectory, { recursive: true, mode: 0o700 });
   const secretFile = resolve(process.env.ARZ_AUTH_SECRET_FILE ?? resolve(dataDirectory, 'auth-secret'));
   const port = Number(process.env.ARZ_PORT ?? '3000');
@@ -89,6 +89,6 @@ async function start(database: Connection, dataDirectory: string, secretFile: st
 
 // Never serialize startup errors: provider errors can contain SQL inputs or secrets.
 void main().catch(() => {
-  console.error('Zorg failed to start. Check DATABASE_URL, PostgreSQL availability, legacy SQLite cutover approval, private files, persistent secret, and port configuration.');
+  console.error('Zorg failed to start. Check DATABASE_URL, PostgreSQL availability, private files, persistent secret, and port configuration.');
   process.exitCode = 1;
 });

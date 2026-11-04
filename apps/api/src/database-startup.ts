@@ -3,9 +3,8 @@ import { existsSync } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
 import { writePrivateFile } from '../../../packages/persistence/src/index.ts';
 
-/** Never treat a new PostgreSQL database as an implicit replacement for an existing installation. */
-export function databaseUrl(value: string | undefined, legacyExists: boolean): string {
-  if (legacyExists) throw new Error('Existing SQLite installation detected. Preserve its backup and complete an explicitly approved PostgreSQL transfer and cutover before starting.');
+/** The application database is always PostgreSQL, named explicitly. */
+export function databaseUrl(value: string | undefined): string {
   if (!value) throw new Error('DATABASE_URL is required.');
   let url: URL;
   try { url = new URL(value); } catch { throw new Error('DATABASE_URL must be a PostgreSQL URL.'); }

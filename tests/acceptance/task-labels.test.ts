@@ -1,12 +1,9 @@
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../app-fixture.ts';
 import { DEFINITIONS } from '../definitions-fixture.ts';
-import { undoLabelCatalog } from '../migration-fixture.ts';
-import { snapshotLegacy, replayLegacy } from '../legacy-postgres-fixture.ts';
 
 const origin = 'http://localhost:3000';
 const password = 'Synthetic-Labels-Passw0rd-2026!';
@@ -16,7 +13,7 @@ describe('organization labels: an admin-managed vocabulary that replaces task ty
   let app: Awaited<ReturnType<typeof createApp>>;
   let admin: string;
   let member: string;
-  const settings = () => ({ databasePath: join(directory, 'app.sqlite'), baseUrl: origin, authSecret: 'synthetic-labels-not-real-credentials', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS });
+  const settings = () => ({ databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-labels-not-real-credentials', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS });
   const call = (cookie: string, method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: string, payload?: object, organization?: string) =>
     app.inject({ method, url, headers: { origin, cookie, ...organization ? { 'x-zorg-organization': organization } : {} }, ...payload ? { payload } : {} });
   const login = async (email: string, secret: string) => (await app.inject({ method: 'POST', url: '/api/auth/sign-in/email', headers: { origin }, payload: { email, password: secret } })).cookies.map((entry) => `${entry.name}=${entry.value}`).join('; ');
@@ -105,25 +102,4 @@ describe('organization labels: an admin-managed vocabulary that replaces task ty
     expect((await call(admin, 'POST', '/api/tasks', { title: 'Mixed', projectKey: 'ORG', labels: ['bug'] }, other)).statusCode).toBe(400);
   });
 
-  it('turns the old type and department into labels, and the labels in use into the vocabulary, when upgrading', async () => {
-    await call(admin, 'POST', '/api/labels', { name: 'old' });
-    const task = (await call(admin, 'POST', '/api/tasks', { title: 'Legacy', projectKey: 'STG', labels: ['old'] })).json().task;
-    const plain = (await call(admin, 'POST', '/api/tasks', { title: 'Default type', projectKey: 'STG' })).json().task;
-    await app.close();
-    await snapshotLegacy(join(directory, 'app.sqlite'));
-    const legacy = new Database(join(directory, 'app.sqlite'));
-    try {
-      undoLabelCatalog(legacy);
-      legacy.prepare("UPDATE task SET type = 'bug', department = 'tch' WHERE id = ?").run(task.id);
-      legacy.prepare('DELETE FROM __drizzle_migrations WHERE created_at >= ?').run(1793000000021);
-    } finally { legacy.close(); }
-    await replayLegacy(join(directory, 'app.sqlite'));
-    app = await createApp(settings());
-    admin = await login('admin@arzov.local', password);
-    expect((await call(admin, 'GET', `/api/tasks/${task.id}`)).json().task).toMatchObject({ labels: ['old', 'type:bug', 'dept:tch'], version: 1 });
-    // The default type adds no noise.
-    expect((await call(admin, 'GET', `/api/tasks/${plain.id}`)).json().task.labels).toEqual([]);
-    expect(await labels()).toEqual(['dept:tch', 'old', 'type:bug']);
-    expect((await call(admin, 'GET', `/api/tasks/${task.id}`)).json().task).not.toHaveProperty('type');
-  });
 });

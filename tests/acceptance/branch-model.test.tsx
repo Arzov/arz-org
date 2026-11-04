@@ -12,8 +12,8 @@ const catalog: CatalogData = {
   organization: { id: 'org-arzov', key: 'ARZ', name: 'Arzov' }, revision: 'synthetic',
   projects: [{
     key: 'ARZ', name: 'Arzov', acronym: 'ARZ', repositories: [
-      { id: 'r1', github: 'Arzov/arz-org', layer: 'Company configuration', purpose: 'Agents and skills.' },
-      { id: 'r2', github: 'Arzov/arz-credentials', layer: 'iOS signing', purpose: 'Match.', branchModel: {
+      { id: 'r1', github: 'Arzov/arz-org', purpose: 'Agents and skills.' },
+      { id: 'r2', github: 'Arzov/arz-credentials', purpose: 'Match.', branchModel: {
         description: 'Fastlane Match signing branches.', branches: [{ pattern: 'main', purpose: 'Administrative' }, { pattern: '{project}-dev', purpose: 'DEV signing state' }],
         neverDelete: ['main', '{project}-dev'],
       } },
@@ -38,18 +38,16 @@ describe('branch models on the Projects page', () => {
     expect(within(repositories).queryByText('feat/{scope}-{task}-{slug}')).toBeNull();
   });
 
-  it('opens a registered model without a merge strategy as no-ff and saves it explicitly', async () => {
-    const fetchMock = vi.fn(async () => json({ repository: {}, task: { identifier: 'ORG-40' } }));
+  it('keeps a registered model when an admin edits the repository: the form no longer edits branches', async () => {
+    const fetchMock = vi.fn(async (path: string) => path === '/api/repositories' ? json({ repositories: [{ fullName: 'Arzov/arz-credentials' }] }) : json({ repository: {}, task: { identifier: 'ORG-40' } }));
     vi.stubGlobal('fetch', fetchMock);
     render(<ProjectsPage data={catalog} user={{ ...collaborator, role: 'admin' }} onSessionExpired={vi.fn()} onChanged={vi.fn()} />);
     await userEvent.click(screen.getByRole('button', { name: 'Actions for Arzov/arz-credentials' }));
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Edit repository' }));
     const dialog = screen.getByRole('dialog', { name: 'Edit Arzov/arz-credentials' });
-    expect(within(dialog).getByLabelText('Merge strategy')).toHaveTextContent('no-ff');
+    expect(within(dialog).queryByLabelText('Merge strategy')).toBeNull();
+    await within(dialog).findByRole('button', { name: 'Repository' });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save repository' }));
-    expect(sent(fetchMock, '/api/projects/ARZ/repositories/r2', 'PUT')[0].branchModel).toEqual({
-      description: 'Fastlane Match signing branches.', branches: [{ pattern: 'main', purpose: 'Administrative' }, { pattern: '{project}-dev', purpose: 'DEV signing state' }],
-      mergeStrategy: 'no-ff', neverDelete: ['main', '{project}-dev'],
-    });
+    expect(sent(fetchMock, '/api/projects/ARZ/repositories/r2', 'PUT')[0]).not.toHaveProperty('branchModel');
   });
 });

@@ -27,7 +27,7 @@ describe('versioned Arzov definitions', () => {
     const streeling = config.projects.find((project) => project.key === 'streeling')!;
     expect(streeling.description).toMatch(/^Football social network/);
     expect(streeling.repositories?.map((repository) => repository.github)).toEqual(['Arzov/stg-api', 'Arzov/stg-app', 'Arzov/stg-infra']);
-    expect(streeling.repositories?.[0]).toMatchObject({ layer: 'Backend API', purpose: expect.stringMatching(/Ktor/) });
+    expect(streeling.repositories?.[0]).toMatchObject({ purpose: expect.stringMatching(/Ktor/) });
     expect(config.projects.find((project) => project.key === 'arzov')!.repositories?.map((repository) => repository.github)).toEqual(['Arzov/arz-org', 'Arzov/arz-credentials']);
     for (const agent of config.agents) expect(agent.description.length).toBeGreaterThan(20);
   });

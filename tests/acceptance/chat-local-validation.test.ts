@@ -36,7 +36,7 @@ describe('server Chat task feedback and published validation revisions', () => {
     resolveBranch.mockReset().mockImplementation(async (repository, branch) => ({ repository, branch, commitSha: 'a'.repeat(40) }));
     duringRun = async () => undefined;
     const runner: AgentRunner = { run: async input => { await duringRun(input); return { exitCode: 0, failure: null }; } };
-    app = await createApp({ databasePath: join(directory, 'app.sqlite'), baseUrl: origin, authSecret: 'synthetic-chat-validation-auth-secret-only', bootstrapEmail: 'owner@example.com', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, agentRunner: runner,
+    app = await createApp({ databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-chat-validation-auth-secret-only', bootstrapEmail: 'owner@example.com', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, agentRunner: runner,
       connections: (() => ({ github: { status: async () => ({ connected }) }, repositories: { repositories: vi.fn(), repository: vi.fn(), validationAccess: access, validationBranch: resolveBranch, validationIdentity: async () => 0, assertValidationIdentity: async () => undefined } })) as never,
     });
     const login = async (value: string) => (await app.inject({ method: 'POST', url: '/api/auth/sign-in/email', headers: { origin }, payload: { email: 'owner@example.com', password: value } })).cookies.map(value => `${value.name}=${value.value}`).join('; ');

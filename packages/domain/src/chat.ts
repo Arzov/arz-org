@@ -16,6 +16,8 @@ export interface ChatSession {
   effort: ChatEffort | null;
   /** The project this chat works on, or null for none. */
   projectKey: string | null;
+  /** GitHub owner/name repositories the person picked as reference for this chat; empty for none. */
+  repositories: string[];
   /** Task context is optional; old chats remain unlinked. */
   taskId?: string | null;
   createdAt: string;

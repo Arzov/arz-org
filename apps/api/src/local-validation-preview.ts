@@ -33,7 +33,7 @@ const WARNING = 'SIMULATED GitHub metadata and synthetic data only. Demo/local-v
 
 /** Refuse a normal application DSN before opening the preview database. */
 export function previewDatabaseUrl(value: string | undefined): string {
-  const url = databaseUrl(value, false);
+  const url = databaseUrl(value);
   const target = new URL(url);
   if (target.hostname !== 'db' || target.port !== '5432' || target.pathname !== '/preview' || target.username !== 'preview' || target.search) {
     throw new Error('Synthetic preview requires its dedicated synthetic preview database.');
@@ -135,7 +135,7 @@ async function createLocalValidationPreviewWithConnection(database: Connection, 
         const owner = (await store.findUser(LOCAL_VALIDATION_PREVIEW.email))!;
         const definitions = store.definitions.in(organization.id).importRaw;
         await definitions.project('WEB', { name: 'Synthetic web preview', prefix: 'WEB', description: WARNING });
-        await definitions.repository('WEB', { github: LOCAL_VALIDATION_PREVIEW.repository, layer: 'web', purpose: WARNING }, new Date());
+        await definitions.repository('WEB', { github: LOCAL_VALIDATION_PREVIEW.repository, purpose: WARNING }, new Date());
         const task = await store.tasks.in(organization.id).create({ projectKey: 'WEB', title: 'Try local validation — synthetic demo', description: WARNING, repositories: [LOCAL_VALIDATION_PREVIEW.repository] }, { id: owner.id, organizationId: organization.id, role: 'admin' }, new Date());
         const validation = store.localValidation.in(organization.id);
         for (const [index, branch] of LOCAL_VALIDATION_PREVIEW.branches.entries()) {

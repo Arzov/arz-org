@@ -42,7 +42,7 @@ describe('web first access', () => {
   it('renders projects with what they are about and the purpose of each repository', async () => {
     vi.stubGlobal('fetch', vi.fn().mockImplementation((url: string) => Promise.resolve(new Response(JSON.stringify(url === '/api/session'
       ? { user: { email: 'admin@arzov.local', role: 'admin', mustChangePassword: false, name: 'Admin', instanceOwner: true, organization: { id: 'org-arzov', key: 'ARZ', name: 'Arzov' }, organizations: [{ id: 'org-arzov', key: 'ARZ', name: 'Arzov', role: 'admin' }] } }
-      : { organization: { key: 'ARZ', name: 'Arzov' }, projects: [{ key: 'STG', name: 'Streeling', acronym: 'STG', description: 'Football social network.', repositories: [{ github: 'Arzov/stg-api', layer: 'Backend API', purpose: 'Ktor REST API.' }] }, { key: 'ARZ', name: 'Arzov' }], agents: [{ key: 'ceo', name: 'CEO', role: 'ceo' }], skills: [{ key: 'arzov/arz-str-core', name: 'arz-str-core' }], revision: 'abc' }), { status: 200 }))));
+      : { organization: { key: 'ARZ', name: 'Arzov' }, projects: [{ key: 'STG', name: 'Streeling', acronym: 'STG', description: 'Football social network.', repositories: [{ github: 'Arzov/stg-api', purpose: 'Ktor REST API.' }] }, { key: 'ARZ', name: 'Arzov' }], agents: [{ key: 'ceo', name: 'CEO', role: 'ceo' }], skills: [{ key: 'arzov/arz-str-core', name: 'arz-str-core' }], revision: 'abc' }), { status: 200 }))));
     render(<App />);
     expect(await screen.findByText('Streeling')).toBeTruthy();
     expect(screen.getByText('Football social network.')).toBeTruthy();
@@ -53,6 +53,9 @@ describe('web first access', () => {
     expect(screen.getByText('No description yet.')).toBeTruthy();
     // The organization overview has its own page in the navigation.
     expect(screen.getByRole('link', { name: 'Overview' }).getAttribute('href')).toBe('#overview');
+    // The person's working space, where chats run, is called Workspace in the navigation.
+    expect(screen.getByRole('link', { name: 'Workspace' }).getAttribute('href')).toBe('#chat');
+    expect(screen.queryByRole('link', { name: 'Chat' })).toBeNull();
   });
 
   it('submits credentials to the native auth endpoint and reports a rejected sign-in', async () => {

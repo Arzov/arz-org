@@ -21,7 +21,7 @@ import { PanelResizer, usePanelSettings } from './ui/PanelSettings';
 
 const routes = [
   { key: 'overview', label: 'Overview', icon: Building2 },
-  { key: 'chat', label: 'Chat', icon: MessageSquare },
+  { key: 'chat', label: 'Workspace', icon: MessageSquare },
   { key: 'tasks', label: 'Tasks', icon: SquareKanban },
   { key: 'projects', label: 'Projects', icon: Folder },
   { key: 'agents', label: 'Agents', icon: Bot },

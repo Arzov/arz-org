@@ -42,7 +42,8 @@ const branchModel = z.strictObject({
 }).transform(({ description, branches, merge_strategy, never_delete }): CustomBranchModel => ({
   description, branches, ...merge_strategy ? { mergeStrategy: merge_strategy } : {}, neverDelete: never_delete,
 }));
-const repository = z.object({ github: z.string().regex(/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/), layer: text, purpose: text, branch_model: branchModel.optional() });
+// Registries written before layers were dropped may still list one; it is ignored.
+const repository = z.object({ github: z.string().regex(/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/), purpose: text, branch_model: branchModel.optional() });
 /** Registry fields the catalog shows; workspace and clone fields stay for project-context resolution. */
 export const registrySchema = z.object({
   central_repository: repository,
@@ -50,7 +51,7 @@ export const registrySchema = z.object({
 });
 /** Snapshot shape of a registry repository; snapshots stored before branch models existed lack them. */
 export const snapshotRepository = z.strictObject({
-  github: z.string().min(1), layer: text, purpose: text,
+  github: z.string().min(1), purpose: text,
   branchModel: z.strictObject({
     description: text, branches: z.array(branchRule), mergeStrategy: z.string().optional(), neverDelete: z.array(text),
   }).optional(),

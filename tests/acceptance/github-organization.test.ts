@@ -17,7 +17,7 @@ describe('personal GitHub authorization', () => {
   });
   const listed = vi.fn(async (_organization?: string | null) => [{ fullName: 'Acme/private', name: 'private', description: null, private: true, defaultBranch: 'main', updatedAt: '2026-11-02T00:00:00.000Z', url: 'https://github.com/Acme/private', language: null, archived: false }]);
   const settings = (): AppOptions => ({
-    databasePath: join(directory, 'app.sqlite'), baseUrl: origin, connections,
+    databasePath: join(directory, 'app.db'), baseUrl: origin, connections,
     authSecret: 'synthetic-github-organization-key-not-real', setupTokenFile: join(directory, 'setup-token'),
   });
   const call = (method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', url: string, cookie: string, payload?: object) =>

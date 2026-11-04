@@ -26,21 +26,17 @@ For UI development run Vite separately with `pnpm dev:web` and start the API wit
 
 ## Explicit Definition Import and Upgrades
 
-Startup does not import or reconcile Git definitions. Definition-folder import is an explicit operation on an existing organization, not a SQLite-to-PostgreSQL database transfer. The folder format includes `config/instance.yaml`, `organization/`, `agents/`, `skills/` and `projects/`; never supply secret-bearing folders. Repeated imports add versions and are not idempotent backups. Any operator import procedure must be verified against the PostgreSQL implementation before execution.
+Startup does not import or reconcile Git definitions. Definition-folder import is an explicit operation on an existing organization, not a database transfer. The folder format includes `config/instance.yaml`, `organization/`, `agents/`, `skills/` and `projects/`; never supply secret-bearing folders. Repeated imports add versions and are not idempotent backups. Any operator import procedure must be verified against the PostgreSQL implementation before execution.
 
 | Existing installation | Required boundary |
 |---|---|
-| Before upgrade or import | Operator-controlled backup of SQLite including WAL/SHM, matching auth secret and all private volumes; no automatic backup/recovery guarantee |
-| Legacy `ARZ_DATA_DIR/app.sqlite` present | Startup fails closed; no automatic migration. Do not move/delete the file to bypass the guard, reset `app-data` or initialize an empty installation over existing state |
-| SQLite transfer | `node --import tsx apps/api/src/database-cli.ts snapshot <source> <destination>`, `transfer <snapshot>` or `verify <snapshot>`; transfer/verify require private PostgreSQL configuration and exact operator authorization |
-| Local cutover | Human-approved ORG-280 cutover executed; follow the [local cutover record](../architecture/postgres-cutover.md) for its private environment file, target-volume override, retained backups and recovery boundary |
+| Before upgrade or import | Operator-controlled backup of the PostgreSQL database, matching auth secret and all private volumes; no automatic backup/recovery guarantee |
 
 ## Recovery and Limits
 
 | Condition | Action |
 |---|---|
 | Restart | PostgreSQL owns definitions; no Git reconciliation or password reset |
-| Legacy snapshots/migrations | Historical SQLite evidence only, not PostgreSQL recovery guarantees |
 | Lost auth secret with existing database | Restore the matching original secret; never improvise a replacement |
 | Interrupted first initialization | Inspect authorized installation state before exact cleanup; never overwrite or reset blindly |
 | Credentials forgotten | Recovery UI/CLI not implemented; do not delete data as a password reset |

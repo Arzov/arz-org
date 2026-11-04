@@ -86,7 +86,7 @@ React primitives live in `src/ui/`; class names are the styling contract.
 | Chip | `.chip-list > .chip` | Mono identifiers (skills) |
 | Tabs | `.tabs > [role="tab"]` | Sections of one page (Skills: Organization · Mine · Built-in); active tab underlined in brand, count in `.tab-count` |
 | Definition editors | `Definitions.tsx` (`MarkdownField`, `Confirm`, `VersionHistory`) | Markdown with Edit/Preview, destructive confirmation keeping the server's refusal in the dialog, version list; success notices name the recorded `ORG` task |
-| Branch model editor | `BranchModel.tsx`, `.branch-model-editor`, `.branch-rows` | No model by default; optional rows of pattern, purpose, base, target |
+| Branch model summary | `BranchModel.tsx`, `.branch-model` | Read-only: a registered repository's model, or none; repositories are added with only a purpose |
 | Usage meter | `ui/UsageMeter.tsx` | `role="meter"`; warning ≥75%, danger ≥90% |
 | Connector card | `ui/ConnectorCard.tsx` | Icon, title, state badge, body, provider usage |
 | Work block | `ChatThread.tsx`, `.work-block` | Collapsible run log: thinking, tools, delegation |

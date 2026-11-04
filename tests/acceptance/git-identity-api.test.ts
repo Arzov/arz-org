@@ -20,7 +20,7 @@ describe('the person\'s Git identity in Connectors and through their agent', () 
   const password = 'Synthetic-Mcp-Password-2026!';
   let config: Record<string, string>;
   let connected: boolean;
-  const settings = () => ({ connections: () => ({ gitIdentity: createGitIdentity({ run: fakeRun }), github: { status: async () => ({ installed: true, connected, account: connected ? 'octo-dev' : null, loginPending: false }), start: vi.fn(), cancel: vi.fn(), logout: vi.fn() } }),  databasePath: join(directory, 'app.sqlite'), baseUrl: origin, authSecret: 'synthetic-mcp-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, agentRunner: runner, mcpUrl: 'http://127.0.0.1:3000/api/mcp' });
+  const settings = () => ({ connections: () => ({ gitIdentity: createGitIdentity({ run: fakeRun }), github: { status: async () => ({ installed: true, connected, account: connected ? 'octo-dev' : null, loginPending: false }), start: vi.fn(), cancel: vi.fn(), logout: vi.fn() } }),  databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-mcp-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, agentRunner: runner, mcpUrl: 'http://127.0.0.1:3000/api/mcp' });
   let organization = '';
   const headers = () => ({ origin, cookie, ...organization ? { 'x-zorg-organization': organization } : {} });
 

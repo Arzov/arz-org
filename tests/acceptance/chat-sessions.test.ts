@@ -1,4 +1,3 @@
-import Database from 'better-sqlite3';
 import { count, eq, sql } from 'drizzle-orm';
 import { schema } from '../../packages/persistence/src/index.ts';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
@@ -9,8 +8,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { connectionFor, createApp } from '../app-fixture.ts';
 import { openPersistence } from '../../packages/persistence/src/index.ts';
 import type { AgentRunner, ClaudeEvent, RunInput } from '../../packages/runner/src/claude.ts';
-import { undoOrganizations } from '../migration-fixture.ts';
-import { snapshotLegacy, replayLegacy } from '../legacy-postgres-fixture.ts';
 import { DEFINITIONS } from '../definitions-fixture.ts';
 
 type Script = (input: RunInput) => Promise<{ exitCode: number | null; failure: string | null; stopped?: boolean }>;
@@ -29,7 +26,7 @@ describe('chat sessions with a primary agent through Claude Code', () => {
   const origin = 'http://localhost:3000';
   const password = 'Synthetic-Chat-Password-2026!';
   let sandboxAvailable = false;
-  const settings = (agentRunner?: AgentRunner) => ({ sandbox: async () => ({ available: sandboxAvailable, detail: 'test' }), databasePath: join(directory, 'app.sqlite'), baseUrl: origin, authSecret: 'synthetic-chat-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, agentRunner,
+  const settings = (agentRunner?: AgentRunner) => ({ sandbox: async () => ({ available: sandboxAvailable, detail: 'test' }), databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-chat-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, agentRunner,
     workspacesRoot: join(directory, 'workspaces'), environment: (userId: string) => ({ env: { HOME: `/homes/${userId}`, PATH: '/bin' }, deniedPaths: ['/homes'] }), runRetryDelayMs: 1 });
   const headers = () => ({ origin, cookie });
 
@@ -82,7 +79,7 @@ describe('chat sessions with a primary agent through Claude Code', () => {
 
   it('starts a local runner event as an audited run without fabricating a human message', async () => {
     const id = (await session()).id;
-    const connection = await connectionFor(join(directory, 'app.sqlite'));
+    const connection = await connectionFor(join(directory, 'app.db'));
     const store = await openPersistence(connection);
     try {
       const user = (await app.inject({ url: '/api/session', headers: headers() })).json().user;
@@ -95,6 +92,29 @@ describe('chat sessions with a primary agent through Claude Code', () => {
       await store.chat.finish(run, null, null, new Date());
       await expect(store.chat.beginLocalEvent({ id, actor, eventRef: 'job-1:analysis', now: new Date(), presetSession: true })).rejects.toThrow(/already handled/i);
     } finally { await connection.close(); }
+  });
+
+  it('keeps one or more reference repositories: chosen when opening or on any message, cleared with an empty list, and named to the agent', async () => {
+    const promptOf = () => { const args = calls.at(-1)!.invocation.args; return args[args.indexOf('--append-system-prompt') + 1]!; };
+    expect((await open({ agentKey: 'ceo', harness: 'claude', model: 'sonnet', repositories: ['not a repository'] })).statusCode).toBe(400);
+    expect((await open({ agentKey: 'ceo', harness: 'claude', model: 'sonnet', repositories: Array.from({ length: 11 }, (_, index) => `acme/r${index}`) })).statusCode).toBe(400);
+    expect((await open()).json().session.repositories).toEqual([]);
+    const created = await open({ agentKey: 'ceo', harness: 'claude', model: 'sonnet', repositories: ['acme/web', 'acme/api', 'acme/web'] });
+    const { id } = created.json().session;
+    expect(created.json().session.repositories).toEqual(['acme/web', 'acme/api']);
+    await send(id, { body: 'Compare them', model: 'sonnet', effort: null });
+    await settled(id);
+    expect(promptOf()).toContain('## Reference repositories');
+    expect(promptOf()).toContain('- acme/web\n- acme/api');
+    // Omitted keeps them; a new list replaces them; an empty list clears them.
+    await send(id, { body: 'Only the API', model: 'sonnet', effort: null, repositories: ['acme/api'] });
+    await settled(id);
+    expect((await thread(id)).session.repositories).toEqual(['acme/api']);
+    expect(promptOf()).not.toContain('- acme/web');
+    await send(id, { body: 'None', model: 'sonnet', effort: null, repositories: [] });
+    await settled(id);
+    expect((await thread(id)).session.repositories).toEqual([]);
+    expect(promptOf()).not.toContain('## Reference repositories');
   });
 
   it('works on an optional project: chosen when opening or on any message, cleared with null, and described to the agent', async () => {
@@ -123,12 +143,12 @@ describe('chat sessions with a primary agent through Claude Code', () => {
     expect((await send(id, { body: 'Bad', model: 'sonnet', effort: null, projectKey: 'ORG' })).statusCode).toBe(400);
     // Bare projects are described without empty parts.
     await app.inject({ method: 'POST', url: '/api/projects', headers: headers(), payload: { key: 'WEB', name: 'Website', description: '' } });
-    expect((await app.inject({ method: 'POST', url: '/api/projects/WEB/repositories', headers: headers(), payload: { github: 'Arzov/web', layer: 'App', purpose: 'Site' } })).json()).toMatchObject({ repository: { github: 'Arzov/web' } });
+    expect((await app.inject({ method: 'POST', url: '/api/projects/WEB/repositories', headers: headers(), payload: { github: 'Arzov/web', purpose: 'Site' } })).json()).toMatchObject({ repository: { github: 'Arzov/web' } });
     await app.inject({ method: 'POST', url: '/api/projects', headers: headers(), payload: { key: 'EMP', name: 'Empty', description: 'Nothing yet.' } });
     await send(id, { body: 'Web', model: 'sonnet', effort: null, projectKey: 'WEB' });
     await settled(id);
     expect(promptOf()).toContain('This chat works on the project Website (WEB).\n');
-    expect(promptOf()).toContain('- Arzov/web (App): Site\n');
+    expect(promptOf()).toContain('- Arzov/web: Site\n');
     await send(id, { body: 'Empty', model: 'sonnet', effort: null, projectKey: 'EMP' });
     await settled(id);
     expect(promptOf()).toContain('It has no registered repositories yet.');
@@ -293,32 +313,6 @@ describe('chat sessions with a primary agent through Claude Code', () => {
     expect(calls[1]!.invocation.args).toEqual(expect.arrayContaining(['--session', 'ses_a']));
   });
 
-  it('forgets runtime sessions that were tied to a throwaway folder when upgrading, so the next message starts a working one', async () => {
-    const { id } = (await open({ agentKey: 'ceo', harness: 'opencode', model: 'opencode/big-pickle' })).json().session;
-    script = scripted([{ kind: 'session', sessionId: 'ses_stale' }, { kind: 'text', agent: 'ceo', text: 'hi' }]);
-    await send(id, { body: 'hola', model: 'opencode/big-pickle', effort: null });
-    await settled(id);
-    await app.close();
-    await snapshotLegacy(join(directory, 'app.sqlite'));
-    const legacy = new Database(join(directory, 'app.sqlite'));
-    try {
-      // Later migrations replay too, so what they added goes first.
-      legacy.exec('DROP TABLE IF EXISTS organization_logo; ALTER TABLE organization DROP COLUMN logo_updated_at; ALTER TABLE chat_session DROP COLUMN project_key; DROP TABLE IF EXISTS task_comment; DROP TABLE IF EXISTS worktree; DROP INDEX IF EXISTS task_assignee_idx; ALTER TABLE task DROP COLUMN assignee_id;');
-      legacy.prepare('DELETE FROM __drizzle_migrations WHERE created_at >= ?').run(1793000000022);
-    } finally { legacy.close(); }
-    await replayLegacy(join(directory, 'app.sqlite'));
-    app = await createApp(settings(runner));
-    cookie = await login('admin@arzov.local', password);
-    calls.length = 0;
-    script = scripted([{ kind: 'session', sessionId: 'ses_fresh' }, { kind: 'text', agent: 'ceo', text: 'again' }]);
-    await send(id, { body: 'sigues ahi?', model: 'opencode/big-pickle', effort: null });
-    await vi.waitFor(async () => expect((await thread(id)).runs).toHaveLength(2));
-    await settled(id);
-    expect(calls[0]!.invocation.args).not.toContain('--session');
-    // The conversation so far is replayed to the new runtime session from the app's own history.
-    expect(calls[0]!.prompt).toContain('hola');
-  });
-
   it('runs agents inside the sandbox wherever it works, and read-only where it does not', async () => {
     const message = async (body: string) => { const { id } = await session(); await send(id, { body, model: 'sonnet', effort: null }); await settled(id); return calls.at(-1)!; };
     // Available: the same command, wrapped, with write tools and the person's own folders only.
@@ -417,7 +411,7 @@ describe('chat sessions with a primary agent through Claude Code', () => {
     script = async () => { throw new Error('unexpected'); };
     await send(id, { body: 'Boom', model: 'opus' });
     expect((await settled(id)).runs.at(-1)).toMatchObject({ status: 'failed', error: 'Agent run failed unexpectedly' });
-    const database = await connectionFor(join(directory, 'app.sqlite'));
+    const database = await connectionFor(join(directory, 'app.db'));
     await database.db.execute(sql`DROP TABLE chat_message CASCADE`);
     const result = await app.inject({ url: `/api/chat/sessions/${id}`, headers: headers() });
     expect(result.statusCode).toBe(500);
@@ -444,39 +438,6 @@ describe('chat sessions with a primary agent through Claude Code', () => {
     expect((await app.inject({ url: '/api/chat/sessions', headers: { origin } })).statusCode).toBe(401);
   });
 
-  it('migrates task-bound conversations into titled CEO sessions that keep their Claude session', async () => {
-    const task = (await app.inject({ method: 'POST', url: '/api/tasks', headers: headers(), payload: { title: 'Legacy chat', projectKey: 'ARZ' } })).json().task;
-    await app.close();
-    await snapshotLegacy(join(directory, 'app.sqlite'));
-    const database = new Database(join(directory, 'app.sqlite'));
-    undoOrganizations(database);
-    const owner = (database.prepare('SELECT id FROM user').get() as { id: string }).id;
-    database.exec('DROP TABLE chat_activity; DROP TABLE chat_runtime_session; DROP TABLE chat_message; DROP TABLE chat_run; DROP TABLE chat_session;');
-    for (const statement of readFileSync('packages/persistence/legacy-sqlite-migrations/0003_agent_chat.sql', 'utf8').split('--> statement-breakpoint')) database.exec(statement);
-    database.prepare("INSERT INTO agent_conversation VALUES ('c1', ?, 'claude', 'opus', 'claude-s1', 1, ?, 1000)").run(task.id, owner);
-    database.prepare("INSERT INTO agent_run VALUES ('r1', 'c1', NULL, NULL, 'ceo', 'claude', 'opus', 'selected', 'succeeded', '', NULL, ?, 1000, 2000)").run(owner);
-    database.prepare("INSERT INTO agent_run VALUES ('r2', 'c1', 'r1', 'w', 'worker', 'claude', 'opus', 'inherited', 'succeeded', 'Read', NULL, ?, 1500, 1800)").run(owner);
-    database.prepare("INSERT INTO agent_message VALUES ('m1', 'c1', 1, 'user', ?, 'r1', 'hola', 1000)").run(owner);
-    // Drizzle applies migrations newer than the last recorded one: undo 0009 and 0011 too and re-run from 0005.
-    database.exec('DROP INDEX task_archived_idx; ALTER TABLE task DROP COLUMN archived_at; ALTER TABLE task DROP COLUMN repositories;');
-    database.prepare('DELETE FROM __drizzle_migrations WHERE created_at >= 1793000000005').run();
-    database.close();
-    await replayLegacy(join(directory, 'app.sqlite'));
-    app = await createApp(settings(runner));
-    cookie = await login('admin@arzov.local', password);
-    const [migrated] = (await app.inject({ url: '/api/chat/sessions', headers: headers() })).json().sessions;
-    expect(migrated).toMatchObject({ id: 'c1', agentKey: 'ceo', title: 'ARZ-1 · Legacy chat', model: 'opus' });
-    const current = await thread('c1');
-    expect(current.messages.map((message: { body: string }) => message.body)).toEqual(['hola']);
-    expect(current.runs.map((run: { id: string; parentRunId: string | null }) => [run.id, run.parentRunId])).toEqual([['r1', null], ['r2', 'r1']]);
-    await send('c1', { body: 'Follow-up', model: 'opus' });
-    await settled('c1');
-    // Migration 0022 forgets runtime sessions started in throwaway folders: the follow-up starts a fresh one and gets the history.
-    expect(calls.at(-1)!.invocation.args).not.toContain('--resume');
-    expect(calls.at(-1)!.prompt).toContain('hola');
-    expect((await thread('c1')).session.title).toBe('ARZ-1 · Legacy chat');
-  });
-
   it('deletes a session with its messages, runs and activity, but not while it runs or for other users', async () => {
     const { id } = await session();
     const keep = await session();
@@ -495,7 +456,7 @@ describe('chat sessions with a primary agent through Claude Code', () => {
     expect((await app.inject({ url: `/api/chat/sessions/${id}`, headers: headers() })).statusCode).toBe(404);
     expect((await remove(id)).statusCode).toBe(404);
     expect((await app.inject({ url: '/api/chat/sessions', headers: headers() })).json().sessions.map((entry: { id: string }) => entry.id)).toEqual([keep.id]);
-    const database = await connectionFor(join(directory, 'app.sqlite'));
+    const database = await connectionFor(join(directory, 'app.db'));
     for (const table of [schema.chatMessage, schema.chatRun, schema.chatActivity, schema.chatRuntimeSession]) {
       expect((await database.db.select({ n: count() }).from(table).where(eq(table.sessionId, id)))[0]!.n).toBe(0);
     }

@@ -78,7 +78,7 @@ export async function loadConfiguration(root: string): Promise<SeedConfiguration
     assert(description, `missing project summary in ${context}`);
     // The organization's central repository belongs to the project named like the organization.
     const repositories = [...project.key === organization.key ? [registry.central_repository] : [], ...registry.projects[project.key]?.repositories ?? []]
-      .map(({ github, layer, purpose, branch_model }) => ({ github, layer, purpose, ...branch_model ? { branchModel: branch_model } : {} }));
+      .map(({ github, purpose, branch_model }) => ({ github, purpose, ...branch_model ? { branchModel: branch_model } : {} }));
     projects.push({ ...project, description, repositories });
   }
   uniqueKeys(projects, 'project');

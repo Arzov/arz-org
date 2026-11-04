@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ApiError, failureMessage, request } from './api';
 import type { CustomBranchModel } from '../../../packages/domain/src/branch-model';
 
-export interface Repository { id: string; github: string; layer: string; purpose: string; branchModel?: CustomBranchModel }
+export interface Repository { id: string; github: string; purpose: string; branchModel?: CustomBranchModel }
 /** `acronym` is the task prefix; the `ORG` system project is reserved for organization and app changes. */
 export interface Project { key: string; name: string; acronym?: string; description?: string; system?: boolean; repositories?: Repository[] }
 /** `profiles` limits the runtimes an agent runs on; every runtime when absent. */

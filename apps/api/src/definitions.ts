@@ -25,7 +25,7 @@ const branchModel = z.strictObject({
   mergeStrategy: z.enum(['no-ff', 'squash', 'rebase', 'fast-forward', 'direct']).optional(),
   neverDelete: z.array(z.string().min(1).max(120)).max(30),
 });
-export const repositoryInput = z.strictObject({ github: z.string().max(140), layer: z.string().max(60), purpose: z.string().max(400), branchModel: branchModel.nullable().optional() });
+export const repositoryInput = z.strictObject({ github: z.string().max(140), purpose: z.string().max(400), branchModel: branchModel.nullable().optional() });
 const keyParams = z.strictObject({ key: slug });
 const idParams = z.strictObject({ id: z.string().min(1).max(80) });
 const repositoryParams = z.strictObject({ key: slug, id: z.string().min(1).max(80) });

@@ -29,7 +29,7 @@ describe('runtime connections, options and GitHub repositories over HTTP', () =>
   let github: ReturnType<typeof device>;
   let connections: Connections;
   const people: string[] = [];
-  const settings = (extra: Partial<AppOptions> = {}): AppOptions => ({ databasePath: join(directory, 'app.sqlite'), baseUrl: origin, authSecret: 'synthetic-runtime-api-key-not-real-only', bootstrapEmail: 'admin@arzov.local', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, connections: (userId) => { people.push(userId); return userId === people[0] ? connections : { catalog: connections.catalog, github: device('https://github.com/login/device') }; }, ...extra });
+  const settings = (extra: Partial<AppOptions> = {}): AppOptions => ({ databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-runtime-api-key-not-real-only', bootstrapEmail: 'admin@arzov.local', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, connections: (userId) => { people.push(userId); return userId === people[0] ? connections : { catalog: connections.catalog, github: device('https://github.com/login/device') }; }, ...extra });
   const headers = () => ({ origin, cookie });
   const call = (method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, payload?: object) => app.inject({ method, url, headers: headers(), ...(payload ? { payload } : {}) });
 

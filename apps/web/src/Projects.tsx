@@ -1,11 +1,10 @@
 import { FolderGit2, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import type { User } from './api';
-import { BranchModelEditor, BranchModelSummary, branchModelProblem, cleanBranchModel } from './BranchModel';
+import { BranchModelSummary } from './BranchModel';
 import type { CatalogData, Project, Repository } from './Catalog';
 import { Confirm, recorded, send, THREE_LETTERS, threeLetters, useWrite, type RecordedTask } from './Definitions';
 import { Modal } from './Modal';
-import type { CustomBranchModel } from '../../../packages/domain/src/branch-model';
 import { ACCESS_LABELS, useRepositoryAccess } from './access';
 import { Badge } from './ui/Badge';
 import { Button } from './ui/Button';
@@ -13,6 +12,8 @@ import { Field } from './ui/Field';
 import { Menu } from './ui/Menu';
 import { Notice } from './ui/Notice';
 import { PageHeader } from './ui/PageHeader';
+import { SearchSelect } from './ui/SearchSelect';
+import { useMyRepositories } from './useMyRepositories';
 
 const RESERVED_PREFIX = 'ORG';
 const projectPath = (project: Project) => `/api/projects/${encodeURIComponent(project.key)}`;
@@ -58,31 +59,34 @@ function ProjectEditor({ project, onClose, onSaved, onSessionExpired }: { projec
   </Modal>;
 }
 
-function RepositoryEditor({ project, repository, onClose, onSaved, onSessionExpired }: { project: Project; repository?: Repository; onClose: () => void; onSaved: (message: string) => void; onSessionExpired: () => void }) {
-  const [draft, setDraft] = useState({ github: repository?.github ?? '', layer: repository?.layer ?? '', purpose: repository?.purpose ?? '' });
-  const [model, setModel] = useState<CustomBranchModel | undefined>(repository?.branchModel);
+function RepositoryEditor({ project, repository, registered, onClose, onSaved, onSessionExpired }: { project: Project; repository?: Repository; registered: string[]; onClose: () => void; onSaved: (message: string) => void; onSessionExpired: () => void }) {
+  const [draft, setDraft] = useState({ github: repository?.github ?? '', purpose: repository?.purpose ?? '' });
   const { pending, error, run } = useWrite(onSessionExpired);
-  const githubProblem = !draft.github || /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(draft.github) ? '' : 'Use owner/name, for example acme/web.';
-  const problem = branchModelProblem(model);
-  const ready = !!draft.github && !githubProblem && !!draft.layer.trim() && !!draft.purpose.trim() && !problem;
+  // The repositories this person's own GitHub login reaches; one already registered elsewhere cannot be added twice.
+  const mine = useMyRepositories(onSessionExpired);
+  const taken = new Set(registered.map(name => name.toLowerCase()));
+  const options = [...repository && !mine.repositories?.some(entry => entry.fullName.toLowerCase() === repository.github.toLowerCase()) ? [{ fullName: repository.github }] : [], ...mine.repositories ?? []]
+    .map(entry => { const used = taken.has(entry.fullName.toLowerCase()) && entry.fullName.toLowerCase() !== repository?.github.toLowerCase();
+      return { value: entry.fullName, label: used ? `${entry.fullName} · already registered` : entry.fullName, disabled: used }; });
+  const ready = !!draft.github && !!draft.purpose.trim();
   const base = `${projectPath(project)}/repositories`;
   const title = repository ? `Edit ${repository.github}` : `Add repository to ${project.name}`;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    const body = { github: draft.github, layer: draft.layer.trim(), purpose: draft.purpose.trim(), ...model ? { branchModel: cleanBranchModel(model) } : {} };
+    const body = { github: draft.github, purpose: draft.purpose.trim() };
     const result = await run(() => repository ? send<{ task: RecordedTask }>(`${base}/${encodeURIComponent(repository.id)}`, body, 'PUT') : send<{ task: RecordedTask }>(base, body), 'Unable to save the repository.');
     if (result) onSaved(recorded('Saved.', result.task));
   }
 
   return <Modal title={title} onClose={onClose} busy={pending}>
     <form onSubmit={submit} aria-busy={pending}><fieldset disabled={pending}>
-      <Field id="repository-github" label="Repository" hint={githubProblem || 'GitHub owner/name.'}>
-        <input id="repository-github" className="mono" required aria-describedby="repository-github-hint" value={draft.github} onChange={event => setDraft({ ...draft, github: event.target.value.trim() })} /></Field>
-      <Field id="repository-layer" label="Layer"><input id="repository-layer" maxLength={80} required value={draft.layer} onChange={event => setDraft({ ...draft, layer: event.target.value })} /></Field>
+      <Field id="repository-github" label="Repository" hint={mine.error || 'Repositories your GitHub account can see.'}>
+        {mine.repositories === null ? <p role="status" className="muted">Loading your repositories…</p>
+          : <SearchSelect id="repository-github" ariaLabel="Repository" searchLabel="Search repositories" placeholder="Choose a repository" value={draft.github}
+            onChange={github => setDraft({ ...draft, github })} options={options} />}
+      </Field>
       <Field id="repository-purpose" label="Purpose"><textarea id="repository-purpose" rows={2} maxLength={400} required value={draft.purpose} onChange={event => setDraft({ ...draft, purpose: event.target.value })} /></Field>
-      <BranchModelEditor value={model} onChange={setModel} />
-      {problem && <Notice tone="warning">{problem}</Notice>}
       {error && <Notice tone="error">{error}</Notice>}
       <div className="form-actions"><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" type="submit" disabled={!ready}>{pending ? 'Saving…' : 'Save repository'}</Button></div>
     </fieldset></form>
@@ -118,7 +122,7 @@ export function ProjectsPage({ data, user, onSessionExpired, onChanged }: { data
     return <>
       {project.repositories?.length ? <ul className="repository-purposes" aria-label={`${project.name} repositories`}>{project.repositories.map(entry => <li key={entry.id}>
         <FolderGit2 size={16} aria-hidden="true" />
-        <div><a href={`https://github.com/${entry.github}`} target="_blank" rel="noopener noreferrer">{entry.github.split('/')[1]}</a> <Badge tone="solid">{entry.layer}</Badge>{ACCESS_LABELS[access.access[entry.github]!] && <> <Badge tone={ACCESS_LABELS[access.access[entry.github]!]!.tone}>{ACCESS_LABELS[access.access[entry.github]!]!.label}</Badge></>}<p>{entry.purpose}</p>
+        <div><a href={`https://github.com/${entry.github}`} target="_blank" rel="noopener noreferrer">{entry.github.split('/')[1]}</a>{ACCESS_LABELS[access.access[entry.github]!] && <> <Badge tone={ACCESS_LABELS[access.access[entry.github]!]!.tone}>{ACCESS_LABELS[access.access[entry.github]!]!.label}</Badge></>}<p>{entry.purpose}</p>
           {access.access[entry.github] === 'none' && <p className="notice is-warning">Your GitHub account cannot access {entry.github}. Ask the repository owner or GitHub organization admin to grant access. Adding a project reference does not grant GitHub access.</p>}
           <BranchModelSummary model={entry.branchModel} /></div>
         {admin && <Menu label={`Actions for ${entry.github}`} actions={[
@@ -145,7 +149,7 @@ export function ProjectsPage({ data, user, onSessionExpired, onChanged }: { data
     </li>)}</ul>
     {!projects.length && <p className="muted">No projects yet.</p>}
     {editing && <ProjectEditor project={editing.project} onSessionExpired={onSessionExpired} onClose={() => setEditing(null)} onSaved={saved} />}
-    {repository && <RepositoryEditor project={repository.project} repository={repository.repository} onSessionExpired={onSessionExpired} onClose={() => setRepository(null)} onSaved={saved} />}
+    {repository && <RepositoryEditor project={repository.project} repository={repository.repository} registered={data.projects.flatMap(entry => (entry.repositories ?? []).map(registered => registered.github))} onSessionExpired={onSessionExpired} onClose={() => setRepository(null)} onSaved={saved} />}
     {removing && <Confirm title={`Remove ${removing.repository.github}?`} action="Remove repository" pending={removal.pending} error={removal.error} onClose={() => setRemoving(null)} onConfirm={() => void remove(removing)}>
       <p>The repository leaves {removing.project.name}. Tasks keep their references. The change is recorded as an ORG task.</p>
     </Confirm>}

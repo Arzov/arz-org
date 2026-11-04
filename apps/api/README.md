@@ -3,9 +3,8 @@
 | Concern | Behavior |
 |---|---|
 | Start | Root `pnpm start`; Node 24; privately provide required `DATABASE_URL` (`postgres://` or `postgresql://`); loopback bind unless `ARZ_CONTAINER=true` |
-| Database | Asynchronous persistence `Connection`; PostgreSQL owns operational records and organization definitions; no SQLite runtime fallback |
+| Database | Asynchronous persistence `Connection`; PostgreSQL owns operational records and organization definitions |
 | Persistent files | `ARZ_DATA_DIR` defaults to `./var`; retains `auth-secret`, one-time `setup-token` and private runtime files. Per-user CLI logins remain in their private homes, not PostgreSQL |
-| Legacy guard | Startup fails closed if `<ARZ_DATA_DIR>/app.sqlite` exists. No automatic migration; never move/delete it or reset data to bypass the guard |
 | Setup | Fresh installation requires the private one-time setup token and creates the owner and first organization; no default account or password |
 | Definitions | PostgreSQL is authoritative; startup does not reconcile Git or require `ARZ_CONFIG_ROOT`; definition import remains explicit and is not database migration |
 | Secret | Preserve the matching authentication secret across restarts and backup/restore; never print or regenerate it to repair an existing installation |
@@ -29,8 +28,7 @@ pnpm typecheck
 
 ## Existing Installations
 
-1. Arrange an operator-controlled backup of SQLite including WAL/SHM, the matching auth secret and all private volumes before changing the installation.
+1. Arrange an operator-controlled backup of the PostgreSQL database, the matching auth secret and all private volumes before changing the installation.
 2. Preserve `app-data`, `agent-home` and other existing volumes. A definition import is not a database transfer or recovery tool.
-3. Follow the [PostgreSQL migration contract](../../docs/architecture/postgres-migration.md). The tested `apps/api/src/database-cli.ts` and retained `legacy-sqlite-migrations`/SQLite dependency support explicitly authorized snapshot, offline transfer and full-content verification. Actual local cutover commands, private configuration and recovery boundaries are in the [operator record](../../docs/architecture/postgres-cutover.md).
 
 No browser, live-provider, deployed-data transfer or backup/restore evidence is supplied by this documentation.

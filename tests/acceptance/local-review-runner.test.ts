@@ -37,7 +37,7 @@ describe('paired local web review runner', () => {
     sourceState.mockReset().mockImplementation(async () => ({ dirty: false, unpushed: false, headSha: sha }));
     sourceRevision.mockReset().mockImplementation(async () => sha);
     sourceFiles.mockReset().mockImplementation(async () => ['pubspec.yaml']);
-    app = await createApp({ databasePath: join(directory, 'app.sqlite'), baseUrl: origin, authSecret: 'synthetic-local-review-auth-secret-only', bootstrapEmail: 'owner@example.com', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, now: () => now,
+    app = await createApp({ databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-local-review-auth-secret-only', bootstrapEmail: 'owner@example.com', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, now: () => now,
       connections: (() => ({ github: { status: async () => ({ connected: true }) }, repositories: { repositories: vi.fn(), repository: vi.fn(), validationAccess: vi.fn(async () => undefined), validationBranch: branch, validationIdentity: async () => 0, assertValidationIdentity: async () => undefined }, worktrees: { state: sourceState, revision: sourceRevision, files: sourceFiles } })) as never,
     });
     const login = async (secret: string) => (await app.inject({ method: 'POST', url: '/api/auth/sign-in/email', headers: { origin }, payload: { email: 'owner@example.com', password: secret } })).cookies.map((entry) => `${entry.name}=${entry.value}`).join('; ');
@@ -76,7 +76,7 @@ describe('paired local web review runner', () => {
     expect((await app.inject({ method: 'POST', url: '/api/local-review/pairings/claim', payload: { code: pairing.json().code, capabilities } })).statusCode).toBe(401);
 
     const local = await paired();
-    const store = await openPersistence(await connectionFor(join(directory, 'app.sqlite')));
+    const store = await openPersistence(await connectionFor(join(directory, 'app.db')));
     const person = await store.findUser('owner@example.com');
     await store.db.insert(schema.user).values({ id: randomUUID(), name: 'Backup Admin', email: 'backup-admin@example.com', role: 'collaborator', instanceOwner: false, emailVerified: false, mustChangePassword: false, createdAt: now, updatedAt: now });
     const backup = await store.findUser('backup-admin@example.com');
@@ -178,7 +178,7 @@ describe('paired local web review runner', () => {
   });
 
   it('creates a guided local job from an owned clean workspace without a Task or Project', async () => {
-    const store = await openPersistence(await connectionFor(join(directory, 'app.sqlite')));
+    const store = await openPersistence(await connectionFor(join(directory, 'app.db')));
     const person = await store.findUser('owner@example.com');
     const worktreeId = 'aaaabbbb';
     const path = join(directory, 'source-worktree');
@@ -215,7 +215,7 @@ describe('paired local web review runner', () => {
   });
 
   it('freezes unpublished worktree edits and requires exact transfer consent before the runner can inspect them', async () => {
-    const store = await openPersistence(await connectionFor(join(directory, 'app.sqlite')));
+    const store = await openPersistence(await connectionFor(join(directory, 'app.db')));
     const person = await store.findUser('owner@example.com');
     const worktreeId = 'aaaadddd';
     const path = join(directory, 'dirty-worktree');

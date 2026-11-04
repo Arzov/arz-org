@@ -36,7 +36,7 @@ describe('local review protocol refusals', () => {
     now = new Date('2026-10-31T12:00:00Z');
     githubConnected = true;
     branch.mockReset().mockImplementation(async (repository, name) => ({ repository, branch: name, commitSha: sha }));
-    app = await createApp({ databasePath: join(directory, 'app.sqlite'), baseUrl: origin, authSecret: 'synthetic-local-review-auth-secret-only', bootstrapEmail: 'owner@example.com', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, now: () => now,
+    app = await createApp({ databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-local-review-auth-secret-only', bootstrapEmail: 'owner@example.com', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, now: () => now,
       connections: (() => ({ github: { status: async () => ({ connected: githubConnected }) }, repositories: { repositories: vi.fn(), repository: vi.fn(), validationAccess: vi.fn(async () => undefined), validationBranch: branch, validationIdentity: async () => 0, assertValidationIdentity: async () => undefined } })) as never,
     });
     const login = async (secret: string) => (await app.inject({ method: 'POST', url: '/api/auth/sign-in/email', headers: { origin }, payload: { email: 'owner@example.com', password: secret } })).cookies.map((entry) => `${entry.name}=${entry.value}`).join('; ');
@@ -159,7 +159,7 @@ describe('local review protocol refusals', () => {
 
   it('cancels a pending pairing when the pairing user is no longer a member', async () => {
     const pairing = (await call('POST', '/api/local-review/pairings')).json();
-    const store = await openPersistence(await connectionFor(join(directory, 'app.sqlite')));
+    const store = await openPersistence(await connectionFor(join(directory, 'app.db')));
     const owner = await store.findUser('owner@example.com');
     await store.db.insert(schema.user).values({ id: randomUUID(), name: 'Backup Admin', email: 'backup-admin@example.com', role: 'collaborator', instanceOwner: false, emailVerified: false, mustChangePassword: false, createdAt: now, updatedAt: now });
     const backup = await store.findUser('backup-admin@example.com');

@@ -78,8 +78,8 @@ function WorkBlock({ run, steps, reports, delegated, onArtifact }: { run: AgentR
   </details>;
 }
 
-export function ChatThread({ sessionId, agents = [], projects, runtimes = [], onSessionExpired, onUpdated, onDeleted, onBack, onArtifact, pollMs = 2000 }: {
-  sessionId: string; onArtifact?: (id: string) => void; onBack?: () => void; agents?: CatalogData['agents']; projects?: { key: string; name: string }[]; runtimes?: RuntimeOption[]; onSessionExpired: () => void; onUpdated?: () => void; onDeleted?: () => void; pollMs?: number;
+export function ChatThread({ sessionId, agents = [], projects, referenceOptions = [], referenceError, runtimes = [], onSessionExpired, onUpdated, onDeleted, onBack, onArtifact, pollMs = 2000 }: {
+  sessionId: string; onArtifact?: (id: string) => void; onBack?: () => void; agents?: CatalogData['agents']; projects?: { key: string; name: string }[]; referenceOptions?: string[]; referenceError?: string; runtimes?: RuntimeOption[]; onSessionExpired: () => void; onUpdated?: () => void; onDeleted?: () => void; pollMs?: number;
 }) {
   const [thread, setThread] = useState<Thread | null>(null);
   const [loadError, setLoadError] = useState('');
@@ -91,6 +91,7 @@ export function ChatThread({ sessionId, agents = [], projects, runtimes = [], on
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const [choice, setChoice] = useState<RuntimeChoice>({ agentKey: '', harness: '', model: '', effort: '' });
   const [project, setProject] = useState('');
+  const [references, setReferences] = useState<string[]>([]);
   const [sending, setSending] = useState(false);
   const [stopping, setStopping] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -109,6 +110,7 @@ export function ChatThread({ sessionId, agents = [], projects, runtimes = [], on
     const agentKey = primary.some(agent => agent.key === next.session.agentKey) ? next.session.agentKey : primary[0]?.key ?? next.session.agentKey;
     setChoice({ agentKey, harness: next.session.harness, model: next.session.model, effort: next.session.effort ?? '' });
     setProject(next.session.projectKey ?? '');
+    setReferences(next.session.repositories ?? []);
   }, [agents]);
 
   const load = useCallback(async (signal?: AbortSignal) => {
@@ -154,10 +156,12 @@ export function ChatThread({ sessionId, agents = [], projects, runtimes = [], on
     try {
       // The project goes only when it changed: omitted keeps the session's, null works without one.
       const changed = thread && project !== (thread.session.projectKey ?? '') ? { projectKey: project || null } : {};
+      // Reference repositories likewise go only when the picked list changed; an empty list clears them.
+      const referencesChanged = thread && JSON.stringify(references) !== JSON.stringify(thread.session.repositories ?? []) ? { repositories: references } : {};
       const attachmentIds = again === undefined ? await attachmentDraft.upload() : originalAttachmentIds ?? [];
       if (again === undefined) finishAttachments = attachmentDraft.holdForSend();
       if (!mounted.current) return;
-      const payload = { body: again ?? body, ...choice, effort: choice.effort || null, ...changed, ...(attachmentIds.length ? { attachmentIds } : {}) };
+      const payload = { body: again ?? body, ...choice, effort: choice.effort || null, ...changed, ...referencesChanged, ...(attachmentIds.length ? { attachmentIds } : {}) };
       const signature = JSON.stringify(payload);
       if (attachmentIds.length && submission.current?.signature !== signature) submission.current = { signature, id: crypto.randomUUID() };
       const data = await (await request(`${path}/messages`, { ...payload, ...(attachmentIds.length ? { clientMessageId: submission.current!.id } : {}) })).json() as { thread: unknown };
@@ -273,6 +277,7 @@ export function ChatThread({ sessionId, agents = [], projects, runtimes = [], on
       <Composer body={body} onBody={setBody} choice={choice} onChoice={next => { chosen.current = true; setChoice(next); }} agents={agents} runtimes={runtimes}
         attachments={attachmentDraft.items} onAddFiles={attachmentDraft.add} onRemoveAttachment={attachmentDraft.remove} attachmentsBusy={attachmentDraft.busy} attachmentError={attachmentDraft.error} onRetryAttachments={() => { void attachmentDraft.upload().catch(() => {}); }}
         projects={projects} project={project} onProject={next => { chosen.current = true; setProject(next); }}
+        references={references} onReferences={next => { chosen.current = true; setReferences(next); }} referenceOptions={referenceOptions} referenceError={referenceError}
         running={running} sending={sending} stopping={stopping} onSend={() => void send()} onStop={() => void stop()} placeholder="Ask for follow-up changes" />
        <p className="composer-hint">Enter to send · Shift+Enter for a new line</p>
      </div>

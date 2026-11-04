@@ -21,7 +21,7 @@ describe('Zorg MCP management tools for agent runs', () => {
   const password = 'Synthetic-Mcp-Password-2026!';
   let repositories: Connections['repositories'];
   let worktrees: Connections['worktrees'];
-  const settings = () => ({ connections: repositories || worktrees ? () => ({ repositories, worktrees }) : undefined,  databasePath: join(directory, 'app.sqlite'), baseUrl: origin, authSecret: 'synthetic-mcp-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, agentRunner: runner, environment: () => ({ env: { HOME: join(directory, 'home') }, deniedPaths: [] }), mcpUrl: 'http://127.0.0.1:3000/api/mcp' });
+  const settings = () => ({ connections: repositories || worktrees ? () => ({ repositories, worktrees }) : undefined,  databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-mcp-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, agentRunner: runner, environment: () => ({ env: { HOME: join(directory, 'home') }, deniedPaths: [] }), mcpUrl: 'http://127.0.0.1:3000/api/mcp' });
   let organization = '';
   const headers = () => ({ origin, cookie, ...organization ? { 'x-zorg-organization': organization } : {} });
 
@@ -102,10 +102,10 @@ describe('Zorg MCP management tools for agent runs', () => {
       const project = await call(token, 'project_create', { key: 'WEB', name: 'Website', description: 'Public site.' });
       expect(project).toMatchObject({ isError: false, data: { project: { key: 'WEB' } } });
       expect((await call(token, 'project_update', { key: 'WEB', name: 'Website 2', prefix: 'WEB', description: 'Public site.' })).data.project.name).toBe('Website 2');
-      const repository = await call(token, 'repository_add', { project: 'WEB', github: 'Arzov/web', layer: 'App', purpose: 'Frontend' });
+      const repository = await call(token, 'repository_add', { project: 'WEB', github: 'Arzov/web', purpose: 'Frontend' });
       expect(repository.isError).toBe(false);
       const id = repository.data.repository.id;
-      expect((await call(token, 'repository_update', { project: 'WEB', id, github: 'Arzov/web', layer: 'App', purpose: 'Site' })).data.repository.purpose).toBe('Site');
+      expect((await call(token, 'repository_update', { project: 'WEB', id, github: 'Arzov/web', purpose: 'Site' })).data.repository.purpose).toBe('Site');
       const catalog = (await call(token, 'catalog_get')).data;
       expect(catalog.skills.map((entry: { name: string }) => entry.name)).toContain('release-notes');
       expect(catalog.agents.map((entry: { key: string }) => entry.key)).toContain('editor');
@@ -134,7 +134,7 @@ describe('Zorg MCP management tools for agent runs', () => {
   });
 
   it('keeps a collaborator\'s agent at collaborator authority: personal skills and proposals only', async () => {
-    const database = await connectionFor(join(directory, 'app.sqlite'));
+    const database = await connectionFor(join(directory, 'app.db'));
     await database.db.execute(sql`UPDATE membership SET role = 'collaborator'`);
     await withRunToken(async (token) => {
       const files = { 'SKILL.md': '# Mine' };
@@ -154,7 +154,7 @@ describe('Zorg MCP management tools for agent runs', () => {
   });
 
   it('lets an agent for an admin approve or reject a pending publication, separately from its task', async () => {
-    const database = await connectionFor(join(directory, 'app.sqlite'));
+    const database = await connectionFor(join(directory, 'app.db'));
     await database.db.execute(sql`UPDATE membership SET role = 'collaborator'`);
     let pending = '';
     await withRunToken(async (token) => {
@@ -170,7 +170,7 @@ describe('Zorg MCP management tools for agent runs', () => {
   });
 
   it('refuses an agent import when the person has no home', async () => {
-    const store = await openPersistence(await connectionFor(join(directory, 'app.sqlite')));
+    const store = await openPersistence(await connectionFor(join(directory, 'app.db')));
     const admin = (await store.findUser('admin@arzov.local'))!;
     const actor = { id: admin.id, organizationId: (await store.organizations.of(admin.id))[0]!.id };
     await expect(importFromHome(store, actor, DEFINITIONS, undefined, new Date())).rejects.toThrow('inside your own home');

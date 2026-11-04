@@ -81,7 +81,7 @@ describe('local PostgreSQL adapter with synthetic in-memory identities', () => {
   });
 
   it('fails safely for missing parent directories and inconsistent database content', async () => {
-    await expect(connectionFor(join(directory, 'missing', 'app.sqlite'))).rejects.toThrow();
+    await expect(connectionFor(join(directory, 'missing', 'app.db'))).rejects.toThrow();
     const connection = await connectionFor(':memory:');
     const db = await openPersistence(connection);
     try {

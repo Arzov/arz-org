@@ -26,7 +26,7 @@ describe('publication: owner-only settings, mandatory two-step verification, tru
     origin: 'app:8080',
   };
   const settings = (): AppOptions => ({
-    databasePath: join(directory, 'app.sqlite'), baseUrl: origin, publisher: publisher as never,
+    databasePath: join(directory, 'app.db'), baseUrl: origin, publisher: publisher as never,
     authSecret: 'synthetic-publication-key-not-real-credentials', setupTokenFile: join(directory, 'setup-token'),
   });
   const call = (method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, cookie: string, payload?: object, from = origin) =>

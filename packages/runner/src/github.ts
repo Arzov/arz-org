@@ -2,7 +2,7 @@ import type { CommandRunner } from './command.ts';
 import { validValidationBranch } from '../../domain/src/local-validation.ts';
 
 export class GitHubError extends Error {
-  constructor(public readonly statusCode: 400 | 403 | 404 | 503, message: string) { super(message); }
+  constructor(public readonly statusCode: 400 | 403 | 404 | 409 | 503, message: string) { super(message); }
 }
 const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 type Json = Record<string, unknown>;
@@ -265,6 +265,34 @@ export function createGitHub(options: { run: CommandRunner; ttlMs?: number; iden
       const path = '/user/repos?per_page=100&sort=updated&affiliation=owner,collaborator,organization_member';
       const pages = await api(['--paginate', '--slurp', path], 'your repositories') as Json[][];
       return pages.flat().map(repositoryDTO);
+    },
+    /** Every branch name of a repository, for browsing it without a worktree. */
+    async branches(fullName: string): Promise<string[]> {
+      const { fullName: name } = scope(fullName);
+      const pages = await api(['--paginate', '--slurp', `/repos/${name}/branches?per_page=100`], name);
+      if (!Array.isArray(pages)) throw unreadable();
+      return pages.flat().flatMap((branch: unknown) => isObject(branch) && typeof branch.name === 'string' ? [branch.name] : []);
+    },
+    /** One folder (folders first) or one file's bytes at a branch; read-only, through the person's own login. */
+    async contents(fullName: string, ref: string, path: string): Promise<{ type: 'dir'; entries: { name: string; path: string; type: 'dir' | 'file' | 'symlink' | 'other'; size: number | null }[] } | { type: 'file'; bytes: Buffer }> {
+      const { fullName: name } = scope(fullName);
+      if (!validValidationBranch(ref)) throw new GitHubError(400, 'Invalid branch');
+      if (typeof path !== 'string' || path.length > 512 || (path && !path.split('/').every(part => part && part !== '.' && part !== '..' && !/[\p{Cc}\p{Cf}]/u.test(part)))) throw new GitHubError(400, 'Invalid path');
+      const encoded = path.split('/').map(encodeURIComponent).join('/');
+      const value = await api([`/repos/${name}/contents/${encoded}?ref=${encodeURIComponent(ref)}`], name);
+      if (Array.isArray(value)) {
+        const entries = value.flatMap((entry: unknown) => {
+          if (!isObject(entry) || typeof entry.name !== 'string' || typeof entry.path !== 'string') return [];
+          const type: 'dir' | 'file' | 'symlink' | 'other' = entry.type === 'dir' || entry.type === 'file' || entry.type === 'symlink' ? entry.type : 'other';
+          return [{ name: entry.name, path: entry.path, type, size: type === 'file' && Number.isInteger(entry.size) ? entry.size as number : null }];
+        });
+        const rank = (type: string) => type === 'dir' ? 0 : type === 'other' ? 2 : 1;
+        return { type: 'dir', entries: entries.sort((left, right) => rank(left.type) - rank(right.type) || left.name.localeCompare(right.name)) };
+      }
+      if (!isObject(value) || value.type !== 'file') throw new GitHubError(409, 'Not a file or folder');
+      // GitHub inlines files up to 1 MB; larger ones come back without content.
+      if (value.encoding !== 'base64' || typeof value.content !== 'string') throw new GitHubError(409, 'File is too large to preview from GitHub');
+      return { type: 'file', bytes: Buffer.from(value.content.replace(/\s/g, ''), 'base64') };
     },
     async repository(fullName: string) {
       const { fullName: name } = scope(fullName);

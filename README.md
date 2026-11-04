@@ -13,7 +13,7 @@ docker compose ps
 
 Open `http://localhost:3000`. The application is published on loopback only and runs as a non-root user. PostgreSQL persists operational records in private `db-data`; `app-data` retains the authentication secret, setup token and private application files. Per-user CLI logins remain in `agent-home`.
 
-**Existing SQLite installation: do not run this as an in-place upgrade.** Back up SQLite (including WAL/SHM), its matching auth secret and all private volumes first. Startup fails closed while `ARZ_DATA_DIR/app.sqlite` exists; no automatic migration occurs. Do not reset `app-data` or move/delete the file to bypass the guard. The tested `apps/api/src/database-cli.ts` supports explicitly authorized snapshot, transfer and full-content verification. The migrated local ORG-280 installation uses the private environment and separate target-volume override in the [cutover record](docs/architecture/postgres-cutover.md), not the fresh-install defaults above.
+Zorg stores everything in PostgreSQL; there is no SQLite storage or migration path. Before changing an installation, back up its PostgreSQL database, its `/data/auth-secret` and its private volumes.
 
 PostgreSQL is a fourth service, **db**, pinned to PostgreSQL 17 on a private internal network shared only with the api. It has no published host port, front/workspace access, application files or CLI logins. The api waits for its healthcheck before starting. The three application services are described below.
 
@@ -49,7 +49,7 @@ The server owner opens **Publishing** and picks how the app is reachable; the ap
 | Primary agents with direct nondelegating subagents across three harnesses; immutable, always-included `org-*` system skills | Per-person OS users (see agent access below) |
 | Better Auth, token-protected first setup, revocable cookies | Agent-driven definition editing, PR approval and release automation |
 | Hashed, expiring, single-use collaborator invitation tokens | Google Drive, GCP and GitHub write operations |
-| PostgreSQL/Drizzle migrations; explicit SQLite snapshot/transfer/verification CLI; agent/skill version history; private personal skills and reviewed organization publication | Automatic import, backup and recovery |
+| PostgreSQL/Drizzle migrations; agent/skill version history; private personal skills and reviewed organization publication | Automatic import, backup and recovery |
 | Responsive sidebar, light/dark theme, seven-lane board/list and task details | Backups/recovery automation, audit trail |
 | In-app publishing (Cloudflare Tunnel on your own domain, ngrok fixed address) and optional TOTP two-step verification | Custom-domain automation |
 | Tasks: markdown Objective + checklist, organization labels (an admin-managed vocabulary that replaces task type and department; Tasks → Configuration) with filter, registered repository and manual PR references; per-organization scope/counters, priority, target date; acceptance/cancellation requires resolution; comments (observations that never change the task: author edits, author or admin deletes) | Worktree creation when a task starts; connectors and release activation |
@@ -91,7 +91,7 @@ The database is the source of truth per organization. Startup does not reconcile
 
 The product assumes no branch model: how a company branches, opens pull requests and merges lives in its own skills. Admins may optionally describe a branch model on a project's repository (informational only; Projects shows it). This metadata never authorizes Git writes or branch deletion.
 
-Prior SQLite migrations, snapshots and reconciliation records are historical, not PostgreSQL upgrade/recovery guarantees. Legacy SQLite migrations and the native SQLite dependency remain only for explicit offline transfer. Definition import is not database migration; no reset or automatic snapshot recovery. Follow the [migration contract](docs/architecture/postgres-migration.md) before any existing-installation cutover.
+Definition import is not database migration; there is no reset or automatic snapshot recovery.
 
 ## Development and Validation
 
@@ -105,7 +105,7 @@ An isolated synthetic preview is available on `http://localhost:3001`; account, 
 
 Agent management tools now cover admin label vocabulary, task archive/restore/deletion, comment editing/deletion/history, members/roles, organization creation and GitHub association, personal runtime diagnostics and own-worktree state alongside existing definition tools. Each MCP request rechecks current account/membership authority; creating an organization from Chat does not change the user's selected organization. Typed destructive confirmations remain. Password/MFA/OAuth secrets, invitations, public server publishing, binary logo upload and other remaining UI-only operations are explicitly inventoried in [agent management tool coverage](docs/architecture/agent-management-tools.md); this is not full UI parity. These source changes require an authorized installation update before they appear in existing Chat runtimes.
 
-Requirements: Node 24.11–24.x, pnpm 10.14.0 and an operator-provided PostgreSQL database. Before starting the native API, privately export `DATABASE_URL` with a `postgres://` or `postgresql://` URL for that database (use its reachable host, not Compose-only `db`). The API requires it and has no SQLite fallback. Keep `ARZ_DATA_DIR` for auth-secret, setup tokens and private runtime files. The retained SQLite dependency is for explicit offline transfer only and may require the platform's compiler toolchain.
+Requirements: Node 24.11–24.x, pnpm 10.14.0 and an operator-provided PostgreSQL database. Before starting the native API, privately export `DATABASE_URL` with a `postgres://` or `postgresql://` URL for that database (use its reachable host, not Compose-only `db`). The API requires it. Keep `ARZ_DATA_DIR` for auth-secret, setup tokens and private runtime files.
 
 ```sh
 pnpm install --frozen-lockfile

@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CatalogData } from '../../apps/web/src/Catalog.tsx';
 import { ProjectsPage } from '../../apps/web/src/Projects.tsx';
-import { choose, json, sent } from '../ui.ts';
+import { choose, json, optionsOf, sent } from '../ui.ts';
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 const custom = { description: 'Signing branches.', branches: [{ pattern: 'main', purpose: 'Administrative' }, { pattern: '{project}-dev', purpose: 'DEV signing state', base: 'main' }], mergeStrategy: 'direct', neverDelete: ['main'] };
@@ -15,8 +15,8 @@ const catalog: CatalogData = {
   projects: [
     { key: 'ORG', name: 'Organization', acronym: 'ORG', description: 'Organization changes', system: true, repositories: [] },
     { key: 'ARZ', name: 'Arzov', acronym: 'ARZ', description: 'Company configuration.', system: false, repositories: [
-      { id: 'r1', github: 'Arzov/arz-org', layer: 'Configuration', purpose: 'Agents and skills.' },
-      { id: 'r2', github: 'Arzov/arz-credentials', layer: 'Signing', purpose: 'Match.', branchModel: custom },
+      { id: 'r1', github: 'Arzov/arz-org', purpose: 'Agents and skills.' },
+      { id: 'r2', github: 'Arzov/arz-credentials', purpose: 'Match.', branchModel: custom },
     ] },
     { key: 'empty', name: 'Empty', acronym: 'EMP', system: false, repositories: [] },
   ],
@@ -120,43 +120,42 @@ describe('projects page', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('Saved. Recorded as ORG-22.');
   });
 
-  it('adds a repository with a custom branch model', async () => {
-    const fetchMock = server(() => json({ repository: {}, task: { identifier: 'ORG-23' } }, 201));
+  it('adds a repository picked from the person’s own GitHub repositories, with only its purpose', async () => {
+    const fetchMock = server(path => path === '/api/repositories'
+      ? json({ repositories: [{ fullName: 'Arzov/arz-web', private: true }, { fullName: 'Arzov/arz-org', private: true }] })
+      : json({ repository: {}, task: { identifier: 'ORG-23' } }, 201));
     render(<ProjectsPage data={catalog} user={admin} onSessionExpired={vi.fn()} onChanged={vi.fn()} />);
     await userEvent.click(screen.getByRole('button', { name: 'Add repository to Empty' }));
     const dialog = screen.getByRole('dialog', { name: 'Add repository to Empty' });
-    await userEvent.type(within(dialog).getByLabelText('Repository'), 'Arzov/arz-web');
-    await userEvent.type(within(dialog).getByLabelText('Layer'), 'Web');
-    await userEvent.type(within(dialog).getByLabelText('Purpose'), 'Marketing site.');
-    expect(within(dialog).getByLabelText('Branch model')).toHaveTextContent('None');
-    await choose(userEvent, within(dialog).getByLabelText('Branch model'), 'Describe one');
+    expect(within(dialog).queryByLabelText('Layer')).toBeNull();
+    expect(within(dialog).queryByLabelText('Branch model')).toBeNull();
     expect(within(dialog).getByRole('button', { name: 'Save repository' })).toBeDisabled();
-    expect(within(dialog).getByText('Describe how branches flow.')).toBeInTheDocument();
-    await userEvent.type(within(dialog).getByLabelText('Model description'), 'Trunk based.');
-    expect(within(dialog).getByLabelText('Branch 1 pattern')).toHaveValue('main');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Add branch' }));
-    expect(within(dialog).getByText('Every branch needs a pattern.')).toBeInTheDocument();
-    await userEvent.type(within(dialog).getByLabelText('Branch 2 pattern'), 'feat/{{slug}');
-    await userEvent.type(within(dialog).getByLabelText('Branch 2 purpose'), 'Work');
-    await userEvent.type(within(dialog).getByLabelText('Branch 2 base'), 'main');
-    await userEvent.type(within(dialog).getByLabelText('Branch 2 target'), 'main');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Add branch' }));
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Remove branch 3' }));
-    await choose(userEvent, within(dialog).getByLabelText('Merge strategy'), 'squash');
-    await userEvent.clear(within(dialog).getByLabelText('Never delete'));
-    await userEvent.type(within(dialog).getByLabelText('Never delete'), 'main, release ,');
+    const picker = await within(dialog).findByRole('button', { name: 'Repository' });
+    // Already registered repositories are listed but cannot be picked twice.
+    const { labels, disabled } = await optionsOf(userEvent, picker);
+    expect(labels).toEqual(['Arzov/arz-web', 'Arzov/arz-org · already registered']);
+    expect(disabled).toEqual(['Arzov/arz-org · already registered']);
+    await choose(userEvent, picker, 'Arzov/arz-web');
+    await userEvent.type(within(dialog).getByLabelText('Purpose'), 'Marketing site.');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save repository' }));
-    expect(sent(fetchMock, '/api/projects/empty/repositories')).toEqual([{
-      github: 'Arzov/arz-web', layer: 'Web', purpose: 'Marketing site.',
-      branchModel: { description: 'Trunk based.', branches: [{ pattern: 'main', purpose: 'Production' }, { pattern: 'feat/{slug}', purpose: 'Work', base: 'main', target: 'main' }], mergeStrategy: 'squash', neverDelete: ['main', 'release'] },
-    }]);
+    expect(sent(fetchMock, '/api/projects/empty/repositories')).toEqual([{ github: 'Arzov/arz-web', purpose: 'Marketing site.' }]);
     expect(await screen.findByRole('status')).toHaveTextContent('Saved. Recorded as ORG-23.');
   });
 
-  it('edits and removes repositories, dropping a branch model back to none', async () => {
+  it('says to connect GitHub when the person’s repositories cannot be listed', async () => {
+    server(path => path === '/api/repositories' ? json({ error: 'Connect GitHub in Connectors to see repositories.' }, 503) : undefined);
+    render(<ProjectsPage data={catalog} user={admin} onSessionExpired={vi.fn()} onChanged={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Add repository to Empty' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add repository to Empty' });
+    expect(await within(dialog).findByText('Connect GitHub in Connectors to see repositories.')).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Save repository' })).toBeDisabled();
+  });
+
+  it('edits a repository’s purpose and removes repositories', async () => {
     let refuse = true;
     const fetchMock = server((path, init) => {
       if (path.startsWith('/api/projects/access')) return json({ access: {} });
+      if (path === '/api/repositories') return json({ repositories: [{ fullName: 'Arzov/arz-credentials' }, { fullName: 'Arzov/arz-signing' }] });
       if (refuse) { refuse = false; return json({ error: init?.method === 'DELETE' ? 'Tasks still reference it.' : 'Repository already registered.' }, 409); }
       return init?.method === 'DELETE' ? json({ removed: true, task: { identifier: 'ORG-25' } }) : json({ repository: {}, task: { identifier: 'ORG-24' } });
     });
@@ -164,23 +163,14 @@ describe('projects page', () => {
     render(<ProjectsPage data={catalog} user={admin} onSessionExpired={vi.fn()} onChanged={changed} />);
     await act('Actions for Arzov/arz-credentials', 'Edit repository');
     const dialog = screen.getByRole('dialog', { name: 'Edit Arzov/arz-credentials' });
-    expect(within(dialog).getByLabelText('Model description')).toHaveValue('Signing branches.');
-    expect(within(dialog).getByLabelText('Branch 2 base')).toHaveValue('main');
-    expect(within(dialog).getByLabelText('Merge strategy')).toHaveTextContent('direct');
-    expect(within(dialog).getByLabelText('Never delete')).toHaveValue('main');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Remove branch 2' }));
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Remove branch 1' }));
-    expect(within(dialog).getByText('Add at least one branch.')).toBeInTheDocument();
-    await choose(userEvent, within(dialog).getByLabelText('Branch model'), /None/);
-    await userEvent.clear(within(dialog).getByLabelText('Repository'));
-    await userEvent.type(within(dialog).getByLabelText('Repository'), 'arz-credentials');
-    expect(within(dialog).getByText('Use owner/name, for example acme/web.')).toBeInTheDocument();
-    await userEvent.clear(within(dialog).getByLabelText('Repository'));
-    await userEvent.type(within(dialog).getByLabelText('Repository'), 'Arzov/arz-signing');
+    expect(await within(dialog).findByRole('button', { name: 'Repository' })).toHaveTextContent('Arzov/arz-credentials');
+    expect(within(dialog).getByLabelText('Purpose')).toHaveValue('Match.');
+    await userEvent.clear(within(dialog).getByLabelText('Purpose'));
+    await userEvent.type(within(dialog).getByLabelText('Purpose'), 'Match certificates.');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save repository' }));
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('Repository already registered.');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save repository' }));
-    expect(sent(fetchMock, '/api/projects/ARZ/repositories/r2', 'PUT')[1]).toEqual({ github: 'Arzov/arz-signing', layer: 'Signing', purpose: 'Match.' });
+    expect(sent(fetchMock, '/api/projects/ARZ/repositories/r2', 'PUT')[1]).toEqual({ github: 'Arzov/arz-credentials', purpose: 'Match certificates.' });
     expect(await screen.findByRole('status')).toHaveTextContent('Saved. Recorded as ORG-24.');
     await act('Actions for Arzov/arz-org', 'Edit repository');
     await userEvent.click(within(screen.getByRole('dialog', { name: 'Edit Arzov/arz-org' })).getByRole('button', { name: 'Cancel' }));

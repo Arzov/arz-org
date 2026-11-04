@@ -2,11 +2,8 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import Database from 'better-sqlite3';
 import { sql } from 'drizzle-orm';
 import { connectionFor, createApp } from '../app-fixture.ts';
-import { undoOrganizations } from '../migration-fixture.ts';
-import { snapshotLegacy, replayLegacy } from '../legacy-postgres-fixture.ts';
 import { DEFINITIONS } from '../definitions-fixture.ts';
 
 describe('persisted task board HTTP contract', () => {
@@ -15,7 +12,7 @@ describe('persisted task board HTTP contract', () => {
   let cookie: string;
   const origin = 'http://localhost:3000';
   const password = 'Synthetic-Board-Password-2026!';
-  const settings = () => ({ databasePath: join(directory, 'app.sqlite'), baseUrl: origin, authSecret: 'synthetic-board-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS });
+  const settings = () => ({ databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-board-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS });
   const headers = () => ({ origin, cookie });
 
   async function login(email: string, secret: string) {
@@ -181,25 +178,6 @@ describe('persisted task board HTTP contract', () => {
     expect(cancelled.statusCode).toBe(200);
     const reopened = await patch(task.id, { version: 2, status: 'todo', confirmation: 'reopen' });
     expect(reopened.statusCode).toBe(200);
-  });
-
-  it('migrates an auth-only schema while preserving the existing admin, session and configuration', async () => {
-    await app.close();
-    // Synthetic isolated fixture only: reconstruct the previously deployed 0000 schema.
-    await snapshotLegacy(settings().databasePath);
-    const database = new Database(settings().databasePath);
-    undoOrganizations(database);
-    database.exec('DROP TABLE chat_activity; DROP TABLE chat_runtime_session; DROP TABLE chat_message; DROP TABLE chat_run; DROP TABLE chat_session;');
-    database.exec('DROP TABLE task_event; DROP TABLE task; DROP TABLE task_agent; DROP TABLE task_project;');
-    database.exec('DROP TABLE IF EXISTS configuration_change;');
-    database.prepare('DELETE FROM __drizzle_migrations WHERE created_at > (SELECT min(created_at) FROM __drizzle_migrations)').run();
-    database.close();
-    await replayLegacy(settings().databasePath);
-    app = await createApp(settings());
-    expect((await app.inject({ url: '/api/session', headers: headers() })).json().user).toMatchObject({ role: 'admin', mustChangePassword: false });
-    expect((await app.inject({ url: '/api/catalog', headers: headers() })).json().agents.map((agent: { key: string }) => agent.key)).toContain('ceo');
-    expect((await app.inject({ url: '/api/tasks', headers: headers() })).json()).toEqual({ tasks: [], total: 0 });
-    expect((await create('Created after migration', 'ORG')).identifier).toBe('ORG-1');
   });
 
   it('sanitizes unexpected storage failures rather than leaking SQL details', async () => {

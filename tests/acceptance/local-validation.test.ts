@@ -33,7 +33,7 @@ describe('web local validation, published code and human-reported evidence', () 
     capabilities = true;
     access.mockReset().mockResolvedValue(undefined);
     branch.mockReset().mockImplementation(async (repository, name) => ({ repository, branch: name, commitSha: sha }));
-    app = await createApp({ databasePath: join(directory, 'app.sqlite'), baseUrl: origin, authSecret: 'synthetic-local-validation-auth-secret-only', bootstrapEmail: 'owner@example.com', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS,
+    app = await createApp({ databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-local-validation-auth-secret-only', bootstrapEmail: 'owner@example.com', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS,
       // Production constructs repository services even before GitHub login; capability presence is not authentication.
       connections: (() => ({ github: { status: async () => ({ connected }) }, repositories: capabilities ? { repositories: vi.fn(), repository: vi.fn(), validationAccess: access, validationBranch: branch, validationIdentity: async () => 0, assertValidationIdentity: async () => undefined } : { repositories: vi.fn(), repository: vi.fn() } })) as never,
     });

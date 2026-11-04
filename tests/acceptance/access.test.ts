@@ -144,7 +144,7 @@ describe('first-slice authenticated application', () => {
 
   it('restarts without recreating the admin password or losing the initialized catalog', async () => {
     await app.close();
-    const settings = { databasePath: join(directory, 'app.sqlite'), baseUrl: origin, authSecret, bootstrapEmail: 'admin@arzov.local', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapPasswordFile: join(directory, 'persistent-password'), bootstrapImport: DEFINITIONS };
+    const settings = { databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret, bootstrapEmail: 'admin@arzov.local', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapPasswordFile: join(directory, 'persistent-password'), bootstrapImport: DEFINITIONS };
     app = await createApp(settings);
     await app.ready();
     temporaryPassword = (await readFile(settings.bootstrapPasswordFile, 'utf8')).trim();

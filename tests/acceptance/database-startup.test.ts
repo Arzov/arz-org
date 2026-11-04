@@ -8,13 +8,12 @@ let directory: string;
 beforeEach(async () => { directory = await mkdtemp(join(tmpdir(), 'arz-startup-')); });
 afterEach(async () => { await rm(directory, { recursive: true, force: true }); });
 
-it('requires an explicit PostgreSQL URL and refuses an implicit SQLite cutover', () => {
-  expect(() => databaseUrl(undefined, false)).toThrow(/DATABASE_URL/);
-  expect(() => databaseUrl('sqlite:///data/app.sqlite', false)).toThrow(/PostgreSQL/);
-  expect(() => databaseUrl('postgresql://test:test@localhost/test', true)).toThrow(/SQLite|cutover/);
-  expect(databaseUrl('postgresql://test:test@localhost/test', false)).toBe('postgresql://test:test@localhost/test');
+it('requires an explicit PostgreSQL URL and rejects anything that is not PostgreSQL', () => {
+  expect(() => databaseUrl(undefined)).toThrow(/DATABASE_URL/);
+  expect(() => databaseUrl('sqlite:///data/app.db')).toThrow(/PostgreSQL/);
+  expect(databaseUrl('postgresql://test:test@localhost/test')).toBe('postgresql://test:test@localhost/test');
   for (const value of ['not-a-url', 'postgresql:///test', 'postgresql://localhost', 'postgresql://localhost/test#fragment']) {
-    expect(() => databaseUrl(value, false)).toThrow(/PostgreSQL/);
+    expect(() => databaseUrl(value)).toThrow(/PostgreSQL/);
   }
 });
 

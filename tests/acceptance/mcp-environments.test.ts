@@ -18,7 +18,7 @@ describe('build and test environments through the agent tools', () => {
   const origin = 'http://localhost:3000';
   const password = 'Synthetic-Mcp-Password-2026!';
   let workspace: WorkspaceClient | undefined;
-  const settings = () => ({ workspace, workspacesRoot: join(directory, 'workspaces'),  databasePath: join(directory, 'app.sqlite'), baseUrl: origin, authSecret: 'synthetic-mcp-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, agentRunner: runner, mcpUrl: 'http://127.0.0.1:3000/api/mcp' });
+  const settings = () => ({ workspace, workspacesRoot: join(directory, 'workspaces'),  databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-mcp-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, agentRunner: runner, mcpUrl: 'http://127.0.0.1:3000/api/mcp' });
   let organization = '';
   const headers = () => ({ origin, cookie, ...organization ? { 'x-zorg-organization': organization } : {} });
 
@@ -86,7 +86,7 @@ describe('build and test environments through the agent tools', () => {
   }
   /** A worktree of the admin's in the organization's workspace folder, as worktree_create leaves it. */
   async function worktree(id = 'abcd1234', path = join(directory, 'workspaces', 'ARZ', 'someone', 'acme', 'web', id)) {
-    const store = await openPersistence(await connectionFor(join(directory, 'app.sqlite')));
+    const store = await openPersistence(await connectionFor(join(directory, 'app.db')));
     const admin = (await store.findUser('admin@arzov.local'))!;
     const organization = (await store.organizations.of(admin.id))[0]!;
     await mkdir(path, { recursive: true });
@@ -148,7 +148,7 @@ describe('build and test environments through the agent tools', () => {
     await withRunToken(async (token) => {
       expect((await call(token, 'env_status')).data).toEqual({ error: 'The workspace is not running on this server.' });
     });
-    const store = await openPersistence(await connectionFor(join(directory, 'app.sqlite')));
+    const store = await openPersistence(await connectionFor(join(directory, 'app.db')));
     const admin = (await store.findUser('admin@arzov.local'))!;
     const actor = { id: admin.id, role: 'admin' as const, organizationId: (await store.organizations.of(admin.id))[0]!.id };
     const client = fake();

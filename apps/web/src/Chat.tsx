@@ -10,12 +10,13 @@ import { LocalReviewCard } from './LocalReviewCard';
 import { defaultChoice, type RuntimeChoice } from './RuntimePicker';
 import { reachable, useRepositoryAccess } from './access';
 import { taskChatPrompt, type TaskChatDraft } from './taskChat';
-import { FileViewer, WorktreeFiles } from './WorktreeFiles';
+import { FileViewer, RepositoryFiles, type FileSource } from './RepositoryFiles';
 import { Select } from './ui/Select';
 import { ArtifactsPanel } from './ArtifactsPanel';
 import { ArtifactViewer } from './ArtifactViewer';
 import { useChatAttachments } from './useChatAttachments';
 import { PanelResizer, usePanelSettings } from './ui/PanelSettings';
+import { useMyRepositories } from './useMyRepositories';
 
 function ago(iso: string) {
   const minutes = Math.round((Date.now() - Date.parse(iso)) / 60000);
@@ -52,6 +53,9 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, taskDr
     return { key: entry.key, name: known ? `${entry.name} · ${open} of ${repositories.length} repositories accessible to you` : entry.name, plain: entry.name };
   });
   const [project, setProject] = useState('');
+  const [references, setReferences] = useState<string[]>([]);
+  const myRepositories = useMyRepositories(onSessionExpired);
+  const referenceOptions = (myRepositories.repositories ?? []).map(entry => entry.fullName);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const [localConnection, setLocalConnection] = useState<'none' | 'online' | 'offline'>('none');
@@ -61,7 +65,7 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, taskDr
   const [disconnectingLocal, setDisconnectingLocal] = useState(false);
   const [connectHint, setConnectHint] = useState('');
   const [localReviewVersion, setLocalReviewVersion] = useState(0);
-  const [viewer, setViewer] = useState<{ kind: 'worktree'; worktreeId: string; label: string; path: string } | { kind: 'artifact'; id: string; name: string } | null>(null);
+  const [viewer, setViewer] = useState<{ kind: 'file'; source: FileSource; label: string; path: string } | { kind: 'artifact'; id: string; name: string } | null>(null);
   const [artifactFocus, setArtifactFocus] = useState<{ id: string; version: number } | null>(null);
   const artifactFocusVersion = useRef(0);
   const seenDrafts = useRef(new Set<string>());
@@ -155,7 +159,7 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, taskDr
       if (!mounted.current) return;
       const picked = { ...choice, effort: choice.effort || null };
       if (!draftSession.current) {
-        const data = await (await request('/api/chat/sessions', { ...picked, ...project ? { projectKey: project } : {}, ...draftTaskId ? { taskId: draftTaskId } : {} })).json() as { session: ChatSession };
+        const data = await (await request('/api/chat/sessions', { ...picked, ...project ? { projectKey: project } : {}, ...references.length ? { repositories: references } : {}, ...draftTaskId ? { taskId: draftTaskId } : {} })).json() as { session: ChatSession };
         draftSession.current = data.session;
         if (!mounted.current) return;
         setSessions(current => [data.session, ...(current ?? []).filter(entry => entry.id !== data.session.id)]);
@@ -168,7 +172,7 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, taskDr
       accepted = true;
       if (!mounted.current) return;
       attachmentDraft.clear(); submission.current = null; draftSession.current = null;
-      setBody(''); setProject(''); setDraftTaskId(undefined);
+      setBody(''); setProject(''); setReferences([]); setDraftTaskId(undefined);
       setSelected(session.id);
       void refresh();
     } catch (caught) { if (mounted.current) fail(caught, 'Unable to start a chat.'); }
@@ -177,6 +181,7 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, taskDr
 
   const localCard = <LocalReviewCard key={localReviewVersion} onSessionExpired={onSessionExpired} onConnectionChange={setLocalConnection} onOfferChange={setLocalOffer} mode="connection" launcherVisible={connectRequested || localConnection !== 'none'} />;
   const inspector = !filesPanel.collapsed ? 'files' : !localPanel.collapsed ? 'local' : !artifactsPanel.collapsed ? 'artifacts' : null;
+  const inspectorName = inspector === 'files' ? 'repositories' : inspector;
   const inspectorResizer = inspector === 'files' ? filesPanel : inspector === 'artifacts' ? artifactsPanel : localPanel;
   const inspectorWidth = inspector ? inspectorResizer.width : 48;
   return <div className={`chat-page${selected || viewer ? ' has-selection' : ''}${chats.collapsed ? ' chats-collapsed' : ''}${chats.resizing || inspectorResizer.resizing ? ' is-resizing' : ''}`} style={{ gridTemplateColumns: `${chats.collapsed ? 48 : chats.width}px minmax(0, 1fr) ${inspectorWidth}px` }}>
@@ -195,12 +200,12 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, taskDr
     </aside>
       <div className="chat-main">
       {viewer && (viewer.kind === 'artifact' ? <ArtifactViewer key={viewer.id} artifactId={viewer.id} name={viewer.name} onBack={() => setViewer(null)} onSessionExpired={onSessionExpired} />
-      : <FileViewer worktreeId={viewer.worktreeId} label={viewer.label} path={viewer.path} onBack={() => setViewer(null)} onSessionExpired={onSessionExpired} />)}
+      : <FileViewer source={viewer.source} label={viewer.label} path={viewer.path} onBack={() => setViewer(null)} onSessionExpired={onSessionExpired} />)}
       <div className="chat-conversation" hidden={!!viewer} inert={!!viewer}>
       {offeredDraft && <div className="confirmation-panel" role="region" aria-label="Task draft handoff"><p>Use the task draft in a new chat? Your current composer or selected chat will be replaced.</p>
         <div className="form-actions"><button type="button" disabled={pending} onClick={() => applyTaskDraft(offeredDraft)}>Use task draft</button>
           <button type="button" onClick={() => { setOfferedDraft(null); onTaskDraftConsumed?.(); }}>Keep current draft</button></div></div>}
-        {selected ? <ChatThread key={selected} sessionId={selected} agents={catalog.agents} projects={projects} runtimes={runtimes} pollMs={pollMs} onArtifact={openLinkedArtifact} onSessionExpired={onSessionExpired} onUpdated={refresh} onBack={() => select(null)}
+        {selected ? <ChatThread key={selected} sessionId={selected} agents={catalog.agents} projects={projects} referenceOptions={referenceOptions} referenceError={myRepositories.error} runtimes={runtimes} pollMs={pollMs} onArtifact={openLinkedArtifact} onSessionExpired={onSessionExpired} onUpdated={refresh} onBack={() => select(null)}
         onDeleted={() => { select(null); void refresh(); }} />
         : <section className="chat-thread" aria-label="New chat">
           <div className="chat-empty"><h2>What should we work on?</h2><p>The CEO reads the repositories, plans with tasks and delegates to its Worker.</p></div>
@@ -208,7 +213,8 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, taskDr
             {error && <p className="error" role="alert"><CircleAlert size={16} aria-hidden="true" />{error}</p>}
             <Composer body={body} onBody={setBody} choice={choice} onChoice={setChoice} agents={catalog.agents} runtimes={runtimes}
               attachments={attachmentDraft.items} onAddFiles={attachmentDraft.add} onRemoveAttachment={attachmentDraft.remove} attachmentsBusy={attachmentDraft.busy} attachmentError={attachmentDraft.error} onRetryAttachments={() => { void attachmentDraft.upload().catch(() => {}); }}
-              running={false} sending={pending} projects={projects} project={project} onProject={setProject} onSend={() => void start()} placeholder="Ask the CEO anything about the company or a task" />
+              running={false} sending={pending} projects={projects} project={project} onProject={setProject}
+              references={references} onReferences={setReferences} referenceOptions={referenceOptions} referenceError={myRepositories.error} onSend={() => void start()} placeholder="Ask the CEO anything about the company or a task" />
             <p className="composer-hint">Enter to send · Shift+Enter for a new line</p>
           </div>
         </section>}
@@ -216,20 +222,20 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, taskDr
       </div>
       </div>
       <div className="local-panel-slot">
-        {inspector && <PanelResizer label={`${inspector} panel`} side="left" width={inspectorResizer.width} initialWidth={inspectorResizer.initialWidth} min={inspectorResizer.min} max={inspectorResizer.max}
+        {inspector && <PanelResizer label={`${inspectorName} panel`} side="left" width={inspectorResizer.width} initialWidth={inspectorResizer.initialWidth} min={inspectorResizer.min} max={inspectorResizer.max}
           onChange={inspectorResizer.setWidth} onStart={inspectorResizer.beginResize} onEnd={inspectorResizer.endResize} />}
         <aside id="chat-inspector" className={`local-session-panel${inspector ? '' : ' is-collapsed'}${inspectorResizer.resizing ? ' is-resizing' : ''}`} aria-label="Chat inspector">
           {!inspector && <div className="local-rail-toggle-group">
-            <button type="button" className="ghost icon-button local-rail-toggle" aria-label="Show files panel" aria-expanded={false} aria-controls="chat-inspector-files" onClick={openFiles}><FolderTree size={16} aria-hidden="true" /></button>
+            <button type="button" className="ghost icon-button local-rail-toggle" aria-label="Show repositories panel" aria-expanded={false} aria-controls="chat-inspector-files" onClick={openFiles}><FolderTree size={16} aria-hidden="true" /></button>
             <button type="button" className="ghost icon-button local-rail-toggle" aria-label="Show artifacts panel" aria-expanded={false} aria-controls="chat-inspector-artifacts" onClick={showArtifacts}><Files size={16} aria-hidden="true" /></button>
             <button type="button" className="ghost icon-button local-rail-toggle" aria-label="Show local panel" aria-expanded={false} aria-controls="chat-inspector-local" onClick={showLocal}><Plug size={16} aria-hidden="true" /></button>
           </div>}
           {inspector && <div className="local-panel-header">
-            <button type="button" className="ghost icon-button" aria-label={`Hide ${inspector} panel`} onClick={inspectorResizer.toggle}>›</button>
-            <Select id="chat-inspector-select" ariaLabel="Panel" compact value={inspector} onChange={value => value === 'files' ? openFiles() : value === 'artifacts' ? showArtifacts() : showLocal()} options={[{ value: 'files', label: 'Files' }, { value: 'artifacts', label: 'Artifacts' }, { value: 'local', label: 'Local Connect' }]} />
+            <button type="button" className="ghost icon-button" aria-label={`Hide ${inspectorName} panel`} onClick={inspectorResizer.toggle}>›</button>
+            <Select id="chat-inspector-select" ariaLabel="Panel" compact value={inspector} onChange={value => value === 'files' ? openFiles() : value === 'artifacts' ? showArtifacts() : showLocal()} options={[{ value: 'files', label: 'Repositories' }, { value: 'artifacts', label: 'Artifacts' }, { value: 'local', label: 'Local Connect' }]} />
           </div>}
           <div id="chat-inspector-files" className="local-panel-content" hidden={inspector !== 'files'} aria-hidden={inspector !== 'files' || undefined} inert={inspector !== 'files'}>
-            <WorktreeFiles onOpen={file => setViewer({ ...file, kind: 'worktree' })} onSessionExpired={onSessionExpired} />
+            <RepositoryFiles onOpen={file => setViewer({ ...file, kind: 'file' })} onSessionExpired={onSessionExpired} />
           </div>
           <div id="chat-inspector-artifacts" className="local-panel-content" hidden={inspector !== 'artifacts'} aria-hidden={inspector !== 'artifacts' || undefined} inert={inspector !== 'artifacts'}>
             {inspector === 'artifacts' && <ArtifactsPanel projects={projects.map(entry => ({ key: entry.key, name: entry.plain }))} focusArtifact={artifactFocus} onFocusCleared={() => setArtifactFocus(null)} onOpen={artifact => setViewer({ kind: 'artifact', id: artifact.id, name: artifact.name })} onSessionExpired={onSessionExpired} />}

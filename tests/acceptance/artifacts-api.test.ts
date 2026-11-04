@@ -18,7 +18,7 @@ let app: Awaited<ReturnType<typeof createApp>>;
 let cookie: string;
 const origin = 'http://localhost:3000';
 const password = 'Synthetic-Artifacts-Password-2026!';
-const settings = () => ({ databasePath: join(directory, 'app.sqlite'), baseUrl: origin, authSecret: 'synthetic-artifacts-auth-not-real-credentials', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS });
+const settings = () => ({ databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-artifacts-auth-not-real-credentials', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS });
 const call = (method: 'GET' | 'POST' | 'DELETE', url: string, payload?: object, auth = cookie) => app.inject({ method, url, headers: { origin, cookie: auth }, ...(payload ? { payload } : {}) });
 const login = async (email: string, secret: string) => (await app.inject({ method: 'POST', url: '/api/auth/sign-in/email', headers: { origin }, payload: { email, password: secret } })).cookies.map(entry => `${entry.name}=${entry.value}`).join('; ');
 const session = async () => (await call('POST', '/api/chat/sessions', { agentKey: 'ceo', harness: 'claude', model: 'sonnet' })).json().session.id as string;
@@ -69,7 +69,7 @@ it('denies other users access, including the artifact download', async () => {
 it.runIf(process.platform === 'linux')('materializes inputs and retains safe output before cleanup without duplicating it', async () => {
   const id = await session(); const input = (await upload()).json().artifact;
   const user = (await call('GET', '/api/session')).json().user;
-  const connection = await connectionFor(join(directory, 'app.sqlite'));
+  const connection = await connectionFor(join(directory, 'app.db'));
   try {
     const persistence = await openPersistence(connection);
     const actions = createArtifactActions({ persistence, root: join(directory, 'artifacts'), now: () => new Date() });
@@ -96,7 +96,7 @@ it('enforces file-count quotas and rejects the same user in another organization
   for (let index = 0; index < 50; index++) expect((await upload(`note-${index}.txt`, '')).statusCode).toBe(201);
   expect((await upload()).statusCode).toBe(400);
   const user = (await call('GET', '/api/session')).json().user;
-  const connection = await connectionFor(join(directory, 'app.sqlite'));
+  const connection = await connectionFor(join(directory, 'app.db'));
   const persistence = await openPersistence(connection);
   const org = await persistence.organizations.create({ key: 'OTH', name: 'Other', createdBy: user.id }, new Date());
   const response = await app.inject({ method: 'GET', url: '/api/artifacts', headers: { origin, cookie, 'x-zorg-organization': org.id } });
@@ -130,7 +130,7 @@ it.runIf(process.platform === 'linux')('retains generated output on runtime fail
 it('keeps live bytes when deletion rolls back and detects byte corruption', async () => {
   const id = await session(); const artifact = (await upload()).json().artifact;
   const user = (await call('GET', '/api/session')).json().user;
-  const persistence = await openPersistence(await connectionFor(join(directory, 'app.sqlite')));
+  const persistence = await openPersistence(await connectionFor(join(directory, 'app.db')));
   const owner = { id: user.id, organizationId: user.organization.id };
   await expect(persistence.chat.remove(id, owner, async () => {
     throw new Error('Synthetic rollback');
@@ -143,7 +143,7 @@ it('keeps live bytes when deletion rolls back and detects byte corruption', asyn
 it.runIf(process.platform === 'linux')('recovers interrupted output before deleting ephemeral run folders at startup', async () => {
   const id = await session();
   const user = (await call('GET', '/api/session')).json().user;
-  const persistence = await openPersistence(await connectionFor(join(directory, 'app.sqlite')));
+  const persistence = await openPersistence(await connectionFor(join(directory, 'app.db')));
   const owner = { id: user.id, organizationId: user.organization.id };
   const begun = await persistence.chat.begin({ id, actor: owner, agentKey: 'ceo', harness: 'claude', presetSession: false, model: 'sonnet', effort: null, body: 'Make a report', now: new Date() });
   await persistence.artifacts.recordRunContext(owner, { sessionId: id, runId: begun.runId, projectKey: null }, new Date());
@@ -158,7 +158,7 @@ it.runIf(process.platform === 'linux')('recovers interrupted output before delet
 it.runIf(process.platform === 'linux')('pins output directories against replacement and retains safe files beside oversized outputs', async () => {
   const id = await session();
   const user = (await call('GET', '/api/session')).json().user;
-  const persistence = await openPersistence(await connectionFor(join(directory, 'app.sqlite')));
+  const persistence = await openPersistence(await connectionFor(join(directory, 'app.db')));
   const actions = createArtifactActions({ persistence, root: join(directory, 'artifacts'), now: () => new Date() });
   const owner = { id: user.id, organizationId: user.organization.id };
   const cwd = join(directory, 'pinned-run');

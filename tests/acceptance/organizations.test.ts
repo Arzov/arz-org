@@ -13,7 +13,7 @@ describe('organizations: first-run setup, memberships, roles and isolation', () 
   let directory: string;
   let app: Awaited<ReturnType<typeof createApp>>;
   const settings = (extra: Partial<AppOptions> = {}): AppOptions => ({
-    databasePath: join(directory, 'app.sqlite'), baseUrl: origin,
+    databasePath: join(directory, 'app.db'), baseUrl: origin,
     authSecret: 'synthetic-organizations-key-not-real-credentials', setupTokenFile: join(directory, 'setup-token'), ...extra,
   });
   const call = (method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', url: string, cookie?: string, payload?: object, organization?: string) =>
@@ -61,7 +61,7 @@ describe('organizations: first-run setup, memberships, roles and isolation', () 
   it('keeps tasks and chats inside the active organization and refuses organizations the person is not in', async () => {
     const { owner } = await setUp();
     const arzov = (await call('GET', '/api/session', owner)).json().user.organization.id as string;
-    const store = await openPersistence(await connectionFor(join(directory, 'app.sqlite')));
+    const store = await openPersistence(await connectionFor(join(directory, 'app.db')));
     const ownerId = (await store.findUser('owner@example.com'))!.id;
     const acme = await store.organizations.create({ key: 'ACM', name: 'Acme', createdBy: ownerId }, new Date());
     const stranger = await store.organizations.create({ key: 'STR', name: 'Stranger', createdBy: ownerId }, new Date());
@@ -132,7 +132,7 @@ describe('organizations: first-run setup, memberships, roles and isolation', () 
     const { owner } = await setUp();
     const memberToken = await invite(owner, 'member@example.com');
     await call('POST', '/api/invitations/accept', undefined, { token: memberToken, password });
-    const store = await openPersistence(await connectionFor(join(directory, 'app.sqlite')));
+    const store = await openPersistence(await connectionFor(join(directory, 'app.db')));
     const acme = await store.organizations.create({ key: 'ACM', name: 'Acme', createdBy: (await store.findUser('owner@example.com'))!.id }, new Date());
     const token = await invite(owner, 'member@example.com', acme.id);
     expect((await call('GET', `/api/invitations/${token}`)).json()).toEqual({ organization: { name: 'Acme' }, email: 'member@example.com', existingAccount: true });

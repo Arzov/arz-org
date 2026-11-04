@@ -14,7 +14,7 @@ const catalog = {
   agents: [{ key: 'ceo', name: 'CEO', role: 'ceo', profiles: ['claude', 'codex', 'opencode'] }, { key: 'worker', name: 'Worker', role: 'general', reportsTo: 'ceo' }],
 };
 const at = '2026-10-26T00:00:00Z';
-const session = (id: string, title: string, extra: Partial<ChatSession> = {}): ChatSession => ({ id, agentKey: 'ceo', title, harness: 'claude', model: 'sonnet', effort: null, projectKey: null, createdAt: at, updatedAt: at, ...extra });
+const session = (id: string, title: string, extra: Partial<ChatSession> = {}): ChatSession => ({ id, agentKey: 'ceo', title, harness: 'claude', model: 'sonnet', effort: null, projectKey: null, repositories: [], createdAt: at, updatedAt: at, ...extra });
 const run = (status: 'running' | 'succeeded' | 'failed', extra = {}) => ({ id: 'r1', agentKey: 'ceo' as const, harness: 'claude' as const, model: 'sonnet', effort: null, origin: 'selected' as const, parentRunId: null, status, description: '', error: null, errorKind: null, stopped: false, startedAt: at, finishedAt: status === 'running' ? null : '2026-10-26T00:00:12Z', ...extra });
 const message = (role: 'user' | 'ceo' | 'worker', body: string, id: string = role) => ({ id, role, authorId: null, runId: 'r1', body, createdAt: at });
 const step = (id: string, kind: ChatActivity['kind'], agent: 'ceo' | 'worker', text: string): ChatActivity => ({ id, runId: 'r1', kind, agent, text, createdAt: at });
@@ -119,6 +119,42 @@ describe('chat screen', () => {
     await userEvent.type(screen.getByLabelText('Message'), 'Without it');
     await userEvent.click(screen.getByRole('button', { name: 'Send' }));
     await waitFor(() => expect(bodyOf(fetchMock, '/api/chat/sessions/s1/messages')[1]).toMatchObject({ body: 'Without it', projectKey: null }));
+  });
+
+  it('references one or more repositories: picked for a new chat from the person’s GitHub, then changed on a later message', async () => {
+    const created = session('s1', 'Compare', { repositories: ['acme/web', 'acme/api'] });
+    let current = created;
+    const fetchMock = stubFetch(async (path, init) => {
+      if (path === '/api/repositories') return json({ repositories: [{ fullName: 'acme/web' }, { fullName: 'acme/api' }, { fullName: 'acme/docs' }] });
+      if (path === '/api/chat/sessions' && init?.method === 'POST') return json({ session: created }, 201);
+      if (path === '/api/chat/sessions') return json({ sessions: [current] });
+      if (path.endsWith('/messages')) {
+        const sent = JSON.parse(String(init!.body));
+        if (sent.repositories !== undefined) current = { ...current, repositories: sent.repositories };
+        return json({ thread: { session: current, messages: [], runs: [], activity: [] } }, 202);
+      }
+      return json({ session: current, messages: [], runs: [], activity: [] });
+    });
+    render(<Chat catalog={catalog} onSessionExpired={vi.fn()} />);
+    const picker = await screen.findByRole('button', { name: 'Reference repositories' });
+    expect(picker).toHaveTextContent('No repositories');
+    await userEvent.click(picker);
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'acme/web' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'acme/api' }));
+    await userEvent.keyboard('{Escape}');
+    expect(picker).toHaveTextContent('2 repositories');
+    await userEvent.type(screen.getByLabelText('Message'), 'Compare');
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(bodyOf(fetchMock, '/api/chat/sessions')[0]).toMatchObject({ repositories: ['acme/web', 'acme/api'] });
+    expect(bodyOf(fetchMock, '/api/chat/sessions/s1/messages')[0]).not.toHaveProperty('repositories');
+    const thread = await screen.findByRole('button', { name: 'Reference repositories' });
+    await waitFor(() => expect(thread).toHaveTextContent('2 repositories'));
+    await userEvent.click(thread);
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'acme/web' }));
+    await userEvent.keyboard('{Escape}');
+    await userEvent.type(screen.getByLabelText('Message'), 'Only the API');
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(bodyOf(fetchMock, '/api/chat/sessions/s1/messages')[1]).toMatchObject({ body: 'Only the API', repositories: ['acme/api'] }));
   });
 
   it('says, for each project, how many of its repositories the person can reach on GitHub', async () => {
@@ -448,8 +484,8 @@ it('keeps Local Connect on the Chats screen, independent of a selected conversat
   await userEvent.click(screen.getByRole('button', { name: 'Show local panel' }));
   expect(screen.queryByText('Inspector panel')).toBeNull();
   await userEvent.click(screen.getByRole('combobox', { name: 'Panel' }));
-  await userEvent.click(screen.getByRole('option', { name: 'Files' }));
-  expect(screen.getByRole('combobox', { name: 'Panel' })).toHaveTextContent('Files');
+  await userEvent.click(screen.getByRole('option', { name: 'Repositories' }));
+  expect(screen.getByRole('combobox', { name: 'Panel' })).toHaveTextContent('Repositories');
   await userEvent.click(screen.getByRole('combobox', { name: 'Panel' }));
   await userEvent.click(screen.getByRole('option', { name: 'Local Connect' }));
   expect(screen.getByRole('combobox', { name: 'Panel' })).toHaveTextContent('Local Connect');

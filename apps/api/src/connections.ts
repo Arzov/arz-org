@@ -8,6 +8,8 @@ import { CloneError, type createClones } from '../../../packages/runner/src/clon
 import type { createWorktrees } from '../../../packages/runner/src/worktrees.ts';
 import { ClaudeAuthError, type ClaudeAuth } from '../../../packages/runner/src/claude-auth.ts';
 import { IdentityError, type createGitIdentity } from '../../../packages/runner/src/git-identity.ts';
+import { previewBytes, SECRET_NAME } from './file-preview.ts';
+import { TaskError } from '../../../packages/domain/src/tasks.ts';
 import type { createRepositoryAccess } from '../../../packages/runner/src/repository-access.ts';
 
 /** One person's runtime and connector services; each one is optional so tests and minimal installs can omit it. */
@@ -23,7 +25,7 @@ export interface Connections {
   clones?: ReturnType<typeof createClones>;
   worktrees?: ReturnType<typeof createWorktrees>;
   opencode?: Pick<ReturnType<typeof createOpenCodeCredentials>, 'list' | 'getApiKey' | 'getUnifiedStatus' | 'setUnifiedApiKey' | 'removeUnifiedApiKey'>;
-  repositories?: Pick<ReturnType<typeof createGitHub>, 'repositories' | 'repository'> & Partial<Pick<ReturnType<typeof createGitHub>, 'linkedPullRequests' | 'validationAccess' | 'validationBranch' | 'validationIdentity' | 'assertValidationIdentity' | 'readRevisionFile'>>;
+  repositories?: Pick<ReturnType<typeof createGitHub>, 'repositories' | 'repository'> & Partial<Pick<ReturnType<typeof createGitHub>, 'branches' | 'contents' | 'linkedPullRequests' | 'validationAccess' | 'validationBranch' | 'validationIdentity' | 'assertValidationIdentity' | 'readRevisionFile'>>;
   usage?: { usage(refresh?: boolean, harness?: Harness): Promise<RuntimeUsage[]> };
 }
 /** Connections are personal: every signed-in user connects and uses their own subscriptions and GitHub. */
@@ -32,6 +34,7 @@ export type UserConnections = (userId: string) => Connections;
 const keyInput = z.strictObject({ apiKey: z.string().min(1).max(512) });
 const repositoryParams = z.strictObject({ owner: z.string().min(1).max(100), name: z.string().min(1).max(100) });
 const codeInput = z.strictObject({ code: z.string().max(4096) });
+const browseQuery = z.object({ ref: z.string().min(1).max(255), path: z.string().max(512).default('') });
 const usageQuery = z.object({ refresh: z.string().optional(), harness: z.enum(HARNESSES).optional() });
 const identityInput = z.strictObject({ name: z.string().max(200), email: z.string().max(300) });
 type Authorize = (request: FastifyRequest, reply: FastifyReply) => Promise<{ id: string; name?: string; organizationId?: string; role?: string } | undefined>;
@@ -133,6 +136,30 @@ export function registerConnectionRoutes(server: FastifyInstance, options: {
     if (!user) return;
     return route('repositories', async (github) => ({ repositories: await github.repositories() }))(request, reply);
   });
+  // Browsing a branch without a worktree reads GitHub with the person's own login; nothing is cloned.
+  server.get('/api/repositories/:owner/:name/branches', route('repositories', async (github, request) => {
+    const { owner, name } = repositoryParams.parse(request.params);
+    if (!github.branches) throw new GitHubError(503, 'GitHub branches are unavailable');
+    return { branches: await github.branches(`${owner}/${name}`) };
+  }));
+  server.get('/api/repositories/:owner/:name/tree', route('repositories', async (github, request) => {
+    const { owner, name } = repositoryParams.parse(request.params);
+    const { ref, path } = browseQuery.parse(request.query);
+    if (!github.contents) throw new GitHubError(503, 'GitHub contents are unavailable');
+    const result = await github.contents(`${owner}/${name}`, ref, path);
+    if (result.type !== 'dir') throw new GitHubError(409, 'Not a folder');
+    return { entries: result.entries.map(entry => ({ ...entry, status: null, sensitive: SECRET_NAME.test(entry.name) })), truncated: false };
+  }));
+  server.get('/api/repositories/:owner/:name/file', route('repositories', async (github, request) => {
+    const { owner, name } = repositoryParams.parse(request.params);
+    const { ref, path } = browseQuery.parse(request.query);
+    if (!path) throw new GitHubError(400, 'Choose a file');
+    if (!github.contents) throw new GitHubError(503, 'GitHub contents are unavailable');
+    const result = await github.contents(`${owner}/${name}`, ref, path);
+    if (result.type !== 'file') throw new GitHubError(409, 'Not a file');
+    try { return previewBytes(result.bytes, path); }
+    catch (error) { if (error instanceof TaskError) throw new GitHubError(error.statusCode, error.message); throw error; }
+  }));
   server.get('/api/repositories/:owner/:name', route('repositories', (github, request) => {
     const { owner, name } = repositoryParams.parse(request.params);
     return github.repository(`${owner}/${name}`);

@@ -45,12 +45,12 @@ describe('dynamic organization definitions', () => {
   });
 
   it('loads additional projects with their own acronym, repositories and skill prefix', async () => {
-    await addProject(root, { key: 'website', name: 'Website', acronym: 'WEB', repositories: [{ github: 'Arzov/web-site', layer: 'Website', purpose: 'Public site.' }] });
+    await addProject(root, { key: 'website', name: 'Website', acronym: 'WEB', repositories: [{ github: 'Arzov/web-site', purpose: 'Public site.' }] });
     await addSkill(root, 'web-tch-publishing');
     const config = await loadConfiguration(root);
     expect(config.projects.map((project) => project.key)).toEqual(['arzov', 'streeling', 'website']);
     expect(config.projects.find((project) => project.key === 'website')).toMatchObject({
-      acronym: 'WEB', description: 'Website is a synthetic project.', repositories: [{ github: 'Arzov/web-site', layer: 'Website', purpose: 'Public site.' }],
+      acronym: 'WEB', description: 'Website is a synthetic project.', repositories: [{ github: 'Arzov/web-site', purpose: 'Public site.' }],
     });
     expect(config.skills.find((skill) => skill.name === 'web-tch-publishing')).toMatchObject({ project: 'website', key: 'arzov/web-tch-publishing' });
     expect(config.skills.find((skill) => skill.name === 'stg-tch-deployment')?.project).toBe('streeling');

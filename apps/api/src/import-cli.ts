@@ -1,5 +1,3 @@
-import { resolve } from 'node:path';
-import { existsSync } from 'node:fs';
 import { connectPostgres } from '../../../packages/persistence/src/index.ts';
 import { databaseUrl } from './database-startup.ts';
 import { importArguments, importForOperator, OperatorImportError } from './operator-import.ts';
@@ -10,7 +8,7 @@ import { importArguments, importForOperator, OperatorImportError } from './opera
  */
 async function main() {
   const args = importArguments(process.argv.slice(2));
-  const url = databaseUrl(process.env.DATABASE_URL, existsSync(resolve(process.env.ARZ_DATA_DIR ?? 'var', 'app.sqlite')));
+  const url = databaseUrl(process.env.DATABASE_URL);
   console.info(await importForOperator(args, await connectPostgres(url)));
 }
 
