@@ -61,7 +61,7 @@ function WorkBlock({ run, steps, reports, delegated, onArtifact, local, localSlo
   const running = agentRunning || !!local?.active;
   if (!running && !steps.length && !reports.length && !local) return null;
   const count = `${steps.length} ${steps.length === 1 ? 'step' : 'steps'}`;
-  const label = agentRunning ? 'Working' : local?.waiting ? 'Waiting for your approval' : local?.active ? 'Working on your computer' : run.stopped ? 'Stopped' : `Worked for ${duration(run)}`;
+  const label = agentRunning ? 'Working' : local?.waiting ? 'Pending approval' : local?.active ? 'Working on your computer' : run.stopped ? 'Stopped' : `Worked for ${duration(run)}`;
   const spinning = agentRunning || (!!local?.active && !local.waiting);
   return <details className="work-block" open={running || local?.attention || undefined}>
     <summary>
@@ -115,6 +115,7 @@ export function ChatThread({ sessionId, agents = [], projects, referenceOptions 
   const [localWork, setLocalWork] = useState<LocalWork | null>(null);
   const [localSlot, setLocalSlot] = useState<HTMLDivElement | null>(null);
   const [localFallback, setLocalFallback] = useState<HTMLDivElement | null>(null);
+  const [approvalSlot, setApprovalSlot] = useState<HTMLDivElement | null>(null);
   const connectAsked = useRef(false);
   const connectionRequested = useCallback((requested: boolean) => {
     if (requested && !connectAsked.current) onLocalConnect?.();
@@ -285,6 +286,7 @@ export function ChatThread({ sessionId, agents = [], projects, referenceOptions 
             <div className="turn-agent">
               <div className="turn-agent-label"><strong>CEO</strong><span>{HARNESS_NAMES[run.harness]} · {run.model}{run.effort ? ` · ${run.effort}` : ''}</span></div>
               {messages.filter(message => message.role === 'ceo').map(answer)}
+              {latest && <div ref={setApprovalSlot} className="turn-approval" />}
               {run.status === 'failed' && run.error && (run.stopped
                 ? <p className="notice">Stopped. Send a new message to continue.</p>
                 : <p className="error"><CircleAlert size={16} aria-hidden="true" />{runFailure(run)}</p>)}
@@ -297,7 +299,7 @@ export function ChatThread({ sessionId, agents = [], projects, referenceOptions 
         <div className="chat-local-work" ref={setLocalFallback} />
         {(() => {
           const target = (topRuns.length && localWork && localSlot?.isConnected ? localSlot : null) ?? localFallback;
-          return target && createPortal(<LocalReviewCard sessionId={sessionId} mode="work" onSessionExpired={onSessionExpired} onWork={setLocalWork} onConnectionRequested={connectionRequested} />, target);
+          return target && createPortal(<LocalReviewCard sessionId={sessionId} mode="work" onSessionExpired={onSessionExpired} onWork={setLocalWork} onConnectionRequested={connectionRequested} approvalTarget={approvalSlot?.isConnected ? approvalSlot : null} />, target);
         })()}
       </div>
     </div>

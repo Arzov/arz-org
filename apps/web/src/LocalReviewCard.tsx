@@ -1,5 +1,6 @@
 import { Check, Copy, LoaderCircle, MonitorSmartphone, Terminal } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ApiError, failureMessage, request } from './api';
 
 interface Capabilities { platform: string; arch: string; elevated?: boolean; git: { available: boolean }; githubCli: { available: boolean; authenticated?: boolean }; docker: { available: boolean; usable?: boolean }; worktreesRoot?: string; deviceProviders?: { id: string; available: boolean }[] }
@@ -43,12 +44,14 @@ export interface LocalWork { active: boolean; waiting: boolean; attention: boole
  * The Chats-level local connection: one card with the command to start the runner, an approval for that computer,
  * and the exact action consent. Opening it contacts nothing on the host.
  */
-export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpired, onConnectionChange, onLocalStatusChange, onOfferChange, onWork, onConnectionRequested, launcherVisible = true }: {
+export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpired, onConnectionChange, onLocalStatusChange, onOfferChange, onWork, onConnectionRequested, approvalTarget, launcherVisible = true }: {
   sessionId?: string; mode?: 'connection' | 'work'; onSessionExpired: () => void; onConnectionChange?: (state: 'none' | 'online' | 'offline') => void; onLocalStatusChange?: (status: string | null) => void; onOfferChange?: (present: boolean) => void;
   /** Work mode: the runner state for the agent's work block, or null when there is nothing local to show. */
   onWork?: (work: LocalWork | null) => void;
   /** Work mode: the agent asked for a computer and none is connected yet. */
   onConnectionRequested?: (requested: boolean) => void;
+  /** Work mode: where the approval goes in the conversation, under the agent's explanation, outside the collapsible work block. */
+  approvalTarget?: HTMLElement | null;
   /** The launcher stays hidden until the person asks to connect from the panel. */
   launcherVisible?: boolean;
 }) {
@@ -301,27 +304,36 @@ export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpir
       <button type="button" className="primary" onClick={() => void start(view)}>{job ? 'Retry local review' : 'Start local review'}</button>
     </div>}
     {mode === 'work' && live && <div className="local-review-card-step">
-      {live.sourceKind === 'worktree-snapshot' && live.sourceDigest && live.sourceFiles && <section aria-label="Workspace source transfer">
-        <p>Frozen snapshot <code>{live.sourceDigest.slice(0, 12)}</code> from commit <code>{live.commitSha.slice(0, 12)}</code>. Files:</p>
-        <ul>{live.sourceFiles.slice(0, 40).map(file => <li key={file.path}><code>{file.path}</code> · {file.size} bytes</li>)}</ul>
-        {live.sourceFiles.length > 40 && <p className="form-note">and {live.sourceFiles.length - 40} more files</p>}
-        <p className="notice is-warning">Filenames cannot prove the absence of secrets. Transfer only files you intend to review on that computer.</p>
-        {live.status === 'awaiting_source_approval' && <button type="button" disabled={pending} onClick={() => void approveSource(view)}>Approve transferring these files</button>}
-      </section>}
+      {live.sourceKind === 'worktree-snapshot' && live.sourceDigest && live.status !== 'awaiting_source_approval' && <p className="form-note">Frozen snapshot <code>{live.sourceDigest.slice(0, 12)}</code> from commit <code>{live.commitSha.slice(0, 12)}</code>.</p>}
       {live.guided?.proposal && <section aria-label="Agent-guided action">
-        <p>Exact command: <code>{[live.guided.proposal.executable, ...live.guided.proposal.args].join(' ')}</code></p>
-        <p className="form-note">In <code>{live.guided.proposal.cwd}</code> · target {live.guided.proposal.target} · mode {live.guided.proposal.mode ?? 'command'} · privilege {live.guided.proposal.privilege} · network {live.guided.proposal.network}</p>
-        <p>Effects: {live.guided.proposal.effects.join('; ')}</p>
-        {live.guided.proposal.installation && <p>Installs {live.guided.proposal.source} {live.guided.proposal.version}. It persists on this computer after the review.</p>}
-        {live.guided.state === 'awaiting_approval'
-          ? <div className="form-actions"><button type="button" className="primary" disabled={pending} aria-busy={pendingLabel === 'approving' || undefined} onClick={() => void approveAction(view)}>{pendingLabel === 'approving' ? <><LoaderCircle className="spinner" size={14} aria-hidden="true" />Approving…</> : live.guided.proposal.installation ? 'Install and continue' : live.guided.proposal.privilege === 'elevated' ? 'Run as administrator' : 'Approve this action'}</button></div>
-          : <p className="form-note">Executing under the consent for this repository session; you can disconnect at any time.</p>}
+        <p>Command: <code>{[live.guided.proposal.executable, ...live.guided.proposal.args].join(' ')}</code></p>
+        <p className="form-note">target {live.guided.proposal.target} · mode {live.guided.proposal.mode ?? 'command'} · privilege {live.guided.proposal.privilege} · network {live.guided.proposal.network}</p>
+        <p className="form-note">{live.guided.state === 'awaiting_approval' ? 'Pending your approval in the chat.' : 'Executing under the consent for this repository session; you can disconnect at any time.'}</p>
       </section>}
       {!live.guided?.proposal && <p className="form-note">The agent analyzes this job and proposes one exact action; nothing runs before you approve it.</p>}
       {live.guided?.result && <p className={live.guided.result.outcome === 'completed' ? 'notice' : 'notice is-warning'}>{live.guided.result.summary}</p>}
     </div>}
   </>;
-  if (mode === 'work') return <section className="local-turn" aria-label="Local work">{content}</section>;
+  // The decision lives in the conversation, under the agent's explanation, so a collapsed work block never hides it.
+  const proposal = live?.guided?.state === 'awaiting_approval' ? live.guided.proposal : undefined;
+  const approval = mode !== 'work' || !live ? null
+    : live.status === 'awaiting_source_approval' && live.sourceDigest && live.sourceFiles ? <section className="local-approval" aria-label="Approval needed">
+      <p><strong>Approval needed:</strong> transfer this frozen snapshot <code>{live.sourceDigest.slice(0, 12)}</code> of commit <code>{live.commitSha.slice(0, 12)}</code> to your computer.</p>
+      <ul>{live.sourceFiles.slice(0, 40).map(file => <li key={file.path}><code>{file.path}</code> · {file.size} bytes</li>)}</ul>
+      {live.sourceFiles.length > 40 && <p className="form-note">and {live.sourceFiles.length - 40} more files</p>}
+      <p className="notice is-warning">Filenames cannot prove the absence of secrets. Transfer only files you intend to review on that computer.</p>
+      <div className="form-actions"><button type="button" className="primary" disabled={pending} onClick={() => void approveSource(view)}>Approve transferring these files</button></div>
+    </section>
+    : proposal ? <section className="local-approval" aria-label="Approval needed">
+      <p><strong>Approval needed</strong> to run on your computer:</p>
+      <pre className="work-output">{[proposal.executable, ...proposal.args].join(' ')}</pre>
+      <p className="form-note">In <code>{proposal.cwd}</code> · {proposal.target === 'container' ? 'in a Docker container' : proposal.target === 'device' ? 'on an emulator or device' : 'directly on your computer'} · network {proposal.network} · privilege {proposal.privilege}</p>
+      <p>Effects: {proposal.effects.join('; ')}</p>
+      {proposal.installation && <p>Installs {proposal.source} {proposal.version}. It persists on this computer after the review.</p>}
+      {error && <p className="error" role="alert">{error}</p>}
+      <div className="form-actions"><button type="button" className="primary" disabled={pending} aria-busy={pendingLabel === 'approving' || undefined} onClick={() => void approveAction(view)}>{pendingLabel === 'approving' ? <><LoaderCircle className="spinner" size={14} aria-hidden="true" />Approving…</> : proposal.installation ? 'Install and continue' : proposal.privilege === 'elevated' ? 'Run as administrator' : 'Approve this action'}</button></div>
+    </section> : null;
+  if (mode === 'work') return <section className="local-turn" aria-label="Local work">{content}{approval && (approvalTarget ? createPortal(approval, approvalTarget) : approval)}</section>;
   return <section className="local-review-card" aria-label="Local review">{content}</section>;
 }
 
@@ -338,12 +350,12 @@ function localWork(view: View, busy: boolean): LocalWork | null {
   const where = proposal?.target === 'container' ? 'in a container' : proposal?.target === 'device' ? 'on a device' : 'on your computer';
   const detail = job?.activity?.at(-1)?.text;
   const waiting = !!live && (live.status === 'awaiting_source_approval' || live.status === 'awaiting_approval' || state === 'awaiting_approval');
-  const base = { waiting, attention: waiting, ...(detail ? { detail } : {}) };
+  const base = { waiting, attention: false, ...(detail ? { detail } : {}) };
   if (job?.status === 'failed') return { ...base, active: false, attention: true, step: `Local inspection failed${job.failure ? ` (${job.failure})` : ''}` };
   if (view.automationError) return { ...base, active: false, attention: true, step: view.automationError };
   if (!devices.length) return busy ? { ...base, active: true, step: 'Waiting for your computer to connect' } : null;
   if (!online && live) return { ...base, active: false, attention: true, step: 'Your computer is offline: start the runner again to continue' };
-  if (waiting) return { ...base, active: true, step: live!.status === 'awaiting_source_approval' ? 'Waiting for your approval to transfer the files' : `Waiting for your approval: ${shown}` };
+  if (waiting) return { ...base, active: true, step: live!.status === 'awaiting_source_approval' ? 'Pending your approval in the chat to transfer the files' : `Pending your approval in the chat: ${shown}` };
   if (state === 'running' || state === 'approved') return { ...base, active: true, step: `Running ${where}: ${shown}` };
   if (state === 'awaiting_proposal') return { ...base, active: true, step: 'Preparing the next local action' };
   if (live && (state === 'awaiting_analysis' || ['queued', 'inspecting', 'installing', 'starting'].includes(live.status))) return { ...base, active: true, step: 'Local runner: inspecting the repository' };

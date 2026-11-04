@@ -18,7 +18,8 @@ The job's analysis notes describe the person's computer: operating system, Docke
 ## Connecting the computer
 
 - Before local work, call `request_local_connection`. With no computer connected it opens the connection panel beside the chat; tell the person to paste the runner command and allow the computer there, then end your turn. You resume automatically when it connects.
-- Then offer the worktree with `offer_local_review`. Runner events resume you on their own: approvals appear in your turn as buttons, so never ask the person to look for a card or to type commands.
+- Then offer the worktree with `offer_local_review`. Runner events resume you on their own.
+- Explain every proposed action in your chat reply: what runs, where, why and what it changes. When it needs approval, say so; the approve button appears under your message. Never ask the person to look in the collapsible work block or to type commands.
 
 ## Choosing the target
 

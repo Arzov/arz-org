@@ -623,6 +623,11 @@ textarea.mono, input.mono { font-family: var(--font-mono); font-size: var(--text
 .work-step.is-local { color: var(--text); }
 .work-step.is-local.is-attention > svg { color: var(--warning, #b7791f); }
 .work-local:empty { display: none; }
+.turn-approval:empty { display: none; }
+.turn-approval { margin: 8px 0; }
+.local-approval { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--warning, #b7791f); border-radius: var(--radius, 8px); background: var(--surface, var(--bg)); font-size: var(--text-sm); }
+.local-approval p, .local-approval ul { margin: 0; }
+.local-approval .work-output { margin: 0; max-height: 160px; overflow: auto; padding: 6px 8px; border-radius: var(--radius-sm, 6px); background: var(--surface-2, var(--bg)); font-size: var(--text-xs); white-space: pre-wrap; overflow-wrap: anywhere; }
 .work-local { margin: 8px 0 0 26px; display: grid; gap: 8px; font-size: var(--text-sm); }
 .work-local .local-turn { display: grid; gap: 8px; }
 .work-local .local-turn section > p:first-child { margin: 0 0 4px; color: var(--muted); font-size: var(--text-xs); }
