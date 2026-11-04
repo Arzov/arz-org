@@ -17,17 +17,19 @@ type Persistence = Awaited<ReturnType<typeof openPersistence>>;
 
 const hash = (value: string) => createHash('sha256').update(value).digest('hex');
 const codeLifetimeMs = 5 * 60_000;
+/** How long the command from Connect local can pair a computer before the person must press it again. */
+const connectWindowMs = 10 * 60_000;
 const tokenLifetimeMs = 12 * 60 * 60_000;
 const onlineLifetimeMs = 30_000;
 
 export class LocalReviewError extends Error {
-  constructor(readonly statusCode: 400 | 401 | 403 | 404 | 409 | 503, message: string) { super(message); }
+  constructor(readonly statusCode: 400 | 401 | 403 | 404 | 409 | 410 | 503, message: string) { super(message); }
 }
 
 interface Pairing { actorId: string; organizationId: string; expiresAt: Date }
 interface Device { id: string; actorId: string; organizationId: string; offerId?: string; tokenHash: string; capabilities: z.infer<typeof localRunnerCapabilitiesSchema>; expiresAt: Date; lastSeenAt: Date; revoked: boolean }
 /** A review offered inside one chat thread: the person sees a button instead of a navigation instruction. */
-interface Offer { id: string; sessionId?: string; worktreeId: string; repository: string; branch: string; actorId: string; organizationId: string; createdAt: Date; autonomy?: 'repository-user'; connectionOnly?: boolean }
+interface Offer { id: string; sessionId?: string; worktreeId: string; repository: string; branch: string; actorId: string; organizationId: string; createdAt: Date; autonomy?: 'repository-user'; connectionOnly?: boolean; connectBy?: Date }
 /** Pairing started by the runner itself, so no code is transcribed. The secret never leaves the runner. */
 interface PendingPairing { code: string; secretHash: string; offerId: string; capabilities: z.infer<typeof localRunnerCapabilitiesSchema>; actorId?: string; organizationId?: string; authorized: boolean; expiresAt: Date }
 type JobStatus = 'awaiting_source_approval' | 'queued' | 'inspecting' | 'plan_ready' | 'installing' | 'awaiting_start' | 'starting' | 'ready' | 'failed' | 'stop_requested' | 'stopped';
@@ -192,6 +194,8 @@ export function createLocalReviewRuntime(options: {
     const now = options.now();
     devices.set(id, { id, actorId: actor.id, organizationId: actor.organizationId, ...(offerId ? { offerId } : {}), tokenHash, capabilities, expiresAt: new Date(now.getTime() + tokenLifetimeMs), lastSeenAt: now, revoked: false });
     tokens.set(tokenHash, id);
+    // Paired: the command's connection window has served its purpose.
+    if (offerId) { const offer = offers.get(offerId); if (offer) delete offer.connectBy; }
     notifyConnected(actor, id);
     return { device: { id }, token };
   }
@@ -292,12 +296,18 @@ export function createLocalReviewRuntime(options: {
         throw error instanceof TaskError ? new LocalReviewError(404, 'Chat session not found') : new LocalReviewError(503, 'Chat session is unavailable');
       });
       const mine = [...offers.values()].find(offer => offer.actorId === actor.id && offer.organizationId === actor.organizationId);
-      if (mine) return { id: mine.id, repository: mine.repository, branch: mine.branch, connectionOnly: !!mine.connectionOnly };
       const now = options.now();
+      // Each press opens a bounded window for its command to pair a computer.
+      const connectBy = new Date(now.getTime() + connectWindowMs);
+      if (mine) {
+        const paired = (await devicesFor(actor, mine.id)).length > 0;
+        if (!paired) mine.connectBy = connectBy;
+        return { id: mine.id, repository: mine.repository, branch: mine.branch, connectionOnly: !!mine.connectionOnly, ...(paired ? {} : { connectExpiresAt: connectBy.toISOString() }) };
+      }
       const offer: Offer = { id: randomUUID(), sessionId: actor.sessionId, worktreeId: '', repository: '', branch: '',
-        actorId: actor.id, organizationId: actor.organizationId, createdAt: now, connectionOnly: true };
+        actorId: actor.id, organizationId: actor.organizationId, createdAt: now, connectionOnly: true, connectBy };
       offers.set(offer.id, offer);
-      return { id: offer.id, repository: '', branch: '', connectionOnly: true };
+      return { id: offer.id, repository: '', branch: '', connectionOnly: true, connectExpiresAt: connectBy.toISOString() };
     },
     /** Everything the chat card needs; ownership is the chat session's own rule. */
     async sessionView(actor: TaskActor, sessionId: string) {
@@ -381,6 +391,7 @@ export function createLocalReviewRuntime(options: {
       const offerId = z.strictObject({ offerId: z.string().uuid() }).parse({ offerId: rawOfferId }).offerId;
       const offer = offers.get(offerId);
       if (!offer) throw new LocalReviewError(404, 'Local review offer not found');
+      if (offer.connectBy && offer.connectBy <= options.now()) throw new LocalReviewError(410, 'This connection command expired. Press Connect local again in the app and paste the new command.');
       const capabilities = localRunnerCapabilitiesSchema.safeParse(rawCapabilities);
       if (!capabilities.success) throw new LocalReviewError(400, 'Invalid local computer capabilities');
       for (const [key, entry] of pendingPairings) if (entry.offerId === offerId) pendingPairings.delete(key);

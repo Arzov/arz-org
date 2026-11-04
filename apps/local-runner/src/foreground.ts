@@ -441,7 +441,10 @@ export async function runForeground(api: string, input: ForegroundInput, signal:
   let claim: z.infer<typeof claimedSchema>;
   if (input.offerId) {
     const requested = z.object({ code: z.string().min(6), secret: z.string().min(32), expiresAt: z.string() })
-      .parse(await request('/api/local-review/pairings/request', { offerId: input.offerId, capabilities }));
+      .parse(await request('/api/local-review/pairings/request', { offerId: input.offerId, capabilities }).catch((error: unknown) => {
+        if (error instanceof RunnerApiError && (error.status === 410 || error.status === 404)) throw new Error('This connection command expired. Press Connect local again in the app and paste the new command.');
+        throw error;
+      }));
     process.stderr.write(`Approve this computer in the app. Pairing code ${requested.code} (expires ${requested.expiresAt}).\n`);
     let settled: z.infer<typeof claimedSchema> | undefined;
     while (!settled) {

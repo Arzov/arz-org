@@ -37,6 +37,8 @@ const failureHelp: Record<string, string> = {
 };
 const failureText = (error: unknown, fallback: string) => error instanceof ApiError && error.status < 500 ? (error.detail ?? fallback) : failureMessage(error, fallback);
 
+const WORK_ROOT_KEY = 'zorg.local.workRoot';
+
 /** What the local runner is doing now, shown in the agent's work block. */
 export interface LocalWork { active: boolean; waiting: boolean; attention: boolean; step: string; detail?: string }
 
@@ -64,7 +66,12 @@ export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpir
   const [pendingLabel, setPendingLabel] = useState('');
   const [connecting, setConnecting] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [workRoot, setWorkRoot] = useState('');
+  // The folder the person typed is a browser convenience: shown again next time, the runner still validates it.
+  const [workRoot, setWorkRoot] = useState(() => { try { return localStorage.getItem(WORK_ROOT_KEY) ?? ''; } catch { return ''; } });
+  const changeWorkRoot = (value: string) => {
+    setWorkRoot(value);
+    try { if (value.trim()) localStorage.setItem(WORK_ROOT_KEY, value); else localStorage.removeItem(WORK_ROOT_KEY); } catch { /* storage unavailable */ }
+  };
   const mounted = useRef(true);
   const loadVersion = useRef(0);
   const autoStartedFor = useRef('');
@@ -254,7 +261,7 @@ export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpir
       <p className="form-note">Output may contain sensitive information and is sent to this server. For long-running services, only startup output is shown.</p></section>}
     {mode === 'connection' && launcherVisible && !elevatedSession && <div className="local-review-card-step">
       <p>{devices.length ? 'Your computer is connected without administrator rights. To install tools, disconnect it and start an administrator session with this command:' : 'Paste this in any folder on your computer and leave it open:'}</p>
-      <label className="form-note">Work folder<input aria-label="Work folder" placeholder="~/Zorg" value={workRoot} onChange={event => setWorkRoot(event.target.value)} /></label>
+      <label className="form-note">Work folder<input aria-label="Work folder" placeholder="~/Zorg" value={workRoot} onChange={event => changeWorkRoot(event.target.value)} /></label>
       <p className="form-note">Clones and worktrees will be stored in {devices[0]?.capabilities.worktreesRoot ?? '~/Zorg'}. The runner validates and saves the folder; the server never chooses it.</p>
       {command
         ? <div className="device-code"><code className="device-code-value">{command}</code>

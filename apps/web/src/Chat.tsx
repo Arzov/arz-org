@@ -62,6 +62,7 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, taskDr
   const [localOffer, setLocalOffer] = useState(false);
   const [connectRequested, setConnectRequested] = useState(false);
   const [connectingLocal, setConnectingLocal] = useState(false);
+  const [connectUntil, setConnectUntil] = useState<number | null>(null);
   const [disconnectingLocal, setDisconnectingLocal] = useState(false);
   const [connectHint, setConnectHint] = useState('');
   const [localReviewVersion, setLocalReviewVersion] = useState(0);
@@ -130,14 +131,31 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, taskDr
     setArtifactFocus({ id, version: ++artifactFocusVersion.current });
   }
 
+  // Connected, or the command's window ran out: the button is usable again.
+  useEffect(() => {
+    if (connectUntil === null) return;
+    if (localConnection !== 'none') { setConnectUntil(null); setConnectingLocal(false); return; }
+    const timer = setTimeout(() => {
+      setConnectUntil(null); setConnectingLocal(false);
+      setConnectHint('The connection command expired before a computer connected. Press Connect local again for a new one.');
+    }, Math.max(0, connectUntil - Date.now()));
+    return () => clearTimeout(timer);
+  }, [connectUntil, localConnection]);
+
   async function openLocal() {
     if (connectingLocal) return;
     filesPanel.collapse(); artifactsPanel.collapse(); setConnectHint(''); setConnectRequested(true); localPanel.open();
-    if (localOffer) return;
+    // Already connected: nothing to wait for. Otherwise every press opens a fresh window for the command.
+    if (localConnection !== 'none') return;
     setConnectingLocal(true);
-    try { await request('/api/local-review/connections', {}); }
+    try {
+      const data = await (await request('/api/local-review/connections', {})).json() as { offer?: { connectExpiresAt?: string } };
+      // Stay busy until the computer connects or the pasted command can no longer pair it.
+      const until = Date.parse(data.offer?.connectExpiresAt ?? '');
+      if (Number.isFinite(until) && until > Date.now()) { setConnectUntil(until); return; }
+    }
     catch (caught) { if (caught instanceof ApiError && caught.status === 401) onSessionExpired(); else setConnectHint(failureMessage(caught, 'Unable to open the local connection.')); }
-    finally { setConnectingLocal(false); }
+    setConnectingLocal(false);
   }
 
   async function disconnectLocal() {
@@ -243,10 +261,10 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, taskDr
           <div id="chat-inspector-local" className="local-panel-content" hidden={inspector !== 'local'} aria-hidden={inspector !== 'local' || undefined} inert={inspector !== 'local'}>
             <p className="form-note">Connect your computer so the agent can clone repositories and run local checks. Nothing runs until you approve an action.</p>
             <div className="local-panel-bar">{localConnection === 'none'
-              ? <button type="button" className="primary" disabled={connectingLocal} aria-busy={connectingLocal} onClick={() => void openLocal()}>{connectingLocal ? <LoaderCircle size={14} className="spinner" aria-hidden="true" /> : <Plug size={14} aria-hidden="true" />} {connectingLocal ? 'Connecting…' : 'Connect local'}</button>
+              ? <button type="button" className="primary" disabled={connectingLocal} aria-busy={connectingLocal} onClick={() => void openLocal()}>{connectingLocal ? <LoaderCircle size={14} className="spinner" aria-hidden="true" /> : <Plug size={14} aria-hidden="true" />} {connectingLocal ? connectUntil ? 'Waiting for your computer…' : 'Connecting…' : 'Connect local'}</button>
               : <button type="button" className="local-disconnect" disabled={disconnectingLocal} onClick={() => void disconnectLocal()}><Square size={14} aria-hidden="true" /> Disconnect</button>}</div>
             {localCard}
-            {!localOffer && connectHint && <section className="local-review-card" aria-label="Local connection"><p className="notice is-warning" role="status">{connectHint}</p></section>}
+            {connectHint && <section className="local-review-card" aria-label="Local connection"><p className="notice is-warning" role="status">{connectHint}</p></section>}
           </div>
         </aside>
       </div>
