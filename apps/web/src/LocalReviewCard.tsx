@@ -44,7 +44,7 @@ export interface LocalWork { active: boolean; waiting: boolean; attention: boole
  * The Chats-level local connection: one card with the command to start the runner, an approval for that computer,
  * and the exact action consent. Opening it contacts nothing on the host.
  */
-export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpired, onConnectionChange, onLocalStatusChange, onOfferChange, onWork, onConnectionRequested, approvalTarget, launcherVisible = true }: {
+export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpired, onConnectionChange, onLocalStatusChange, onOfferChange, onWork, onConnectionRequested, approvalTarget, approvalReady = true, launcherVisible = true }: {
   sessionId?: string; mode?: 'connection' | 'work'; onSessionExpired: () => void; onConnectionChange?: (state: 'none' | 'online' | 'offline') => void; onLocalStatusChange?: (status: string | null) => void; onOfferChange?: (present: boolean) => void;
   /** Work mode: the runner state for the agent's work block, or null when there is nothing local to show. */
   onWork?: (work: LocalWork | null) => void;
@@ -52,6 +52,8 @@ export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpir
   onConnectionRequested?: (requested: boolean) => void;
   /** Work mode: where the approval goes in the conversation, under the agent's explanation, outside the collapsible work block. */
   approvalTarget?: HTMLElement | null;
+  /** Work mode: false while the agent is still writing its turn, so its explanation appears before the approval. */
+  approvalReady?: boolean;
   /** The launcher stays hidden until the person asks to connect from the panel. */
   launcherVisible?: boolean;
 }) {
@@ -316,7 +318,7 @@ export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpir
   </>;
   // The decision lives in the conversation, under the agent's explanation, so a collapsed work block never hides it.
   const proposal = live?.guided?.state === 'awaiting_approval' ? live.guided.proposal : undefined;
-  const approval = mode !== 'work' || !live ? null
+  const approval = mode !== 'work' || !live || !approvalReady ? null
     : live.status === 'awaiting_source_approval' && live.sourceDigest && live.sourceFiles ? <section className="local-approval" aria-label="Approval needed">
       <p><strong>Approval needed:</strong> transfer this frozen snapshot <code>{live.sourceDigest.slice(0, 12)}</code> of commit <code>{live.commitSha.slice(0, 12)}</code> to your computer.</p>
       <ul>{live.sourceFiles.slice(0, 40).map(file => <li key={file.path}><code>{file.path}</code> · {file.size} bytes</li>)}</ul>

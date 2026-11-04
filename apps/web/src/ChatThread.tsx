@@ -63,7 +63,8 @@ function WorkBlock({ run, steps, reports, delegated, onArtifact, local, localSlo
   const count = `${steps.length} ${steps.length === 1 ? 'step' : 'steps'}`;
   const label = agentRunning ? 'Working' : local?.waiting ? 'Pending approval' : local?.active ? 'Working on your computer' : run.stopped ? 'Stopped' : `Worked for ${duration(run)}`;
   const spinning = agentRunning || (!!local?.active && !local.waiting);
-  return <details className="work-block" open={running || local?.attention || undefined}>
+  // Always collapsed by default: the person opens it when they want the detail.
+  return <details className="work-block">
     <summary>
       {spinning ? <LoaderCircle className="spinner" size={14} aria-hidden="true" /> : <ChevronRight className="disclosure-chevron" size={14} aria-hidden="true" />}
       <span>{label}</span>
@@ -158,23 +159,41 @@ export function ChatThread({ sessionId, agents = [], projects, referenceOptions 
   }, [load]);
 
   const wasRunning = useRef(false);
+  // The agent also resumes on its own after runner events, with no message from this browser: while local work is
+  // attached to this chat, keep reading the thread so those turns appear as they are written, not all at once later.
+  const localAttached = !!localWork;
+  const localKey = localWork ? `${localWork.step}|${localWork.active}|${localWork.waiting}` : '';
+  useEffect(() => { if (localKey) void load(); }, [localKey, load]);
   useEffect(() => {
     if (wasRunning.current && !running) { onUpdated?.(); setStopping(false); }
     wasRunning.current = running;
-    if (!running) return;
+    if (!running && !localAttached) return;
     const controller = new AbortController();
     const timer = setInterval(() => { void load(controller.signal); }, pollMs);
     return () => { clearInterval(timer); controller.abort(); };
-  }, [running, load, pollMs, onUpdated]);
+  }, [running, localAttached, load, pollMs, onUpdated]);
 
-  // Follow the conversation as it grows, like a terminal.
+  // Follow the conversation as it grows, like a terminal, while the reader is at the bottom; scrolling up to read stops it.
+  const pinned = useRef(true);
+  const column = useRef<HTMLDivElement>(null);
   const size = (thread?.messages.length ?? 0) + (thread?.activity.length ?? 0);
-  useEffect(() => { scroller.current?.scrollTo?.({ top: scroller.current.scrollHeight }); }, [size]);
+  const follow = useCallback(() => { if (pinned.current) scroller.current?.scrollTo?.({ top: scroller.current.scrollHeight }); }, []);
+  useEffect(follow, [size, follow]);
+  useEffect(() => {
+    const element = scroller.current;
+    if (!element) return;
+    const onScroll = () => { pinned.current = element.scrollHeight - element.scrollTop - element.clientHeight < 120; };
+    element.addEventListener('scroll', onScroll, { passive: true });
+    // Work blocks, local output and the approval grow without a new message.
+    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(follow);
+    if (column.current) observer?.observe(column.current);
+    return () => { element.removeEventListener('scroll', onScroll); observer?.disconnect(); };
+  }, [thread !== null, follow]);
 
   /** Sends the composer's text, or `again` (a message of yours sent a second time, leaving the draft alone). */
   async function send(again?: string, originalAttachmentIds?: string[]) {
     if (sending || running || attachmentDraft.busy) return;
-    setSending(true); setSendError('');
+    setSending(true); setSendError(''); pinned.current = true;
     let finishAttachments: ((accepted: boolean) => void) | undefined;
     let accepted = false;
     try {
@@ -273,7 +292,7 @@ export function ChatThread({ sessionId, agents = [], projects, referenceOptions 
         <button type="button" className="danger solid" onClick={() => void remove()}>Delete chat</button></span>
     </div>}
     <div className="chat-workspace"><div className="chat-main"><div className="chat-scroll" ref={scroller}>
-      <div className="chat-column">
+      <div className="chat-column" ref={column}>
         {!thread.messages.length && !topRuns.length && <p className="muted">No messages yet. Ask the CEO to plan, review or work on a task.</p>}
         {orphans.map(message => message.role === 'user' ? own(message) : answer(message))}
         {topRuns.map((run, index) => {
@@ -285,21 +304,22 @@ export function ChatThread({ sessionId, agents = [], projects, referenceOptions 
             {messages.filter(message => message.role === 'user').map(own)}
             <div className="turn-agent">
               <div className="turn-agent-label"><strong>CEO</strong><span>{HARNESS_NAMES[run.harness]} · {run.model}{run.effort ? ` · ${run.effort}` : ''}</span></div>
+              {run.origin === 'local-event' && <p className="turn-origin">Continued after your computer reported back</p>}
+              {/* The work log comes first, so what the agent says is always the newest line of its turn. */}
+              <WorkBlock run={run} steps={steps} reports={messages.filter(message => message.role === 'worker')} delegated={delegated} onArtifact={onArtifact}
+                {...latest && localWork ? { local: localWork, localSlot: setLocalSlot } : {}} />
               {messages.filter(message => message.role === 'ceo').map(answer)}
               {latest && <div ref={setApprovalSlot} className="turn-approval" />}
               {run.status === 'failed' && run.error && (run.stopped
                 ? <p className="notice">Stopped. Send a new message to continue.</p>
                 : <p className="error"><CircleAlert size={16} aria-hidden="true" />{runFailure(run)}</p>)}
-              {/* The work log remains the final item in this agent turn. */}
-                <WorkBlock run={run} steps={steps} reports={messages.filter(message => message.role === 'worker')} delegated={delegated} onArtifact={onArtifact}
-                  {...latest && localWork ? { local: localWork, localSlot: setLocalSlot } : {}} />
             </div>
           </div>;
         })}
         <div className="chat-local-work" ref={setLocalFallback} />
         {(() => {
           const target = (topRuns.length && localWork && localSlot?.isConnected ? localSlot : null) ?? localFallback;
-          return target && createPortal(<LocalReviewCard sessionId={sessionId} mode="work" onSessionExpired={onSessionExpired} onWork={setLocalWork} onConnectionRequested={connectionRequested} approvalTarget={approvalSlot?.isConnected ? approvalSlot : null} />, target);
+          return target && createPortal(<LocalReviewCard sessionId={sessionId} mode="work" onSessionExpired={onSessionExpired} onWork={setLocalWork} onConnectionRequested={connectionRequested} approvalTarget={approvalSlot?.isConnected ? approvalSlot : null} approvalReady={!running} />, target);
         })()}
       </div>
     </div>
