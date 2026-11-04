@@ -129,8 +129,8 @@ function ChangePassword({ user, onAuthenticated, disabled, onPendingChange }: {
         <label htmlFor="current-password">Current password</label>
         <input id="current-password" type="password" autoComplete="current-password" required value={currentPassword} onChange={event => setCurrentPassword(event.target.value)} />
         <label htmlFor="new-password">New password</label>
-        <input id="new-password" type="password" autoComplete="new-password" required minLength={12} aria-describedby="password-guidance" value={newPassword} onChange={event => setNewPassword(event.target.value)} />
-        <p id="password-guidance" className="form-note">Use a unique password of at least 12 characters. The server validates password strength.</p>
+        <input id="new-password" type="password" autoComplete="new-password" required minLength={8} aria-describedby="password-guidance" value={newPassword} onChange={event => setNewPassword(event.target.value)} />
+        <p id="password-guidance" className="form-note">Use a unique password of at least 8 characters. The server validates password strength.</p>
         <button className="primary" type="submit">{pending ? 'Changing password…' : 'Change password'}</button>
       </fieldset>
       {error && <p className="error" role="alert">{error}</p>}
@@ -165,8 +165,8 @@ function AcceptInvitation({ token, organization, onDone }: { token: string; orga
     <form onSubmit={submit} aria-busy={pending}>
       <fieldset disabled={pending}>
         <label htmlFor="invite-password">New password</label>
-        <input id="invite-password" type="password" autoComplete="new-password" minLength={12} required value={password} onChange={event => setPassword(event.target.value)} />
-        <p className="form-note">Choose a unique password of at least 12 characters.</p>
+        <input id="invite-password" type="password" autoComplete="new-password" minLength={8} required value={password} onChange={event => setPassword(event.target.value)} />
+        <p className="form-note">Choose a unique password of at least 8 characters.</p>
         <button className="primary" type="submit">{pending ? 'Accepting invitation…' : 'Accept invitation'}</button>
         <button className="text-button" type="button" onClick={() => onDone('Invitation dismissed. Open your invitation link again to accept it.')}>Return to sign in</button>
       </fieldset>
@@ -209,7 +209,7 @@ function Setup({ onDone }: { onDone: (notice: string) => void }) {
       const status = error instanceof ApiError ? error.status : 0;
       if (status === 409) onDone('This server is already set up.');
       else setError(status === 403 ? 'The setup token is not valid.'
-        : status === 400 ? 'Check the details and try again. Passwords need 12 to 128 characters; the organization key needs 2 to 32 lowercase letters, numbers or hyphens and starts with a letter.'
+        : status === 400 ? 'Check the details and try again. Passwords need 8 to 128 characters; the organization key needs 2 to 32 lowercase letters, numbers or hyphens and starts with a letter.'
         : failureMessage(error, 'Unable to set up Zorg. Try again.'));
       setPending(false);
     }
@@ -224,8 +224,8 @@ function Setup({ onDone }: { onDone: (notice: string) => void }) {
         </Field>
         <Field id="setup-name" label="Your name"><input id="setup-name" autoComplete="name" required value={form.name} onChange={update('name')} /></Field>
         <Field id="setup-email" label="Email"><input id="setup-email" type="email" autoComplete="username" required value={form.email} onChange={update('email')} /></Field>
-        <Field id="setup-password" label="Password" hint="12 to 128 characters.">
-          <input id="setup-password" type="password" autoComplete="new-password" required minLength={12} maxLength={128} aria-describedby="setup-password-hint" value={form.password} onChange={update('password')} />
+        <Field id="setup-password" label="Password" hint="8 to 128 characters.">
+          <input id="setup-password" type="password" autoComplete="new-password" required minLength={8} maxLength={128} aria-describedby="setup-password-hint" value={form.password} onChange={update('password')} />
         </Field>
         <Field id="setup-confirmation" label="Confirm password"><input id="setup-confirmation" type="password" autoComplete="new-password" required value={form.confirmation} onChange={update('confirmation')} /></Field>
         <Field id="setup-organization" label="Organization name">
