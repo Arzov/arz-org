@@ -1,6 +1,6 @@
-# Arzov Org Task Policy
+# Zorg Task Policy
 
-Arzov Org Tasks: sole plans/evidence/status/closure record, never agent-assigned; GitHub: repository/PR authority, not Task lifecycle.
+Zorg Tasks: sole plans/evidence/status/closure record, never agent-assigned; GitHub: repository/PR authority, not Task lifecycle.
 
 ## Task Record
 | Field | Rule |
@@ -16,7 +16,7 @@ Arzov Org Tasks: sole plans/evidence/status/closure record, never agent-assigned
 | Resolution | Accept (`done`)/cancel requires comment: outcome, validation, references, omissions, residual risk |
 | Archive / delete | Any collaborator: archive hides/read-only until restored, history retained. Prefer archive; deletion permanent, admin-only, typed `delete`. Agents: neither |
 
-Chat: selected primary, no Task-owned chat. Agents: Arzov Org MCP read/update through `in_review`; collaborators stop there. Human admins alone accept/cancel; may accept own work from any open status with resolution.
+Chat: selected primary, no Task-owned chat. Agents: Zorg MCP read/update through `in_review`; collaborators stop there. Human admins alone accept/cancel; may accept own work from any open status with resolution.
 
 Database: definitions/history. Admins manage agents/projects/repositories/organization skills; collaborator publication creates `in_review` `ORG` task. Admin reviews immutable submitted snapshot in Task details before accept (`done`, publishes)/cancel (rejects); personal edits cannot change it. Current `version` required; stale `409` → reload.
 
@@ -26,7 +26,7 @@ Database: definitions/history. Admins manage agents/projects/repositories/organi
 2. CEO: delivery plan/independent packages; production awaits approved scope/acceptance.
 3. Worktrees: only at `in_progress`, only edited repositories. Read agents/skills from verified `arz-org` without central route; explicit `arz-org` edits use its own worktree.
 4. Approved package only; record actual results/skips. Commit/push/open PR only if requested/explicitly authorized.
-5. CEO: reconcile Task/plan evidence, link PRs, request human acceptance. Close/cancel/reopen only by applicable human decision in Arzov Org; never infer from GitHub PR/Issue state.
+5. CEO: reconcile Task/plan evidence, link PRs, request human acceptance. Close/cancel/reopen only by applicable human decision in Zorg; never infer from GitHub PR/Issue state.
 
 ## Roles and Repository Scope
 

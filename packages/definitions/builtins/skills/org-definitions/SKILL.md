@@ -1,6 +1,6 @@
 ---
 name: org-definitions
-description: How skills, agents and projects are defined and changed in Arzov Org. Always active. Use when someone asks to create or change a skill, an agent, a project or a repository.
+description: How skills, agents and projects are defined and changed in Zorg. Always active. Use when someone asks to create or change a skill, an agent, a project or a repository.
 ---
 
 # Organization definitions

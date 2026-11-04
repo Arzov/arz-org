@@ -1,4 +1,4 @@
-# Arzov Org Task Contract
+# Zorg Task Contract
 
 What the app guarantees about tasks, whatever the company's way of working. How an organization branches, opens pull requests, merges, deploys or closes work lives in its own skills; nothing here prescribes it.
 
@@ -30,7 +30,7 @@ Tasks are the work record: plans, evidence, status and resolution. GitHub is the
 - Archiving hides a task (any collaborator); permanent deletion removes it and its activity and is admin-only.
 
 ## Chats and agents
-- Chats start from a selected primary agent; there is no task-owned chat. Agents read and update tasks through the `arzov` MCP tools, with the permissions of the person they act for.
+- Chats start from a selected primary agent; there is no task-owned chat. Agents read and update tasks through the `zorg` MCP tools, with the permissions of the person they act for.
 - Primary agents talk with people; subagents are their direct reports (not deeper graphs) and inherit the primary's runtime, model and account.
 - An agent creates or edits a task only when the person asks.
 

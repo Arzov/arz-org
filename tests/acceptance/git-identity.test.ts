@@ -22,7 +22,7 @@ describe('git identity: the person\'s own GitHub account, changeable afterwards'
   it('takes name and primary verified email from the connected GitHub account, with no product branding', async () => {
     const { identity, config } = fakes();
     expect(await identity.adopt()).toEqual({ name: 'Ada Lovelace', email: 'ada@company.example', from: 'github' });
-    expect(config).toMatchObject({ 'user.name': 'Ada Lovelace', 'user.email': 'ada@company.example', 'arzov-org.github-login': 'octo-dev' });
+    expect(config).toMatchObject({ 'user.name': 'Ada Lovelace', 'user.email': 'ada@company.example', 'zorg.github-login': 'octo-dev' });
     expect(config['user.name']).not.toMatch(/Arzov Org/);
   });
 
@@ -47,7 +47,7 @@ describe('git identity: the person\'s own GitHub account, changeable afterwards'
     expect(await legacy.identity.adopt()).toMatchObject({ name: 'Ada Lovelace', from: 'github' });
     const own = fakes({}, { 'user.name': 'Me', 'user.email': 'me@example.com' });
     expect(await own.identity.adopt()).toEqual({ name: 'Me', email: 'me@example.com', from: 'custom' });
-    expect(own.config['arzov-org.github-login']).toBe('octo-dev');
+    expect(own.config['zorg.github-login']).toBe('octo-dev');
   });
 
   it('reads the identity without GitHub, validates changes, and says when GitHub is not connected', async () => {

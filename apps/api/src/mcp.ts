@@ -91,7 +91,7 @@ export function liveOutput(progress: (text: string) => void, everyMs = 1000) {
 }
 const tools = {
   list_tasks: {
-    description: 'List Arzov Org tasks, newest first. Filter by project key (three letters, e.g. WEB; ORG for organization and app changes), status, exact normalized label or text.',
+    description: 'List Zorg tasks, newest first. Filter by project key (three letters, e.g. WEB; ORG for organization and app changes), status, exact normalized label or text.',
     input: z.strictObject({
       projectKey: z.string().optional(), status: z.enum(TASK_STATUSES).optional(),
       label: z.string().optional(), assignee: z.enum(['me', 'none']).optional().describe('"me": tasks the person you act for is responsible for; "none": tasks nobody is responsible for'),
@@ -289,7 +289,7 @@ export function registerMcpRoutes(server: FastifyInstance, options: { resolveAct
     const fail = (code: number, text: string) => ({ jsonrpc: '2.0', id: message.id, error: { code, message: text } });
     switch (message.method) {
       case 'initialize':
-        return respond({ protocolVersion: message.params?.protocolVersion ?? '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'arzov-org', version: '0.1.0' } });
+        return respond({ protocolVersion: message.params?.protocolVersion ?? '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'zorg', version: '0.1.0' } });
       case 'ping':
         return respond({});
       case 'tools/list':

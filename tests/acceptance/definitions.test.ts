@@ -16,7 +16,7 @@ describe('organization definitions in the database', () => {
   let admin: string;
   let member: string;
   const call = (method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', url: string, cookie: string, payload?: object, organization?: string) =>
-    app.inject({ method, url, headers: { origin, cookie, ...organization ? { 'x-arzov-organization': organization } : {} }, ...payload ? { payload: { ...(method === 'PUT' && /^\/api\/(agents|skills)\//.test(url) ? { version: 1 } : {}), ...payload } } : {} });
+    app.inject({ method, url, headers: { origin, cookie, ...organization ? { 'x-zorg-organization': organization } : {} }, ...payload ? { payload: { ...(method === 'PUT' && /^\/api\/(agents|skills)\//.test(url) ? { version: 1 } : {}), ...payload } } : {} });
   async function login(email: string, secret = password) {
     const response = await app.inject({ method: 'POST', url: '/api/auth/sign-in/email', headers: { origin }, payload: { email, password: secret } });
     return response.cookies.map((entry) => `${entry.name}=${entry.value}`).join('; ');
@@ -44,7 +44,7 @@ describe('organization definitions in the database', () => {
     expect(catalog.skills.filter((skill: { scope: string }) => skill.scope === 'builtin').map((skill: { name: string }) => skill.name)).toEqual(['org-definitions', 'org-delegation', 'org-tasks']);
     expect(catalog.skills.filter((skill: { scope: string }) => skill.scope === 'organization')).toHaveLength(18);
     const builtin = (await call('GET', '/api/skills/builtin:org-tasks', member)).json();
-    expect(builtin.files['SKILL.md']).toContain('# Tasks in Arzov Org');
+    expect(builtin.files['SKILL.md']).toContain('# Tasks in Zorg');
     expect((await call('GET', '/api/agents/worker', member)).json()).toMatchObject({ agent: { key: 'worker', version: 1 }, instructions: expect.stringContaining('# Worker'), versions: [{ number: 1, note: 'Imported', task: null }] });
     expect((await call('GET', '/api/agents/missing', member)).statusCode).toBe(404);
   });

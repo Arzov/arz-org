@@ -1,13 +1,13 @@
 # Canonical Work Management
 
-[Arzov Org Task policy](task-policy.md) owns task creation, planning, execution, evidence, and lifecycle. GitHub owns repositories, branches, labels, commits, and PRs only; no Issue/Project task automation, including historical reconciliation manuals.
+[Zorg Task policy](task-policy.md) owns task creation, planning, execution, evidence, and lifecycle. GitHub owns repositories, branches, labels, commits, and PRs only; no Issue/Project task automation, including historical reconciliation manuals.
 
 ## Tracking Mode — Before Kickoff
 
 | Request | Action |
 |---|---|
 | Question, conversation, exploratory planning | Ask mode; no Task, worktree, branch, commit, push, or PR |
-| Concrete task execution | Use the assigned Arzov Org Task; CEO resolves creation/planning under Task policy |
+| Concrete task execution | Use the assigned Zorg Task; CEO resolves creation/planning under Task policy |
 | Explicit local-only/untracked request | Preserve objective, paths, acceptance, evidence, approvals in authorized conversation/deliverable; no replacement GitHub tracking or fabricated identifier |
 
 ## Planning Gate
@@ -23,7 +23,7 @@
 | Human gates | Plan approval, acceptance, closure, cancellation, reopen, exact external actions |
 
 1. Inspect current context, dependencies, path overlap, target branches, and external state before execution.
-2. CEO records intent, delivery, evidence, and packages in the Arzov Org Task/versioned plan under [SDD](../../arz-str-sdd/SKILL.md).
+2. CEO records intent, delivery, evidence, and packages in the Zorg Task/versioned plan under [SDD](../../arz-str-sdd/SKILL.md).
 3. Human approves before production; material scope/acceptance/dependency change returns to planning.
 4. Allocate worktrees only in repositories actually edited; read the verified `arz-org` checkout as configuration without a worktree. No mandatory central/child routes, submodule initialization, or gitlinks.
 5. Skills and agents change only on explicit human request/manual operation, never incidental fixes, discovery capture, prospective promotion, or automatic syncing.
@@ -53,7 +53,7 @@
 | `V0` / `V1` | Static evidence only |
 | `V2` / `V3` | Fresh attributed agent, human, or CI command output for reported revision |
 | Missing required output | `V2 unverified` / `V3 unverified`; explicit waiver records omissions/risk, never a pass |
-| Closure | Explicit human acceptance/closure decision; record outcome, validation, references, omissions, residual risk in Arzov Org |
+| Closure | Explicit human acceptance/closure decision; record outcome, validation, references, omissions, residual risk in Zorg |
 | Code merge | Separate exact approved merge boundary; verify PR/head/base/checks/dependencies before execution; a merge never closes Task automatically |
 | Cancellation | Human rationale and exact partial-artifact/PR/branch/worktree disposition; never merge abandoned work |
 | Reopen | Explicit human reason and full planning reassessment |
@@ -71,4 +71,4 @@
 
 - Clear bounded approved operations proceed without per-command confirmation; read mutations back when supported.
 - Irreversible, credential-exposing, ambiguous, or wide-blast actions require warning and exact human confirmation; provider denial remains a provider limitation.
-- Preserve unrelated work and secrets; [Standards](../../arz-str-core/references/standards.md#user-directed-governance-changes) owns explicit governance changes; [bootstrap](../../../../docs/Arzov Org/bootstrap.md) owns clone-and-configure setup, not package import.
+- Preserve unrelated work and secrets; [Standards](../../arz-str-core/references/standards.md#user-directed-governance-changes) owns explicit governance changes; [bootstrap](../../../../docs/Zorg/bootstrap.md) owns clone-and-configure setup, not package import.

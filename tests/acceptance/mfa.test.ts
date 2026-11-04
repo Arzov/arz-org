@@ -39,7 +39,7 @@ describe('two-step verification: enrollment, sign-in with a code, backup codes',
     expect((await call('POST', '/api/account/mfa/start', owner, { password: 'wrong-password-123' })).statusCode).toBe(403);
     const started = (await call('POST', '/api/account/mfa/start', owner, { password })).json();
     expect(started.secret).toMatch(/^[A-Z2-7]{32}$/);
-    expect(started.uri).toMatch(/^otpauth:\/\/totp\/Arzov%20Org:owner%40example\.com\?secret=[A-Z2-7]{32}&issuer=Arzov%20Org/);
+    expect(started.uri).toMatch(/^otpauth:\/\/totp\/Zorg:owner%40example\.com\?secret=[A-Z2-7]{32}&issuer=Zorg/);
     expect((await call('POST', '/api/account/mfa/confirm', owner, { code: '000000' })).statusCode).toBe(400);
     const { backupCodes, confirmed } = await enroll(owner);
     expect(confirmed.statusCode).toBe(200);

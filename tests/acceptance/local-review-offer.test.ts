@@ -25,7 +25,7 @@ describe('local review offered in the chat', () => {
   const sourceRevision = vi.fn(async () => sha);
   const sourceFiles = vi.fn(async () => ['pubspec.yaml']);
   const localEvents = vi.fn(async (_input: RunInput) => ({ exitCode: 0, failure: null }));
-  const headers = () => ({ origin, cookie, host: 'localhost:3000', 'x-arzov-organization': organizationId });
+  const headers = () => ({ origin, cookie, host: 'localhost:3000', 'x-zorg-organization': organizationId });
   const call = (method: 'GET' | 'POST' | 'DELETE', path: string, body?: object, auth = true) =>
     app.inject({ method, url: path, headers: auth ? headers() : { origin }, ...body ? { payload: body } : {} });
 
@@ -209,13 +209,24 @@ describe('local review offered in the chat', () => {
     const started = await call('POST', `/api/local-review/worktrees/${worktreeId}/jobs`, { deviceId: claim.device.id, offerId: offer.id });
     expect(started.json().job).toMatchObject({ autonomy: 'repository-user', branch: 'main' });
     const jobId = started.json().job.id as string;
+    // Two cards of the same chat may both auto-start: the second start reuses the active job instead of hiding it behind a duplicate.
+    const again = await call('POST', `/api/local-review/worktrees/${worktreeId}/jobs`, { deviceId: claim.device.id, offerId: offer.id });
+    expect(again.json().job.id).toBe(jobId);
     const bearer = { authorization: `Bearer ${claim.token}` };
     expect((await app.inject({ method: 'POST', url: '/api/local-review/runner/next', headers: bearer, payload: {} })).json().job).toMatchObject({ id: jobId, action: 'inspect' });
     const analysis = await app.inject({ method: 'POST', url: `/api/local-review/runner/jobs/${jobId}/analysis`, headers: bearer, payload: { paths: ['pubspec.yaml'] } });
     expect(analysis.statusCode, analysis.body).toBe(200);
+    const activity = await app.inject({ method: 'POST', url: `/api/local-review/runner/jobs/${jobId}/activity`, headers: bearer, payload: { message: 'Pulling ghcr.io/cirruslabs/flutter:stable' } });
+    expect(activity.statusCode, activity.body).toBe(200);
+    expect((await app.inject({ method: 'POST', url: `/api/local-review/runner/jobs/${jobId}/activity`, headers: bearer, payload: { message: 'x'.repeat(2000) } })).statusCode).toBe(400);
+    const texts = ((await call('GET', `/api/chat/sessions/${sessionId}/local-review`)).json().job.activity as { text: string }[]).map(entry => entry.text);
+    expect(texts).toContain('Pulling ghcr.io/cirruslabs/flutter:stable');
+    expect(texts.some(text => /agent is preparing/.test(text))).toBe(true);
     await vi.waitFor(() => expect(localEvents).toHaveBeenCalledTimes(1));
     expect(localEvents.mock.calls[0]?.[0].prompt).toContain(`Local runner event for job ${jobId}`);
     expect(localEvents.mock.calls[0]?.[0].prompt).toContain('read_local_review_output');
+    expect(localEvents.mock.calls[0]?.[0].prompt).toContain('target=container');
+    expect(localEvents.mock.calls[0]?.[0].prompt).toMatch(/Mobile apps.*host toolchain.*mode=device/);
     await vi.waitFor(async () => expect((await call('GET', `/api/chat/sessions/${sessionId}`)).json().runs[0]).toMatchObject({ origin: 'local-event', status: 'succeeded' }));
     expect((await call('GET', `/api/chat/sessions/${sessionId}`)).json().messages).toEqual([]);
     const proposal = await call('POST', `/api/local-review/jobs/${jobId}/actions`, { executable: 'flutter', args: ['pub', 'get'], cwd: '.', shell: false,

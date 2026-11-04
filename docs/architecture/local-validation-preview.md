@@ -35,7 +35,7 @@ Work: Arzov/arz-org#280 · [feature contract](local-validation.md).
 
 | Concern | Boundary |
 |---|---|
-| Docker project | `arzov-local-validation-preview`, distinct from `arzov-org` |
+| Docker project | `zorg-local-validation-preview`, distinct from `zorg` |
 | Compose definition | `docker/compose.local-validation-preview.yaml`; invoked with `--env-file /dev/null`, no real environment file loaded |
 | HTTP | Only the front publishes `127.0.0.1:3001`; API/database have no published ports |
 | Networks | Front can receive loopback traffic; API/database share an internal-only network with no provider egress |
@@ -43,7 +43,7 @@ Work: Arzov/arz-org#280 · [feature contract](local-validation.md).
 | Fixtures | Known synthetic owner and preview marker; unknown existing installation refused before migration/seeding |
 | Bootstrap fence | Preview entrypoint accepts only the dedicated `db` service / `preview` database target; unknown application-schema relations and migrated-unmarked databases are refused before migration or auth-secret creation |
 | Auth secret | Newly generated private preview file; original installation secret never copied |
-| Cookies | `arzov-validation-preview` prefix prevents replacing the habitual application's auth cookie on localhost |
+| Cookies | `zorg-validation-preview` prefix prevents replacing the habitual application's auth cookie on localhost |
 | Runtimes/providers | In-memory GitHub responses only; no publisher, model runtime, real agent runner, real connector login or workspace execution implementation |
 | Main application | Existing `http://localhost:3000` installation is not rebuilt, restarted or reconfigured by preview startup |
 | Mobile access | Loopback preview is not published to a phone or the Internet |

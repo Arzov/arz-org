@@ -1,6 +1,6 @@
-## Arzov Org Task
+## Zorg Task
 
-<!-- Link the actual Arzov Org Task and approved plan. No GitHub Issue or central repository route is required. -->
+<!-- Link the actual Zorg Task and approved plan. No GitHub Issue or central repository route is required. -->
 Task / plan:
 Repositories changed:
 
@@ -17,10 +17,10 @@ Repositories changed:
 - Skipped checks and reason:
 
 ## Completion and safety
-- [ ] This PR references the owning Arzov Org Task and approved scope.
+- [ ] This PR references the owning Zorg Task and approved scope.
 - [ ] Auto-merge stays disabled; admin bypass requires explicit completed-code closure.
 - [ ] This PR does **not** declare or trigger a deployment.
-- [ ] Evidence and applicable human acceptance are recorded in Arzov Org.
-- [ ] Merge does not automatically close the Task; lifecycle changes occur in Arzov Org.
+- [ ] Evidence and applicable human acceptance are recorded in Zorg.
+- [ ] Merge does not automatically close the Task; lifecycle changes occur in Zorg.
 
 <!-- Used via `gh pr create --body-file`. Worktrees and PRs belong only to repositories actually changed. Do not open an arz-org PR just to coordinate code work elsewhere. -->

@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, isNull } from 'drizzle-orm';
+import { and, desc, eq, isNull } from 'drizzle-orm';
 import type { Transactions } from './database.ts';
 import type { Owner } from './chat.ts';
 import { chatArtifact, artifactRunContext, chatSession } from './schema.ts';
@@ -7,8 +7,8 @@ import { TaskError } from '../../domain/src/tasks.ts';
 export type ArtifactRow = typeof chatArtifact.$inferSelect;
 export function createArtifactStore(transactions: Transactions) {
   const owned = (owner: Owner) => and(eq(chatArtifact.ownerId, owner.id), eq(chatArtifact.organizationId, owner.organizationId));
-  const list = (owner: Owner, projectKey: string | null = null) => transactions.use().select().from(chatArtifact).where(and(owned(owner), projectKey === null ? isNull(chatArtifact.projectKey) : eq(chatArtifact.projectKey, projectKey))).orderBy(asc(chatArtifact.createdAt), asc(chatArtifact.id));
-  const all = (owner: Owner) => transactions.use().select().from(chatArtifact).where(owned(owner));
+  const list = (owner: Owner, projectKey: string | null = null) => transactions.use().select().from(chatArtifact).where(and(owned(owner), projectKey === null ? isNull(chatArtifact.projectKey) : eq(chatArtifact.projectKey, projectKey))).orderBy(desc(chatArtifact.createdAt), desc(chatArtifact.id));
+  const all = (owner: Owner) => transactions.use().select().from(chatArtifact).where(owned(owner)).orderBy(desc(chatArtifact.createdAt), desc(chatArtifact.id));
   const get = async (owner: Owner, id: string) => {
     const [row] = await transactions.use().select().from(chatArtifact).where(and(owned(owner), eq(chatArtifact.id, id)));
     if (!row) throw new TaskError(404, 'Artifact not found');

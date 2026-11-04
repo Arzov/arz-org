@@ -1,7 +1,7 @@
 import { access, mkdir, rm } from 'node:fs/promises';
-import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { elevatedUser, isElevated, ownForUser } from './elevation.ts';
+import { loadRoot } from './config.ts';
 
 type Run = (executable: string, args: string[], signal: AbortSignal) => Promise<string>;
 type Binding = { repository: string; branch: string; sha: string; signal: AbortSignal; run: Run };
@@ -12,10 +12,12 @@ export async function openLocalRepository({ repository, branch, sha, signal, run
   if (!/^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9_.-]{1,100}$/.test(repository) ||
     !branch || branch.startsWith('-') || branch.length > 200 || !shaPattern.test(sha)) throw new Error('Invalid local repository binding');
   // Persistent checkout per repository and branch: it survives the session so the person can keep working in it.
-  const base = process.env.ARZ_WORKTREES_DIR ?? join(homedir(), 'Documents', 'Arzov', 'worktrees');
+  const base = await loadRoot();
   const directory = join(base, repository.replace('/', '__'), branch.replace(/[^A-Za-z0-9._-]+/g, '-'));
-  await mkdir(directory, { recursive: true });
-  ownForUser(directory, isElevated() ? elevatedUser() : null);
+  await mkdir(directory, { recursive: true, mode: 0o750 });
+  const elevated = isElevated() ? elevatedUser() : null;
+  ownForUser(directory, elevated);
+  if (elevated) await run('chown', ['-R', `${elevated.uid}:${elevated.gid}`, directory], signal).catch(() => undefined);
   const source = join(directory, 'source');
   const existing = await access(join(source, '.git')).then(() => true).catch(() => false);
   // GitHub's credential helper keeps https clones working even when git has no credential helper of its own.
@@ -39,6 +41,7 @@ export async function openLocalRepository({ repository, branch, sha, signal, run
       await run('gh', ['auth', 'status'], signal).catch(() => { throw new Error('GitHub CLI is not signed in on this computer; run gh auth login in the terminal that starts the runner'); });
       await run('gh', ['repo', 'clone', repository, source, '--', '--branch', branch, '--single-branch', '--no-recurse-submodules', '-c', 'core.hooksPath=/dev/null'], signal);
       await verify();
+      if (elevated) await run('chown', ['-R', `${elevated.uid}:${elevated.gid}`, directory], signal).catch(() => undefined);
       if ((await git(['rev-parse', '--verify', 'HEAD'])).toLowerCase() !== sha.toLowerCase()) throw new Error('Selected branch revision changed');
       const remote = await git(['ls-remote', '--exit-code', '--heads', 'origin', `refs/heads/${branch}`]);
       if (remote.split(/\s+/)[0]?.toLowerCase() !== sha.toLowerCase() || !remote.endsWith(`refs/heads/${branch}`)) throw new Error('Published branch revision changed');

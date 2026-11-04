@@ -1,8 +1,8 @@
 # Synthetic local preview only. These public fixture credentials are never installation credentials.
-name: arzov-local-validation-preview
+name: zorg-local-validation-preview
 services:
   app:
-    image: arzov-org-app:local-validation-preview
+    image: zorg-app:local-validation-preview
     build:
       context: ..
       dockerfile: docker/app.Dockerfile
@@ -27,7 +27,7 @@ services:
       timeout: 3s
       retries: 12
   api:
-    image: arzov-org-api:local-validation-preview
+    image: zorg-api:local-validation-preview
     build:
       context: ..
       dockerfile: docker/api.Dockerfile

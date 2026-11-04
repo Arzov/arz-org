@@ -22,12 +22,17 @@ export interface ChatSession {
   updatedAt: string;
 }
 
+export interface ChatAttachment {
+  id: string; name: string; size: number; mime: string; previewKind: 'image' | 'text' | 'file';
+}
+
 export interface ChatMessage {
   id: string;
   role: ChatRole;
   authorId: string | null;
   runId: string | null;
   body: string;
+  attachments?: ChatAttachment[];
   createdAt: string;
 }
 

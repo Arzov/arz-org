@@ -14,6 +14,7 @@ import { FileViewer, WorktreeFiles } from './WorktreeFiles';
 import { Select } from './ui/Select';
 import { ArtifactsPanel } from './ArtifactsPanel';
 import { ArtifactViewer } from './ArtifactViewer';
+import { useChatAttachments } from './useChatAttachments';
 import { PanelResizer, usePanelSettings } from './ui/PanelSettings';
 
 function ago(iso: string) {
@@ -36,6 +37,11 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, taskDr
   const [runtimes, setRuntimes] = useState<RuntimeOption[]>([]);
   const [choice, setChoice] = useState<RuntimeChoice>({ agentKey: primary[0]?.key ?? '', harness: '', model: '', effort: '' });
   const [body, setBody] = useState('');
+  const attachmentDraft = useChatAttachments(onSessionExpired);
+  const draftSession = useRef<ChatSession | null>(null);
+  const submission = useRef<{ signature: string; id: string } | null>(null);
+  const mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const [draftTaskId, setDraftTaskId] = useState<string | undefined>();
   // The reserved organization scope is not a project to work on. Each one says how many of its repositories the person reaches.
   const { access } = useRepositoryAccess(onSessionExpired);
@@ -62,6 +68,7 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, taskDr
   const [offeredDraft, setOfferedDraft] = useState<TaskChatDraft | null>(null);
   const applyTaskDraft = useCallback((draft: TaskChatDraft) => {
     const prompt = taskChatPrompt(draft);
+    attachmentDraft.discard(); draftSession.current = null; submission.current = null;
     setSelected(null); setBody(prompt); setDraftTaskId(draft.taskId); setError('');
     setProject(draft.projectKey !== 'ORG' && catalog.projects.some(entry => !entry.system && entry.key === draft.projectKey) ? draft.projectKey : '');
     setOfferedDraft(null); onTaskDraftConsumed?.();
@@ -72,9 +79,9 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, taskDr
     seenDrafts.current.add(taskDraft.id);
     try { taskChatPrompt(taskDraft); }
     catch { setError('Unable to open an invalid task reference.'); onTaskDraftConsumed?.(); return; }
-    if (body || selected || pending) setOfferedDraft(taskDraft);
+    if (body || selected || pending || attachmentDraft.items.length) setOfferedDraft(taskDraft);
     else applyTaskDraft(taskDraft);
-  }, [taskDraft, body, selected, pending, applyTaskDraft, onTaskDraftConsumed]);
+  }, [taskDraft, body, selected, pending, attachmentDraft.items.length, applyTaskDraft, onTaskDraftConsumed]);
 
   const fail = useCallback((caught: unknown, fallback: string) => {
     if (caught instanceof ApiError && caught.status === 401) onSessionExpired();
@@ -104,7 +111,11 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, taskDr
     return () => { cancelled = true; clearTimeout(timer); };
   }, [retryMs]);
   useEffect(() => { if (runtimes.length) setChoice(current => current.harness ? current : defaultChoice(catalog.agents, runtimes)); }, [runtimes, catalog.agents]);
-  const select = (id: string | null) => { setError(''); setSelected(id); setViewer(null); };
+  const select = (id: string | null) => {
+    if (pending) return;
+    attachmentDraft.discard(); draftSession.current = null; submission.current = null;
+    setError(''); setSelected(id); setViewer(null);
+  };
 
   /** The right rail shows one inspector at a time. */
   function openFiles() { localPanel.collapse(); artifactsPanel.collapse(); filesPanel.open(); }
@@ -134,21 +145,37 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, taskDr
 
   /** A new chat starts with its first message: create the session, then send. */
   async function start() {
+    if (pending || attachmentDraft.busy) return;
     setPending(true); setError('');
+    let finishAttachments: ((accepted: boolean) => void) | undefined;
+    let accepted = false;
     try {
+      const attachmentIds = await attachmentDraft.upload();
+      finishAttachments = attachmentDraft.holdForSend();
+      if (!mounted.current) return;
       const picked = { ...choice, effort: choice.effort || null };
-      const { session } = await (await request('/api/chat/sessions', { ...picked, ...project ? { projectKey: project } : {}, ...draftTaskId ? { taskId: draftTaskId } : {} })).json() as { session: ChatSession };
-      setSessions(current => [session, ...(current ?? [])]);
-      try { await request(`/api/chat/sessions/${encodeURIComponent(session.id)}/messages`, { body, ...picked }); }
-      catch (caught) { fail(caught, 'The chat was created but the message was not sent.'); }
+      if (!draftSession.current) {
+        const data = await (await request('/api/chat/sessions', { ...picked, ...project ? { projectKey: project } : {}, ...draftTaskId ? { taskId: draftTaskId } : {} })).json() as { session: ChatSession };
+        draftSession.current = data.session;
+        if (!mounted.current) return;
+        setSessions(current => [data.session, ...(current ?? []).filter(entry => entry.id !== data.session.id)]);
+      }
+      const session = draftSession.current;
+      const payload = { body, ...picked, ...(attachmentIds.length ? { attachmentIds } : {}) };
+      const signature = JSON.stringify([session.id, payload]);
+      if (attachmentIds.length && submission.current?.signature !== signature) submission.current = { signature, id: crypto.randomUUID() };
+      await request(`/api/chat/sessions/${encodeURIComponent(session.id)}/messages`, { ...payload, ...(attachmentIds.length ? { clientMessageId: submission.current!.id } : {}) });
+      accepted = true;
+      if (!mounted.current) return;
+      attachmentDraft.clear(); submission.current = null; draftSession.current = null;
       setBody(''); setProject(''); setDraftTaskId(undefined);
       setSelected(session.id);
       void refresh();
-    } catch (caught) { fail(caught, 'Unable to start a chat.'); }
-    finally { setPending(false); }
+    } catch (caught) { if (mounted.current) fail(caught, 'Unable to start a chat.'); }
+    finally { finishAttachments?.(accepted); if (mounted.current) setPending(false); }
   }
 
-  const localCard = <LocalReviewCard key={localReviewVersion} onSessionExpired={onSessionExpired} onConnectionChange={setLocalConnection} onOfferChange={setLocalOffer} launcherVisible={connectRequested || localConnection !== 'none'} />;
+  const localCard = <LocalReviewCard key={localReviewVersion} onSessionExpired={onSessionExpired} onConnectionChange={setLocalConnection} onOfferChange={setLocalOffer} mode="connection" launcherVisible={connectRequested || localConnection !== 'none'} />;
   const inspector = !filesPanel.collapsed ? 'files' : !localPanel.collapsed ? 'local' : !artifactsPanel.collapsed ? 'artifacts' : null;
   const inspectorResizer = inspector === 'files' ? filesPanel : inspector === 'artifacts' ? artifactsPanel : localPanel;
   const inspectorWidth = inspector ? inspectorResizer.width : 48;
@@ -167,9 +194,9 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, taskDr
         : <p className="chat-sessions-empty">No chats yet.</p>)}</div>
     </aside>
       <div className="chat-main">
-      {viewer ? viewer.kind === 'artifact' ? <ArtifactViewer key={viewer.id} artifactId={viewer.id} name={viewer.name} onBack={() => setViewer(null)} onSessionExpired={onSessionExpired} />
-      : <FileViewer worktreeId={viewer.worktreeId} label={viewer.label} path={viewer.path} onBack={() => setViewer(null)} onSessionExpired={onSessionExpired} />
-      : <>
+      {viewer && (viewer.kind === 'artifact' ? <ArtifactViewer key={viewer.id} artifactId={viewer.id} name={viewer.name} onBack={() => setViewer(null)} onSessionExpired={onSessionExpired} />
+      : <FileViewer worktreeId={viewer.worktreeId} label={viewer.label} path={viewer.path} onBack={() => setViewer(null)} onSessionExpired={onSessionExpired} />)}
+      <div className="chat-conversation" hidden={!!viewer} inert={!!viewer}>
       {offeredDraft && <div className="confirmation-panel" role="region" aria-label="Task draft handoff"><p>Use the task draft in a new chat? Your current composer or selected chat will be replaced.</p>
         <div className="form-actions"><button type="button" disabled={pending} onClick={() => applyTaskDraft(offeredDraft)}>Use task draft</button>
           <button type="button" onClick={() => { setOfferedDraft(null); onTaskDraftConsumed?.(); }}>Keep current draft</button></div></div>}
@@ -180,12 +207,13 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, taskDr
           <div className="composer-dock">
             {error && <p className="error" role="alert"><CircleAlert size={16} aria-hidden="true" />{error}</p>}
             <Composer body={body} onBody={setBody} choice={choice} onChoice={setChoice} agents={catalog.agents} runtimes={runtimes}
+              attachments={attachmentDraft.items} onAddFiles={attachmentDraft.add} onRemoveAttachment={attachmentDraft.remove} attachmentsBusy={attachmentDraft.busy} attachmentError={attachmentDraft.error} onRetryAttachments={() => { void attachmentDraft.upload().catch(() => {}); }}
               running={false} sending={pending} projects={projects} project={project} onProject={setProject} onSend={() => void start()} placeholder="Ask the CEO anything about the company or a task" />
             <p className="composer-hint">Enter to send · Shift+Enter for a new line</p>
           </div>
         </section>}
       {selected && error && <p className="error" role="alert"><CircleAlert size={16} aria-hidden="true" />{error}</p>}
-      </>}
+      </div>
       </div>
       <div className="local-panel-slot">
         {inspector && <PanelResizer label={`${inspector} panel`} side="left" width={inspectorResizer.width} initialWidth={inspectorResizer.initialWidth} min={inspectorResizer.min} max={inspectorResizer.max}

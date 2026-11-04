@@ -1,6 +1,6 @@
 # GitFlow Guide — Arzov
 
-[Arzov Org Task policy](../../arz-str-work-management/references/task-policy.md) owns intent, plan approval, evidence, lifecycle, and human gates. GitHub owns repositories, branches, labels, commits, and PRs only; no Issue/Project task automation or required central coordination route.
+[Zorg Task policy](../../arz-str-work-management/references/task-policy.md) owns intent, plan approval, evidence, lifecycle, and human gates. GitHub owns repositories, branches, labels, commits, and PRs only; no Issue/Project task automation or required central coordination route.
 
 ## Repository Routes
 
@@ -19,7 +19,7 @@
 |---|---|
 | `{SCOPE}` | `ARZ`, `STG`; work scope independent of repository prefix |
 | `{scope-code}` | Lowercase scope token: `org`, `arz`, `stg` |
-| `{task-reference}` | Approved stable Arzov Org Task reference, path-safe kebab-case; not a required numeric GitHub Issue |
+| `{task-reference}` | Approved stable Zorg Task reference, path-safe kebab-case; not a required numeric GitHub Issue |
 | `{slug}` | Lowercase kebab-case outcome |
 | `{version}` | `v{major}.{minor}.{patch}` |
 | `{sha7}` | Seven lowercase hexadecimal characters |
@@ -41,7 +41,7 @@
 
 - Reject wrong base/target, malformed versions, unknown prefixes, underscores, unsafe path tokens, and mismatched approved Task references; never invent an Issue number.
 - Local-only edits may use approved detached HEAD; record exact source SHA and path. No automatic commit, push, branch, or PR.
-- `dev` completion never implies release/deployment. Link each authorized PR to the Arzov Org Task without GitHub lifecycle closing keywords.
+- `dev` completion never implies release/deployment. Link each authorized PR to the Zorg Task without GitHub lifecycle closing keywords.
 
 ## Allocation and Integrity
 
@@ -70,7 +70,7 @@ Cloud hosts use authorized provider-isolated clones with the same lease, identit
 2. Human authorizes the exact completed-code merge boundary; verify current heads and mergeability before each merge.
 3. Merge dependency-first and serialize shared targets; no mandatory final central PR or zero-diff coordination artifact.
 4. Use `gh pr merge --admin --match-head-commit` only inside an explicitly approved completed-code closure envelope; attempt provider-bypassable rules without fabricating a review. Conflicts, stale/wrong SHA, missing dependency, wrong route, or provider denial block.
-5. Verify actual merge SHAs and record receipts in Arzov Org; human acceptance owns Task closure, never GitHub Issue/Project synchronization.
+5. Verify actual merge SHAs and record receipts in Zorg; human acceptance owns Task closure, never GitHub Issue/Project synchronization.
 
 ### Release/Hotfix Reconciliation
 
@@ -80,15 +80,15 @@ After an authorized release/hotfix merge to `main`, capture its exact merge SHA;
 
 | Trigger | Required handling |
 |---|---|
-| Completed Task | No implicit destructive cleanup; exact human-approved disposition and accepted Arzov Org receipts first |
+| Completed Task | No implicit destructive cleanup; exact human-approved disposition and accepted Zorg receipts first |
 | Eligible temporary branch | Merged PR head equals current branch SHA; exact refs only; no merge-time deletion |
 | Worktree removal | Verify owner, registration, path, branch/HEAD, tracked/untracked/ignored inventory and artifact disposition; non-forced `git worktree remove`; verify path/registration absence before branch deletion |
 | Dirty / unaccounted artifacts | Preserve; block removal; report retained path, SHA, owner, and resume condition |
 | Exclusions | Permanent `main`/`dev`, signing branches, unrelated/fork/changed/unmerged refs |
 | Forbidden cleanup | `git clean -x`, `git clean -X`, broad recursive `.ai` deletion, filesystem deletion of worktrees, force-removal, moving active worktrees |
 | Provider clone | Authorized provider cleanup plus receipt, or exact retained/unverified clone/session; never claim disposal without evidence |
-| Cancellation | Explicit human rationale and per-artifact/PR/branch/worktree `preserve` or `delete`; never merge abandoned work; close only enumerated PRs; Task cancellation stays in Arzov Org |
-| Reopen | Explicit human decision in Arzov Org, planning reassessment, current verified base; no automatic route recreation |
+| Cancellation | Explicit human rationale and per-artifact/PR/branch/worktree `preserve` or `delete`; never merge abandoned work; close only enumerated PRs; Task cancellation stays in Zorg |
+| Reopen | Explicit human decision in Zorg, planning reassessment, current verified base; no automatic route recreation |
 | Missing refs | Idempotent no-op; deletion denial remains a blocker |
 
 ## Fastlane Match Credentials Repository

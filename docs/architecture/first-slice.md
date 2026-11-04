@@ -1,4 +1,4 @@
-# Arzov Org — First Implementation Slice
+# Zorg — First Implementation Slice
 
 ## Intent and Boundary
 

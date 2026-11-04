@@ -21,7 +21,7 @@ describe('web local validation, published code and human-reported evidence', () 
   let capabilities: boolean;
   const access = vi.fn(async (_repository: string) => undefined);
   const branch = vi.fn(async (repository: string, name: string) => ({ repository, branch: name, commitSha: sha }));
-  const headers = () => ({ origin, cookie, 'x-arzov-organization': organizationId });
+  const headers = () => ({ origin, cookie, 'x-zorg-organization': organizationId });
   const call = (method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: string, body?: object, extra?: Record<string, string>) => app.inject({ method, url: path, headers: { ...headers(), ...extra }, ...body ? { payload: body } : {} });
   const path = () => `/api/tasks/${task.id}/local-validation`;
   const revisionInput = (): LocalValidationRevisionInput => ({ requestId: randomUUID(), repository: 'Arzov/stg-app', branch: 'feat/local-pilot', instructions: 'Run the tests, then inspect the screen on your local device.' });
@@ -128,7 +128,7 @@ describe('web local validation, published code and human-reported evidence', () 
     access.mockClear(); branch.mockClear();
     expect((await call('POST', `/api/tasks/${otherTask.id}/local-validation/revisions/${revision.id}/reports`, reportInput())).statusCode).toBe(404);
     const otherOrg = (await call('POST', '/api/organizations', { key: 'OTH', name: 'Other' })).json().organization;
-    expect((await call('GET', path(), undefined, { 'x-arzov-organization': otherOrg.id })).statusCode).toBe(404);
+    expect((await call('GET', path(), undefined, { 'x-zorg-organization': otherOrg.id })).statusCode).toBe(404);
     expect(access).not.toHaveBeenCalled();
   });
 

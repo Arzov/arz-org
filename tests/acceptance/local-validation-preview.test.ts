@@ -15,14 +15,14 @@ it('accepts only the dedicated synthetic preview database target before connecti
   const target = 'postgresql://preview:preview-only-synthetic@db:5432/preview';
   expect(previewDatabaseUrl(target)).toBe(target);
   for (const value of [
-    'postgresql://arzov:private@db:5432/arzov',
+    'postgresql://zorg:private@db:5432/zorg',
     'postgresql://preview:preview-only-synthetic@localhost:5432/preview',
     'postgresql://preview:preview-only-synthetic@db:5433/preview',
     'postgresql://preview:preview-only-synthetic@db:5432/preview?host=production-db',
   ]) expect(() => previewDatabaseUrl(value)).toThrow(/dedicated synthetic preview database/i);
   expect(() => previewDatabaseUrl(undefined)).toThrow(/DATABASE_URL/);
   const connect = vi.fn(async () => { throw new Error('Unexpected database connection'); });
-  await expect(createLocalValidationPreview('postgresql://arzov:private@db:5432/arzov', '/unused', connect)).rejects.toThrow(/dedicated synthetic preview database/i);
+  await expect(createLocalValidationPreview('postgresql://zorg:private@db:5432/zorg', '/unused', connect)).rejects.toThrow(/dedicated synthetic preview database/i);
   expect(connect).not.toHaveBeenCalled();
 });
 
@@ -35,7 +35,7 @@ it('seeds a clearly synthetic preview, uses separate cookies and supports revisi
     const login = await app.inject({ method: 'POST', url: '/api/auth/sign-in/email', headers: { origin: LOCAL_VALIDATION_PREVIEW.origin }, payload: { email: LOCAL_VALIDATION_PREVIEW.email, password: LOCAL_VALIDATION_PREVIEW.password } });
     expect(login.statusCode).toBe(200);
     expect(login.cookies.length).toBeGreaterThan(0);
-    expect(login.cookies.every(cookie => cookie.name.startsWith('arzov-validation-preview'))).toBe(true);
+    expect(login.cookies.every(cookie => cookie.name.startsWith('zorg-validation-preview'))).toBe(true);
     const cookie = login.cookies.map(value => `${value.name}=${value.value}`).join('; ');
     const headers = { cookie, origin: LOCAL_VALIDATION_PREVIEW.origin };
     const catalog = (await app.inject({ url: '/api/catalog', headers })).json();

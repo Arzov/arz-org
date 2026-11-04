@@ -165,7 +165,7 @@ async function createLocalValidationPreviewWithConnection(database: Connection, 
     };
     const connections = { github, repositories: simulatedGitHub(github) };
     return await createApp({
-      database: owned, dataDirectory, baseUrl: LOCAL_VALIDATION_PREVIEW.origin, authSecret, authCookiePrefix: 'arzov-validation-preview', proxied: true,
+      database: owned, dataDirectory, baseUrl: LOCAL_VALIDATION_PREVIEW.origin, authSecret, authCookiePrefix: 'zorg-validation-preview', proxied: true,
       connections: userId => userId === owner.id ? connections : {},
       beforeReady: async server => {
         server.get('/api/preview-info', async () => ({ synthetic: true, github: 'simulated', branches: LOCAL_VALIDATION_PREVIEW.branches }));

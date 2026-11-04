@@ -25,7 +25,7 @@ Never infer PRD authorization from a DEV deployment.
 - After creation, read the release and workflow once to verify the expected tag, target SHA, run ID, workflow, environment, and initial provider status.
 - Do **not** run `gh run watch` or repeatedly poll the App CD workflow to completion. Android Play Internal and iOS TestFlight deployment can take substantial time and remain human-monitored.
 - Report `queued` or `in_progress` only as **dispatched**, never as successful. Play Store/TestFlight success remains unverified until a human supplies the result or explicitly asks for a later read-only status check.
-- An Arzov Org Task that requires successful Android/iOS jobs awaits human acceptance until that result is supplied; follow `skills/arzov/arz-str-work-management/references/task-policy.md`. Record the API and Infra receipts immediately and name App CD as the only pending evidence.
+- A Zorg Task that requires successful Android/iOS jobs awaits human acceptance until that result is supplied; follow `skills/arzov/arz-str-work-management/references/task-policy.md`. Record the API and Infra receipts immediately and name App CD as the only pending evidence.
 
 ## Evidence language
 

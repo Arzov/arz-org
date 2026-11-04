@@ -1,13 +1,13 @@
 # Repository Workspace Preflight
 
-Arzov Org orchestrates Arzov work. Repository-local Codex, Claude, and OpenCode adapters redirect to canonical bundles and skills; they do not replace Arzov Org tracking or create another management hierarchy.
+Zorg orchestrates Arzov work. Repository-local Codex, Claude, and OpenCode adapters redirect to canonical bundles and skills; they do not replace Zorg tracking or create another management hierarchy.
 
 ## Owners
 
 | Concern | Authority |
 |---|---|
 | Roles and configured workers | [AGENTS.md](../../../../AGENTS.md) |
-| Arzov Org installation | [Local installation](../../../../docs/installation/local.md) |
+| Zorg installation | [Local installation](../../../../docs/installation/local.md) |
 | Approved skills and addition gate | [SKILLS.md](../../../../SKILLS.md) |
 | Agent instruction bundles | [`agents/`](../../../../agents) |
 | Permissions and Google Cloud authentication | [Standards](standards.md#runtime-and-tool-authority) |
@@ -28,7 +28,7 @@ Arzov Org orchestrates Arzov work. Repository-local Codex, Claude, and OpenCode 
 | Local code | Default independent clones: siblings of primary `arz-org`; verify repository root, remote, branch, HEAD and dirty state before use; clone on demand only within task authorization |
 | Task routes | Edited repositories own `.ai/.worktrees/{SCOPE}-{task-reference}-{slug}/`; no mandatory central or child route prerequisite |
 | External access | Native runtime/OS permissions authoritative; no blanket external grants or automatic additional-directory registration; unavailable access → report boundary |
-| Skill discovery | Arzov Org loads the sources declared in `config/instance.yaml`; canonical `skills/arzov/{name}/SKILL.md`, `key: arzov/{name}`; project skills explicitly scope to one project; no package import or recursive specification registration |
+| Skill discovery | Zorg loads the sources declared in `config/instance.yaml`; canonical `skills/arzov/{name}/SKILL.md`, `key: arzov/{name}`; project skills explicitly scope to one project; no package import or recursive specification registration |
 
 ## Verification
 
@@ -48,5 +48,5 @@ Arzov Org orchestrates Arzov work. Repository-local Codex, Claude, and OpenCode 
 |---|---|
 | Local task execution | One mutating runtime session per task worktree; bounded path-disjoint workers only through CEO-owned envelopes; no independent competing writers |
 | Resume in another runtime | Stop the previous mutating session; reopen the same authorized route; reverify root, revision, dirty state, skills, and permissions |
-| Handoff | Arzov Org Task/plan and PR links, exact route/HEAD, pending decisions/evidence/blockers; preserve authorized context rather than assume shared chat memory |
+| Handoff | Zorg Task/plan and PR links, exact route/HEAD, pending decisions/evidence/blockers; preserve authorized context rather than assume shared chat memory |
 | External artifact | Preserve provider link and metadata through [Official tools](official-tools.md#artifact-continuity); no implied upload, sharing, or synchronization |

@@ -17,7 +17,7 @@ describe('organizations: first-run setup, memberships, roles and isolation', () 
     authSecret: 'synthetic-organizations-key-not-real-credentials', setupTokenFile: join(directory, 'setup-token'), ...extra,
   });
   const call = (method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', url: string, cookie?: string, payload?: object, organization?: string) =>
-    app.inject({ method, url, headers: { origin, ...cookie ? { cookie } : {}, ...organization ? { 'x-arzov-organization': organization } : {} }, ...payload ? { payload } : {} });
+    app.inject({ method, url, headers: { origin, ...cookie ? { cookie } : {}, ...organization ? { 'x-zorg-organization': organization } : {} }, ...payload ? { payload } : {} });
   async function login(email: string, secret = password) {
     const response = await app.inject({ method: 'POST', url: '/api/auth/sign-in/email', headers: { origin }, payload: { email, password: secret } });
     return response.cookies.map((entry) => `${entry.name}=${entry.value}`).join('; ');

@@ -83,7 +83,7 @@ describe('Claude Code invocation', () => {
   it('loads the canonical CEO bundle and the Worker contract from the configuration root', async () => {
     const prompts = await loadAgentPrompts(DEFINITIONS);
     expect(prompts.ceo).toContain('agents/ceo/SOUL.md');
-    expect(prompts.ceo).toContain('Arzov Org');
+    expect(prompts.ceo).toContain('Zorg');
     expect(prompts.worker).toContain('arz-str-worker');
   });
 });

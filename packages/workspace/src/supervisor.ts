@@ -56,7 +56,7 @@ export function serveSupervisor(socketPath: string, spawn: typeof nodeSpawn = no
   // The environment's memory limit: over it, everything the environment runs is stopped and told why.
   const watchdog = limits.memoryBytes ? setInterval(() => {
     if (memoryBelow(limits.pid ?? process.pid, (limits.table ?? readProcesses)()) <= limits.memoryBytes!) return;
-    notify(`\n[Arzov Org] Stopped: this environment used more than ${Math.round(limits.memoryBytes! / 2 ** 30)} GB of memory.\n`);
+    notify(`\n[Zorg] Stopped: this environment used more than ${Math.round(limits.memoryBytes! / 2 ** 30)} GB of memory.\n`);
     for (const child of children.values()) stop(child, 'SIGKILL');
   }, limits.intervalMs ?? 2000) : undefined;
   watchdog?.unref();

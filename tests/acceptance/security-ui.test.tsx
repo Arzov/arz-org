@@ -65,7 +65,7 @@ it('sets up two-step verification with a locally drawn QR code, the key as a fal
   await userEvent.type(screen.getByLabelText('Password'), 'Synthetic-Passw0rd-2026!');
   await userEvent.click(screen.getByRole('button', { name: 'Set up two-step verification' }));
   expect(await screen.findByLabelText('Setup key')).toHaveValue('ABCDEFGHIJKLMNOPQRSTUVWXYZ234567');
-  const qr = screen.getByRole('img', { name: /QR code to add Arzov Org/ });
+  const qr = screen.getByRole('img', { name: /QR code to add Zorg/ });
   expect(qr.tagName.toLowerCase()).toBe('svg');
   expect(document.querySelector('img')).toBeNull();
   await userEvent.type(screen.getByLabelText('Code'), '123 456');
@@ -320,7 +320,7 @@ it('puts each radio to the left of its option and explains both methods under Mo
 
 it('draws a deterministic, scannable-looking QR code: square, white quiet zone, finder corner, different per value', async () => {
   const { QrCode } = await import('../../apps/web/src/ui/QrCode.tsx');
-  const uri = 'otpauth://totp/Arzov%20Org:owner%40example.com?secret=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567&issuer=Arzov%20Org';
+  const uri = 'otpauth://totp/Zorg:owner%40example.com?secret=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567&issuer=Zorg';
   const { container, rerender } = render(<QrCode value={uri} label="code" />);
   const svg = container.querySelector('svg')!;
   const [, , width, height] = svg.getAttribute('viewBox')!.split(' ').map(Number);

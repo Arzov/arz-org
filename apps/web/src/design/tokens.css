@@ -1,5 +1,5 @@
 /*
- * Arzov Org design tokens — the only place visual values are defined. See apps/web/DESIGN.md.
+ * Zorg design tokens — the only place visual values are defined. See apps/web/DESIGN.md.
  *
  * 1. Palette: fixed OKLCH ramps (never used directly by components).
  * 2. Semantic tokens: what a value means (surface, text, line, status); light and dark map the same names.
@@ -25,7 +25,7 @@
   --gray-950: oklch(0.17 0.006 265);
   --gray-975: oklch(0.148 0.005 265);
 
-  /* Arzov blue: the single brand hue — focus, selection, links, active marks, meters. */
+  /* Zorg blue: the single brand hue — focus, selection, links, active marks, meters. */
   --blue-50: oklch(0.972 0.016 262);
   --blue-100: oklch(0.935 0.04 262);
   --blue-200: oklch(0.875 0.075 262);

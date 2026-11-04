@@ -11,6 +11,13 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 const projects = [{ key: 'STG', name: 'Streeling' }];
 const artifact = (extra: object = {}) => ({ id: 'file-a', projectKey: null, originSessionId: null, name: 'brief.txt', source: 'upload', size: 12, mime: 'text/plain', sha256: 'a'.repeat(64), runId: null, createdAt: new Date().toISOString(), ...extra });
 
+it('orders artifacts newest first even when the response is oldest first', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => json({ artifacts: [artifact({ name: 'old.txt', createdAt: '2026-11-01T10:00:00Z' }), artifact({ id: 'new', name: 'new.txt', createdAt: '2026-11-03T10:00:00Z' })] })));
+  render(<ArtifactsPanel projects={projects} onOpen={vi.fn()} onSessionExpired={vi.fn()} />);
+  await screen.findByText('new.txt');
+  expect(screen.getAllByRole('listitem').map(row => row.querySelector('.artifact-name')?.textContent)).toEqual(['new.txt', 'old.txt']);
+});
+
 it('lists global uploads and generated deliverables without needing a chat', async () => {
   const fetchMock = vi.fn(async (_path: string) => json({ artifacts: [artifact(), artifact({ id: 'file-b', source: 'generated', name: 'report.html' })] }));
   vi.stubGlobal('fetch', fetchMock);

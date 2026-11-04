@@ -63,7 +63,7 @@ function SignIn({ onAuthenticated, notice, initialEmail = '' }: { onAuthenticate
     }
   }
 
-  return <AuthPanel eyebrow="Your workspace" title="Welcome to Arzov Org">
+  return <AuthPanel eyebrow="Your workspace" title="Welcome to Zorg">
     <p className="muted">Sign in to work with your CEO agent, tasks and repositories.</p>
     {notice && <p className="notice" role="status">{notice}</p>}
     <form onSubmit={submit} aria-busy={pending}>
@@ -204,18 +204,18 @@ function Setup({ onDone }: { onDone: (notice: string) => void }) {
     setPending(true);
     try {
       await request('/api/setup', { token: form.token.trim(), name: form.name.trim(), email: form.email.trim(), password: form.password, organization: { name: form.organization.trim(), key: form.key } });
-      onDone('Arzov Org is ready. Sign in with the account you just created.');
+      onDone('Zorg is ready. Sign in with the account you just created.');
     } catch (error) {
       const status = error instanceof ApiError ? error.status : 0;
       if (status === 409) onDone('This server is already set up.');
       else setError(status === 403 ? 'The setup token is not valid.'
         : status === 400 ? 'Check the details and try again. Passwords need 12 to 128 characters; the organization key needs 2 to 32 lowercase letters, numbers or hyphens and starts with a letter.'
-        : failureMessage(error, 'Unable to set up Arzov Org. Try again.'));
+        : failureMessage(error, 'Unable to set up Zorg. Try again.'));
       setPending(false);
     }
   }
 
-  return <AuthPanel eyebrow="First run" title="Set up Arzov Org">
+  return <AuthPanel eyebrow="First run" title="Set up Zorg">
     <p className="muted">Create the owner account and your first organization. Everyone else joins by invitation.</p>
     <form onSubmit={submit} aria-busy={pending}>
       <fieldset disabled={pending}>
@@ -236,7 +236,7 @@ function Setup({ onDone }: { onDone: (notice: string) => void }) {
           <input id="setup-key" className="mono" autoComplete="off" required minLength={3} maxLength={3} pattern="[A-Z]{3}" aria-describedby="setup-key-hint" value={form.key}
             onChange={event => { const key = threeLetters(event.target.value); setKeyEdited(true); setForm(current => ({ ...current, key })); }} />
         </Field>
-        <button className="primary" type="submit">{pending ? 'Setting up…' : 'Set up Arzov Org'}</button>
+        <button className="primary" type="submit">{pending ? 'Setting up…' : 'Set up Zorg'}</button>
       </fieldset>
       {error && <Notice tone="error">{error}</Notice>}
     </form>
@@ -369,7 +369,7 @@ export function App() {
   if (session && !session.mustChangePassword && !invitationToken && !session.organization) return <div className="app-shell">
     <main id="main" className="auth-panel" tabIndex={-1}>
       <h1>No organization yet</h1>
-      <p className="muted">You don't belong to any organization in Arzov Org. Ask an admin to invite you, then open the invitation link.</p>
+      <p className="muted">You don't belong to any organization in Zorg. Ask an admin to invite you, then open the invitation link.</p>
       <button type="button" disabled={signingOut} onClick={() => void signOut()}><LogOut size={16} aria-hidden="true" />{signingOut ? 'Signing out…' : 'Sign out'}</button>
       {signOutError && <p className="error" role="alert">{signOutError}</p>}
     </main>
@@ -387,7 +387,7 @@ export function App() {
   return <div className="app-shell">
     <a className="skip-link" href="#main">Skip to content</a>
     <header className="topbar">
-      <div className="brand"><span className="brand-mark" aria-hidden="true">A</span><span>Arzov <span className="brand-light">Org</span></span></div>
+      <div className="brand"><span className="brand-mark" aria-hidden="true">Z</span><span>Zorg</span></div>
       {session && !invitationToken && <div className="account"><span>{session.email} <span className="role-badge">{session.role}</span></span><button type="button" disabled={signingOut || rotatingPassword} onClick={() => void signOut()}>{signingOut ? 'Signing out…' : 'Sign out'}</button></div>}
     </header>
     <main id="main" tabIndex={-1}>
@@ -399,6 +399,6 @@ export function App() {
         : session.mustChangePassword ? <ChangePassword user={session} onAuthenticated={setSession} disabled={signingOut} onPendingChange={setRotatingPassword} />
         : null}
     </main>
-    <footer>Arzov Org</footer>
+    <footer>Zorg</footer>
   </div>;
 }

@@ -74,6 +74,15 @@ export function createLocalReviewRuntime(options: {
   const tokens = new Map<string, string>();
   const jobs = new Map<string, LocalReviewJob>();
   const outputs = new Map<string, { text: string; truncated: boolean }>();
+  /** A short, bounded timeline per job (runner steps and server transitions) so the card shows what is happening now. */
+  const activity = new Map<string, Array<{ at: string; text: string }>>();
+  const cleanText = (value: string) => stripVTControlCharacters(value).replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/g, '');
+  function record(id: string, text: string) {
+    const entries = activity.get(id) ?? [];
+    entries.push({ at: options.now().toISOString(), text: cleanText(text).slice(0, 300) });
+    if (!activity.has(id) && activity.size >= 64) activity.delete(activity.keys().next().value!);
+    activity.set(id, entries.slice(-40));
+  }
   const offers = new Map<string, Offer>();
   const pendingPairings = new Map<string, PendingPairing>();
   const guided = createGuidedActions(options.now);
@@ -124,7 +133,7 @@ export function createLocalReviewRuntime(options: {
   function revokeDevice(device: Device) {
     device.revoked = true;
     tokens.delete(device.tokenHash);
-    for (const job of jobs.values()) if (job.deviceId === device.id) outputs.delete(job.id);
+    for (const job of jobs.values()) if (job.deviceId === device.id) { outputs.delete(job.id); activity.delete(job.id); }
     for (const job of jobs.values()) if (job.deviceId === device.id && !['failed', 'stopped'].includes(job.status)) {
       job.status = job.status === 'queued' || job.status === 'awaiting_source_approval' || job.status === 'plan_ready' || job.status === 'awaiting_start' ? 'stopped' : 'stop_requested';
       job.updatedAt = options.now();
@@ -133,7 +142,7 @@ export function createLocalReviewRuntime(options: {
     }
   }
   function retireOffer(offer: Offer) {
-    for (const job of jobs.values()) if (job.offerId === offer.id) outputs.delete(job.id);
+    for (const job of jobs.values()) if (job.offerId === offer.id) { outputs.delete(job.id); activity.delete(job.id); }
     for (const device of devices.values()) if (device.offerId === offer.id && !device.revoked) revokeDevice(device);
     for (const [key, pending] of pendingPairings) if (pending.offerId === offer.id) pendingPairings.delete(key);
     for (const job of jobs.values()) if (job.offerId === offer.id && !['failed', 'stopped'].includes(job.status)) {
@@ -166,7 +175,15 @@ export function createLocalReviewRuntime(options: {
   const devicesFor = async (actor: TaskActor, offerId?: string) => [...devices.values()]
     .filter(device => device.actorId === actor.id && device.organizationId === actor.organizationId && (!offerId || device.offerId === offerId) && !device.revoked && device.expiresAt > options.now())
     .map(device => ({ id: device.id, capabilities: device.capabilities, connected: options.now().getTime() - device.lastSeenAt.getTime() <= onlineLifetimeMs }));
-  const jobView = (actor: TaskActor, job: LocalReviewJob) => ({ ...jobDto(job), ...(job.mode ? { guided: guided.get(actor, job.id) } : {}) });
+  const awaitingApproval = (actor: TaskActor, id: string) => { try { return guided.get(actor, id).state === 'awaiting_approval'; } catch { return false; } };
+  /** The card shows the job that needs the person first (an approval), then one still working, then the newest. */
+  function visibleJob(actor: TaskActor, offerId: string): LocalReviewJob | undefined {
+    const rank = (job: LocalReviewJob) => job.status === 'awaiting_source_approval' || (job.mode && awaitingApproval(actor, job.id)) ? 0
+      : ['failed', 'stopped'].includes(job.status) ? 2 : 1;
+    return [...jobs.values()].filter(entry => entry.offerId === offerId && entry.actorId === actor.id && entry.organizationId === actor.organizationId)
+      .sort((left, right) => rank(left) - rank(right) || right.createdAt.getTime() - left.createdAt.getTime())[0];
+  }
+  const jobView = (actor: TaskActor, job: LocalReviewJob) => ({ ...jobDto(job), ...(job.mode ? { guided: guided.get(actor, job.id) } : {}), activity: activity.get(job.id) ?? [] });
   function ownedJob(actor: TaskActor, id: string): LocalReviewJob {
     const job = jobs.get(id);
     if (!job || job.actorId !== actor.id || job.organizationId !== actor.organizationId) throw new LocalReviewError(404, 'Local review job not found');
@@ -265,8 +282,7 @@ export function createLocalReviewRuntime(options: {
       const worktree = mine && !mine.connectionOnly && options.worktrees ? (await options.worktrees.mine(actor)).find(entry => entry.id === mine.worktreeId) : undefined;
       const pending = mine && [...pendingPairings.values()].filter(entry => entry.offerId === mine.id && entry.expiresAt > options.now())
         .sort((left, right) => right.expiresAt.getTime() - left.expiresAt.getTime())[0];
-      const job = mine ? [...jobs.values()].filter(entry => entry.offerId === mine.id && entry.actorId === actor.id && entry.organizationId === actor.organizationId)
-        .sort((left, right) => right.createdAt.getTime() - left.createdAt.getTime())[0] : undefined;
+      const job = mine ? visibleJob(actor, mine.id) : undefined;
       return {
         offer: mine ? { id: mine.id, worktreeId: mine.worktreeId, repository: mine.repository, branch: mine.branch, createdAt: mine.createdAt.toISOString(),
           ...(mine.connectionOnly ? { connectionOnly: true } : {}),
@@ -286,8 +302,7 @@ export function createLocalReviewRuntime(options: {
       const worktree = mine && !mine.connectionOnly && options.worktrees ? (await options.worktrees.mine(actor)).find(entry => entry.id === mine.worktreeId) : undefined;
       const pending = mine && [...pendingPairings.values()].filter(entry => entry.offerId === mine.id && entry.expiresAt > options.now())
         .sort((left, right) => right.expiresAt.getTime() - left.expiresAt.getTime())[0];
-      const job = mine ? [...jobs.values()].filter(entry => entry.offerId === mine.id && entry.actorId === actor.id && entry.organizationId === actor.organizationId)
-        .sort((left, right) => right.createdAt.getTime() - left.createdAt.getTime())[0] : undefined;
+      const job = mine ? visibleJob(actor, mine.id) : undefined;
       return {
         offer: mine ? { id: mine.id, worktreeId: mine.worktreeId, repository: mine.repository, branch: mine.branch, createdAt: mine.createdAt.toISOString(),
           ...(mine.connectionOnly ? { connectionOnly: true } : {}), ...(mine.autonomy ? { autonomy: mine.autonomy } : {}),
@@ -396,6 +411,9 @@ export function createLocalReviewRuntime(options: {
         if (offer.worktreeId !== worktreeId || offer.repository !== worktree.repository || offer.branch !== worktree.branch) throw new LocalReviewError(409, 'The offer belongs to another worktree or branch');
         if (device.offerId !== offer.id) throw new LocalReviewError(404, 'Local computer not found for this chat');
         autonomy = offer.autonomy;
+        // Starting twice from the same chat (two cards, a retry click) must not hide the active job behind an empty duplicate.
+        const active = [...jobs.values()].find(job => job.offerId === offer.id && job.deviceId === deviceId && !['failed', 'stopped', 'stop_requested'].includes(job.status));
+        if (active) return jobDto(active);
       }
       if (!worktree.changes?.headSha) throw new LocalReviewError(503, 'Worktree source cannot be verified');
       const expected = worktree.changes.headSha;
@@ -440,6 +458,7 @@ export function createLocalReviewRuntime(options: {
         actorId: actor.id, organizationId: actor.organizationId, deviceId, mode: 'guided', ...(autonomy ? { autonomy } : {}), status: 'queued', createdAt: now, updatedAt: now };
       jobs.set(job.id, job);
       guided.register({ ...job, sourceKind: 'published-commit', platform: device.capabilities.platform, elevated: device.capabilities.elevated === true });
+      record(job.id, `Queued ${job.repository}@${job.commitSha.slice(0, 8)}; waiting for the runner.`);
       return jobDto(job);
     },
     approveSource(actor: TaskActor, id: string, digest: string) {
@@ -487,12 +506,18 @@ export function createLocalReviewRuntime(options: {
       const fields = parseActionProposal({ ...input as object, actionId: 'pending', ...(job.taskId ? { taskId: job.taskId } : { worktreeId: job.worktreeId, sourceKind: job.sourceKind, ...(job.sourceDigest ? { sourceDigest: job.sourceDigest } : {}) }),
         deviceId: job.deviceId, actorId: job.actorId, organizationId: job.organizationId,
         repository: job.repository, revision: job.commitSha, expiresAt: new Date(options.now().getTime() + 600_000).toISOString() });
-      try { const proposal = guided.propose(actor, id, fields); outputs.delete(id); return proposal; }
+      try {
+        const proposal = guided.propose(actor, id, fields);
+        outputs.delete(id);
+        const command = [fields.executable, ...fields.args].join(' ').slice(0, 160);
+        record(id, guided.get(actor, id).state === 'awaiting_approval' ? `Proposed on ${fields.target}: ${command}. Waiting for your approval.` : `Approved under this session's consent on ${fields.target}: ${command}.`);
+        return proposal;
+      }
       catch (error) { throw new LocalReviewError(409, error instanceof Error ? error.message : 'Invalid proposal'); }
     },
     approveGuided(actor: TaskActor, id: string, digest: string, confirmation?: string) {
       ownedJob(actor, id);
-      try { return guided.approve(actor, id, digest, confirmation); }
+      try { const approved = guided.approve(actor, id, digest, confirmation); record(id, 'You approved the action; sending it to the runner.'); return approved; }
       catch (error) { throw new LocalReviewError(409, error instanceof Error ? error.message : 'Approval rejected'); }
     },
     async guidedAnalysis(token: string | undefined, id: string, evidence: { paths: string[]; notes?: string[] }) {
@@ -504,6 +529,7 @@ export function createLocalReviewRuntime(options: {
       try { result = guided.analysis(resolved.device.id, id, evidence); }
       catch { throw new LocalReviewError(409, 'Invalid or stale analysis'); }
       job.status = 'plan_ready'; job.updatedAt = options.now();
+      record(job.id, 'Inspection received; the agent is preparing the next action.');
       notifyLocalEvent(resolved.actor, job, 'analysis', `Pinned revision ${job.commitSha} inspected for ${job.repository} on the selected ${job.branch} branch. Review the job and propose the next bounded project-local action.`);
       return result;
     },
@@ -514,10 +540,19 @@ export function createLocalReviewRuntime(options: {
       if (!job.mode || job.status === 'stop_requested' || job.status === 'stopped') throw new LocalReviewError(409, 'Job is not accepting results');
       try {
         const completed = guided.complete(resolved.device.id, id, digest, result);
+        record(id, `Action ${result.outcome}: ${result.summary}`);
         notifyLocalEvent(resolved.actor, job, 'result', `Action outcome: ${result.outcome}. Runner summary: ${result.summary}`, digest);
         return completed;
       }
       catch { throw new LocalReviewError(409, 'Invalid or stale action result'); }
+    },
+    async runnerActivity(token: string | undefined, id: string, message: string) {
+      const resolved = await actorFor(token);
+      if (!resolved) throw new LocalReviewError(401, 'Runner authorization expired');
+      const job = ownedRunnerJob(resolved.device, id);
+      if (['stopped', 'failed'].includes(job.status) && !activity.has(id)) throw new LocalReviewError(409, 'Job is not accepting activity');
+      record(id, message);
+      return { accepted: true };
     },
     async guidedOutput(token: string | undefined, id: string, input: { digest: string; text: string; truncated: boolean }) {
       const resolved = await actorFor(token);
@@ -526,7 +561,7 @@ export function createLocalReviewRuntime(options: {
       if (!job.mode || job.status !== 'plan_ready') throw new LocalReviewError(409, 'Job is not accepting output');
       try { guided.assertRunning(resolved.device.id, id, input.digest); }
       catch { throw new LocalReviewError(409, 'Invalid or stale action output'); }
-      const text = stripVTControlCharacters(input.text).replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/g, '');
+      const text = cleanText(input.text);
       for (const existing of jobs.values()) if (existing.deviceId === job.deviceId && existing.id !== id) outputs.delete(existing.id);
       if (!outputs.has(id) && outputs.size >= 32) outputs.delete(outputs.keys().next().value!);
       outputs.set(id, { text, truncated: input.truncated });
@@ -561,10 +596,10 @@ export function createLocalReviewRuntime(options: {
       const stop = candidates.find(job => job.status === 'stop_requested');
       if (stop) return { job: runnerJob(stop, 'stop') };
       const action = guided.next(device.id);
-      if (action) { const job = jobs.get(action.id)!; return { job: { ...runnerJob(job, 'execute'), proposal: action.action, digest: action.digest } }; }
+      if (action) { const job = jobs.get(action.id)!; record(job.id, 'Runner started the approved action.'); return { job: { ...runnerJob(job, 'execute'), proposal: action.action, digest: action.digest } }; }
       const active = candidates.find(job => job.status === 'queued' || job.status === 'installing' || job.status === 'starting');
       if (!active) return { job: null };
-      if (active.status === 'queued') { active.status = 'inspecting'; active.updatedAt = options.now(); return { job: runnerJob(active, 'inspect') }; }
+      if (active.status === 'queued') { active.status = 'inspecting'; active.updatedAt = options.now(); record(active.id, 'Runner picked up the inspection.'); return { job: runnerJob(active, 'inspect') }; }
       if (active.status === 'installing') return { job: runnerJob(active, 'install') };
       if (active.status === 'starting') return { job: runnerJob(active, 'start') };
       if (active.status === 'stop_requested') return { job: runnerJob(active, 'stop') };
@@ -597,6 +632,7 @@ export function createLocalReviewRuntime(options: {
       } else if (input.state === 'failed' && !['stopped', 'failed'].includes(job.status)) {
         outputs.delete(id);
         job.failure = input.failure ?? 'preview-failed';
+        record(id, `Failed (${job.failure}).`);
         job.status = 'failed';
         job.snapshot = undefined;
         // A failed inspection must reach the agent immediately, or the person only sees a silent card.
@@ -750,6 +786,10 @@ export function registerLocalReviewRoutes(server: FastifyInstance, options: {
   server.post('/api/local-review/runner/jobs/:id/analysis', runnerRoute(request => {
     const evidence = z.strictObject({ paths: z.array(z.string().min(1).max(256)).max(200), notes: z.array(z.string().max(512)).max(20).optional() }).parse(request.body);
     return options.runtime.guidedAnalysis(runnerToken(request), idParam(request), evidence).then(job => ({ job }));
+  }));
+  server.post('/api/local-review/runner/jobs/:id/activity', { config: { rateLimit: { max: 240, timeWindow: '1 minute' } } }, runnerRoute(request => {
+    const { message } = z.strictObject({ message: z.string().min(1).max(300) }).parse(request.body);
+    return options.runtime.runnerActivity(runnerToken(request), idParam(request), message);
   }));
   server.get('/api/local-review/runner/jobs/:id/snapshot', runnerRoute(request => options.runtime.sourceSnapshot(runnerToken(request), idParam(request))));
   server.post('/api/local-review/runner/jobs/:id/output', { bodyLimit: 200 * 1024, config: { rateLimit: { max: 120, timeWindow: '1 minute' } } }, runnerRoute(request => {

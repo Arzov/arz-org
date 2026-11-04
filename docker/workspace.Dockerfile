@@ -23,7 +23,7 @@ WORKDIR /app
 # bubblewrap gives each environment its own view (only its worktree and folder); pasta (passt) its own private network
 # with internet, so its services and commands see each other and nothing else does.
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates bubblewrap passt && rm -rf /var/lib/apt/lists/* \
-  && mkdir -p /workspaces /tools /run/arzov-workspace /opt/workspace/bin && chown node:node /workspaces /tools /run/arzov-workspace
+  && mkdir -p /workspaces /tools /run/zorg-workspace /opt/workspace/bin && chown node:node /workspaces /tools /run/zorg-workspace
 COPY --from=build /app/pixi-bin /opt/workspace/bin/pixi
 COPY --from=build --chown=node:node /app/package.json ./package.json
 COPY --from=build --chown=node:node /app/node_modules ./node_modules

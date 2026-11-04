@@ -1,14 +1,15 @@
-import { Check, Copy, LoaderCircle, MonitorSmartphone, Terminal } from 'lucide-react';
+import { Check, ChevronRight, Copy, LoaderCircle, MonitorSmartphone, Terminal } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, failureMessage, request } from './api';
 
-interface Capabilities { platform: string; arch: string; elevated?: boolean; git: { available: boolean }; githubCli: { available: boolean; authenticated?: boolean }; docker: { available: boolean } }
+interface Capabilities { platform: string; arch: string; elevated?: boolean; git: { available: boolean }; githubCli: { available: boolean; authenticated?: boolean }; docker: { available: boolean; usable?: boolean }; worktreesRoot?: string; deviceProviders?: { id: string; available: boolean }[] }
 interface Device { id: string; capabilities: Capabilities; connected: boolean }
 interface Proposal { executable: string; args: string[]; cwd: string; target: string; privilege: string; network: string; effects: string[]; installation?: boolean; source?: string; version?: string; mode?: string; port?: number; expiresAt: string }
 interface Job {
-  id: string; status: string; commitSha: string; failure?: string; sourceKind?: 'published-commit' | 'worktree-snapshot'; sourceDigest?: string;
+  id: string; status: string; commitSha: string; createdAt?: string; updatedAt?: string; failure?: string; sourceKind?: 'published-commit' | 'worktree-snapshot'; sourceDigest?: string;
   autonomy?: 'repository-user';
   output?: { text: string; truncated: boolean };
+  activity?: { at: string; text: string }[];
   sourceFiles?: { path: string; size: number; sha256: string; mode?: number }[];
   guided?: { state: string; analysis?: { paths: string[]; notes?: string[] }; proposal?: Proposal; digest?: string; result?: { outcome: string; summary: string } };
 }
@@ -28,8 +29,9 @@ const failureHelp: Record<string, string> = {
   'github-denied': 'GitHub refused this repository or branch for that account. Check the exact owner/name and that your account can read it.',
   'network-unreachable': 'This computer could not reach api.github.com. Check VPN, proxy or firewall, then try again.',
   'analysis-rejected': 'The app rejected the inspection, usually because the review changed. Start the review again from a fresh card.',
+  'analysis-invalid': 'The app could not accept the evidence this runner sent; the runner is out of date. Copy the start command again to get the current runner.',
   timeout: 'Reading the repository from GitHub timed out. Try again on a stable connection.',
-  'inspection-unavailable': 'The runner could not inspect this revision. Its terminal shows the cause; send that line in this chat.',
+  'inspection-unavailable': 'The runner could not inspect this revision. Its terminal prints the step that failed; send that line in this chat.',
 };
 const failureText = (error: unknown, fallback: string) => error instanceof ApiError && error.status < 500 ? (error.detail ?? fallback) : failureMessage(error, fallback);
 
@@ -37,8 +39,8 @@ const failureText = (error: unknown, fallback: string) => error instanceof ApiEr
  * The Chats-level local connection: one card with the command to start the runner, an approval for that computer,
  * and the exact action consent. Opening it contacts nothing on the host.
  */
-export function LocalReviewCard({ sessionId, onSessionExpired, onConnectionChange, onLocalStatusChange, onOfferChange, launcherVisible = true }: {
-  sessionId?: string; onSessionExpired: () => void; onConnectionChange?: (state: 'none' | 'online' | 'offline') => void; onLocalStatusChange?: (status: string | null) => void; onOfferChange?: (present: boolean) => void;
+export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpired, onConnectionChange, onLocalStatusChange, onOfferChange, launcherVisible = true }: {
+  sessionId?: string; mode?: 'connection' | 'work'; onSessionExpired: () => void; onConnectionChange?: (state: 'none' | 'online' | 'offline') => void; onLocalStatusChange?: (status: string | null) => void; onOfferChange?: (present: boolean) => void;
   /** The launcher stays hidden until the person asks to connect from the panel. */
   launcherVisible?: boolean;
 }) {
@@ -49,6 +51,7 @@ export function LocalReviewCard({ sessionId, onSessionExpired, onConnectionChang
   const [pendingLabel, setPendingLabel] = useState('');
   const [connecting, setConnecting] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [workRoot, setWorkRoot] = useState('');
   const mounted = useRef(true);
   const loadVersion = useRef(0);
   const autoStartedFor = useRef('');
@@ -189,17 +192,31 @@ export function LocalReviewCard({ sessionId, onSessionExpired, onConnectionChang
   const dirty = !!offer.worktree?.changes?.uncommitted || !!offer.worktree?.changes?.unpushed;
   const windows = /Windows/i.test(navigator.userAgent);
   // One command: the administrator session, which drops to the person's account for repository access.
-  const command = launcher ? (windows ? launcher.windows : launcher.posixElevated ?? launcher.posix) : '';
+  const baseCommand = launcher ? (windows ? launcher.windows : launcher.posixElevated ?? launcher.posix) : '';
+  const quoteRoot = (value: string) => `'${windows ? value.replace(/'/g, "''") : value.replace(/'/g, "'\\''")}'`;
+  const command = workRoot.trim() ? `${baseCommand} --root ${quoteRoot(workRoot.trim())}` : baseCommand;
   const capabilities = pendingPairing?.capabilities ?? devices[0]?.capabilities;
   const elevatedSession = pendingPairing?.capabilities.elevated === true || devices.some(device => device.capabilities.elevated === true);
   const live = job && !['stopped', 'failed'].includes(job.status) ? job : null;
-  return <section className="local-review-card" aria-label="Local review">
-    <header>
+  const activeStatuses = new Set(['queued', 'inspecting', 'installing', 'running', 'starting', 'executing']);
+  const waiting = !!live && (live.status === 'awaiting_source_approval' || live.status === 'awaiting_approval' || live.guided?.state === 'awaiting_approval');
+  // The agent preparing a proposal and an approved action not yet picked up are work too, not a finished card.
+  const activeGuided = new Set(['awaiting_analysis', 'awaiting_proposal', 'approved', 'running']);
+  const working = pending || connecting || (!!live && !waiting && (activeStatuses.has(live.status) || activeGuided.has(live.guided?.state ?? '')));
+  const workedFor = (() => {
+    const start = Date.parse(job?.createdAt ?? ''); const end = Date.parse(job?.updatedAt ?? '');
+    if (!Number.isFinite(start) || !Number.isFinite(end)) return '';
+    const seconds = Math.max(1, Math.round((end - start) / 1000));
+    return seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
+  })();
+  const label = working ? 'Working Local' : waiting ? 'Waiting for your approval' : job ? 'Worked Local' : 'Local work';
+  const content = <>
+    {mode === 'connection' && <header>
       <Terminal size={16} aria-hidden="true" />
       <strong>Test this on your computer</strong>
       <span className="muted">{offer.connectionOnly ? 'Free connection' : offer.repository + ' · ' + offer.branch}</span>
-    </header>
-    <p className="form-note">Output may contain sensitive information and is sent to this server. It is not an interactive terminal. For long-running services, only startup output is shown.</p>
+    </header>}
+    {mode === 'work' && <p className="form-note">Output may contain sensitive information and is sent to this server. It is not an interactive terminal. For long-running services, only startup output is shown.</p>}
     <p className="muted">{offer.connectionOnly
       ? 'Your computer is connected. Nothing runs yet: ask in the chat and the agent decides which repository to clone and what to run.'
       : dirty
@@ -207,14 +224,28 @@ export function LocalReviewCard({ sessionId, onSessionExpired, onConnectionChang
       : offer.autonomy === 'repository-user'
         ? 'A clean worktree is reviewed at its published commit. While this computer stays connected, project-local dependency, build and run actions may execute without another click.'
         : 'A clean worktree is reviewed at its published commit. Nothing runs without your approval.'}</p>
+    {devices[0]?.capabilities.worktreesRoot && <p className="form-note">Work folder: <code>{devices[0].capabilities.worktreesRoot}</code>{capabilities?.docker.usable ? ' · Docker ready' : ''}</p>}
     {error && <p className="error" role="alert">{error}</p>}
     {notice && <p className="notice">{notice}</p>}
-    {job?.status === 'failed' && job.failure && <p className="notice is-warning" role="alert">Inspection failed ({job.failure}). {failureHelp[job.failure] ?? 'Send the runner terminal output in this chat.'}</p>}
-    {automationError && <p className="notice is-warning" role="alert">{automationError}</p>}
-    {automationPaused && <p className="notice is-warning">Automatic follow-ups are paused for this session. Send a message to continue, or disconnect.</p>}
-    {job?.output && <section aria-label="Local process output"><p>Local command output</p><pre className="work-output" aria-label="Local command output">{job.output.text}</pre>{job.output.truncated && <p className="notice is-warning">Output truncated.</p>}</section>}
-    {launcherVisible && !elevatedSession && <div className="local-review-card-step">
+    {mode === 'connection' && capabilities && <section className="local-diagnostics" aria-label="Local diagnostics">
+      <p>Diagnostics</p>
+      <ul>
+        <li>Platform: {capabilities.platform} · {capabilities.arch}</li>
+        <li>Git: {capabilities.git.available ? 'available' : 'missing'} · GitHub CLI: {capabilities.githubCli.available ? capabilities.githubCli.authenticated === false ? 'installed, not signed in' : 'signed in' : 'missing'}</li>
+        <li>Docker: {capabilities.docker.usable ? 'running' : capabilities.docker.available ? 'installed, not ready' : 'missing'}</li>
+        <li>Device providers: {capabilities.deviceProviders?.length ? capabilities.deviceProviders.map(provider => `${provider.id} ${provider.available ? 'available' : 'missing'}`).join(' · ') : 'none declared'}</li>
+      </ul>
+    </section>}
+    {mode === 'work' && job?.guided?.analysis?.notes?.length && <section className="local-diagnostics" aria-label="Local stack diagnostics"><p>Stack diagnostics</p><ul>{job.guided.analysis.notes.slice(0, 10).map(note => <li key={note}>{note}</li>)}</ul></section>}
+    {mode === 'work' && job?.status === 'failed' && job.failure && <p className="notice is-warning" role="alert">Inspection failed ({job.failure}). {failureHelp[job.failure] ?? 'Send the runner terminal output in this chat.'}</p>}
+    {mode === 'work' && automationError && <p className="notice is-warning" role="alert">{automationError}</p>}
+    {mode === 'work' && automationPaused && <p className="notice is-warning">Automatic follow-ups are paused for this session. Send a message to continue, or disconnect.</p>}
+    {mode === 'work' && !!job?.activity?.length && <section aria-label="Local runner activity"><p>Activity</p><pre className="work-output">{job.activity.map(entry => `${new Date(entry.at).toLocaleTimeString()}  ${entry.text}`).join('\n')}</pre></section>}
+    {mode === 'work' && job?.output && <section aria-label="Local process output"><p>Local command output</p><pre className="work-output" aria-label="Local command output">{job.output.text}</pre>{job.output.truncated && <p className="notice is-warning">Output truncated.</p>}</section>}
+    {mode === 'connection' && launcherVisible && !elevatedSession && <div className="local-review-card-step">
       <p>{devices.length ? 'Your computer is connected without administrator rights. To install tools, disconnect it and start an administrator session with this command:' : 'Paste this in any folder on your computer and leave it open:'}</p>
+      <label className="form-note">Work folder<input aria-label="Work folder" placeholder="~/Zorg" value={workRoot} onChange={event => setWorkRoot(event.target.value)} /></label>
+      <p className="form-note">Clones and worktrees will be stored in {devices[0]?.capabilities.worktreesRoot ?? '~/Zorg'}. The runner validates and saves the folder; the server never chooses it.</p>
       {command
         ? <div className="device-code"><code className="device-code-value">{command}</code>
           <button type="button" className="ghost" onClick={() => void copy(command)}>
@@ -225,14 +256,14 @@ export function LocalReviewCard({ sessionId, onSessionExpired, onConnectionChang
       <p className="form-note">The runner asks this chat for approval; no code is typed or pasted.</p>
       <p className="form-note">Reopen this chat later: the command is bound to this review and expires with it.</p>
     </div>}
-    <details className="local-review-instructions">
+    {mode === 'connection' && <details className="local-review-instructions">
       <summary>View instructions</summary>
       <p className="form-note">Needed on your computer before the command works. Nothing is installed for you.</p>
       <ul>
         <li>Node 24.11 or newer{capabilities ? '' : ' · not checked yet'} — macOS <code>brew install node@24</code> · Linux <code>nvm install 24</code> · Windows <code>winget install OpenJS.NodeJS.LTS</code></li>
         <li>Git{capabilities ? ` · ${capabilities.git.available ? 'detected' : 'not detected'}` : ''} — macOS <code>xcode-select --install</code> · Linux <code>sudo apt install git</code> · Windows <code>winget install Git.Git</code></li>
         <li>GitHub CLI signed in{capabilities ? ` · ${!capabilities.githubCli.available ? 'not installed' : capabilities.githubCli.authenticated === false ? 'installed but not signed in' : 'detected'}` : ''} — <code>gh auth login</code>; install with <code>brew install gh</code>, <code>sudo apt install gh</code> or <code>winget install GitHub.cli</code></li>
-        <li>Docker, only for the container-based published-commit path{capabilities ? ` · ${capabilities.docker.available ? 'detected' : 'not detected'}` : ''} — install Docker Desktop</li>
+        <li>Docker (preferred for project commands){capabilities ? ` · ${capabilities.docker.usable ? 'running' : capabilities.docker.available ? 'installed but not ready' : 'not detected'}` : ''} — install Docker Desktop; without it, approved commands fall back to the host with a notice</li>
         {launcher && <li>Development fallback inside an <code>arz-org</code> checkout: <code>corepack enable</code> and the command below.</li>}
       </ul>
       <p>Checks: <code>node --version</code>, <code>git --version</code>, <code>gh auth status</code>, <code>docker info</code>. If one fails, install it, reopen the terminal and run the command again.</p>
@@ -254,17 +285,17 @@ export function LocalReviewCard({ sessionId, onSessionExpired, onConnectionChang
           <button type="button" className="ghost" onClick={() => void copy(launcher.fallback)}>Copy</button></div>
       </>}
       <p className="form-note">The command downloads a single file from this server over your own connection and needs no inbound port, tunnel or administrator password. It never installs system packages; each later action is proposed here and needs your approval.</p>
-    </details>
-    {pendingPairing && <div className="local-review-card-step">
+    </details>}
+    {mode === 'connection' && pendingPairing && <div className="local-review-card-step">
       <p><MonitorSmartphone size={15} aria-hidden="true" /> A computer is asking to connect: {pendingPairing.capabilities.platform} · {pendingPairing.capabilities.arch}. Pairing code <code>{pendingPairing.code}</code>.</p>
       <p className="form-note">Only approve a runner you started for {offer.repository} · {offer.branch}. While connected, project-local dependency, build and run commands may execute without another click, and the agent may fix failures on its own; tool installations it proposes appear here and stay installed after you confirm that action. In an administrator session every action waits for your click and runs with full system privileges. No automatic Git publication. Command output is sent to this server and the agent can read it. It may contain sensitive information; redaction is best effort and cannot guarantee removal of secrets. Host project code is not OS-sandboxed and may access files your account can read. Expires {new Date(pendingPairing.expiresAt).toLocaleTimeString()}.</p>
       <div className="form-actions"><button ref={allowButton} type="button" className="primary" disabled={pending} aria-busy={pendingLabel === 'authorizing' || undefined} onClick={() => void authorize(pendingPairing.code)}>{pendingLabel === 'authorizing' ? <><LoaderCircle className="spinner" size={14} aria-hidden="true" />{connecting ? 'Waiting for the computer…' : 'Allowing…'}</> : 'Allow and start local session'}</button></div>
     </div>}
-    {devices.length > 0 && elevatedSession && <p className="notice is-warning" role="status">Administrator session: actions you approve run with full system privileges. Nothing runs without your click.</p>}
-    {devices.length > 0 && !pending && !connecting && (job ? ['failed', 'stopped'].includes(job.status) : offer.autonomy !== 'repository-user') && <div className="form-actions">
+    {mode === 'connection' && devices.length > 0 && elevatedSession && <p className="notice is-warning" role="status">Administrator session: actions you approve run with full system privileges. Nothing runs without your click.</p>}
+    {mode === 'work' && devices.length > 0 && !pending && !connecting && (job ? ['failed', 'stopped'].includes(job.status) : offer.autonomy !== 'repository-user') && <div className="form-actions">
       <button type="button" className="primary" onClick={() => void start(view)}>{job ? 'Retry local review' : 'Start local review'}</button>
     </div>}
-    {live && <div className="local-review-card-step">
+    {mode === 'work' && live && <div className="local-review-card-step">
       <p role="status"><LoaderCircle size={14} aria-hidden="true" /> Status: {live.status.replace(/_/g, ' ')}</p>
       {live.sourceKind === 'worktree-snapshot' && live.sourceDigest && live.sourceFiles && <section aria-label="Workspace source transfer">
         <p>Frozen snapshot <code>{live.sourceDigest.slice(0, 12)}</code> from commit <code>{live.commitSha.slice(0, 12)}</code>. Files:</p>
@@ -275,7 +306,7 @@ export function LocalReviewCard({ sessionId, onSessionExpired, onConnectionChang
       </section>}
       {live.guided?.proposal && <section aria-label="Agent-guided action">
         <p>Exact command: <code>{[live.guided.proposal.executable, ...live.guided.proposal.args].join(' ')}</code></p>
-        <p className="form-note">In <code>{live.guided.proposal.cwd}</code> · target {live.guided.proposal.target} · privilege {live.guided.proposal.privilege} · network {live.guided.proposal.network}</p>
+        <p className="form-note">In <code>{live.guided.proposal.cwd}</code> · target {live.guided.proposal.target} · mode {live.guided.proposal.mode ?? 'command'} · privilege {live.guided.proposal.privilege} · network {live.guided.proposal.network}</p>
         <p>Effects: {live.guided.proposal.effects.join('; ')}</p>
         {live.guided.proposal.installation && <p>Installs {live.guided.proposal.source} {live.guided.proposal.version}. It persists on this computer after the review.</p>}
         {live.guided.state === 'awaiting_approval'
@@ -285,5 +316,16 @@ export function LocalReviewCard({ sessionId, onSessionExpired, onConnectionChang
       {!live.guided?.proposal && <p className="form-note">The agent analyzes this job and proposes one exact action; nothing runs before you approve it.</p>}
       {live.guided?.result && <p className={live.guided.result.outcome === 'completed' ? 'notice' : 'notice is-warning'}>{live.guided.result.summary}</p>}
     </div>}
+  </>;
+  if (mode === 'work') return <section className="local-review-card local-work-card" aria-label="Local work">
+    <details className="work-block local-work-block" open={working || waiting || pending || undefined}>
+      <summary>
+        {working ? <LoaderCircle className="spinner" size={14} aria-hidden="true" /> : <ChevronRight className="disclosure-chevron" size={14} aria-hidden="true" />}
+        <span>{label}</span>
+        <span className="work-summary-meta">{offer.repository} · {offer.branch}{workedFor ? ` · ${workedFor}` : ''}</span>
+      </summary>
+      <div className="local-work-body">{content}</div>
+    </details>
   </section>;
+  return <section className="local-review-card" aria-label="Local review">{content}</section>;
 }

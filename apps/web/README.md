@@ -1,4 +1,4 @@
-# Arzov Org Web
+# Zorg Web
 
 Local React workspace with persisted tasks and approved configuration metadata. Contracts: [authentication/catalog](../../docs/architecture/first-slice.md) and [tasks](../../docs/architecture/tasks-slice.md).
 

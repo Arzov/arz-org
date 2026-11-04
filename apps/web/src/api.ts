@@ -26,7 +26,7 @@ export function setActiveOrganization(id: string | null) {
 export async function request(path: string, body?: object, signal?: AbortSignal, method?: 'PATCH' | 'PUT' | 'DELETE'): Promise<Response> {
   const headers: Record<string, string> = body ? { 'Content-Type': 'application/json' } : {};
   const organization = activeOrganizationId();
-  if (organization) headers['X-Arzov-Organization'] = organization;
+  if (organization) headers['X-Zorg-Organization'] = organization;
   const response = await fetch(path, {
     method: method ?? (body ? 'POST' : 'GET'),
     credentials: 'same-origin',

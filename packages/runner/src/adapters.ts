@@ -2,6 +2,15 @@ import { classifyRunError, type Harness } from '../../domain/src/runtimes.ts';
 import { buildClaudeInvocation, describeTool, MCP_SERVER, parseClaudeLine, type ClaudeEvent, type Invocation, type Subagent } from './claude.ts';
 
 export type RuntimeEvent = ClaudeEvent;
+/** An attachment staged in this run's workspace; text is already included in the prompt. */
+export type PreparedInputAttachment = {
+  id: string;
+  name: string;
+  path: string;
+  mime: string;
+  kind: 'image' | 'text' | 'file';
+  base64?: string;
+};
 export interface HarnessRunInput {
   model: string;
   effort: string | null;
@@ -13,6 +22,7 @@ export interface HarnessRunInput {
   /** The primary agent's subagents (organization agents reporting to it). */
   subagents: Subagent[];
   prompt: string;
+  attachments?: PreparedInputAttachment[];
   mcp?: { url: string; token: string; claudeConfigPath?: string };
   /** Directories the agent's file tools must not read, such as other people's runtime homes. */
   deniedPaths?: string[];
@@ -38,18 +48,35 @@ function json(line: string) {
 const failure = (message: string): RuntimeEvent => ({ kind: 'result', isError: true, text: message, costUsd: null });
 const MCP_TOKEN_ENV = 'ARZ_MCP_TOKEN';
 /** Preferred OpenCode primary name; collisions select an unused suffix, retaining organization subagent keys. */
-const PRIMARY = 'arzov-primary';
+const PRIMARY = 'zorg-primary';
+const NATIVE_IMAGE_MIMES = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp']);
+const nativeImage = (attachment: PreparedInputAttachment) => attachment.kind === 'image' && NATIVE_IMAGE_MIMES.has(attachment.mime);
 
 const claude: HarnessAdapter = {
   harness: 'claude',
   presetSession: true,
-  invocation: (input) => ({
-    ...buildClaudeInvocation({
+  invocation: (input) => {
+    const invocation = buildClaudeInvocation({
       model: input.model as never, effort: input.effort as never, sessionId: input.sessionRef!, resume: input.resume, cwd: input.cwd,
       ceoPrompt: input.systemPrompt, subagents: input.subagents, mcpConfigPath: input.mcp?.claudeConfigPath, deniedPaths: input.deniedPaths, write: input.write,
-    }),
-    env: {}, stdin: input.prompt,
-  }),
+    });
+    const images = (input.attachments ?? []).filter(nativeImage).filter((attachment) => attachment.base64);
+    if (!images.length) return { ...invocation, env: {}, stdin: input.prompt };
+    // Native transport does not guarantee that the selected provider/model supports vision.
+    return {
+      ...invocation,
+      args: [...invocation.args, '--input-format', 'stream-json'],
+      env: {},
+      stdin: `${JSON.stringify({
+        type: 'user',
+        session_id: input.sessionRef ?? '', parent_tool_use_id: null,
+        message: { role: 'user', content: [
+          { type: 'text', text: input.prompt },
+          ...images.map((attachment) => ({ type: 'image', source: { type: 'base64', media_type: attachment.mime, data: attachment.base64 } })),
+        ] },
+      })}\n`,
+    };
+  },
   parse: parseClaudeLine,
 };
 
@@ -75,9 +102,10 @@ const codex: HarnessAdapter = {
       // A JSON string is a valid TOML basic string, so the instructions never parse as other TOML.
       '-c', `developer_instructions=${JSON.stringify(input.systemPrompt)}`,
       ...(input.mcp ? ['-c', `mcp_servers.${MCP_SERVER}.url="${input.mcp.url}"`, '-c', `mcp_servers.${MCP_SERVER}.bearer_token_env_var="${MCP_TOKEN_ENV}"`,
-        // Only the Arzov Org server is pre-approved; its tools act with the role of the person the agent works for.
+        // Only the Zorg server is pre-approved; its tools act with the role of the person the agent works for.
         '-c', `mcp_servers.${MCP_SERVER}.default_tools_approval_mode="approve"`] : []),
       ...(input.resume && input.sessionRef ? ['resume', input.sessionRef] : []),
+      ...(input.attachments ?? []).filter(nativeImage).flatMap((attachment) => ['--image', attachment.path]),
       '-',
     ],
     env: input.mcp ? { [MCP_TOKEN_ENV]: input.mcp.token } : {} as Record<string, string>,
@@ -130,6 +158,7 @@ const opencode: HarnessAdapter = {
         'run', '--format', 'json', '--print-logs', '--log-level', 'ERROR', '--thinking', '--agent', primary, '-m', input.model,
         ...(input.effort ? ['--variant', input.effort] : []),
         ...(input.resume && input.sessionRef ? ['--session', input.sessionRef] : []),
+        ...(input.attachments ?? []).filter((attachment) => nativeImage(attachment) || (attachment.kind === 'file' && attachment.mime === 'application/pdf')).flatMap((attachment) => ['--file', attachment.path]),
         '--', input.prompt,
       ],
       env: {
@@ -137,7 +166,7 @@ const opencode: HarnessAdapter = {
         OPENCODE_CONFIG_CONTENT: JSON.stringify({
           $schema: 'https://opencode.ai/config.json', autoupdate: false, share: 'disabled', permission: input.write ? SANDBOXED : NON_INTERACTIVE,
           agent: {
-            [primary]: { mode: 'primary', description: 'Arzov Org primary agent', prompt: input.systemPrompt, tools: input.write ? NO_WEB : READ_ONLY },
+            [primary]: { mode: 'primary', description: 'Zorg primary agent', prompt: input.systemPrompt, tools: input.write ? NO_WEB : READ_ONLY },
             ...Object.fromEntries(input.subagents.map((agent) => [agent.key, { mode: 'subagent', description: agent.description, prompt: agent.prompt, tools: { ...input.write ? NO_WEB : READ_ONLY, task: false } }])),
           },
           mcp: input.mcp ? { [MCP_SERVER]: { type: 'remote', url: input.mcp.url, enabled: true, headers: { Authorization: `Bearer ${input.mcp.token}` } } } : {},

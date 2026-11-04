@@ -1,6 +1,6 @@
 ---
 name: org-delegation
-description: How primary agents delegate to subagents and how subagents report back in Arzov Org. Always active.
+description: How primary agents delegate to subagents and how subagents report back in Zorg. Always active.
 ---
 
 # Delegation

@@ -1,4 +1,4 @@
-name: arzov-org
+name: zorg
 services:
   # The front: the web app's static files and a proxy to the api. The only published port; no data, logins or secrets.
   app:
@@ -41,7 +41,7 @@ services:
       ARZ_DATA_DIR: /data
       DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in your private .env to the matching PostgreSQL URL}
       ARZ_WORKSPACES_DIR: /workspaces
-      ARZ_WORKSPACE_SOCKET_DIR: /run/arzov-workspace
+      ARZ_WORKSPACE_SOCKET_DIR: /run/zorg-workspace
     depends_on:
       db:
         condition: service_healthy
@@ -49,12 +49,12 @@ services:
       - default
       - database
     volumes:
-      # API-owned private chat artifacts live under /data/artifacts; retain this volume on container updates.
+      # Private artifacts and message attachments use /data/artifacts and /data/chat-attachments; retain on updates.
       - app-data:/data
       - agent-home:/home/node
       - workspaces:/workspaces
       # The only way to the workspace: a socket in a shared folder; there is no network between them.
-      - workspace-socket:/run/arzov-workspace
+      - workspace-socket:/run/zorg-workspace
     read_only: true
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=256m
@@ -75,15 +75,15 @@ services:
     image: postgres:17.11-bookworm
     restart: unless-stopped
     environment:
-      POSTGRES_USER: arzov
-      POSTGRES_DB: arzov
+      POSTGRES_USER: zorg
+      POSTGRES_DB: zorg
       POSTGRES_PASSWORD: ${ARZ_DB_PASSWORD:?Set ARZ_DB_PASSWORD in your private .env}
     volumes:
       - db-data:/var/lib/postgresql/data
     networks:
       - database
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U arzov -d arzov"]
+      test: ["CMD-SHELL", "pg_isready -U zorg -d zorg"]
       interval: 10s
       timeout: 5s
       start_period: 20s
@@ -98,11 +98,11 @@ services:
     environment:
       ARZ_WORKSPACES_DIR: /workspaces
       ARZ_TOOLS_DIR: /tools
-      ARZ_WORKSPACE_SOCKET_DIR: /run/arzov-workspace
+      ARZ_WORKSPACE_SOCKET_DIR: /run/zorg-workspace
     volumes:
       - workspaces:/workspaces
       - workspace-tools:/tools
-      - workspace-socket:/run/arzov-workspace
+      - workspace-socket:/run/zorg-workspace
     # Docker's default bridge, not the app's network: a resolver each environment's private network can use, and no route to the app.
     network_mode: bridge
     read_only: true

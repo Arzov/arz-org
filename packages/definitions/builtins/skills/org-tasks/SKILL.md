@@ -1,9 +1,9 @@
 ---
 name: org-tasks
-description: How to work with Arzov Org tasks through the `arzov` MCP tools. Always active. Use when the person asks to create, edit or work on a task, never for plain conversation.
+description: How to work with Zorg tasks through the `zorg` MCP tools. Always active. Use when the person asks to create, edit or work on a task, never for plain conversation.
 ---
 
-# Tasks in Arzov Org
+# Tasks in Zorg
 
 ## When to create a task
 - Only when the person asks you to create, edit or work on a task (or confirms they want one). Then use `create_task` / `update_task`.
@@ -12,7 +12,7 @@ description: How to work with Arzov Org tasks through the `arzov` MCP tools. Alw
 - An explicit request to test or run a named repository locally is repository work, not permission to create an app Task. Create or reuse a Task only if the person separately asks to track that work; no Task or Project is required for a repository worktree.
 - Never create a task to record the conversation itself or to "investigate a message".
 
-Tasks: organization work record; read/write through `arzov` MCP. Work in Chat opens an unsent task reference; it does not automatically start a local runner.
+Tasks: organization work record; read/write through `zorg` MCP. Work in Chat opens an unsent task reference; it does not automatically start a local runner.
 
 | Field | Rule |
 |---|---|

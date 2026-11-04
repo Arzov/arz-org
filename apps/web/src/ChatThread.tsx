@@ -6,6 +6,9 @@ import { ApiError, failureMessage, request } from './api';
 import type { CatalogData } from './Catalog';
 import { Composer } from './Composer';
 import { Markdown } from './Markdown';
+import { useChatAttachments } from './useChatAttachments';
+import { MessageAttachments } from './MessageAttachments';
+import { LocalReviewCard } from './LocalReviewCard';
 import type { RuntimeChoice } from './RuntimePicker';
 import { MessageActions } from './MessageActions';
 import { Menu } from './ui/Menu';
@@ -82,6 +85,10 @@ export function ChatThread({ sessionId, agents = [], projects, runtimes = [], on
   const [loadError, setLoadError] = useState('');
   const [sendError, setSendError] = useState('');
   const [body, setBody] = useState('');
+  const attachmentDraft = useChatAttachments(onSessionExpired);
+  const submission = useRef<{ signature: string; id: string } | null>(null);
+  const mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const [choice, setChoice] = useState<RuntimeChoice>({ agentKey: '', harness: '', model: '', effort: '' });
   const [project, setProject] = useState('');
   const [sending, setSending] = useState(false);
@@ -139,19 +146,32 @@ export function ChatThread({ sessionId, agents = [], projects, runtimes = [], on
   useEffect(() => { scroller.current?.scrollTo?.({ top: scroller.current.scrollHeight }); }, [size]);
 
   /** Sends the composer's text, or `again` (a message of yours sent a second time, leaving the draft alone). */
-  async function send(again?: string) {
+  async function send(again?: string, originalAttachmentIds?: string[]) {
+    if (sending || running || attachmentDraft.busy) return;
     setSending(true); setSendError('');
+    let finishAttachments: ((accepted: boolean) => void) | undefined;
+    let accepted = false;
     try {
       // The project goes only when it changed: omitted keeps the session's, null works without one.
       const changed = thread && project !== (thread.session.projectKey ?? '') ? { projectKey: project || null } : {};
-      const data = await (await request(`${path}/messages`, { body: again ?? body, ...choice, effort: choice.effort || null, ...changed })).json() as { thread: unknown };
+      const attachmentIds = again === undefined ? await attachmentDraft.upload() : originalAttachmentIds ?? [];
+      if (again === undefined) finishAttachments = attachmentDraft.holdForSend();
+      if (!mounted.current) return;
+      const payload = { body: again ?? body, ...choice, effort: choice.effort || null, ...changed, ...(attachmentIds.length ? { attachmentIds } : {}) };
+      const signature = JSON.stringify(payload);
+      if (attachmentIds.length && submission.current?.signature !== signature) submission.current = { signature, id: crypto.randomUUID() };
+      const data = await (await request(`${path}/messages`, { ...payload, ...(attachmentIds.length ? { clientMessageId: submission.current!.id } : {}) })).json() as { thread: unknown };
+      accepted = true;
+      if (!mounted.current) return;
       if (isThread(data.thread)) setThread(data.thread);
-      if (again === undefined) setBody('');
+      if (again === undefined) { setBody(''); attachmentDraft.clear(); }
+      submission.current = null;
       onUpdated?.();
     } catch (error) {
+      if (!mounted.current) return;
       if (error instanceof ApiError && error.status === 401) onSessionExpired();
       else setSendError(sendFailure(error));
-    } finally { setSending(false); }
+    } finally { finishAttachments?.(accepted); if (mounted.current) setSending(false); }
   }
 
   async function stop() {
@@ -198,8 +218,9 @@ export function ChatThread({ sessionId, agents = [], projects, runtimes = [], on
   const topRuns = thread.runs.filter(run => run.parentRunId === null);
   const shownRuns = new Set(topRuns.map(run => run.id));
   const orphans = thread.messages.filter(message => !message.runId || !shownRuns.has(message.runId));
-  const own = (message: ChatMessage) => <div key={message.id} className="message message-user"><div className="turn-user">{message.body}</div>
-    <MessageActions text={message.body} copyLabel="Copy your message" align="end" resendDisabled={running || sending} onResend={() => void send(message.body)} /></div>;
+  const own = (message: ChatMessage) => <div key={message.id} className="message message-user">{message.body && <div className="turn-user">{message.body}</div>}
+    {!!message.attachments?.length && <MessageAttachments attachments={message.attachments} onSessionExpired={onSessionExpired} />}
+    <MessageActions text={message.body} copyLabel="Copy your message" align="end" resendDisabled={running || sending} onResend={() => void send(message.body, message.attachments?.map(file => file.id))} /></div>;
   const answer = (message: ChatMessage) => <div key={message.id} className="message message-answer"><div className="turn-answer"><Markdown onArtifact={onArtifact}>{message.body}</Markdown></div>
     <MessageActions text={message.body} copyLabel="Copy answer" /></div>;
   return <section className="chat-thread" aria-label="Chat">
@@ -219,7 +240,7 @@ export function ChatThread({ sessionId, agents = [], projects, runtimes = [], on
         <button type="submit" className="primary" disabled={renamePending || !renaming.trim()}>{renamePending ? 'Saving…' : 'Save title'}</button></span>
     </form>}
     {confirmDelete && <div className="notice is-warning chat-confirm" role="alertdialog" aria-label="Delete chat">
-      <span>Delete this chat and its history? This cannot be undone.</span>
+      <span>Delete this chat, its history and message attachments? Artifacts are kept. This cannot be undone.</span>
       <span className="button-group"><button type="button" onClick={() => setConfirmDelete(false)}>Cancel</button>
         <button type="button" className="danger solid" onClick={() => void remove()}>Delete chat</button></span>
     </div>}
@@ -244,11 +265,13 @@ export function ChatThread({ sessionId, agents = [], projects, runtimes = [], on
             </div>
           </div>;
         })}
+        <div className="chat-local-work"><LocalReviewCard sessionId={sessionId} mode="work" onSessionExpired={onSessionExpired} /></div>
       </div>
     </div>
     <div className="composer-dock">
       {sendError && <p className="error" role="alert"><CircleAlert size={16} aria-hidden="true" />{sendError}</p>}
       <Composer body={body} onBody={setBody} choice={choice} onChoice={next => { chosen.current = true; setChoice(next); }} agents={agents} runtimes={runtimes}
+        attachments={attachmentDraft.items} onAddFiles={attachmentDraft.add} onRemoveAttachment={attachmentDraft.remove} attachmentsBusy={attachmentDraft.busy} attachmentError={attachmentDraft.error} onRetryAttachments={() => { void attachmentDraft.upload().catch(() => {}); }}
         projects={projects} project={project} onProject={next => { chosen.current = true; setProject(next); }}
         running={running} sending={sending} stopping={stopping} onSend={() => void send()} onStop={() => void stop()} placeholder="Ask for follow-up changes" />
        <p className="composer-hint">Enter to send · Shift+Enter for a new line</p>

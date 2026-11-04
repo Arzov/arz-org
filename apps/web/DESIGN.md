@@ -1,4 +1,4 @@
-# Arzov Org design system
+# Zorg design system
 
 Operator tool: calm, dense, legible. Neutral graphite surfaces, one brand blue, color only for meaning. Adapted from the shadcn new-york theme used by Paperclip; reviewed with `arz-dsn-impeccable`.
 
@@ -12,7 +12,7 @@ Operator tool: calm, dense, legible. Neutral graphite surfaces, one brand blue, 
 
 ## Palette
 
-OKLCH ramps. Graphite is neutral with a faint cool tint (hue 265); Arzov blue is the only brand hue (262).
+OKLCH ramps. Graphite is neutral with a faint cool tint (hue 265); Zorg blue is the only brand hue (262).
 
 | Ramp | Steps | Use |
 |---|---|---|

@@ -18,7 +18,7 @@ describe('organization labels: an admin-managed vocabulary that replaces task ty
   let member: string;
   const settings = () => ({ databasePath: join(directory, 'app.sqlite'), baseUrl: origin, authSecret: 'synthetic-labels-not-real-credentials', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS });
   const call = (cookie: string, method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: string, payload?: object, organization?: string) =>
-    app.inject({ method, url, headers: { origin, cookie, ...organization ? { 'x-arzov-organization': organization } : {} }, ...payload ? { payload } : {} });
+    app.inject({ method, url, headers: { origin, cookie, ...organization ? { 'x-zorg-organization': organization } : {} }, ...payload ? { payload } : {} });
   const login = async (email: string, secret: string) => (await app.inject({ method: 'POST', url: '/api/auth/sign-in/email', headers: { origin }, payload: { email, password: secret } })).cookies.map((entry) => `${entry.name}=${entry.value}`).join('; ');
   const labels = async (cookie = admin) => (await call(cookie, 'GET', '/api/labels')).json().labels as string[];
 

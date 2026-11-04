@@ -22,7 +22,7 @@ describe('local review protocol refusals', () => {
   let now: Date;
   let githubConnected: boolean;
   const branch = vi.fn(async (repository: string, name: string) => ({ repository, branch: name, commitSha: sha }));
-  const headers = () => ({ origin, cookie, 'x-arzov-organization': organizationId });
+  const headers = () => ({ origin, cookie, 'x-zorg-organization': organizationId });
   const call = (method: 'GET' | 'POST' | 'DELETE', path: string, body?: object) => app.inject({ method, url: path, headers: headers(), ...body ? { payload: body } : {} });
   const publish = async () => (await call('POST', `/api/tasks/${task.id}/local-validation/revisions`, { requestId: randomUUID(), repository: 'Arzov/stg-app', branch: 'feat/local-pilot', instructions: 'Review the exact published web revision.' })).json().revision;
   const pairedToken = async () => {

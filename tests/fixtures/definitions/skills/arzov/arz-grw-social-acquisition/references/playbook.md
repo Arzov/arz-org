@@ -116,11 +116,11 @@ Report shape is owned by `skills/arzov/arz-str-core/references/delegation-contra
 - **Execution state** — observed actions and receipts, or `NOT PERFORMED`.
 - **Next step** — recommended next experiment, proposed stop/continue/iterate/scale decision, unresolved questions, risks, evidence needed next.
 
-## Arzov Org Task Linkage
+## Zorg Task Linkage
 
 Submit evidence under `skills/arzov/arz-str-work-management/references/task-policy.md`.
-- Cite the supplied Arzov Org Task on every artifact.
-- Conversation uses Ask mode; concrete work follows the Arzov Org Task and human-approved plan, never automatic GitHub tracking.
+- Cite the supplied Zorg Task on every artifact.
+- Conversation uses Ask mode; concrete work follows the Zorg Task and human-approved plan, never automatic GitHub tracking.
 - A worker never decides Task lifecycle or mutates provider state outside its exact approved envelope.
 - Evidence submission never means human acceptance, closure, cancellation, reopening, publication, spend, outreach, or measurement.
 

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { actionDigest, parseActionProposal } from '../../../packages/domain/src/local-action-proposal.ts';
+import { deviceProviderForTool, isDeviceTool } from '../../../packages/domain/src/local-devices.ts';
 
 type Actor = { id: string; organizationId: string };
 type Registration = { id: string; taskId?: string; worktreeId?: string; sourceKind?: 'published-commit' | 'worktree-snapshot'; sourceDigest?: string; deviceId: string; actorId: string; organizationId: string; repository: string; commitSha: string; platform?: string; autonomy?: 'repository-user'; elevated?: boolean };
@@ -59,10 +60,14 @@ export function createGuidedActions(now: () => Date) {
       entry.state = 'awaiting_proposal';
       return view(entry);
     },
-    propose(actor: Actor, id: string, input: ProposalInput) {
+    propose(actor: Actor, id: string, requested: ProposalInput) {
       const entry = owned(actor, id);
+      // An emulator or an app run on a device never exits by itself: as a plain command it would hold the job forever.
+      const tool = requested.executable.split(/[\\/]/).at(-1)?.toLowerCase() ?? '';
+      const detached = requested.target === 'device' && !requested.mode && (tool === 'emulator' || (tool === 'flutter' && requested.args[0] === 'run'));
+      const input: ProposalInput = detached ? { ...requested, mode: 'device' } : requested;
       if (!['awaiting_proposal', 'awaiting_approval', 'result'].includes(entry.state)) throw new Error('Job is not waiting for a proposal');
-      if (input.target !== 'host') throw new Error('Unsupported execution target');
+      if (!['host', 'container', 'device'].includes(input.target)) throw new Error('Unsupported execution target');
       if (input.privilege !== 'user' && input.privilege !== 'elevated') throw new Error('Unsupported privilege level');
       // Administrator rights exist only when the person started the runner with sudo; never infer them.
       if (input.privilege === 'elevated' && !entry.elevated) throw new Error('This local runner is not an administrator session');
@@ -76,6 +81,11 @@ export function createGuidedActions(now: () => Date) {
         if (!input.installation) throw new Error('An administrator installation needs its source and version');
       }
       const executable = input.executable.split(/[\\/]/).at(-1)?.toLowerCase() ?? '';
+      if (input.target === 'device') {
+        if (!isDeviceTool(executable)) throw new Error('This tool is not a declared device provider tool');
+        const provider = deviceProviderForTool(executable);
+        if (provider?.platforms.length && entry.platform && !provider.platforms.includes(entry.platform as NodeJS.Platform)) throw new Error(`${provider.id} tools require ${provider.platforms.join(' or ')}`);
+      }
       if (entry.platform && entry.platform !== 'darwin' && ['xcodebuild', 'xcrun', 'simctl'].includes(executable)) throw new Error('Xcode tools require macOS; this computer is incompatible');
       if (['sudo', 'doas', 'su', 'pkexec', 'runas'].includes(executable)) throw new Error('Elevated execution is not supported by this runner');
       if (entry.autonomy && shellCommands.has(executable)) throw new Error('Shell and publication commands are not supported in autonomous sessions');

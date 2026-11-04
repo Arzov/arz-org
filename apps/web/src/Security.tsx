@@ -61,7 +61,7 @@ export function TwoStep({ user, onChanged, onSessionExpired }: { user: User; onC
       : setup ? <form onSubmit={confirm} aria-busy={pending}>
         <fieldset disabled={pending}>
           <p>Scan this QR code with your authenticator app, then type the 6-digit code it shows.</p>
-          <QrCode value={setup.uri} label="QR code to add Arzov Org to your authenticator app" />
+          <QrCode value={setup.uri} label="QR code to add Zorg to your authenticator app" />
           <p className="form-note">Can't scan it? Enter this key in the app instead, or <a href={setup.uri}>open it directly</a> on this device.</p>
           <label htmlFor="mfa-secret">Setup key</label>
           <input id="mfa-secret" readOnly value={setup.secret} onFocus={event => event.target.select()} />

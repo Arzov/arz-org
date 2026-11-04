@@ -5,6 +5,7 @@ import type { ActivityKind, AgentRun, ChatActivity, ChatEffort, ChatMessage, Cha
 import type { Harness, RunErrorKind } from '../../domain/src/runtimes.ts';
 import { TaskError } from '../../domain/src/tasks.ts';
 import * as schema from './schema.ts';
+import { attachmentDTO, ATTACHMENT_TTL } from './attachments.ts';
 
 const TITLE_LENGTH = 80;
 const ACTIVITY_LIMIT = 300;
@@ -13,7 +14,7 @@ const sessionDTO = ({ runtimeSessionId: _c, sessionStarted: _s, titled: _t, crea
   ({ ...row, createdAt: row.createdAt.toISOString(), updatedAt: row.updatedAt.toISOString() });
 const runDTO = ({ sessionId: _s, externalRef: _r, initiatedBy: _i, position: _p, ...row }: typeof schema.chatRun.$inferSelect): AgentRun =>
   ({ ...row, agentKey: row.agentKey as AgentRun['agentKey'], startedAt: row.startedAt.toISOString(), finishedAt: iso(row.finishedAt) });
-const messageDTO = ({ sessionId: _s, seq: _q, ...row }: typeof schema.chatMessage.$inferSelect): ChatMessage =>
+const messageDTO = ({ sessionId: _s, seq: _q, clientMessageId: _k, requestPayload: _r, ...row }: typeof schema.chatMessage.$inferSelect): ChatMessage =>
   ({ ...row, createdAt: row.createdAt.toISOString() });
 const activityDTO = ({ sessionId: _s, seq: _q, ...row }: typeof schema.chatActivity.$inferSelect): ChatActivity =>
   ({ ...row, createdAt: row.createdAt.toISOString() });
@@ -23,7 +24,9 @@ export interface BegunRun {
   /** Runtime-side session to resume, when that runtime already holds this conversation. */
   runtimeSessionId: string | null; resume: boolean;
   /** Chat messages this runtime session has not seen yet (oldest first), excluding the new message. */
-  unseen: Pick<ChatMessage, 'role' | 'body'>[];
+  unseen: Pick<ChatMessage, 'role' | 'body' | 'attachments'>[];
+  attachmentIds?: string[];
+  replayed?: boolean;
 }
 
 /** A person in the organization they are acting in. */
@@ -32,6 +35,12 @@ export interface Owner { id: string; organizationId: string }
 export function createChatStore(transactions: Transactions) {
   const db = transactions.use;
   const { transaction } = transactions;
+  async function withAttachments(row: typeof schema.chatMessage.$inferSelect): Promise<ChatMessage> {
+    const links = await db().select({ attachment: schema.chatAttachment }).from(schema.chatMessageAttachment)
+      .innerJoin(schema.chatAttachment, eq(schema.chatMessageAttachment.attachmentId, schema.chatAttachment.id))
+      .where(eq(schema.chatMessageAttachment.messageId, row.id)).orderBy(asc(schema.chatMessageAttachment.order));
+    return { ...messageDTO(row), ...(links.length ? { attachments: links.map(link => attachmentDTO(link.attachment)) } : {}) };
+  }
   /** Sessions are private to their creator, inside the organization they were created in. */
   async function owned(id: string, owner: Owner) {
     const [row] = await db().select().from(schema.chatSession)
@@ -47,8 +56,10 @@ export function createChatStore(transactions: Transactions) {
 
   function append(sessionId: string, role: ChatRole, body: string, runId: string | null, authorId: string | null, now: Date) {
     return transaction(async () => {
-      await db().insert(schema.chatMessage).values({ id: randomUUID(), sessionId, seq: await lastSeq(sessionId) + 1, role, authorId, runId, body, createdAt: now });
+      const id = randomUUID();
+      await db().insert(schema.chatMessage).values({ id, sessionId, seq: await lastSeq(sessionId) + 1, role, authorId, runId, body, createdAt: now });
       await db().update(schema.chatSession).set({ updatedAt: now }).where(eq(schema.chatSession.id, sessionId));
+      return id;
     });
   }
 
@@ -80,8 +91,8 @@ export function createChatStore(transactions: Transactions) {
       const session = await owned(id, owner);
       return {
         session: { ...sessionDTO(session), taskId: (await db().select().from(schema.chatTaskLink).where(eq(schema.chatTaskLink.sessionId, id)))[0]?.taskId ?? null },
-        messages: (await db().select().from(schema.chatMessage).where(eq(schema.chatMessage.sessionId, id))
-          .orderBy(asc(schema.chatMessage.seq))).map(messageDTO),
+        messages: await Promise.all((await db().select().from(schema.chatMessage).where(eq(schema.chatMessage.sessionId, id))
+          .orderBy(asc(schema.chatMessage.seq))).map(withAttachments)),
         runs: (await db().select().from(schema.chatRun).where(eq(schema.chatRun.sessionId, id))
           .orderBy(asc(schema.chatRun.startedAt), asc(schema.chatRun.position))).map(runDTO),
         activity: (await db().select().from(schema.chatActivity).where(eq(schema.chatActivity.sessionId, id))
@@ -92,14 +103,34 @@ export function createChatStore(transactions: Transactions) {
      * Atomically records the human message and the agent run; one active run per session. The agent and runtime
      * may change on any message: each (agent, runtime) keeps its own CLI session and receives what it has not seen.
      */
-    begin(input: { id: string; agentKey: string; harness: Harness; presetSession: boolean; model: ChatModel; effort: ChatEffort | null; projectKey?: string | null; actor: Owner; body: string; now: Date }): Promise<BegunRun> {
+    begin(input: { id: string; agentKey: string; harness: Harness; presetSession: boolean; model: ChatModel; effort: ChatEffort | null; projectKey?: string | null; actor: Owner; body: string; now: Date; attachmentIds?: string[]; clientMessageId?: string }): Promise<BegunRun> {
       return transaction(async () => {
         const session = await owned(input.id, input.actor);
+        const ids = input.attachmentIds ?? [];
+        if (ids.length > 8 || new Set(ids).size !== ids.length || ids.some(id => !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id))) throw new TaskError(400, 'Invalid attachment IDs');
+        if (input.clientMessageId !== undefined && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(input.clientMessageId)) throw new TaskError(400, 'Invalid client message ID');
+        const payload = JSON.stringify([input.body, ids, input.model, input.effort, input.agentKey, input.harness, input.projectKey === undefined ? { unchanged: true } : { projectKey: input.projectKey }]);
+        if (input.clientMessageId) {
+          const [previous] = await db().select().from(schema.chatMessage).where(and(eq(schema.chatMessage.sessionId, session.id), eq(schema.chatMessage.authorId, input.actor.id), eq(schema.chatMessage.clientMessageId, input.clientMessageId)));
+          if (previous) {
+            if (previous.requestPayload !== payload) throw new TaskError(409, 'Client message ID was used for a different request');
+            const [runtime] = await db().select().from(schema.chatRuntimeSession).where(runtimeKey({ sessionId: session.id, agentKey: input.agentKey, harness: input.harness }));
+            return { sessionId: session.id, agentKey: input.agentKey, harness: input.harness, effort: input.effort, runId: previous.runId!, runtimeSessionId: runtime?.runtimeSessionId ?? null, resume: !!runtime?.started, unseen: [], ...(ids.length ? { attachmentIds: ids } : {}), replayed: true };
+          }
+        }
+        const attachments = [];
+        for (const id of ids) {
+          const [row] = await db().select().from(schema.chatAttachment).where(and(eq(schema.chatAttachment.id, id), eq(schema.chatAttachment.ownerId, input.actor.id), eq(schema.chatAttachment.organizationId, input.actor.organizationId)));
+          if (!row || row.sessionId && row.sessionId !== session.id || !row.sessionId && row.createdAt.getTime() + ATTACHMENT_TTL <= input.now.getTime()) throw new TaskError(404, 'Attachment not found');
+          attachments.push(row);
+        }
+        if (attachments.reduce((sum, row) => sum + row.size, 0) > 25 * 1024 * 1024) throw new TaskError(400, 'Message attachments exceed 25 MiB');
+        if (!input.body.trim() && !attachments.length) throw new TaskError(400, 'A message requires text or attachments');
         const [active] = await db().select({ id: schema.chatRun.id }).from(schema.chatRun).where(and(
           eq(schema.chatRun.sessionId, session.id), eq(schema.chatRun.status, 'running'), isNull(schema.chatRun.parentRunId),
         ));
         if (active) throw new TaskError(409, 'The agent is already working in this session');
-        const title = session.titled ? {} : { title: input.body.replace(/\s+/g, ' ').trim().slice(0, TITLE_LENGTH), titled: true };
+        const title = session.titled ? {} : { title: (input.body.replace(/\s+/g, ' ').trim() || attachments[0]?.name || 'Attached files').slice(0, TITLE_LENGTH), titled: true };
         await db().update(schema.chatSession).set({ agentKey: input.agentKey, harness: input.harness, model: input.model, effort: input.effort, ...input.projectKey !== undefined ? { projectKey: input.projectKey } : {}, ...title })
           .where(eq(schema.chatSession.id, session.id));
         const key = { sessionId: session.id, agentKey: input.agentKey, harness: input.harness };
@@ -107,17 +138,25 @@ export function createChatStore(transactions: Transactions) {
         if (!runtime) {
           [runtime] = await db().insert(schema.chatRuntimeSession).values({ ...key, runtimeSessionId: input.presetSession ? randomUUID() : null }).returning();
         }
-        const unseen = await db().select({ role: schema.chatMessage.role, body: schema.chatMessage.body }).from(schema.chatMessage)
+        const unseenMessages = await db().select().from(schema.chatMessage)
           .where(and(eq(schema.chatMessage.sessionId, session.id), gt(schema.chatMessage.seq, runtime!.syncedSeq)))
           .orderBy(asc(schema.chatMessage.seq));
+        const unseen = await Promise.all(unseenMessages.map(async row => { const message = await withAttachments(row); return { role: message.role, body: message.body, ...(message.attachments ? { attachments: message.attachments } : {}) }; }));
         const runId = randomUUID();
         await db().insert(schema.chatRun).values({
           id: runId, sessionId: session.id, agentKey: input.agentKey, harness: input.harness, model: input.model, effort: input.effort, origin: 'selected',
           status: 'running', initiatedBy: input.actor.id, startedAt: input.now,
         });
-        await append(session.id, 'user', input.body, runId, input.actor.id, input.now);
+        const messageId = await append(session.id, 'user', input.body, runId, input.actor.id, input.now);
+        if (input.clientMessageId) await db().update(schema.chatMessage).set({ clientMessageId: input.clientMessageId, requestPayload: payload }).where(eq(schema.chatMessage.id, messageId));
+        for (const [order, attachment] of attachments.entries()) {
+          await db().update(schema.chatAttachment).set({ sessionId: session.id }).where(eq(schema.chatAttachment.id, attachment.id));
+          await db().insert(schema.chatMessageAttachment).values({ messageId, attachmentId: attachment.id, order });
+        }
+        const attachmentIds = [...new Set([...ids, ...unseen.flatMap(message => message.attachments?.map(file => file.id) ?? [])])];
         return {
           ...key, effort: input.effort, runId, unseen,
+          ...(attachmentIds.length ? { attachmentIds } : {}),
           runtimeSessionId: runtime!.runtimeSessionId, resume: runtime!.started && runtime!.runtimeSessionId !== null,
         };
       });
@@ -136,14 +175,16 @@ export function createChatStore(transactions: Transactions) {
         const key = { sessionId: session.id, agentKey: session.agentKey, harness: session.harness };
         let [runtime] = await db().select().from(schema.chatRuntimeSession).where(runtimeKey(key));
         if (!runtime) [runtime] = await db().insert(schema.chatRuntimeSession).values({ ...key, runtimeSessionId: input.presetSession ? randomUUID() : null }).returning();
-        const unseen = await db().select({ role: schema.chatMessage.role, body: schema.chatMessage.body }).from(schema.chatMessage)
+        const unseenRows = await db().select().from(schema.chatMessage)
           .where(and(eq(schema.chatMessage.sessionId, session.id), gt(schema.chatMessage.seq, runtime!.syncedSeq)))
           .orderBy(asc(schema.chatMessage.seq));
+        const unseen = await Promise.all(unseenRows.map(async row => { const message = await withAttachments(row); return { role: message.role, body: message.body, ...(message.attachments ? { attachments: message.attachments } : {}) }; }));
+        const attachmentIds = [...new Set(unseen.flatMap(message => message.attachments?.map(file => file.id) ?? []))];
         const runId = randomUUID();
         await db().insert(schema.chatRun).values({ id: runId, ...key, model: session.model, effort: session.effort,
           origin: 'local-event', externalRef: input.eventRef, description: `Local review ${input.eventRef}`, status: 'running', initiatedBy: input.actor.id, startedAt: input.now });
         await db().update(schema.chatSession).set({ updatedAt: input.now }).where(eq(schema.chatSession.id, session.id));
-        return { ...key, effort: session.effort, runId, unseen, runtimeSessionId: runtime!.runtimeSessionId,
+        return { ...key, effort: session.effort, runId, unseen, ...(attachmentIds.length ? { attachmentIds } : {}), runtimeSessionId: runtime!.runtimeSessionId,
           resume: runtime!.started && runtime!.runtimeSessionId !== null };
       });
     },

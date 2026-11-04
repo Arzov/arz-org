@@ -452,3 +452,113 @@ The expanded inspector header now carries a dropdown to switch between `Files` a
 - CEO Red observed; final focused panel/API validation: 2 files, 13 passed, 1 unchanged Linux-only skipped. Typecheck/build/diff passed. Full suite/coverage deliberately not rerun; browser rendering NOT PERFORMED.
 - Private backup `artifact-delete-search-20261103.dump` verified with `pg_restore --list`, data snapshot `artifact-delete-search-data-20261103.tar.gz` with `gzip -t`. No migration. App image `artifact-delete-search-20261103`: `sha256:889f9c7816a7866013dfa67389b1e8ee26a9bc47f38f415a1c9c7e73bf22613f`; API: `sha256:c7e81df67e3c968be8c5e9fbe18747d3c3dc94386f96a5c172aad43bbf8435e0`.
 - Compose `up -d --no-build --no-deps --wait app api` succeeded; both healthy, `/api/health` OK, four stored artifacts and zero active runs observed. Local Connect needs re-pairing after API restart.
+
+### Private Message Attachments — Not Artifacts
+
+- Both chat composers accept file picker uploads and pasted clipboard files/screenshots. Draft and persisted message cards render raster thumbnails or document icons/name/size with authenticated download. Ordinary text paste stays message text. Attachment-only messages are supported; failed first sends preserve the draft, uploaded IDs and created chat for retry.
+- Separate API-owned `/data/chat-attachments` storage, PostgreSQL `chat_attachment` + ordered `chat_message_attachment` links, migration0006. Stage is owner/org-private; binding is atomic with the message. Same-chat resends can reuse bytes; foreign owner/org/chat references are rejected. Chat deletion removes its attachment files after commit; Artifacts lifecycle remains independent.
+- Native transports: Claude stream-JSON image blocks, Codex fresh/resume `--image`, OpenCode `--file` for supported images/PDF. Bounded UTF-8 excerpts enter user context as untrusted data. Other documents remain files for suitable readers; no OCR, office conversion or universal model capability guarantee. Installed CLI help verified; no live provider inference.
+- CEO focused validation: five files/35 passed plus two selected legacy compatibility cases (20 unrelated cases omitted by name filter); typecheck/build/diff passed. Final composer check: five passed. Fresh worker static review confirmed corrected send-unmount lease protection and omitted-project/null retry fingerprints. Initial broad worker invocations timed out and supply no passing full-suite evidence. No complete full suite or coverage executed; existing chunk-size warning remains.
+- Pre-deploy running jobs0; artifacts3. Private backups `message-attachments-20261103.dump` verified with `pg_restore --list`, `message-attachments-data-20261103.tar.gz` with `gzip -t`.
+- App `message-attachments-20261103`: `sha256:170edfd7af979acc77d047efe23d1cc10a8da41610b87f9ea8cac808c22bad8f`; API `message-attachments-20261103`: `sha256:a3a30664c2aeeda2436f18782dc4c8319becdb150add58fa87795e60a33a5fae`. Compose config/wait succeeded, app/API healthy, healthOK, nginx config valid. New attachment/link tables initially0; existing artifacts3; active runs0. Unauthorized attachment download401.
+- Architecture contract: `message-attachments.md`; spec `.ai/specs/org-280-chat-message-attachments/spec.md`. Browser/native clipboard visual QA and real model interpretation NOT PERFORMED; `V3 unverified`. Local Connect requires re-pairing after API restart. Changes remain uncommitted.
+
+### Artifact Creation Order
+
+- API scoped/all queries and immediate UI lists now sort creation date descending, with descending ID tie-breaker. No schema/data change.
+- CEO observed one targeted ordering regression Red then Green: one test passed, six unrelated panel tests omitted by name filter. `pnpm typecheck`, `git diff --check` passed; no broader suite/coverage rerun per human preference.
+- Private `artifact-order-20261103.dump` verified through `pg_restore --list`; no active runs before update. Docker builds passed. App `artifact-order-20261103`: `sha256:280556c57c7068cb5ab3ab9d609b14c593bea14e5d2c3720da6695e68854fa61`; API: `sha256:8d1b9b2c061099824af66a356ad9f4849fe5db16d81169c9203996db7735113b`.
+- Compose `up -d --no-build --no-deps --wait app api`: both healthy; health `{"status":"ok"}`. Browser rendering NOT PERFORMED; API restart requires Local Connect re-pairing. No commit.
+
+### Artifact Card Overflow and Timestamp — Front Only
+
+- Preview remains the primary visible action; Download, Change project and confirmed Delete moved into the shared ellipsis menu. Menu trigger/items are disabled during pending operations. Cards show local creation date/time, preserving original ISO timestamp in the time element.
+- Tests NOT PERFORMED at explicit human request. `pnpm typecheck`, `git diff --check` and Docker web compilation passed; browser rendering NOT PERFORMED. No full suite or coverage run.
+- Private `artifact-card-20261103.dump` verified with `pg_restore --list`. App image `artifact-card-20261103`: `sha256:9b7ea95a5f5c81f14c2dbc871d5ae9bea565642e002ffed1a7b32ae946ab8eb9`. Compose `up -d --no-build --no-deps --wait app` succeeded; app healthy, API health OK. API container ID unchanged, so no API restart or pairing invalidation. No commit.
+
+### Local Work Folder and Docker Preference
+
+- Runner now defaults to `~/ArzovOrg`, supports `--root`, persists the choice in `~/.arzov-runner/config.json`, validates writable absolute paths and reports `worktreesRoot` in capabilities. Local Connect shows the active folder and can append a safely quoted `--root` to the launcher command.
+- Approved build/test actions with `target: "container"` run in a pinned per-stack image with the worktree mounted at `/workspace`, UID/GID mapping, private cache/node_modules volumes and CPU/memory/PID limits. Docker absence is reported as `docker.usable: false` and host execution is the visible fallback. Long-running services remain host-executed in this iteration.
+- Agent instructions now prefer container targets for project commands. No server-side local path authority.
+- Validation: `pnpm typecheck` and `pnpm build` passed. No tests or full suite executed, per the human request for speed. Real Docker pulls, native folder dialog and browser rendering NOT PERFORMED. Deployment receipts pending in the next step.
+
+### Local Workspace Deployment Receipt
+
+- App/API `local-workspace-20261103` deployed with the existing Compose chain plus `local-workspace-20261103.override.yaml`. Both healthy; `/api/health` OK; unauthenticated `/api/local-review` returns 401; 0 active chat runs; five existing artifacts preserved. `git diff --check` passed.
+- Runner bundle confirms `--root` and `~/ArzovOrg`; UI bundle confirms Work folder/Docker readiness text. Private DB backup `local-workspace-20261103.dump` verified with `pg_restore --list`. Final app image `sha256:32a2aa859fcd150186bd7951bdd9ea47227385ded2e621fe735913b6aae44c9f`; API image `sha256:612fb2749c077c3ed014e9cdd5014fcbea83dc6905aaacbff70ab547f8b0646a`.
+- Stack commands emitted by the agent are containerized by default for known language/package-manager executables even if an older proposal says host; GUI/device/OS-specific or elevated installs stay on the host. Container services and previews remain host-based in this iteration.
+- No tests or full coverage run, per explicit speed request. Real Docker image pull, runtime command execution, folder-dialog/browser interaction and native runner restart were NOT PERFORMED. API restart invalidates the previous local pairing: re-pair and relaunch the runner from the updated launcher. No commit.
+
+### Local Work Folder Permissions and Working Indicators
+
+- `~/ArzovOrg` is created as user-readable/writable (0750), and an elevated runner hands ownership of the root and cloned checkout back to the invoking account recursively. This assumes the intent is for the person to open repos with their own IDE; if the folder must be hidden from the user, that conflicts with IDE review and needs a different requirement.
+- Local panel now shows a persistent spinner/status box for pending actions, pairing and active jobs. Chat shows “Local runner is working…” while a local job is active. Terminal statuses such as ready/stopped/failed do not keep the indicator on.
+- Validation: `pnpm typecheck`, `pnpm build`, `git diff --check` passed. No tests or coverage run per speed request. Deployed app/API `local-workspace-20261103` rebuilt; both healthy, health OK, nginx valid, 0 active runs, unauthorized local review 401. Private DB backup `local-workspace-feedback-20261103.dump` verified. Browser rendering NOT PERFORMED; API restart requires re-pairing. No commit.
+
+### Working Local Card in Chat
+
+- Local job UI moved from the connection panel into a “Working Local” card rendered at the end of the selected chat, after agent turns/WorkBlock. It shows progress, output, snapshot approval and exact action approval; the connection panel now only handles connecting, root selection, launcher and pairing.
+- The card is session-scoped (`/api/chat/sessions/:id/local-review`); the connection panel remains global. Both can poll independently. Chat no longer shows a separate duplicate “local runner working” banner.
+- App-only deploy `local-working-20261103`, image `sha256:749c5891ff239fa001548ad2512362d001c48c28d278799f7280799112ffc056`; app healthy, health OK, API untouched so pairing is preserved. Served bundle contains “Working Local”.
+- `pnpm typecheck`, `pnpm build`, `git diff --check` passed. No tests/coverage per speed request. Browser visual QA NOT PERFORMED; no commit.
+
+### Unified Working Local Section
+
+- Local work now uses the same collapsible `work-block` presentation as the agent Working block. The summary shows a spinner and “Working” while the runner is active, “Waiting for your approval” for approval states, and “Worked for …” from the job's server-recorded creation/update times after finishing.
+- The section lives at the end of the chat; the connection panel remains connection-only. Action buttons inside stay expanded while waiting so they remain reachable.
+- App-only deploy `local-work-section-20261103`, image `sha256:add2de9fb07439dc562ea3eef561b5b8557099b94946ffd3619d16206e6d9f91`; app healthy, health OK, API untouched so pairing preserved. Served bundle contains Waiting for your approval/Worked/local-work-block.
+- `pnpm typecheck`, `pnpm build`, `git diff --check` passed. No tests/coverage per speed request. Browser visual QA NOT PERFORMED; no commit.
+
+### Working Local Label and Device Target
+
+- Local work summary now says “Working Local” while active, distinguishing it from the agent's “Working”.
+- Enabled `target: "device"` for flutter, adb and emulator actions in server policy and runner execution. Added `mode: "device"` for long-running device app sessions with no loopback port. Device commands execute on the host; Docker remains for language/package-manager commands.
+- This unblocks `flutter devices`, `flutter emulators`, `adb devices` and `flutter run -d <id>` as approved actions. Host toolchains (Flutter/Android SDK/emulator/Java and an AVD) are still prerequisites; the runner does not install or detect them yet. Android emulator virtualization cannot be provided by the app container.
+- App/API `android-device-target-20261103` deployed healthy; health OK. App image `sha256:dcdaa62add5aa42e823e9e6d291455bdbd6d9cf74cb0b0414bb865a995733c9e`; API image `sha256:bae544e4f5a48b7372fc14f3879ee56e78cf65c317e587fc669eb4fce524f586`. Private backup `android-device-target-20261103.dump` verified.
+- `pnpm typecheck`, `pnpm build`, `git diff --check` passed. No tests/coverage per speed request. Real emulator launch/app install NOT PERFORMED; API restart requires re-pairing and relaunching the runner. No commit.
+
+### Local Runner Phase 1 Base
+
+- Added canonical `.ai/skills/local-runner/SKILL.md` plus runtime stubs under `.opencode`, `.claude` and `.agents`. It defines technology-agnostic detection, Docker-first selection, repository-named resources, explicit host consent, and emulator/simulator-only Phase 1 device policy.
+- Docker resources now carry repository identity: container/volume prefix `arzov-<owner>-<repo>-<hash>` and labels `com.arzov.repository`, `com.arzov.stack`, `com.arzov.worktree`. The hash comes from the worktree path to avoid collisions.
+- Docker-target actions no longer fall back silently to host. If Docker is unavailable, the runner returns a clear blocker; the agent must propose a separate host action for user approval. Prompt updated accordingly.
+- API-only deploy `local-runner-phase1-20261103`, image `sha256:718a529edecf32f6770a495f816b33743787b44973b45f7eb9c2b12bb5d64d1a`; API healthy, health OK; runner bundle contains the host blocker and stack label. Private DB backup verified. App unchanged.
+- Pending for later phases: on-demand capability probe endpoint/tool, generic stack-provider registry and multi-image plans, device provider interface/UI, and a real Android emulator smoke. No tests/coverage per speed request; real Docker/emulator execution NOT PERFORMED. API restart invalidates pairing; re-pair and relaunch runner. No commit.
+
+### Local Runner Phase 2 — Stack Registry
+
+- Replaced the hardcoded image chooser with a technology registry in `apps/local-runner/src/containers.ts`: Node, Python, Go, Rust, Maven, Gradle, .NET and Flutter host-only. Detection reads manifests only; no repository code runs.
+- Repository inspection now reports detected technologies, suggested Docker images, host-only technologies and declared devcontainer/compose files to the agent. Multi-technology repositories expose all images; the command image is selected from the nearest manifest at or above the command's working directory.
+- Declared `.devcontainer`/compose files are surfaced for approval but not executed yet; generated per-technology containers remain the execution path. Capability probing, compose execution and generic device providers remain later phases.
+- API `local-runner-phase2-20261103`, final image `sha256:14b0d2787e608ca8b4b194345cfc54a4093e06931f4bd3edd956c70338703b4b`; healthy, health OK, runner bundle contains detection notes and stack labels. Private backup `local-runner-phase2-20261103.dump` verified.
+- `pnpm typecheck`, `pnpm build`, `git diff --check` passed. No tests/coverage per speed request. Real Docker/multi-image execution NOT PERFORMED. API restart requires re-pairing. No commit.
+
+### Local Runner Phase 3 — Device Providers
+
+- Added `packages/domain/src/local-devices.ts` as the provider/tool registry: Android (adb, emulator, flutter) and iOS simulator (xcrun, flutter), with platform restrictions. Server policy validates device-target tools against this registry, not a Flutter-only allowlist.
+- Runner discovery in `apps/local-runner/src/devices.ts` lists running Android emulators and configured AVDs, plus available iOS simulators on macOS. Physical devices are filtered out. Discovery is on demand during repository inspection; notes include provider/name/state, and pairing capabilities expose available providers.
+- Device mode remains generic (`target: "device"`, `mode: "device"`) and runs on the host. First deploy failed because an unescaped apostrophe broke `workspace.ts` parsing; fixed, rebuilt, and healthy.
+- API `local-runner-phase3-20261103`, final image `sha256:3e960d4d7a774ed21d6d555d00fbea3f46e8355e3476c6d2008b7ffa507f8c56`; health OK; bundle contains discovery/provider notes. Private `local-runner-phase3-20261103.dump` verified.
+- Pending: on-demand tool capability endpoint, devcontainer/compose execution, UI diagnostics, multi-image execution, and physical devices. `pnpm typecheck`, `pnpm build`, `git diff --check` passed. No tests/coverage per speed request; real emulator discovery NOT PERFORMED. API restart requires re-pairing. No commit.
+
+### Local Runner Phase 4 — Diagnostics
+
+- Local Connect now shows diagnostics from runner capabilities: platform/arch, Git, GitHub CLI sign-in, Docker installed/running, work folder, and declared device providers. Working Local shows the inspection's stack diagnostics: detected technologies, suggested images, host-only technologies, declared devcontainer/compose files, tool versions and discovered emulators/simulators.
+- Tool probes are on demand during repository inspection, limited to technologies detected in the tree. Missing tools are reported explicitly; no repository code is executed.
+- App/API `local-runner-phase4-20261103` deployed healthy; app image `sha256:62c65ea08ecb35a0b31b0b6db3b98d5672aa2671629d378f8bf565a2337afa76`, API image `sha256:9dc4fb9efb419531e09b854b04bcd0ac348a88a8e481e0dd36fd63fb1a1475f0`. Health OK; served bundle contains Local diagnostics/Stack diagnostics/Device providers. Private backup verified.
+- `pnpm typecheck`, `pnpm build`, `git diff --check` passed. No tests/coverage per speed request. Real tool probes, Docker execution, emulator discovery and browser rendering NOT PERFORMED. API restart requires re-pairing. No commit.
+
+### Worked Local and Flutter Docker Image
+
+- The local work section now says `Worked Local` when finished, matching `Working Local` and distinguishing both from the agent's Working/Worked.
+- Flutter is no longer host-only: `flutter pub get`, `flutter test` and `flutter build web` can run in `ghcr.io/cirruslabs/flutter:stable` with `PUB_CACHE` in a named cache volume. Flutter emulator/device commands remain host-only, and `flutter run -d chrome` still needs a host browser.
+- The previous agent response assumed host installation because the registry marked Flutter host-only. The registry, prompt and skill now prefer the Flutter container for build/test/web; host fallback remains a separate approved action.
+- App/API `local-flutter-docker-20261103` healthy; app image `sha256:41338102621b15499432979c5581e1a20ecac038777a71ce42fc4e299e3d1d13`, API image `sha256:25e2ba5a3ffd2e5c134b350c722350ef5fb1b5538a4b0424691b117d84dbff89`. Health OK; bundles contain Worked Local/PUB_CACHE/Flutter image. Private backup verified.
+- `pnpm typecheck`, `pnpm build`, `git diff --check` passed. No tests/coverage per speed request. Real Flutter image pull/execution NOT PERFORMED; first pull is large. API restart requires re-pairing. No commit.
+
+### Local Runner Skill — Docker/Host and Bridge Policy
+
+- Skill updated with a Docker-vs-host decision matrix, Docker installation policy when absent, multi-provider StackPlan, and bridge patterns for React Native Android (Docker build/Metro, host emulator, adb/10.0.2.2/adb reverse).
+- Explicit UX contract: agent owns technical setup, commands, ports, caches, troubleshooting and cleanup; the person validates visually/reviews/tests and approves install/privileged/irreversible actions. No silent host fallback.
+- Documentation/skill only; no product deployment or tests. Runtime clients must be reloaded to pick up the updated skill.

@@ -1,5 +1,5 @@
 # Arzov
-Arzov as a company: its agents, skills and policies, plus its own products such as the website and Arzov Org.
+Arzov as a company: its agents, skills and policies, plus its own products such as the website and Zorg.
 
 ## Project Boundary
 
@@ -15,11 +15,11 @@ Project acronym `arz` covers Arzov as an organization and its own products (for 
 
 ## Planning and Skills
 
-Plans, evidence, acceptance, and closure live in Arzov Org Tasks. Repository inventory: [registry](../registry.yaml). Company skills use `skills/arzov/arz-{department}-{capability}/SKILL.md`; new or changed skills require manual human edits or an explicit human request/Task. Knowledge remains under `knowledge/`.
+Plans, evidence, acceptance, and closure live in Zorg Tasks. Repository inventory: [registry](../registry.yaml). Company skills use `skills/arzov/arz-{department}-{capability}/SKILL.md`; new or changed skills require manual human edits or an explicit human request/Task. Knowledge remains under `knowledge/`.
 
 ## Repositories
 
-Inventory, layers and purposes: [registry](../registry.yaml); Arzov Org shows them under Projects.
+Inventory, layers and purposes: [registry](../registry.yaml); Zorg shows them under Projects.
 
 `arz-credentials` is a tooling exception, not a product-code GitFlow repository. Fastlane Match owns branch selection from its declared `git_branch`; current branches are `streeling-dev` and `streeling-prd`. LOC has no credentials branch, and task cleanup never deletes Match branches.
 
@@ -27,7 +27,7 @@ Inventory, layers and purposes: [registry](../registry.yaml); Arzov Org shows th
 
 | Artifact | Canonical location |
 |---|---|
-| Canonical work and terminal resolution | Arzov Org Tasks: plan revisions, task thread, evidence, approval, and closure |
-| Durable ARZ artifacts | An approved Arzov project repository recorded in the Arzov Org Task, as one versioned Markdown or CSV file |
+| Canonical work and terminal resolution | Zorg Tasks: plan revisions, task thread, evidence, approval, and closure |
+| Durable ARZ artifacts | An approved Arzov project repository recorded in the Zorg Task, as one versioned Markdown or CSV file |
 
-Resolve clones through the registry and `arzov/arz-tch-project-context`; signing access remains separately gated. Worktrees only in repositories actually edited; reading configuration needs no additional route. Follow [Arzov Org Task policy](../../skills/arzov/arz-str-work-management/references/task-policy.md); lifecycle and closure stay in Arzov Org.
+Resolve clones through the registry and `arzov/arz-tch-project-context`; signing access remains separately gated. Worktrees only in repositories actually edited; reading configuration needs no additional route. Follow [Zorg Task policy](../../skills/arzov/arz-str-work-management/references/task-policy.md); lifecycle and closure stay in Zorg.

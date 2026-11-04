@@ -261,8 +261,28 @@ export const chatMessage = pgTable('chat_message', {
   authorId: text('author_id').references(() => user.id),
   runId: text('run_id').references(() => chatRun.id),
   body: text('body').notNull(),
+  clientMessageId: text('client_message_id'),
+  requestPayload: text('request_payload'),
   createdAt: at('created_at').notNull(),
-}, (table) => [uniqueIndex('chat_message_seq_idx').on(table.sessionId, table.seq)]);
+}, (table) => [uniqueIndex('chat_message_seq_idx').on(table.sessionId, table.seq), uniqueIndex('chat_message_client_idx').on(table.sessionId, table.authorId, table.clientMessageId)]);
+
+export const chatAttachment = pgTable('chat_attachment', {
+  id: text('id').primaryKey(),
+  organizationId: text('organization_id').notNull().references(() => organization.id, { onDelete: 'cascade' }),
+  ownerId: text('owner_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+  sessionId: text('session_id').references(() => chatSession.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(), size: integer('size').notNull(), sha256: text('sha256').notNull(), mime: text('mime').notNull(),
+  previewKind: text('preview_kind', { enum: ['image', 'text', 'file'] }).notNull(),
+  createdAt: at('created_at').notNull(),
+}, table => [index('chat_attachment_owner_idx').on(table.ownerId, table.organizationId), index('chat_attachment_session_idx').on(table.sessionId),
+  check('chat_attachment_size_check', sql`${table.size} >= 0 AND ${table.size} <= 10485760`),
+  check('chat_attachment_kind_check', sql`${table.previewKind} in ('image', 'text', 'file')`)]);
+
+export const chatMessageAttachment = pgTable('chat_message_attachment', {
+  messageId: text('message_id').notNull().references(() => chatMessage.id, { onDelete: 'cascade' }),
+  attachmentId: text('attachment_id').notNull().references(() => chatAttachment.id, { onDelete: 'cascade' }),
+  order: integer('sort_order').notNull(),
+}, table => [primaryKey({ columns: [table.messageId, table.attachmentId] }), uniqueIndex('chat_message_attachment_order_idx').on(table.messageId, table.order)]);
 
 export const chatActivity = pgTable('chat_activity', {
   id: text('id').primaryKey(),

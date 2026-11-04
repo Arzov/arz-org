@@ -42,8 +42,8 @@ const READ_ONLY_TOOLS = ['Read', 'Grep', 'Glob'];
 /** With a sandbox around the run, agents may also change files and run commands. */
 const WRITE_TOOLS = [...READ_ONLY_TOOLS, 'Edit', 'Write', 'Bash'];
 const cliNames: Record<string, string> = { claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode', gh: 'GitHub CLI' };
-/** Name of the Arzov Org MCP server inside Claude Code (`mcp__arzov__*` tools). */
-export const MCP_SERVER = 'arzov';
+/** Name of the Zorg MCP server inside Claude Code (`mcp__zorg__*` tools). */
+export const MCP_SERVER = 'zorg';
 // CLI home/config locations and update switches only; never application secrets or provider keys.
 const ENVIRONMENT = ['PATH', 'HOME', 'LANG', 'TMPDIR', 'GIT_TERMINAL_PROMPT', 'CLAUDE_CONFIG_DIR', 'DISABLE_AUTOUPDATER', 'CODEX_HOME', 'GH_CONFIG_DIR', 'GH_NO_UPDATE_NOTIFIER', 'OPENCODE_DISABLE_AUTOUPDATE'];
 const record = (value: unknown): Record<string, unknown> | undefined =>
@@ -63,7 +63,7 @@ function describeWorkspace(tool: string, input: Record<string, unknown> | undefi
   return `Workspace · prepare ${packages.join(', ') || 'environment'}${services.length ? ` + ${services.join(', ')}` : ''}`.slice(0, 200);
 }
 
-/** One activity line for a tool call: `Read /path`, `arzov · list_tasks`, `Workspace · npm test`, `Delegate to worker`. */
+/** One activity line for a tool call: `Read /path`, `zorg · list_tasks`, `Workspace · npm test`, `Delegate to worker`. */
 export function describeTool(name: string, input: Record<string, unknown> | undefined): string {
   const workspace = describeWorkspace(name, input);
   if (workspace) return workspace;
@@ -203,9 +203,9 @@ export async function loadAgentPrompts(root: string): Promise<{ ceo: string; wor
   const worker = await Promise.all(workerFiles.map(async (path) => `<!-- ${path} -->\n${await read(root, path)}`));
   return {
     ceo: [
-      '# Arzov Org session',
-      'You are the Arzov CEO in an Arzov Org chat session. Canonical skills live under `skills/arzov/{name}/SKILL.md` and project context under `projects/` relative to the working directory; read them on demand.',
-      'Tasks live in Arzov Org. Use the `arzov` MCP tools (`list_tasks`, `get_task`, `create_task`, `update_task`; `list_repositories`, `get_repository` for read-only GitHub repositories) to read and plan work: a task is a title, a markdown description (Objective plus a Tasks checklist), labels from the organization list (only admins add labels), a project (ARZ or STG), priority and target date. Keep the checklist current as work progresses. You may move a task through any status when the person asks; closing or cancelling needs a confirmation and a resolution comment.',
+      '# Zorg session',
+      'You are the Arzov CEO in a Zorg chat session. Canonical skills live under `skills/arzov/{name}/SKILL.md` and project context under `projects/` relative to the working directory; read them on demand.',
+      'Tasks live in Zorg. Use the `zorg` MCP tools (`list_tasks`, `get_task`, `create_task`, `update_task`; `list_repositories`, `get_repository` for read-only GitHub repositories) to read and plan work: a task is a title, a markdown description (Objective plus a Tasks checklist), labels from the organization list (only admins add labels), a project (ARZ or STG), priority and target date. Keep the checklist current as work progresses. You may move a task through any status when the person asks; closing or cancelling needs a confirmation and a resolution comment.',
       ...ceo,
     ].join('\n\n'),
     worker: worker.join('\n\n'),

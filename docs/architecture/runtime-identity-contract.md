@@ -1,6 +1,6 @@
 # Runtime Identity and Commit Attribution
 
-> **Superseded (2026-10-28).** The commit attribution builder (`<name> via Arzov Org`, a corporate service email) was never wired in and has been removed: commits use each person's own Git identity from their GitHub account, and email policies belong to each organization's skills. Kept as a historical record.
+> **Superseded (2026-10-28).** The commit attribution builder (`<name> via Zorg`, a corporate service email) was never wired in and has been removed: commits use each person's own Git identity from their GitHub account, and email policies belong to each organization's skills. Kept as a historical record.
 
 These pure domain contracts prepare provenance data only. Runtime execution, chat, account authentication, Git execution, and provider integration are absent from this implementation.
 
@@ -31,14 +31,14 @@ Owner: `packages/domain/src/commit-attribution.ts` · `buildCommitAttribution`.
 | Trailer data | Exactly four ordered trailers below; no command execution or commit creation |
 
 ```text
-GIT_AUTHOR_NAME: <displayName> via Arzov Org
+GIT_AUTHOR_NAME: <displayName> via Zorg
 GIT_AUTHOR_EMAIL: <service.email>
 GIT_COMMITTER_NAME: <service.name>
 GIT_COMMITTER_EMAIL: <service.email>
-Arzov-Actor: <actor.id>
-Arzov-Task: <taskRef>
-Arzov-Agent: <agentKey>
-Arzov-Run: <runRef>
+Zorg-Actor: <actor.id>
+Zorg-Task: <taskRef>
+Zorg-Agent: <agentKey>
+Zorg-Run: <runRef>
 ```
 
 The service/platform credential identity remains separate from the human actor and their authorization. Centralized attribution grants no merge, production, deployment, or provider rights; callers must enforce authorization separately. Returned environment values are data, never shell-interpolated commands.

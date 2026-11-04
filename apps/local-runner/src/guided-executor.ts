@@ -71,7 +71,7 @@ export function createGuidedExecutor(deps: {
         proposal.sourceDigest !== binding.sourceDigest ||
         (binding.worktreeId && proposal.sourceKind !== (binding.sourceDigest ? 'worktree-snapshot' : 'published-commit')) || proposal.deviceId !== binding.deviceId ||
         proposal.repository !== binding.repository || proposal.revision.toLowerCase() !== binding.commitSha.toLowerCase() ||
-        proposal.target !== 'host' || (proposal.privilege !== 'user' && !(proposal.privilege === 'elevated' && binding.elevated)) || Date.parse(proposal.expiresAt) <= deps.now().getTime()) {
+        !['host', 'container', 'device'].includes(proposal.target) || (proposal.privilege !== 'user' && !(proposal.privilege === 'elevated' && binding.elevated)) || Date.parse(proposal.expiresAt) <= deps.now().getTime()) {
         throw new Error('Approval expired, changed or incompatible with the local runner');
       }
       const cwd = normalize(proposal.cwd);

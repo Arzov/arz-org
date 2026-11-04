@@ -61,7 +61,7 @@ temp/
 # Local Issue worktrees
 /.ai/.worktrees/
 
-# Arzov Org local data, test coverage, and build output
+# Zorg local data, test coverage, and build output
 /var/
 /.runtime/
 /coverage/

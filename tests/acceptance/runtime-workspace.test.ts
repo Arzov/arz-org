@@ -88,13 +88,13 @@ describe('per-run agent workspaces', () => {
     // A private temp folder for the runtime, removed with the workspace.
     expect(existsSync(join(run.cwd, 'tmp'))).toBe(true);
     expect(await readFile(join(run.cwd, 'skills/shared/references/a.md'), 'utf8')).toBe('A');
-    expect(await readFile(join(run.cwd, 'skills/org-tasks/SKILL.md'), 'utf8')).toContain('# Tasks in Arzov Org');
+    expect(await readFile(join(run.cwd, 'skills/org-tasks/SKILL.md'), 'utf8')).toContain('# Tasks in Zorg');
     expect(await readFile(join(run.cwd, 'AGENTS.md'), 'utf8')).toBe('# lead\n\nRules.');
-    expect(run.systemPrompt).toMatch(/You are LEAD, a primary agent of Acme in Arzov Org/);
+    expect(run.systemPrompt).toMatch(/You are LEAD, a primary agent of Acme in Zorg/);
     expect(run.systemPrompt).toContain('`org-tasks` (skills/org-tasks/SKILL.md)');
     expect(run.systemPrompt).toContain('Your skills:\n- `shared` (skills/shared/SKILL.md): Shared guide');
     expect(run.systemPrompt).toContain("The person's own skills (use when they apply):\n- `mine`");
-    expect(run.systemPrompt).toContain('`arzov` MCP tools');
+    expect(run.systemPrompt).toContain('`zorg` MCP tools');
     // Tasks are never created on their own: not for greetings, questions or exploration.
     expect(run.systemPrompt).toContain('Create or edit a task only when the person asks you to create, edit or work on one');
     expect(run.systemPrompt).toContain('Greetings, questions and conversation never create a task');
@@ -114,7 +114,7 @@ describe('per-run agent workspaces', () => {
     expect(await readFile(join(run.cwd, 'skills/org-tasks/SKILL.md'), 'utf8')).toContain('## When to create a task');
     expect(run.subagents).toEqual([{ key: 'helper', description: 'HELPER: helper work', prompt: expect.stringMatching(/a subagent of Acme/) }]);
     expect(run.subagents[0]!.prompt).not.toContain('The person');
-    expect(run.subagents[0]!.prompt).not.toContain('Tasks live in Arzov Org');
+    expect(run.subagents[0]!.prompt).not.toContain('Tasks live in Zorg');
     const role = await readFile(join(run.cwd, '.codex/agents/helper.toml'), 'utf8');
     expect(role).toMatch(/^name = "helper"\ndescription = "HELPER: helper work"\ndeveloper_instructions = ".*"\n$/s);
     await run.release();

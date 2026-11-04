@@ -16,7 +16,7 @@ import { createWorkspaceServer } from './server.ts';
 process.umask(0o077);
 const root = process.env.ARZ_WORKSPACES_DIR ?? '/workspaces';
 const tools = process.env.ARZ_TOOLS_DIR ?? '/tools';
-const socketDir = process.env.ARZ_WORKSPACE_SOCKET_DIR ?? '/run/arzov-workspace';
+const socketDir = process.env.ARZ_WORKSPACE_SOCKET_DIR ?? '/run/zorg-workspace';
 const pixi = process.env.ARZ_PIXI ?? '/opt/workspace/bin/pixi';
 // pixi keeps its package cache under HOME, in the tools volume, so installs are shared and survive restarts.
 const home = join(tools, 'home');

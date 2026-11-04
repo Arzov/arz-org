@@ -10,7 +10,7 @@ type User = NonNullable<Awaited<ReturnType<Persistence['findUserById']>>>;
 /** A signed-in person acting in one organization: `role` is their role there. */
 export type Actor = User & { organizationId: string; role: OrganizationRole };
 
-export const ORGANIZATION_HEADER = 'x-arzov-organization';
+export const ORGANIZATION_HEADER = 'x-zorg-organization';
 const email = z.email().max(254).transform((value) => value.toLowerCase());
 const password = z.string().min(12).max(128);
 const setupInput = z.strictObject({
@@ -32,7 +32,7 @@ const sameSecret = (left: string, right: string) => {
 };
 
 /**
- * The organization a request acts in: the `X-Arzov-Organization` header, else the person's last organization,
+ * The organization a request acts in: the `X-Zorg-Organization` header, else the person's last organization,
  * else their first membership. A header naming an organization they do not belong to is refused.
  */
 export async function resolveOrganization(persistence: Persistence, user: User, request: FastifyRequest, ignoreHeader = false): Promise<{ organizationId: string; role: OrganizationRole } | 'forbidden' | undefined> {

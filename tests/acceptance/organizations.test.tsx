@@ -33,7 +33,7 @@ function server(handler: Handler) {
   vi.stubGlobal('fetch', fetchMock);
   return fetchMock;
 }
-const header = (init?: RequestInit) => (init?.headers as Record<string, string> | undefined)?.['X-Arzov-Organization'];
+const header = (init?: RequestInit) => (init?.headers as Record<string, string> | undefined)?.['X-Zorg-Organization'];
 const body = (init?: RequestInit) => JSON.parse(String(init?.body));
 
 beforeEach(() => { localStorage.clear(); window.history.replaceState({}, '', '/#tasks'); });
@@ -46,7 +46,7 @@ describe('active organization store', () => {
     expect(header(fetchMock.mock.calls[0][1])).toBeUndefined();
     setActiveOrganization('org-beta');
     await request('/api/anything', { value: 1 });
-    expect(fetchMock.mock.calls[1][1]?.headers).toEqual({ 'Content-Type': 'application/json', 'X-Arzov-Organization': 'org-beta' });
+    expect(fetchMock.mock.calls[1][1]?.headers).toEqual({ 'Content-Type': 'application/json', 'X-Zorg-Organization': 'org-beta' });
     expect(localStorage.getItem('arz-organization')).toBe('org-beta');
     expect(await readSession()).toEqual(admin);
     expect(activeOrganizationId()).toBe('org-alpha');
@@ -92,7 +92,7 @@ describe('first-run setup', () => {
       if (url === '/api/setup') return json({ required: true });
     });
     render(<App />);
-    expect(await screen.findByRole('heading', { name: 'Set up Arzov Org' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Set up Zorg' })).toBeTruthy();
     expect(screen.getByText(/docker compose exec api cat \/data\/setup-token/)).toBeTruthy();
     expect(screen.getByLabelText('Setup token')).toHaveAttribute('aria-describedby', 'setup-token-hint');
     await fillSetup();
@@ -101,8 +101,8 @@ describe('first-run setup', () => {
     await userEvent.type(screen.getByLabelText('Organization key'), 'acmx');
     await userEvent.type(screen.getByLabelText('Organization name'), ' Inc');
     expect(screen.getByLabelText('Organization key')).toHaveValue('ACM');
-    await userEvent.click(screen.getByRole('button', { name: 'Set up Arzov Org' }));
-    expect(await screen.findByText('Arzov Org is ready. Sign in with the account you just created.')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Set up Zorg' }));
+    expect(await screen.findByText('Zorg is ready. Sign in with the account you just created.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeTruthy();
     const call = fetchMock.mock.calls.find(([url, init]) => url === '/api/setup' && init?.method === 'POST')!;
     expect(body(call[1])).toEqual({ token: 'synthetic-setup-token', name: 'Olivia Owner', email: 'owner@example.com', password: 'owner-synthetic-password', organization: { name: 'Ácme Labs 2! Inc', key: 'ACM' } });
@@ -116,24 +116,24 @@ describe('first-run setup', () => {
       if (url === '/api/setup') return json({ required: true });
     });
     render(<App />);
-    await screen.findByRole('heading', { name: 'Set up Arzov Org' });
+    await screen.findByRole('heading', { name: 'Set up Zorg' });
     await fillSetup('9 Lives');
     expect(screen.getByLabelText('Organization key')).toHaveValue('LIV');
     await userEvent.type(screen.getByLabelText('Confirm password'), 'x');
-    await userEvent.click(screen.getByRole('button', { name: 'Set up Arzov Org' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Set up Zorg' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('The passwords do not match.');
     expect(fetchMock.mock.calls.some(([url, init]) => url === '/api/setup' && init?.method === 'POST')).toBe(false);
     await userEvent.type(screen.getByLabelText('Password'), 'x');
-    await userEvent.click(screen.getByRole('button', { name: 'Set up Arzov Org' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Set up Zorg' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('The setup token is not valid.');
     status = 400;
-    await userEvent.click(screen.getByRole('button', { name: 'Set up Arzov Org' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Set up Zorg' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Check the details');
     status = 503;
-    await userEvent.click(screen.getByRole('button', { name: 'Set up Arzov Org' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Set up Zorg' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('temporarily unavailable');
     status = 409;
-    await userEvent.click(screen.getByRole('button', { name: 'Set up Arzov Org' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Set up Zorg' }));
     expect(await screen.findByText('This server is already set up.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeTruthy();
   });
@@ -142,7 +142,7 @@ describe('first-run setup', () => {
     server(url => url === '/api/session' ? json({}, 401) : url === '/api/setup' ? json({ required: false }) : undefined);
     render(<App />);
     expect(await screen.findByRole('button', { name: 'Sign in' })).toBeTruthy();
-    expect(screen.queryByRole('heading', { name: 'Set up Arzov Org' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Set up Zorg' })).toBeNull();
   });
 });
 

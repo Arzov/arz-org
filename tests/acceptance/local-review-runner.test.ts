@@ -24,7 +24,7 @@ describe('paired local web review runner', () => {
   const sourceRevision = vi.fn(async (_path: string) => sha);
   const sourceFiles = vi.fn(async (_path: string) => ['pubspec.yaml']);
   const branch = vi.fn(async (repository: string, name: string) => ({ repository, branch: name, commitSha: sha }));
-  const headers = () => ({ origin, cookie, 'x-arzov-organization': organizationId });
+  const headers = () => ({ origin, cookie, 'x-zorg-organization': organizationId });
   const call = (method: 'GET' | 'POST' | 'DELETE', path: string, body?: object, extra?: Record<string, string>) => app.inject({ method, url: path, headers: { ...headers(), ...extra }, ...body ? { payload: body } : {} });
   const validationPath = () => `/api/tasks/${task.id}/local-validation`;
   const revisionInput = () => ({ requestId: randomUUID(), repository: 'Arzov/stg-app', branch: 'feat/local-pilot', instructions: 'Review the exact published web revision.' });

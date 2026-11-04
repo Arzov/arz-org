@@ -23,7 +23,7 @@ const catalog: CatalogData = {
   ],
 };
 const admin = { id: 'u1', email: 'admin@arzov.local', role: 'admin' as const, mustChangePassword: false, name: 'Synthetic Person', instanceOwner: false, organization: { id: 'org-arzov', key: 'ARZ', name: 'Arzov' }, organizations: [{ id: 'org-arzov', key: 'ARZ', name: 'Arzov', role: 'admin' as const }] };
-const versions = [{ number: 3, authorName: 'Ada Admin', note: 'Clearer brief', createdAt: '2026-10-20T10:00:00Z', task: 'ORG-4' }, { number: 1, authorName: 'Arzov Org', note: '', createdAt: '2026-10-01T10:00:00Z', task: null }];
+const versions = [{ number: 3, authorName: 'Ada Admin', note: 'Clearer brief', createdAt: '2026-10-20T10:00:00Z', task: 'ORG-4' }, { number: 1, authorName: 'Zorg', note: '', createdAt: '2026-10-01T10:00:00Z', task: null }];
 
 describe('agents page', () => {
   it.each([undefined, 0])('blocks editing a malformed loaded agent version %s', async (version) => {

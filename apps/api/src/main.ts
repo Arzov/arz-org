@@ -89,6 +89,6 @@ async function start(database: Connection, dataDirectory: string, secretFile: st
 
 // Never serialize startup errors: provider errors can contain SQL inputs or secrets.
 void main().catch(() => {
-  console.error('Arzov Org failed to start. Check DATABASE_URL, PostgreSQL availability, legacy SQLite cutover approval, private files, persistent secret, and port configuration.');
+  console.error('Zorg failed to start. Check DATABASE_URL, PostgreSQL availability, legacy SQLite cutover approval, private files, persistent secret, and port configuration.');
   process.exitCode = 1;
 });

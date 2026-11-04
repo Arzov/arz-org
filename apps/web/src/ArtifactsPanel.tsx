@@ -3,6 +3,8 @@ import { activeOrganizationId, ApiError, request } from './api';
 import { Select } from './ui/Select';
 import { downloadArtifact } from './artifactDownload';
 import { Confirm } from './Definitions';
+import { Menu } from './ui/Menu';
+import { Download, Folder, Trash2 } from 'lucide-react';
 
 export interface Artifact {
   id: string; projectKey: string | null; originSessionId?: string | null; name: string;
@@ -117,9 +119,9 @@ export function ArtifactsPanel({ projects, focusArtifact, onFocusCleared, onOpen
     const extension = artifact.name.includes('.') ? artifact.name.split('.').pop() : '';
     const text = `${artifact.name} ${artifact.projectKey ?? 'Global'} ${project?.name ?? ''} ${extension}`.toLocaleLowerCase();
     return terms.every(term => text.includes(term));
-  });
+  }).sort((left, right) => (Date.parse(right.createdAt) || 0) - (Date.parse(left.createdAt) || 0) || right.id.localeCompare(left.id));
   return <section className="artifacts-panel" aria-label="Artifacts" aria-busy={loading || pending}>
-    <p className="form-note">All your artifacts in this organization. Uploads start in Global; use Change project to associate a file. Up to 10 MiB per file.</p>
+    <p className="form-note">All your artifacts in this organization. Uploads start in Global; use the file menu to change project. Up to 10 MiB per file.</p>
     <label className="artifact-upload">Upload files<input type="file" multiple aria-label="Upload files" disabled={pending} onChange={event => { const files = Array.from(event.currentTarget.files ?? []); event.currentTarget.value = ''; void upload(files); }} /></label>
     <div className="artifact-search"><input type="search" aria-label="Search artifacts" placeholder="Search name, project or extension" value={search} onChange={event => { setSearch(event.target.value); clearLinked(); }} /></div>
     {linkedId && <div className="artifact-link-filter"><span>Linked artifact</span><button type="button" className="ghost" onClick={() => { clearLinked(); setSearch(''); }}>Show all artifacts</button></div>}
@@ -129,12 +131,16 @@ export function ArtifactsPanel({ projects, focusArtifact, onFocusCleared, onOpen
     <ul className="artifact-list">{shown.map(artifact => <li key={artifact.id} className="artifact-row">
       <span className="artifact-name">{artifact.name}</span><span className="artifact-source">{artifact.source === 'upload' ? 'Uploaded' : 'Generated'}</span>
       <span className="artifact-size">{artifact.size.toLocaleString()} bytes</span>
+      <time className="artifact-created" dateTime={artifact.createdAt} title={artifact.createdAt}>Created {new Date(artifact.createdAt).toLocaleString(undefined, { year: 'numeric', month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit' })}</time>
       <div className="artifact-actions"><button type="button" className="artifact-action" disabled={pending} aria-label={`Preview ${artifact.name}`} onClick={() => onOpen(artifact)}>Preview</button>
-        <button type="button" className="artifact-action" disabled={pending} aria-label={`Download ${artifact.name}`} onClick={() => void mutate(controller => downloadArtifact(artifact.id, artifact.name, controller.signal))}>Download</button>
-        <button type="button" className="artifact-action" disabled={pending} aria-label={`Delete ${artifact.name}`} onClick={() => { setError(''); setRemoving(artifact); }}>Delete</button></div>
+        <Menu label={`Actions for ${artifact.name}`} disabled={pending} actions={[
+          { label: 'Download', icon: Download, onSelect: () => { void mutate(controller => downloadArtifact(artifact.id, artifact.name, controller.signal)); } },
+          { label: 'Change project', icon: Folder, onSelect: () => setEditingProject(artifact.id) },
+          { label: 'Delete', icon: Trash2, danger: true, onSelect: () => { setError(''); setRemoving(artifact); } },
+        ]} /></div>
       <div className="artifact-project">{editingProject === artifact.id
         ? <Select id={`artifact-project-${artifact.id}`} ariaLabel={`Project for ${artifact.name}`} compact disabled={pending} value={artifact.projectKey ?? ''} options={options} onChange={value => void reassign(artifact, value)} />
-        : <><span className="muted">{projects.find(project => project.key === artifact.projectKey)?.name ?? artifact.projectKey ?? 'Global'}</span><button type="button" className="ghost" disabled={pending} aria-label={`Change project for ${artifact.name}`} onClick={() => setEditingProject(artifact.id)}>Change project</button></>}</div>
+        : <span className="muted">{projects.find(project => project.key === artifact.projectKey)?.name ?? artifact.projectKey ?? 'Global'}</span>}</div>
     </li>)}</ul>
     {removing && <Confirm title="Delete this artifact?" action="Delete artifact" pending={pending} error={error} onClose={() => setRemoving(null)} onConfirm={() => void remove(removing)}>
       <p>Permanently delete <strong>{removing.name}</strong> and its stored file? This cannot be undone.</p>

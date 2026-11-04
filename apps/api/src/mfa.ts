@@ -12,7 +12,7 @@ const STEP_SECONDS = 30;
 const BACKUP_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
 const FAILURES_BEFORE_LOCK = 5;
 const LOCK_MS = 5 * 60_000;
-const ISSUER = 'Arzov Org';
+const ISSUER = 'Zorg';
 
 function encode(bytes: Buffer): string {
   let bits = '';
@@ -42,6 +42,7 @@ const newBackupCode = () => {
 
 /** Secrets rest encrypted with a key derived from the server's authentication secret. */
 function sealer(authSecret: string) {
+  // A key-derivation label, not a name: changing it would make every stored two-step secret unreadable.
   const key = Buffer.from(hkdfSync('sha256', authSecret, '', 'arzov-org-mfa', 32));
   return {
     seal(plain: string): string {

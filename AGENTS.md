@@ -1,4 +1,4 @@
-# Arzov Org
+# Zorg
 
 Self-hosted server app (Fastify API, React web, SQLite). Organization definitions (agents, skills, projects, repositories) live in its database, never in this repository.
 

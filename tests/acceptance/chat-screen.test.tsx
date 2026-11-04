@@ -252,7 +252,8 @@ describe('chat screen', () => {
     start = 'message-fails';
     thread = 'ok';
     await userEvent.click(screen.getByRole('button', { name: 'Send' }));
-    expect(await screen.findByText(/No messages yet/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled());
+    expect(screen.getByLabelText('Message')).toHaveValue('Hello');
     expect(screen.getByRole('alert')).toHaveTextContent(/temporarily unavailable/);
     thread = 'invalid';
     await userEvent.click(screen.getByRole('button', { name: 'New chat' }));
@@ -279,7 +280,7 @@ describe('chat screen', () => {
       if (path.endsWith('/messages') && init?.method === 'POST') return json({ error: 'busy' }, 409);
       return json({ session: recent, messages: [{ ...message('user', 'Imported note'), id: 'm0', runId: null }, message('ceo', 'See [the docs](https://example.com/docs)')],
         runs: [run('succeeded', { finishedAt: '2026-10-26T00:01:05Z' })],
-        activity: [step('a1', 'tool', 'ceo', 'Run npm test'), step('a2', 'tool', 'ceo', 'Glob **/*.md'), step('a3', 'tool', 'ceo', 'arzov · list_tasks'), step('a4', 'tool', 'ceo', 'Edit README.md')] });
+        activity: [step('a1', 'tool', 'ceo', 'Run npm test'), step('a2', 'tool', 'ceo', 'Glob **/*.md'), step('a3', 'tool', 'ceo', 'zorg · list_tasks'), step('a4', 'tool', 'ceo', 'Edit README.md')] });
     });
     render(<Chat catalog={team} onSessionExpired={vi.fn()} pollMs={60_000} />);
     expect(await screen.findByText(/sonnet · low · now/)).toBeInTheDocument();
@@ -290,7 +291,7 @@ describe('chat screen', () => {
     expect(await screen.findByText('Imported note')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'the docs' })).toHaveAttribute('rel', 'noopener noreferrer');
     await userEvent.click(screen.getByText('Worked for 1m 5s'));
-    for (const text of ['Run npm test', 'Glob **/*.md', 'arzov · list_tasks', 'Edit README.md']) expect(screen.getByText(text)).toBeInTheDocument();
+    for (const text of ['Run npm test', 'Glob **/*.md', 'zorg · list_tasks', 'Edit README.md']) expect(screen.getByText(text)).toBeInTheDocument();
     const box = screen.getByLabelText('Message');
     await userEvent.type(box, '{Enter}');
     expect(bodyOf(fetchMock, '/api/chat/sessions/s8/messages')).toEqual([]);
@@ -496,7 +497,7 @@ it('opens artifact previews in place of chat and returns to the preserved compos
   await userEvent.click(screen.getByRole('button', { name: 'Show artifacts panel' }));
   await userEvent.click(await screen.findByRole('button', { name: 'Preview brief.txt' }));
   expect(await screen.findByText('Facts')).toBeInTheDocument();
-  expect(screen.queryByLabelText('Message')).toBeNull();
+  expect(screen.getByLabelText('Message')).not.toBeVisible();
   await userEvent.click(screen.getByRole('button', { name: 'Back to chat' }));
   expect(screen.getByLabelText('Message')).toHaveValue('First draft');
   expect(fetchMock.mock.calls.some(([path, init]) => path === '/api/chat/sessions' && init?.method === 'POST')).toBe(false);

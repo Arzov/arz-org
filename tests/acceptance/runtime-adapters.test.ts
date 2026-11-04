@@ -32,10 +32,10 @@ describe('Codex adapter', () => {
     expect(first.args).toEqual(expect.arrayContaining(['-c', 'agents.worker.config_file="/app/.codex/agents/worker.toml"']));
     expect(first.args.some((arg) => arg.startsWith('agents.worker.description='))).toBe(true);
     expect(first.args).toContain(`developer_instructions=${JSON.stringify('CEO rules')}`);
-    expect(first.args).toContain('mcp_servers.arzov.url="http://127.0.0.1:3000/api/mcp"');
-    expect(first.args).toContain('mcp_servers.arzov.bearer_token_env_var="ARZ_MCP_TOKEN"');
+    expect(first.args).toContain('mcp_servers.zorg.url="http://127.0.0.1:3000/api/mcp"');
+    expect(first.args).toContain('mcp_servers.zorg.bearer_token_env_var="ARZ_MCP_TOKEN"');
     // Without pre-approval, `approval_policy=never` makes Codex refuse every MCP call (observed live).
-    expect(first.args).toContain('mcp_servers.arzov.default_tools_approval_mode="approve"');
+    expect(first.args).toContain('mcp_servers.zorg.default_tools_approval_mode="approve"');
     expect(first.args.join(' ')).not.toContain('run-token');
     expect(first.env).toEqual({ ARZ_MCP_TOKEN: 'run-token' });
     expect(first.args.at(-1)).toBe('-');
@@ -74,7 +74,7 @@ describe('Codex adapter', () => {
 describe('OpenCode adapter', () => {
   const opencode = adapters.opencode;
   it('turns OpenCode provider-limit logs into a readable failure and ignores anything else', () => {
-    const log = (message: string) => `timestamp=2026-10-28T04:26:40.440Z level=ERROR run=e53d5fc1 message="stream error" providerID=opencode modelID=x agent=arzov-primary mode=primary error.error="${message}"`;
+    const log = (message: string) => `timestamp=2026-10-28T04:26:40.440Z level=ERROR run=e53d5fc1 message="stream error" providerID=opencode modelID=x agent=zorg-primary mode=primary error.error="${message}"`;
     const limit = 'Free usage limit reached. Free models work in OpenCode (https://opencode.ai); subscribe to OpenCode Go to keep going: https://opencode.ai/go';
     expect(opencode.diagnose!(log(`AI_APICallError: ${limit}`))).toBe(limit);
     expect(opencode.diagnose!(log(`AI_RetryError: Failed after 3 attempts. Last error: ${limit}`))).toBe(limit);
@@ -88,7 +88,7 @@ describe('OpenCode adapter', () => {
   });
 
   it('keeps a distinct primary configuration when subagent keys resemble the internal primary name', () => {
-    const subagents = ['arzov-primary', 'arzov-primary-1'].map(key => ({ key, description: key, prompt: `${key} instructions` }));
+    const subagents = ['zorg-primary', 'zorg-primary-1'].map(key => ({ key, description: key, prompt: `${key} instructions` }));
     const invocation = opencode.invocation({ ...base, subagents, model: 'opencode/big-pickle', effort: null, sessionRef: null, resume: false });
     const config = JSON.parse(invocation.env.OPENCODE_CONFIG_CONTENT!);
     const selected = invocation.args[invocation.args.indexOf('--agent') + 1]!;
@@ -111,19 +111,19 @@ describe('OpenCode adapter', () => {
   it('runs opencode with a config-defined read-only CEO and worker, MCP header, variant and session', () => {
     const first = opencode.invocation({ ...base, model: 'opencode/big-pickle', effort: 'high', sessionRef: null, resume: false });
     expect(first.command).toBe('opencode');
-    expect(first.args).toEqual(['run', '--format', 'json', '--print-logs', '--log-level', 'ERROR', '--thinking', '--agent', 'arzov-primary', '-m', 'opencode/big-pickle', '--variant', 'high', '--', base.prompt]);
+    expect(first.args).toEqual(['run', '--format', 'json', '--print-logs', '--log-level', 'ERROR', '--thinking', '--agent', 'zorg-primary', '-m', 'opencode/big-pickle', '--variant', 'high', '--', base.prompt]);
     expect(first.stdin).toBe('');
     // OpenCode unpacks a native library into its temp directory on every run: that is the run's own throwaway folder, not the shared /tmp.
     expect(first.env.TMPDIR).toBe('/app/tmp');
     const config = JSON.parse(first.env.OPENCODE_CONFIG_CONTENT!);
     expect(config.autoupdate).toBe(false);
     expect(config.share).toBe('disabled');
-    expect(config.agent['arzov-primary']).toMatchObject({ mode: 'primary', prompt: 'CEO rules', tools: { write: false, edit: false, bash: false, patch: false } });
+    expect(config.agent['zorg-primary']).toMatchObject({ mode: 'primary', prompt: 'CEO rules', tools: { write: false, edit: false, bash: false, patch: false } });
     expect(config.agent.worker).toMatchObject({ mode: 'subagent', prompt: 'Worker rules', tools: { write: false, edit: false, bash: false, task: false } });
     expect(config.permission).toMatchObject({ edit: 'deny', bash: 'deny', webfetch: 'deny', question: 'deny', external_directory: 'deny' });
-    expect(config.mcp.arzov).toEqual({ type: 'remote', url: base.mcp.url, enabled: true, headers: { Authorization: 'Bearer run-token' } });
+    expect(config.mcp.zorg).toEqual({ type: 'remote', url: base.mcp.url, enabled: true, headers: { Authorization: 'Bearer run-token' } });
     const resumed = opencode.invocation({ ...base, model: 'openai/gpt-4.1', effort: null, sessionRef: session, resume: true, mcp: undefined });
-    expect(resumed.args).toEqual(['run', '--format', 'json', '--print-logs', '--log-level', 'ERROR', '--thinking', '--agent', 'arzov-primary', '-m', 'openai/gpt-4.1', '--session', session, '--', base.prompt]);
+    expect(resumed.args).toEqual(['run', '--format', 'json', '--print-logs', '--log-level', 'ERROR', '--thinking', '--agent', 'zorg-primary', '-m', 'openai/gpt-4.1', '--session', session, '--', base.prompt]);
     expect(JSON.parse(resumed.env.OPENCODE_CONFIG_CONTENT!).mcp).toEqual({});
   });
 
@@ -180,12 +180,12 @@ describe('activity and failure classification', () => {
   it('turns tool use into human-readable activity for each runtime', () => {
     const claude = adapters.claude.parse(JSON.stringify({ type: 'assistant', parent_tool_use_id: null, message: { content: [
       { type: 'tool_use', name: 'Read', input: { file_path: '/app/projects/registry.yaml' } },
-      { type: 'tool_use', name: 'mcp__arzov__list_tasks', input: {} },
+      { type: 'tool_use', name: 'mcp__zorg__list_tasks', input: {} },
       { type: 'tool_use', name: 'Grep', input: { pattern: 'worker' } },
     ] } }));
     expect(claude).toEqual([
       { kind: 'activity', agent: 'ceo', text: 'Read /app/projects/registry.yaml' },
-      { kind: 'activity', agent: 'ceo', text: 'arzov · list_tasks' },
+      { kind: 'activity', agent: 'ceo', text: 'zorg · list_tasks' },
       { kind: 'activity', agent: 'ceo', text: 'Grep worker' },
     ]);
     expect(adapters.claude.parse(JSON.stringify({ type: 'assistant', parent_tool_use_id: 'toolu_1', message: { content: [{ type: 'tool_use', name: 'Glob', input: { pattern: '**/*.md' } }] } })))
@@ -193,22 +193,22 @@ describe('activity and failure classification', () => {
     // Shapes captured from codex 0.162.1 `exec --json`.
     const codex = [
       { type: 'item.started', item: { id: 'i1', type: 'command_execution', command: "bash -lc 'cat projects/registry.yaml'", status: 'in_progress' } },
-      { type: 'item.started', item: { id: 'i2', type: 'mcp_tool_call', server: 'arzov', tool: 'list_tasks', status: 'in_progress' } },
+      { type: 'item.started', item: { id: 'i2', type: 'mcp_tool_call', server: 'zorg', tool: 'list_tasks', status: 'in_progress' } },
       { type: 'item.started', item: { id: 'i3', type: 'collab_tool_call', tool: 'wait', receiver_thread_ids: [], status: 'in_progress' } },
       { type: 'item.completed', item: { id: 'i3', type: 'collab_tool_call', tool: 'wait', receiver_thread_ids: [], status: 'completed' } },
       { type: 'item.started', item: { id: 'i4', type: 'web_search', query: 'arzov' } },
     ].flatMap((event) => adapters.codex.parse(JSON.stringify(event)));
     expect(codex).toEqual([
       { kind: 'activity', agent: 'ceo', text: "Run bash -lc 'cat projects/registry.yaml'" },
-      { kind: 'activity', agent: 'ceo', text: 'arzov · list_tasks' },
+      { kind: 'activity', agent: 'ceo', text: 'zorg · list_tasks' },
       { kind: 'delegation-started', ref: 'i3', agentType: '', description: 'Subagent' },
       { kind: 'delegation-finished', ref: 'i3', succeeded: true, summary: '' },
       { kind: 'activity', agent: 'ceo', text: 'Search arzov' },
     ]);
     const opencode = adapters.opencode.parse(JSON.stringify({ type: 'tool_use', sessionID: 's', part: { type: 'tool', tool: 'read', callID: 'c', state: { status: 'completed', input: { filePath: '/app/README.md' } } } }));
     expect(opencode).toEqual([{ kind: 'activity', agent: 'ceo', text: 'read /app/README.md' }]);
-    expect(adapters.opencode.parse(JSON.stringify({ type: 'tool_use', sessionID: 's', part: { type: 'tool', tool: 'arzov_list_tasks', callID: 'c2', state: { status: 'running', input: {} } } })))
-      .toEqual([{ kind: 'activity', agent: 'ceo', text: 'arzov_list_tasks' }]);
+    expect(adapters.opencode.parse(JSON.stringify({ type: 'tool_use', sessionID: 's', part: { type: 'tool', tool: 'zorg_list_tasks', callID: 'c2', state: { status: 'running', input: {} } } })))
+      .toEqual([{ kind: 'activity', agent: 'ceo', text: 'zorg_list_tasks' }]);
   });
 
   it('classifies usage limits, missing credits and authentication failures', async () => {
@@ -286,7 +286,7 @@ describe('agents that can run commands and change files, only inside a sandbox',
   it('lets OpenCode edit, run commands and work in folders outside its own, still without questions or web fetches', () => {
     const config = JSON.parse(adapters.opencode.invocation({ ...run, write: true }).env.OPENCODE_CONFIG_CONTENT!);
     expect(config.permission).toMatchObject({ edit: 'allow', bash: 'allow', external_directory: 'allow', question: 'deny', webfetch: 'deny' });
-    expect(config.agent['arzov-primary'].tools).toEqual({ webfetch: false });
+    expect(config.agent['zorg-primary'].tools).toEqual({ webfetch: false });
     expect(config.agent.worker.tools).toEqual({ webfetch: false, task: false });
   });
 

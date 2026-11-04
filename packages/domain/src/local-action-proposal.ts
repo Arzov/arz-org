@@ -27,10 +27,11 @@ const actionProposal = z.strictObject({
   installation: z.boolean().optional(),
   source: bounded.optional(),
   version: bounded.optional(),
-  mode: z.enum(['command', 'service']).optional(),
+  mode: z.enum(['command', 'service', 'device']).optional(),
   port: z.number().int().min(1024).max(65535).optional(),
 }).refine(value => !value.installation || (!!value.source && !!value.version), { message: 'Installation requires source and version' })
   .refine(value => value.mode !== 'service' || (value.port !== undefined && value.network === 'required'), { message: 'A service must declare its local port and network access' })
+  .refine(value => value.mode !== 'device' || (value.target === 'device' && value.port === undefined), { message: 'A device session requires the device target and no port' })
   .refine(value => Boolean(value.taskId) !== Boolean(value.worktreeId) && (!value.worktreeId || value.sourceKind === 'published-commit' || value.sourceKind === 'worktree-snapshot') &&
     (value.sourceKind !== 'worktree-snapshot' || !!value.sourceDigest), { message: 'Exactly one Task or pinned worktree source is required' });
 

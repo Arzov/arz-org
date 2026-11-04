@@ -156,3 +156,13 @@ it('limits administrator actions to installing or upgrading a tool', () => {
   expect(() => actions.propose(actor, job.id, { ...base, executable: 'brew', args: ['install', '../../etc'] })).toThrow(/install or upgrade/i);
   expect(() => actions.propose(actor, job.id, { ...base, executable: 'brew', args: ['install', 'flutter'], installation: false })).toThrow(/install or upgrade|source and version/i);
 });
+
+it('runs emulator launches and device runs as detached device sessions so the job stays free for the next proposal', () => {
+  const actions = createGuidedActions(() => new Date('2026-11-01T12:00:00Z'));
+  actions.register({ ...job, platform: 'darwin' } as never);
+  actions.analysis('device-1', job.id, { paths: ['pubspec.yaml'] });
+  const device = { cwd: '.', shell: false as const, target: 'device' as const, network: 'none' as const, privilege: 'user' as const, effects: ['Start the emulator'] };
+  expect(actions.propose(actor, job.id, { ...device, executable: 'emulator', args: ['-avd', 'Medium_Phone'] }).action).toMatchObject({ mode: 'device' });
+  expect(actions.propose(actor, job.id, { ...device, executable: 'flutter', args: ['run', '-d', 'emulator-5554'] }).action).toMatchObject({ mode: 'device' });
+  expect(actions.propose(actor, job.id, { ...device, executable: 'adb', args: ['devices'] }).action.mode).toBeUndefined();
+});

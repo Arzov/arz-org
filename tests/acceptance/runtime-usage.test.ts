@@ -8,7 +8,7 @@ import { createUsageReader } from '../../packages/runner/src/usage.ts';
 // Output shapes observed from claude-code 2.1.296 `-p /usage`, codex 0.162.1 `app-server` and opencode 1.19.0 `stats`.
 const claudeText = 'You are currently using your subscription to power your Claude Code usage\n\nCurrent session: 51% used · resets Oct 27, 8:10am (UTC)\nCurrent week (all models): 21% used · resets Nov 2, 9am (UTC)\nCurrent week (Opus): 3% used\n\nWhat\'s contributing to your limits usage?';
 const codexLines = [
-  '{"id":1,"result":{"userAgent":"arzov-org/0.162.1"}}',
+  '{"id":1,"result":{"userAgent":"zorg/0.162.1"}}',
   '{"method":"account/updated","params":{"authMode":"chatgpt","planType":"plus"}}',
   '{"id":2,"result":{"rateLimits":{"primary":{"usedPercent":4,"windowDurationMins":300,"resetsAt":1793086675},"secondary":{"usedPercent":28,"windowDurationMins":10080,"resetsAt":1793633400},"planType":"plus"}}}',
 ];

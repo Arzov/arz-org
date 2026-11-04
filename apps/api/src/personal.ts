@@ -37,7 +37,7 @@ export function createPersonalServices(options: { homes: ReturnType<typeof creat
       const env = options.homes.env(userId);
       const run = createCommandRunner({ env, spawn: options.spawn });
       // Last known runtimes and usage, in the person's own home, so they show at once even right after a restart.
-      const cacheDir = join(env.HOME!, '.cache', 'arzov-org');
+      const cacheDir = join(env.HOME!, '.cache', 'zorg');
       const openCodeCredentials = createOpenCodeCredentials(env.HOME!);
       const github = githubLogin({ env, spawn: options.spawn });
       mine = {

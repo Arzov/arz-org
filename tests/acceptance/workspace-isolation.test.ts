@@ -150,7 +150,7 @@ describe('one environment, one sandbox and private network, with a supervisor in
     const isolation = supervised(await connect(path), () => undefined);
     const outcome = await run(isolation, 'sleep 30');
     expect(outcome.code).toBeNull();
-    expect(outcome.err).toContain('[Arzov Org] Stopped: this environment used more than 1 GB of memory.');
+    expect(outcome.err).toContain('[Zorg] Stopped: this environment used more than 1 GB of memory.');
     isolation.close();
     // Under the limit, nothing is stopped.
     const calm = join(directory, 'calm');

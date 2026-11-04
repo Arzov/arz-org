@@ -4,13 +4,13 @@
 
 The api retains `app-data` at `/data` for auth-secret, setup tokens and private runtime files, and `agent-home` at `/home/node` (per-user CLI homes under `/home/node/users/<userId>` with each person's Claude, Codex, OpenCode and GitHub logins). PostgreSQL stores operational records, not application files, auth secrets or CLI logins. Only loopback port 3000 is published, by the front (container port 8080); api is not published and trusts the front's `X-Forwarded-For`. No Docker socket, host home or repository checkout is mounted.
 
-Before fresh startup, manually copy `.env.example` to ignored `.env` and replace both synthetic placeholders: generate a private `ARZ_DB_PASSWORD`; set `DATABASE_URL=postgresql://arzov:<percent-encoded-password>@db:5432/arzov` with the same password (without angle brackets). Both are required by Compose interpolation. Never commit `.env` or share rendered Compose output. PostgreSQL initialization variables apply only to an empty `db-data`; editing `.env` is not password rotation for an existing database.
+Before fresh startup, manually copy `.env.example` to ignored `.env` and replace both synthetic placeholders: generate a private `ARZ_DB_PASSWORD`; set `DATABASE_URL=postgresql://zorg:<percent-encoded-password>@db:5432/zorg` with the same password (without angle brackets). Both are required by Compose interpolation. Never commit `.env` or share rendered Compose output. PostgreSQL initialization variables apply only to an empty `db-data`; editing `.env` is not password rotation for an existing database.
 
 | Operation | Command / boundary |
 |---|---|
 | Build and start, fresh installation only | After manual `.env` preparation: `docker compose up --build -d` |
 | Health | `docker compose ps`; `curl --fail http://localhost:3000/api/health` |
-| First-run setup | While the server has no accounts it writes a one-time token to `/data/setup-token` (mode 0600) and logs only where to find it. Operator: `docker compose exec api cat /data/setup-token`, then complete **Set up Arzov Org** in the browser (owner account and first organization). The token file is deleted afterwards. Never paste it into chat, logs, screenshots, or Git |
+| First-run setup | While the server has no accounts it writes a one-time token to `/data/setup-token` (mode 0600) and logs only where to find it. Operator: `docker compose exec api cat /data/setup-token`, then complete **Set up Zorg** in the browser (owner account and first organization). The token file is deleted afterwards. Never paste it into chat, logs, screenshots, or Git |
 | Claude Code login (per person) | **Connectors** → Connect Claude: open the sign-in link, paste the `code#state` Claude shows; the CLI stores the login in that person's home. The code is never stored or logged. |
 | Codex / GitHub login (per person) | **Connectors** → Connect: open the link and type the one-time code; the CLI finishes the login itself |
 | OpenCode Go (per person) | **Connectors** → paste the API key from opencode.ai/auth (stored only in OpenCode's `auth.json`); free OpenCode Zen models work without it |

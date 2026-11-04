@@ -1,5 +1,5 @@
 /*
- * Arzov Org components and layouts. Every value comes from design/tokens.css; see apps/web/DESIGN.md.
+ * Zorg components and layouts. Every value comes from design/tokens.css; see apps/web/DESIGN.md.
  */
 /* Base and browser surfaces: selection, caret, scrollbars and focus carry the theme. */
 * { box-sizing: border-box; }
@@ -163,7 +163,6 @@ details[open] > summary .disclosure-chevron { transform: rotate(90deg); }
 .topbar { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; padding: 16px 28px; }
 .brand { display: flex; gap: 10px; align-items: center; font-size: var(--text-md); font-weight: 650; letter-spacing: -0.02em; }
 .brand-mark, .workspace-monogram { display: grid; place-items: center; width: 28px; height: 28px; color: var(--inverse); background: var(--accent); border-radius: 7px; font-size: var(--text-sm); font-weight: 700; flex-shrink: 0; }
-.brand-light { color: var(--muted); font-weight: 450; }
 .account { margin-left: auto; display: flex; align-items: center; flex-wrap: wrap; gap: 12px; font-size: var(--text-sm); overflow-wrap: anywhere; }
 .app-shell > main { width: min(1200px, calc(100% - 32px)); margin: 0 auto; flex: 1; padding: 32px 0; }
 .auth-panel { max-width: 420px; margin: 6vh auto; padding: 28px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow); }
@@ -638,6 +637,22 @@ textarea.mono, input.mono { font-family: var(--font-mono); font-size: var(--text
 .composer textarea:focus-visible { box-shadow: none; outline: none; }
 .composer-bar { display: flex; align-items: center; gap: 2px; padding: 4px 8px 8px; flex-wrap: wrap; }
 .composer-bar .composer-send { margin-left: auto; width: 32px; min-width: 32px; height: 32px; padding: 0; border-radius: 50%; }
+.composer-attach { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; border: 0; background: transparent; color: var(--muted); }
+.chat-conversation { display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0; }
+.chat-conversation[hidden] { display: none; }
+.composer-attachments, .message-attachments { display: flex; gap: 8px; list-style: none; margin: 0; padding: 8px 12px; min-width: 0; max-width: 100%; }
+.composer-attachments { overflow-x: auto; }
+.message-attachments { flex-wrap: wrap; justify-content: flex-end; padding: 4px 0; }
+.attachment-card { display: grid; gap: 4px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); min-width: 0; }
+.composer-attachments .attachment-card { width: 160px; flex: 0 0 160px; }
+.message-attachment { min-width: 140px; max-width: 220px; }
+.attachment-thumbnail { display: block; width: 100%; height: 100px; object-fit: contain; border-radius: 4px; background: var(--sidebar); }
+.attachment-name { font-size: var(--text-sm); overflow-wrap: anywhere; }
+.attachment-size, .attachment-status { color: var(--muted); font-size: var(--text-xs); }
+.attachment-file-icon { color: var(--muted); }
+.attachment-card button { justify-self: start; font-size: var(--text-xs); }
+.composer .attachment-hint, .composer .attachment-error { margin: 4px 14px; font-size: var(--text-xs); }
+.composer > .ghost { margin: 4px 14px; }
 .composer-hint { width: min(760px, 100%); margin: 6px auto 0; color: var(--faint); font-size: var(--text-xs); text-align: center; }
 .chat-thread .error, .chat-thread .notice { margin: 0; }
 .composer-dock > .error { width: min(760px, 100%); margin: 0 auto 8px; }
@@ -801,7 +816,8 @@ textarea.mono, input.mono { font-family: var(--font-mono); font-size: var(--text
 .artifact-source, .artifact-size, .artifact-spinner, .artifact-empty { color: var(--muted); font-size: var(--text-xs); }
 .artifact-source { grid-column: 1; grid-row: 2; }
 .artifact-size { grid-column: 1; grid-row: 3; }
-.artifact-actions { grid-column: 2; grid-row: 2 / 4; display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 6px; max-width: 200px; }
+.artifact-actions { grid-column: 2; grid-row: 2 / 4; display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+.artifact-created { grid-column: 1 / -1; font-size: var(--text-xs); color: var(--muted); }
 .artifact-project { grid-column: 1 / -1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: var(--text-xs); }
 .artifact-project .select-trigger { width: 100%; min-width: 0; }
 .artifact-action { white-space: nowrap; }
@@ -845,3 +861,20 @@ textarea.mono, input.mono { font-family: var(--font-mono); font-size: var(--text
   .chat-page.has-selection .chat-main { grid-row: 1; }
   .local-panel-slot { grid-column: 2; grid-row: 1 / -1; }
 }
+
+.local-review-card-step input[aria-label="Work folder"] { width: 100%; margin-top: 4px; }
+
+/* Local work lives at the end of the conversation, not in the connection panel. */
+.chat-local-work { width: min(760px, 100%); margin: 12px auto 0; }
+.chat-local-work:empty { display: none; }
+.local-working, .chat-local-working { display: flex; align-items: center; gap: 6px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--muted); font-size: var(--text-sm); }
+.local-working { flex-shrink: 0; }
+.chat-local-working { margin: 8px auto; max-width: 760px; width: 100%; }
+
+.local-work-card { display: block; border: 0; padding: 0; background: transparent; }
+.local-work-block { width: 100%; }
+.local-work-body { display: grid; gap: 12px; min-width: 0; padding: 4px 12px 12px; }
+
+.local-diagnostics { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: var(--surface); font-size: var(--text-xs); color: var(--muted); }
+.local-diagnostics p { margin: 0 0 4px; font-weight: 600; color: var(--text); }
+.local-diagnostics ul { margin: 0; padding-left: 16px; display: grid; gap: 2px; }

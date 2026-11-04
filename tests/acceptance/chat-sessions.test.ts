@@ -418,7 +418,7 @@ describe('chat sessions with a primary agent through Claude Code', () => {
     await send(id, { body: 'Boom', model: 'opus' });
     expect((await settled(id)).runs.at(-1)).toMatchObject({ status: 'failed', error: 'Agent run failed unexpectedly' });
     const database = await connectionFor(join(directory, 'app.sqlite'));
-    await database.db.execute(sql`DROP TABLE chat_message`);
+    await database.db.execute(sql`DROP TABLE chat_message CASCADE`);
     const result = await app.inject({ url: `/api/chat/sessions/${id}`, headers: headers() });
     expect(result.statusCode).toBe(500);
     expect(result.body).not.toContain('chat_message');

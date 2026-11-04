@@ -9,8 +9,11 @@ export const localRunnerCapabilitiesSchema = z.strictObject({
   arch: z.string().min(1).max(32),
   git: tool,
   githubCli: tool.extend({ authenticated: z.boolean().optional() }),
-  docker: tool,
+  docker: tool.extend({ usable: z.boolean().optional() }),
   elevated: z.boolean().optional(),
+  /** The folder this runner owns for clones and worktrees. */
+  worktreesRoot: z.string().max(500).optional(),
+  deviceProviders: z.array(z.object({ id: z.string().min(1).max(32), available: z.boolean() })).max(8).optional(),
 });
 export type LocalRunnerCapabilities = z.infer<typeof localRunnerCapabilitiesSchema>;
 
@@ -39,7 +42,7 @@ export function validateLocalReviewPlan(input: unknown, expectedSha: string): Lo
   return plan;
 }
 
-export const localReviewFailureSchema = z.enum(['github-unavailable', 'github-cli-missing', 'github-unauthenticated', 'github-denied', 'network-unreachable', 'analysis-rejected', 'source-mismatch', 'unsupported-stack', 'inspection-unavailable', 'docker-unavailable', 'install-failed', 'preview-failed', 'timeout']);
+export const localReviewFailureSchema = z.enum(['github-unavailable', 'github-cli-missing', 'github-unauthenticated', 'github-denied', 'network-unreachable', 'analysis-rejected', 'analysis-invalid', 'source-mismatch', 'unsupported-stack', 'inspection-unavailable', 'docker-unavailable', 'install-failed', 'preview-failed', 'timeout']);
 export type LocalReviewFailure = z.infer<typeof localReviewFailureSchema>;
 
 export function isLoopbackPreviewUrl(value: string): boolean {

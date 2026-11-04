@@ -10,6 +10,8 @@ import * as schema from './schema.ts';
 const tables = Object.values(schema) as PgTable[];
 const legacyMigrations = fileURLToPath(new URL('../legacy-sqlite-migrations', import.meta.url));
 const quote = (name: string) => `"${name.replaceAll('"', '""')}"`;
+// Nullable request-retry metadata exists only after the PostgreSQL cutover, never in retained 0031 sources.
+const postgresOnlyColumns = new Set(['chat_message.client_message_id', 'chat_message.request_payload']);
 type Row = Record<string, unknown>;
 
 /** Explicit, offline snapshot transfer. Never upgrades the source or merges an existing installation. */
@@ -34,7 +36,7 @@ export async function transferSqlite(sourcePath: string, connection: Connection)
     for (const table of sourceTables) {
       const name = getTableConfig(table).name;
       if (JSON.stringify(columns(source, name)) !== JSON.stringify(columns(reference, name))) throw new Error('schema');
-      const expected = new Set(Object.values(getTableColumns(table)).map(column => column.name).filter(name => name !== 'position'));
+      const expected = new Set(Object.values(getTableColumns(table)).map(column => column.name).filter(column => column !== 'position' && !postgresOnlyColumns.has(`${name}.${column}`)));
       const actual = columns(source, name) as { name: string }[];
       if (actual.length !== expected.size || actual.some(column => !expected.has(column.name))) throw new Error('schema');
     }
@@ -79,6 +81,7 @@ export async function transferSqlite(sourcePath: string, connection: Connection)
         for (const row of rows) {
           const values: Row = {};
           for (const [key, column] of Object.entries(columns)) {
+            if (postgresOnlyColumns.has(`${name}.${column.name}`)) { values[key] = null; continue; }
             const value = column.name === 'position' ? row.__transfer_rowid : row[column.name];
             if (value === null) { values[key] = null; continue; }
             const type = column.getSQLType();

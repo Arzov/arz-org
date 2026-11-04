@@ -9,6 +9,8 @@
 - Reassignment between Global and a project changes only the metadata scope. It does not rewrite file bytes, provenance, or generated source.
 - The user's active organization scopes requests. Changing organization clears/reloads the panel and invalidates prior pending responses.
 - The inspector lists **all owned artifacts** across Global and projects by default. One search below Upload files matches filename, project name/key, Global, or extension; multiple words combine. There is no separate project-filter control. Project association is edited on demand. Uploads start in Global and can be reassigned explicitly.
+- Lists are newest-first by creation date, including immediately uploaded items; equal timestamps use descending artifact ID for deterministic ordering.
+- Cards show local creation date/time using semantic `time` metadata. Preview remains the visible primary button; Download, Change project and confirmed Delete live in the shared ellipsis menu.
 - Owner-only `GET /api/artifacts?all=true` supplies the bounded all-project collection. Agent tools retain narrower Global/current-project access; the user-wide list does not broaden agent permissions.
 - Chat links use `[filename](#artifact=ID)` or same-origin artifact download/preview URLs. Clicking opens Artifacts filtered by exact ID, without navigating to another tab. External origins are not intercepted; Show all artifacts clears the linked-item filter.
 

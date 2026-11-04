@@ -8,9 +8,9 @@ export class IdentityError extends Error {
 const NAME = /^[^\n\r<>]{1,100}$/;
 const EMAIL = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
 /** Which GitHub account the identity was taken from; another account replaces it, the person's own changes stay. */
-const SOURCE = 'arzov-org.github-login';
+const SOURCE = 'zorg.github-login';
 /** Whether the identity is the GitHub account's or the person's own choice. */
-const ORIGIN = 'arzov-org.identity';
+const ORIGIN = 'zorg.identity';
 /** What the app used to impose on everyone: replaced once by the person's own identity. */
 const legacy = (name: string, email: string) => name.endsWith(' via Arzov Org') && email.endsWith('@users.noreply.github.com');
 

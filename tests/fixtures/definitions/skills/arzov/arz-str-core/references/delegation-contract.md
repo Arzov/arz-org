@@ -1,6 +1,6 @@
 # Delegation Contract
 
-- Task source, planning approval, evidence, and lifecycle follow `skills/arzov/arz-str-work-management/references/task-policy.md`. Identify the Arzov Org Task/plan and authorized deliverable; no GitHub task records. Repository routing follows `skills/arzov/arz-tch-technology/references/gitflow-guide.md` only in repositories actually edited; configuration reads need no central worktree.
+- Task source, planning approval, evidence, and lifecycle follow `skills/arzov/arz-str-work-management/references/task-policy.md`. Identify the Zorg Task/plan and authorized deliverable; no GitHub task records. Repository routing follows `skills/arzov/arz-tch-technology/references/gitflow-guide.md` only in repositories actually edited; configuration reads need no central worktree.
 
 ## Topology
 
@@ -21,7 +21,7 @@
 Every delegated package states all fields; "same as above" is incomplete.
 
 1. **Repository and working directory** — exact registry-resolved repository/leased path; expected remote/Git identity before reads/mutations, `arz-tch-project-context` preflight.
-2. **Task IDs and objective** — bounded outcome and source Arzov Org Task/plan.
+2. **Task IDs and objective** — bounded outcome and source Zorg Task/plan.
 3. **Allowed writes** — exhaustive paths or precise globs.
 4. **Forbidden writes** — unrelated/shared fan-in files, sensitive data, generated artifacts, `.git`, GitHub state, infrastructure/publication unless field 10 authorizes exactly; no submodules/gitlinks.
 5. **Dependencies** — predecessor IDs and completion evidence, or `none`.
@@ -65,4 +65,4 @@ A single-concern `V0`/`V1` chore with no executable behavior, contract, dependen
 - Reports include exact created/modified/deleted paths, validation level, commands and executor/results, static findings, coverage when measured, missing/skipped checks, risks, and blockers.
 - The CEO verifies paths, overlap, frozen contracts, acceptance, and evidence before reconciling shared state.
 - Missing required output keeps `V2`/`V3` unverified unless a human records a closure waiver and residual risk.
-- The Arzov Org Task anchors durable fan-in: plan/PR/provider evidence and authorized human decisions under `skills/arzov/arz-str-work-management/references/task-policy.md`. Never rely only on conversation memory.
+- The Zorg Task anchors durable fan-in: plan/PR/provider evidence and authorized human decisions under `skills/arzov/arz-str-work-management/references/task-policy.md`. Never rely only on conversation memory.

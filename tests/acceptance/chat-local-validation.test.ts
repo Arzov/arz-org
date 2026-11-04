@@ -56,7 +56,7 @@ describe('server Chat task feedback and published validation revisions', () => {
     const finished = new Promise<void>((resolve, reject) => {
       duringRun = async input => {
         const file = input.invocation.args[input.invocation.args.indexOf('--mcp-config') + 1]!;
-        token = JSON.parse(readFileSync(file, 'utf8')).mcpServers.arzov.headers.Authorization.replace('Bearer ', '');
+        token = JSON.parse(readFileSync(file, 'utf8')).mcpServers.zorg.headers.Authorization.replace('Bearer ', '');
         try { await test(token); resolve(); } catch (error) { reject(error); }
       };
     });
@@ -136,7 +136,7 @@ describe('server Chat task feedback and published validation revisions', () => {
     const missing = await http('POST', '/api/chat/sessions', { agentKey: 'ceo', harness: 'claude', model: 'sonnet', taskId: 'missing-task' });
     expect(missing.statusCode).toBe(404);
     const other = (await http('POST', '/api/organizations', { key: 'OTH', name: 'Other' })).json().organization;
-    const wrongOrg = await app.inject({ method: 'POST', url: '/api/chat/sessions', headers: { ...headers(), 'x-arzov-organization': other.id }, payload: { agentKey: 'ceo', harness: 'claude', model: 'sonnet', taskId: task.id } });
+    const wrongOrg = await app.inject({ method: 'POST', url: '/api/chat/sessions', headers: { ...headers(), 'x-zorg-organization': other.id }, payload: { agentKey: 'ceo', harness: 'claude', model: 'sonnet', taskId: task.id } });
     expect(wrongOrg.statusCode).toBe(404);
   });
 

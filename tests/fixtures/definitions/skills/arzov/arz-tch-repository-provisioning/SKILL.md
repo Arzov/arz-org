@@ -49,7 +49,7 @@ gh api --method POST "repos/{owner}/{repo}/environments/dev/deployment-branch-po
 ```
 
 4. Read back every environment/policy: exact names, no timer, custom flag, no protected-branch fallback; record secret-free repository/environment/pattern/command/ID/denial receipts.
-5. Register approved project context, scopes, repository/GitHub identifiers, clone destination in `projects/registry.yaml`; `schema_version: 1`, relative `workspace.clone_root` default `..`. Context: `projects/{project}/README.md`, `knowledge/`; active specifications in Arzov Org. Skills/agents only on explicit human request/manual operation, never incidental creation, promotion, or auto-sync; project skills retain owning-project-only scope.
+5. Register approved project context, scopes, repository/GitHub identifiers, clone destination in `projects/registry.yaml`; `schema_version: 1`, relative `workspace.clone_root` default `..`. Context: `projects/{project}/README.md`, `knowledge/`; active specifications in Zorg. Skills/agents only on explicit human request/manual operation, never incidental creation, promotion, or auto-sync; project skills retain owning-project-only scope.
 6. Missing clone → exact registered repository at verified unused sibling target within authorization; verify remote before reads/mutations. Preserve wrong/dirty directories; no overwrite, recursive clone, submodules/gitlinks, or `arzov.code-workspace`. Worktrees only in edited repositories at `.ai/.worktrees/{SCOPE}-{task-reference}-{slug}/`; read `arz-org` as configuration without one; no central/child route prerequisite.
 
 ## Boundaries

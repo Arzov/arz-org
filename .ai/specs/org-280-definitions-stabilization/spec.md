@@ -58,7 +58,7 @@
 
 ## Continuity
 
-- Original Issue/PR still described Paperclip at resume; historical implementation evolved into standalone Arzov Org. This package does not revive Paperclip or repository synchronization.
+- Original Issue/PR still described Paperclip at resume; historical implementation evolved into standalone Zorg. This package does not revive Paperclip or repository synchronization.
 - Seven-phase roadmap recovered from the human's handoff, not an independently found full plan. Later phases need bounded acceptance before execution.
 - No worker may stage, commit, push, mutate lifecycle, deploy, delete worktrees or delegate. All test changes remain CEO-owned.
 - Initial focused Red: 18 failed, 20 passed across five files. CEO corrected the graph test to use the loaded CEO version rather than a stale fixture default; no production conflict guard weakened.

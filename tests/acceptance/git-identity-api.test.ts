@@ -22,7 +22,7 @@ describe('the person\'s Git identity in Connectors and through their agent', () 
   let connected: boolean;
   const settings = () => ({ connections: () => ({ gitIdentity: createGitIdentity({ run: fakeRun }), github: { status: async () => ({ installed: true, connected, account: connected ? 'octo-dev' : null, loginPending: false }), start: vi.fn(), cancel: vi.fn(), logout: vi.fn() } }),  databasePath: join(directory, 'app.sqlite'), baseUrl: origin, authSecret: 'synthetic-mcp-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, agentRunner: runner, mcpUrl: 'http://127.0.0.1:3000/api/mcp' });
   let organization = '';
-  const headers = () => ({ origin, cookie, ...organization ? { 'x-arzov-organization': organization } : {} });
+  const headers = () => ({ origin, cookie, ...organization ? { 'x-zorg-organization': organization } : {} });
 
   async function login(secret: string) {
     const response = await app.inject({ method: 'POST', url: '/api/auth/sign-in/email', headers: { origin }, payload: { email: 'admin@arzov.local', password: secret } });
@@ -65,9 +65,9 @@ describe('the person\'s Git identity in Connectors and through their agent', () 
         configPath = input.invocation.args[input.invocation.args.indexOf('--mcp-config') + 1]!;
         expect(statSync(configPath).mode & 0o077).toBe(0);
         const config = JSON.parse(readFileSync(configPath, 'utf8'));
-        expect(config.mcpServers.arzov).toMatchObject({ type: 'http', url: 'http://127.0.0.1:3000/api/mcp' });
-        expect(input.invocation.args).toEqual(expect.arrayContaining(['--allowedTools', 'mcp__arzov']));
-        token = config.mcpServers.arzov.headers.Authorization.replace('Bearer ', '');
+        expect(config.mcpServers.zorg).toMatchObject({ type: 'http', url: 'http://127.0.0.1:3000/api/mcp' });
+        expect(input.invocation.args).toEqual(expect.arrayContaining(['--allowedTools', 'mcp__zorg']));
+        token = config.mcpServers.zorg.headers.Authorization.replace('Bearer ', '');
         try { await test(token, input); resolve(); }
         catch (error) { reject(error); }
       };

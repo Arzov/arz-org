@@ -1,7 +1,7 @@
 ---
 name: arz-tch-github-operations
 key: arzov/arz-tch-github-operations
-description: "Conventions for authorized GitHub repository, branch, label, commit, pull request, and protection operations. Use for the configured GitHub connector or gh fallback; Arzov Org Tasks own lifecycle and evidence."
+description: "Conventions for authorized GitHub repository, branch, label, commit, pull request, and protection operations. Use for the configured GitHub connector or gh fallback; Zorg Tasks own lifecycle and evidence."
 ---
 # GitHub Operations
 
@@ -17,7 +17,7 @@ description: "Conventions for authorized GitHub repository, branch, label, commi
 ## Authority model
 
 - Prefer the configured authorized GitHub connector; use existing user `gh` fallback when unavailable/insufficient, record actual executor and limitation. Availability is not authorization.
-- Execute only exact bounded approved operations; no per-command reconfirmation for covered safe operations. Arzov Org owns task intent, plan, progress, acceptance, closure, cancellation, and reopen.
+- Execute only exact bounded approved operations; no per-command reconfirmation for covered safe operations. Zorg owns task intent, plan, progress, acceptance, closure, cancellation, and reopen.
 - GitHub enforces provider permission; workers never broaden scope, make lifecycle decisions, or infer merge/external-action authority.
 - Explicit user request or approved envelope must name commits/pushes; task start, passing checks, and completion grant neither.
 - Missing `gh`, failed authentication, wrong target, conflicting scope, or provider denial → stop/report; never invent permission or success.
@@ -26,7 +26,7 @@ description: "Conventions for authorized GitHub repository, branch, label, commi
 |---|---|
 | Authentication | `gh --version`; `gh auth status --hostname github.com`; never print/request/retrieve/store/pass tokens or run `gh auth login`, `logout`, `refresh` |
 | Repeated bounded mutations | Batch one logical operation; no repeated single-target calls when native multi-target operation exists |
-| Mutation receipt | Read back actual provider state, record sanitized command, target, URL/ID, before/after, no-op/partial result/blocker in Arzov Org |
+| Mutation receipt | Read back actual provider state, record sanitized command, target, URL/ID, before/after, no-op/partial result/blocker in Zorg |
 | Destructive/wide-blast | Exact warning/confirmation for delete/rename/transfer, force, ruleset/security changes, bulk operations, admin bypass outside approved closure |
 | Provider denial | Report exact response; no silent identity switch or credential request |
 
@@ -35,7 +35,7 @@ description: "Conventions for authorized GitHub repository, branch, label, commi
 1. Require explicit human-approved completed-code merge envelope; CEO fan-in verifies repository, PR head/base/current SHA, mergeability, checks, labels/body, dependencies, and acceptance evidence.
 2. Ready participating drafts and attempt dependency-ordered `gh pr merge --admin --match-head-commit` only within that boundary; no approving review fabrication or preemptive missing-review block.
 3. Bypass provider-bypassable rules only; conflict, wrong/stale SHA, invalid route, unresolved dependency, network failure, or denial blocks the affected path.
-4. Read merged SHAs back and record in Arzov Org; merge never closes a Task automatically. No GitHub Issue repair-close or Project synchronization.
+4. Read merged SHAs back and record in Zorg; merge never closes a Task automatically. No GitHub Issue repair-close or Project synchronization.
 5. No merge-time branch deletion; cleanup only under exact authorized disposition after accepted Task receipts. Preserve permanent `main`/`dev`, signing branches, dirty and unrelated work.
 
 Closure never authorizes deployment, publication, spend, outreach, unrelated changes, or bypass for other work. Cancellation never merges abandoned work.
@@ -56,7 +56,7 @@ gh label create '<name>' --repo Arzov/<repo> --color '<color>' --description '<d
 | Concern | Contract |
 |---|---|
 | Naming | `Arzov/{repository-prefix}-{layer}`; `arz` or `stg`, independent of work scope; never `org-` |
-| Defaults | Private; Issues disabled because Arzov Org owns tasks; wiki disabled |
+| Defaults | Private; Issues disabled because Zorg owns tasks; wiki disabled |
 | Initialization | Verify actual `defaultBranchRef=main`, permanent `main`/`dev`; null/non-`main` → incomplete, repair only within approved creation scope |
 | Local resolution | `arz-tch-project-context`; expected remote/Git identity, exact clone at verified unused target; no overwrite, submodules, gitlinks, or recursive clone |
 | Provisioning | `skills/arzov/arz-tch-repository-provisioning/SKILL.md` |
@@ -74,7 +74,7 @@ Organization `default_repository_branch=main` applies to future repositories, ne
 | Trigger | Required handling |
 |---|---|
 | Administration | Separate wide-blast approval: exact organization, ruleset, replacement payload, affected refs/repos, rollback |
-| Protected refs | `main`/`dev`: deletion/non-fast-forward denial, reviewed PRs, applicable build/lint/test/clean coverage checks, branch scope validated against approved Arzov Org Task/plan metadata |
+| Protected refs | `main`/`dev`: deletion/non-fast-forward denial, reviewed PRs, applicable build/lint/test/clean coverage checks, branch scope validated against approved Zorg Task/plan metadata |
 | Validation contexts | Use exact emitted successful non-mutating check context, never guessed display name; conditional start/cleanup/reconciliation jobs not ordinary required checks |
 | Scope mismatch | Missing, duplicate, unknown, branch-mismatched identity fails closed; no GitHub Issue/Project metadata dependency |
 | Protection changes | Preserve existing protection unless exact human-approved governance change replaces it; never add automation bypass merely for cleanup |

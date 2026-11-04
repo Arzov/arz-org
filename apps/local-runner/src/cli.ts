@@ -1,6 +1,7 @@
 import { runForeground, runnerStopHint } from './foreground.ts';
+import { saveRoot } from './config.ts';
 
-const usage = 'Usage: runner --api <origin> (--offer <id> | --pair <code>)';
+const usage = 'Usage: runner --api <origin> (--offer <id> | --pair <code>) [--root <folder>]';
 
 async function readStdin(): Promise<string> {
   let code = '';
@@ -24,11 +25,13 @@ async function main(): Promise<void> {
   let api = '';
   let offerId: string | undefined;
   let code: string | undefined;
+  let root: string | undefined;
   for (let index = 0; index < args.length; index++) {
     const value = args[index]!;
     if (value === '--api') api = args[++index] ?? '';
     else if (value === '--offer') offerId = args[++index];
     else if (value === '--pair') code = args[++index];
+    else if (value === '--root') root = args[++index];
     else if (!api && !value.startsWith('--')) api = value;
     else throw new Error(usage);
   }
@@ -37,6 +40,9 @@ async function main(): Promise<void> {
     code = await readStdin();
   }
   if (!api || (!offerId && !code)) throw new Error(usage);
+  if (root !== undefined) {
+    await saveRoot(root);
+  }
   const controller = new AbortController();
   const stop = () => controller.abort();
   process.once('SIGINT', stop);

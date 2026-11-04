@@ -1,6 +1,6 @@
 # Managed Execution and Human Attribution
 
-> **Superseded (2026-10-28).** The commit attribution builder (`<name> via Arzov Org`, a corporate service email) was never wired in and has been removed: commits use each person's own Git identity from their GitHub account, and email policies belong to each organization's skills. Kept as a historical record.
+> **Superseded (2026-10-28).** The commit attribution builder (`<name> via Zorg`, a corporate service email) was never wired in and has been removed: commits use each person's own Git identity from their GitHub account, and email policies belong to each organization's skills. Kept as a historical record.
 
 Approved change: replace harness-specific Workers with one logical `Worker`; inherit the CEO conversation's selected harness, model and authorized account reference. A delegated run freezes that selection; later chat changes affect future delegations, not an active run. Unsupported selection fails rather than silently choosing another account/model. Native chat/execution is not implemented yet; this slice adds tested contracts, not simulated sessions.
 
@@ -8,7 +8,7 @@ Approved change: replace harness-specific Workers with one logical `Worker`; inh
 |---|---|
 | Platform credentials | Operator-configured service identity; users do not supply local Git credentials. Admin capability never grants the agent permission to bypass application approvals or branch protection |
 | Human review | Collaborator completion requests enter `in_review`; only an authorized admin can accept as `done`; GitHub merge is not task acceptance |
-| Git author | Human display name explicitly suffixed `via Arzov Org`; verified configured service email, no invented personal address |
+| Git author | Human display name explicitly suffixed `via Zorg`; verified configured service email, no invented personal address |
 | Git committer | Actual configured service identity; no global Git configuration changes |
 | Provenance | Stable actor, Task, agent and run trailers plus the application's audit; no secrets in metadata |
 | Subscription identity | Service tool credentials do not authorize pooled/shared AI subscriptions; provider-supported account rights still apply |

@@ -21,7 +21,7 @@ const choicesFor = (origin: string): { mode: Mode; label: string; hint: string; 
   { mode: 'cloudflare', label: 'Cloudflare Tunnel with my domain', icon: CloudflareIcon,
     hint: 'A stable address on a domain you own, like org.example.com. The domain must use Cloudflare for its DNS.', steps: [
       <>You need a domain added to Cloudflare (a domain costs about US$10 a year at any registrar; adding it to Cloudflare is free). Without a domain, use ngrok instead.</>,
-      <>In {link('https://one.dash.cloudflare.com', 'Cloudflare Zero Trust')} open <strong>Networks → Tunnels</strong>, create a tunnel of type <strong>Cloudflared</strong> and name it, for example <code>arzov-org</code>.</>,
+      <>In {link('https://one.dash.cloudflare.com', 'Cloudflare Zero Trust')} open <strong>Networks → Tunnels</strong>, create a tunnel of type <strong>Cloudflared</strong> and name it, for example <code>zorg</code>.</>,
       <>Copy the <strong>tunnel token</strong> (the long string after <code>--token</code> in the install command) and paste it below. After you press Apply, the tunnel's Overview shows one healthy replica.</>,
       <>In the tunnel's <strong>Routes</strong> tab choose <strong>Add route</strong> and pick the option to publish an application with a hostname: subdomain <code>org</code>, your domain, service type <code>HTTP</code>, URL <code>{origin}</code> (where this server's app answers). Cloudflare creates the DNS record for you.</>,
       <>Type the full hostname you routed (for example <code>org.example.com</code>) below and press Apply. Two-step verification is recommended (Security) but not required.</>,

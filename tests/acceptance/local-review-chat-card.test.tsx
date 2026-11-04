@@ -192,3 +192,16 @@ it('starts the session by itself after the computer connects, without a second b
   await waitFor(() => expect(posted.some(url => url.endsWith('/jobs'))).toBe(true));
   expect(screen.queryByRole('button', { name: 'Start local review' })).toBeNull();
 });
+
+it('keeps working while the agent prepares the next action and shows the runner activity log', async () => {
+  const job = { id: 'job-1', status: 'plan_ready', commitSha: 'b'.repeat(40), sourceKind: 'published-commit', createdAt: '2026-11-03T21:00:00.000Z', updatedAt: '2026-11-03T21:00:05.000Z',
+    guided: { state: 'awaiting_proposal' },
+    activity: [{ at: '2026-11-03T21:00:02.000Z', text: 'Detected flutter in 42 files' }, { at: '2026-11-03T21:00:05.000Z', text: 'Inspection sent; the agent is preparing the next action' }] };
+  vi.stubGlobal('fetch', vi.fn(async () => json({ offer: { ...offer, autonomy: 'repository-user' }, launcher, pendingPairing: null, devices: [{ id: 'device-1', capabilities, connected: true }], job })));
+  render(<LocalReviewCard sessionId="session-1" mode="work" onSessionExpired={vi.fn()} />);
+  expect(await screen.findByText('Working Local')).toBeInTheDocument();
+  expect(screen.queryByText('Worked Local')).toBeNull();
+  const log = screen.getByLabelText('Local runner activity');
+  expect(log).toHaveTextContent('Detected flutter in 42 files');
+  expect(log).toHaveTextContent('the agent is preparing the next action');
+});

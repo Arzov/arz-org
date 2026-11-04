@@ -1,6 +1,6 @@
 # Unified Worker and Managed Identity — Evidence
 
-> **Superseded (2026-10-28).** The commit attribution builder (`<name> via Arzov Org`, a corporate service email) was never wired in and has been removed: commits use each person's own Git identity from their GitHub account, and email policies belong to each organization's skills. Kept as a historical record.
+> **Superseded (2026-10-28).** The commit attribution builder (`<name> via Zorg`, a corporate service email) was never wired in and has been removed: commits use each person's own Git identity from their GitHub account, and email policies belong to each organization's skills. Kept as a historical record.
 
 ## Delivery Boundary
 
@@ -10,7 +10,7 @@
 | Agents | Active source definitions now CEO + Worker, both with three declared harness profiles; Worker runtime policy `inherit_parent` |
 | Runtime inheritance | Tested immutable selection/provenance contract; native chat, subscriptions and delegated execution not implemented |
 | Completion | Collaborator Submit for review action; versioned POST forces `in_review`; only admin with explicit acceptance can set `done` |
-| Git attribution | Tested data-only builder; human author display name suffixed `via Arzov Org`, verified configured service email/committer, stable provenance trailers |
+| Git attribution | Tested data-only builder; human author display name suffixed `via Zorg`, verified configured service email/committer, stable provenance trailers |
 | Actual tools | No service credentials, Git executor, real commits, PRs, merges, global Git configuration or provider authentication activated |
 
 ## Test-First and Review

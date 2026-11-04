@@ -99,7 +99,7 @@ it('enforces file-count quotas and rejects the same user in another organization
   const connection = await connectionFor(join(directory, 'app.sqlite'));
   const persistence = await openPersistence(connection);
   const org = await persistence.organizations.create({ key: 'OTH', name: 'Other', createdBy: user.id }, new Date());
-  const response = await app.inject({ method: 'GET', url: '/api/artifacts', headers: { origin, cookie, 'x-arzov-organization': org.id } });
+  const response = await app.inject({ method: 'GET', url: '/api/artifacts', headers: { origin, cookie, 'x-zorg-organization': org.id } });
   expect(response.statusCode).toBe(200); expect(response.json().artifacts).toHaveLength(0);
 });
 

@@ -13,6 +13,7 @@ import { connectionFor } from './app-fixture.ts';
 const tables = Object.values(schema) as PgTable[];
 // Run-scope provenance is operational recovery metadata, not durable conversation history in legacy SQLite.
 const operationalPostgresTables = new Set(['artifact_run_context']);
+const operationalPostgresColumns = new Set(['chat_message.client_message_id', 'chat_message.request_payload']);
 const folder = fileURLToPath(new URL('../packages/persistence/legacy-sqlite-migrations', import.meta.url));
 const quote = (name: string) => `"${name.replaceAll('"', '""')}"`;
 function syntheticOnly(path: string) {
@@ -35,8 +36,11 @@ export async function snapshotLegacy(path: string): Promise<void> {
         if ((await connection.db.select().from(table)).length) throw new Error('Cannot represent PostgreSQL-only records in a legacy SQLite fixture.');
         continue;
       }
-      const columns = Object.entries(getTableColumns(table)).filter(([, column]) => column.name !== 'position');
+      const legacyColumns = new Set((sqlite.prepare(`PRAGMA table_info(${quote(getTableConfig(table).name)})`).all() as { name: string }[]).map(column => column.name));
+      const declared = Object.entries(getTableColumns(table)).filter(([, column]) => column.name !== 'position');
       const rows = await connection.db.select().from(table) as Record<string, unknown>[];
+      for (const [key, column] of declared) if (!legacyColumns.has(column.name) && !operationalPostgresColumns.has(`${getTableConfig(table).name}.${column.name}`) && rows.some(row => row[key] !== null)) throw new Error('Cannot represent PostgreSQL-only columns in a legacy SQLite fixture.');
+      const columns = declared.filter(([, column]) => legacyColumns.has(column.name));
       if (getTableColumns(table).position) rows.sort((a, b) => Number(a.position) - Number(b.position));
       const insert = sqlite.prepare(`INSERT INTO ${quote(getTableConfig(table).name)} (${columns.map(([, column]) => quote(column.name)).join(',')}) VALUES (${columns.map(() => '?').join(',')})`);
       sqlite.transaction(() => {

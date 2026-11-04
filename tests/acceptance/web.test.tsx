@@ -15,8 +15,8 @@ describe('web first access', () => {
     expect(await screen.findByRole('button', { name: /sign in/i })).toBeTruthy();
     expect(screen.getByLabelText(/^password$/i).getAttribute('type')).toBe('password');
     expect(screen.queryByText(/sign up/i)).toBeNull();
-    // The product is Arzov Org; no trace of its former name remains in the shell.
-    expect(document.querySelector('.brand')?.textContent).toBe('AArzov Org');
+    // The product is Zorg; no trace of its former name remains in the shell.
+    expect(document.querySelector('.brand')?.textContent).toBe('ZZorg');
     expect(document.body.textContent).not.toMatch(/Arzov\s*Control/);
   });
 

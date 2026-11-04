@@ -3,6 +3,7 @@ export function classifyInspectionFailure(error: unknown): string {
   const input = (typeof error === 'object' && error !== null ? error : {}) as { status?: unknown; code?: unknown; stderr?: unknown; timedOut?: unknown };
   const status = typeof input.status === 'number' ? input.status : undefined;
   if (status === 409) return 'analysis-rejected';
+  if (status === 400) return 'analysis-invalid';
   if (input.code === 'ENOENT') return 'github-cli-missing';
   if (input.timedOut === true) return 'timeout';
   const text = typeof input.stderr === 'string' ? input.stderr.toLowerCase() : '';
