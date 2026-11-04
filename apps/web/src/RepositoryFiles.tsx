@@ -1,0 +1,191 @@
+import { ChevronRight, File as FileIcon, Folder, FolderOpen, RefreshCw } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { FilePreviewBody, type FilePreview } from './FilePreviewBody';
+import { ApiError, failureMessage, request } from './api';
+import { Notice } from './ui/Notice';
+import { SearchSelect } from './ui/SearchSelect';
+import { Select } from './ui/Select';
+import { useMyRepositories } from './useMyRepositories';
+
+export interface WorktreeSummary {
+  id: string; repository: string; branch: string; task: string | null; since: string; mine: boolean;
+  person: { id: string; name: string };
+  path?: string; changes?: { uncommitted: boolean; unpushed: boolean } | null;
+}
+/** Where a file is read from: the person's local worktree (with uncommitted work) or a published branch on GitHub. */
+export type FileSource = { kind: 'worktree'; worktreeId: string } | { kind: 'repository'; repository: string; ref: string };
+interface Entry { name: string; path: string; type: 'dir' | 'file' | 'symlink' | 'other'; size: number | null; status: string | null; sensitive: boolean }
+
+const json = async <T,>(path: string) => (await request(path)).json() as Promise<T>;
+const repositoryPath = (repository: string) => `/api/repositories/${repository.split('/').map(encodeURIComponent).join('/')}`;
+const sourcePath = (source: FileSource, kind: 'tree' | 'file', path: string) => source.kind === 'worktree'
+  ? `/api/worktrees/${encodeURIComponent(source.worktreeId)}/${kind}?path=${encodeURIComponent(path)}`
+  : `${repositoryPath(source.repository)}/${kind}?ref=${encodeURIComponent(source.ref)}&path=${encodeURIComponent(path)}`;
+const statusMark: Record<string, string> = { modified: 'M', added: 'A', deleted: 'D', renamed: 'R', untracked: '?', ignored: '•' };
+const statusName: Record<string, string> = { modified: 'modified', added: 'added', deleted: 'deleted', renamed: 'renamed', untracked: 'untracked', ignored: 'ignored by Git' };
+
+/**
+ * Read-only browser of any repository the person reaches: a branch with their worktree shows the local tree (Git state,
+ * ignored files); any other branch is read from GitHub with their own login. Likely secrets are flagged.
+ */
+export function RepositoryFiles({ onOpen, onSessionExpired }: {
+  onOpen: (file: { source: FileSource; label: string; path: string }) => void;
+  onSessionExpired: () => void;
+}) {
+  const mine = useMyRepositories(onSessionExpired);
+  const [worktrees, setWorktrees] = useState<WorktreeSummary[] | null>(null);
+  const [repository, setRepository] = useState('');
+  const [branches, setBranches] = useState<Record<string, string[]>>({});
+  const [selected, setSelected] = useState('');
+  const [children, setChildren] = useState<Record<string, Entry[]>>({});
+  const [expanded, setExpanded] = useState<Set<string>>(new Set(['']));
+  const [truncated, setTruncated] = useState<Record<string, boolean>>({});
+  const [busy, setBusy] = useState('');
+  const [error, setError] = useState('');
+
+  const expiredOr = useCallback((caught: unknown, then: () => void) => {
+    if (caught instanceof ApiError && caught.status === 401) onSessionExpired(); else then();
+  }, [onSessionExpired]);
+
+  useEffect(() => {
+    void (async () => {
+      try { setWorktrees((await json<{ worktrees: WorktreeSummary[] }>('/api/worktrees/mine')).worktrees ?? []); }
+      catch (caught) { expiredOr(caught, () => { setWorktrees([]); setError(failureMessage(caught, 'Unable to load your worktrees.')); }); }
+    })();
+  }, [expiredOr]);
+
+  // Repositories with the person's worktrees come first, then everything else their GitHub login reaches.
+  const repositories = [...new Set([...(worktrees ?? []).map(entry => entry.repository), ...(mine.repositories ?? []).map(entry => entry.fullName)])];
+  const ready = worktrees !== null && mine.repositories !== null;
+  useEffect(() => { if (ready && !repositories.includes(repository)) setRepository(repositories[0] ?? ''); }, [ready, repositories.join('\n'), repository]);
+
+  useEffect(() => {
+    if (!repository || branches[repository]) return;
+    void (async () => {
+      let names: string[] = [];
+      try { names = (await json<{ branches: string[] }>(`${repositoryPath(repository)}/branches`)).branches ?? []; }
+      catch (caught) { if (caught instanceof ApiError && caught.status === 401) { onSessionExpired(); return; } }
+      setBranches(current => ({ ...current, [repository]: names }));
+    })();
+  }, [repository, branches, onSessionExpired]);
+
+  const local = (worktrees ?? []).filter(entry => entry.repository === repository);
+  const published = (branches[repository] ?? []).filter(name => !local.some(entry => entry.branch === name));
+  const options = [...local.map(entry => ({ value: `w:${entry.id}`, label: `${entry.branch} · worktree${entry.changes?.uncommitted ? ' · uncommitted' : ''}${entry.changes?.unpushed ? ' · not pushed' : ''}` })),
+    ...published.map(name => ({ value: `b:${name}`, label: name }))];
+  // Start on the person's own worktree, else the repository's default branch.
+  useEffect(() => {
+    if (!repository || options.some(option => option.value === selected)) return;
+    const preferred = mine.repositories?.find(entry => entry.fullName === repository)?.defaultBranch;
+    const next = local[0] ? `w:${local[0].id}` : published.includes(preferred ?? '') ? `b:${preferred}` : published[0] ? `b:${published[0]}` : '';
+    if (next) setSelected(next);
+  }, [repository, options.map(option => option.value).join('\n'), selected]);
+
+  const worktree = selected.startsWith('w:') ? local.find(entry => entry.id === selected.slice(2)) : undefined;
+  const source: FileSource | undefined = worktree ? { kind: 'worktree', worktreeId: worktree.id }
+    : selected.startsWith('b:') && published.includes(selected.slice(2)) ? { kind: 'repository', repository, ref: selected.slice(2) } : undefined;
+  const branch = worktree?.branch ?? (source?.kind === 'repository' ? source.ref : '');
+  const label = `${repository} · ${branch}`;
+  const key = source ? JSON.stringify(source) : '';
+
+  const folder = useCallback(async (target: FileSource, path: string) => {
+    setBusy(path || '.');
+    try {
+      const result = await json<{ entries: Entry[]; truncated: boolean }>(sourcePath(target, 'tree', path));
+      setChildren(current => ({ ...current, [path]: result.entries }));
+      setTruncated(current => ({ ...current, [path]: result.truncated }));
+    } catch (caught) { expiredOr(caught, () => setError(failureMessage(caught, 'Unable to read that folder.'))); }
+    finally { setBusy(''); }
+  }, [expiredOr]);
+
+  useEffect(() => {
+    setChildren({}); setExpanded(new Set([''])); setTruncated({}); setError('');
+    if (source) void folder(source, '');
+  }, [key, folder]);
+
+  async function toggle(entry: Entry) {
+    if (entry.type !== 'dir' || !source) return;
+    const next = new Set(expanded);
+    if (next.has(entry.path)) next.delete(entry.path);
+    else { next.add(entry.path); if (!children[entry.path]) await folder(source, entry.path); }
+    setExpanded(next);
+  }
+
+  if (!ready) return <p role="status" className="muted">Loading repositories…</p>;
+  if (!repositories.length) return <>{mine.error ? <Notice tone="warning">{mine.error}</Notice> : <p className="muted">No repositories to show yet.</p>}</>;
+  const rows = (path: string, depth: number): React.ReactNode => (children[path] ?? []).map(entry => <li key={entry.path}>
+    <button type="button" className={`file-row${entry.sensitive ? ' is-sensitive' : ''}`} style={{ paddingLeft: 8 + depth * 14 }}
+      aria-expanded={entry.type === 'dir' ? expanded.has(entry.path) : undefined}
+      title={entry.sensitive ? 'This file may hold credentials' : undefined}
+      onClick={() => entry.type === 'dir' ? void toggle(entry) : entry.type === 'file' && source ? onOpen({ source, label, path: entry.path }) : undefined}>
+      {entry.type === 'dir' ? (expanded.has(entry.path) ? <FolderOpen size={14} aria-hidden="true" /> : <Folder size={14} aria-hidden="true" />) : <FileIcon size={14} aria-hidden="true" />}
+      <span className="file-name">{entry.name}</span>
+      {entry.status && <span className={`file-status is-${entry.status}`} title={statusName[entry.status]}>{statusMark[entry.status]}</span>}
+    </button>
+    {entry.type === 'dir' && expanded.has(entry.path) && <ul>{rows(entry.path, depth + 1)}
+      {busy === entry.path && <li className="muted file-loading">Loading…</li>}
+      {truncated[entry.path] && <li className="muted file-loading">Showing the first 2,000 entries.</li>}</ul>}
+  </li>);
+
+  return <div className="files-panel">
+    <div className="files-toolbar">
+      <div className="files-select">
+        <SearchSelect id="chat-repository-select" ariaLabel="Repository" searchLabel="Search repositories" compact value={repository}
+          onChange={next => { setRepository(next); setSelected(''); }} options={repositories.map(name => ({ value: name, label: name }))} />
+      </div>
+    </div>
+    <div className="files-toolbar">
+      <div className="files-select">
+        {options.length ? <Select id="chat-branch-select" ariaLabel="Branch" compact value={selected} onChange={setSelected} options={options} />
+          : <p role="status" className="muted">Loading branches…</p>}
+      </div>
+      <button type="button" className="ghost icon-button" aria-label="Refresh files" disabled={!!busy || !source} onClick={() => { if (source) { setChildren({}); setExpanded(new Set([''])); void folder(source, ''); } }}><RefreshCw size={14} aria-hidden="true" /></button>
+    </div>
+    {mine.error && <Notice tone="warning">{mine.error}</Notice>}
+    {error && <Notice tone="error">{error}</Notice>}
+    {source && <ul className="file-tree" aria-label={`Files in ${label}`}>
+      {children[''] ? rows('', 0) : <li className="muted file-loading">Loading files…</li>}
+      {truncated[''] && <li className="muted file-loading">Showing the first 2,000 entries.</li>}
+    </ul>}
+  </div>;
+}
+
+/** Full-height read-only viewer. It replaces the conversation and returns to it with one action. */
+export function FileViewer({ source, label, path, onBack, onSessionExpired }: {
+  source: FileSource; label: string; path: string; onBack: () => void; onSessionExpired: () => void;
+}) {
+  const [file, setFile] = useState<FilePreview | null>(null);
+  const [error, setError] = useState('');
+  const key = JSON.stringify(source);
+  useEffect(() => {
+    let alive = true;
+    setFile(null); setError('');
+    void (async () => {
+      try {
+        const result = await json<FilePreview>(sourcePath(JSON.parse(key) as FileSource, 'file', path));
+        if (alive) setFile(result);
+      } catch (caught) {
+        if (caught instanceof ApiError && caught.status === 401) onSessionExpired();
+        else if (alive) setError(caught instanceof ApiError && caught.status < 500 && caught.detail ? caught.detail : failureMessage(caught, 'Unable to read that file.'));
+      }
+    })();
+    return () => { alive = false; };
+  }, [key, path, onSessionExpired]);
+  useEffect(() => {
+    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') onBack(); };
+    window.addEventListener('keydown', escape);
+    return () => window.removeEventListener('keydown', escape);
+  }, [onBack]);
+  const text = file && file.kind !== 'image' ? file.text : '';
+  const lines = text.split('\n');
+  return <section className="file-viewer" aria-label={`Viewing ${path}`}>
+    <header className="file-viewer-header">
+      <button type="button" className="ghost" onClick={onBack}><ChevronRight size={14} className="file-back-icon" aria-hidden="true" />Back to chat</button>
+      <div className="file-crumb"><span>{label}</span><code>{path}</code></div>
+      {file && <span className="muted">{file.kind === 'image' ? `${file.mime} · ` : `${Math.max(lines.length - (text.endsWith('\n') ? 1 : 0), 0)} lines · `}{file.size.toLocaleString()} bytes</span>}
+    </header>
+    {file?.sensitive && <Notice tone="warning">This file may hold credentials. It is shown only to you and stays read-only.</Notice>}
+    {error ? <Notice tone="error">{error}</Notice> : !file ? <p role="status" className="muted">Loading file…</p>
+      : <FilePreviewBody file={file} />}
+  </section>;
+}

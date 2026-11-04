@@ -1,0 +1,637 @@
+import { spawn } from 'node:child_process';
+import { createHash, randomUUID } from 'node:crypto';
+import { mkdtemp, mkdir, realpath, rm, writeFile } from 'node:fs/promises';
+import { connect, createServer } from 'node:net';
+import { platform, arch, tmpdir } from 'node:os';
+import { basename, delimiter, dirname, join, relative, resolve, sep } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import { z } from 'zod';
+import { validateLocalReviewPlan } from '../../../packages/domain/src/local-review.ts';
+import { detectWebStack } from './stack.ts';
+import { createRunnerSession, type RunnerJob } from './session.ts';
+import { createDockerLifecycle } from './lifecycle.ts';
+import { createGuidedExecutor, describeActionFailure } from './guided-executor.ts';
+import { elevatedUser, isElevated, ownForUser } from './elevation.ts';
+import { actionDigest, parseActionProposal } from '../../../packages/domain/src/local-action-proposal.ts';
+import { materializeSnapshot, validateSnapshot } from './snapshot.ts';
+import { describeLocalCheckout, openLocalRepository } from './repository-session.ts';
+import { loadRoot, stacksDirectory, toolPaths, toolsDirectory } from './config.ts';
+import { composeDefinition, composeProject, composeRunArgs, detectFromPaths, executionTarget, imageFor, serviceFor, toolVolumes, worktreeHash } from './containers.ts';
+import { boundNotes, boundPaths, describeDevices, discoverDevices } from './devices.ts';
+import { describeCapabilities, progress } from './progress.ts';
+import { probeTechnologies, withDeviceToolchain } from './tools.ts';
+import { classifyInspectionFailure } from './diagnostics.ts';
+import { createOutputPublisher } from './output-publisher.ts';
+
+const maxResponse = 2 * 1024 * 1024;
+
+class RunnerApiError extends Error {
+  constructor(readonly status: number, message: string) { super(message); }
+}
+
+/** A terminal message that explains the usual failures without echoing provider output or any secret. */
+export function runnerStopHint(error: unknown): string {
+  const inspection = typeof error === 'object' && error !== null && 'inspection' in error && typeof (error as { inspection: unknown }).inspection === 'string' ? (error as { inspection: string }).inspection : undefined;
+  if (inspection) return `The local inspection failed (${inspection}). Fix that cause on this computer, then start again from a fresh review card.`;
+  const status = typeof error === 'object' && error !== null && 'status' in error && typeof (error as { status: unknown }).status === 'number' ? (error as { status: number }).status : 0;
+  if (status === 404 || status === 410) return 'This review is no longer available. Ask in the chat for a fresh command.';
+  if (status === 403) return 'This review belongs to a different chat session. Start it from the card that showed this command.';
+  if (status === 409) return 'The computer is waiting for approval: open the review card in the chat and allow it.';
+  if (status === 401) return 'The computer is not paired. Run the command from a current review card.';
+  if (status >= 500) return 'The server could not answer. Check that the app is running and try again.';
+  return 'Local runner stopped. Verify the connection, GitHub access, Docker, and the selected project.';
+}
+const jobSchema = z.object({
+  id: z.string().uuid(), taskId: z.string().uuid().optional(), worktreeId: z.string().min(1).max(64).optional(), sourceKind: z.enum(['published-commit', 'worktree-snapshot']).optional(), sourceDigest: z.string().regex(/^[a-f0-9]{64}$/).optional(), action: z.enum(['inspect', 'install', 'start', 'stop', 'execute']),
+  repository: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9_.-]{1,100}$/),
+  branch: z.string().min(1).max(200), commitSha: z.string().regex(/^[a-f0-9]{40}$/i),
+  plan: z.unknown().optional(), planHash: z.string().regex(/^[a-f0-9]{64}$/).optional(), mode: z.literal('guided').optional(),
+  proposal: z.unknown().optional(), digest: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+}).passthrough();
+type Job = z.infer<typeof jobSchema> & RunnerJob;
+
+function apiOrigin(value: string): URL {
+  const url = new URL(value);
+  if (url.username || url.password || url.pathname !== '/' || url.search || url.hash ||
+      (url.protocol !== 'https:' && !(url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)))) {
+    throw new Error('API URL must be an HTTPS origin or a loopback HTTP origin');
+  }
+  return url;
+}
+
+/** Collect only bounded stdout and stderr; the stderr tail explains failures without logging the environment. */
+function command(file: string, args: string[], signal?: AbortSignal, timeout = 10_000): Promise<string> {
+  return new Promise((resolve, reject) => {
+    // Preparation (gh, git) keeps the invoking person's credentials even when the runner itself is elevated.
+    const owner = isElevated() ? elevatedUser() : null;
+    const child = spawn(file, args, { shell: false, stdio: ['ignore', 'pipe', 'pipe'], signal,
+      env: owner?.home ? { ...commandEnv(), HOME: owner.home } : commandEnv(), ...(owner ? { uid: owner.uid, gid: owner.gid } : {}) });
+    const timer = setTimeout(() => child.kill('SIGKILL'), timeout);
+    let bytes = 0;
+    let stderr = '';
+    const chunks: Buffer[] = [];
+    child.stdout.on('data', (chunk: Buffer) => {
+      bytes += chunk.length;
+      if (bytes > maxResponse) child.kill('SIGKILL');
+      else chunks.push(chunk);
+    });
+    child.stderr.on('data', (chunk: Buffer) => { stderr = (stderr + chunk.toString('utf8')).slice(-4000); });
+    child.on('error', error => { clearTimeout(timer); reject(Object.assign(error, { command: file })); });
+    child.on('close', code => {
+      clearTimeout(timer);
+      if (code !== 0 || bytes > maxResponse) reject(Object.assign(new Error('Local command failed'), { code: 'EXIT', exitCode: code, stderr, stdout: '', command: file }));
+      else resolve(Buffer.concat(chunks).toString('utf8'));
+    });
+  });
+}
+
+function commandEnv(): NodeJS.ProcessEnv {
+  const env = { ...process.env };
+  for (const key of Object.keys(env)) if (/^GIT_/i.test(key)) delete env[key];
+  // sudo resets PATH; Homebrew and manual tool installs live in these prefixes.
+  if (isElevated()) env.PATH = `${env.PATH ?? '/usr/bin:/bin'}:/opt/homebrew/bin:/usr/local/bin`;
+  env.PATH = [...toolPaths(), env.PATH ?? '/usr/bin:/bin'].join(delimiter);
+  return { ...env, GH_PROMPT_DISABLED: '1', GIT_TERMINAL_PROMPT: '0', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: process.platform === 'win32' ? 'NUL' : '/dev/null', GIT_LFS_SKIP_SMUDGE: '1' };
+}
+
+async function allocatePort(): Promise<number> {
+  const server = createServer();
+  return new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const address = server.address();
+      server.close(error => {
+        if (error) reject(error);
+        else if (!address || typeof address === 'string') reject(new Error('Port unavailable'));
+        else resolve(address.port);
+      });
+    });
+  });
+}
+
+/** Stream tracked Git objects into the container; the temporary Git repository never enters it. */
+async function copySource(repository: string, sha: string, name: string, signal?: AbortSignal): Promise<void> {
+  const directory = await mkdtemp(join(tmpdir(), 'arz-review-'));
+  const source = join(directory, 'source');
+  try {
+    await command('gh', ['repo', 'clone', repository, source, '--', '--no-checkout', '--no-recurse-submodules', '-c', 'core.hooksPath=/dev/null'], signal, 300_000);
+    await command('git', ['-C', source, '-c', 'core.hooksPath=/dev/null', 'fetch', '--no-tags', '--no-recurse-submodules', 'origin', sha], signal, 300_000);
+    const actual = (await command('git', ['-C', source, 'rev-parse', '--verify', `${sha}^{commit}`], signal)).trim();
+    if (actual.toLowerCase() !== sha.toLowerCase()) throw new Error('Source mismatch');
+    await command('docker', ['exec', '--user', '0', name, 'mkdir', '-p', '/workspace/source'], signal);
+    await new Promise<void>((resolve, reject) => {
+      const options = { shell: false as const, signal, env: commandEnv() };
+      const archive = spawn('git', ['-C', source, '-c', 'core.hooksPath=/dev/null', 'archive', '--format=tar', sha], { ...options, stdio: ['ignore', 'pipe', 'ignore'] });
+      const copy = spawn('docker', ['cp', '-', `${name}:/workspace/source`], { ...options, stdio: ['pipe', 'ignore', 'ignore'] });
+      let archiveCode: number | null | undefined;
+      let copyCode: number | null | undefined;
+      let settled = false;
+      const finish = (error?: Error) => {
+        if (settled) return;
+        if (!error && (archiveCode === undefined || copyCode === undefined)) return;
+        settled = true;
+        clearTimeout(timer);
+        if (error || archiveCode !== 0 || copyCode !== 0) {
+          archive.kill('SIGKILL'); copy.kill('SIGKILL');
+          reject(error ?? new Error('Source transfer failed'));
+        } else resolve();
+      };
+      const timer = setTimeout(() => finish(new Error('Source transfer timed out')), 300_000);
+      archive.on('error', () => finish(new Error('Source transfer failed')));
+      copy.on('error', () => finish(new Error('Source transfer failed')));
+      copy.stdin.on('error', () => finish(new Error('Source transfer failed')));
+      archive.on('close', code => { archiveCode = code; if (code !== 0) finish(new Error('Source transfer failed')); else finish(); });
+      copy.on('close', code => { copyCode = code; if (code !== 0) finish(new Error('Source transfer failed')); else finish(); });
+      archive.stdout.pipe(copy.stdin);
+    });
+    await command('docker', ['exec', '--user', '0', name, 'chmod', '-R', 'a+rwX', '/workspace/source'], signal, 300_000);
+  } finally { await rm(directory, { recursive: true, force: true }); }
+}
+
+/** GitHub reads keep a bounded stderr so a failure can be classified without exposing provider output. */
+async function github(path: string, signal: AbortSignal): Promise<unknown> {
+  return JSON.parse(await commandWithDiagnostics('gh', ['api', '--hostname', 'github.com', path], signal)) as unknown;
+}
+
+function commandWithDiagnostics(file: string, args: string[], signal: AbortSignal, timeout = 30_000): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(file, args, { shell: false, stdio: ['ignore', 'pipe', 'pipe'], signal, env: commandEnv() });
+    let timedOut = false;
+    const timer = setTimeout(() => { timedOut = true; child.kill('SIGKILL'); }, timeout);
+    let bytes = 0;
+    let stderr = '';
+    const chunks: Buffer[] = [];
+    child.stdout.on('data', (chunk: Buffer) => { bytes += chunk.length; if (bytes > maxResponse) child.kill('SIGKILL'); else chunks.push(chunk); });
+    child.stderr.on('data', (chunk: Buffer) => { if (stderr.length < 2048) stderr += String(chunk); });
+    child.on('error', error => { clearTimeout(timer); reject(Object.assign(new Error('GitHub read failed'), { code: (error as NodeJS.ErrnoException).code, stderr })); });
+    child.on('close', code => {
+      clearTimeout(timer);
+      if (code === 0 && !timedOut) resolve(Buffer.concat(chunks).toString('utf8'));
+      else reject(Object.assign(new Error('GitHub read failed'), { stderr, timedOut }));
+    });
+  });
+}
+
+const gitSha = z.string().regex(/^[a-f0-9]{40}$/i);
+const treeEntry = z.object({ path: z.string(), mode: z.string(), type: z.string(), sha: gitSha });
+
+/** Inspect GitHub Git objects, not a checkout, hooks, scripts, branches, or user files. */
+async function inspect(job: Job, signal: AbortSignal) {
+  const root = `repos/${job.repository}`;
+  const commit = z.object({ sha: gitSha, tree: z.object({ sha: gitSha }) }).parse(await github(`${root}/git/commits/${job.commitSha}`, signal));
+  if (commit.sha.toLowerCase() !== job.commitSha.toLowerCase()) throw new Error('Source mismatch');
+  const tree = z.object({ truncated: z.boolean(), tree: z.array(treeEntry).max(20000) }).parse(await github(`${root}/git/trees/${commit.tree.sha}`, signal));
+  if (tree.truncated) throw new Error('Incomplete tree');
+  const workspace = tree.tree.some(entry => entry.path === 'pnpm-workspace.yaml' || entry.path === 'pnpm-workspace.yml');
+  async function blob(name: string): Promise<string> {
+    const entries = tree.tree.filter(entry => entry.path === name);
+    if (entries.length !== 1 || entries[0]!.type !== 'blob' || !['100644', '100755'].includes(entries[0]!.mode)) throw new Error('Invalid metadata');
+    const data = z.object({ sha: gitSha, encoding: z.literal('base64'), content: z.string().max(maxResponse), size: z.number().int().nonnegative().max(1024 * 1024) }).parse(await github(`${root}/git/blobs/${entries[0]!.sha}`, signal));
+    if (data.sha.toLowerCase() !== entries[0]!.sha.toLowerCase()) throw new Error('Source mismatch');
+    const decoded = Buffer.from(data.content.replace(/\s/g, ''), 'base64');
+    if (decoded.length !== data.size) throw new Error('Invalid metadata');
+    const digest = createHash('sha1').update(`blob ${decoded.length}\0`).update(decoded).digest('hex');
+    if (digest !== entries[0]!.sha.toLowerCase()) throw new Error('Metadata object hash mismatch');
+    return decoded.toString('utf8');
+  }
+  const plan = detectWebStack({ packageJson: await blob('package.json'), pnpmLock: await blob('pnpm-lock.yaml'), workspace });
+  return validateLocalReviewPlan({ ...plan, sourceSha: job.commitSha }, job.commitSha);
+}
+
+/** Metadata-only discovery; no stack gate and no repository-supplied command is executed. */
+async function inspectGuided(job: Job, signal: AbortSignal, dockerUsable: boolean, report: (message: string) => void = progress) {
+  const root = `repos/${job.repository}`;
+  const commit = z.object({ sha: gitSha, tree: z.object({ sha: gitSha }) }).parse(await github(`${root}/git/commits/${job.commitSha}`, signal));
+  if (commit.sha.toLowerCase() !== job.commitSha.toLowerCase()) throw new Error('Source mismatch');
+  const tree = z.object({ truncated: z.boolean(), tree: z.array(treeEntry).max(20_000) }).parse(await github(`${root}/git/trees/${commit.tree.sha}?recursive=1`, signal));
+  if (tree.truncated) throw new Error('Repository tree was truncated');
+  const paths = tree.tree.filter(entry => entry.type === 'blob').map(entry => entry.path);
+  const stack = detectFromPaths(paths);
+  report(`Detected ${stack.technologies.join(', ') || 'no known technology'} in ${paths.length} files; checking local tools and devices`);
+  report(`Docker ${dockerUsable ? 'ready' : 'unavailable'}; probing ${stack.technologies.join(', ') || 'no'} tools`);
+  const toolNotes = await probeTechnologies(withDeviceToolchain(stack.technologies, platform()), (file, args, probeSignal) => command(file, args, probeSignal, 5_000), signal);
+  const branch = (job as { branch?: string }).branch;
+  const checkoutNotes = branch ? await describeLocalCheckout({ repository: job.repository, branch, sha: job.commitSha, signal,
+    run: (file, args, checkSignal) => command(file, args, checkSignal, 15_000) }).catch(() => ['Local checkout state could not be read.']) : [];
+  let deviceNotes: string[] = [];
+  try {
+    const devices = await discoverDevices((file, args, deviceSignal) => command(file, args, deviceSignal, 5_000), platform(), signal);
+    deviceNotes = describeDevices(devices);
+  } catch { deviceNotes = ['Device discovery was unavailable.']; }
+  return { paths: boundPaths(paths),
+    notes: boundNotes([`Local ${platform()}/${arch()}`, ...checkoutNotes, `Docker ${dockerUsable ? 'available' : 'unavailable'}`,
+      `Detected technologies: ${stack.technologies.join(', ') || 'none'}`, `Suggested Docker images: ${stack.images.join(', ') || 'none'}`,
+      ...stack.hostOnly.length ? [`Host-only technologies: ${stack.hostOnly.join(', ')}`] : [],
+      ...stack.declared ? [`Repository declares ${stack.declared}; require approval before using it.`] : [],
+      ...toolNotes,
+      ...deviceNotes,
+      `User-space tools folder ${toolsDirectory}: install an approved SDK into its own subfolder (for example ${join(toolsDirectory, 'flutter')}); every <tool>/bin there is on PATH for later host actions, no administrator rights needed.`,
+      dockerUsable
+        ? 'Docker-first: use target=container for the toolchain, dependencies, builds, tests and dev servers (mode=service with a port, listening on 0.0.0.0 inside the container), even when the tool exists on the host. Mobile apps on an emulator, simulator or device run with the host SDK (target=device, mode=device); Docker stays for their tests, web preview and backends.'
+        : 'Docker is unavailable: propose installing or starting Docker first, with source and version; propose host execution only as a separate action after that is refused or impossible.']) };
+}
+
+/** Keep the exact user-selected published branch as a Git checkout for the lifetime of this review job. */
+async function prepareGuided(repository: string, branch: string, sha: string, signal: AbortSignal, asIs = false): Promise<string> {
+  const local = await openLocalRepository({ repository, branch, sha, signal, asIs,
+    run: (file, args, jobSignal) => command(file, args, jobSignal, 300_000) });
+  return local.source;
+}
+
+const gitResolution = new Set(['status', 'diff', 'log', 'show', 'stash', 'restore', 'clean', 'reset']);
+
+/** Execute the exact approved argv without shell or inherited provider credentials; not an OS filesystem sandbox. */
+async function executeGuided(input: ReturnType<typeof parseActionProposal>, source: string, signal: AbortSignal, output?: (stream: 'stdout' | 'stderr', chunk: Buffer) => void, options?: { docker?: boolean; report?: (message: string) => void }) {
+  const root = await realpath(source);
+  const cwd = await realpath(resolve(root, input.cwd));
+  const within = relative(root, cwd);
+  if (within === '..' || within.startsWith(`..${sep}`)) throw new Error('Working directory escaped the review checkout');
+  // Git runs only to look at or resolve the person's own local changes: never to commit, publish or switch branches.
+  if (input.executable === 'git' && (input.target !== 'host' || !gitResolution.has(input.args[0] ?? ''))) throw new Error(`git ${input.args[0] ?? ''} is not allowed here; only ${[...gitResolution].join(', ')} on the host resolve a local checkout conflict`);
+  // Default the repository toolchain to Docker even if an older proposal says host; OS/GUI/device tools stay on the host.
+  // The approved target is where the command runs: a host or device action is never moved into Docker behind the person's back.
+  const container = executionTarget(input, !!options?.docker) === 'container';
+  if (container && (input.installation || input.privilege === 'elevated')) throw new Error('Tool installations run on the host; propose them with target=host');
+  let executable = input.executable;
+  let args = input.args;
+  let spawnCwd = cwd;
+  let spawnEnv: NodeJS.ProcessEnv | undefined;
+  let containerName: string | undefined;
+  if (container) {
+    const image = await imageFor(root, within);
+    const project = composeProject(input.repository);
+    const hash = worktreeHash(root);
+    const service = serviceFor(image);
+    const workdir = within ? `/workspace/${within.split(sep).join('/')}` : '/workspace';
+    // An administrator session still runs the project as the person, never as root.
+    const owner = isElevated() ? elevatedUser() : null;
+    const uid = owner?.uid ?? process.getuid?.() ?? 1000;
+    const gid = owner?.gid ?? process.getgid?.() ?? 1000;
+    const note = (text: string) => { output?.('stderr', Buffer.from(`${text}\n`)); (options?.report ?? progress)(text); };
+    await command('docker', ['compose', 'version'], signal, 10_000).catch(() => { throw new Error('Docker Compose v2 is required; update Docker Desktop or install the compose plugin'); });
+    // The runner owns the Compose file, outside the worktree; JSON is valid Compose YAML.
+    const file = join(await stacksDirectory(), `${project}-${hash}.json`);
+    await writeFile(file, `${JSON.stringify(composeDefinition({ project, image, root, hash, uid, gid, repository: input.repository }), null, 2)}\n`, { mode: 0o600 });
+    if (owner) ownForUser(file, owner);
+    const present = await command('docker', ['image', 'inspect', '--format', '{{.Id}}', image], signal, 10_000).then(() => true, () => false);
+    if (!present) {
+      note(`Downloading Docker image ${image}; the first run can take several minutes.`);
+      await command('docker', ['pull', image], signal, 30 * 60_000).catch(() => { throw new Error(`Docker could not download ${image}`); });
+    }
+    // Named volumes start root-owned; give the person's uid write access without running the project as root.
+    const owned = ['/cache', ...toolVolumes(image, hash).map(entry => entry.path)];
+    await command('docker', ['compose', '-p', project, '-f', file, 'run', '--rm', '-T', '--user', '0', '--cap-add', 'CHOWN', '--cap-add', 'FOWNER', '--cap-add', 'DAC_OVERRIDE', '--entrypoint', 'chown', service, '-R', `${uid}:${gid}`, ...owned], signal, 10 * 60_000)
+      .catch(() => note('Could not hand the Docker volumes to your user; the command may fail with permission errors.'));
+    containerName = `${project}-${service}-${randomUUID().slice(0, 8)}`;
+    note(`Docker image ${image} ready; running ${input.executable} in Compose project ${project} (container ${containerName}).`);
+    spawnEnv = { PATH: process.env.PATH ?? '/usr/bin:/bin', LANG: 'C.UTF-8', ...process.env.DOCKER_HOST ? { DOCKER_HOST: process.env.DOCKER_HOST } : {}, ...process.env.HOME ? { HOME: process.env.HOME } : {} };
+    spawnCwd = root;
+    args = composeRunArgs({ project, file, service, name: containerName, workdir, ...input.mode === 'service' && input.port ? { port: input.port } : {}, command: [input.executable, ...input.args] });
+    executable = 'docker';
+  }
+  const home = join(dirname(root), 'home');
+  await mkdir(home, { recursive: true });
+  // An elevated session keeps this temporary home for project output, but installers still need the usual prefix paths on PATH.
+  const basePath = [...toolPaths(), process.env.PATH ?? '/usr/bin:/bin'].join(delimiter);
+  // Project commands run as the person even in an administrator session: root is reserved for approved installs.
+  const owner = isElevated() && input.privilege === 'user' ? elevatedUser() : null;
+  if (owner) ownForUser(home, owner);
+  const env: NodeJS.ProcessEnv = { PATH: isElevated() ? `${basePath}:/opt/homebrew/bin:/usr/local/bin` : basePath,
+    HOME: owner?.home ?? home, TMPDIR: home, LANG: 'C.UTF-8' };
+  const identity = owner ? { uid: owner.uid, gid: owner.gid } : {};
+  if (process.platform === 'win32') env.SystemRoot = process.env.SystemRoot;
+  spawnEnv ??= env;
+  const spawnIdentity = container ? {} : identity;
+  if (input.mode === 'service' || input.mode === 'device') {
+    const device = input.mode === 'device';
+    if (device && input.target !== 'device') throw new Error('Device sessions require the device target');
+    const port = device ? 0 : input.port!;
+    const listening = async () => new Promise<boolean>(resolve => {
+      const socket = connect({ host: '127.0.0.1', port });
+      socket.setTimeout(800);
+      socket.once('connect', () => { socket.destroy(); resolve(true); });
+      socket.once('error', () => { socket.destroy(); resolve(false); });
+      socket.once('timeout', () => { socket.destroy(); resolve(false); });
+    });
+    // Docker accepts on a published port before the service inside listens, so a container is ready only when it answers HTTP.
+    const answers = async () => fetch(`http://127.0.0.1:${port}/`, { redirect: 'manual', signal: AbortSignal.timeout(1500) }).then(() => true, () => false);
+    if (!device && await listening()) throw new Error('Local port already in use');
+    if (signal.aborted) throw new Error('Local action cancelled');
+    const child = spawn(executable, args, { cwd: spawnCwd, shell: false, env: spawnEnv, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32', ...spawnIdentity });
+    child.stdout.on('data', (chunk: Buffer) => output?.('stdout', chunk));
+    child.stderr.on('data', (chunk: Buffer) => output?.('stderr', chunk));
+    const kill = (kind: NodeJS.Signals) => {
+      try { if (child.pid && process.platform !== 'win32') process.kill(-child.pid, kind); else child.kill(kind); }
+      catch { /* A process can exit before cleanup. */ }
+    };
+    let closed = false;
+    const exited = new Promise<never>((_resolve, reject) => {
+      child.once('error', reject);
+      child.once('close', () => { closed = true; reject(new Error(device ? 'Device app exited before it was ready' : 'Local service exited before readiness')); });
+    });
+    let lifetime: ReturnType<typeof setTimeout> | undefined;
+    let closing: Promise<void> | undefined;
+    const stop = () => closing ??= (async () => {
+      if (lifetime) clearTimeout(lifetime);
+      signal.removeEventListener('abort', onAbort);
+      if (closed) return;
+      kill('SIGTERM');
+      await Promise.race([new Promise<void>(resolve => child.once('close', () => { closed = true; resolve(); })), delay(2000)]);
+      if (!closed) {
+        kill('SIGKILL');
+        await Promise.race([new Promise<void>(resolve => child.once('close', () => { closed = true; resolve(); })), delay(2000)]);
+      }
+      // Killing the docker client does not always stop its container; remove it by its session name.
+      if (containerName) await command('docker', ['rm', '-f', containerName], undefined, 30_000).catch(() => undefined);
+      if (!closed) throw new Error('Local service cleanup could not be verified');
+    })();
+    const onAbort = () => { void stop().catch(() => undefined); };
+    signal.addEventListener('abort', onAbort, { once: true });
+    try {
+      if (device) await Promise.race([exited, delay(5_000, undefined, { signal })]);
+      else await Promise.race([exited, (async () => {
+        // A container service may first resolve dependencies and compile (Flutter web, bundlers): allow ten minutes.
+        const deadline = Date.now() + (containerName ? 10 * 60_000 : 30_000);
+        while (Date.now() < deadline) {
+          if (signal.aborted) throw new Error('Local service cancelled');
+          if (containerName ? await answers() : await listening()) return;
+          await delay(500, undefined, { signal });
+        }
+        throw new Error('Local service did not open the approved loopback port');
+      })()]);
+      lifetime = setTimeout(() => { void stop().catch(() => undefined); }, 60 * 60_000);
+      return { stop, summary: device ? 'Device app started; its output streams here. Stop it when you are done.' : `Service started${containerName ? ' in Docker' : ''} on http://127.0.0.1:${port}; verify its protocol and health yourself.` };
+    } catch (error) { await stop(); throw error; }
+  }
+  await new Promise<void>((done, reject) => {
+    if (signal.aborted) { reject(new Error('Local action cancelled')); return; }
+    const child = spawn(executable, args, { cwd: spawnCwd, shell: false, env: spawnEnv, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32', ...spawnIdentity });
+    let stderr = '';
+    let stdout = '';
+    const keep = (current: string, chunk: Buffer) => (current + chunk.toString('utf8')).slice(-4000);
+    child.stdout.on('data', (chunk: Buffer) => { stdout = keep(stdout, chunk); output?.('stdout', chunk); });
+    child.stderr.on('data', (chunk: Buffer) => { stderr = keep(stderr, chunk); output?.('stderr', chunk); });
+    let interrupted = false;
+    let escalation: ReturnType<typeof setTimeout> | undefined;
+    const kill = (kind: NodeJS.Signals) => {
+      try {
+        if (child.pid && process.platform !== 'win32') process.kill(-child.pid, kind);
+        else child.kill(kind);
+      } catch { /* Child exited between the check and the signal. */ }
+    };
+    const interrupt = () => { if (interrupted) return; interrupted = true; kill('SIGTERM'); escalation = setTimeout(() => kill('SIGKILL'), 2000); };
+    signal.addEventListener('abort', interrupt, { once: true });
+    const timer = setTimeout(interrupt, 10 * 60_000);
+    let settled = false;
+    const finish = (error?: Error) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer); if (escalation) clearTimeout(escalation); signal.removeEventListener('abort', interrupt);
+      if (interrupted) kill('SIGKILL');
+      if (error) reject(error); else done();
+    };
+    child.on('error', error => finish(error));
+    child.on('close', code => finish(code === 0 && !interrupted
+      ? undefined
+      : Object.assign(new Error('Local action exited without success'), { code: 'EXIT', exitCode: code, stderr, stdout })));
+  });
+}
+
+export interface ForegroundInput { code?: string; offerId?: string }
+
+/** Pair, inspect, and run approved jobs inside session-owned containers. */
+export async function runForeground(api: string, input: ForegroundInput, signal: AbortSignal): Promise<void> {
+  const origin = apiOrigin(api);
+  if (!input.code && !input.offerId) throw new Error('Provide a pairing code or a local review offer');
+  if (input.code && !/^[A-Za-z0-9_-]{32,128}$/.test(input.code)) throw new Error('Invalid pairing code');
+  if (input.offerId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input.offerId)) throw new Error('Invalid local review offer');
+  const os = platform();
+  const cpu = arch();
+  const probe = async (file: string) => {
+    try { await command(file, ['--version'], signal); return { available: true, version: null }; }
+    catch { return { available: false, version: null }; }
+  };
+  const [git, githubCli, docker] = await Promise.all([probe('git'), probe('gh'), probe('docker')]);
+  const dockerUsable = docker.available ? await command('docker', ['info', '--format', '{{.ServerVersion}}'], signal, 5_000).then(() => true).catch(() => false) : false;
+  const worktreesRoot = await loadRoot();
+  const [androidAdb, androidEmulator, iosXcrun] = await Promise.all([probe('adb'), probe('emulator'), platform() === 'darwin' ? probe('xcrun') : Promise.resolve({ available: false, version: null })]);
+  const deviceProviders = [{ id: 'android', available: androidAdb.available || androidEmulator.available }, { id: 'ios', available: iosXcrun.available }];
+  // "gh installed" is not "gh signed in": a person must not discover that only after a failed inspection.
+  const signedIn = githubCli.available ? (await command('gh', ['auth', 'status'], signal).then(() => true).catch(() => false)) : false;
+  async function request(path: string, body?: object, token?: string, method: 'POST' | 'GET' = 'POST'): Promise<unknown> {
+    const limit = method === 'GET' && path.endsWith('/snapshot') ? 24 * 1024 * 1024 : maxResponse;
+    const response = await fetch(new URL(path, origin), {
+      method, redirect: 'error', headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}) },
+      ...(body ? { body: JSON.stringify(body) } : {}), signal: AbortSignal.any([signal, AbortSignal.timeout(method === 'GET' ? 60_000 : 10_000)]),
+    });
+    if (!response.ok) throw new RunnerApiError(response.status, 'Local review API unavailable or authorization lost');
+    const length = Number(response.headers.get('content-length') ?? '0');
+    if (length > limit) throw new Error('API response too large');
+    const reader = response.body?.getReader();
+    if (!reader) throw new Error('Missing API response');
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    for (;;) {
+      const part = await reader.read();
+      if (part.done) break;
+      size += part.value.byteLength;
+      if (size > limit) { await reader.cancel(); throw new Error('API response too large'); }
+      chunks.push(part.value);
+    }
+    return JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown;
+  }
+  const elevated = isElevated();
+  const capabilities = { platform: os, arch: cpu, git, githubCli: { ...githubCli, authenticated: signedIn }, docker: { ...docker, usable: dockerUsable }, elevated, worktreesRoot, deviceProviders };
+  progress(`Runner ready: ${describeCapabilities(capabilities)}`);
+  const claimedSchema = z.object({ token: z.string().regex(/^[A-Za-z0-9_-]{32,128}$/), device: z.object({ id: z.string().uuid() }) }).passthrough();
+  // The runner asks for a pairing and the person only approves it in the chat where the review was offered.
+  let claim: z.infer<typeof claimedSchema>;
+  if (input.offerId) {
+    const requested = z.object({ code: z.string().min(6), secret: z.string().min(32), expiresAt: z.string() })
+      .parse(await request('/api/local-review/pairings/request', { offerId: input.offerId, capabilities }).catch((error: unknown) => {
+        if (error instanceof RunnerApiError && (error.status === 410 || error.status === 404)) throw new Error('This connection command expired. Press Connect local again in the app and paste the new command.');
+        throw error;
+      }));
+    process.stderr.write(`Approve this computer in the app. Pairing code ${requested.code} (expires ${requested.expiresAt}).\n`);
+    let settled: z.infer<typeof claimedSchema> | undefined;
+    while (!settled) {
+      if (Date.parse(requested.expiresAt) <= Date.now()) throw new Error('Pairing expired before approval');
+      try {
+        settled = claimedSchema.parse(await request('/api/local-review/pairings/claim', { code: requested.code, secret: requested.secret, capabilities }));
+      } catch (error) {
+        // 409 means the person has not approved this computer yet; anything else is final.
+        if (!(error instanceof RunnerApiError && error.status === 409)) throw error;
+        if (signal.aborted) throw new Error('Local runner stopped');
+        await delay(2_000, undefined, { signal });
+      }
+    }
+    claim = settled;
+  } else claim = claimedSchema.parse(await request('/api/local-review/pairings/claim', { code: input.code!, capabilities }));
+  const token = claim.token;
+  progress('Computer approved; waiting for work from the app.');
+  const controllers = new Map<string, AbortController>();
+  const inspected = new Map<string, { repository: string; sha: string; plan: ReturnType<typeof validateLocalReviewPlan> }>();
+  const snapshots = new Map<string, { worktreeId: string; commitSha: string; digest: string; files: unknown[] }>();
+  const outputs = new Map<string, ReturnType<typeof createOutputPublisher>>();
+  const reports = new Map<string, (message: string) => void>();
+  const guided = createGuidedExecutor({ prepare: async (repository, sha, jobSignal, binding, asIs) => {
+       if (!binding.sourceDigest) {
+         if (!binding.branch) throw new Error('A user-selected branch is required for local work');
+         return prepareGuided(repository, binding.branch, sha, jobSignal, asIs);
+       }
+      const saved = snapshots.get(binding.id);
+      if (!saved || saved.worktreeId !== binding.worktreeId || saved.commitSha.toLowerCase() !== sha.toLowerCase() || saved.digest !== binding.sourceDigest) throw new Error('Approved snapshot is unavailable or changed');
+      const directory = await mkdtemp(join(tmpdir(), 'arz-guided-snapshot-'));
+      ownForUser(directory, isElevated() ? elevatedUser() : null);
+      const source = join(directory, 'source');
+      try {
+        await mkdir(source);
+        await materializeSnapshot({ files: saved.files, digest: saved.digest }, binding.sourceDigest, source);
+        if (jobSignal.aborted) throw new Error('Snapshot preparation cancelled');
+        snapshots.delete(binding.id);
+        return source;
+      } catch (error) { await rm(directory, { recursive: true, force: true }); throw error; }
+    }, execute: (proposal, source, jobSignal) => executeGuided(proposal, source, jobSignal,
+      (stream, chunk) => outputs.get(actionDigest(proposal))?.write(stream, chunk), { docker: dockerUsable, report: message => (reports.get(actionDigest(proposal)) ?? progress)(message) }),
+    // Only a frozen snapshot is temporary; the person's clone and worktrees persist after the session.
+    cleanup: async source => {
+      const parent = resolve(source, '..');
+      if (basename(parent).startsWith('arz-guided-snapshot-') && resolve(parent, '..') === resolve(tmpdir())) await rm(parent, { recursive: true, force: true });
+    }, now: () => new Date() });
+  const lifecycle = createDockerLifecycle({
+    run: (args, jobSignal) => command('docker', args[0] === 'run'
+      ? [args[0], '--env', 'HOME=/tmp', '--env', 'COREPACK_HOME=/tmp/corepack', ...args.slice(1)]
+      : args, jobSignal, 300_000),
+    copySource,
+    allocatePort,
+  });
+  const state = (id: string, payload: object) => request(`/api/local-review/runner/jobs/${id}/state`, payload, token);
+  /** Every job step goes to this terminal and, best effort, to the card's activity log in the app. */
+  const reporter = (id: string) => (message: string) => {
+    progress(message);
+    void request(`/api/local-review/runner/jobs/${id}/activity`, { message: message.slice(0, 300) }, token).catch(() => undefined);
+  };
+  const session = createRunnerSession<Job>({
+    async inspect(job) {
+      const controller = new AbortController();
+      controllers.set(job.id, controller);
+      const report = reporter(job.id);
+      report(`Inspecting ${job.repository}@${job.commitSha.slice(0, 8)} (job ${job.id.slice(0, 8)})`);
+      try {
+        if (job.mode === 'guided') {
+          let evidence: { paths: string[]; notes: string[] };
+          if (job.sourceKind === 'worktree-snapshot') {
+            if (!job.sourceDigest || !job.worktreeId) throw new Error('Snapshot provenance missing');
+            const data = await request(`/api/local-review/runner/jobs/${job.id}/snapshot`, undefined, token, 'GET');
+            const supplied = z.object({ worktreeId: z.string(), commitSha: z.string().regex(/^[a-f0-9]{40}$/i), digest: z.string().regex(/^[a-f0-9]{64}$/i), files: z.array(z.unknown()) }).parse(data);
+            if (supplied.worktreeId !== job.worktreeId || supplied.commitSha.toLowerCase() !== job.commitSha.toLowerCase() || supplied.digest !== job.sourceDigest) throw new Error('Snapshot provenance mismatch');
+            const paths = validateSnapshot({ files: supplied.files, digest: supplied.digest }, job.sourceDigest).map(file => file.path);
+            snapshots.set(job.id, supplied);
+            evidence = { paths: boundPaths(paths), notes: [`Local ${platform()}/${arch()}`, 'Frozen unpublished worktree snapshot; these files are not a GitHub commit.', 'Review exact command effects before approving host execution.'] };
+          } else evidence = await inspectGuided(job, AbortSignal.any([signal, controller.signal]), dockerUsable, report);
+          if (!controller.signal.aborted) await request(`/api/local-review/runner/jobs/${job.id}/analysis`, evidence, token);
+          report(`Inspection sent (${evidence.paths.length} paths, ${evidence.notes.length} notes); the agent will propose the next action.`);
+          return;
+        }
+        const plan = await inspect(job, AbortSignal.any([signal, controller.signal]));
+        if (!controller.signal.aborted) {
+          await request(`/api/local-review/runner/jobs/${job.id}/plan`, { plan }, token);
+          if (!controller.signal.aborted) inspected.set(job.id, { repository: job.repository, sha: job.commitSha, plan });
+        }
+      } catch (error) {
+        const failure = job.mode === 'guided' ? classifyInspectionFailure(error) : 'unsupported-stack';
+        if (!controller.signal.aborted && !signal.aborted) {
+          report(`Inspection failed (${failure})${error instanceof RunnerApiError ? `: the app answered HTTP ${error.status}` : ''}. This runner keeps waiting for a fresh card.`);
+          await state(job.id, { state: 'failed', failure }).catch(() => undefined);
+        }
+        throw Object.assign(new Error('Inspection failed'), { inspection: failure });
+      } finally { controllers.delete(job.id); }
+    },
+    async install(job) {
+      const original = inspected.get(job.id);
+      const plan = validateLocalReviewPlan(job.plan, job.commitSha);
+      const serialized = JSON.stringify(plan);
+      if (!original || original.repository !== job.repository || original.sha.toLowerCase() !== job.commitSha.toLowerCase() ||
+          JSON.stringify(original.plan) !== serialized || createHash('sha256').update(serialized).digest('hex') !== job.planHash) {
+        throw new Error('Approved plan does not match the inspected revision');
+      }
+      try {
+        await lifecycle.install({ ...job, packageManagerVersion: plan.packageManagerVersion });
+        await state(job.id, { state: 'installed' });
+      } catch (error) {
+        if (!signal.aborted) await state(job.id, { state: 'failed', failure: 'install-failed' }).catch(() => undefined);
+        throw error;
+      }
+    },
+    async start(job) {
+      const original = inspected.get(job.id);
+      const plan = validateLocalReviewPlan(job.plan, job.commitSha);
+      const serialized = JSON.stringify(plan);
+      if (!original || original.repository !== job.repository || original.sha.toLowerCase() !== job.commitSha.toLowerCase() || JSON.stringify(original.plan) !== serialized || createHash('sha256').update(serialized).digest('hex') !== job.planHash) throw new Error('Approved plan does not match the inspected revision');
+      try {
+        const previewUrl = await lifecycle.start(job);
+        await state(job.id, { state: 'ready', previewUrl });
+      } catch (error) {
+        if (!signal.aborted) await state(job.id, { state: 'failed', failure: 'preview-failed' }).catch(() => undefined);
+        throw error;
+      }
+    },
+    async execute(job) {
+      if (job.mode !== 'guided' || !job.proposal || !job.digest) throw new Error('Approved guided action required');
+      const proposal = parseActionProposal(job.proposal);
+      if (job.digest !== actionDigest(proposal)) throw new Error('Action proposal changed');
+      const publisher = createOutputPublisher({ maxBytes: 16 * 1024,
+        send: async output => { await request(`/api/local-review/runner/jobs/${job.id}/output`, { digest: job.digest, ...output }, token); } });
+      outputs.set(job.digest, publisher);
+      const report = reporter(job.id);
+      reports.set(job.digest, report);
+      report(`Running approved action on ${proposal.target}: ${proposal.executable} ${proposal.args.join(' ')}`.slice(0, 300));
+      const outputTimer = setInterval(() => { void publisher.flush(); }, 2000);
+      try {
+        const summary = await guided.run({ id: job.id, ...(job.taskId ? { taskId: job.taskId } : { worktreeId: job.worktreeId, ...(job.sourceDigest ? { sourceDigest: job.sourceDigest } : {}) }), deviceId: claim.device.id, repository: job.repository, branch: job.branch, commitSha: job.commitSha, elevated }, proposal, job.digest);
+        await publisher.flush();
+        report(`Action finished: ${summary ?? 'completed'}`.slice(0, 300));
+        await request(`/api/local-review/runner/jobs/${job.id}/result`, { digest: job.digest, outcome: 'completed', summary: summary ?? 'Action completed; verify the local application or device yourself.' }, token);
+      } catch (error) {
+        await publisher.flush();
+        if (guided.isStopped(job.id) || signal.aborted) return;
+        const failure = describeActionFailure(error, proposal.executable);
+        report(`Action ${failure.outcome}: ${failure.summary}`.slice(0, 300));
+        if (!signal.aborted) await request(`/api/local-review/runner/jobs/${job.id}/result`, { digest: job.digest, outcome: failure.outcome, summary: failure.summary }, token);
+        // A recorded per-action failure is not a session failure; the person may ask for a corrected proposal.
+      } finally { clearInterval(outputTimer); outputs.delete(job.digest); reports.delete(job.digest); publisher.close(); }
+    },
+    async stop(id) { controllers.get(id)?.abort(); inspected.delete(id); snapshots.delete(id); await guided.stop(id); await lifecycle.stop(id); },
+  });
+  const inFlight = new Set<Promise<void>>();
+  const acknowledgedStops = new Set<string>();
+  let failed = false;
+  try {
+    while (!signal.aborted && !failed) {
+      const result = z.object({ job: jobSchema.nullable() }).parse(await request('/api/local-review/runner/next', {}, token));
+      if (result.job) {
+        const job = result.job;
+        if (job.action === 'stop' && acknowledgedStops.has(job.id)) {
+          await delay(3_000, undefined, { signal });
+          continue;
+        }
+        if (job.action === 'stop') acknowledgedStops.add(job.id);
+        const actionId = job.action === 'execute' ? parseActionProposal(job.proposal).actionId : undefined;
+        const action = session.dispatch({ ...job, actionId }).then(async () => {
+          if (job.action === 'stop') await state(job.id, { state: 'stopped' });
+        }).catch((error: unknown) => {
+          // A failed inspection is recorded on its card; only session-level failures end the runner.
+          if (job.action === 'inspect' && typeof error === 'object' && error !== null && 'inspection' in error) return;
+          progress(runnerStopHint(error));
+          failed = true;
+        });
+        inFlight.add(action);
+        void action.finally(() => inFlight.delete(action));
+      }
+      await delay(3_000, undefined, { signal });
+    }
+  } finally {
+    await session.close();
+    await Promise.allSettled(inFlight);
+  }
+}

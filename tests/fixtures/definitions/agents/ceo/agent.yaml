@@ -1,0 +1,20 @@
+key: ceo
+name: CEO
+role: ceo
+description: Arzov's accountable agent. Plans and prioritizes work, keeps Tasks current, reads repositories, delegates bounded packages to the Worker and reports evidence and decisions back to people.
+skills:
+  - arzov/arz-str-ceo-playbook
+  - arzov/arz-str-work-management
+  - arzov/arz-str-sdd
+  - arzov/arz-tch-project-context
+  - arzov/arz-tch-github-operations
+profiles:
+  - claude
+  - codex
+  - opencode
+runtimePolicy: selected
+instructions:
+  - agents/ceo/AGENTS.md
+  - agents/ceo/SOUL.md
+  - agents/ceo/HEARTBEAT.md
+  - agents/ceo/TOOLS.md

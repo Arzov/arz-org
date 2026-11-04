@@ -1,0 +1,337 @@
+import { Bot, Brain, ChevronLeft, ChevronRight, CircleAlert, FileText, LoaderCircle, Pencil, Plug, Search, Terminal, Trash2, Wrench, type LucideIcon } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import type { AgentRun, ChatActivity, ChatMessage, ChatThread as Thread } from '../../../packages/domain/src/chat';
+import { HARNESS_NAMES, type RuntimeOption } from '../../../packages/domain/src/runtimes';
+import { ApiError, failureMessage, request } from './api';
+import type { CatalogData } from './Catalog';
+import { Composer } from './Composer';
+import { Markdown } from './Markdown';
+import { useChatAttachments } from './useChatAttachments';
+import { MessageAttachments } from './MessageAttachments';
+import { LocalReviewCard, type LocalWork } from './LocalReviewCard';
+import type { RuntimeChoice } from './RuntimePicker';
+import { MessageActions } from './MessageActions';
+import { Menu } from './ui/Menu';
+
+function isThread(value: unknown): value is Thread {
+  const thread = value as Thread | null;
+  return !!thread && typeof thread === 'object' && !!thread.session && Array.isArray(thread.messages) && Array.isArray(thread.runs);
+}
+
+function sendFailure(error: unknown) {
+  if (error instanceof ApiError && error.status === 503) return 'Claude Code is not available in this runtime.';
+  if (error instanceof ApiError && error.status === 409) return 'The agent is already working in this session.';
+  return failureMessage(error, 'Unable to send the message. It has not been recorded.');
+}
+
+/** Explains a failed run; limits and missing sign-in point to the fix. */
+function runFailure(run: AgentRun) {
+  const name = HARNESS_NAMES[run.harness];
+  if (run.errorKind === 'limit') return `${name} reached its usage or credit limit: ${run.error} Switch runtime or model below and send again, or try later.`;
+  if (run.errorKind === 'auth') return `${name} is not connected (${run.error}). Connect it in Connectors.`;
+  return `Run failed: ${run.error}`;
+}
+
+function stepIcon(entry: ChatActivity): LucideIcon {
+  if (entry.kind === 'thinking') return Brain;
+  if (entry.kind === 'delegation') return Bot;
+  if (entry.kind === 'output') return Terminal;
+  if (/^Read\b/.test(entry.text)) return FileText;
+  // Builds and tests run in the workspace: shown like commands.
+  if (/^(Run\b|Workspace · )/.test(entry.text)) return Terminal;
+  if (/^(Grep|Glob|Search|grep|glob)\b/.test(entry.text)) return Search;
+  if (entry.text.includes(' · ')) return Plug;
+  return Wrench;
+}
+
+function duration(run: AgentRun) {
+  if (!run.finishedAt) return '';
+  const seconds = Math.max(1, Math.round((Date.parse(run.finishedAt) - Date.parse(run.startedAt)) / 1000));
+  return seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
+}
+
+/** The provider's work for one run: thinking, tools, delegation and Worker reports, collapsible. */
+function WorkBlock({ run, steps, reports, delegated, onArtifact, local, localSlot }: {
+  run: AgentRun; steps: ChatActivity[]; reports: ChatMessage[]; delegated: boolean; onArtifact?: (id: string) => void;
+  /** The local runner work this turn started, which keeps the block working after the agent's own turn ends. */
+  local?: LocalWork | null; localSlot?: (element: HTMLDivElement | null) => void;
+}) {
+  const agentRunning = run.status === 'running';
+  const running = agentRunning || !!local?.active;
+  if (!running && !steps.length && !reports.length && !local) return null;
+  const count = `${steps.length} ${steps.length === 1 ? 'step' : 'steps'}`;
+  const label = agentRunning ? 'Working' : local?.waiting ? 'Pending approval' : local?.active ? 'Working on your computer' : run.stopped ? 'Stopped' : `Worked for ${duration(run)}`;
+  const spinning = agentRunning || (!!local?.active && !local.waiting);
+  // Always collapsed by default: the person opens it when they want the detail.
+  return <details className="work-block">
+    <summary>
+      {spinning ? <LoaderCircle className="spinner" size={14} aria-hidden="true" /> : <ChevronRight className="disclosure-chevron" size={14} aria-hidden="true" />}
+      <span>{label}</span>
+      <span className="work-summary-meta">{count}{delegated ? ' · delegated to Worker' : ''}</span>
+    </summary>
+    <ol className="work-steps">
+      {(running ? steps.slice(-12) : steps).map(entry => {
+        const Icon = stepIcon(entry);
+        return <li key={entry.id} className={`work-step is-${entry.kind}${entry.agent === 'worker' && entry.kind !== 'delegation' ? ' is-worker' : ''}`}>
+          <Icon size={14} aria-hidden="true" />
+          {entry.kind === 'output' ? <pre className="work-output" aria-label="Command output">{entry.text}</pre> : <span className={`work-text${entry.kind === 'thinking' ? ' is-clamped' : ''}`} title={entry.kind === 'thinking' ? entry.text : undefined}>
+            {entry.agent === 'worker' && entry.kind !== 'delegation' && <span className="work-agent">Worker · </span>}
+            {entry.kind === 'thinking' && !entry.text ? 'Thinking (content withheld by the provider)' : entry.text}
+          </span>}
+        </li>;
+      })}
+      {local && <li className={`work-step is-local${local.attention ? ' is-attention' : ''}`} aria-live="polite">
+        <Terminal size={14} aria-hidden="true" />
+        <span className="work-text">{local.step}{local.detail && local.detail !== local.step ? <span className="work-agent"> · {local.detail}</span> : null}</span>
+      </li>}
+    </ol>
+    {localSlot && <div ref={localSlot} className="work-local" />}
+    {reports.map(report => <div key={report.id} className="worker-report"><Markdown onArtifact={onArtifact}>{report.body}</Markdown></div>)}
+  </details>;
+}
+
+export function ChatThread({ sessionId, agents = [], projects, referenceOptions = [], referenceError, runtimes = [], onSessionExpired, onUpdated, onDeleted, onBack, onArtifact, onLocalConnect, pollMs = 2000 }: {
+  sessionId: string; onArtifact?: (id: string) => void;
+  /** The agent asked for the person's computer: open the connection panel beside the chat. */
+  onLocalConnect?: () => void; onBack?: () => void; agents?: CatalogData['agents']; projects?: { key: string; name: string }[]; referenceOptions?: string[]; referenceError?: string; runtimes?: RuntimeOption[]; onSessionExpired: () => void; onUpdated?: () => void; onDeleted?: () => void; pollMs?: number;
+}) {
+  const [thread, setThread] = useState<Thread | null>(null);
+  const [loadError, setLoadError] = useState('');
+  const [sendError, setSendError] = useState('');
+  const [body, setBody] = useState('');
+  const attachmentDraft = useChatAttachments(onSessionExpired);
+  const submission = useRef<{ signature: string; id: string } | null>(null);
+  const mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  const [choice, setChoice] = useState<RuntimeChoice>({ agentKey: '', harness: '', model: '', effort: '' });
+  const [project, setProject] = useState('');
+  const [references, setReferences] = useState<string[]>([]);
+  const [sending, setSending] = useState(false);
+  const [stopping, setStopping] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [renamePending, setRenamePending] = useState(false);
+  // The runner's state shows in the latest agent turn; the card itself renders inside that turn's work block.
+  const [localWork, setLocalWork] = useState<LocalWork | null>(null);
+  const [localSlot, setLocalSlot] = useState<HTMLDivElement | null>(null);
+  const [localFallback, setLocalFallback] = useState<HTMLDivElement | null>(null);
+  const [approvalSlot, setApprovalSlot] = useState<HTMLDivElement | null>(null);
+  const connectAsked = useRef(false);
+  const connectionRequested = useCallback((requested: boolean) => {
+    if (requested && !connectAsked.current) onLocalConnect?.();
+    connectAsked.current = requested;
+  }, [onLocalConnect]);
+  const chosen = useRef(false);
+  const scroller = useRef<HTMLDivElement>(null);
+  const path = `/api/chat/sessions/${encodeURIComponent(sessionId)}`;
+  const running = !!thread?.runs.some(run => run.status === 'running' && run.parentRunId === null);
+
+  const accept = useCallback((next: Thread) => {
+    setThread(next);
+    if (chosen.current) return;
+    // A session whose last agent is no longer primary continues with the first primary agent.
+    const primary = agents.filter(agent => !agent.reportsTo);
+    const agentKey = primary.some(agent => agent.key === next.session.agentKey) ? next.session.agentKey : primary[0]?.key ?? next.session.agentKey;
+    setChoice({ agentKey, harness: next.session.harness, model: next.session.model, effort: next.session.effort ?? '' });
+    setProject(next.session.projectKey ?? '');
+    setReferences(next.session.repositories ?? []);
+  }, [agents]);
+
+  const load = useCallback(async (signal?: AbortSignal) => {
+    try {
+      const data: unknown = await (await request(path, undefined, signal)).json();
+      if (!isThread(data)) throw new Error('Invalid chat response');
+      if (!signal?.aborted) { accept(data); setLoadError(''); }
+    } catch (error) {
+      if (signal?.aborted) return;
+      if (error instanceof ApiError && error.status === 401) onSessionExpired();
+      else setLoadError('Unable to load this chat.');
+    }
+  }, [path, accept, onSessionExpired]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    chosen.current = false;
+    setThread(null); setBody(''); setSendError(''); setConfirmDelete(false);
+    void load(controller.signal);
+    return () => controller.abort();
+  }, [load]);
+
+  const wasRunning = useRef(false);
+  // The agent also resumes on its own after runner events, with no message from this browser: while local work is
+  // attached to this chat, keep reading the thread so those turns appear as they are written, not all at once later.
+  const localAttached = !!localWork;
+  const localKey = localWork ? `${localWork.step}|${localWork.active}|${localWork.waiting}` : '';
+  useEffect(() => { if (localKey) void load(); }, [localKey, load]);
+  useEffect(() => {
+    if (wasRunning.current && !running) { onUpdated?.(); setStopping(false); }
+    wasRunning.current = running;
+    if (!running && !localAttached) return;
+    const controller = new AbortController();
+    const timer = setInterval(() => { void load(controller.signal); }, pollMs);
+    return () => { clearInterval(timer); controller.abort(); };
+  }, [running, localAttached, load, pollMs, onUpdated]);
+
+  // Follow the conversation as it grows, like a terminal, while the reader is at the bottom; scrolling up to read stops it.
+  const pinned = useRef(true);
+  const column = useRef<HTMLDivElement>(null);
+  const size = (thread?.messages.length ?? 0) + (thread?.activity.length ?? 0);
+  const follow = useCallback(() => { if (pinned.current) scroller.current?.scrollTo?.({ top: scroller.current.scrollHeight }); }, []);
+  useEffect(follow, [size, follow]);
+  useEffect(() => {
+    const element = scroller.current;
+    if (!element) return;
+    const onScroll = () => { pinned.current = element.scrollHeight - element.scrollTop - element.clientHeight < 120; };
+    element.addEventListener('scroll', onScroll, { passive: true });
+    // Work blocks, local output and the approval grow without a new message.
+    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(follow);
+    if (column.current) observer?.observe(column.current);
+    return () => { element.removeEventListener('scroll', onScroll); observer?.disconnect(); };
+  }, [thread !== null, follow]);
+
+  /** Sends the composer's text, or `again` (a message of yours sent a second time, leaving the draft alone). */
+  async function send(again?: string, originalAttachmentIds?: string[]) {
+    if (sending || running || attachmentDraft.busy) return;
+    setSending(true); setSendError(''); pinned.current = true;
+    let finishAttachments: ((accepted: boolean) => void) | undefined;
+    let accepted = false;
+    try {
+      // The project goes only when it changed: omitted keeps the session's, null works without one.
+      const changed = thread && project !== (thread.session.projectKey ?? '') ? { projectKey: project || null } : {};
+      // Reference repositories likewise go only when the picked list changed; an empty list clears them.
+      const referencesChanged = thread && JSON.stringify(references) !== JSON.stringify(thread.session.repositories ?? []) ? { repositories: references } : {};
+      const attachmentIds = again === undefined ? await attachmentDraft.upload() : originalAttachmentIds ?? [];
+      if (again === undefined) finishAttachments = attachmentDraft.holdForSend();
+      if (!mounted.current) return;
+      const payload = { body: again ?? body, ...choice, effort: choice.effort || null, ...changed, ...referencesChanged, ...(attachmentIds.length ? { attachmentIds } : {}) };
+      const signature = JSON.stringify(payload);
+      if (attachmentIds.length && submission.current?.signature !== signature) submission.current = { signature, id: crypto.randomUUID() };
+      const data = await (await request(`${path}/messages`, { ...payload, ...(attachmentIds.length ? { clientMessageId: submission.current!.id } : {}) })).json() as { thread: unknown };
+      accepted = true;
+      if (!mounted.current) return;
+      if (isThread(data.thread)) setThread(data.thread);
+      if (again === undefined) { setBody(''); attachmentDraft.clear(); }
+      submission.current = null;
+      onUpdated?.();
+    } catch (error) {
+      if (!mounted.current) return;
+      if (error instanceof ApiError && error.status === 401) onSessionExpired();
+      else setSendError(sendFailure(error));
+    } finally { finishAttachments?.(accepted); if (mounted.current) setSending(false); }
+  }
+
+  async function stop() {
+    setStopping(true); setSendError('');
+    try {
+      await request(`${path}/stop`, {});
+      await load();
+    } catch (error) {
+      setStopping(false);
+      if (error instanceof ApiError && error.status === 401) onSessionExpired();
+      else setSendError(error instanceof ApiError && error.status === 409 ? 'The run already finished.' : failureMessage(error, 'Unable to stop the run.'));
+    }
+  }
+
+  async function rename(event: React.FormEvent) {
+    event.preventDefault();
+    const title = (renaming ?? '').replace(/\s+/g, ' ').trim();
+    if (!title || !thread) return;
+    setRenamePending(true);
+    setSendError('');
+    try {
+      const data = await (await request(path, { title }, undefined, 'PATCH')).json() as { session: { title: string } };
+      setThread(current => current ? { ...current, session: { ...current.session, title: data.session.title } } : current);
+      setRenaming(null);
+      onUpdated?.();
+    } catch (error) {
+      setSendError(error instanceof ApiError && error.status === 401 ? 'Your session expired. Sign in again.' : failureMessage(error, 'Unable to rename this chat.'));
+    } finally { setRenamePending(false); }
+  }
+
+  async function remove() {
+    setSendError('');
+    try {
+      await request(path, undefined, undefined, 'DELETE');
+      onDeleted?.();
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) onSessionExpired();
+      else setSendError(error instanceof ApiError && error.status === 409 ? 'Wait for the agent to finish before deleting this chat.' : failureMessage(error, 'Unable to delete the chat.'));
+    }
+  }
+
+  if (!thread || thread.session.id !== sessionId) return <section className="chat-thread" aria-label="Chat">{loadError ? <p className="error" role="alert"><CircleAlert size={16} aria-hidden="true" />{loadError}</p> : <p className="loading" role="status">Loading chat…</p>}</section>;
+
+  const topRuns = thread.runs.filter(run => run.parentRunId === null);
+  const shownRuns = new Set(topRuns.map(run => run.id));
+  const orphans = thread.messages.filter(message => !message.runId || !shownRuns.has(message.runId));
+  const own = (message: ChatMessage) => <div key={message.id} className="message message-user">{message.body && <div className="turn-user">{message.body}</div>}
+    {!!message.attachments?.length && <MessageAttachments attachments={message.attachments} onSessionExpired={onSessionExpired} />}
+    <MessageActions text={message.body} copyLabel="Copy your message" align="end" resendDisabled={running || sending} onResend={() => void send(message.body, message.attachments?.map(file => file.id))} /></div>;
+  const answer = (message: ChatMessage) => <div key={message.id} className="message message-answer"><div className="turn-answer"><Markdown onArtifact={onArtifact}>{message.body}</Markdown></div>
+    <MessageActions text={message.body} copyLabel="Copy answer" /></div>;
+  return <section className="chat-thread" aria-label="Chat">
+    <header className="chat-header">
+      {onBack && <button type="button" className="ghost icon-button chat-back" aria-label="All chats" onClick={onBack}><ChevronLeft size={16} aria-hidden="true" /></button>}
+      <h2>{thread.session.title}</h2>
+      <span className="chat-header-meta">{HARNESS_NAMES[thread.session.harness]} · {thread.session.model}</span>
+      <Menu label="Chat actions" actions={[
+        { label: 'Rename chat', icon: Pencil, onSelect: () => { setSendError(''); setRenaming(thread.session.title); } },
+        { label: 'Delete chat', icon: Trash2, danger: true, onSelect: () => setConfirmDelete(true) },
+      ]} />
+    </header>
+    {renaming !== null && <form className="notice chat-confirm" aria-label="Rename chat" onSubmit={event => void rename(event)}>
+      <label htmlFor="chat-title" className="sr-only">Chat title</label>
+      <input id="chat-title" autoFocus maxLength={80} value={renaming} onChange={event => setRenaming(event.target.value)} />
+      <span className="button-group"><button type="button" onClick={() => setRenaming(null)}>Cancel</button>
+        <button type="submit" className="primary" disabled={renamePending || !renaming.trim()}>{renamePending ? 'Saving…' : 'Save title'}</button></span>
+    </form>}
+    {confirmDelete && <div className="notice is-warning chat-confirm" role="alertdialog" aria-label="Delete chat">
+      <span>Delete this chat, its history and message attachments? Artifacts are kept. This cannot be undone.</span>
+      <span className="button-group"><button type="button" onClick={() => setConfirmDelete(false)}>Cancel</button>
+        <button type="button" className="danger solid" onClick={() => void remove()}>Delete chat</button></span>
+    </div>}
+    <div className="chat-workspace"><div className="chat-main"><div className="chat-scroll" ref={scroller}>
+      <div className="chat-column" ref={column}>
+        {!thread.messages.length && !topRuns.length && <p className="muted">No messages yet. Ask the CEO to plan, review or work on a task.</p>}
+        {orphans.map(message => message.role === 'user' ? own(message) : answer(message))}
+        {topRuns.map((run, index) => {
+          const latest = index === topRuns.length - 1;
+          const messages = thread.messages.filter(message => message.runId === run.id);
+          const delegated = thread.runs.some(entry => entry.parentRunId === run.id);
+          const steps = thread.activity.filter(entry => entry.runId === run.id);
+          return <div key={run.id} className="turn">
+            {messages.filter(message => message.role === 'user').map(own)}
+            <div className="turn-agent">
+              <div className="turn-agent-label"><strong>CEO</strong><span>{HARNESS_NAMES[run.harness]} · {run.model}{run.effort ? ` · ${run.effort}` : ''}</span></div>
+              {run.origin === 'local-event' && <p className="turn-origin">Continued after your computer reported back</p>}
+              {/* The work log comes first, so what the agent says is always the newest line of its turn. */}
+              <WorkBlock run={run} steps={steps} reports={messages.filter(message => message.role === 'worker')} delegated={delegated} onArtifact={onArtifact}
+                {...latest && localWork ? { local: localWork, localSlot: setLocalSlot } : {}} />
+              {messages.filter(message => message.role === 'ceo').map(answer)}
+              {latest && <div ref={setApprovalSlot} className="turn-approval" />}
+              {run.status === 'failed' && run.error && (run.stopped
+                ? <p className="notice">Stopped. Send a new message to continue.</p>
+                : <p className="error"><CircleAlert size={16} aria-hidden="true" />{runFailure(run)}</p>)}
+            </div>
+          </div>;
+        })}
+        <div className="chat-local-work" ref={setLocalFallback} />
+        {(() => {
+          const target = (topRuns.length && localWork && localSlot?.isConnected ? localSlot : null) ?? localFallback;
+          return target && createPortal(<LocalReviewCard sessionId={sessionId} mode="work" onSessionExpired={onSessionExpired} onWork={setLocalWork} onConnectionRequested={connectionRequested} approvalTarget={approvalSlot?.isConnected ? approvalSlot : null} approvalReady={!running} />, target);
+        })()}
+      </div>
+    </div>
+    <div className="composer-dock">
+      {sendError && <p className="error" role="alert"><CircleAlert size={16} aria-hidden="true" />{sendError}</p>}
+      <Composer body={body} onBody={setBody} choice={choice} onChoice={next => { chosen.current = true; setChoice(next); }} agents={agents} runtimes={runtimes}
+        attachments={attachmentDraft.items} onAddFiles={attachmentDraft.add} onRemoveAttachment={attachmentDraft.remove} attachmentsBusy={attachmentDraft.busy} attachmentError={attachmentDraft.error} onRetryAttachments={() => { void attachmentDraft.upload().catch(() => {}); }}
+        projects={projects} project={project} onProject={next => { chosen.current = true; setProject(next); }}
+        references={references} onReferences={next => { chosen.current = true; setReferences(next); }} referenceOptions={referenceOptions} referenceError={referenceError}
+        running={running} sending={sending} stopping={stopping} onSend={() => void send()} onStop={() => void stop()} placeholder="Ask for follow-up changes" />
+       <p className="composer-hint">Enter to send · Shift+Enter for a new line</p>
+     </div>
+     </div></div>
+  </section>;
+}

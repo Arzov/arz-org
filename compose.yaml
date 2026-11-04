@@ -1,0 +1,134 @@
+name: zorg
+services:
+  # The front: the web app's static files and a proxy to the api. The only published port; no data, logins or secrets.
+  app:
+    build:
+      context: .
+      dockerfile: docker/app.Dockerfile
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${ARZ_HTTP_PORT:-3000}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 64
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--spider", "http://127.0.0.1:8080/"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+  # The api, agents and connectors. Reached only through the front (and by its own agents over loopback); not published.
+  api:
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+    init: true
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      ARZ_CONTAINER: "true"
+      ARZ_BEHIND_PROXY: "true"
+      ARZ_PUBLISH_ORIGIN: app:8080
+      ARZ_BASE_URL: ${ARZ_BASE_URL:-http://localhost:3000}
+      ARZ_CONFIG_ROOT: /app
+      ARZ_DATA_DIR: /data
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in your private .env to the matching PostgreSQL URL}
+      ARZ_WORKSPACES_DIR: /workspaces
+      ARZ_WORKSPACE_SOCKET_DIR: /run/zorg-workspace
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - default
+      - database
+    volumes:
+      # Private artifacts and message attachments use /data/artifacts and /data/chat-attachments; retain on updates.
+      - app-data:/data
+      - agent-home:/home/node
+      - workspaces:/workspaces
+      # The only way to the workspace: a socket in a shared folder; there is no network between them.
+      - workspace-socket:/run/zorg-workspace
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=256m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 128
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:3000/api/health"]
+      interval: 15s
+      timeout: 3s
+      start_period: 20s
+      retries: 3
+  # Operational records only; no application files, auth secret or CLI logins.
+  db:
+    image: postgres:17.11-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: zorg
+      POSTGRES_DB: zorg
+      POSTGRES_PASSWORD: ${ARZ_DB_PASSWORD:?Set ARZ_DB_PASSWORD in your private .env}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    networks:
+      - database
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U zorg -d zorg"]
+      interval: 10s
+      timeout: 5s
+      start_period: 20s
+      retries: 5
+  # Builds and tests worktrees. Its own network (internet for installs), no network to the api or db, none of their data or logins.
+  workspace:
+    build:
+      context: .
+      dockerfile: docker/workspace.Dockerfile
+    init: true
+    restart: unless-stopped
+    environment:
+      ARZ_WORKSPACES_DIR: /workspaces
+      ARZ_TOOLS_DIR: /tools
+      ARZ_WORKSPACE_SOCKET_DIR: /run/zorg-workspace
+    volumes:
+      - workspaces:/workspaces
+      - workspace-tools:/tools
+      - workspace-socket:/run/zorg-workspace
+    # Docker's default bridge, not the app's network: a resolver each environment's private network can use, and no route to the app.
+    network_mode: bridge
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,size=2g
+    security_opt:
+      - no-new-privileges:true
+      # Lets each environment's sandbox mount its own /proc, so environments cannot see or signal each other's processes. The
+      # unmasked kernel paths stay root-only, and nothing here runs as root or with capabilities.
+      - systempaths=unconfined
+    cap_drop:
+      - ALL
+    # The network tunnel device lets each environment have a private network (pasta) without any privilege.
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    pids_limit: 2048
+    cpus: 4
+    mem_limit: 8g
+    stop_grace_period: 20s
+volumes:
+  db-data:
+  app-data:
+  agent-home:
+  workspaces:
+  workspace-tools:
+  workspace-socket:
+networks:
+  database:
+    internal: true

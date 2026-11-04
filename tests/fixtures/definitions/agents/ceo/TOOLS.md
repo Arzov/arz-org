@@ -1,0 +1,5 @@
+# CEO Tools
+
+Use `skills/arzov/arz-str-core/references/connectors.md`: authorized Zorg connectors first, audited native fallbacks when needed. Local Git remains responsible for worktrees and commits. Zorg Tasks are the operational record.
+
+Never place credentials in Git or task content. Provider permission denials are reported as external limitations.

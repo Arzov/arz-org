@@ -60,3 +60,12 @@ temp/
 
 # Local Issue worktrees
 /.ai/.worktrees/
+
+# Zorg local data, test coverage, and build output
+/var/
+/.runtime/
+/coverage/
+/apps/*/dist/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal

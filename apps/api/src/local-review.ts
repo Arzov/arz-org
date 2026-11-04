@@ -1,0 +1,863 @@
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { stripVTControlCharacters } from 'node:util';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { z } from 'zod';
+import { isLoopbackPreviewUrl, localRunnerCapabilitiesSchema, localReviewFailureSchema, validateLocalReviewPlan, type LocalReviewPlan } from '../../../packages/domain/src/local-review.ts';
+import { TaskError, type TaskActor } from '../../../packages/domain/src/tasks.ts';
+import { LocalValidationError } from '../../../packages/domain/src/local-validation.ts';
+import { createGuidedActions } from './local-guided-actions.ts';
+import { parseActionProposal } from '../../../packages/domain/src/local-action-proposal.ts';
+import type { openPersistence } from '../../../packages/persistence/src/index.ts';
+import type { LocalValidationActions } from './local-validation.ts';
+import type { WorktreeActions } from './worktrees.ts';
+import { launcherFor, requestOrigin, runnerBundle } from './launcher.ts';
+import { redactOutput } from '../../../packages/domain/src/redaction.ts';
+
+type Persistence = Awaited<ReturnType<typeof openPersistence>>;
+
+const hash = (value: string) => createHash('sha256').update(value).digest('hex');
+const codeLifetimeMs = 5 * 60_000;
+/** How long the command from Connect local can pair a computer before the person must press it again. */
+const connectWindowMs = 10 * 60_000;
+const tokenLifetimeMs = 12 * 60 * 60_000;
+const onlineLifetimeMs = 30_000;
+
+export class LocalReviewError extends Error {
+  constructor(readonly statusCode: 400 | 401 | 403 | 404 | 409 | 410 | 503, message: string) { super(message); }
+}
+
+interface Pairing { actorId: string; organizationId: string; expiresAt: Date }
+interface Device { id: string; actorId: string; organizationId: string; offerId?: string; tokenHash: string; capabilities: z.infer<typeof localRunnerCapabilitiesSchema>; expiresAt: Date; lastSeenAt: Date; revoked: boolean }
+/** A review offered inside one chat thread: the person sees a button instead of a navigation instruction. */
+interface Offer { id: string; sessionId?: string; worktreeId: string; repository: string; branch: string; actorId: string; organizationId: string; createdAt: Date; autonomy?: 'repository-user'; connectionOnly?: boolean; connectBy?: Date }
+/** Pairing started by the runner itself, so no code is transcribed. The secret never leaves the runner. */
+interface PendingPairing { code: string; secretHash: string; offerId: string; capabilities: z.infer<typeof localRunnerCapabilitiesSchema>; actorId?: string; organizationId?: string; authorized: boolean; expiresAt: Date }
+type JobStatus = 'awaiting_source_approval' | 'queued' | 'inspecting' | 'plan_ready' | 'installing' | 'awaiting_start' | 'starting' | 'ready' | 'failed' | 'stop_requested' | 'stopped';
+type Snapshot = Awaited<ReturnType<WorktreeActions['capture']>>['snapshot'];
+interface LocalReviewJob {
+  id: string; taskId?: string; revisionId?: string; worktreeId?: string; offerId?: string; repository: string; branch: string; commitSha: string;
+  sourceKind?: 'published-commit' | 'worktree-snapshot'; sourceDigest?: string; snapshot?: Snapshot;
+  mode?: 'guided'; autonomy?: 'repository-user';
+  actorId: string; organizationId: string; deviceId: string; status: JobStatus; createdAt: Date; updatedAt: Date;
+  plan?: LocalReviewPlan; planHash?: string; previewUrl?: string; failure?: z.infer<typeof localReviewFailureSchema>;
+}
+const jobDto = (job: LocalReviewJob) => ({
+  id: job.id, ...(job.taskId ? { taskId: job.taskId, revisionId: job.revisionId } : {}),
+  ...(job.offerId ? { offerId: job.offerId } : {}),
+  ...(job.worktreeId ? { worktreeId: job.worktreeId, sourceKind: job.sourceKind,
+    ...(job.snapshot ? { sourceDigest: job.sourceDigest, sourceFiles: job.snapshot.files.map(({ path, size, sha256, mode }) => ({ path, size, sha256, mode })) } : {}) } : {}), repository: job.repository, branch: job.branch,
+  commitSha: job.commitSha, status: job.status, createdAt: job.createdAt.toISOString(), updatedAt: job.updatedAt.toISOString(),
+  ...(job.plan ? { plan: job.plan, planHash: job.planHash } : {}), ...(job.previewUrl ? { previewUrl: job.previewUrl } : {}), ...(job.failure ? { failure: job.failure } : {}),
+  ...(job.mode ? { mode: job.mode } : {}), ...(job.autonomy ? { autonomy: job.autonomy } : {}),
+});
+const runnerJob = (job: LocalReviewJob, action: 'inspect' | 'install' | 'start' | 'stop' | 'execute') => ({
+  id: job.id, action, ...(job.taskId ? { taskId: job.taskId, revisionId: job.revisionId } : {}),
+  ...(job.offerId ? { offerId: job.offerId } : {}),
+  ...(job.worktreeId ? { worktreeId: job.worktreeId, sourceKind: job.sourceKind, ...(job.sourceDigest ? { sourceDigest: job.sourceDigest } : {}) } : {}), repository: job.repository, branch: job.branch, commitSha: job.commitSha,
+  ...(job.plan ? { plan: job.plan, planHash: job.planHash } : {}), ...(job.mode ? { mode: job.mode } : {}),
+});
+
+/** Pairings, bearer tokens, devices and jobs are process-local; restart invalidates them and requires a fresh pairing. */
+export type LocalEventKind = 'analysis' | 'result' | 'connected';
+/** Automatic follow-ups in a row without a completed action before the agent is asked to report and stop. */
+const AUTO_FOLLOW_UPS = 12;
+
+export function createLocalReviewRuntime(options: {
+  persistence: Persistence;
+  localValidation: LocalValidationActions;
+  /** Session ownership for chat-scoped offers; absent only where chat is unavailable. */
+  chat?: Pick<Persistence['chat'], 'thread'>;
+  worktrees?: Pick<WorktreeActions, 'mine' | 'capture'>;
+  resolveBranch?: (actor: TaskActor, repository: string, branch: string) => Promise<string>;
+  assertRepositoryAccess?: (actor: TaskActor, repository: string) => Promise<void>;
+  now: () => Date;
+  resolveActor: (actor: { id: string; organizationId: string }) => Promise<TaskActor | undefined>;
+  onLocalEvent?: (event: { actor: TaskActor; sessionId: string; jobId: string; kind: LocalEventKind; eventRef: string; summary: string }) => Promise<void>;
+  onDisconnect?: (sessionId: string) => void;
+}) {
+  const pairings = new Map<string, Pairing>();
+  const devices = new Map<string, Device>();
+  const tokens = new Map<string, string>();
+  const jobs = new Map<string, LocalReviewJob>();
+  const outputs = new Map<string, { text: string; truncated: boolean }>();
+  /** A short, bounded timeline per job (runner steps and server transitions) so the card shows what is happening now. */
+  const activity = new Map<string, Array<{ at: string; text: string }>>();
+  const cleanText = (value: string) => stripVTControlCharacters(value).replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/g, '');
+  function record(id: string, text: string) {
+    const entries = activity.get(id) ?? [];
+    entries.push({ at: options.now().toISOString(), text: cleanText(text).slice(0, 300) });
+    if (!activity.has(id) && activity.size >= 64) activity.delete(activity.keys().next().value!);
+    activity.set(id, entries.slice(-40));
+  }
+  const offers = new Map<string, Offer>();
+  const pendingPairings = new Map<string, PendingPairing>();
+  const guided = createGuidedActions(options.now);
+  const sentEvents = new Set<string>();
+  const eventCounts = new Map<string, number>();
+  const eventFailures = new Map<string, string>();
+  /** Chats whose agent asked the person to connect a computer, by person, so the agent resumes once it connects. */
+  const connectionRequests = new Map<string, { sessionId: string; at: number }>();
+  const personKey = (actor: { id: string; organizationId: string }) => `${actor.organizationId}:${actor.id}`;
+
+  function deliver(actor: TaskActor, offer: Offer | undefined, event: { sessionId: string; jobId: string; kind: LocalEventKind; eventRef: string; summary: string }) {
+    void (async () => {
+      for (let attempt = 0; attempt < 3 && (!offer || offers.get(offer.id) === offer); attempt++) {
+        try {
+          await options.onLocalEvent!({ actor, ...event, summary: event.summary.slice(0, 600) });
+          if (offer) eventFailures.delete(offer.id);
+          return;
+        } catch {
+          if (attempt < 2) await new Promise<void>(resolve => setTimeout(resolve, 1000));
+        }
+      }
+      if (offer) eventFailures.set(offer.id, 'The agent did not resume automatically. Send a message in this chat to continue.');
+    })();
+  }
+
+  function notifyLocalEvent(actor: TaskActor, job: LocalReviewJob, kind: 'analysis' | 'result', summary: string, digest?: string, completed = false) {
+    if (!job.autonomy || !job.offerId || !options.onLocalEvent) return;
+    const offer = offers.get(job.offerId);
+    if (!offer || offer.actorId !== job.actorId || offer.organizationId !== job.organizationId || offer.autonomy !== job.autonomy) return;
+    const eventRef = `${job.id}:${kind}${digest ? `:${digest.slice(0, 12)}` : ''}`;
+    // A completed action is progress: only follow-ups in a row without one count toward the limit.
+    if (completed) eventCounts.set(offer.id, 0);
+    const count = eventCounts.get(offer.id) ?? 0;
+    if (sentEvents.has(eventRef) || count > AUTO_FOLLOW_UPS) return;
+    sentEvents.add(eventRef);
+    eventCounts.set(offer.id, count + 1);
+    // The last automatic follow-up tells the agent to report in the chat instead of pausing silently.
+    const text = count === AUTO_FOLLOW_UPS
+      ? `${summary.slice(0, 300)} Automatic follow-ups reached their limit of ${AUTO_FOLLOW_UPS} actions in a row without a completed one. Do not propose another action now: tell the person what was tried, what is still failing and what you suggest; they reply to continue.`
+      : summary;
+    deliver(actor, offer, { sessionId: offer.sessionId!, jobId: job.id, kind, eventRef, summary: text });
+  }
+
+  /** A computer connected for a person whose chat asked for it: the agent continues there without a new message. */
+  function notifyConnected(actor: TaskActor, deviceId: string) {
+    const request = connectionRequests.get(personKey(actor));
+    if (!request || !options.onLocalEvent) return;
+    connectionRequests.delete(personKey(actor));
+    deliver(actor, undefined, { sessionId: request.sessionId, jobId: '', kind: 'connected', eventRef: `connected:${deviceId}`,
+      summary: 'The person connected their computer through the local runner. Continue the local work they asked for: offer the local review of the worktree if it is not offered yet, then work through the guided job.' });
+  }
+
+  function deviceFor(token: string | undefined): Device | undefined {
+    if (!token) return undefined;
+    const id = tokens.get(hash(token));
+    return id ? devices.get(id) : undefined;
+  }
+  async function actorFor(token: string | undefined): Promise<{ actor: TaskActor; device: Device } | undefined> {
+    const device = deviceFor(token);
+    if (!device || device.revoked) return undefined;
+    if (device.expiresAt <= options.now()) { revokeDevice(device); return undefined; }
+    const actor = await options.resolveActor({ id: device.actorId, organizationId: device.organizationId }).catch(() => undefined);
+    if (device.revoked || device.expiresAt <= options.now() || deviceFor(token) !== device) return undefined;
+    if (!actor || actor.organizationId !== device.organizationId) {
+      revokeDevice(device);
+      return undefined;
+    }
+    device.lastSeenAt = options.now();
+    return { actor, device };
+  }
+  function revokeDevice(device: Device) {
+    device.revoked = true;
+    tokens.delete(device.tokenHash);
+    for (const job of jobs.values()) if (job.deviceId === device.id) { outputs.delete(job.id); activity.delete(job.id); }
+    for (const job of jobs.values()) if (job.deviceId === device.id && !['failed', 'stopped'].includes(job.status)) {
+      job.status = job.status === 'queued' || job.status === 'awaiting_source_approval' || job.status === 'plan_ready' || job.status === 'awaiting_start' ? 'stopped' : 'stop_requested';
+      job.updatedAt = options.now();
+      job.snapshot = undefined;
+      if (job.mode) guided.stop({ id: job.actorId, organizationId: job.organizationId }, job.id);
+    }
+  }
+  function retireOffer(offer: Offer) {
+    for (const job of jobs.values()) if (job.offerId === offer.id) { outputs.delete(job.id); activity.delete(job.id); }
+    for (const device of devices.values()) if (device.offerId === offer.id && !device.revoked) revokeDevice(device);
+    for (const [key, pending] of pendingPairings) if (pending.offerId === offer.id) pendingPairings.delete(key);
+    for (const job of jobs.values()) if (job.offerId === offer.id && !['failed', 'stopped'].includes(job.status)) {
+      job.status = 'stop_requested'; job.updatedAt = options.now(); job.snapshot = undefined;
+      if (job.mode) guided.stop({ id: job.actorId, organizationId: job.organizationId }, job.id);
+    }
+    offers.delete(offer.id);
+  }
+  /** Creates the paired device for an authorized actor; the token is returned once and only its hash is kept. */
+  function issueDevice(actor: TaskActor, capabilities: z.infer<typeof localRunnerCapabilitiesSchema>, offerId?: string) {
+    // One live computer per chat offer. A re-pair replaces the previous device; otherwise a job could be created for
+    // an old device id while the running runner polls as a different one, and every approved action would fail as
+    // "changed or incompatible" with no output.
+    if (offerId) for (const previous of devices.values()) {
+      if (previous.offerId === offerId && previous.actorId === actor.id && !previous.revoked) revokeDevice(previous);
+    }
+    const id = randomUUID();
+    const token = randomBytes(32).toString('base64url');
+    const tokenHash = hash(token);
+    const now = options.now();
+    devices.set(id, { id, actorId: actor.id, organizationId: actor.organizationId, ...(offerId ? { offerId } : {}), tokenHash, capabilities, expiresAt: new Date(now.getTime() + tokenLifetimeMs), lastSeenAt: now, revoked: false });
+    tokens.set(tokenHash, id);
+    // Paired: the command's connection window has served its purpose.
+    if (offerId) { const offer = offers.get(offerId); if (offer) delete offer.connectBy; }
+    notifyConnected(actor, id);
+    return { device: { id }, token };
+  }
+  function ownedOffer(actor: TaskActor, id: string): Offer {
+    const offer = offers.get(id);
+    if (!offer || offer.actorId !== actor.id || offer.organizationId !== actor.organizationId) throw new LocalReviewError(404, 'Local review offer not found');
+    return offer;
+  }
+  const devicesFor = async (actor: TaskActor, offerId?: string) => [...devices.values()]
+    .filter(device => device.actorId === actor.id && device.organizationId === actor.organizationId && (!offerId || device.offerId === offerId) && !device.revoked && device.expiresAt > options.now())
+    .map(device => ({ id: device.id, capabilities: device.capabilities, connected: options.now().getTime() - device.lastSeenAt.getTime() <= onlineLifetimeMs }));
+  const awaitingApproval = (actor: TaskActor, id: string) => { try { return guided.get(actor, id).state === 'awaiting_approval'; } catch { return false; } };
+  /** The card shows the job that needs the person first (an approval), then one still working, then the newest. */
+  function visibleJob(actor: TaskActor, offerId: string): LocalReviewJob | undefined {
+    const rank = (job: LocalReviewJob) => job.status === 'awaiting_source_approval' || (job.mode && awaitingApproval(actor, job.id)) ? 0
+      : ['failed', 'stopped'].includes(job.status) ? 2 : 1;
+    return [...jobs.values()].filter(entry => entry.offerId === offerId && entry.actorId === actor.id && entry.organizationId === actor.organizationId)
+      .sort((left, right) => rank(left) - rank(right) || right.createdAt.getTime() - left.createdAt.getTime())[0];
+  }
+  const jobView = (actor: TaskActor, job: LocalReviewJob) => ({ ...jobDto(job), ...(job.mode ? { guided: guided.get(actor, job.id) } : {}), activity: activity.get(job.id) ?? [] });
+  function ownedJob(actor: TaskActor, id: string): LocalReviewJob {
+    const job = jobs.get(id);
+    if (!job || job.actorId !== actor.id || job.organizationId !== actor.organizationId) throw new LocalReviewError(404, 'Local review job not found');
+    return job;
+  }
+  function ownedRunnerJob(device: Device, id: string): LocalReviewJob {
+    const job = jobs.get(id);
+    if (!job || job.deviceId !== device.id || job.actorId !== device.actorId || job.organizationId !== device.organizationId) throw new LocalReviewError(404, 'Local review job not found');
+    return job;
+  }
+
+  return {
+    createPairing(actor: TaskActor) {
+      const code = randomBytes(32).toString('base64url');
+      const expiresAt = new Date(options.now().getTime() + codeLifetimeMs);
+      pairings.set(hash(code), { actorId: actor.id, organizationId: actor.organizationId, expiresAt });
+      return { code, expiresAt: expiresAt.toISOString() };
+    },
+    async claim(code: string, rawCapabilities: unknown, secret?: string) {
+      const key = hash(code);
+      const pending = pendingPairings.get(key);
+      if (pending) {
+        // Runner-initiated pairing: the code links the browser approval, the secret proves the same runner claims it.
+        if (pending.expiresAt <= options.now()) { pendingPairings.delete(key); throw new LocalReviewError(401, 'Pairing code is invalid or expired'); }
+        const capabilities = localRunnerCapabilitiesSchema.safeParse(rawCapabilities);
+        if (!capabilities.success) throw new LocalReviewError(400, 'Invalid local computer capabilities');
+        if (!secret || !timingSafeEqual(Buffer.from(hash(secret)), Buffer.from(pending.secretHash))) throw new LocalReviewError(401, 'Pairing secret is invalid');
+        if (!pending.authorized || !pending.actorId || !pending.organizationId) throw new LocalReviewError(409, 'Approve this computer in the app first');
+        // Consume before awaiting membership so concurrent claims cannot both succeed.
+        pendingPairings.delete(key);
+        const current = await options.resolveActor({ id: pending.actorId, organizationId: pending.organizationId }).catch(() => undefined);
+        if (!current || current.organizationId !== pending.organizationId) throw new LocalReviewError(401, 'Pairing authorization expired');
+        return { ...issueDevice(current, capabilities.data, pending.offerId), mode: 'requested' as const };
+      }
+      const pairing = pairings.get(key);
+      if (!pairing || pairing.expiresAt <= options.now()) { pairings.delete(key); throw new LocalReviewError(401, 'Pairing code is invalid or expired'); }
+      if (secret !== undefined) throw new LocalReviewError(401, 'Pairing code is invalid or expired');
+      const capabilities = localRunnerCapabilitiesSchema.safeParse(rawCapabilities);
+      if (!capabilities.success) throw new LocalReviewError(400, 'Invalid local computer capabilities');
+      // Consume before awaiting membership so concurrent claims cannot both succeed.
+      pairings.delete(key);
+      const current = await options.resolveActor({ id: pairing.actorId, organizationId: pairing.organizationId }).catch(() => undefined);
+      if (!current || current.organizationId !== pairing.organizationId) throw new LocalReviewError(401, 'Pairing authorization expired');
+      return { ...issueDevice(current, capabilities.data), mode: 'transcribed' as const };
+    },
+    /** The agent offers a local review in the chat; the person uses a button instead of a navigation instruction. */
+    async createOffer(actor: TaskActor & { sessionId?: string }, worktreeId: string) {
+      if (!actor.sessionId) throw new LocalReviewError(400, 'A chat session is required to offer a local review');
+      if (!options.chat || !options.worktrees) throw new LocalReviewError(503, 'Repository workspaces are unavailable');
+      await options.chat.thread(actor.sessionId, actor).catch((error: unknown) => {
+        throw error instanceof TaskError ? new LocalReviewError(404, 'Chat session not found') : new LocalReviewError(503, 'Chat session is unavailable');
+      });
+      const worktree = (await options.worktrees.mine(actor)).find(entry => entry.id === worktreeId);
+      if (!worktree) throw new LocalReviewError(404, 'Owned worktree not found');
+      const mine = [...offers.values()].find(offer => offer.sessionId === actor.sessionId && offer.actorId === actor.id && offer.organizationId === actor.organizationId)
+        ?? [...offers.values()].find(offer => offer.connectionOnly && !offer.sessionId && offer.actorId === actor.id && offer.organizationId === actor.organizationId);
+      // A free connection opened from the chat header is upgraded in place so its paired computer stays valid.
+      if (mine?.connectionOnly) {
+        mine.sessionId = actor.sessionId; mine.worktreeId = worktreeId; mine.repository = worktree.repository; mine.branch = worktree.branch; mine.connectionOnly = false;
+        return { id: mine.id, worktreeId: mine.worktreeId, repository: mine.repository, branch: mine.branch };
+      }
+      if (mine && mine.worktreeId === worktreeId && mine.branch === worktree.branch && mine.repository === worktree.repository) return { id: mine.id, worktreeId: mine.worktreeId, repository: mine.repository, branch: mine.branch };
+      if (mine) retireOffer(mine);
+      const unsupported = [...offers.values()].filter(offer => offer.sessionId === actor.sessionId && offer.worktreeId !== worktreeId);
+      for (const offer of unsupported) retireOffer(offer);
+      const now = options.now();
+      const offer: Offer = { id: randomUUID(), sessionId: actor.sessionId, worktreeId, repository: worktree.repository, branch: worktree.branch,
+        actorId: actor.id, organizationId: actor.organizationId, createdAt: now };
+      offers.set(offer.id, offer);
+      return { id: offer.id, worktreeId: offer.worktreeId, repository: offer.repository, branch: offer.branch };
+    },
+    /**
+     * A free local connection: no repository is chosen and no work starts. The agent upgrades this same offer when the
+     * person asks for something that needs a checkout, so the paired computer is not lost.
+     */
+    async createConnection(actor: TaskActor & { sessionId?: string }) {
+      if (actor.sessionId && options.chat) await options.chat.thread(actor.sessionId, actor).catch((error: unknown) => {
+        throw error instanceof TaskError ? new LocalReviewError(404, 'Chat session not found') : new LocalReviewError(503, 'Chat session is unavailable');
+      });
+      const mine = [...offers.values()].find(offer => offer.actorId === actor.id && offer.organizationId === actor.organizationId);
+      const now = options.now();
+      // Each press opens a bounded window for its command to pair a computer.
+      const connectBy = new Date(now.getTime() + connectWindowMs);
+      if (mine) {
+        const paired = (await devicesFor(actor, mine.id)).length > 0;
+        if (!paired) mine.connectBy = connectBy;
+        return { id: mine.id, repository: mine.repository, branch: mine.branch, connectionOnly: !!mine.connectionOnly, ...(paired ? {} : { connectExpiresAt: connectBy.toISOString() }) };
+      }
+      const offer: Offer = { id: randomUUID(), sessionId: actor.sessionId, worktreeId: '', repository: '', branch: '',
+        actorId: actor.id, organizationId: actor.organizationId, createdAt: now, connectionOnly: true, connectBy };
+      offers.set(offer.id, offer);
+      return { id: offer.id, repository: '', branch: '', connectionOnly: true, connectExpiresAt: connectBy.toISOString() };
+    },
+    /** Everything the chat card needs; ownership is the chat session's own rule. */
+    async sessionView(actor: TaskActor, sessionId: string) {
+      if (!options.chat) throw new LocalReviewError(503, 'Chat sessions are unavailable');
+      await options.chat.thread(sessionId, actor).catch((error: unknown) => {
+        throw error instanceof TaskError ? new LocalReviewError(404, 'Chat session not found') : new LocalReviewError(503, 'Chat session is unavailable');
+      });
+      const mine = [...offers.values()].filter(offer => offer.sessionId === sessionId && offer.actorId === actor.id && offer.organizationId === actor.organizationId)
+        .sort((left, right) => right.createdAt.getTime() - left.createdAt.getTime())[0];
+      const worktree = mine && !mine.connectionOnly && options.worktrees ? (await options.worktrees.mine(actor)).find(entry => entry.id === mine.worktreeId) : undefined;
+      const pending = mine && [...pendingPairings.values()].filter(entry => entry.offerId === mine.id && entry.expiresAt > options.now())
+        .sort((left, right) => right.expiresAt.getTime() - left.expiresAt.getTime())[0];
+      const job = mine ? visibleJob(actor, mine.id) : undefined;
+      return {
+        offer: mine ? { id: mine.id, worktreeId: mine.worktreeId, repository: mine.repository, branch: mine.branch, createdAt: mine.createdAt.toISOString(),
+          ...(mine.connectionOnly ? { connectionOnly: true } : {}),
+          ...(mine.autonomy ? { autonomy: mine.autonomy } : {}),
+          ...(worktree ? { worktree: { id: worktree.id, repository: worktree.repository, branch: worktree.branch, path: worktree.path, changes: worktree.changes } } : {}) } : null,
+        pendingPairing: pending ? { code: pending.code, capabilities: pending.capabilities, expiresAt: pending.expiresAt.toISOString(), authorized: pending.authorized } : null,
+        devices: mine ? await devicesFor(actor, mine.id) : [],
+        automationPaused: mine ? (eventCounts.get(mine.id) ?? 0) > AUTO_FOLLOW_UPS : false,
+        automationError: mine ? eventFailures.get(mine.id) ?? null : null,
+        // The agent asked for a computer in this chat and none is connected yet: the chat opens the connection panel.
+        connectionRequested: connectionRequests.get(personKey(actor))?.sessionId === sessionId
+          && !(await devicesFor(actor)).some(device => device.connected),
+        job: job ? { ...jobView(actor, job), ...(outputs.has(job.id) ? { output: outputs.get(job.id) } : {}) } : null,
+      };
+    },
+    /** The agent needs the person's computer: reports a live connection, or asks the chat to open the connection panel. */
+    async requestConnection(actor: TaskActor & { sessionId?: string }) {
+      if (!actor.sessionId) throw new LocalReviewError(400, 'A chat session is required to request a local connection');
+      const live = (await devicesFor(actor)).filter(device => device.connected);
+      if (live.length) {
+        connectionRequests.delete(personKey(actor));
+        return { connected: true, computers: live.map(device => ({ platform: device.capabilities.platform, arch: device.capabilities.arch, docker: device.capabilities.docker.usable ? 'running' : device.capabilities.docker.available ? 'installed, not ready' : 'missing' })),
+          next: 'A computer is connected. Offer the local review of the worktree with offer_local_review and continue.' };
+      }
+      connectionRequests.set(personKey(actor), { sessionId: actor.sessionId, at: options.now().getTime() });
+      return { connected: false,
+        next: 'The connection panel is opening on the right of this chat with the runner command. Tell the person to paste it in a terminal and allow the computer there, then end your turn: you resume automatically when it connects.' };
+    },
+    /** The connection panel belongs to the person's Chats screen, not a particular conversation. */
+    async connectionView(actor: TaskActor) {
+      const mine = [...offers.values()].filter(offer => offer.actorId === actor.id && offer.organizationId === actor.organizationId)
+        .sort((left, right) => right.createdAt.getTime() - left.createdAt.getTime())[0];
+      const worktree = mine && !mine.connectionOnly && options.worktrees ? (await options.worktrees.mine(actor)).find(entry => entry.id === mine.worktreeId) : undefined;
+      const pending = mine && [...pendingPairings.values()].filter(entry => entry.offerId === mine.id && entry.expiresAt > options.now())
+        .sort((left, right) => right.expiresAt.getTime() - left.expiresAt.getTime())[0];
+      const job = mine ? visibleJob(actor, mine.id) : undefined;
+      return {
+        offer: mine ? { id: mine.id, worktreeId: mine.worktreeId, repository: mine.repository, branch: mine.branch, createdAt: mine.createdAt.toISOString(),
+          ...(mine.connectionOnly ? { connectionOnly: true } : {}), ...(mine.autonomy ? { autonomy: mine.autonomy } : {}),
+          ...(worktree ? { worktree: { id: worktree.id, repository: worktree.repository, branch: worktree.branch, path: worktree.path, changes: worktree.changes } } : {}) } : null,
+        pendingPairing: pending ? { code: pending.code, capabilities: pending.capabilities, expiresAt: pending.expiresAt.toISOString(), authorized: pending.authorized } : null,
+        devices: mine ? await devicesFor(actor, mine.id) : [], automationPaused: mine ? (eventCounts.get(mine.id) ?? 0) > AUTO_FOLLOW_UPS : false,
+        automationError: mine ? eventFailures.get(mine.id) ?? null : null, job: job ? { ...jobView(actor, job), ...(outputs.has(job.id) ? { output: outputs.get(job.id) } : {}) } : null,
+      };
+    },
+    /** Revokes exactly the selected chat's offer and paired runner, never another chat's device. */
+    async disconnectSession(actor: TaskActor, sessionId: string) {
+      if (!options.chat) throw new LocalReviewError(503, 'Chat sessions are unavailable');
+      await options.chat.thread(sessionId, actor).catch((error: unknown) => {
+        throw error instanceof TaskError ? new LocalReviewError(404, 'Chat session not found') : new LocalReviewError(503, 'Chat session is unavailable');
+      });
+      const mine = [...offers.values()].filter(offer => offer.sessionId === sessionId && offer.actorId === actor.id && offer.organizationId === actor.organizationId);
+      if (!mine.length) throw new LocalReviewError(404, 'Local review offer not found');
+      for (const offer of mine) retireOffer(offer);
+      options.onDisconnect?.(sessionId);
+      return { disconnected: true };
+    },
+    disconnectConnection(actor: TaskActor) {
+      const mine = [...offers.values()].filter(offer => offer.actorId === actor.id && offer.organizationId === actor.organizationId);
+      if (!mine.length) throw new LocalReviewError(404, 'Local connection not found');
+      const sessions = new Set(mine.map(offer => offer.sessionId).filter(Boolean) as string[]);
+      for (const offer of mine) retireOffer(offer);
+      for (const sessionId of sessions) options.onDisconnect?.(sessionId);
+      return { disconnected: true };
+    },
+    /** The runner asks for a code; the person only has to approve it in the thread that offered the review. */
+    requestPairing(rawOfferId: string, rawCapabilities: unknown) {
+      const offerId = z.strictObject({ offerId: z.string().uuid() }).parse({ offerId: rawOfferId }).offerId;
+      const offer = offers.get(offerId);
+      if (!offer) throw new LocalReviewError(404, 'Local review offer not found');
+      if (offer.connectBy && offer.connectBy <= options.now()) throw new LocalReviewError(410, 'This connection command expired. Press Connect local again in the app and paste the new command.');
+      const capabilities = localRunnerCapabilitiesSchema.safeParse(rawCapabilities);
+      if (!capabilities.success) throw new LocalReviewError(400, 'Invalid local computer capabilities');
+      for (const [key, entry] of pendingPairings) if (entry.offerId === offerId) pendingPairings.delete(key);
+      const code = randomBytes(5).toString('base64url');
+      const secret = randomBytes(32).toString('base64url');
+      const expiresAt = new Date(options.now().getTime() + codeLifetimeMs);
+      pendingPairings.set(hash(code), { code, secretHash: hash(secret), offerId, capabilities: capabilities.data, authorized: false, expiresAt });
+      return { code, secret, expiresAt: expiresAt.toISOString() };
+    },
+    authorizePairing(actor: TaskActor, rawCode: string, scope?: 'repository-user') {
+      const code = z.strictObject({ code: z.string().min(6).max(64) }).parse({ code: rawCode }).code;
+      const pending = pendingPairings.get(hash(code));
+      if (!pending || pending.expiresAt <= options.now()) throw new LocalReviewError(404, 'Pairing request not found');
+      const offer = offers.get(pending.offerId);
+      if (!offer || offer.actorId !== actor.id || offer.organizationId !== actor.organizationId) throw new LocalReviewError(404, 'Local review offer not found');
+      if (pending.authorized) throw new LocalReviewError(409, 'This pairing was already authorized');
+      if (scope) offer.autonomy = scope;
+      pending.authorized = true;
+      pending.actorId = actor.id;
+      pending.organizationId = actor.organizationId;
+      return { authorized: true, expiresAt: pending.expiresAt.toISOString() };
+    },
+    async devices(actor: TaskActor) { return devicesFor(actor); },
+    /** Repositories this person can review locally; the chat button uses them without involving the agent. */
+    async worktrees(actor: TaskActor) {
+      if (!options.worktrees) return [];
+      return (await options.worktrees.mine(actor)).map(entry => ({ id: entry.id, repository: entry.repository, branch: entry.branch }));
+    },
+    revoke(actor: TaskActor, id: string) {
+      const device = devices.get(id);
+      if (!device || device.actorId !== actor.id || device.organizationId !== actor.organizationId || device.revoked) throw new LocalReviewError(404, 'Local computer not found');
+      revokeDevice(device);
+      return { revoked: true };
+    },
+    async createJob(actor: TaskActor, taskId: string, input: { deviceId: string; revisionId: string; mode?: 'guided' }) {
+      const task = await options.persistence.tasks.in(actor.organizationId).get(taskId).catch((error: unknown) => {
+        if (error instanceof TaskError) throw new LocalReviewError(404, 'Task not found');
+        throw new LocalReviewError(503, 'Local review unavailable');
+      });
+      if (task.archivedAt) throw new LocalReviewError(409, 'Restore the task before starting a local review');
+      const device = devices.get(input.deviceId);
+      if (!device || device.actorId !== actor.id || device.organizationId !== actor.organizationId || device.revoked || device.expiresAt <= options.now()) {
+        throw new LocalReviewError(404, 'Local computer not found');
+      }
+      if (device.offerId) throw new LocalReviewError(404, 'Local computer belongs to a chat session');
+      let history: Awaited<ReturnType<LocalValidationActions['history']>>;
+      try { history = await options.localValidation.history(actor, taskId); }
+      catch (error) {
+        if (error instanceof LocalValidationError) throw new LocalReviewError(error.statusCode as 400 | 403 | 404 | 409 | 503, error.message);
+        throw new LocalReviewError(503, 'Local review unavailable');
+      }
+      const revision = history.revisions.find(candidate => candidate.id === input.revisionId);
+      if (!revision) throw new LocalReviewError(404, 'Validation revision not found');
+      if (!/^[a-f0-9]{40}$/i.test(revision.commitSha)) throw new LocalReviewError(409, 'Validation revision is not pinned to a complete Git commit');
+      const now = options.now();
+      const job: LocalReviewJob = { id: randomUUID(), taskId, revisionId: revision.id, repository: revision.repository, branch: revision.branch, commitSha: revision.commitSha,
+        actorId: actor.id, organizationId: actor.organizationId, deviceId: device.id, mode: input.mode, status: 'queued', createdAt: now, updatedAt: now };
+      jobs.set(job.id, job);
+      if (job.mode) guided.register({ ...job, platform: device.capabilities.platform, elevated: device.capabilities.elevated === true });
+      return jobDto(job);
+    },
+    async createWorktreeJob(actor: TaskActor, worktreeId: string, deviceId: string, source: 'published' | 'snapshot' = 'published', offerId?: string) {
+      const device = devices.get(deviceId);
+      if (!device || device.actorId !== actor.id || device.organizationId !== actor.organizationId || device.revoked || device.expiresAt <= options.now()) throw new LocalReviewError(404, 'Local computer not found');
+      if (device.offerId && device.offerId !== offerId) throw new LocalReviewError(404, 'Local computer not found for this chat');
+      if (!options.worktrees || !options.resolveBranch) throw new LocalReviewError(503, 'Repository workspaces are unavailable');
+      const worktree = (await options.worktrees.mine(actor)).find(entry => entry.id === worktreeId);
+      if (!worktree) throw new LocalReviewError(404, 'Owned worktree not found');
+      let autonomy: 'repository-user' | undefined;
+      if (offerId) {
+        const offer = ownedOffer(actor, offerId);
+        if (offer.worktreeId !== worktreeId || offer.repository !== worktree.repository || offer.branch !== worktree.branch) throw new LocalReviewError(409, 'The offer belongs to another worktree or branch');
+        if (device.offerId !== offer.id) throw new LocalReviewError(404, 'Local computer not found for this chat');
+        autonomy = offer.autonomy;
+        // Starting twice from the same chat (two cards, a retry click) must not hide the active job behind an empty duplicate.
+        const active = [...jobs.values()].find(job => job.offerId === offer.id && job.deviceId === deviceId && !['failed', 'stopped', 'stop_requested'].includes(job.status));
+        if (active) return jobDto(active);
+      }
+      if (!worktree.changes?.headSha) throw new LocalReviewError(503, 'Worktree source cannot be verified');
+      const expected = worktree.changes.headSha;
+      if (!/^[a-f0-9]{40}$/i.test(expected)) throw new LocalReviewError(409, 'Worktree has no complete Git commit');
+      if (source === 'snapshot') {
+        if ([...jobs.values()].filter(job => job.actorId === actor.id && job.organizationId === actor.organizationId && job.snapshot && !['stopped', 'failed'].includes(job.status)).length >= 2) throw new LocalReviewError(409, 'Stop an existing workspace snapshot review before starting another');
+        if (!options.assertRepositoryAccess) throw new LocalReviewError(503, 'GitHub repository access cannot be verified');
+        await options.assertRepositoryAccess(actor, worktree.repository);
+        let frozen: Awaited<ReturnType<WorktreeActions['capture']>>;
+        try { frozen = await options.worktrees.capture(actor, worktreeId); }
+        catch { throw new LocalReviewError(409, 'Worktree snapshot contains unsupported, sensitive or changing files'); }
+        if (frozen.repository !== worktree.repository || frozen.branch !== worktree.branch || frozen.headSha.toLowerCase() !== expected.toLowerCase()) throw new LocalReviewError(409, 'Worktree changed during snapshot capture');
+        const now = options.now();
+        const job: LocalReviewJob = { id: randomUUID(), worktreeId, ...(offerId ? { offerId } : {}), repository: worktree.repository, branch: worktree.branch, commitSha: expected,
+          sourceKind: 'worktree-snapshot', sourceDigest: frozen.snapshot.digest, snapshot: frozen.snapshot,
+          actorId: actor.id, organizationId: actor.organizationId, deviceId, mode: 'guided', ...(autonomy ? { autonomy } : {}), status: 'awaiting_source_approval', createdAt: now, updatedAt: now };
+        jobs.set(job.id, job);
+        guided.register({ ...job, platform: device.capabilities.platform, elevated: device.capabilities.elevated === true });
+        const expiry = setTimeout(() => {
+          const active = jobs.get(job.id);
+          if (!active?.snapshot) return;
+           active.snapshot = undefined;
+          outputs.delete(active.id);
+          if (!['failed', 'stopped'].includes(active.status)) {
+            active.status = active.status === 'awaiting_source_approval' || active.status === 'queued' ? 'stopped' : 'stop_requested';
+            guided.stop({ id: active.actorId, organizationId: active.organizationId }, active.id);
+          }
+        }, tokenLifetimeMs);
+        expiry.unref();
+        return jobDto(job);
+      }
+      if (worktree.changes.uncommitted || worktree.changes.unpushed) throw new LocalReviewError(409, 'This worktree contains unpublished changes; choose an explicitly approved snapshot instead of silently testing older code');
+      let published: string;
+      try { published = await options.resolveBranch(actor, worktree.repository, worktree.branch); }
+      catch (error) {
+        if (error instanceof LocalReviewError) throw error;
+        throw new LocalReviewError(503, 'Published branch could not be verified');
+      }
+      if (!/^[a-f0-9]{40}$/i.test(published) || published.toLowerCase() !== expected.toLowerCase()) throw new LocalReviewError(409, 'Worktree HEAD differs from the published branch; publish or reconcile it before local testing');
+      const now = options.now();
+      const job: LocalReviewJob = { id: randomUUID(), worktreeId, ...(offerId ? { offerId } : {}), sourceKind: 'published-commit', repository: worktree.repository, branch: worktree.branch, commitSha: published,
+        actorId: actor.id, organizationId: actor.organizationId, deviceId, mode: 'guided', ...(autonomy ? { autonomy } : {}), status: 'queued', createdAt: now, updatedAt: now };
+      jobs.set(job.id, job);
+      guided.register({ ...job, sourceKind: 'published-commit', platform: device.capabilities.platform, elevated: device.capabilities.elevated === true });
+      record(job.id, `Queued ${job.repository}@${job.commitSha.slice(0, 8)}; waiting for the runner.`);
+      return jobDto(job);
+    },
+    approveSource(actor: TaskActor, id: string, digest: string) {
+      const job = ownedJob(actor, id);
+      if (job.status !== 'awaiting_source_approval' || job.sourceKind !== 'worktree-snapshot' || !job.snapshot || job.sourceDigest !== digest || options.now().getTime() - job.createdAt.getTime() > 10 * 60_000) throw new LocalReviewError(409, 'Snapshot changed or approval expired; capture it again');
+      job.status = 'queued'; job.updatedAt = options.now();
+      return jobDto(job);
+    },
+    async sourceSnapshot(token: string | undefined, id: string) {
+      const resolved = await actorFor(token);
+      if (!resolved) throw new LocalReviewError(401, 'Runner authorization expired');
+      const job = ownedRunnerJob(resolved.device, id);
+      if (job.sourceKind !== 'worktree-snapshot' || !job.snapshot || job.status !== 'inspecting') throw new LocalReviewError(409, 'Source transfer has not been approved for inspection');
+      return { worktreeId: job.worktreeId, commitSha: job.commitSha, digest: job.sourceDigest, files: job.snapshot.files };
+    },
+    getJob(actor: TaskActor, id: string) { return jobView(actor, ownedJob(actor, id)); },
+    getSnapshotFile(actor: TaskActor, id: string, path: string) {
+      const job = ownedJob(actor, id);
+      if (job.sourceKind !== 'worktree-snapshot' || !job.snapshot || !job.sourceDigest) throw new LocalReviewError(409, 'This review has no frozen workspace snapshot');
+      const file = job.snapshot.files.find(candidate => candidate.path === path);
+      if (!file) throw new LocalReviewError(404, 'Snapshot file not found');
+      if (file.size > 8192) throw new LocalReviewError(409, 'Snapshot file is too large for agent analysis');
+      const bytes = Buffer.from(file.content, 'base64');
+      if (bytes.length !== file.size || createHash('sha256').update(bytes).digest('hex') !== file.sha256) throw new LocalReviewError(409, 'Snapshot file integrity failed');
+      const content = bytes.toString('utf8');
+      if (/-----BEGIN [A-Z ]*PRIVATE KEY-----|(?:password|api[_-]?key|auth[_-]?token|private[_-]?key)\s*[:=]\s*["']?\S{12,}/i.test(content)) throw new LocalReviewError(409, 'Potential credential content; do not share through Chat');
+      return content;
+    },
+    listGuided(actor: TaskActor) { return [...jobs.values()].filter(job => job.mode && job.actorId === actor.id && job.organizationId === actor.organizationId).map(job => this.getJob(actor, job.id)); },
+    async getAgentOutput(actor: TaskActor & { sessionId?: string }, id: string) {
+      if (!actor.sessionId || !options.chat) throw new LocalReviewError(404, 'Chat session not found');
+      await options.chat.thread(actor.sessionId, actor).catch(() => { throw new LocalReviewError(404, 'Chat session not found'); });
+      const job = ownedJob(actor, id);
+      const offer = job.offerId ? offers.get(job.offerId) : undefined;
+      if (!offer || offer.sessionId !== actor.sessionId || offer.actorId !== actor.id || offer.organizationId !== actor.organizationId) throw new LocalReviewError(404, 'Local review job not found in this chat');
+      const output = outputs.get(id);
+      if (!output) return { text: '', truncated: false };
+      const redacted = redactOutput(output.text);
+      const text = Buffer.from(redacted, 'utf8').subarray(0, 8192).toString('utf8').replace(/\uFFFD$/, '');
+      return { text, truncated: output.truncated || Buffer.byteLength(redacted, 'utf8') > 8192 };
+    },
+    proposeGuided(actor: TaskActor, id: string, input: unknown) {
+      const job = ownedJob(actor, id);
+      if (!job.mode || job.status !== 'plan_ready') throw new LocalReviewError(409, 'Guided analysis is not ready');
+      const fields = parseActionProposal({ ...input as object, actionId: 'pending', ...(job.taskId ? { taskId: job.taskId } : { worktreeId: job.worktreeId, sourceKind: job.sourceKind, ...(job.sourceDigest ? { sourceDigest: job.sourceDigest } : {}) }),
+        deviceId: job.deviceId, actorId: job.actorId, organizationId: job.organizationId,
+        repository: job.repository, revision: job.commitSha, expiresAt: new Date(options.now().getTime() + 600_000).toISOString() });
+      try {
+        const proposal = guided.propose(actor, id, fields);
+        outputs.delete(id);
+        const command = [fields.executable, ...fields.args].join(' ').slice(0, 160);
+        record(id, guided.get(actor, id).state === 'awaiting_approval' ? `Proposed on ${fields.target}: ${command}. Waiting for your approval.` : `Approved under this session's consent on ${fields.target}: ${command}.`);
+        return proposal;
+      }
+      catch (error) { throw new LocalReviewError(409, error instanceof Error ? error.message : 'Invalid proposal'); }
+    },
+    approveGuided(actor: TaskActor, id: string, digest: string, confirmation?: string) {
+      ownedJob(actor, id);
+      try { const approved = guided.approve(actor, id, digest, confirmation); record(id, 'You approved the action; sending it to the runner.'); return approved; }
+      catch (error) { throw new LocalReviewError(409, error instanceof Error ? error.message : 'Approval rejected'); }
+    },
+    async guidedAnalysis(token: string | undefined, id: string, evidence: { paths: string[]; notes?: string[] }) {
+      const resolved = await actorFor(token);
+      if (!resolved) throw new LocalReviewError(401, 'Runner authorization expired');
+      const job = ownedRunnerJob(resolved.device, id);
+      if (!job.mode || job.status !== 'inspecting') throw new LocalReviewError(409, 'Not waiting for guided analysis');
+      let result;
+      try { result = guided.analysis(resolved.device.id, id, evidence); }
+      catch { throw new LocalReviewError(409, 'Invalid or stale analysis'); }
+      job.status = 'plan_ready'; job.updatedAt = options.now();
+      record(job.id, 'Inspection received; the agent is preparing the next action.');
+      notifyLocalEvent(resolved.actor, job, 'analysis', `Pinned revision ${job.commitSha} inspected for ${job.repository} on the selected ${job.branch} branch. Review the job and propose the next bounded project-local action.`);
+      return result;
+    },
+    async guidedResult(token: string | undefined, id: string, digest: string, result: { outcome: 'completed' | 'failed' | 'incompatible'; summary: string }) {
+      const resolved = await actorFor(token);
+      if (!resolved) throw new LocalReviewError(401, 'Runner authorization expired');
+      const job = ownedRunnerJob(resolved.device, id);
+      if (!job.mode || job.status === 'stop_requested' || job.status === 'stopped') throw new LocalReviewError(409, 'Job is not accepting results');
+      try {
+        const completed = guided.complete(resolved.device.id, id, digest, result);
+        record(id, `Action ${result.outcome}: ${result.summary}`);
+        notifyLocalEvent(resolved.actor, job, 'result', `Action outcome: ${result.outcome}. Runner summary: ${result.summary}`, digest, result.outcome === 'completed');
+        return completed;
+      }
+      catch { throw new LocalReviewError(409, 'Invalid or stale action result'); }
+    },
+    async runnerActivity(token: string | undefined, id: string, message: string) {
+      const resolved = await actorFor(token);
+      if (!resolved) throw new LocalReviewError(401, 'Runner authorization expired');
+      const job = ownedRunnerJob(resolved.device, id);
+      if (['stopped', 'failed'].includes(job.status) && !activity.has(id)) throw new LocalReviewError(409, 'Job is not accepting activity');
+      record(id, message);
+      return { accepted: true };
+    },
+    async guidedOutput(token: string | undefined, id: string, input: { digest: string; text: string; truncated: boolean }) {
+      const resolved = await actorFor(token);
+      if (!resolved) throw new LocalReviewError(401, 'Runner authorization expired');
+      const job = ownedRunnerJob(resolved.device, id);
+      if (!job.mode || job.status !== 'plan_ready') throw new LocalReviewError(409, 'Job is not accepting output');
+      try { guided.assertRunning(resolved.device.id, id, input.digest); }
+      catch { throw new LocalReviewError(409, 'Invalid or stale action output'); }
+      const text = cleanText(input.text);
+      for (const existing of jobs.values()) if (existing.deviceId === job.deviceId && existing.id !== id) outputs.delete(existing.id);
+      if (!outputs.has(id) && outputs.size >= 32) outputs.delete(outputs.keys().next().value!);
+      outputs.set(id, { text, truncated: input.truncated });
+      return { accepted: true };
+    },
+    approve(actor: TaskActor, id: string, step: 'install' | 'start', planHash: string) {
+      const job = ownedJob(actor, id);
+      if (job.mode) throw new LocalReviewError(409, 'Use guided action approval');
+      if (!job.plan || !job.planHash || !timingSafeEqual(Buffer.from(job.planHash), Buffer.from(planHash))) throw new LocalReviewError(409, 'Review plan changed; inspect it again before approval');
+      if (step === 'install' && job.status === 'plan_ready') job.status = 'installing';
+      else if (step === 'start' && job.status === 'awaiting_start') job.status = 'starting';
+      else throw new LocalReviewError(409, 'This review step is not waiting for approval');
+      job.updatedAt = options.now();
+      return jobDto(job);
+    },
+    stop(actor: TaskActor, id: string) {
+      const job = ownedJob(actor, id);
+      outputs.delete(id);
+      if (['failed', 'stopped'].includes(job.status)) return jobDto(job);
+      if (job.mode) guided.stop(actor, id);
+      job.snapshot = undefined;
+      // Only an undispatched job can be stopped without notifying the runner.
+      job.status = job.status === 'queued' || job.status === 'awaiting_source_approval' ? 'stopped' : 'stop_requested';
+      job.updatedAt = options.now();
+      return jobDto(job);
+    },
+    async next(token: string | undefined) {
+      const resolved = await actorFor(token);
+      if (!resolved) throw new LocalReviewError(401, 'Local runner authorization expired');
+      const { device } = resolved;
+      const candidates = [...jobs.values()].filter(job => job.deviceId === device.id && !['ready', 'failed', 'stopped'].includes(job.status)).sort((left, right) => left.createdAt.getTime() - right.createdAt.getTime());
+      const stop = candidates.find(job => job.status === 'stop_requested');
+      if (stop) return { job: runnerJob(stop, 'stop') };
+      const action = guided.next(device.id);
+      if (action) { const job = jobs.get(action.id)!; record(job.id, 'Runner started the approved action.'); return { job: { ...runnerJob(job, 'execute'), proposal: action.action, digest: action.digest } }; }
+      const active = candidates.find(job => job.status === 'queued' || job.status === 'installing' || job.status === 'starting');
+      if (!active) return { job: null };
+      if (active.status === 'queued') { active.status = 'inspecting'; active.updatedAt = options.now(); record(active.id, 'Runner picked up the inspection.'); return { job: runnerJob(active, 'inspect') }; }
+      if (active.status === 'installing') return { job: runnerJob(active, 'install') };
+      if (active.status === 'starting') return { job: runnerJob(active, 'start') };
+      if (active.status === 'stop_requested') return { job: runnerJob(active, 'stop') };
+      return { job: null };
+    },
+    async submitPlan(token: string | undefined, id: string, input: unknown) {
+      const resolved = await actorFor(token);
+      if (!resolved) throw new LocalReviewError(401, 'Local runner authorization expired');
+      const job = ownedRunnerJob(resolved.device, id);
+      if (job.mode) throw new LocalReviewError(409, 'Guided job cannot submit fixed plan');
+      if (job.status !== 'inspecting') throw new LocalReviewError(409, 'The local review is not waiting for a plan');
+      let plan: LocalReviewPlan;
+      try { plan = validateLocalReviewPlan(input, job.commitSha); }
+      catch (error) { throw new LocalReviewError(400, error instanceof Error ? error.message : 'Invalid local review plan'); }
+      job.plan = plan;
+      job.planHash = hash(JSON.stringify(plan));
+      job.status = 'plan_ready';
+      job.updatedAt = options.now();
+      return jobDto(job);
+    },
+    async updateState(token: string | undefined, id: string, input: { state: 'installed' | 'ready' | 'failed' | 'stopped'; previewUrl?: string; failure?: z.infer<typeof localReviewFailureSchema> }) {
+      const resolved = await actorFor(token);
+      if (!resolved) throw new LocalReviewError(401, 'Local runner authorization expired');
+      const job = ownedRunnerJob(resolved.device, id);
+      if (input.state === 'installed' && job.status === 'installing') job.status = 'awaiting_start';
+      else if (input.state === 'ready' && job.status === 'starting') {
+        if (!input.previewUrl || !isLoopbackPreviewUrl(input.previewUrl)) throw new LocalReviewError(409, 'Preview must bind to a loopback address');
+        job.previewUrl = input.previewUrl;
+        job.status = 'ready';
+      } else if (input.state === 'failed' && !['stopped', 'failed'].includes(job.status)) {
+        outputs.delete(id);
+        job.failure = input.failure ?? 'preview-failed';
+        record(id, `Failed (${job.failure}).`);
+        job.status = 'failed';
+        job.snapshot = undefined;
+        // A failed inspection must reach the agent immediately, or the person only sees a silent card.
+        notifyLocalEvent(resolved.actor, job, 'result', `The local inspection failed with ${job.failure}. Explain the cause and the exact fix the person must do on this computer; do not propose project commands until it is resolved.`);
+      } else if (input.state === 'stopped' && job.status === 'stop_requested') { outputs.delete(id); job.status = 'stopped'; }
+      else throw new LocalReviewError(409, 'Unexpected local review state');
+      job.updatedAt = options.now();
+      return jobDto(job);
+    },
+  };
+}
+
+export type LocalReviewRuntime = ReturnType<typeof createLocalReviewRuntime>;
+
+export function registerLocalReviewRoutes(server: FastifyInstance, options: {
+  runtime: LocalReviewRuntime;
+  launcherOrigin?: () => Promise<string>;
+  authorize: (request: FastifyRequest, reply: FastifyReply) => Promise<TaskActor | undefined>;
+}): void {
+  const route = (operation: (request: FastifyRequest, actor: TaskActor) => unknown, created = false) => async (request: FastifyRequest, reply: FastifyReply) => {
+    const actor = await options.authorize(request, reply);
+    if (!actor) return;
+    try { return reply.code(created ? 201 : 200).send(await operation(request, actor)); }
+    catch (error) {
+      if (error instanceof LocalReviewError) return reply.code(error.statusCode).send({ error: error.message });
+      if (error instanceof z.ZodError) return reply.code(400).send({ error: 'Invalid request' });
+      throw error;
+    }
+  };
+  const runnerToken = (request: FastifyRequest) => request.headers.authorization?.startsWith('Bearer ') ? request.headers.authorization.slice(7) : undefined;
+  const runnerRoute = (operation: (request: FastifyRequest) => Promise<unknown>) => async (request: FastifyRequest, reply: FastifyReply) => {
+    try { return reply.send(await operation(request)); }
+    catch (error) {
+      if (error instanceof LocalReviewError) return reply.code(error.statusCode).send({ error: error.message });
+      if (error instanceof z.ZodError) return reply.code(400).send({ error: 'Invalid request' });
+      throw error;
+    }
+  };
+  const idParam = (request: FastifyRequest) => z.strictObject({ id: z.string().uuid() }).parse(request.params).id;
+  const worktreeParam = (request: FastifyRequest) => z.strictObject({ id: z.union([z.string().regex(/^[a-f0-9]{8}$/i), z.string().uuid()]) }).parse(request.params).id;
+
+  server.post('/api/local-review/pairings', route(async (request, actor) => {
+    z.strictObject({}).parse(request.body ?? {});
+    return options.runtime.createPairing(actor);
+  }, true));
+  server.post('/api/local-review/pairings/request', { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (request, reply) => {
+    const parsed = z.strictObject({ offerId: z.string().uuid(), capabilities: localRunnerCapabilitiesSchema }).safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ error: 'Invalid request' });
+    try { return reply.code(201).send(options.runtime.requestPairing(parsed.data.offerId, parsed.data.capabilities)); }
+    catch (error) {
+      if (error instanceof LocalReviewError) return reply.code(error.statusCode).send({ error: error.message });
+      if (error instanceof z.ZodError) return reply.code(400).send({ error: 'Invalid request' });
+      throw error;
+    }
+  });
+  server.post('/api/local-review/pairings/:code/authorize', route((request, actor) => {
+    const { scope } = z.strictObject({ scope: z.literal('repository-user').optional() }).parse(request.body ?? {});
+    return options.runtime.authorizePairing(actor, z.strictObject({ code: z.string().min(6).max(64) }).parse(request.params).code, scope);
+  }));
+  server.post('/api/local-review/pairings/claim', { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (request, reply) => {
+    const parsed = z.strictObject({ code: z.string().min(6).max(128), capabilities: localRunnerCapabilitiesSchema, secret: z.string().min(32).max(128).optional() }).safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ error: 'Invalid request' });
+    try { return reply.code(201).send(await options.runtime.claim(parsed.data.code, parsed.data.capabilities, parsed.data.secret)); }
+    catch (error) {
+      if (error instanceof LocalReviewError) return reply.code(error.statusCode).send({ error: error.message });
+      throw error;
+    }
+  });
+  server.post('/api/chat/sessions/:id/local-review-connections', route(async (request, actor) => {
+    const { id } = z.strictObject({ id: z.string().min(1).max(128) }).parse(request.params);
+    return { offer: await options.runtime.createConnection({ ...actor, sessionId: id }) };
+  }, true));
+  server.post('/api/local-review/connections', route(async (request, actor) => {
+    z.strictObject({}).parse(request.body ?? {});
+    return { offer: await options.runtime.createConnection(actor) };
+  }, true));
+  server.post('/api/chat/sessions/:id/local-review-offers', route(async (request, actor) => {
+    const { id } = z.strictObject({ id: z.string().min(1).max(128) }).parse(request.params);
+    const { worktreeId } = z.strictObject({ worktreeId: z.union([z.string().regex(/^[a-f0-9]{8}$/i), z.string().uuid()]) }).parse(request.body);
+    return { offer: await options.runtime.createOffer({ ...actor, sessionId: id }, worktreeId) };
+  }, true));
+  server.get('/api/chat/sessions/:id/local-review', route(async (request, actor) => {
+    const view = await options.runtime.sessionView(actor, z.strictObject({ id: z.string().min(1).max(128) }).parse(request.params).id);
+    const origin = options.launcherOrigin ? await options.launcherOrigin() : requestOrigin(request.protocol, request.headers.host, request.headers['x-forwarded-proto'] as string | undefined);
+    const launcher = view.offer ? await launcherFor(origin, view.offer.id).catch(() => null) : null;
+    return { ...view, launcher };
+  }));
+  server.get('/api/local-review', route(async (request, actor) => {
+    const view = await options.runtime.connectionView(actor);
+    const origin = options.launcherOrigin ? await options.launcherOrigin() : requestOrigin(request.protocol, request.headers.host, request.headers['x-forwarded-proto'] as string | undefined);
+    const launcher = view.offer ? await launcherFor(origin, view.offer.id).catch(() => null) : null;
+    return { ...view, launcher };
+  }));
+  server.post('/api/chat/sessions/:id/local-review/disconnect', route((request, actor) => {
+    z.strictObject({}).parse(request.body ?? {});
+    return options.runtime.disconnectSession(actor, z.strictObject({ id: z.string().min(1).max(128) }).parse(request.params).id);
+  }));
+  server.post('/api/local-review/disconnect', route((request, actor) => {
+    z.strictObject({}).parse(request.body ?? {});
+    return options.runtime.disconnectConnection(actor);
+  }));
+  server.get('/api/local-review/runner.mjs', async (_request, reply) => {
+    try {
+      const { body, version } = await runnerBundle();
+      return reply.header('content-type', 'text/javascript; charset=utf-8')
+        .header('cache-control', 'public, max-age=31536000, immutable')
+        .header('x-runner-version', version).send(body);
+    } catch {
+      return reply.code(503).send({ error: 'The local runner build is not available on this server' });
+    }
+  });
+  server.get('/api/local-review/worktrees', route(async (_request, actor) => ({ worktrees: await options.runtime.worktrees(actor) }), true));
+  server.get('/api/local-review/devices', route(async (_request, actor) => ({ devices: await options.runtime.devices(actor) })));
+  server.delete('/api/local-review/devices/:id', route((request, actor) => options.runtime.revoke(actor, idParam(request))));
+  server.post('/api/tasks/:id/local-review/jobs', route(async (request, actor) => {
+    const { id } = z.strictObject({ id: z.string().uuid() }).parse(request.params);
+    const input = z.strictObject({ deviceId: z.string().uuid(), revisionId: z.string().uuid(), mode: z.literal('guided').optional() }).parse(request.body);
+    return { job: await options.runtime.createJob(actor, id, input) };
+  }, true));
+  server.post('/api/local-review/worktrees/:id/jobs', route(async (request, actor) => {
+    const { deviceId, source, offerId } = z.strictObject({ deviceId: z.string().uuid(), source: z.enum(['published', 'snapshot']).optional(), offerId: z.string().uuid().optional() }).parse(request.body);
+    return { job: await options.runtime.createWorktreeJob(actor, worktreeParam(request), deviceId, source, offerId) };
+  }, true));
+  server.get('/api/local-review/jobs/:id', route((request, actor) => ({ job: options.runtime.getJob(actor, idParam(request)) })));
+  server.post('/api/local-review/jobs/:id/source/approve', route((request, actor) => {
+    const { digest } = z.strictObject({ digest: z.string().regex(/^[a-f0-9]{64}$/) }).parse(request.body);
+    return { job: options.runtime.approveSource(actor, idParam(request), digest) };
+  }));
+  server.post('/api/local-review/jobs/:id/actions', route((request, actor) => ({ ...options.runtime.proposeGuided(actor, idParam(request), request.body) }), true));
+  server.post('/api/local-review/jobs/:id/actions/approve', route((request, actor) => {
+    const { digest, confirmation } = z.strictObject({ digest: z.string().regex(/^[a-f0-9]{64}$/), confirmation: z.literal('install').optional() }).parse(request.body);
+    return { job: options.runtime.approveGuided(actor, idParam(request), digest, confirmation) };
+  }));
+  server.post('/api/local-review/jobs/:id/approve', route((request, actor) => {
+    const { step, planHash } = z.strictObject({ step: z.enum(['install', 'start']), planHash: z.string().regex(/^[a-f0-9]{64}$/) }).parse(request.body);
+    return { job: options.runtime.approve(actor, idParam(request), step, planHash) };
+  }));
+  server.post('/api/local-review/jobs/:id/stop', route((request, actor) => {
+    z.strictObject({ confirmation: z.literal('stop') }).parse(request.body);
+    return { job: options.runtime.stop(actor, idParam(request)) };
+  }));
+  server.post('/api/local-review/runner/next', { config: { rateLimit: { max: 120, timeWindow: '1 minute' } } }, runnerRoute(request => {
+    z.strictObject({}).parse(request.body ?? {});
+    return options.runtime.next(runnerToken(request));
+  }));
+  server.post('/api/local-review/runner/jobs/:id/plan', runnerRoute(request => {
+    const id = idParam(request);
+    const { plan } = z.strictObject({ plan: z.unknown() }).parse(request.body);
+    return options.runtime.submitPlan(runnerToken(request), id, plan).then(job => ({ job }));
+  }));
+  server.post('/api/local-review/runner/jobs/:id/analysis', runnerRoute(request => {
+    const evidence = z.strictObject({ paths: z.array(z.string().min(1).max(256)).max(200), notes: z.array(z.string().max(512)).max(20).optional() }).parse(request.body);
+    return options.runtime.guidedAnalysis(runnerToken(request), idParam(request), evidence).then(job => ({ job }));
+  }));
+  server.post('/api/local-review/runner/jobs/:id/activity', { config: { rateLimit: { max: 240, timeWindow: '1 minute' } } }, runnerRoute(request => {
+    const { message } = z.strictObject({ message: z.string().min(1).max(300) }).parse(request.body);
+    return options.runtime.runnerActivity(runnerToken(request), idParam(request), message);
+  }));
+  server.get('/api/local-review/runner/jobs/:id/snapshot', runnerRoute(request => options.runtime.sourceSnapshot(runnerToken(request), idParam(request))));
+  server.post('/api/local-review/runner/jobs/:id/output', { bodyLimit: 200 * 1024, config: { rateLimit: { max: 120, timeWindow: '1 minute' } } }, runnerRoute(request => {
+    const input = z.strictObject({ digest: z.string().regex(/^[a-f0-9]{64}$/), text: z.string().refine(text => Buffer.byteLength(text, 'utf8') <= 32768), truncated: z.boolean() }).parse(request.body);
+    return options.runtime.guidedOutput(runnerToken(request), idParam(request), input);
+  }));
+  server.post('/api/local-review/runner/jobs/:id/result', runnerRoute(request => {
+    const result = z.strictObject({ digest: z.string().regex(/^[a-f0-9]{64}$/), outcome: z.enum(['completed', 'failed', 'incompatible']), summary: z.string().max(1000) }).parse(request.body);
+    return options.runtime.guidedResult(runnerToken(request), idParam(request), result.digest, result).then(job => ({ job }));
+  }));
+  server.post('/api/local-review/runner/jobs/:id/state', runnerRoute(request => {
+    const id = idParam(request);
+    const input = z.strictObject({ state: z.enum(['installed', 'ready', 'failed', 'stopped']), previewUrl: z.string().max(2048).optional(), failure: localReviewFailureSchema.optional() }).parse(request.body);
+    return options.runtime.updateState(runnerToken(request), id, input).then(job => ({ job }));
+  }));
+}

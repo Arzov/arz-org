@@ -1,0 +1,146 @@
+import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { ApiError, request, type User } from './api';
+import type { Agent, CatalogData } from './Catalog';
+import { Confirm, expired, keyFrom, MarkdownField, recorded, send, typedKey, useWrite, VersionHistory, writeFailure, type RecordedTask, type Version } from './Definitions';
+import { Modal } from './Modal';
+import { Badge } from './ui/Badge';
+import { Button } from './ui/Button';
+import { Checkbox } from './ui/Checkbox';
+import { Field } from './ui/Field';
+import { Menu } from './ui/Menu';
+import { Notice } from './ui/Notice';
+import { PageHeader } from './ui/PageHeader';
+import { Select } from './ui/Select';
+
+interface Draft { key: string; name: string; description: string; reportsTo: string; skills: string[]; instructions: string; note: string }
+
+/** Creates or edits an agent. Admin changes apply immediately and are recorded as a closed ORG task. */
+function AgentEditor({ agent, data, onClose, onSaved, onSessionExpired }: {
+  agent?: Agent; data: CatalogData; onClose: () => void; onSaved: (message: string) => void; onSessionExpired: () => void;
+}) {
+  const primary = data.agents.find(entry => !entry.reportsTo)?.key ?? '';
+  const [draft, setDraft] = useState<Draft>({ key: agent?.key ?? '', name: '', description: '', reportsTo: agent ? '' : primary, skills: [], instructions: '', note: '' });
+  const [version, setVersion] = useState<number | null>(null);
+  const [versions, setVersions] = useState<Version[]>([]);
+  const [loading, setLoading] = useState(!!agent);
+  const [keyEdited, setKeyEdited] = useState(false);
+  const { pending, error, setError, run } = useWrite(onSessionExpired);
+
+  useEffect(() => {
+    if (!agent) return;
+    const controller = new AbortController();
+    void request(`/api/agents/${encodeURIComponent(agent.key)}`, undefined, controller.signal).then(response => response.json() as Promise<{ agent: Agent; instructions: string; versions: Version[] }>)
+      .then(({ agent: current, instructions, versions }) => {
+        if (controller.signal.aborted) return;
+        const version = current.version;
+        if (typeof version !== 'number' || !Number.isSafeInteger(version) || version < 1) throw new Error('Invalid agent version');
+        setDraft({ key: current.key, name: current.name, description: current.description ?? '', reportsTo: current.reportsTo ?? '', skills: current.skills ?? [], instructions, note: '' });
+        setVersion(version); setVersions(versions); setLoading(false);
+      })
+      .catch(caught => {
+        if (controller.signal.aborted) return;
+        if (expired(caught)) onSessionExpired();
+        else { setError(writeFailure(caught, 'Unable to load the current instructions.')); setLoading(false); }
+      });
+    return () => controller.abort();
+  }, [agent, onSessionExpired, setError]);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (pending || !ready) return;
+    const { key, note, reportsTo, ...fields } = draft;
+    const body = { ...fields, reportsTo: reportsTo || null, ...note.trim() ? { note: note.trim() } : {} };
+    const result = await run(async () => {
+      try {
+        return agent
+          ? await send<{ task: RecordedTask }>(`/api/agents/${encodeURIComponent(agent.key)}`, { ...body, version }, 'PUT')
+          : await send<{ task: RecordedTask }>('/api/agents', { key, ...body });
+      } catch (caught) {
+        if (agent && caught instanceof ApiError && caught.status === 409) throw new ApiError(409, `${caught.detail ?? 'Agent version conflict.'} Your draft is unchanged. Copy it before closing and reopening this editor to reload the current version.`);
+        throw caught;
+      }
+    }, 'Unable to save the agent.');
+    if (result) onSaved(recorded('Saved.', result.task));
+  }
+
+  const assignable = data.skills.filter(skill => skill.scope === 'organization');
+  const unavailable = draft.skills.filter(name => !assignable.some(skill => skill.key === name));
+  const builtins = data.skills.filter(skill => skill.scope === 'builtin');
+  const managers = data.agents.filter(entry => entry.key !== draft.key && !entry.reportsTo);
+  const toggle = (key: string, on: boolean) => setDraft(current => ({ ...current, skills: on ? [...current.skills, key] : current.skills.filter(entry => entry !== key) }));
+  const ready = !loading && (!agent || version !== null) && !!draft.key && !!draft.name.trim() && !!draft.description.trim() && !!draft.instructions.trim();
+  return <Modal title={agent ? `Edit ${agent.name}` : 'New agent'} onClose={onClose} busy={pending}>
+    <form onSubmit={submit} aria-busy={pending || loading}><fieldset disabled={pending || loading}>
+      <div className="field-pair">
+        <Field id="agent-name" label="Name"><input id="agent-name" maxLength={60} required value={draft.name}
+          onChange={event => { const name = event.target.value; setDraft(current => ({ ...current, name, key: agent || keyEdited ? current.key : keyFrom(name, 40) })); }} /></Field>
+        {!agent && <Field id="agent-key" label="Key" hint="Lowercase identifier; it cannot change later.">
+          <input id="agent-key" className="mono" maxLength={40} required aria-describedby="agent-key-hint" value={draft.key}
+            onChange={event => { const key = typedKey(event.target.value, 40); setKeyEdited(true); setDraft(current => ({ ...current, key })); }} /></Field>}
+      </div>
+      <Field id="agent-reports" label="Reports to"><Select id="agent-reports" value={draft.reportsTo} onChange={reportsTo => setDraft({ ...draft, reportsTo })}
+        options={[{ value: '', label: 'Nobody (primary agent, available in Chat)' }, ...managers.map(entry => ({ value: entry.key, label: `${entry.name} (subagent reports to this primary agent)` }))]} /></Field>
+      <Field id="agent-description" label="What it does"><textarea id="agent-description" rows={3} maxLength={400} required value={draft.description} onChange={event => setDraft({ ...draft, description: event.target.value })} /></Field>
+      <fieldset className="skill-picker"><legend>Skills</legend>
+        <ul>{assignable.map(skill => <li key={skill.key} title={skill.description}><Checkbox id={`agent-skill-${skill.key}`} label={skill.name} checked={draft.skills.includes(skill.key)} onChange={on => toggle(skill.key, on)} /></li>)}
+          {unavailable.map(name => <li key={name}><Checkbox id={`agent-skill-${name}`} label={`${name} (unavailable)`} checked onChange={on => toggle(name, on)} /></li>)}</ul>
+      </fieldset>
+      {!!builtins.length && <div className="builtin-skills"><span className="card-label">Built-in skills <Badge tone="brand">Always active</Badge></span>
+        <ul className="chip-list" aria-label="Always active">{builtins.map(skill => <li key={skill.key} className="chip" title={skill.description}>{skill.name}</li>)}</ul></div>}
+      <MarkdownField id="agent-instructions" label="Instructions" value={draft.instructions} onChange={instructions => setDraft({ ...draft, instructions })}
+        hint={loading ? 'Loading the current instructions…' : 'Markdown the runtime gives the agent as its role and rules.'} />
+      <Field id="agent-note" label="Change note (optional)"><input id="agent-note" maxLength={200} value={draft.note} onChange={event => setDraft({ ...draft, note: event.target.value })} /></Field>
+    </fieldset>
+      {agent && !loading && <VersionHistory versions={versions} />}
+      {error && <Notice tone="error">{error}</Notice>}
+      <div className="form-actions"><Button variant="ghost" disabled={pending} onClick={onClose}>Cancel</Button><Button variant="primary" type="submit" disabled={pending || !ready}>{pending ? 'Saving…' : 'Save agent'}</Button></div>
+    </form>
+  </Modal>;
+}
+
+/** Agents as an organization chart. Admins create, edit and delete them; everyone else reads. */
+export function AgentsPage({ data, user, onSessionExpired, onChanged }: { data: CatalogData; user: User; onSessionExpired: () => void; onChanged: () => void }) {
+  const admin = user.role === 'admin';
+  const [editing, setEditing] = useState<{ agent?: Agent } | null>(null);
+  const [deleting, setDeleting] = useState<Agent | null>(null);
+  const [notice, setNotice] = useState('');
+  const removal = useWrite(onSessionExpired);
+  const skill = (key: string) => data.skills.find(entry => entry.key === key);
+  const known = new Set(data.agents.map(agent => agent.key));
+  // An agent whose manager is missing from the catalog is still shown, as a root.
+  const roots = data.agents.filter(agent => !agent.reportsTo || !known.has(agent.reportsTo));
+  const reports = (key: string) => data.agents.filter(agent => agent.reportsTo === key && agent.key !== key);
+  function saved(message: string) { setEditing(null); setDeleting(null); setNotice(message); onChanged(); }
+  async function remove(agent: Agent) {
+    const result = await removal.run(() => send<{ task: RecordedTask }>(`/api/agents/${encodeURIComponent(agent.key)}`, undefined, 'DELETE'), 'Unable to delete the agent.');
+    if (result) saved(recorded(`${agent.name} was deleted.`, result.task));
+  }
+  const node = (agent: Agent): ReactNode => {
+    const team = reports(agent.key);
+    return <li className="org-node" key={agent.key}>
+      <article className="card agent-card" aria-labelledby={`agent-${agent.key}`}>
+        <div className="card-title"><h2 id={`agent-${agent.key}`}>{agent.name}</h2><Badge tone={agent.reportsTo ? 'solid' : 'brand'}>{agent.reportsTo ? `Reports to ${data.agents.find(entry => entry.key === agent.reportsTo)?.name ?? agent.reportsTo}` : 'Primary'}</Badge></div>
+        <p className="card-description">{agent.description || 'No description yet.'}</p>
+        {!!agent.skills?.length && <div className="card-section"><span className="card-label">Skills</span>
+          <ul className="chip-list">{agent.skills.map(key => <li key={key} className="chip" title={skill(key)?.description}>{skill(key)?.name ?? key}</li>)}</ul></div>}
+        {(admin || !!team.length) && <div className="card-actions">{!!team.length && <span className="org-team">{team.length} {team.length === 1 ? 'subagent' : 'subagents'}</span>}
+          {admin && <><Button icon={Pencil} aria-label={`Edit ${agent.name}`} onClick={() => { setNotice(''); setEditing({ agent }); }}>Edit</Button>
+            <Menu label={`Actions for ${agent.name}`} actions={[{ label: 'Delete agent', icon: Trash2, danger: true, onSelect: () => { setNotice(''); removal.setError(''); setDeleting(agent); } }]} /></>}</div>}
+      </article>
+      {!!team.length && <ul className="org-level" aria-label={`Reports to ${agent.name}`}>{team.map(node)}</ul>}
+    </li>;
+  };
+  return <div className="catalog">
+    <PageHeader title="Agents" description={admin ? 'Primary agents work in Chat; subagents are reached by delegation.' : 'Primary agents work in Chat; subagents are reached by delegation. Only admins change agents.'}
+      actions={admin && <Button variant="primary" icon={Plus} onClick={() => { setNotice(''); setEditing({}); }}>New agent</Button>} />
+    {notice && <Notice tone="success">{notice}</Notice>}
+    {/* Organization chart: primary agents on top, each subagent under the agent it reports to. */}
+    <div className="org-chart">{!!roots.length && <ul className="org-level" aria-label="Organization chart">{roots.map(node)}</ul>}</div>
+    {!data.agents.length && <p className="muted">No agents yet.</p>}
+    {editing && <AgentEditor agent={editing.agent} data={data} onSessionExpired={onSessionExpired} onClose={() => setEditing(null)} onSaved={saved} />}
+    {deleting && <Confirm title={`Delete ${deleting.name}?`} action="Delete agent" pending={removal.pending} error={removal.error} onClose={() => setDeleting(null)} onConfirm={() => void remove(deleting)}>
+      <p>{deleting.name} stops working in Chat and delegation immediately. The change is recorded as an ORG task.</p>
+    </Confirm>}
+  </div>;
+}
