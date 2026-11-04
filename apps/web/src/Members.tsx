@@ -24,7 +24,7 @@ export function InviteMember({ onSessionExpired }: { onSessionExpired: () => voi
   const [name, setName] = useState('');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
-  const [invitation, setInvitation] = useState<{ link: string; expiresAt: string } | null>(null);
+  const [invitation, setInvitation] = useState<{ link: string; expiresAt: string; published: boolean } | null>(null);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -34,11 +34,12 @@ export function InviteMember({ onSessionExpired }: { onSessionExpired: () => voi
     setInvitation(null);
     try {
       const response = await request('/api/invitations', { email: email.trim(), name: name.trim() });
-      const data = await response.json() as { invitationToken: string; expiresAt: string };
+      const data = await response.json() as { invitationToken: string; expiresAt: string; origin?: string | null };
       if (!data.invitationToken || !data.expiresAt) throw new Error('Invalid invitation response');
-      const url = new URL(window.location.pathname, window.location.origin);
+      // A published app links to its public address; otherwise the link keeps this browser's own origin.
+      const url = new URL(window.location.pathname, data.origin || window.location.origin);
       url.hash = new URLSearchParams({ invite: data.invitationToken }).toString();
-      setInvitation({ link: url.href, expiresAt: data.expiresAt });
+      setInvitation({ link: url.href, expiresAt: data.expiresAt, published: Boolean(data.origin) });
       setEmail('');
       setName('');
     } catch (error) {
@@ -66,6 +67,7 @@ export function InviteMember({ onSessionExpired }: { onSessionExpired: () => voi
       <p>Copy this link and share it privately. It is shown only here and disappears when you leave or dismiss it.</p>
       <label htmlFor="invitation-link">Private invitation link</label>
       <input id="invitation-link" readOnly value={invitation.link} onFocus={event => event.target.select()} />
+      {!invitation.published && <p className="form-note">The app is not published, so this link uses this browser's address and may only open on this network.</p>}
       <p className="form-note">Expires: <time dateTime={invitation.expiresAt}>{invitation.expiresAt}</time></p>
       <button type="button" onClick={() => setInvitation(null)}>Dismiss private link</button>
     </div>}

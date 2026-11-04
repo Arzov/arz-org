@@ -114,10 +114,24 @@ describe('complete first-slice browser flows with mocked HTTP boundary', () => {
     await userEvent.type(screen.getByLabelText('Member email'), 'friend@example.com');
     await userEvent.click(screen.getByRole('button', { name: 'Create invitation' }));
     const link = await screen.findByLabelText('Private invitation link');
-    expect((link as HTMLInputElement).value).toContain('#invite=synthetic-invite');
+    expect((link as HTMLInputElement).value).toBe(`${window.location.origin}/#invite=synthetic-invite`);
+    expect(screen.getByText(/not published/)).toBeTruthy();
     fireEvent.focus(link);
     await userEvent.click(screen.getByRole('button', { name: 'Dismiss private link' }));
     expect(screen.queryByLabelText('Private invitation link')).toBeNull();
+  });
+
+  it('links invitations to the published address when the app is public', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => url === '/api/session' ? json({ user }) : url === '/api/catalog' ? json(catalog) : url === '/api/organization/members' ? json({ members: [] })
+      : json({ invitationToken: 'synthetic-invite', expiresAt: '2026-10-27T00:00:00Z', origin: 'https://org.example.com' }, 201)));
+    window.history.replaceState({}, '', '/#members');
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Invite a member' });
+    await userEvent.type(screen.getByLabelText('Member name'), 'Friend');
+    await userEvent.type(screen.getByLabelText('Member email'), 'friend@example.com');
+    await userEvent.click(screen.getByRole('button', { name: 'Create invitation' }));
+    expect(((await screen.findByLabelText('Private invitation link')) as HTMLInputElement).value).toBe('https://org.example.com/#invite=synthetic-invite');
+    expect(screen.queryByText(/not published/)).toBeNull();
   });
 
   it('handles invitation API errors and never shows admin controls to collaborators', async () => {

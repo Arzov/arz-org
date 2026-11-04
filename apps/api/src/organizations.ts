@@ -85,6 +85,8 @@ export function registerOrganizationRoutes(server: FastifyInstance, options: {
   /** One-time first-run token, present only while the server waits for setup. */
   setupToken: () => string | undefined;
   onSetupComplete: () => void;
+  /** Where invitation links point when the app is published; null keeps the inviting browser's own origin. */
+  invitationOrigin?: () => Promise<string | null>;
   now: () => Date;
 }): void {
   const { persistence, now } = options;
@@ -212,7 +214,7 @@ export function registerOrganizationRoutes(server: FastifyInstance, options: {
     if (!await persistence.issueInvitation(actor.organizationId, input.data.email, input.data.name, digest(invitationToken), expiresAt, actor.id)) {
       return fail(reply, 409, 'This person is already a member');
     }
-    return reply.code(201).send({ invitationToken, expiresAt: expiresAt.toISOString() });
+    return reply.code(201).send({ invitationToken, expiresAt: expiresAt.toISOString(), origin: await options.invitationOrigin?.() ?? null });
   });
   server.get('/api/invitations/:token', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (request, reply) => {
     const params = tokenInput.safeParse(request.params);
