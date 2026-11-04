@@ -118,7 +118,8 @@ async function copySource(repository: string, sha: string, name: string, signal?
     if (actual.toLowerCase() !== sha.toLowerCase()) throw new Error('Source mismatch');
     await command('docker', ['exec', '--user', '0', name, 'mkdir', '-p', '/workspace/source'], signal);
     await new Promise<void>((resolve, reject) => {
-      const options = { shell: false as const, signal, env: commandEnv() };
+      // As the person who cloned the source: under sudo, root would reach another Docker and distrust the clone.
+      const options = { shell: false as const, signal, ...asInvokingPerson(commandEnv()) };
       const archive = spawn('git', ['-C', source, '-c', 'core.hooksPath=/dev/null', 'archive', '--format=tar', sha], { ...options, stdio: ['ignore', 'pipe', 'ignore'] });
       const copy = spawn('docker', ['cp', '-', `${name}:/workspace/source`], { ...options, stdio: ['pipe', 'ignore', 'ignore'] });
       let archiveCode: number | null | undefined;
@@ -256,6 +257,7 @@ async function executeGuided(input: ReturnType<typeof parseActionProposal>, sour
   let spawnCwd = cwd;
   let spawnEnv: NodeJS.ProcessEnv | undefined;
   let containerName: string | undefined;
+  let containerIdentity: { uid?: number; gid?: number } = {};
   if (container) {
     const image = await imageFor(root, within);
     const project = composeProject(input.repository);
@@ -283,7 +285,10 @@ async function executeGuided(input: ReturnType<typeof parseActionProposal>, sour
       .catch(() => note('Could not hand the Docker volumes to your user; the command may fail with permission errors.'));
     containerName = `${project}-${service}-${randomUUID().slice(0, 8)}`;
     note(`Docker image ${image} ready; running ${input.executable} in Compose project ${project} (container ${containerName}).`);
-    spawnEnv = { PATH: process.env.PATH ?? '/usr/bin:/bin', LANG: 'C.UTF-8', ...process.env.DOCKER_HOST ? { DOCKER_HOST: process.env.DOCKER_HOST } : {}, ...process.env.HOME ? { HOME: process.env.HOME } : {} };
+    // Docker runs as the person, with their HOME, so it uses their Docker context (Docker Desktop) instead of root's.
+    const { env: dockerEnv, ...dockerUser } = asInvokingPerson({ PATH: process.env.PATH ?? '/usr/bin:/bin', LANG: 'C.UTF-8', ...process.env.DOCKER_HOST ? { DOCKER_HOST: process.env.DOCKER_HOST } : {}, ...process.env.HOME ? { HOME: process.env.HOME } : {} });
+    spawnEnv = dockerEnv;
+    containerIdentity = dockerUser;
     spawnCwd = root;
     args = composeRunArgs({ project, file, service, name: containerName, workdir, ...input.mode === 'service' && input.port ? { port: input.port } : {}, command: [input.executable, ...input.args] });
     executable = 'docker';
@@ -300,7 +305,7 @@ async function executeGuided(input: ReturnType<typeof parseActionProposal>, sour
   const identity = owner ? { uid: owner.uid, gid: owner.gid } : {};
   if (process.platform === 'win32') env.SystemRoot = process.env.SystemRoot;
   spawnEnv ??= env;
-  const spawnIdentity = container ? {} : identity;
+  const spawnIdentity = container ? containerIdentity : identity;
   if (input.mode === 'service' || input.mode === 'device') {
     const device = input.mode === 'device';
     if (device && input.target !== 'device') throw new Error('Device sessions require the device target');
