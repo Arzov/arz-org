@@ -95,6 +95,8 @@ describe('first-run setup', () => {
     expect(await screen.findByRole('heading', { name: 'Set up Zorg' })).toBeTruthy();
     expect(screen.getByText(/docker compose exec api cat \/data\/setup-token/)).toBeTruthy();
     expect(screen.getByLabelText('Setup token')).toHaveAttribute('aria-describedby', 'setup-token-hint');
+    expect(screen.getByLabelText('Password')).toHaveAttribute('minlength', '8');
+    expect(screen.getByText('8 to 128 characters.')).toBeTruthy();
     await fillSetup();
     expect(screen.getByLabelText('Organization key')).toHaveValue('ACM');
     await userEvent.clear(screen.getByLabelText('Organization key'));

@@ -74,7 +74,7 @@ export interface AppOptions {
 }
 
 const email = z.email().max(254).transform((value) => value.toLowerCase());
-const password = z.string().min(12).max(128);
+const password = z.string().min(8).max(128);
 const signInInput = z.strictObject({ email, password: z.string().min(1).max(128), code: z.string().max(32).transform((value) => value.replace(/\s+/g, '')).pipe(z.string().min(6).max(16)).optional() });
 const passwordInput = z.strictObject({ currentPassword: z.string().min(1).max(128), newPassword: password });
 
@@ -146,7 +146,7 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
       basePath: '/api/auth',
       secret: options.authSecret,
       database: drizzleAdapter(persistence.db, { provider: 'pg', schema }),
-      emailAndPassword: { enabled: true, disableSignUp: true, minPasswordLength: 12, maxPasswordLength: 128 },
+      emailAndPassword: { enabled: true, disableSignUp: true, minPasswordLength: 8, maxPasswordLength: 128 },
       trustedOrigins: () => trustedOrigins(),
       user: {
         additionalFields: {
@@ -410,7 +410,7 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
       const user = await authenticate(request, reply);
       if (!user) return;
       const input = passwordInput.safeParse(request.body);
-      if (!input.success) return fail(reply, 400, 'Password must contain 12–128 characters');
+      if (!input.success) return fail(reply, 400, 'Password must contain 8–128 characters');
       return credentialLock.run(user.email, async () => {
         // The cookie may have been revoked while this rotation waited for the fence.
         if (!await authenticate(request, reply)) return;

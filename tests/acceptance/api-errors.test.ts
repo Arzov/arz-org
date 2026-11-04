@@ -42,6 +42,18 @@ describe('HTTP validation and security boundaries', () => {
     expect((await app.inject({ url: '/api/auth/get-session', headers })).statusCode).toBe(200);
   });
 
+  it('accepts a new password from 8 characters and refuses 7', async () => {
+    app = await createApp(options());
+    const initial = (await readFile(join(directory, 'initial'), 'utf8')).trim();
+    const login = await app.inject({ method: 'POST', url: '/api/auth/sign-in/email', headers: { origin }, payload: { email: 'admin@arzov.local', password: initial } });
+    const headers = { origin, cookie: login.cookies.map((entry) => `${entry.name}=${entry.value}`).join('; ') };
+    const seven = await app.inject({ method: 'POST', url: '/api/account/password', headers, payload: { currentPassword: initial, newPassword: 'seven77' } });
+    expect(seven.statusCode).toBe(400);
+    expect(seven.json().error).toContain('8–128');
+    expect((await app.inject({ method: 'POST', url: '/api/account/password', headers, payload: { currentPassword: initial, newPassword: 'eight888' } })).statusCode).toBe(200);
+    expect((await app.inject({ method: 'POST', url: '/api/auth/sign-in/email', headers: { origin }, payload: { email: 'admin@arzov.local', password: 'eight888' } })).statusCode).toBe(200);
+  });
+
   it('rejects unexpected payloads, an existing-user invitation, and oversized requests', async () => {
     app = await createApp(options());
     const initial = (await readFile(join(directory, 'initial'), 'utf8')).trim();
