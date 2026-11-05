@@ -39,8 +39,6 @@ export interface AppOptions {
   dataDirectory: string;
   baseUrl: string;
   authSecret: string;
-  /** Explicit namespace for isolated embedded previews; absent preserves the standard cookies. */
-  authCookiePrefix?: string;
   /** Automation and tests only: create a first admin with a one-use password file. Servers use first-run setup instead. */
   bootstrapEmail?: string;
   bootstrapPasswordFile?: string;
@@ -156,7 +154,6 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
       },
       session: { expiresIn: 60 * 60 * 24, cookieCache: { enabled: false } },
       advanced: {
-        cookiePrefix: options.authCookiePrefix,
         useSecureCookies: base.protocol === 'https:',
         defaultCookieAttributes: { httpOnly: true, sameSite: 'lax', secure: base.protocol === 'https:' },
         ipAddress: { disableIpTracking: true },

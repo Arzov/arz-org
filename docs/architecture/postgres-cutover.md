@@ -108,7 +108,7 @@ Human accepted the simplified task-to-Chat interface and approved checkpoint/pus
 | Data | Counts and sorted-row fingerprints unchanged for users2, organizations1, tasks11, chats3, messages129; not a full-database row comparison |
 | Authentication | Backup/current auth-secret byte comparison passed without printing contents; same migrated app-data and agent-home mounts retained |
 | HTTP | Health `{"status":"ok"}`, root200 with new `index-CmJDL4X8.js`, unauthenticated catalog401 |
-| Excluded | Database/workspace unchanged; synthetic preview and `stg-mongo` stayed running; no volume deletion or public exposure |
+| Excluded | Database/workspace unchanged; `stg-mongo` stayed running; no volume deletion or public exposure |
 | Remaining | Human authenticated browser/model validation after update: NOT PERFORMED by the agent; no provider account activation or live model call |
 
 Current operations must include the update override; omitting it selects the older pinned candidate images:
