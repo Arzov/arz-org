@@ -351,6 +351,19 @@ describe('chat screen', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled());
   });
 
+  it('reads the runtimes again while one looks disconnected and when the tab becomes visible', async () => {
+    let reads = 0;
+    const options = vi.fn(async () => json({ runtimes: reads++ === 0 ? runtimes.map(runtime => ({ ...runtime, connected: false })) : runtimes }));
+    vi.stubGlobal('fetch', vi.fn(async (path: string) => path === '/api/runtime/options' ? options() : json({ sessions: [] })));
+    render(<Chat catalog={catalog} onSessionExpired={vi.fn()} recheckMs={1} />);
+    await userEvent.type(await screen.findByLabelText('Message'), 'Hello');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled());
+    const settled = options.mock.calls.length;
+    Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+    await waitFor(() => expect(options.mock.calls.length).toBeGreaterThan(settled));
+  });
+
   it('keeps sending disabled when runtime options are unavailable', async () => {
     const options = vi.fn(async () => json({ error: 'x' }, 500));
     vi.stubGlobal('fetch', vi.fn(async (path: string) => path === '/api/runtime/options' ? options() : json({ sessions: [] })));

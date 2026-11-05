@@ -113,7 +113,8 @@ export function ChatThread({ sessionId, agents = [], projects, referenceOptions 
   const [renaming, setRenaming] = useState<string | null>(null);
   const [renamePending, setRenamePending] = useState(false);
   // The runner's state shows in the latest agent turn; the card itself renders inside that turn's work block.
-  const [localWork, setLocalWork] = useState<LocalWork | null>(null);
+  // `undefined` until the local card has loaded once; `null` then means this chat has no local work at all.
+  const [localWork, setLocalWork] = useState<LocalWork | null | undefined>(undefined);
   const [localSlot, setLocalSlot] = useState<HTMLDivElement | null>(null);
   const [localFallback, setLocalFallback] = useState<HTMLDivElement | null>(null);
   const [approvalSlot, setApprovalSlot] = useState<HTMLDivElement | null>(null);
@@ -310,6 +311,9 @@ export function ChatThread({ sessionId, agents = [], projects, referenceOptions 
                 {...latest && localWork ? { local: localWork, localSlot: setLocalSlot } : {}} />
               {messages.filter(message => message.role === 'ceo').map(answer)}
               {latest && <div ref={setApprovalSlot} className="turn-approval" />}
+              {/* The agent proposed a local action but nothing waits here: it expired or was lost when the server restarted. */}
+              {latest && !running && localWork === null && steps.some(step => step.kind === 'tool' && step.text.includes('propose_local_action')) &&
+                <p className="notice is-warning">The local action the agent proposed is no longer available here; the server may have restarted or the proposal expired. Ask the agent to propose it again, and start the runner again if it stopped.</p>}
               {run.status === 'failed' && run.error && (run.stopped
                 ? <p className="notice">Stopped. Send a new message to continue.</p>
                 : <p className="error"><CircleAlert size={16} aria-hidden="true" />{runFailure(run)}</p>)}

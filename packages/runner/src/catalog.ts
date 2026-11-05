@@ -7,7 +7,10 @@ function parse(text: string): unknown {
   try { return JSON.parse(text); } catch { return undefined; }
 }
 
-async function claude(run: CommandRunner): Promise<RuntimeOption> {
+/** `known: false` means the CLI could not be read (timeout, unreadable answer), not that it is signed out or missing. */
+type Reading = { option: RuntimeOption; known: boolean };
+
+async function claude(run: CommandRunner): Promise<Reading> {
   // Claude rewrites its config while a chat runs; an unreadable answer is retried once instead of reported as signed out.
   let status = await run('claude', ['auth', 'status', '--json']);
   if (status && typeof (parse(status.stdout) as { loggedIn?: unknown } | undefined)?.loggedIn !== 'boolean') {
@@ -15,10 +18,11 @@ async function claude(run: CommandRunner): Promise<RuntimeOption> {
     status = await run('claude', ['auth', 'status', '--json']);
   }
   const models = CLAUDE_MODELS.map((id) => ({ id, label: id, efforts: [...HARNESS_EFFORTS.claude] }));
-  return { harness: 'claude', name: HARNESS_NAMES.claude, installed: !!status, connected: (parse(status?.stdout ?? '') as { loggedIn?: unknown })?.loggedIn === true, models };
+  const loggedIn = (parse(status?.stdout ?? '') as { loggedIn?: unknown } | undefined)?.loggedIn;
+  return { option: { harness: 'claude', name: HARNESS_NAMES.claude, installed: !!status, connected: loggedIn === true, models }, known: !status || typeof loggedIn === 'boolean' };
 }
 
-async function codex(run: CommandRunner): Promise<RuntimeOption> {
+async function codex(run: CommandRunner): Promise<Reading> {
   const [catalog, login] = await Promise.all([run('codex', ['debug', 'models']), run('codex', ['login', 'status'])]);
   const listed = (parse(catalog?.stdout ?? '') as { models?: unknown })?.models;
   const models: RuntimeModel[] = Array.isArray(listed) ? listed.flatMap((model: Record<string, unknown>) =>
@@ -26,19 +30,20 @@ async function codex(run: CommandRunner): Promise<RuntimeOption> {
       id: model.slug, label: typeof model.display_name === 'string' ? model.display_name : model.slug,
       efforts: Array.isArray(model.supported_reasoning_levels) ? model.supported_reasoning_levels.map((level: { effort?: unknown }) => level?.effort).filter((effort): effort is string => typeof effort === 'string') : [],
     }] : []) : [];
-  return {
+  // A command killed by the timeout closes without an exit code.
+  return { option: {
     harness: 'codex', name: HARNESS_NAMES.codex, installed: !!catalog, connected: login?.code === 0,
     models: catalog ? [{ id: 'default', label: 'Default', efforts: [...HARNESS_EFFORTS.codex] }, ...models] : [],
-  };
+  }, known: !catalog || (catalog.code !== null && !!login && login.code !== null) };
 }
 
-async function opencode(run: CommandRunner): Promise<RuntimeOption> {
+async function opencode(run: CommandRunner): Promise<Reading> {
   const listed = await run('opencode', ['models']);
   // Provider ids may contain dots or underscores (for example `z.ai`); filter only on shape, never hide a provider.
   const models = (listed?.stdout ?? '').split('\n').map((line) => line.trim()).filter((line) => /^[A-Za-z0-9][A-Za-z0-9._-]*\/[A-Za-z0-9._:-]+$/.test(line))
     .map((id) => ({ id, label: id, efforts: [...HARNESS_EFFORTS.opencode] }));
   // Free OpenCode Zen models need no login, so an installed OpenCode is always usable.
-  return { harness: 'opencode', name: HARNESS_NAMES.opencode, installed: !!listed, connected: !!listed, models };
+  return { option: { harness: 'opencode', name: HARNESS_NAMES.opencode, installed: !!listed, connected: !!listed, models }, known: !listed || listed.code === 0 };
 }
 
 /**
@@ -46,15 +51,30 @@ async function opencode(run: CommandRunner): Promise<RuntimeOption> {
  * (OpenCode), so the last answer is served at once and refreshed in the background.
  */
 export function createRuntimeCatalog(options: { run: CommandRunner; ttlMs?: number; cacheDir?: string }) {
+  const ttlMs = options.ttlMs ?? 10 * 60_000;
+  const disk = options.cacheDir ? fileStore<RuntimeOption[]>(join(options.cacheDir, 'runtimes.json')) : undefined;
+  // The last definite answer per runtime: a read that fails keeps it instead of making the runtime look gone or signed out.
+  const known = new Map((disk?.load() ?? []).map(option => [option.harness, option]));
+  let uncertain = false;
+  const load = async () => {
+    const readings = await Promise.all([claude(options.run), codex(options.run), opencode(options.run)]);
+    uncertain = readings.some(reading => !reading.known);
+    return readings.map(reading => {
+      if (reading.known) { known.set(reading.option.harness, reading.option); return reading.option; }
+      return known.get(reading.option.harness) ?? reading.option;
+    });
+  };
   // Models rarely change, so the list is refreshed every few minutes; it is also kept on disk so a restart shows it at once.
-  const catalog = staleWhileRevalidate(() => Promise.all([claude(options.run), codex(options.run), opencode(options.run)]), {
-    ttlMs: options.ttlMs ?? 10 * 60_000,
-    // A runtime shown as disconnected is checked again within a minute, so a one-off bad read heals itself.
-    ttlFor: (runtimes) => runtimes.some(runtime => runtime.installed && !runtime.connected) ? Math.min(60_000, options.ttlMs ?? 60_000) : options.ttlMs ?? 10 * 60_000,
-    ...options.cacheDir ? { store: fileStore<RuntimeOption[]>(join(options.cacheDir, 'runtimes.json')) } : {},
+  const catalog = staleWhileRevalidate(load, {
+    ttlMs,
+    // An unreadable runtime, or one shown as disconnected, is checked again within a minute, so a one-off bad read heals itself.
+    ttlFor: (runtimes) => uncertain ? Math.min(30_000, ttlMs) : runtimes.some(runtime => runtime.installed && !runtime.connected) ? Math.min(60_000, ttlMs) : ttlMs,
+    // Only definite answers are kept for the next start.
+    ...disk ? { store: { load: disk.load, save: (value: RuntimeOption[]) => { if (!uncertain) disk.save(value); } } } : {},
   });
   return {
     options: () => catalog.get(),
-    invalidate: () => catalog.clear(),
+    // After a sign-in or sign-out the old answers no longer hold.
+    invalidate: () => { known.clear(); catalog.clear(); },
   };
 }

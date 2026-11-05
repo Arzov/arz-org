@@ -26,7 +26,7 @@ function ago(iso: string) {
   return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 
-export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, taskDraft, onTaskDraftConsumed }: { catalog: CatalogData; onSessionExpired: () => void; pollMs?: number; retryMs?: number; taskDraft?: TaskChatDraft; onTaskDraftConsumed?: () => void }) {
+export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, recheckMs = 45_000, taskDraft, onTaskDraftConsumed }: { catalog: CatalogData; onSessionExpired: () => void; pollMs?: number; retryMs?: number; recheckMs?: number; taskDraft?: TaskChatDraft; onTaskDraftConsumed?: () => void }) {
   const chats = usePanelSettings('chats', 264, 180, 400);
   const localPanel = usePanelSettings('local', 360, 260, 600, true);
   const filesPanel = usePanelSettings('files', 340, 260, 600, true);
@@ -107,14 +107,23 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, taskDr
     let timer: ReturnType<typeof setTimeout> | undefined;
     let cancelled = false;
     const attempt = (tries: number) => void request('/api/runtime/options').then(response => response.json() as Promise<{ runtimes: RuntimeOption[] }>)
-      .then(data => { if (!cancelled) setRuntimes(data.runtimes); })
+      .then(data => {
+        if (cancelled) return;
+        setRuntimes(data.runtimes);
+        // The server re-checks a disconnected runtime within a minute; read again so a passing bad read heals here too.
+        clearTimeout(timer);
+        if (data.runtimes.some(runtime => runtime.installed && !runtime.connected)) timer = setTimeout(() => attempt(1), recheckMs);
+      })
       .catch(caught => {
         if (cancelled || caught instanceof ApiError && caught.status === 401) return;
         if (tries < 3) timer = setTimeout(() => attempt(tries + 1), retryMs * tries);
       });
+    // Coming back to the tab reads the current state, so a sign-in finished elsewhere shows without a reload.
+    const visible = () => { if (document.visibilityState === 'visible') { clearTimeout(timer); attempt(1); } };
     attempt(1);
-    return () => { cancelled = true; clearTimeout(timer); };
-  }, [retryMs]);
+    document.addEventListener('visibilitychange', visible);
+    return () => { cancelled = true; clearTimeout(timer); document.removeEventListener('visibilitychange', visible); };
+  }, [retryMs, recheckMs]);
   useEffect(() => { if (runtimes.length) setChoice(current => current.harness ? current : defaultChoice(catalog.agents, runtimes)); }, [runtimes, catalog.agents]);
   const select = (id: string | null) => {
     if (pending) return;
