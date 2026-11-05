@@ -166,7 +166,9 @@ details[open] > summary .disclosure-chevron { transform: rotate(90deg); }
 .topbar { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; padding: 16px 28px; }
 .brand { display: flex; gap: 10px; align-items: center; font-size: var(--text-md); font-weight: 650; letter-spacing: -0.02em; }
 .brand-mark, .workspace-monogram { display: grid; place-items: center; width: 28px; height: 28px; color: var(--inverse); background: var(--accent); border-radius: 7px; font-size: var(--text-sm); font-weight: 700; flex-shrink: 0; }
-.account { margin-left: auto; display: flex; align-items: center; flex-wrap: wrap; gap: 12px; font-size: var(--text-sm); overflow-wrap: anywhere; }
+.topbar-actions { margin-left: auto; display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.topbar .theme-toggle { width: auto; }
+.account { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; font-size: var(--text-sm); overflow-wrap: anywhere; }
 .app-shell > main { width: min(1200px, calc(100% - 32px)); margin: 0 auto; flex: 1; padding: 32px 0; }
 .auth-panel { max-width: 420px; margin: 6vh auto; padding: 28px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow); }
 .auth-panel h1 { font-size: var(--text-xl); }
@@ -546,6 +548,9 @@ textarea.mono, input.mono { font-family: var(--font-mono); font-size: var(--text
 .usage-spend dd { margin: 2px 0 0; font-size: var(--text-md); font-weight: var(--weight-semibold); font-variant-numeric: tabular-nums; }
 .runtime-card .connector-body > p.muted { margin: 0; font-size: var(--text-sm); }
 .runtime-card .form-actions { justify-content: flex-start; margin-top: 12px; }
+.command-copy { display: flex; align-items: center; gap: 6px; margin-top: 6px; padding: 4px 4px 4px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--sidebar); }
+.command-copy code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; font-family: var(--font-mono); font-size: var(--text-xs); color: var(--text); background: none; padding: 0; }
+.command-copy button { flex-shrink: 0; }
 .device-code { margin-top: 12px; padding: 14px 16px; border: 1px dashed var(--strong-line); border-radius: var(--radius); background: var(--sidebar); }
 .device-code ol { margin: 0; padding-left: 1.2em; display: grid; gap: 8px; font-size: var(--text-sm); }
 .device-code-value { display: inline-block; font-family: var(--font-mono); font-size: var(--text-lg); letter-spacing: 0.12em; padding: 2px 10px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm); color: var(--text); }
@@ -602,7 +607,7 @@ textarea.mono, input.mono { font-family: var(--font-mono); font-size: var(--text
 .chat-header .chat-header-meta { color: var(--faint); font-size: var(--text-xs); white-space: nowrap; }
 .chat-header .menu-trigger { margin-left: auto; }
 .chat-scroll { flex: 1; min-height: 0; overflow-y: auto; scroll-behavior: smooth; }
-.chat-column { width: min(760px, 100%); margin: 0 auto; padding: 24px 24px 32px; display: grid; gap: 18px; }
+.chat-column { width: min(760px, 100%); margin: 0 auto; padding: 24px 24px 32px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
 .turn-user { justify-self: end; max-width: 82%; background: var(--user-bubble); border-radius: 18px 18px 6px 18px; padding: 9px 14px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; }
 .turn-agent { display: grid; gap: 10px; }
 .turn-agent-label { display: flex; align-items: center; gap: 8px; font-size: var(--text-xs); color: var(--faint); }
@@ -669,7 +674,7 @@ textarea.mono, input.mono { font-family: var(--font-mono); font-size: var(--text
 .chat-thread .error, .chat-thread .notice { margin: 0; }
 .composer-dock > .error { width: min(760px, 100%); margin: 0 auto 8px; }
 .chat-confirm { margin: 12px 24px 0; align-items: center; justify-content: space-between; flex-wrap: wrap; }
-.turn { display: grid; gap: 14px; }
+.turn { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .runtime-picker { display: contents; }
 
 /* Responsive structure: the sidebar becomes a drawer, toolbars wrap, columns stack. */
@@ -757,7 +762,8 @@ textarea.mono, input.mono { font-family: var(--font-mono); font-size: var(--text
 .label-choices { display: flex; flex-wrap: wrap; gap: 8px 16px; }
 
 /* Message actions: icon buttons under a message, revealed on hover or focus (always shown on touch screens). */
-.message { display: grid; gap: 2px; }
+/* One shrinkable column: a long code line scrolls inside its block instead of widening the whole chat. */
+.message { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
 .message-user { justify-self: end; max-width: 82%; justify-items: end; }
 .message-user .turn-user { max-width: 100%; }
 .message-actions { display: flex; gap: 2px; opacity: 0; transition: opacity var(--duration) var(--ease); }
