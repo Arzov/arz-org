@@ -82,3 +82,28 @@ it('opens a free connection that the agent upgrades without losing the paired co
   expect(upgraded.id).toBe(connection.id);
   expect((await runtime.sessionView(actor, 'chat-1')).offer).toMatchObject({ id: connection.id, repository: 'Acme/demo', branch: 'chosen' });
 });
+
+it('joins simultaneous starts of one offer into a single job', async () => {
+  const actor = { id: 'user', organizationId: 'org', role: 'collaborator' as const, sessionId: 'chat-1' };
+  const sha = 'a'.repeat(40);
+  // GitHub answers slowly, so both requests pass the duplicate check before either job exists.
+  const resolveBranch = vi.fn(async () => { await new Promise(resolve => setTimeout(resolve, 20)); return sha; });
+  const runtime = createLocalReviewRuntime({ persistence: {} as never, localValidation: {} as never,
+    chat: { thread: vi.fn(async () => ({})) } as never,
+    worktrees: { mine: async () => [{ id: 'aaaaaaaa', repository: 'Acme/demo', branch: 'chosen', changes: { headSha: sha, uncommitted: false, unpushed: false } }] } as never,
+    resolveBranch, now: () => new Date('2026-11-01T12:00:00Z'), resolveActor: async () => actor });
+  const offer = await runtime.createOffer(actor, 'aaaaaaaa');
+  const tool = { available: true, version: null };
+  const capabilities = { platform: 'darwin', arch: 'arm64', git: tool, githubCli: tool, docker: tool };
+  const request = runtime.requestPairing(offer.id, capabilities);
+  runtime.authorizePairing(actor, request.code, 'repository-user');
+  const { device } = await runtime.claim(request.code, capabilities, request.secret);
+  const [first, second] = await Promise.all([
+    runtime.createWorktreeJob(actor, 'aaaaaaaa', device.id, 'published', offer.id),
+    runtime.createWorktreeJob(actor, 'aaaaaaaa', device.id, 'published', offer.id),
+  ]);
+  expect(second.id).toBe(first.id);
+  expect(resolveBranch).toHaveBeenCalledTimes(1);
+  // Once settled, a later start still finds the active job instead of creating another.
+  expect((await runtime.createWorktreeJob(actor, 'aaaaaaaa', device.id, 'published', offer.id)).id).toBe(first.id);
+});

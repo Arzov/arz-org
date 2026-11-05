@@ -46,6 +46,9 @@ export interface LocalWork { active: boolean; waiting: boolean; attention: boole
  * The Chats-level local connection: one card with the command to start the runner, an approval for that computer,
  * and the exact action consent. Opening it contacts nothing on the host.
  */
+/** Offers already started automatically in this page: shared by the side panel and the chat card, and kept when a card remounts. */
+const autoStarted = new Set<string>();
+
 export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpired, onConnectionChange, onLocalStatusChange, onOfferChange, onWork, onConnectionRequested, approvalTarget, approvalReady = true, launcherVisible = true }: {
   sessionId?: string; mode?: 'connection' | 'work'; onSessionExpired: () => void; onConnectionChange?: (state: 'none' | 'online' | 'offline') => void; onLocalStatusChange?: (status: string | null) => void; onOfferChange?: (present: boolean) => void;
   /** Work mode: the runner state for the agent's work block, or null when there is nothing local to show. */
@@ -74,7 +77,6 @@ export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpir
   };
   const mounted = useRef(true);
   const loadVersion = useRef(0);
-  const autoStartedFor = useRef('');
 
   const apply = useCallback((caught: unknown, fallback: string) => {
     if (caught instanceof ApiError && caught.status === 401) onSessionExpired();
@@ -175,8 +177,8 @@ export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpir
     const offer = view?.offer;
     if (!offer || offer.connectionOnly || offer.autonomy !== 'repository-user' || view?.job || pending || !view.devices.some(device => device.connected)) return;
     const key = `${offer.id}:new`;
-    if (autoStartedFor.current === key) return;
-    autoStartedFor.current = key;
+    if (autoStarted.has(key)) return;
+    autoStarted.add(key);
     void start(view);
   }, [view, pending]);
 

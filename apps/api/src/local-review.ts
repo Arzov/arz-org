@@ -227,6 +227,71 @@ export function createLocalReviewRuntime(options: {
     return job;
   }
 
+  const starting = new Map<string, Promise<ReturnType<typeof jobDto>>>();
+  async function startWorktreeJob(actor: TaskActor, worktreeId: string, deviceId: string, source: 'published' | 'snapshot' = 'published', offerId?: string) {
+    const device = devices.get(deviceId);
+    if (!device || device.actorId !== actor.id || device.organizationId !== actor.organizationId || device.revoked || device.expiresAt <= options.now()) throw new LocalReviewError(404, 'Local computer not found');
+    if (device.offerId && device.offerId !== offerId) throw new LocalReviewError(404, 'Local computer not found for this chat');
+    if (!options.worktrees || !options.resolveBranch) throw new LocalReviewError(503, 'Repository workspaces are unavailable');
+    const worktree = (await options.worktrees.mine(actor)).find(entry => entry.id === worktreeId);
+    if (!worktree) throw new LocalReviewError(404, 'Owned worktree not found');
+    let autonomy: 'repository-user' | undefined;
+    if (offerId) {
+      const offer = ownedOffer(actor, offerId);
+      if (offer.worktreeId !== worktreeId || offer.repository !== worktree.repository || offer.branch !== worktree.branch) throw new LocalReviewError(409, 'The offer belongs to another worktree or branch');
+      if (device.offerId !== offer.id) throw new LocalReviewError(404, 'Local computer not found for this chat');
+      autonomy = offer.autonomy;
+      // Starting twice from the same chat (two cards, a retry click) must not hide the active job behind an empty duplicate.
+      const active = [...jobs.values()].find(job => job.offerId === offer.id && job.deviceId === deviceId && !['failed', 'stopped', 'stop_requested'].includes(job.status));
+      if (active) return jobDto(active);
+    }
+    if (!worktree.changes?.headSha) throw new LocalReviewError(503, 'Worktree source cannot be verified');
+    const expected = worktree.changes.headSha;
+    if (!/^[a-f0-9]{40}$/i.test(expected)) throw new LocalReviewError(409, 'Worktree has no complete Git commit');
+    if (source === 'snapshot') {
+      if ([...jobs.values()].filter(job => job.actorId === actor.id && job.organizationId === actor.organizationId && job.snapshot && !['stopped', 'failed'].includes(job.status)).length >= 2) throw new LocalReviewError(409, 'Stop an existing workspace snapshot review before starting another');
+      if (!options.assertRepositoryAccess) throw new LocalReviewError(503, 'GitHub repository access cannot be verified');
+      await options.assertRepositoryAccess(actor, worktree.repository);
+      let frozen: Awaited<ReturnType<WorktreeActions['capture']>>;
+      try { frozen = await options.worktrees.capture(actor, worktreeId); }
+      catch { throw new LocalReviewError(409, 'Worktree snapshot contains unsupported, sensitive or changing files'); }
+      if (frozen.repository !== worktree.repository || frozen.branch !== worktree.branch || frozen.headSha.toLowerCase() !== expected.toLowerCase()) throw new LocalReviewError(409, 'Worktree changed during snapshot capture');
+      const now = options.now();
+      const job: LocalReviewJob = { id: randomUUID(), worktreeId, ...(offerId ? { offerId } : {}), repository: worktree.repository, branch: worktree.branch, commitSha: expected,
+        sourceKind: 'worktree-snapshot', sourceDigest: frozen.snapshot.digest, snapshot: frozen.snapshot,
+        actorId: actor.id, organizationId: actor.organizationId, deviceId, mode: 'guided', ...(autonomy ? { autonomy } : {}), status: 'awaiting_source_approval', createdAt: now, updatedAt: now };
+      jobs.set(job.id, job);
+      guided.register({ ...job, platform: device.capabilities.platform, elevated: device.capabilities.elevated === true });
+      const expiry = setTimeout(() => {
+        const active = jobs.get(job.id);
+        if (!active?.snapshot) return;
+         active.snapshot = undefined;
+        outputs.delete(active.id);
+        if (!['failed', 'stopped'].includes(active.status)) {
+          active.status = active.status === 'awaiting_source_approval' || active.status === 'queued' ? 'stopped' : 'stop_requested';
+          guided.stop({ id: active.actorId, organizationId: active.organizationId }, active.id);
+        }
+      }, tokenLifetimeMs);
+      expiry.unref();
+      return jobDto(job);
+    }
+    if (worktree.changes.uncommitted || worktree.changes.unpushed) throw new LocalReviewError(409, 'This worktree contains unpublished changes; choose an explicitly approved snapshot instead of silently testing older code');
+    let published: string;
+    try { published = await options.resolveBranch(actor, worktree.repository, worktree.branch); }
+    catch (error) {
+      if (error instanceof LocalReviewError) throw error;
+      throw new LocalReviewError(503, 'Published branch could not be verified');
+    }
+    if (!/^[a-f0-9]{40}$/i.test(published) || published.toLowerCase() !== expected.toLowerCase()) throw new LocalReviewError(409, 'Worktree HEAD differs from the published branch; publish or reconcile it before local testing');
+    const now = options.now();
+    const job: LocalReviewJob = { id: randomUUID(), worktreeId, ...(offerId ? { offerId } : {}), sourceKind: 'published-commit', repository: worktree.repository, branch: worktree.branch, commitSha: published,
+      actorId: actor.id, organizationId: actor.organizationId, deviceId, mode: 'guided', ...(autonomy ? { autonomy } : {}), status: 'queued', createdAt: now, updatedAt: now };
+    jobs.set(job.id, job);
+    guided.register({ ...job, sourceKind: 'published-commit', platform: device.capabilities.platform, elevated: device.capabilities.elevated === true });
+    record(job.id, `Queued ${job.repository}@${job.commitSha.slice(0, 8)}; waiting for the runner.`);
+    return jobDto(job);
+  }
+
   return {
     createPairing(actor: TaskActor) {
       const code = randomBytes(32).toString('base64url');
@@ -453,68 +518,15 @@ export function createLocalReviewRuntime(options: {
       if (job.mode) guided.register({ ...job, platform: device.capabilities.platform, elevated: device.capabilities.elevated === true });
       return jobDto(job);
     },
-    async createWorktreeJob(actor: TaskActor, worktreeId: string, deviceId: string, source: 'published' | 'snapshot' = 'published', offerId?: string) {
-      const device = devices.get(deviceId);
-      if (!device || device.actorId !== actor.id || device.organizationId !== actor.organizationId || device.revoked || device.expiresAt <= options.now()) throw new LocalReviewError(404, 'Local computer not found');
-      if (device.offerId && device.offerId !== offerId) throw new LocalReviewError(404, 'Local computer not found for this chat');
-      if (!options.worktrees || !options.resolveBranch) throw new LocalReviewError(503, 'Repository workspaces are unavailable');
-      const worktree = (await options.worktrees.mine(actor)).find(entry => entry.id === worktreeId);
-      if (!worktree) throw new LocalReviewError(404, 'Owned worktree not found');
-      let autonomy: 'repository-user' | undefined;
-      if (offerId) {
-        const offer = ownedOffer(actor, offerId);
-        if (offer.worktreeId !== worktreeId || offer.repository !== worktree.repository || offer.branch !== worktree.branch) throw new LocalReviewError(409, 'The offer belongs to another worktree or branch');
-        if (device.offerId !== offer.id) throw new LocalReviewError(404, 'Local computer not found for this chat');
-        autonomy = offer.autonomy;
-        // Starting twice from the same chat (two cards, a retry click) must not hide the active job behind an empty duplicate.
-        const active = [...jobs.values()].find(job => job.offerId === offer.id && job.deviceId === deviceId && !['failed', 'stopped', 'stop_requested'].includes(job.status));
-        if (active) return jobDto(active);
-      }
-      if (!worktree.changes?.headSha) throw new LocalReviewError(503, 'Worktree source cannot be verified');
-      const expected = worktree.changes.headSha;
-      if (!/^[a-f0-9]{40}$/i.test(expected)) throw new LocalReviewError(409, 'Worktree has no complete Git commit');
-      if (source === 'snapshot') {
-        if ([...jobs.values()].filter(job => job.actorId === actor.id && job.organizationId === actor.organizationId && job.snapshot && !['stopped', 'failed'].includes(job.status)).length >= 2) throw new LocalReviewError(409, 'Stop an existing workspace snapshot review before starting another');
-        if (!options.assertRepositoryAccess) throw new LocalReviewError(503, 'GitHub repository access cannot be verified');
-        await options.assertRepositoryAccess(actor, worktree.repository);
-        let frozen: Awaited<ReturnType<WorktreeActions['capture']>>;
-        try { frozen = await options.worktrees.capture(actor, worktreeId); }
-        catch { throw new LocalReviewError(409, 'Worktree snapshot contains unsupported, sensitive or changing files'); }
-        if (frozen.repository !== worktree.repository || frozen.branch !== worktree.branch || frozen.headSha.toLowerCase() !== expected.toLowerCase()) throw new LocalReviewError(409, 'Worktree changed during snapshot capture');
-        const now = options.now();
-        const job: LocalReviewJob = { id: randomUUID(), worktreeId, ...(offerId ? { offerId } : {}), repository: worktree.repository, branch: worktree.branch, commitSha: expected,
-          sourceKind: 'worktree-snapshot', sourceDigest: frozen.snapshot.digest, snapshot: frozen.snapshot,
-          actorId: actor.id, organizationId: actor.organizationId, deviceId, mode: 'guided', ...(autonomy ? { autonomy } : {}), status: 'awaiting_source_approval', createdAt: now, updatedAt: now };
-        jobs.set(job.id, job);
-        guided.register({ ...job, platform: device.capabilities.platform, elevated: device.capabilities.elevated === true });
-        const expiry = setTimeout(() => {
-          const active = jobs.get(job.id);
-          if (!active?.snapshot) return;
-           active.snapshot = undefined;
-          outputs.delete(active.id);
-          if (!['failed', 'stopped'].includes(active.status)) {
-            active.status = active.status === 'awaiting_source_approval' || active.status === 'queued' ? 'stopped' : 'stop_requested';
-            guided.stop({ id: active.actorId, organizationId: active.organizationId }, active.id);
-          }
-        }, tokenLifetimeMs);
-        expiry.unref();
-        return jobDto(job);
-      }
-      if (worktree.changes.uncommitted || worktree.changes.unpushed) throw new LocalReviewError(409, 'This worktree contains unpublished changes; choose an explicitly approved snapshot instead of silently testing older code');
-      let published: string;
-      try { published = await options.resolveBranch(actor, worktree.repository, worktree.branch); }
-      catch (error) {
-        if (error instanceof LocalReviewError) throw error;
-        throw new LocalReviewError(503, 'Published branch could not be verified');
-      }
-      if (!/^[a-f0-9]{40}$/i.test(published) || published.toLowerCase() !== expected.toLowerCase()) throw new LocalReviewError(409, 'Worktree HEAD differs from the published branch; publish or reconcile it before local testing');
-      const now = options.now();
-      const job: LocalReviewJob = { id: randomUUID(), worktreeId, ...(offerId ? { offerId } : {}), sourceKind: 'published-commit', repository: worktree.repository, branch: worktree.branch, commitSha: published,
-        actorId: actor.id, organizationId: actor.organizationId, deviceId, mode: 'guided', ...(autonomy ? { autonomy } : {}), status: 'queued', createdAt: now, updatedAt: now };
-      jobs.set(job.id, job);
-      guided.register({ ...job, sourceKind: 'published-commit', platform: device.capabilities.platform, elevated: device.capabilities.elevated === true });
-      record(job.id, `Queued ${job.repository}@${job.commitSha.slice(0, 8)}; waiting for the runner.`);
-      return jobDto(job);
+    createWorktreeJob(actor: TaskActor, worktreeId: string, deviceId: string, source: 'published' | 'snapshot' = 'published', offerId?: string) {
+      if (!offerId) return startWorktreeJob(actor, worktreeId, deviceId, source);
+      // Two cards, or one remounted, can ask at once; GitHub is read between the duplicate check and the new job, so join the request in flight.
+      const key = `${actor.organizationId}:${actor.id}:${offerId}:${deviceId}`;
+      const inFlight = starting.get(key);
+      if (inFlight) return inFlight;
+      const started = startWorktreeJob(actor, worktreeId, deviceId, source, offerId).finally(() => starting.delete(key));
+      starting.set(key, started);
+      return started;
     },
     approveSource(actor: TaskActor, id: string, digest: string) {
       const job = ownedJob(actor, id);
