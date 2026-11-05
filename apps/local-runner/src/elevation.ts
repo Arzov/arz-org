@@ -18,6 +18,13 @@ export function elevatedUser(env: NodeJS.ProcessEnv = process.env, platform = pr
   return { uid, gid, ...(home ? { home } : {}) };
 }
 
+/** Spawn options for preparation tools (gh, git): under sudo they run as the invoking person, with their HOME, so they find that person's sign-in. */
+export function asInvokingPerson(env: NodeJS.ProcessEnv, running: NodeJS.Process = process): { env: NodeJS.ProcessEnv; uid?: number; gid?: number } {
+  const owner = isElevated(running) ? elevatedUser(running.env, running.platform) : null;
+  if (!owner) return { env };
+  return { env: owner.home ? { ...env, HOME: owner.home } : env, uid: owner.uid, gid: owner.gid };
+}
+
 /** Gives a temporary directory to the invoking person so their own tools can write inside it. */
 export function ownForUser(path: string, user: { uid: number; gid: number } | null): void {
   if (!user) return;

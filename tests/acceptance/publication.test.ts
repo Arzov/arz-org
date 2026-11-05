@@ -64,6 +64,22 @@ describe('publication: owner-only settings, mandatory two-step verification, tru
     expect((await call('PUT', '/api/publication', owner, { mode: 'cloudflare', hostname: 'bad host!' })).statusCode).toBe(400);
   });
 
+  it('points invitation links at the public address only while the app is published', async () => {
+    const invite = async (email: string) => (await call('POST', '/api/invitations', owner, { email, name: 'Guest' })).json();
+    expect(await invite('off@example.com')).toMatchObject({ origin: null });
+    await call('PUT', '/api/publication', owner, onNgrok);
+    expect(await invite('ngrok@example.com')).toMatchObject({ origin: published });
+    await call('PUT', '/api/publication', owner, { mode: 'cloudflare', hostname: 'org.example.com', secret: 'cf-token-synthetic' });
+    expect(await invite('cloudflare@example.com')).toMatchObject({ origin: 'https://org.example.com' });
+    // A tunnel that dropped is no address for the invitee, even with a saved hostname.
+    status = { state: 'error', url: null, error: 'The tunnel disconnected.' };
+    expect(await invite('error@example.com')).toMatchObject({ origin: null });
+    status = { state: 'starting', url: null, error: null };
+    expect(await invite('starting@example.com')).toMatchObject({ origin: null });
+    await call('PUT', '/api/publication', owner, { mode: 'off' });
+    expect(await invite('stopped@example.com')).toMatchObject({ origin: null });
+  });
+
   it('publishes without two-step verification, and only warns: who lacks it is reported, nobody is blocked', async () => {
     const before = await call('GET', '/api/publication', owner);
     expect(before.json().mfa).toEqual({ you: false, missing: 2 });

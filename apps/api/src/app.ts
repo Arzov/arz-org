@@ -18,7 +18,7 @@ import { registerConnectionRoutes, type UserConnections } from './connections.ts
 import { registerTaskRoutes } from './tasks.ts';
 import { createLocalValidationActions, registerLocalValidationRoutes } from './local-validation.ts';
 import { createLocalReviewRuntime, LocalReviewError, registerLocalReviewRoutes } from './local-review.ts';
-import { localConnectionOrigin } from './launcher.ts';
+import { localConnectionOrigin, publishedOrigin } from './launcher.ts';
 import { createArtifactActions, registerArtifactRoutes } from './artifacts.ts';
 import { createAttachmentActions, registerAttachmentRoutes } from './attachments.ts';
 import { quarantineArtifactRun, recoverArtifactRuns, preserveArtifactWorkspace } from './artifact-recovery.ts';
@@ -445,6 +445,11 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
       authorize: (request, reply, admin = false) => authorize(request, reply, true, admin),
       authenticate: (request, reply) => authenticate(request, reply),
       onSetupComplete: () => { setupToken = undefined; if (options.setupTokenFile) void rm(options.setupTokenFile, { force: true }); },
+      // Only a running tunnel is an address the invitee can open; otherwise the link keeps the admin's own origin.
+      invitationOrigin: async () => {
+        const status = options.publisher?.status();
+        return status?.state === 'running' ? publishedOrigin(await persistence.security.publication.get(), status.url) : null;
+      },
     });
     // Connector and publisher cleanup hooks finish before the owned connection closes.
     server.addHook('onClose', closeDatabase);
