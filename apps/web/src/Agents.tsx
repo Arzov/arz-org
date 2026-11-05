@@ -90,7 +90,8 @@ function AgentEditor({ agent, data, onClose, onSaved, onSessionExpired }: {
         <ul className="chip-list" aria-label="Always active">{builtins.map(skill => <li key={skill.key} className="chip" title={skill.description}>{skill.name}</li>)}</ul></div>}
       <MarkdownField id="agent-instructions" label="Instructions" value={draft.instructions} onChange={instructions => setDraft({ ...draft, instructions })}
         hint={loading ? 'Loading the current instructions…' : 'Markdown the runtime gives the agent as its role and rules.'} />
-      <Field id="agent-note" label="Change note (optional)"><input id="agent-note" maxLength={200} value={draft.note} onChange={event => setDraft({ ...draft, note: event.target.value })} /></Field>
+      {/* A new agent has no previous version to describe a change against. */}
+      {agent && <Field id="agent-note" label="Change note (optional)"><input id="agent-note" maxLength={200} value={draft.note} onChange={event => setDraft({ ...draft, note: event.target.value })} /></Field>}
     </fieldset>
       {agent && !loading && <VersionHistory versions={versions} />}
       {error && <Notice tone="error">{error}</Notice>}

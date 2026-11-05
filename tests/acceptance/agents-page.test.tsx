@@ -123,6 +123,7 @@ describe('agents page', () => {
     const dialog = screen.getByRole('dialog', { name: 'New agent' });
     expect(within(dialog).getByRole('button', { name: 'Save agent' })).toBeDisabled();
     expect(within(dialog).queryByRole('list', { name: 'Version history' })).toBeNull();
+    expect(within(dialog).queryByLabelText('Change note (optional)')).toBeNull();
     await userEvent.type(within(dialog).getByLabelText('Name'), 'Diseño UX');
     expect(within(dialog).getByLabelText('Key')).toHaveValue('diseno-ux');
     expect(within(dialog).getByLabelText('Reports to')).toHaveTextContent('CEO (subagent');
