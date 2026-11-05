@@ -8,7 +8,6 @@ import { ChatThread } from './ChatThread';
 import { Composer } from './Composer';
 import { LocalReviewCard } from './LocalReviewCard';
 import { defaultChoice, type RuntimeChoice } from './RuntimePicker';
-import { reachable, useRepositoryAccess } from './access';
 import { taskChatPrompt, type TaskChatDraft } from './taskChat';
 import { FileViewer, RepositoryFiles, type FileSource } from './RepositoryFiles';
 import { Select } from './ui/Select';
@@ -44,14 +43,8 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, rechec
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const [draftTaskId, setDraftTaskId] = useState<string | undefined>();
-  // The reserved organization scope is not a project to work on. Each one says how many of its repositories the person reaches.
-  const { access } = useRepositoryAccess(onSessionExpired);
-  const projects = catalog.projects.filter(entry => !entry.system).map(entry => {
-    const repositories = entry.repositories ?? [];
-    const known = repositories.some(repository => access[repository.github] && access[repository.github] !== 'unknown');
-    const open = repositories.filter(repository => reachable(access[repository.github])).length;
-    return { key: entry.key, name: known ? `${entry.name} · ${open} of ${repositories.length} repositories accessible to you` : entry.name, plain: entry.name };
-  });
+  // The reserved organization scope is not a project to work on. The chosen project gives the chat its task prefix and context.
+  const projects = catalog.projects.filter(entry => !entry.system).map(entry => ({ key: entry.key, name: entry.name }));
   const [project, setProject] = useState('');
   const [references, setReferences] = useState<string[]>([]);
   const myRepositories = useMyRepositories(onSessionExpired);
@@ -221,7 +214,7 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, rechec
       <div id="chat-session-list" hidden={chats.collapsed} className="chat-sessions-body">{sessions && (sessions.length ? <ul className="chat-session-list">{sessions.map(session => <li key={session.id}>
         <button type="button" aria-current={selected === session.id || undefined} onClick={() => select(session.id)}>
           <strong>{session.title}</strong>
-          <span className="session-meta">{session.projectKey ? `${projects.find(entry => entry.key === session.projectKey)?.plain ?? session.projectKey} · ` : ''}{catalog.agents.find(entry => entry.key === session.agentKey)?.name ?? session.agentKey} · {HARNESS_NAMES[session.harness]} · {session.model}{session.effort ? ` · ${session.effort}` : ''} · {ago(session.updatedAt)}</span>
+          <span className="session-meta">{session.projectKey ? `${projects.find(entry => entry.key === session.projectKey)?.name ?? session.projectKey} · ` : ''}{catalog.agents.find(entry => entry.key === session.agentKey)?.name ?? session.agentKey} · {HARNESS_NAMES[session.harness]} · {session.model}{session.effort ? ` · ${session.effort}` : ''} · {ago(session.updatedAt)}</span>
         </button></li>)}</ul>
         : <p className="chat-sessions-empty">No chats yet.</p>)}</div>
     </aside>
@@ -265,7 +258,7 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, rechec
             <RepositoryFiles onOpen={file => setViewer({ ...file, kind: 'file' })} onSessionExpired={onSessionExpired} />
           </div>
           <div id="chat-inspector-artifacts" className="local-panel-content" hidden={inspector !== 'artifacts'} aria-hidden={inspector !== 'artifacts' || undefined} inert={inspector !== 'artifacts'}>
-            {inspector === 'artifacts' && <ArtifactsPanel projects={projects.map(entry => ({ key: entry.key, name: entry.plain }))} focusArtifact={artifactFocus} onFocusCleared={() => setArtifactFocus(null)} onOpen={artifact => setViewer({ kind: 'artifact', id: artifact.id, name: artifact.name })} onSessionExpired={onSessionExpired} />}
+            {inspector === 'artifacts' && <ArtifactsPanel projects={projects} focusArtifact={artifactFocus} onFocusCleared={() => setArtifactFocus(null)} onOpen={artifact => setViewer({ kind: 'artifact', id: artifact.id, name: artifact.name })} onSessionExpired={onSessionExpired} />}
           </div>
           <div id="chat-inspector-local" className="local-panel-content" hidden={inspector !== 'local'} aria-hidden={inspector !== 'local' || undefined} inert={inspector !== 'local'}>
             <p className="form-note">Connect your computer so the agent can clone repositories and run local checks. Nothing runs until you approve an action.</p>

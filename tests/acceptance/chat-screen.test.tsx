@@ -157,11 +157,12 @@ describe('chat screen', () => {
     await waitFor(() => expect(bodyOf(fetchMock, '/api/chat/sessions/s1/messages')[1]).toMatchObject({ body: 'Only the API', repositories: ['acme/api'] }));
   });
 
-  it('says, for each project, how many of its repositories the person can reach on GitHub', async () => {
+  it('names each project without counting its repositories', async () => {
     const withRepos = { ...catalog, projects: [{ key: 'STG', name: 'Streeling', acronym: 'STG', repositories: [{ id: 'a', github: 'Arzov/stg-api' }, { id: 'b', github: 'Arzov/stg-app' }, { id: 'c', github: 'Arzov/stg-infra' }] }, { key: 'WEB', name: 'Website', acronym: 'WEB', repositories: [{ id: 'd', github: 'Arzov/web' }] }] };
-    stubFetch(async (path) => path.startsWith('/api/projects/access') ? json({ access: { 'Arzov/stg-api': 'write', 'Arzov/stg-app': 'read', 'Arzov/stg-infra': 'none', 'Arzov/web': 'unknown' } }) : path === '/api/chat/sessions' ? json({ sessions: [] }) : json({}));
+    const fetchMock = stubFetch(async (path) => path === '/api/chat/sessions' ? json({ sessions: [] }) : json({}));
     render(<Chat catalog={withRepos as never} onSessionExpired={vi.fn()} />);
-    await waitFor(async () => expect((await optionsOf(userEvent, 'Project')).labels).toEqual(['No project', 'Streeling · 2 of 3 repositories accessible to you', 'Website']));
+    await waitFor(async () => expect((await optionsOf(userEvent, 'Project')).labels).toEqual(['No project', 'Streeling', 'Website']));
+    expect(fetchMock.mock.calls.some(([path]) => String(path).startsWith('/api/projects/access'))).toBe(false);
   });
 
   it('sends on Enter, keeps Shift+Enter for new lines, and keeps the draft when sending fails', async () => {
