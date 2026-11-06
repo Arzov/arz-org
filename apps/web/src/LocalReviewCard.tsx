@@ -283,7 +283,7 @@ export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpir
         <li>Git{capabilities ? ` · ${capabilities.git.available ? 'detected' : 'not detected'}` : ''} — macOS <code>xcode-select --install</code> · Linux <code>sudo apt install git</code> · Windows <code>winget install Git.Git</code></li>
         <li>GitHub CLI signed in{capabilities ? ` · ${!capabilities.githubCli.available ? 'not installed' : capabilities.githubCli.authenticated === false ? 'installed but not signed in' : 'detected'}` : ''} — <code>gh auth login</code>; install with <code>brew install gh</code>, <code>sudo apt install gh</code> or <code>winget install GitHub.cli</code></li>
         <li>Docker (preferred for project commands){capabilities ? ` · ${capabilities.docker.usable ? 'running' : capabilities.docker.available ? 'installed but not ready' : 'not detected'}` : ''} — install Docker Desktop; without it, approved commands fall back to the host with a notice</li>
-        {launcher && <li>Development fallback inside an <code>arz-org</code> checkout: <code>corepack enable</code> and the command below.</li>}
+        {launcher && <li>Development fallback inside a Zorg checkout: <code>corepack enable</code> and the command below.</li>}
       </ul>
       <p>Checks: <code>node --version</code>, <code>git --version</code>, <code>gh auth status</code>, <code>docker info</code>. If one fails, install it, reopen the terminal and run the command again.</p>
       {launcher && <>

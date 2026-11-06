@@ -47,10 +47,10 @@ describe('active organization store', () => {
     setActiveOrganization('org-beta');
     await request('/api/anything', { value: 1 });
     expect(fetchMock.mock.calls[1][1]?.headers).toEqual({ 'Content-Type': 'application/json', 'X-Zorg-Organization': 'org-beta' });
-    expect(localStorage.getItem('arz-organization')).toBe('org-beta');
+    expect(localStorage.getItem('zorg-organization')).toBe('org-beta');
     expect(await readSession()).toEqual(admin);
     expect(activeOrganizationId()).toBe('org-alpha');
-    expect(localStorage.getItem('arz-organization')).toBe('org-alpha');
+    expect(localStorage.getItem('zorg-organization')).toBe('org-alpha');
   });
 
   it('keeps working in memory when browser storage is unavailable', () => {
@@ -176,7 +176,7 @@ describe('organization invitations', () => {
     expect(await screen.findByRole('heading', { name: 'Join Beta Works' })).toBeTruthy();
     await userEvent.click(await screen.findByRole('button', { name: 'Join organization' }));
     expect(await screen.findByRole('button', { name: /Beta Works/ })).toBeTruthy();
-    expect(localStorage.getItem('arz-organization')).toBe('org-beta');
+    expect(localStorage.getItem('zorg-organization')).toBe('org-beta');
     expect(body(fetchMock.mock.calls.find(([url]) => url === '/api/invitations/join')![1])).toEqual({ token: 'join-token' });
   });
 
@@ -279,7 +279,7 @@ describe('organization switcher', () => {
     expect(screen.getByRole('menuitemradio', { name: /Alpha Labs.*Admin/ })).toHaveAttribute('aria-checked', 'true');
     await userEvent.click(screen.getByRole('menuitemradio', { name: /Beta Works.*Collaborator/ }));
     expect(await screen.findByText('Beta project')).toBeTruthy();
-    expect(localStorage.getItem('arz-organization')).toBe('org-beta');
+    expect(localStorage.getItem('zorg-organization')).toBe('org-beta');
     expect(body(fetchMock.mock.calls.find(([url]) => url === '/api/session/organization')![1])).toEqual({ organizationId: 'org-beta' });
     expect(fetchMock.mock.calls.find(([url]) => url === '/api/session/organization')![1]?.method).toBe('PUT');
     expect(screen.getByRole('button', { name: /Switch organization/ })).toHaveTextContent('Collaborator');
@@ -341,7 +341,7 @@ describe('organization switcher', () => {
     await waitFor(() => expect(changed).toHaveBeenCalledWith(expect.objectContaining({ organization: gamma })));
     expect(sent(fetchMock, '/api/organizations')[1]).toEqual({ name: 'Gamma Studio', key: 'STU' });
     expect(sent(fetchMock, '/api/session/organization', 'PUT')).toEqual([{ organizationId: 'org-gamma' }]);
-    expect(localStorage.getItem('arz-organization')).toBe('org-gamma');
+    expect(localStorage.getItem('zorg-organization')).toBe('org-gamma');
   });
 
   it('offers creation to the instance owner, explains a failed switch and hides it from collaborators', async () => {

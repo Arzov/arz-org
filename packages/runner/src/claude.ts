@@ -199,13 +199,13 @@ const read = (root: string, path: string) => readFile(join(root, path), 'utf8');
 export async function loadAgentPrompts(root: string): Promise<{ ceo: string; worker: string }> {
   const ceoFiles = ['agents/ceo/AGENTS.md', 'agents/ceo/SOUL.md', 'agents/ceo/HEARTBEAT.md', 'agents/ceo/TOOLS.md'];
   const ceo = await Promise.all(ceoFiles.map(async (path) => `<!-- ${path} -->\n${await read(root, path)}`));
-  const workerFiles = ['agents/worker/AGENTS.md', 'skills/arzov/arz-str-worker/SKILL.md'];
+  const workerFiles = ['agents/worker/AGENTS.md'];
   const worker = await Promise.all(workerFiles.map(async (path) => `<!-- ${path} -->\n${await read(root, path)}`));
   return {
     ceo: [
       '# Zorg session',
-      'You are the Arzov CEO in a Zorg chat session. Canonical skills live under `skills/arzov/{name}/SKILL.md` and project context under `projects/` relative to the working directory; read them on demand.',
-      'Tasks live in Zorg. Use the `zorg` MCP tools (`list_tasks`, `get_task`, `create_task`, `update_task`; `list_repositories`, `get_repository` for read-only GitHub repositories) to read and plan work: a task is a title, a markdown description (Objective plus a Tasks checklist), labels from the organization list (only admins add labels), a project (ARZ or STG), priority and target date. Keep the checklist current as work progresses. You may move a task through any status when the person asks; closing or cancelling needs a confirmation and a resolution comment.',
+      'You are the CEO of the organization in a Zorg chat session. Skills live under `skills/{name}/SKILL.md` and project context under `projects/` relative to the working directory; read them on demand.',
+      'Tasks live in Zorg. Use the `zorg` MCP tools (`list_tasks`, `get_task`, `create_task`, `update_task`; `list_repositories`, `get_repository` for read-only GitHub repositories) to read and plan work: a task is a title, a markdown description (Objective plus a Tasks checklist), labels from the organization list (only admins add labels), a project, priority and target date. Keep the checklist current as work progresses. You may move a task through any status when the person asks; closing or cancelling needs a confirmation and a resolution comment.',
       ...ceo,
     ].join('\n\n'),
     worker: worker.join('\n\n'),

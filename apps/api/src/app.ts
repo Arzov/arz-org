@@ -102,7 +102,7 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
   try {
     const base = new URL(options.baseUrl);
     if (!['http:', 'https:'].includes(base.protocol) || base.username || base.password || base.pathname !== '/' || base.search || base.hash) {
-      throw new Error('ARZ_BASE_URL must be an HTTP(S) origin without credentials, path, query or fragment.');
+      throw new Error('ZORG_BASE_URL must be an HTTP(S) origin without credentials, path, query or fragment.');
     }
     if (options.authSecret.length < 32) throw new Error('A persistent authentication secret of at least 32 characters is required.');
     const bootstrapEmail = email.parse(options.bootstrapEmail ?? 'admin@example.com');

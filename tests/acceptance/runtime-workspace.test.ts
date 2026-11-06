@@ -29,7 +29,7 @@ describe('per-run agent workspaces', () => {
     const clean = await workspaces.prepare(input);
     await clean.release();
   });
-  it.each(['personal', 'arzov'])('rejects generated namespace collisions with the valid skill name %s before writing', async (name) => {
+  it.each(['personal'])('rejects generated namespace collisions with the valid skill name %s before writing', async (name) => {
     const runId = `collision-${name}`;
     const skills: RunSkill[] = [
       { name, description: 'Valid name with conflicting references', personal: false, files: { 'SKILL.md': '# Namespace guide', 'shared/SKILL.md': 'Organization reference' } },
@@ -41,7 +41,7 @@ describe('per-run agent workspaces', () => {
 
   it('keeps nonconflicting namespace-like skill names valid and rejects malformed stored file trees', async () => {
     const workspaces = createRunWorkspaces(join(directory, 'runs'));
-    const run = await workspaces.prepare({ runId: 'valid-names', organization: 'Acme', primaryKey: 'lead', agents: [agent('lead', null)], skills: ['personal', 'arzov'].map(name => ({ name, description: 'Valid', personal: false, files: { 'SKILL.md': name } })) });
+    const run = await workspaces.prepare({ runId: 'valid-names', organization: 'Acme', primaryKey: 'lead', agents: [agent('lead', null)], skills: ['personal', 'team'].map(name => ({ name, description: 'Valid', personal: false, files: { 'SKILL.md': name } })) });
     await run.release();
     await expect(workspaces.prepare({ runId: 'malformed', organization: 'Acme', primaryKey: 'lead', agents: [agent('lead', null)], skills: [{ name: 'bad-tree', description: 'Legacy invalid tree', personal: true, files: { 'SKILL.md': '# Guide', references: 'File', 'references/a.md': 'Child' } }] })).rejects.toThrow(/conflict|ancestor/i);
     expect(existsSync(join(directory, 'runs/malformed'))).toBe(false);
@@ -60,7 +60,7 @@ describe('per-run agent workspaces', () => {
     try {
       expect(await readFile(join(run.cwd, 'skills/shared/SKILL.md'), 'utf8')).toBe('# Approved');
       expect(await readFile(join(run.cwd, 'skills/personal/shared/SKILL.md'), 'utf8')).toBe('# Private fork');
-      expect(await readFile(join(run.cwd, 'skills/arzov/shared/references/a.md'), 'utf8')).toBe('Approved reference');
+      expect(await readFile(join(run.cwd, 'skills/shared/references/a.md'), 'utf8')).toBe('Approved reference');
       expect(run.systemPrompt).toContain('skills/personal/shared/SKILL.md');
       expect(run.subagents[0]!.prompt).toContain('Approved organization guide');
       expect(run.subagents[0]!.prompt).not.toContain('Unpublished private fork');
@@ -172,6 +172,6 @@ describe('importing a definitions folder', () => {
     const cli = async (...args: string[]) => importForOperator(args, await connectionFor(join(directory, 'app.db')));
     expect(await cli(DEFINITIONS, 'ARZ', 'ADMIN@example.com')).toMatch(/^Imported 2 projects, 2 agents and 18 skills into Arzov \(recorded as ORG-1\)\./);
     await expect(cli(DEFINITIONS, 'other', 'admin@example.com')).rejects.toThrow(/not an admin of that organization/);
-    expect(() => execFileSync(process.execPath, ['--import', 'tsx', 'apps/api/src/import-cli.ts'], { env: { ...process.env, ARZ_DATA_DIR: directory }, encoding: 'utf8', stdio: 'pipe' })).toThrow(/Usage: import-cli/);
+    expect(() => execFileSync(process.execPath, ['--import', 'tsx', 'apps/api/src/import-cli.ts'], { env: { ...process.env, ZORG_DATA_DIR: directory }, encoding: 'utf8', stdio: 'pipe' })).toThrow(/Usage: import-cli/);
   });
 });

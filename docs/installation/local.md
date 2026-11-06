@@ -2,13 +2,13 @@
 
 ## Docker — Fresh Installations Only
 
-1. Verify the intended checkout. Manually copy `.env.example` to ignored `.env`; replace the synthetic placeholders with a private generated `ARZ_DB_PASSWORD` and `DATABASE_URL=postgresql://zorg:<percent-encoded-password>@db:5432/zorg`. Use the same password in both variables, percent-encoding it only in the URL; remove the angle brackets. Do not commit `.env`, share rendered Compose configuration or pass credentials through chat.
+1. Verify the intended checkout. Manually copy `.env.example` to ignored `.env`; replace the synthetic placeholders with a private generated `ZORG_DB_PASSWORD` and `DATABASE_URL=postgresql://zorg:<percent-encoded-password>@db:5432/zorg`. Use the same password in both variables, percent-encoding it only in the URL; remove the angle brackets. Do not commit `.env`, share rendered Compose configuration or pass credentials through chat.
 2. Run `docker compose up --build -d`. PostgreSQL (`postgres:17.11-bookworm`) stores records in `db-data`; the api waits for a healthy database. Only `127.0.0.1:3000` (the front) is published. The private internal database network includes api and db only; neither front nor workspace can join it. No database host port or public bootstrap.
 3. Authorized operator only: read the one-time setup token on the server (`docker compose exec api cat /data/setup-token`; mode `0600`) and enter it in **Set up Zorg** with your account (8–128-character password) and the first organization's name and key. Never expose the token to an agent or general log stream; it is deleted once setup completes.
 4. Sign in. You are the instance owner and the organization's admin. The organization starts with CEO and reserved `ORG` scope; definitions live in PostgreSQL. Invitations are private, single-use and expire after 24 hours; share only with the intended recipient.
 5. Normal shutdown: `docker compose down` without `--volumes`. Preserve `db-data`, `app-data` (auth secret, setup token and private runtime files), `agent-home` (CLI logins) and the other existing volumes. Never reset them as upgrade repair.
 
-`ARZ_DB_PASSWORD` initializes the PostgreSQL role on an empty `db-data` only. Editing `.env` does not rotate a password in an existing database; coordinate an authorized database credential change with the matching URL instead of deleting the volume.
+`ZORG_DB_PASSWORD` initializes the PostgreSQL role on an empty `db-data` only. Editing `.env` does not rotate a password in an existing database; coordinate an authorized database credential change with the matching URL instead of deleting the volume.
 
 ## Native Development
 
@@ -20,9 +20,9 @@ pnpm build
 pnpm dev
 ```
 
-The API requires `DATABASE_URL` and serves the fixed compiled web directory when present. `ARZ_DATA_DIR` defaults to ignored `var/` and still holds `auth-secret`, `setup-token` and private runtime files; CLI logins stay in private user homes. The backend binds loopback unless `ARZ_CONTAINER=true` is explicitly set.
+The API requires `DATABASE_URL` and serves the fixed compiled web directory when present. `ZORG_DATA_DIR` defaults to ignored `var/` and still holds `auth-secret`, `setup-token` and private runtime files; CLI logins stay in private user homes. The backend binds loopback unless `ZORG_CONTAINER=true` is explicitly set.
 
-For UI development run Vite separately with `pnpm dev:web` and start the API with `ARZ_BASE_URL=http://localhost:5173 pnpm dev`, retaining the private `DATABASE_URL` environment. Vite binds loopback and proxies `/api` to port 3000. Same-origin checks use the configured external origin, never the untrusted Host header. The dev server is not a public deployment.
+For UI development run Vite separately with `pnpm dev:web` and start the API with `ZORG_BASE_URL=http://localhost:5173 pnpm dev`, retaining the private `DATABASE_URL` environment. Vite binds loopback and proxies `/api` to port 3000. Same-origin checks use the configured external origin, never the untrusted Host header. The dev server is not a public deployment.
 
 ## Explicit Definition Import and Upgrades
 
