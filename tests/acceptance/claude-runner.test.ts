@@ -75,7 +75,7 @@ describe('Claude Code invocation', () => {
   });
 
   it('passes only an allowlisted environment, never application secrets', () => {
-    expect(runnerEnvironment({ PATH: '/bin', HOME: '/home/node', LANG: 'C.UTF-8', CLAUDE_CONFIG_DIR: '/home/node/.claude', TMPDIR: '/tmp', DISABLE_AUTOUPDATER: '1', ARZ_AUTH_SECRET: 'x', ANTHROPIC_API_KEY: 'y', OTHER: 'z' }))
+    expect(runnerEnvironment({ PATH: '/bin', HOME: '/home/node', LANG: 'C.UTF-8', CLAUDE_CONFIG_DIR: '/home/node/.claude', TMPDIR: '/tmp', DISABLE_AUTOUPDATER: '1', ZORG_AUTH_SECRET: 'x', ANTHROPIC_API_KEY: 'y', OTHER: 'z' }))
       .toEqual({ PATH: '/bin', HOME: '/home/node', LANG: 'C.UTF-8', CLAUDE_CONFIG_DIR: '/home/node/.claude', TMPDIR: '/tmp', DISABLE_AUTOUPDATER: '1' });
     expect(runnerEnvironment({})).toEqual({});
   });
@@ -84,7 +84,7 @@ describe('Claude Code invocation', () => {
     const prompts = await loadAgentPrompts(DEFINITIONS);
     expect(prompts.ceo).toContain('agents/ceo/SOUL.md');
     expect(prompts.ceo).toContain('Zorg');
-    expect(prompts.worker).toContain('arz-str-worker');
+    expect(prompts.worker).toContain('agents/worker/AGENTS.md');
   });
 });
 

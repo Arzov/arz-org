@@ -2,13 +2,13 @@
 
 | Concern | Behavior |
 |---|---|
-| Start | Root `pnpm start`; Node 24; privately provide required `DATABASE_URL` (`postgres://` or `postgresql://`); loopback bind unless `ARZ_CONTAINER=true` |
+| Start | Root `pnpm start`; Node 24; privately provide required `DATABASE_URL` (`postgres://` or `postgresql://`); loopback bind unless `ZORG_CONTAINER=true` |
 | Database | Asynchronous persistence `Connection`; PostgreSQL owns operational records and organization definitions |
-| Persistent files | `ARZ_DATA_DIR` defaults to `./var`; retains `auth-secret`, one-time `setup-token` and private runtime files. Per-user CLI logins remain in their private homes, not PostgreSQL |
+| Persistent files | `ZORG_DATA_DIR` defaults to `./var`; retains `auth-secret`, one-time `setup-token` and private runtime files. Per-user CLI logins remain in their private homes, not PostgreSQL |
 | Setup | Fresh installation requires the private one-time setup token and creates the owner and first organization; no default account or password |
-| Definitions | PostgreSQL is authoritative; startup does not reconcile Git or require `ARZ_CONFIG_ROOT`; definition import remains explicit and is not database migration |
+| Definitions | PostgreSQL is authoritative; startup does not reconcile Git or require `ZORG_CONFIG_ROOT`; definition import remains explicit and is not database migration |
 | Secret | Preserve the matching authentication secret across restarts and backup/restore; never print or regenerate it to repair an existing installation |
-| Address | `ARZ_BASE_URL` defaults to `http://localhost:3000`; `ARZ_PORT` defaults to `3000`; configured origin controls browser mutations; Compose trusts the front proxy |
+| Address | `ZORG_BASE_URL` defaults to `http://localhost:3000`; `ZORG_PORT` defaults to `3000`; configured origin controls browser mutations; Compose trusts the front proxy |
 | Invitation | Digest-only, expiring, single-use invitations; plaintext is shown only to its intended recipient, never logged |
 | Writes | PostgreSQL transactions and optimistic versions preserve atomic operations; stale updates return `409` |
 | Static surface | Optional fixed `apps/web/dist` only; never serve configuration, database or private data directories |

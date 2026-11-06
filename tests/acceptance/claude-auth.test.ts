@@ -30,7 +30,7 @@ describe('Claude Code login management', () => {
   it('reports status from JSON even when the CLI exits 1 while logged out, without exposing org ids', async () => {
     let state: object = loggedOut;
     const { spawn, spawned } = harness((_args, process) => finish(process, state, state === loggedOut ? 1 : 0));
-    const auth = createClaudeAuth({ spawn, env: { PATH: '/bin', ARZ_AUTH_SECRET: 'x' } });
+    const auth = createClaudeAuth({ spawn, env: { PATH: '/bin', ZORG_AUTH_SECRET: 'x' } });
     expect(await auth.status()).toEqual({ available: true, loggedIn: false, authMethod: 'none', email: null, subscriptionType: null, loginPending: false });
     state = loggedIn;
     expect(await auth.status()).toEqual({ available: true, loggedIn: true, authMethod: 'claude.ai', email: 'owner@arzov.com', subscriptionType: 'pro', loginPending: false });

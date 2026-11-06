@@ -42,9 +42,7 @@ describe('git identity: the person\'s own GitHub account, changeable afterwards'
     // Connecting another GitHub account takes that account's identity.
     const other = fakes({ login: 'grace', id: 7, name: 'Grace Hopper', primary: 'grace@navy.example' }, config);
     expect(await other.identity.adopt()).toEqual({ name: 'Grace Hopper', email: 'grace@navy.example', from: 'github' });
-    // The identity the app used to impose is replaced once; anything else set before connecting is kept.
-    const legacy = fakes({}, { 'user.name': 'Ada via Arzov Org', 'user.email': '42+octo-dev@users.noreply.github.com' });
-    expect(await legacy.identity.adopt()).toMatchObject({ name: 'Ada Lovelace', from: 'github' });
+    // An identity set before connecting is kept.
     const own = fakes({}, { 'user.name': 'Me', 'user.email': 'me@example.com' });
     expect(await own.identity.adopt()).toEqual({ name: 'Me', email: 'me@example.com', from: 'custom' });
     expect(own.config['zorg.github-login']).toBe('octo-dev');

@@ -102,7 +102,7 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
   try {
     const base = new URL(options.baseUrl);
     if (!['http:', 'https:'].includes(base.protocol) || base.username || base.password || base.pathname !== '/' || base.search || base.hash) {
-      throw new Error('ARZ_BASE_URL must be an HTTP(S) origin without credentials, path, query or fragment.');
+      throw new Error('ZORG_BASE_URL must be an HTTP(S) origin without credentials, path, query or fragment.');
     }
     if (options.authSecret.length < 32) throw new Error('A persistent authentication secret of at least 32 characters is required.');
     const bootstrapEmail = email.parse(options.bootstrapEmail ?? 'admin@example.com');
@@ -291,7 +291,11 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
         } catch (error) {
           if (error instanceof LocalReviewError) throw error;
           const code = error && typeof error === 'object' && 'statusCode' in error ? error.statusCode : 503;
-          throw new LocalReviewError(code === 403 ? 403 : code === 404 ? 404 : 503, 'Published repository branch cannot be verified with your GitHub account');
+          // Say what is actually wrong, so the agent and the person can fix it instead of guessing.
+          const reason = code === 404 ? `Branch "${branch}" does not exist in ${repository} on GitHub; use one of its real branches`
+            : code === 403 ? `Your GitHub account cannot access ${repository}`
+            : error instanceof Error && error.message ? error.message : 'GitHub could not be reached';
+          throw new LocalReviewError(code === 403 ? 403 : code === 404 ? 404 : 503, `Published repository branch cannot be verified: ${reason}`);
         }
       },
       resolveActor: async ({ id, organizationId }) => {

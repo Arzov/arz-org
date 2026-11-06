@@ -5,7 +5,7 @@ import { DEFINITIONS } from '../definitions-fixture.ts';
 describe('versioned Arzov definitions', () => {
   it('loads one company, both projects, CEO/Worker and 18 canonically scoped skills, including the Design department', async () => {
     const config = await loadConfiguration(DEFINITIONS);
-    if (process.env.ARZ_TRACE_CONFIGURATION === 'true') console.info('Public configuration revision:', config.revision);
+    if (process.env.ZORG_TRACE_CONFIGURATION === 'true') console.info('Public configuration revision:', config.revision);
     expect(config.organization).toMatchObject({ key: 'arzov', name: 'Arzov' });
     expect(config.projects.map((project) => project.key).sort()).toEqual(['arzov', 'streeling']);
     expect(config.agents.map((agent) => agent.key).sort()).toEqual(['ceo', 'worker']);

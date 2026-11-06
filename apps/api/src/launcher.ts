@@ -9,7 +9,7 @@ let cached: { path: string; body: Buffer; version: string } | null = null;
 
 /** The bundled foreground runner, or a miss when this server was built without it. */
 export async function runnerBundle(): Promise<{ body: Buffer; version: string }> {
-  const path = process.env.ARZ_RUNNER_BUNDLE ?? builtBundle;
+  const path = process.env.ZORG_RUNNER_BUNDLE ?? builtBundle;
   if (cached?.path !== path) {
     const body = await readFile(path);
     cached = { path, body, version: createHash('sha256').update(body).digest('hex').slice(0, 12) };

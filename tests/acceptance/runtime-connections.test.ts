@@ -195,6 +195,32 @@ describe('runtime catalog', () => {
     } finally { await rm(cacheDir, { recursive: true, force: true }); }
   });
 
+  it('keeps the last definite answer when a runtime cannot be read, and never saves the unreadable answer', async () => {
+    const { mkdtemp, readFile, rm } = await import('node:fs/promises');
+    const cacheDir = await mkdtemp(join(tmpdir(), 'arz-catalog-uncertain-'));
+    try {
+      let healthy = true;
+      const run: CommandRunner = vi.fn(async (command: string, args: string[]) => {
+        // A timed-out CLI closes without an exit code; Claude's config can be unreadable mid-write.
+        if (command === 'claude') return { code: 0, stdout: healthy ? '{"loggedIn":true}' : '' };
+        if (command === 'opencode') return healthy ? { code: 0, stdout: 'opencode/big-pickle\n' } : { code: null, stdout: '' };
+        return args[0] === 'debug' ? { code: 0, stdout: '{"models":[]}' } : healthy ? { code: 0, stdout: '' } : { code: null, stdout: '' };
+      });
+      // A 1 ms TTL makes every call refresh in the background; the next call sees that refresh.
+      const catalog = createRuntimeCatalog({ run, ttlMs: 1, cacheDir });
+      expect((await catalog.options()).map(option => option.connected)).toEqual([true, true, true]);
+      const saved = await readFile(join(cacheDir, 'runtimes.json'), 'utf8');
+      healthy = false;
+      await new Promise(resolve => setTimeout(resolve, 5));
+      await catalog.options();
+      // Claude's unreadable answer is retried once after 500 ms before the refresh settles.
+      await new Promise(resolve => setTimeout(resolve, 700));
+      const after = await catalog.options();
+      expect(after.map(option => [option.harness, option.installed, option.connected, option.models.length])).toEqual([['claude', true, true, 3], ['codex', true, true, 1], ['opencode', true, true, 1]]);
+      expect(await readFile(join(cacheDir, 'runtimes.json'), 'utf8')).toBe(saved);
+    } finally { await rm(cacheDir, { recursive: true, force: true }); }
+  });
+
   it('caches results and degrades when CLIs are missing or unreadable', async () => {
     const run: CommandRunner = vi.fn(async (command: string, args: string[]) => command === 'codex' && args[0] === 'debug' ? { code: 0, stdout: 'garbage' } : null);
     const catalog = createRuntimeCatalog({ run, ttlMs: 60_000 });

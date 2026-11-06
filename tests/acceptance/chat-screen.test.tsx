@@ -157,11 +157,12 @@ describe('chat screen', () => {
     await waitFor(() => expect(bodyOf(fetchMock, '/api/chat/sessions/s1/messages')[1]).toMatchObject({ body: 'Only the API', repositories: ['acme/api'] }));
   });
 
-  it('says, for each project, how many of its repositories the person can reach on GitHub', async () => {
+  it('names each project without counting its repositories', async () => {
     const withRepos = { ...catalog, projects: [{ key: 'STG', name: 'Streeling', acronym: 'STG', repositories: [{ id: 'a', github: 'Arzov/stg-api' }, { id: 'b', github: 'Arzov/stg-app' }, { id: 'c', github: 'Arzov/stg-infra' }] }, { key: 'WEB', name: 'Website', acronym: 'WEB', repositories: [{ id: 'd', github: 'Arzov/web' }] }] };
-    stubFetch(async (path) => path.startsWith('/api/projects/access') ? json({ access: { 'Arzov/stg-api': 'write', 'Arzov/stg-app': 'read', 'Arzov/stg-infra': 'none', 'Arzov/web': 'unknown' } }) : path === '/api/chat/sessions' ? json({ sessions: [] }) : json({}));
+    const fetchMock = stubFetch(async (path) => path === '/api/chat/sessions' ? json({ sessions: [] }) : json({}));
     render(<Chat catalog={withRepos as never} onSessionExpired={vi.fn()} />);
-    await waitFor(async () => expect((await optionsOf(userEvent, 'Project')).labels).toEqual(['No project', 'Streeling · 2 of 3 repositories accessible to you', 'Website']));
+    await waitFor(async () => expect((await optionsOf(userEvent, 'Project')).labels).toEqual(['No project', 'Streeling', 'Website']));
+    expect(fetchMock.mock.calls.some(([path]) => String(path).startsWith('/api/projects/access'))).toBe(false);
   });
 
   it('sends on Enter, keeps Shift+Enter for new lines, and keeps the draft when sending fails', async () => {
@@ -349,6 +350,19 @@ describe('chat screen', () => {
     render(<Chat catalog={catalog} onSessionExpired={vi.fn()} retryMs={1} />);
     await userEvent.type(await screen.findByLabelText('Message'), 'Hello');
     await waitFor(() => expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled());
+  });
+
+  it('reads the runtimes again while one looks disconnected and when the tab becomes visible', async () => {
+    let reads = 0;
+    const options = vi.fn(async () => json({ runtimes: reads++ === 0 ? runtimes.map(runtime => ({ ...runtime, connected: false })) : runtimes }));
+    vi.stubGlobal('fetch', vi.fn(async (path: string) => path === '/api/runtime/options' ? options() : json({ sessions: [] })));
+    render(<Chat catalog={catalog} onSessionExpired={vi.fn()} recheckMs={1} />);
+    await userEvent.type(await screen.findByLabelText('Message'), 'Hello');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled());
+    const settled = options.mock.calls.length;
+    Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+    await waitFor(() => expect(options.mock.calls.length).toBeGreaterThan(settled));
   });
 
   it('keeps sending disabled when runtime options are unavailable', async () => {

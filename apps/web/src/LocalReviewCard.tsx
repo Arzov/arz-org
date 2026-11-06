@@ -46,6 +46,9 @@ export interface LocalWork { active: boolean; waiting: boolean; attention: boole
  * The Chats-level local connection: one card with the command to start the runner, an approval for that computer,
  * and the exact action consent. Opening it contacts nothing on the host.
  */
+/** Offers already started automatically in this page: shared by the side panel and the chat card, and kept when a card remounts. */
+const autoStarted = new Set<string>();
+
 export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpired, onConnectionChange, onLocalStatusChange, onOfferChange, onWork, onConnectionRequested, approvalTarget, approvalReady = true, launcherVisible = true }: {
   sessionId?: string; mode?: 'connection' | 'work'; onSessionExpired: () => void; onConnectionChange?: (state: 'none' | 'online' | 'offline') => void; onLocalStatusChange?: (status: string | null) => void; onOfferChange?: (present: boolean) => void;
   /** Work mode: the runner state for the agent's work block, or null when there is nothing local to show. */
@@ -74,7 +77,6 @@ export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpir
   };
   const mounted = useRef(true);
   const loadVersion = useRef(0);
-  const autoStartedFor = useRef('');
 
   const apply = useCallback((caught: unknown, fallback: string) => {
     if (caught instanceof ApiError && caught.status === 401) onSessionExpired();
@@ -175,8 +177,8 @@ export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpir
     const offer = view?.offer;
     if (!offer || offer.connectionOnly || offer.autonomy !== 'repository-user' || view?.job || pending || !view.devices.some(device => device.connected)) return;
     const key = `${offer.id}:new`;
-    if (autoStartedFor.current === key) return;
-    autoStartedFor.current = key;
+    if (autoStarted.has(key)) return;
+    autoStarted.add(key);
     void start(view);
   }, [view, pending]);
 
@@ -281,7 +283,7 @@ export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpir
         <li>Git{capabilities ? ` · ${capabilities.git.available ? 'detected' : 'not detected'}` : ''} — macOS <code>xcode-select --install</code> · Linux <code>sudo apt install git</code> · Windows <code>winget install Git.Git</code></li>
         <li>GitHub CLI signed in{capabilities ? ` · ${!capabilities.githubCli.available ? 'not installed' : capabilities.githubCli.authenticated === false ? 'installed but not signed in' : 'detected'}` : ''} — <code>gh auth login</code>; install with <code>brew install gh</code>, <code>sudo apt install gh</code> or <code>winget install GitHub.cli</code></li>
         <li>Docker (preferred for project commands){capabilities ? ` · ${capabilities.docker.usable ? 'running' : capabilities.docker.available ? 'installed but not ready' : 'not detected'}` : ''} — install Docker Desktop; without it, approved commands fall back to the host with a notice</li>
-        {launcher && <li>Development fallback inside an <code>arz-org</code> checkout: <code>corepack enable</code> and the command below.</li>}
+        {launcher && <li>Development fallback inside a Zorg checkout: <code>corepack enable</code> and the command below.</li>}
       </ul>
       <p>Checks: <code>node --version</code>, <code>git --version</code>, <code>gh auth status</code>, <code>docker info</code>. If one fails, install it, reopen the terminal and run the command again.</p>
       {launcher && <>
@@ -325,7 +327,10 @@ export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpir
   </>;
   // The decision lives in the conversation, under the agent's explanation, so a collapsed work block never hides it.
   const proposal = live?.guided?.state === 'awaiting_approval' ? live.guided.proposal : undefined;
-  const approval = mode !== 'work' || !live || !approvalReady ? null
+  // The approval appears once, ready to use, when the agent has finished its turn; the work block already says it is waiting.
+  const finishing = !approvalReady;
+  const expired = !!proposal && Date.parse(proposal.expiresAt) <= Date.now();
+  const approval = mode !== 'work' || !live || finishing ? null
     : live.status === 'awaiting_source_approval' && live.sourceDigest && live.sourceFiles ? <section className="local-approval" aria-label="Approval needed">
       <p><strong>Approval needed:</strong> transfer this frozen snapshot <code>{live.sourceDigest.slice(0, 12)}</code> of commit <code>{live.commitSha.slice(0, 12)}</code> to your computer.</p>
       <ul>{live.sourceFiles.slice(0, 40).map(file => <li key={file.path}><code>{file.path}</code> · {file.size} bytes</li>)}</ul>
@@ -340,7 +345,8 @@ export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpir
       <p>Effects: {proposal.effects.join('; ')}</p>
       {proposal.installation && <p>Installs {proposal.source} {proposal.version}. It persists on this computer after the review.</p>}
       {error && <p className="error" role="alert">{error}</p>}
-      <div className="form-actions"><button type="button" className="primary" disabled={pending} aria-busy={pendingLabel === 'approving' || undefined} onClick={() => void approveAction(view)}>{pendingLabel === 'approving' ? <><LoaderCircle className="spinner" size={14} aria-hidden="true" />Approving…</> : proposal.installation ? 'Install and continue' : proposal.privilege === 'elevated' ? 'Run as administrator' : 'Approve this action'}</button></div>
+      {expired && <p className="notice is-warning">This proposal expired before it was approved. Ask the agent in the chat to propose it again.</p>}
+      {!expired && <div className="form-actions"><button type="button" className="primary" disabled={pending} aria-busy={pendingLabel === 'approving' || undefined} onClick={() => void approveAction(view)}>{pendingLabel === 'approving' ? <><LoaderCircle className="spinner" size={14} aria-hidden="true" />Approving…</> : proposal.installation ? 'Install and continue' : proposal.privilege === 'elevated' ? 'Run as administrator' : 'Approve this action'}</button></div>}
     </section> : null;
   if (mode === 'work') return <section className="local-turn" aria-label="Local work">{content}{approval && (approvalTarget ? createPortal(approval, approvalTarget) : approval)}</section>;
   return <section className="local-review-card" aria-label="Local review">{content}</section>;

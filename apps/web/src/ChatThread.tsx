@@ -1,5 +1,5 @@
 import { Bot, Brain, ChevronLeft, ChevronRight, CircleAlert, FileText, LoaderCircle, Pencil, Plug, Search, Terminal, Trash2, Wrench, type LucideIcon } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { AgentRun, ChatActivity, ChatMessage, ChatThread as Thread } from '../../../packages/domain/src/chat';
 import { HARNESS_NAMES, type RuntimeOption } from '../../../packages/domain/src/runtimes';
@@ -113,7 +113,8 @@ export function ChatThread({ sessionId, agents = [], projects, referenceOptions 
   const [renaming, setRenaming] = useState<string | null>(null);
   const [renamePending, setRenamePending] = useState(false);
   // The runner's state shows in the latest agent turn; the card itself renders inside that turn's work block.
-  const [localWork, setLocalWork] = useState<LocalWork | null>(null);
+  // `undefined` until the local card has loaded once; `null` then means this chat has no local work at all.
+  const [localWork, setLocalWork] = useState<LocalWork | null | undefined>(undefined);
   const [localSlot, setLocalSlot] = useState<HTMLDivElement | null>(null);
   const [localFallback, setLocalFallback] = useState<HTMLDivElement | null>(null);
   const [approvalSlot, setApprovalSlot] = useState<HTMLDivElement | null>(null);
@@ -162,6 +163,14 @@ export function ChatThread({ sessionId, agents = [], projects, referenceOptions 
   // The agent also resumes on its own after runner events, with no message from this browser: while local work is
   // attached to this chat, keep reading the thread so those turns appear as they are written, not all at once later.
   const localAttached = !!localWork;
+  // The card lives in one detached element that is only moved between containers: re-parenting a React portal target
+  // would unmount and remount the card, which made it vanish and reappear (with a fresh load) as the turn changed.
+  const localHost = useMemo(() => document.createElement('div'), []);
+  useLayoutEffect(() => {
+    const hasTurn = !!thread?.runs.some(run => run.parentRunId === null);
+    const target = (hasTurn && localWork && localSlot?.isConnected ? localSlot : null) ?? localFallback;
+    if (target && localHost.parentNode !== target) target.appendChild(localHost);
+  });
   const localKey = localWork ? `${localWork.step}|${localWork.active}|${localWork.waiting}` : '';
   useEffect(() => { if (localKey) void load(); }, [localKey, load]);
   useEffect(() => {
@@ -310,6 +319,9 @@ export function ChatThread({ sessionId, agents = [], projects, referenceOptions 
                 {...latest && localWork ? { local: localWork, localSlot: setLocalSlot } : {}} />
               {messages.filter(message => message.role === 'ceo').map(answer)}
               {latest && <div ref={setApprovalSlot} className="turn-approval" />}
+              {/* The agent proposed a local action but nothing waits here: it expired or was lost when the server restarted. */}
+              {latest && !running && localWork === null && steps.some(step => step.kind === 'tool' && step.text.includes('propose_local_action')) &&
+                <p className="notice is-warning">The local action the agent proposed is no longer available here; the server may have restarted or the proposal expired. Ask the agent to propose it again, and start the runner again if it stopped.</p>}
               {run.status === 'failed' && run.error && (run.stopped
                 ? <p className="notice">Stopped. Send a new message to continue.</p>
                 : <p className="error"><CircleAlert size={16} aria-hidden="true" />{runFailure(run)}</p>)}
@@ -317,10 +329,7 @@ export function ChatThread({ sessionId, agents = [], projects, referenceOptions 
           </div>;
         })}
         <div className="chat-local-work" ref={setLocalFallback} />
-        {(() => {
-          const target = (topRuns.length && localWork && localSlot?.isConnected ? localSlot : null) ?? localFallback;
-          return target && createPortal(<LocalReviewCard sessionId={sessionId} mode="work" onSessionExpired={onSessionExpired} onWork={setLocalWork} onConnectionRequested={connectionRequested} approvalTarget={approvalSlot?.isConnected ? approvalSlot : null} approvalReady={!running} />, target);
-        })()}
+        {createPortal(<LocalReviewCard sessionId={sessionId} mode="work" onSessionExpired={onSessionExpired} onWork={setLocalWork} onConnectionRequested={connectionRequested} approvalTarget={approvalSlot?.isConnected ? approvalSlot : null} approvalReady={!running} />, localHost)}
       </div>
     </div>
     <div className="composer-dock">
