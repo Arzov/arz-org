@@ -37,11 +37,11 @@ function runFailure(run: AgentRun) {
 /** A line of the work log: a tool call, thinking, or something the agent said on its way to the answer. */
 type WorkStep = Omit<ChatActivity, 'kind'> & { kind: ChatActivity['kind'] | 'note' };
 
-/** What the agent said before it kept working is part of the work, not the answer: only its last message after the last step is. */
-function splitTurn(messages: ChatMessage[], steps: ChatActivity[]) {
+/** What the agent says while it works is part of the work, not the answer: only once its turn ends is the last message the answer. */
+function splitTurn(messages: ChatMessage[], steps: ChatActivity[], working: boolean) {
   const said = messages.filter(message => message.role === 'ceo');
   const lastStep = steps.reduce((latest, step) => Math.max(latest, Date.parse(step.createdAt)), 0);
-  const final = said.filter((message, index) => index === said.length - 1 && Date.parse(message.createdAt) >= lastStep);
+  const final = working ? [] : said.filter((message, index) => index === said.length - 1 && Date.parse(message.createdAt) >= lastStep);
   const notes: WorkStep[] = said.filter(message => !final.includes(message)).map(message => ({ id: message.id, runId: message.runId ?? '', agent: 'ceo', kind: 'note', text: message.body, createdAt: message.createdAt }));
   const log = [...steps, ...notes].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
   return { final, log };
@@ -323,7 +323,7 @@ export function ChatThread({ sessionId, agents = [], projects, referenceOptions 
           const latest = index === topRuns.length - 1;
           const messages = thread.messages.filter(message => message.runId === run.id);
           const delegated = thread.runs.some(entry => entry.parentRunId === run.id);
-          const { final, log: steps } = splitTurn(messages, thread.activity.filter(entry => entry.runId === run.id));
+          const { final, log: steps } = splitTurn(messages, thread.activity.filter(entry => entry.runId === run.id), run.status === 'running');
           return <div key={run.id} className="turn">
             {messages.filter(message => message.role === 'user').map(own)}
             <div className="turn-agent">

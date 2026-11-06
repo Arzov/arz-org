@@ -215,9 +215,8 @@ describe('chat screen', () => {
     render(<Chat catalog={catalog} onSessionExpired={vi.fn()} pollMs={60_000} />);
     await userEvent.click(await screen.findByRole('button', { name: /Busy/ }));
     expect(await screen.findByText('Working')).toBeInTheDocument();
-    // While it runs, the work log follows the text being written, so it never scrolls out of sight above it.
-    const written = screen.getByText('Here is what I have so far');
-    expect(written.compareDocumentPosition(screen.getByText('Working')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // While it runs, what the agent writes belongs to the work log, not the chat: it never shows up there and then moves.
+    expect(screen.getByText('Here is what I have so far').closest('details')).not.toBeNull();
     expect(screen.getByText('Plan the steps first')).toBeInTheDocument();
     expect(screen.getByText('Run ls skills')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Send' })).toBeNull();
@@ -225,8 +224,9 @@ describe('chat screen', () => {
     expect(bodyOf(fetchMock, '/api/chat/sessions/s3/stop')).toEqual([{}]);
     expect(await screen.findByText('Stopped. Send a new message to continue.')).toBeInTheDocument();
     expect(screen.getByText('Stopped')).toBeInTheDocument();
-    // Once finished, the log stays where it was, after the answer, with every step kept as the trace of the work.
-    expect(screen.getByText('Here is what I have so far').compareDocumentPosition(screen.getByText('Stopped')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Once finished, the last message is the answer, after the log of the work.
+    expect(screen.getByText('Here is what I have so far').closest('details')).toBeNull();
+    expect(screen.getByText('Stopped').compareDocumentPosition(screen.getByText('Here is what I have so far')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByText('2 steps')).toBeInTheDocument();
   });
 
@@ -421,7 +421,7 @@ describe('message actions', () => {
     });
     render(<Chat catalog={catalog} onSessionExpired={vi.fn()} pollMs={60_000} />);
     await userEvent.click(await screen.findByRole('button', { name: /Plan the release/ }));
-    await screen.findByText('the plan');
+    await screen.findByRole('button', { name: 'Resend message' });
     return fetchMock;
   };
   const stubClipboard = (write: (text: string) => Promise<void>) => { Object.defineProperty(navigator, 'clipboard', { value: { writeText: vi.fn(write) }, configurable: true }); return navigator.clipboard.writeText as ReturnType<typeof vi.fn>; };
