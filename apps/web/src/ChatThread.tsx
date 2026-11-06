@@ -9,6 +9,7 @@ import { Composer } from './Composer';
 import { Markdown } from './Markdown';
 import { useChatAttachments } from './useChatAttachments';
 import { MessageAttachments } from './MessageAttachments';
+import { ArtifactChangeCards } from './ArtifactChangeCard';
 import { LocalReviewCard, type LocalWork } from './LocalReviewCard';
 import type { RuntimeChoice } from './RuntimePicker';
 import { MessageActions } from './MessageActions';
@@ -333,6 +334,7 @@ export function ChatThread({ sessionId, agents = [], projects, referenceOptions 
                 {...latest && localWork ? { local: localWork, localSlot: setLocalSlot } : {}} />
               {final.map(answer)}
               {latest && <div ref={setApprovalSlot} className="turn-approval" />}
+              {latest && <ArtifactChangeCards sessionId={sessionId} ready={!running} refresh={thread.messages.length} onSessionExpired={onSessionExpired} />}
               {/* The agent proposed a local action but nothing waits here: it expired or was lost when the server restarted. */}
               {latest && !running && localWork === null && steps.some(step => step.kind === 'tool' && step.text.includes('propose_local_action')) &&
                 <p className="notice is-warning">The local action the agent proposed is no longer available here; the server may have restarted or the proposal expired. Ask the agent to propose it again, and start the runner again if it stopped.</p>}

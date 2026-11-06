@@ -123,8 +123,73 @@ export function createArtifactActions({ persistence, root, now }: { persistence:
     if (bytes.length !== artifact.size || createHash('sha256').update(bytes).digest('hex') !== artifact.sha256) throw new TaskError(409, 'Artifact integrity verification failed');
     return { artifact, bytes };
   }
+  async function readInChat(owner: Owner, sessionId: string, id: string) {
+    if (!(await listForChat(owner, sessionId)).some(entry => entry.id === id)) throw new TaskError(404, 'Artifact not found');
+    return read(owner, id);
+  }
+  /**
+   * Artifacts keep no history, so a change to one the agent proposes is held here and applied only when the person approves it.
+   * A proposal lives in memory for an hour and is dropped if the artifact changes in the meantime or the server restarts.
+   */
+  interface Change { id: string; ownerId: string; organizationId: string; sessionId: string; artifactId: string; baseSha256: string; proposed: string; createdAt: number }
+  const changes = new Map<string, Change>();
+  const CHANGE_TTL = 60 * 60 * 1000;
+  const mine = (change: Change, owner: Owner) => change.ownerId === owner.id && change.organizationId === owner.organizationId;
+  const isText = (bytes: Buffer) => !bytes.subarray(0, 8192).includes(0);
+  async function pendingChange(owner: Owner, id: string) {
+    const change = changes.get(id);
+    if (!change || !mine(change, owner)) throw new TaskError(404, 'This change is no longer available');
+    if (now().getTime() - change.createdAt > CHANGE_TTL) { changes.delete(id); throw new TaskError(404, 'This change is no longer available'); }
+    const current = await read(owner, change.artifactId).catch(() => undefined);
+    if (!current || current.artifact.sha256 !== change.baseSha256) { changes.delete(id); throw new TaskError(409, 'The artifact changed after this was proposed; ask the agent to propose it again'); }
+    return { change, ...current };
+  }
   return {
     list, upload, read, listForChat,
+    /** Holds a new full content for an artifact of this chat. Nothing is written until the person approves. */
+    async proposeChange(owner: Owner, sessionId: string, artifactId: string, text: string) {
+      const { artifact, bytes } = await readInChat(owner, sessionId, artifactId);
+      if (!isText(bytes)) throw new TaskError(400, 'Only text artifacts can be changed');
+      const next = Buffer.from(text);
+      if (!next.length || next.length > LIMIT) throw bad();
+      if (next.equals(bytes)) throw new TaskError(400, 'The proposed content is identical to the artifact');
+      for (const [key, change] of changes) if (change.sessionId === sessionId && change.artifactId === artifactId && mine(change, owner)) changes.delete(key);
+      const change: Change = { id: randomUUID(), ownerId: owner.id, organizationId: owner.organizationId, sessionId, artifactId, baseSha256: artifact.sha256, proposed: text, createdAt: now().getTime() };
+      changes.set(change.id, change);
+      return { id: change.id, artifactId, name: artifact.name };
+    },
+    /** The changes this chat waits on, each with the current and proposed text so the person can see exactly what is replaced. */
+    async pendingChanges(owner: Owner, sessionId: string) {
+      await authorize(owner, sessionId);
+      const pending = [];
+      for (const change of [...changes.values()].filter(entry => entry.sessionId === sessionId && mine(entry, owner))) {
+        try {
+          const { artifact, bytes } = await pendingChange(owner, change.id);
+          pending.push({ id: change.id, artifactId: artifact.id, name: artifact.name, current: bytes.toString('utf8'), proposed: change.proposed });
+        } catch { /* stale or expired: dropped */ }
+      }
+      return pending;
+    },
+    async approveChange(owner: Owner, id: string) {
+      const { change, artifact } = await pendingChange(owner, id);
+      const bytes = Buffer.from(change.proposed);
+      const temp = join(root, `${artifact.id}.${randomUUID()}.tmp`);
+      const row = await persistence.artifacts.replace(owner, artifact.id, { size: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') }, async () => {
+        try {
+          const handle = await open(temp, 'wx', 0o600);
+          try { await handle.writeFile(bytes); await handle.sync(); } finally { await handle.close(); }
+          await rename(temp, join(root, artifact.id));
+        } finally { await rm(temp, { force: true }); }
+      });
+      changes.delete(id);
+      return dto(row);
+    },
+    async rejectChange(owner: Owner, id: string) {
+      const change = changes.get(id);
+      if (!change || !mine(change, owner)) throw new TaskError(404, 'This change is no longer available');
+      changes.delete(id);
+      return { rejected: true };
+    },
     async listAll(owner: Owner) { return (await persistence.artifacts.all(owner)).map(dto); },
     async remove(owner: Owner, id: string) {
       const artifact = await persistence.artifacts.remove(owner, id);
@@ -132,10 +197,7 @@ export function createArtifactActions({ persistence, root, now }: { persistence:
       await rm(join(root, artifact.id), { force: true }).catch(() => { console.error('Artifact byte cleanup deferred until startup reconciliation.'); });
       return { removed: true };
     },
-    async readForChat(owner: Owner, sessionId: string, id: string) {
-      if (!(await listForChat(owner, sessionId)).some(entry => entry.id === id)) throw new TaskError(404, 'Artifact not found');
-      return read(owner, id);
-    },
+    readForChat: readInChat,
     async move(owner: Owner, id: string, projectKey: string | null) {
       await persistence.artifacts.get(owner, id);
       await project(owner, projectKey);
@@ -278,6 +340,12 @@ export function registerArtifactRoutes(server: FastifyInstance, { actions, autho
     if (!z.strictObject({ confirmation: z.literal('delete') }).safeParse(request.body).success) throw bad();
     return actions.remove(owner, params(request).id);
   }));
+  server.get('/api/chat/sessions/:id/artifact-changes', route(async (request, reply, owner) => {
+    reply.header('Cache-Control', 'private, no-store');
+    return { changes: await actions.pendingChanges(owner, params(request).id) };
+  }));
+  server.post('/api/artifact-changes/:id/approve', route(async (request, _reply, owner) => ({ artifact: await actions.approveChange(owner, params(request).id) })));
+  server.post('/api/artifact-changes/:id/reject', route(async (request, _reply, owner) => actions.rejectChange(owner, params(request).id)));
   server.get('/api/artifacts/:id/preview', route(async (request, reply, owner) => {
     reply.header('Cache-Control', 'private, no-store').header('X-Content-Type-Options', 'nosniff');
     return actions.preview(owner, params(request).id);

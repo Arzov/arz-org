@@ -273,3 +273,51 @@ it.runIf(process.platform === 'linux')('blocks reuse if quarantine fails after a
   });
   expect(runs).toBe(1);
 });
+
+it('replaces an artifact only after the person approves the proposed change, and never a stale or foreign one', async () => {
+  const id = await session();
+  const artifact = (await upload('plan.md', 'one\ntwo\nthree')).json().artifact;
+  const binary = (await call('POST', '/api/artifacts', { name: 'logo.bin', base64: Buffer.from([0, 1, 2, 3]).toString('base64') })).json().artifact;
+  const user = (await call('GET', '/api/session')).json().user;
+  const persistence = await openPersistence(await connectionFor(join(directory, 'app.db')));
+  let clock = new Date();
+  const actions = createArtifactActions({ persistence, root: join(directory, 'artifacts'), now: () => clock });
+  const owner = { id: user.id, organizationId: user.organization.id };
+
+  await expect(actions.proposeChange(owner, id, binary.id, 'text')).rejects.toThrow(/text/i);
+  await expect(actions.proposeChange(owner, id, artifact.id, 'one\ntwo\nthree')).rejects.toThrow(/identical/i);
+  // Proposing writes nothing.
+  const proposal = await actions.proposeChange(owner, id, artifact.id, 'one\nTWO\nthree');
+  expect((await call('GET', `/api/artifacts/${artifact.id}/download`)).body).toBe('one\ntwo\nthree');
+  expect(await actions.pendingChanges(owner, id)).toEqual([{ id: proposal.id, artifactId: artifact.id, name: 'plan.md', current: 'one\ntwo\nthree', proposed: 'one\nTWO\nthree' }]);
+  // A newer proposal for the same artifact replaces the older one.
+  const newer = await actions.proposeChange(owner, id, artifact.id, 'one\ntwo\nthree\nfour');
+  expect((await actions.pendingChanges(owner, id)).map(entry => entry.id)).toEqual([newer.id]);
+  await expect(actions.approveChange({ ...owner, id: 'someone-else' }, newer.id)).rejects.toMatchObject({ statusCode: 404 });
+  const approved = await actions.approveChange(owner, newer.id);
+  expect(approved).toMatchObject({ id: artifact.id, name: 'plan.md', size: 18 });
+  expect((await call('GET', `/api/artifacts/${artifact.id}/download`)).body).toBe('one\ntwo\nthree\nfour');
+  expect(await actions.pendingChanges(owner, id)).toEqual([]);
+  await expect(actions.approveChange(owner, newer.id)).rejects.toMatchObject({ statusCode: 404 });
+
+  // Rejecting keeps the artifact; a change that outlived an edit or an hour is refused.
+  const rejected = await actions.proposeChange(owner, id, artifact.id, 'rejected');
+  await actions.rejectChange(owner, rejected.id);
+  await expect(actions.approveChange(owner, rejected.id)).rejects.toMatchObject({ statusCode: 404 });
+  // Two chats propose against the same content: whichever is approved first makes the other one stale.
+  const stale = await actions.proposeChange(owner, id, artifact.id, 'stale');
+  await actions.approveChange(owner, (await actions.proposeChange(owner, await session(), artifact.id, 'newer content')).id);
+  await expect(actions.approveChange(owner, stale.id)).rejects.toMatchObject({ statusCode: 409 });
+  const expiring = await actions.proposeChange(owner, id, artifact.id, 'expiring');
+  clock = new Date(clock.getTime() + 61 * 60 * 1000);
+  await expect(actions.approveChange(owner, expiring.id)).rejects.toMatchObject({ statusCode: 404 });
+  expect((await call('GET', `/api/artifacts/${artifact.id}/download`)).body).toBe('newer content');
+});
+
+it('lists pending changes of a chat and answers unknown ones with 404', async () => {
+  const id = await session();
+  expect((await call('GET', `/api/chat/sessions/${id}/artifact-changes`)).json()).toEqual({ changes: [] });
+  expect((await call('POST', '/api/artifact-changes/missing/approve', {})).statusCode).toBe(404);
+  expect((await call('POST', '/api/artifact-changes/missing/reject', {})).statusCode).toBe(404);
+  expect((await call('GET', `/api/chat/sessions/${id}/artifact-changes`, undefined, '')).statusCode).toBe(401);
+});
