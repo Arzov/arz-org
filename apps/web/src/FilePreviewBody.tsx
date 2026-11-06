@@ -36,7 +36,8 @@ export function FilePreviewBody({ file, renderSrc }: { file: FilePreview; render
       </div>}
     </div>
     {mode === 'preview'
-      ? <>{scripts && <p className="form-note">Scripts run isolated from Zorg: they cannot read your data or call its API, but the page can still load resources from the internet.</p>}
+      ? <>{scripts ? <p className="form-note">Scripts run isolated from Zorg: they cannot read your data or call its API, but the page can still load resources from the internet.</p>
+          : <p className="form-note">Scripts are off. Pages that build themselves with JavaScript may look empty or incomplete until you run scripts.</p>}
         <iframe key={scripts ? 'scripts' : 'static'} className="file-html-frame" title={`Preview of ${file.path}`} sandbox={frameSandbox(scripts)} referrerPolicy="no-referrer" src={renderSrc!(scripts)} /></>
       : code}
   </div>;

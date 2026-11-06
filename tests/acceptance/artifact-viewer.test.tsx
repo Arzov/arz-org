@@ -19,6 +19,7 @@ it('previews artifact HTML in a sandboxed frame and keeps the source one click a
   expect(open).toHaveAttribute('target', '_blank');
   expect(open).toHaveAttribute('rel', 'noopener noreferrer');
   expect(open.getAttribute('href')).toBe(frame.getAttribute('src'));
+  expect(screen.getByText(/Scripts are off/)).toBeInTheDocument();
   expect(frame.getAttribute('src')).toContain('/api/artifacts/file/render');
   expect(frame.getAttribute('src')).not.toContain('scripts=1');
   expect(container.querySelector('script')).toBeNull();

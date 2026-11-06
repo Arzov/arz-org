@@ -286,7 +286,9 @@ export function registerArtifactRoutes(server: FastifyInstance, { actions, autho
    * The rendered preview of an HTML artifact, loaded in a sandboxed frame. The artifact is untrusted: its own policy
    * (not the app's) lets the page load passive resources over https (web fonts, stylesheets, images, media) so it looks as
    * authored, but allows no fetch/XHR, forms, frames or storage, and the sandbox gives it an opaque origin with no access to
-   * Zorg. Scripts run only on the person's explicit opt-in. Links may open new tabs, which escape the sandbox like any site.
+   * Zorg. Scripts run only on the person's explicit opt-in, and then in full (inline, data:/blob: sources and eval, which
+   * single-file apps and template runtimes need): that adds no reach beyond what the page's own script already has inside
+   * the sandbox. Links may open new tabs, which escape the sandbox like any site.
    */
   // A frame navigation cannot send the organization header, so this read-only route also takes it as `?org=`.
   const organizationFromQuery = async (request: FastifyRequest) => {
@@ -299,7 +301,7 @@ export function registerArtifactRoutes(server: FastifyInstance, { actions, autho
     const scripts = query.data.scripts === '1';
     const html = await actions.render(owner, params(request).id);
     const policy = ["default-src 'none'", "style-src 'unsafe-inline' https:", 'img-src data: blob: https:', 'font-src data: https:', 'media-src data: https:',
-      ...(scripts ? ["script-src 'unsafe-inline' https:"] : []), "base-uri 'none'", "form-action 'none'", "frame-ancestors 'self'",
+      ...(scripts ? ["script-src 'unsafe-inline' 'unsafe-eval' data: blob: https:"] : []), "base-uri 'none'", "form-action 'none'", "frame-ancestors 'self'",
       `sandbox${scripts ? ' allow-scripts' : ''} allow-popups allow-popups-to-escape-sandbox`].join('; ');
     return reply.type('text/html; charset=utf-8').header('Cache-Control', 'private, no-store').header('X-Content-Type-Options', 'nosniff')
       .header('X-Frame-Options', 'SAMEORIGIN').header('Content-Security-Policy', policy).send(html);

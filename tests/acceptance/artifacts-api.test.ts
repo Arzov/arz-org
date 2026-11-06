@@ -69,7 +69,7 @@ it('renders only HTML artifacts, under a policy that allows no network, frames o
   expect(frame.headers['x-frame-options']).toBe('SAMEORIGIN');
   expect(frame.headers['cache-control']).toContain('no-store');
   const live = await call('GET', `/api/artifacts/${html.id}/render?scripts=1`);
-  expect(String(live.headers['content-security-policy'])).toContain("script-src 'unsafe-inline' https:");
+  expect(String(live.headers['content-security-policy'])).toContain("script-src 'unsafe-inline' 'unsafe-eval' data: blob: https:");
   expect(String(live.headers['content-security-policy'])).toContain('sandbox allow-scripts allow-popups');
   expect(String(live.headers['content-security-policy'])).toContain("default-src 'none'");
   expect((await call('GET', `/api/artifacts/${html.id}/render?scripts=2`)).statusCode).toBe(400);
