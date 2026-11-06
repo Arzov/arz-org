@@ -74,9 +74,8 @@ Forward PostgreSQL migration `0001_local_validation.sql` adds separate revision/
 | Final checks | CEO `pnpm test:coverage`: 730 passed across108 files; statements97.40% (8261/8481), branches95.03% (6081/6399), functions97.43% (2359/2421), lines99.37% (6155/6194); `pnpm typecheck`, `pnpm build`, `git diff --check` passed |
 | Authentication | Actual GitHub connection status is checked before the validation provider is used; service construction alone does not establish login |
 | Chat | MCP run-token tests cover feedback lookup, disconnected/denied GitHub, archived tasks, expected-commit mismatch and publishing a new immutable revision; Task→Chat tests cover an unsent draft with no task mutation |
-| Preview | Chat-first card, task summary/history and handoff are available in the isolated synthetic preview; it has no model runtime, so drafts can be inspected but not sent |
 | Deferred | Automatic local preparation/Docker/device control; SDK/emulator installation; screenshots/uploads; Rust/desktop work; remote-public access activation |
-| Deployment | Main installation update: NOT PERFORMED; habitual app remains on the prior PostgreSQL checkpoint. Human separately authorized the [synthetic localhost:3001 preview](local-validation-preview.md) |
+| Deployment | Main installation update: NOT PERFORMED; habitual app remains on the prior PostgreSQL checkpoint |
 | Publication/commit | No new code commit/push/merge authorized by this implementation request |
 
 ## Agent-Guided Local Review — Experimental
@@ -133,7 +132,7 @@ Human explicitly authorized updating the existing local `localhost:3000` install
 | Private backup | Ignored `.runtime/postgres-cutover-20261029/backups/guided-org280-before-20261101.dump` (1,214,413 bytes, mode 0600); `pg_restore --list` passed. Same folder: `guided-org280-app-data-20261101.tar.gz` (19,605,453 bytes) and `guided-org280-agent-home-20261101.tar.gz` (104,218,417 bytes), both mode 0600; `gzip -t` passed. No restore rehearsal claimed. |
 | Deployment | `docker compose --env-file .env.postgres-cutover -f compose.yaml -f .runtime/postgres-cutover-20261029/cutover.override.yaml -f .runtime/postgres-cutover-20261029/update-chat-00169dd.override.yaml -f .runtime/postgres-cutover-20261029/update-admin-703a8ce.override.yaml -f .runtime/postgres-cutover-20261029/guided-org280-20261101.override.yaml up -d --no-build --no-deps --wait --wait-timeout 180 api app` → both healthy; database and workspace containers were not recreated |
 | Data/access | Same `arzov-org_db-data`, `arzov-org_app-data-postgres-20261029`, `agent-home`, `workspaces` and socket mounts; before/after counts `running runs=0`, `users=2`, `organizations=1`, `tasks=12`; HTTP health `{"status":"ok"}`, root `200`, unauthenticated catalog/devices/pairing `401` |
-| Excluded | Synthetic preview on port 3001 and `stg-mongo` remained running; no user/provider login, local host install, mobile emulator, full database-content comparison or authenticated browser/model trial |
+| Excluded | `stg-mongo` remained running; no user/provider login, local host install, mobile emulator, full database-content comparison or authenticated browser/model trial |
 
 Future `docker compose` operations for this installation must keep the ignored `guided-org280-20261101.override.yaml` after the cutover, Chat and admin overrides, followed by the newer Flutter guidance override described below; otherwise Compose selects older pinned images. Retain the former tags and private backups. A rollback must first inspect any writes made after this update: an image rollback alone is not a data rollback. The remaining human trial is to connect that user's GitHub account, publish a test revision, manually pair the host runner, and approve one bounded agent-proposed action at a time.
 

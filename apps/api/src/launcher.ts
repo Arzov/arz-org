@@ -9,7 +9,7 @@ let cached: { path: string; body: Buffer; version: string } | null = null;
 
 /** The bundled foreground runner, or a miss when this server was built without it. */
 export async function runnerBundle(): Promise<{ body: Buffer; version: string }> {
-  const path = process.env.ARZ_RUNNER_BUNDLE ?? builtBundle;
+  const path = process.env.ZORG_RUNNER_BUNDLE ?? builtBundle;
   if (cached?.path !== path) {
     const body = await readFile(path);
     cached = { path, body, version: createHash('sha256').update(body).digest('hex').slice(0, 12) };
@@ -21,17 +21,21 @@ export async function runnerBundle(): Promise<{ body: Buffer; version: string }>
 
 const safeHost = /^[A-Za-z0-9.:[\]-]{1,255}$/;
 
+/** The public origin Publishing serves the app on, or null when it is off or has no safe public address. */
+export function publishedOrigin(publication: { mode: string; hostname: string | null }, publicUrl?: string | null): string | null {
+  if (publication.mode === 'off') return null;
+  const candidate = publicUrl || (publication.hostname && /^[a-z0-9.-]+$/i.test(publication.hostname) ? `https://${publication.hostname}` : null);
+  if (!candidate) return null;
+  try {
+    const url = new URL(candidate);
+    return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password && safeHost.test(url.host) ? url.origin : null;
+  } catch { return null; }
+}
+
 /** Publishing owns launcher URLs; request Host headers never choose shell command destinations. */
 export function localConnectionOrigin(baseUrl: string, publication: { mode: string; hostname: string | null }, publicUrl?: string | null): string {
   const base = new URL(baseUrl);
-  const local = `http://localhost${base.port ? `:${base.port}` : ''}`;
-  if (publication.mode === 'off') return local;
-  const candidate = publicUrl || (publication.hostname && /^[a-z0-9.-]+$/i.test(publication.hostname) ? `https://${publication.hostname}` : null);
-  if (!candidate) return local;
-  try {
-    const url = new URL(candidate);
-    return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password && safeHost.test(url.host) ? url.origin : local;
-  } catch { return local; }
+  return publishedOrigin(publication, publicUrl) ?? `http://localhost${base.port ? `:${base.port}` : ''}`;
 }
 
 /**

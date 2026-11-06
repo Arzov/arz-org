@@ -44,7 +44,7 @@ export async function validateRoot(value: string): Promise<string> {
 
 /** An explicit environment value wins for tests and automation; then the saved choice. */
 export async function loadRoot(): Promise<string> {
-  const fromEnvironment = process.env.ARZ_WORKTREES_DIR;
+  const fromEnvironment = process.env.ZORG_WORKTREES_DIR;
   if (fromEnvironment) return validateRoot(fromEnvironment);
   try {
     const saved = JSON.parse(await readFile(file, 'utf8')) as { root?: unknown };

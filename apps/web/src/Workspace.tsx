@@ -1,4 +1,4 @@
-import { Bot, Building2, Folder, Globe, Menu as MenuIcon, MessageSquare, Moon, PanelLeftClose, PanelLeftOpen, Plug, Puzzle, ShieldCheck, SquareKanban, Sun, Users, X } from 'lucide-react';
+import { Bot, Building2, Folder, Globe, Menu as MenuIcon, MessageSquare, PanelLeftClose, PanelLeftOpen, Plug, Puzzle, ShieldCheck, SquareKanban, Users, X } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import type { Role, User } from './api';
 import { AgentsPage } from './Agents';
@@ -18,6 +18,7 @@ import { UsageButton } from './UsageButton';
 import type { Task } from './tasks';
 import { taskChatPrompt, type TaskChatDraft } from './taskChat';
 import { PanelResizer, usePanelSettings } from './ui/PanelSettings';
+import { ThemeToggle, useTheme } from './ui/Theme';
 
 const routes = [
   { key: 'overview', label: 'Overview', icon: Building2 },
@@ -36,17 +37,13 @@ function readRoute(): Route {
   const hash = window.location.hash.slice(1);
   return routes.some(route => route.key === hash) ? hash as Route : 'tasks';
 }
-function initialTheme(): 'light' | 'dark' {
-  try { return localStorage.getItem('arz-theme') === 'dark' ? 'dark' : 'light'; }
-  catch { return 'light'; }
-}
 
 /** `onSessionChange` receives the session after switching organization or changing your own role. */
 export function Workspace({ user, onSessionExpired, onSessionChange, onSessionReload, accountControls }: { user: User; onSessionExpired: () => void; onSessionChange?: (user: User) => void; onSessionReload?: () => void; accountControls?: ReactNode }) {
   const [route, setRoute] = useState<Route>(readRoute);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const navigation = usePanelSettings('navigation', 236, 180, 360);
-  const [theme, setTheme] = useState(initialTheme);
+  const { theme, toggleTheme } = useTheme();
   const scope = JSON.stringify([user.id, user.organization?.id ?? null]);
   const [handoff, setHandoff] = useState<{ scope: string; draft: TaskChatDraft } | null>(null);
   useEffect(() => { setHandoff(null); }, [scope]);
@@ -66,20 +63,11 @@ export function Workspace({ user, onSessionExpired, onSessionChange, onSessionRe
     return () => window.removeEventListener('hashchange', changed);
   }, []);
   useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    return () => { delete document.documentElement.dataset.theme; };
-  }, [theme]);
-  useEffect(() => {
     if (!sidebarOpen) return;
     function resize() { if (window.innerWidth > 720) setSidebarOpen(false); }
     window.addEventListener('resize', resize);
     return () => window.removeEventListener('resize', resize);
   }, [sidebarOpen]);
-  function toggleTheme() {
-    const next = theme === 'light' ? 'dark' : 'light';
-    setTheme(next);
-    try { localStorage.setItem('arz-theme', next); } catch { /* Storage is optional; never block navigation. */ }
-  }
   const navigationState = navigation.collapsed ? ' navigation-collapsed' : '';
   const resizingState = navigation.resizing ? ' is-resizing' : '';
   const current = routes.find(item => item.key === route)!;
@@ -93,7 +81,7 @@ export function Workspace({ user, onSessionExpired, onSessionChange, onSessionRe
       <div className="workspace-brand"><OrganizationSwitcher user={user} onSessionChange={onSessionChange} onSessionExpired={onSessionExpired} /><button type="button" className="mobile-nav-close ghost icon-button" aria-label="Close sidebar" onClick={() => setSidebarOpen(false)}><X size={16} aria-hidden="true" /></button></div>
       <p className="nav-caption">Workspace</p>
       <nav aria-label="Workspace">{routes.filter(item => item.key !== 'publishing' || user.instanceOwner).map(item => <a key={item.key} href={`#${item.key}`} aria-current={route === item.key ? 'page' : undefined} aria-label={navigation.collapsed ? item.label : undefined} title={navigation.collapsed ? item.label : undefined} onClick={() => { setRoute(item.key); setSidebarOpen(false); }}><span className="nav-icon" aria-hidden="true"><item.icon size={16} /></span><span className="nav-label">{item.label}</span></a>)}</nav>
-      <div className="sidebar-bottom"><p className="sidebar-boundary">Intentional, persisted work.</p><button className="theme-toggle" type="button" aria-label={navigation.collapsed ? `Theme: ${theme === 'light' ? 'Light' : 'Dark'}` : undefined} title={navigation.collapsed ? `Theme: ${theme === 'light' ? 'Light' : 'Dark'}` : undefined} onClick={toggleTheme}>{theme === 'light' ? <Sun size={16} aria-hidden="true" /> : <Moon size={16} aria-hidden="true" />} <span className="nav-label">Theme: {theme === 'light' ? 'Light' : 'Dark'}</span></button>
+      <div className="sidebar-bottom"><p className="sidebar-boundary">Intentional, persisted work.</p><ThemeToggle theme={theme} onToggle={toggleTheme} iconOnly={navigation.collapsed} />
         <div className="workspace-account"><span className="avatar" aria-hidden="true">{user.email.slice(0, 1).toUpperCase()}</span><div><span className="account-email">{user.email}</span><span className="account-role">{user.role}</span></div></div>{accountControls}
       </div>
     </div>

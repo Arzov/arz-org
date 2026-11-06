@@ -9,8 +9,8 @@ const older = 'c'.repeat(40);
 const branch = 'users/ada/flutter-hello';
 
 let base: string;
-beforeEach(async () => { base = await mkdtemp(join(tmpdir(), 'zorg-worktrees-')); process.env.ARZ_WORKTREES_DIR = base; });
-afterEach(async () => { delete process.env.ARZ_WORKTREES_DIR; await rm(base, { recursive: true, force: true }); });
+beforeEach(async () => { base = await mkdtemp(join(tmpdir(), 'zorg-worktrees-')); process.env.ZORG_WORKTREES_DIR = base; });
+afterEach(async () => { delete process.env.ZORG_WORKTREES_DIR; await rm(base, { recursive: true, force: true }); });
 
 const root = () => join(base, 'hello');
 const worktree = () => join(root(), '.worktrees', 'users-ada-flutter-hello');

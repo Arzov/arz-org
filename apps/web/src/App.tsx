@@ -1,11 +1,19 @@
-import { LogOut } from 'lucide-react';
+import { Check, Copy, LogOut } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
 import { ApiError, failureMessage, readSession, request, setActiveOrganization, type Organization, type User } from './api';
 import { organizationKey, threeLetters } from './Definitions';
+import { copyText } from './MessageActions';
 import { Button } from './ui/Button';
 import { Field } from './ui/Field';
 import { Notice } from './ui/Notice';
+import { ThemeToggle, useTheme } from './ui/Theme';
 import { Workspace } from './Workspace';
+
+/** Mounted only outside the workspace, which has its own toggle, so each reads the remembered choice when it appears. */
+function AuthThemeToggle() {
+  const { theme, toggleTheme } = useTheme();
+  return <ThemeToggle theme={theme} onToggle={toggleTheme} />;
+}
 
 function AuthPanel({ eyebrow, title, children }: { eyebrow: string; title: string; children: ReactNode }) {
   return <section className="auth-panel" aria-labelledby="auth-title">
@@ -186,6 +194,23 @@ async function setupRequired(signal: AbortSignal) {
   }
 }
 
+const setupTokenCommand = 'docker compose exec api cat /data/setup-token';
+
+/** A shell command shown as code with a button that copies it. */
+function CopyCommand({ command }: { command: string }) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 2_000);
+    return () => clearTimeout(timer);
+  }, [copied]);
+  return <span className="command-copy">
+    <code>{command}</code>
+    <button type="button" className="ghost icon-button small" aria-label={copied ? 'Copied' : 'Copy command'} title={copied ? 'Copied' : 'Copy command'}
+      onClick={() => void copyText(command).then(setCopied)}>{copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}</button>
+  </span>;
+}
+
 /** First run: the one-time setup token creates the instance owner and the first organization. */
 function Setup({ onDone }: { onDone: (notice: string) => void }) {
   const [form, setForm] = useState({ token: '', name: '', email: '', password: '', confirmation: '', organization: '', key: '' });
@@ -219,7 +244,7 @@ function Setup({ onDone }: { onDone: (notice: string) => void }) {
     <p className="muted">Create the owner account and your first organization. Everyone else joins by invitation.</p>
     <form onSubmit={submit} aria-busy={pending}>
       <fieldset disabled={pending}>
-        <Field id="setup-token" label="Setup token" hint={<>Run <code>docker compose exec api cat /data/setup-token</code> on the server.</>}>
+        <Field id="setup-token" label="Setup token" hint={<>Run this on the server, then paste its output here:<CopyCommand command={setupTokenCommand} /></>}>
           <input id="setup-token" autoComplete="off" required aria-describedby="setup-token-hint" value={form.token} onChange={update('token')} />
         </Field>
         <Field id="setup-name" label="Your name"><input id="setup-name" autoComplete="name" required value={form.name} onChange={update('name')} /></Field>
@@ -388,7 +413,8 @@ export function App() {
     <a className="skip-link" href="#main">Skip to content</a>
     <header className="topbar">
       <div className="brand"><span className="brand-mark" aria-hidden="true">Z</span><span>Zorg</span></div>
-      {session && !invitationToken && <div className="account"><span>{session.email} <span className="role-badge">{session.role}</span></span><button type="button" disabled={signingOut || rotatingPassword} onClick={() => void signOut()}>{signingOut ? 'Signing out…' : 'Sign out'}</button></div>}
+      <div className="topbar-actions"><AuthThemeToggle />
+      {session && !invitationToken && <div className="account"><span>{session.email} <span className="role-badge">{session.role}</span></span><button type="button" disabled={signingOut || rotatingPassword} onClick={() => void signOut()}>{signingOut ? 'Signing out…' : 'Sign out'}</button></div>}</div>
     </header>
     <main id="main" tabIndex={-1}>
       {signOutError && <p className="error" role="alert">{signOutError}</p>}

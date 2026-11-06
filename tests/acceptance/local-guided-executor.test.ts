@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { actionDigest, parseActionProposal } from '../../packages/domain/src/local-action-proposal.ts';
 import { createGuidedExecutor, classifyLocalFailure, describeActionFailure } from '../../apps/local-runner/src/guided-executor.ts';
-import { elevatedUser, isElevated } from '../../apps/local-runner/src/elevation.ts';
+import { asInvokingPerson, elevatedUser, isElevated } from '../../apps/local-runner/src/elevation.ts';
 
 const revision = 'a'.repeat(40);
 const proposal = parseActionProposal({ actionId: 'action-1', taskId: 'task-1', actorId: 'user-1', organizationId: 'org-1', deviceId: 'device-1', repository: 'Arzov/demo', revision,
@@ -159,4 +159,13 @@ it('prepares the checkout as the person who invoked sudo, not as root', () => {
   expect(elevatedUser({}, 'darwin')).toBeNull();
   expect(elevatedUser({ SUDO_UID: '0', SUDO_GID: '0' }, 'darwin')).toBeNull();
   expect(elevatedUser({ SUDO_UID: 'abc', SUDO_GID: '20' }, 'darwin')).toBeNull();
+});
+
+it('runs GitHub reads as the person who invoked sudo so gh finds their sign-in', () => {
+  const env = { PATH: '/usr/bin', HOME: '/root' };
+  const elevated = (extra: NodeJS.ProcessEnv) => ({ platform: 'linux', getuid: () => 0, env: extra }) as unknown as NodeJS.Process;
+  expect(asInvokingPerson(env, elevated({ SUDO_UID: '1000', SUDO_GID: '1000', SUDO_USER: 'ana' }))).toEqual({ env: { PATH: '/usr/bin', HOME: '/home/ana' }, uid: 1000, gid: 1000 });
+  expect(asInvokingPerson(env, elevated({ SUDO_UID: '1000', SUDO_GID: '1000' }))).toEqual({ env, uid: 1000, gid: 1000 });
+  expect(asInvokingPerson(env, elevated({}))).toEqual({ env });
+  expect(asInvokingPerson(env, { platform: 'linux', getuid: () => 1000, env: { SUDO_UID: '1000', SUDO_GID: '1000' } } as unknown as NodeJS.Process)).toEqual({ env });
 });

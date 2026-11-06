@@ -33,11 +33,11 @@ describe('Codex adapter', () => {
     expect(first.args.some((arg) => arg.startsWith('agents.worker.description='))).toBe(true);
     expect(first.args).toContain(`developer_instructions=${JSON.stringify('CEO rules')}`);
     expect(first.args).toContain('mcp_servers.zorg.url="http://127.0.0.1:3000/api/mcp"');
-    expect(first.args).toContain('mcp_servers.zorg.bearer_token_env_var="ARZ_MCP_TOKEN"');
+    expect(first.args).toContain('mcp_servers.zorg.bearer_token_env_var="ZORG_MCP_TOKEN"');
     // Without pre-approval, `approval_policy=never` makes Codex refuse every MCP call (observed live).
     expect(first.args).toContain('mcp_servers.zorg.default_tools_approval_mode="approve"');
     expect(first.args.join(' ')).not.toContain('run-token');
-    expect(first.env).toEqual({ ARZ_MCP_TOKEN: 'run-token' });
+    expect(first.env).toEqual({ ZORG_MCP_TOKEN: 'run-token' });
     expect(first.args.at(-1)).toBe('-');
     expect(first.stdin).toBe(base.prompt);
     expect(first.args).not.toContain('resume');

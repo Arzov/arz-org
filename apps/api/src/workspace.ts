@@ -45,8 +45,8 @@ export function createRunWorkspaces(root: string) {
       const files: [string, string][] = [];
       for (const skill of skills) {
         validateSkillFiles(skill.files);
-        // Legacy organization aliases never share a destination with personal files or another skill.
-        const directories = skill.personal ? [`skills/personal/${skill.name}`] : [`skills/${skill.name}`, `skills/arzov/${skill.name}`];
+        // Personal skills never share a destination with organization files or another skill.
+        const directories = skill.personal ? [`skills/personal/${skill.name}`] : [`skills/${skill.name}`];
         for (const directory of directories) for (const [path, content] of Object.entries(skill.files)) files.push([`${directory}/${path}`, content]);
       }
       assertFileTree(files.map(([path]) => path));

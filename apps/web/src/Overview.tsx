@@ -1,4 +1,4 @@
-import { Bot, CircleCheck, Folder, ImageUp, ListTodo, Puzzle, Trash2, Users } from 'lucide-react';
+import { Bot, CircleCheck, Folder, ImageUp, ListTodo, Pencil, Puzzle, Trash2, Users } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { ApiError, failureMessage, request, type User } from './api';
 import { Button } from './ui/Button';
@@ -97,9 +97,10 @@ export function OverviewPage({ user, onSessionExpired, onChanged }: { user: User
              <Button variant="primary" disabled={savingDescription || descriptionDraft.trim().length > 1000} onClick={() => void saveDescription()}>{savingDescription ? 'Saving…' : 'Save description'}</Button></div>
          </div> : <>
            {organization.description ? <p>{organization.description}</p> : <p className="muted">No organization description yet.</p>}
-           {admin && <Button variant="ghost" onClick={() => { setError(''); setDescriptionDraft(organization.description); setEditingDescription(true); }}>Edit description</Button>}
          </>}
-        {admin && <div className="form-actions">
+        {/* Description and photo actions share one left-aligned row. */}
+        {admin && <div className="overview-actions">
+          {!editingDescription && <Button icon={Pencil} onClick={() => { setError(''); setDescriptionDraft(organization.description); setEditingDescription(true); }}>Edit description</Button>}
           <input ref={file} id="organization-photo" className="sr-only" type="file" accept={TYPES.join(',')} aria-label="Upload photo" onChange={event => void upload(event)} />
           <Button icon={ImageUp} disabled={pending} onClick={() => file.current?.click()}>Change photo</Button>
           {organization.logo && <Button variant="ghost" icon={Trash2} disabled={pending} onClick={() => void changeLogo()}>Remove photo</Button>}

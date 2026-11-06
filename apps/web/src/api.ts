@@ -5,7 +5,7 @@ export class ApiError extends Error {
   }
 }
 
-const organizationStorageKey = 'arz-organization';
+const organizationStorageKey = 'zorg-organization';
 /** In-memory copy for browsers whose storage is unavailable. */
 let organizationMemory: string | null = null;
 

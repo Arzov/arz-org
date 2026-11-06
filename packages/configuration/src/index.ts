@@ -33,7 +33,6 @@ function sorted<T extends { key: string }>(items: T[]): T[] {
 
 /** Runtime adapters bind the CEO (primary) and the Worker (its subagent) by key; any other agent is catalog-only for now. */
 const CEO_INSTRUCTIONS = ['AGENTS.md', 'SOUL.md', 'HEARTBEAT.md', 'TOOLS.md'];
-const WORKER_SKILL = 'arzov/arz-str-worker';
 
 function validateTopology(agents: AgentDefinition[]): void {
   uniqueKeys(agents, 'agent');
@@ -55,7 +54,6 @@ function validateTopology(agents: AgentDefinition[]): void {
     if (agent.key === 'ceo') assert(!agent.reportsTo, 'the ceo agent is a primary agent');
     if (agent.key === 'worker') {
       assert(agent.reportsTo === 'ceo', 'the worker agent reports to ceo');
-      assert(agent.skills.includes(WORKER_SKILL), 'Worker requires shared Worker skill');
     }
     // Primary agents have their runtime selected by people; subordinates inherit their manager's.
     assert(agent.runtimePolicy === (agent.reportsTo ? 'inherit_parent' : 'selected'), `invalid runtime policy for ${agent.key}`);

@@ -183,7 +183,8 @@ it('keeps offering the administrator command while a normal session is already c
 
 it('starts the session by itself after the computer connects, without a second button', async () => {
   const posted: string[] = [];
-  const offerWithConsent = { ...offer, autonomy: 'repository-user' as const };
+  // Each offer starts automatically once per page, so this test uses its own offer.
+  const offerWithConsent = { ...offer, id: '22222222-2222-4222-8222-222222222222', autonomy: 'repository-user' as const };
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
     if (init?.method === 'POST') { posted.push(String(url)); return json({ job: { id: 'job-1' } }, 201); }
     return json({ offer: offerWithConsent, launcher, pendingPairing: null, devices: [{ id: 'device-1', capabilities, connected: true }], job: null });
@@ -204,4 +205,39 @@ it('keeps working while the agent prepares the next action and shows the runner 
   const log = screen.getByLabelText('Local runner activity');
   expect(log).toHaveTextContent('Detected flutter in 42 files');
   expect(log).toHaveTextContent('the agent is preparing the next action');
+});
+
+it('holds a proposed action until the agent finishes its turn, and says so when it expired', async () => {
+  const proposal = (expiresAt: string) => ({ id: 'job-3', status: 'plan_ready', commitSha: 'b'.repeat(40), guided: { state: 'awaiting_approval', digest: 'd'.repeat(64),
+    proposal: { executable: 'npm', args: ['test'], cwd: '.', target: 'host', privilege: 'user', network: 'none', effects: ['Run the tests'], expiresAt } } });
+  let job = proposal(new Date(Date.now() + 600_000).toISOString());
+  vi.stubGlobal('fetch', vi.fn(async () => json({ offer, launcher, pendingPairing: null, devices: [{ id: 'device-1', capabilities, connected: true }], job })));
+  const { rerender } = render(<LocalReviewCard sessionId="session-1" mode="work" approvalReady={false} onSessionExpired={vi.fn()} />);
+  // No disabled placeholder: the approval appears once, already usable, when the agent stops.
+  await waitFor(() => expect(fetch).toHaveBeenCalled());
+  expect(screen.queryByRole('button', { name: 'Approve this action' })).toBeNull();
+  rerender(<LocalReviewCard sessionId="session-1" mode="work" onSessionExpired={vi.fn()} />);
+  expect(await screen.findByRole('button', { name: 'Approve this action' })).toBeEnabled();
+  cleanup();
+  job = proposal(new Date(Date.now() - 1_000).toISOString());
+  render(<LocalReviewCard sessionId="session-1" mode="work" onSessionExpired={vi.fn()} />);
+  expect(await screen.findByText(/proposal expired/)).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Approve this action' })).toBeNull();
+});
+
+it('starts an offer once even when the side panel and the chat card are both open', async () => {
+  const posted: string[] = [];
+  const shared = { ...offer, id: '33333333-3333-4333-8333-333333333333', autonomy: 'repository-user' as const };
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+    if (init?.method === 'POST') { posted.push(String(url)); return json({ job: { id: 'job-1' } }, 201); }
+    return json({ offer: shared, launcher, pendingPairing: null, devices: [{ id: 'device-1', capabilities, connected: true }], job: null });
+  }));
+  const panel = render(<LocalReviewCard onSessionExpired={vi.fn()} />);
+  render(<LocalReviewCard sessionId="session-1" mode="work" onSessionExpired={vi.fn()} />);
+  await waitFor(() => expect(posted.filter(url => url.endsWith('/jobs'))).toHaveLength(1));
+  // A card that remounts (moved into another turn) does not start it again.
+  panel.unmount();
+  render(<LocalReviewCard onSessionExpired={vi.fn()} />);
+  await new Promise(resolve => setTimeout(resolve, 50));
+  expect(posted.filter(url => url.endsWith('/jobs'))).toHaveLength(1);
 });

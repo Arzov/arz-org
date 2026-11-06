@@ -33,7 +33,7 @@ describe('local review offered in the chat', () => {
     localEvents.mockClear();
     directory = await mkdtemp(join(tmpdir(), 'arz-local-offer-'));
     await writeFile(join(directory, 'runner.mjs'), '#!/usr/bin/env node\nconsole.log("runner fixture");\n');
-    process.env.ARZ_RUNNER_BUNDLE = join(directory, 'runner.mjs');
+    process.env.ZORG_RUNNER_BUNDLE = join(directory, 'runner.mjs');
     app = await createApp({ databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-local-offer-auth-secret-only', bootstrapEmail: 'owner@example.com', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, now: () => now,
       agentRunner: { run: localEvents },
       connections: (() => ({ github: { status: async () => ({ connected: true }) }, repositories: { repositories: vi.fn(), repository: vi.fn(), validationAccess: vi.fn(async () => undefined), validationBranch: async (repository: string, branch: string) => ({ repository, branch, commitSha: sha }), validationIdentity: async () => 0, assertValidationIdentity: async () => undefined }, worktrees: { state: sourceState, revision: sourceRevision, files: sourceFiles } })) as never,
@@ -56,7 +56,7 @@ describe('local review offered in the chat', () => {
     sessionId = (await call('POST', '/api/chat/sessions', { agentKey: 'ceo', harness: 'claude', model: 'sonnet' })).json().session.id;
   });
   afterEach(async () => {
-    delete process.env.ARZ_RUNNER_BUNDLE;
+    delete process.env.ZORG_RUNNER_BUNDLE;
     await app?.close();
     await rm(directory, { recursive: true, force: true });
   });
@@ -82,7 +82,7 @@ describe('local review offered in the chat', () => {
   });
 
   it('reports an unbuilt runner instead of inventing a command', async () => {
-    process.env.ARZ_RUNNER_BUNDLE = join(directory, 'missing.mjs');
+    process.env.ZORG_RUNNER_BUNDLE = join(directory, 'missing.mjs');
     const offer = await call('POST', `/api/chat/sessions/${sessionId}/local-review-offers`, { worktreeId });
     expect(offer.statusCode, offer.body).toBe(201);
     const view = (await call('GET', `/api/chat/sessions/${sessionId}/local-review`)).json();

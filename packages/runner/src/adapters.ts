@@ -46,7 +46,7 @@ function json(line: string) {
   try { return record(JSON.parse(line)); } catch { return undefined; }
 }
 const failure = (message: string): RuntimeEvent => ({ kind: 'result', isError: true, text: message, costUsd: null });
-const MCP_TOKEN_ENV = 'ARZ_MCP_TOKEN';
+const MCP_TOKEN_ENV = 'ZORG_MCP_TOKEN';
 /** Preferred OpenCode primary name; collisions select an unused suffix, retaining organization subagent keys. */
 const PRIMARY = 'zorg-primary';
 const NATIVE_IMAGE_MIMES = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp']);

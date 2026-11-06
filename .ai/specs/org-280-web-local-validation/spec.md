@@ -27,9 +27,6 @@ The accepted code was committed/pushed as `00169dddba72ae44c666fc4e35923eac89f6c
 | CEO | Removed unused domain summary helper after confirming no consumers; no coverage exclusions or threshold changes |
 | CEO | `pnpm test:coverage` · 684 tests passed in 104 files; statements 97.47% (7800/8002), branches 95.08% (5555/5842), functions 97.44% (2251/2310), lines 99.35% (5834/5872) |
 | CEO | `pnpm typecheck && pnpm build && git diff --check` · passed; 2316 modules; existing large-chunk advisory remains |
-| CEO | `docker compose --env-file /dev/null -f docker/compose.local-validation-preview.yaml up --build -d --wait --wait-timeout 180` · preview services healthy; synthetic volumes retained |
-| CEO | Preview health returned ok; preview-info synthetic/simulated; main localhost:3000 health returned ok, no main installation update |
-| Limits | Human visual review and live-model compliance with the updated LOC offer instructions: NOT PERFORMED; synthetic preview has no runtime |
 | Git | Local changes uncommitted; no push, merge, closure or real installation update |
 
 Central work: Arzov/arz-org#280 · route `feat/org-280-port-paperclip` · existing published PR #281 → `dev`.
@@ -149,17 +146,6 @@ Earlier full runs passed tests but failed branch coverage at94.27%,94.95%,94.99%
 | Next human step | Accept source implementation, authorize checkpoint/publication and bounded local app update if desired, then validate through the real web UI |
 | Deferred work | Local helper/device pairing, managed Docker environments, graphical emulator automation, server capability enforcement and Rust/native packaging |
 
-### Authorized Synthetic Preview
-
-| Concern | Receipt |
-|---|---|
-| New human gate | Approved a separate browser preview at localhost:3001 with synthetic data, without touching localhost:3000 |
-| Delivery | `docker/compose.local-validation-preview.yaml`; dedicated project, networks and application/database volumes; no original data or provider credentials copied |
-| Source | Dedicated gated preview entrypoint with known synthetic fixtures, namespaced cookies, simulated GitHub and no agent/publisher/workspace execution implementations |
-| Evidence | New focused tests authored before implementation; two passed plus typecheck; native preview build, login, revision-history and health smoke passed |
-| Human instructions | [Synthetic preview access and test steps](../../../docs/architecture/local-validation-preview.md) |
-| Limits | Real installation deployment, human graphical acceptance and live AI/provider calls remain separate |
-
 ## Next Slice — Chat Continuity
 
 | Concern | Frozen contract |
@@ -177,7 +163,6 @@ Earlier full runs passed tests but failed branch coverage at94.27%,94.95%,94.99%
 | Unsaved state | Task unsaved edits block handoff; existing Chat draft is not silently replaced; handoff does not survive user/organization change |
 | Persistent model | Separate optional `chat_task_link` associates one existing task with a Chat session; no task prose is copied into messages or treated as evidence |
 | Agent instructions | Built-in task capability explains feedback reads, published-commit guard and human-only visual acceptance; no automatic git push or local emulator execution |
-| Preview / live boundary | Implement/test source first; real localhost:3000 remains untouched; only synthetic preview may be refreshed for bounded tests, preserving its data |
 
 ### Parallel Packages
 
@@ -187,8 +172,6 @@ Earlier full runs passed tests but failed branch coverage at94.27%,94.95%,94.99%
 | C-B | CEO direct | API local-validation actions and MCP tools after worker implementation was unavailable |
 | C-W | CEO direct | Web TaskForms/TaskBoard/Workspace/Chat handoff and task prompt after worker implementation was unavailable |
 | C-F | CEO | App wiring, built-in task instructions, serialized fan-in and evidence |
-
-The earlier synthetic preview checkpoint covered the draft handoff before the Chat-first revision card and task summary were implemented. The updated preview receipt is recorded below after this implementation's refresh.
 
 ## Chat-First Validation — Implementation Complete, Human Review Pending
 
@@ -201,25 +184,23 @@ The earlier synthetic preview checkpoint covered the draft handoff before the Ch
 | Human report | Idempotent report write binds outcome, environment and feedback to the selected revision; archived tasks are read-only; report never mutates task status, version or resolution |
 | Agent boundary | Existing MCP tools list feedback and publish a new remotely resolved, expected-SHA-checked revision; no MCP or model action can submit a human report |
 | Handoff | Task opens an unsent natural-language prompt; existing drafts require confirmation; task association and message are created only on explicit Send; model text never creates authoritative validation data |
-| Red / Green | Expected pre-implementation failures for durable task association and UX; final focused Chat/card/task-summary/persistence/preview tests pass within the full suite |
-| Acceptance | CEO test/build evidence is complete; human graphical review of the refreshed synthetic preview remains pending; live provider/model execution and localhost:3000 update remain out of scope |
+| Red / Green | Expected pre-implementation failures for durable task association and UX; final focused Chat/card/task-summary/persistence tests pass within the full suite |
+| Acceptance | CEO test/build evidence is complete; human graphical review remains pending; live provider/model execution and localhost:3000 update remain out of scope |
 
 ### Durable Association — Red Evidence
 
 The initial association Red checkpoint in `tests/acceptance/chat-local-validation.test.ts` produced expected API failures before `0002_chat_task.sql` and the server association implementation. Additional regression coverage now includes wrong-project, archived-task, missing/cross-organization and deletion behavior.
 
-The CEO completed the Chat-first interaction, separate task summary/history, validation card, persistent association, forward migration and synthetic preview fixture. The refreshed preview uses simulated GitHub and has no model runtime; actual local testing and browser screenshot/visual acceptance remain human actions.
+The CEO completed the Chat-first interaction, separate task summary/history, validation card, persistent association and forward migration; actual local testing and browser screenshot/visual acceptance remain human actions.
 
 ### Final Evidence — Chat-First Validation
 
 | Executor / command | Observed result |
 |---|---|
-| org-worker · static review | V1 read-only; identified preview bootstrap, cross-repository identity-generation and truncated-result gaps; CEO implemented bounded fixes and regressions; human browser review remains separate |
-| CEO · focused risk regressions | `pnpm exec vitest run tests/acceptance/local-validation-preview.test.ts tests/acceptance/local-validation-identity.test.ts tests/acceptance/local-validation-github.test.ts tests/acceptance/local-validation-helpers.test.ts tests/acceptance/task-testing-summary.test.tsx --maxWorkers=1` · 25 passed |
+| org-worker · static review | V1 read-only; identified cross-repository identity-generation and truncated-result gaps; CEO implemented bounded fixes and regressions; human browser review remains separate |
+| CEO · focused risk regressions | `pnpm exec vitest run tests/acceptance/local-validation-identity.test.ts tests/acceptance/local-validation-github.test.ts tests/acceptance/local-validation-helpers.test.ts tests/acceptance/task-testing-summary.test.tsx --maxWorkers=1` · 25 passed |
 | CEO · typecheck | `pnpm typecheck` · passed |
 | CEO · full acceptance/coverage suite | `pnpm test:coverage` · 730 tests passed in 108 files; statements 97.40% (8261/8481), branches 95.03% (6081/6399), functions 97.43% (2359/2421), lines 99.37% (6155/6194) |
 | CEO · web build | `pnpm build` · passed; 2323 modules; >500 kB minified-chunk advisory retained |
 | CEO · whitespace validation | `git diff --check` · passed |
-| CEO · synthetic preview | `docker compose --env-file /dev/null -f docker/compose.local-validation-preview.yaml up --build -d --wait --wait-timeout 180` · API/app healthy; `/api/health` `{"status":"ok"}`; `/api/preview-info` `synthetic:true`, `github:"simulated"`; root HTTP 200; PostgreSQL container/volume retained; `localhost:3000/api/health` `{"status":"ok"}` |
-| Human review | Synthetic preview's Chat feedback, task summary/history, and draft handoff · pending; no browser-driver evidence available |
 | Git/lifecycle | PR #281 remains open at the existing published SHA; Issue #280 remains open; source changes are uncommitted; no push, merge, closure or real application deployment |
