@@ -50,6 +50,36 @@ it('keeps uploaded bytes durable and independently owner-scoped', async () => {
   expect((await call('GET', `/api/artifacts/${artifact.id}/download`)).body).toBe('Supporting facts');
 });
 
+it('renders only HTML artifacts, under a policy that allows no network, frames or scripts unless asked', async () => {
+  const html = (await upload('page.html', '<style>p{color:red}</style><p>Hi</p>')).json().artifact;
+  const frame = await call('GET', `/api/artifacts/${html.id}/render`);
+  expect(frame.statusCode).toBe(200);
+  expect(frame.headers['content-type']).toContain('text/html');
+  expect(frame.body).toBe('<style>p{color:red}</style><p>Hi</p>');
+  const policy = String(frame.headers['content-security-policy']);
+  expect(policy).toContain("default-src 'none'");
+  expect(policy).toContain("style-src 'unsafe-inline'");
+  expect(policy).toMatch(/(^|; )sandbox$/);
+  expect(policy).not.toContain('script-src');
+  expect(frame.headers['x-frame-options']).toBe('SAMEORIGIN');
+  expect(frame.headers['cache-control']).toContain('no-store');
+  const live = await call('GET', `/api/artifacts/${html.id}/render?scripts=1`);
+  expect(String(live.headers['content-security-policy'])).toContain("script-src 'unsafe-inline'");
+  expect(String(live.headers['content-security-policy'])).toContain('sandbox allow-scripts');
+  expect(String(live.headers['content-security-policy'])).toContain("default-src 'none'");
+  expect((await call('GET', `/api/artifacts/${html.id}/render?scripts=2`)).statusCode).toBe(400);
+  const text = (await upload('notes.txt')).json().artifact;
+  expect((await call('GET', `/api/artifacts/${text.id}/render`)).statusCode).toBe(409);
+  expect((await call('GET', `/api/artifacts/${html.id}/render`, undefined, '')).statusCode).toBe(401);
+  // A frame cannot send the organization header: the query names it, and an organization the person is not in is refused.
+  expect((await call('GET', `/api/artifacts/${html.id}/render?org=not-my-organization`)).statusCode).toBe(403);
+  // The app itself still refuses to be framed by anyone else, and now only frames itself.
+  const page = await call('GET', '/api/artifacts');
+  expect(String(page.headers['content-security-policy'])).toContain("frame-src 'self'");
+  expect(String(page.headers['content-security-policy'])).toContain("frame-ancestors 'none'");
+  expect(page.headers['x-frame-options']).toBe('DENY');
+});
+
 it('rejects unsafe names, forged generated attribution and invalid encodings', async () => {
   expect((await upload('../escape')).statusCode).toBe(400);
   expect((await call('POST', '/api/artifacts', { name: 'x', base64: 'not base64' })).statusCode).toBe(400);

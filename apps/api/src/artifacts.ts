@@ -8,7 +8,8 @@ import type { Persistence } from '../../../packages/persistence/src/index.ts';
 import type { ArtifactRow } from '../../../packages/persistence/src/artifacts.ts';
 import type { Owner } from '../../../packages/persistence/src/chat.ts';
 import { TaskError } from '../../../packages/domain/src/tasks.ts';
-import { previewBytes } from './file-preview.ts';
+import { MAX_PREVIEW_BYTES, previewBytes } from './file-preview.ts';
+import { ORGANIZATION_HEADER } from './organizations.ts';
 
 const LIMIT = 10 * 1024 * 1024;
 const validName = (name: string) => name.length > 0 && Buffer.byteLength(name) <= 200 && name !== '.' && name !== '..' && !/[\\/\x00-\x1f\x7f]/.test(name);
@@ -144,6 +145,13 @@ export function createArtifactActions({ persistence, root, now }: { persistence:
       const { artifact, bytes } = await read(owner, id);
       return previewBytes(bytes, artifact.name);
     },
+    /** The source of an HTML artifact, for the inert rendered preview; other types have no rendered form. */
+    async render(owner: Owner, id: string) {
+      const { artifact, bytes } = await read(owner, id);
+      if (!/\.html?$/i.test(artifact.name)) throw new TaskError(409, 'Only HTML artifacts can be rendered');
+      if (bytes.length > MAX_PREVIEW_BYTES) throw new TaskError(409, 'File is larger than 512 KB to preview');
+      return bytes.toString('utf8');
+    },
     async prepare(owner: Owner, projectKey: string | null, cwd: string) {
       const artifacts = await visible(owner, projectKey);
       await directory(cwd, ['artifacts', 'output'], true);
@@ -274,6 +282,26 @@ export function registerArtifactRoutes(server: FastifyInstance, { actions, autho
   server.get('/api/artifacts/:id/preview', route(async (request, reply, owner) => {
     reply.header('Cache-Control', 'private, no-store').header('X-Content-Type-Options', 'nosniff');
     return actions.preview(owner, params(request).id);
+  }));
+  /**
+   * The rendered preview of an HTML artifact, loaded in a sandboxed frame. The artifact is untrusted: its own policy
+   * (not the app's) allows inline styles and images it embeds but no network, frames, forms or storage; scripts run only
+   * on the person's explicit opt-in and still cannot reach the network or this origin (the sandbox gives an opaque origin).
+   */
+  // A frame navigation cannot send the organization header, so this read-only route also takes it as `?org=`.
+  const organizationFromQuery = async (request: FastifyRequest) => {
+    const organization = (request.query as { org?: unknown } | undefined)?.org;
+    if (typeof organization === 'string' && organization && !request.headers[ORGANIZATION_HEADER]) request.headers[ORGANIZATION_HEADER] = organization;
+  };
+  server.get('/api/artifacts/:id/render', { onRequest: organizationFromQuery }, route(async (request, reply, owner) => {
+    const query = z.strictObject({ scripts: z.literal('1').optional(), org: z.string().min(1).max(100).optional() }).safeParse(request.query);
+    if (!query.success) throw bad();
+    const scripts = query.data.scripts === '1';
+    const html = await actions.render(owner, params(request).id);
+    const policy = ["default-src 'none'", "style-src 'unsafe-inline'", 'img-src data: blob:', 'font-src data:', 'media-src data:',
+      ...(scripts ? ["script-src 'unsafe-inline'"] : []), "base-uri 'none'", "form-action 'none'", "frame-ancestors 'self'", scripts ? 'sandbox allow-scripts' : 'sandbox'].join('; ');
+    return reply.type('text/html; charset=utf-8').header('Cache-Control', 'private, no-store').header('X-Content-Type-Options', 'nosniff')
+      .header('X-Frame-Options', 'SAMEORIGIN').header('Content-Security-Policy', policy).send(html);
   }));
   server.get('/api/artifacts/:id/download', route(async (request, reply, owner) => {
     const { artifact, bytes } = await actions.read(owner, params(request).id);

@@ -920,3 +920,13 @@ textarea.mono, input.mono { font-family: var(--font-mono); font-size: var(--text
 
 @media (prefers-reduced-motion: no-preference) { .local-approval { animation: approval-in 160ms var(--ease) both; } }
 @keyframes approval-in { from { opacity: 0; transform: translateY(4px); } }
+
+/* HTML files: rendered preview next to the source. */
+.file-html { display: flex; flex-direction: column; flex: 1; min-height: 0; gap: 8px; }
+.file-mode-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; flex-shrink: 0; }
+.segmented { display: inline-flex; border: 1px solid var(--strong-line); border-radius: var(--radius); overflow: hidden; }
+.segmented button { border: 0; border-radius: 0; background: transparent; min-height: 28px; }
+.segmented button + button { border-left: 1px solid var(--strong-line); }
+.segmented button[aria-pressed="true"] { background: var(--selected); color: var(--text); font-weight: 600; }
+.file-html-frame { flex: 1; min-height: 240px; width: 100%; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; }
+.file-html > .file-content { flex: 1; }
