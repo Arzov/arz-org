@@ -186,6 +186,22 @@ describe('chat screen', () => {
     expect(screen.getByLabelText('Message')).toHaveValue('Line one\nline two');
   });
 
+  it('keeps what the agent said on its way to the answer inside the work log, and only the final message as the answer', async () => {
+    const done = session('s4', 'Narrated');
+    const later = (seconds: number) => `2026-10-26T00:00:${String(seconds).padStart(2, '0')}Z`;
+    stubFetch(async (path) => {
+      if (path === '/api/chat/sessions') return json({ sessions: [done] });
+      return json({ session: done, messages: [message('user', 'Go'), { ...message('ceo', 'Now looking at the ranking', 'n1'), createdAt: later(2) }, { ...message('ceo', 'All done: the ranking is fixed', 'n2'), createdAt: later(9) }],
+        runs: [run('succeeded')], activity: [{ ...step('a1', 'tool', 'ceo', 'Read ranking.ts'), createdAt: later(4) }] });
+    });
+    render(<Chat catalog={catalog} onSessionExpired={vi.fn()} pollMs={60_000} />);
+    await userEvent.click(await screen.findByRole('button', { name: /Narrated/ }));
+    const answer = await screen.findByText('All done: the ranking is fixed');
+    expect(answer.closest('details')).toBeNull();
+    expect(screen.getByText('Now looking at the ranking').closest('details')).not.toBeNull();
+    expect(screen.getByText('2 steps')).toBeInTheDocument();
+  });
+
   it('shows live work while the agent runs and stops it on request', async () => {
     const busy = session('s3', 'Busy');
     let stopped = false;

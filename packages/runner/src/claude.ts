@@ -98,6 +98,11 @@ export function parseClaudeLine(line: string): ClaudeEvent[] {
   const content = record(data.message)?.content;
   if (!Array.isArray(content)) return [];
   const agent = data.parent_tool_use_id ? 'worker' : 'ceo';
+  // The CLI reports provider failures (lost connection, overload) as an assistant message of its own making: that is a failure, not something the agent said.
+  if (data.isApiErrorMessage === true || record(data.message)?.model === '<synthetic>') {
+    const failure = content.map((block) => string(record(block)?.text) ?? '').join(' ').trim();
+    return failure ? [{ kind: 'activity', agent, text: failure.slice(0, 200) }] : [];
+  }
   return content.flatMap((block): ClaudeEvent[] => {
     const entry = record(block);
     if (entry?.type === 'tool_use' && string(entry.name)) return [{ kind: 'activity', agent, text: describeTool(entry.name as string, record(entry.input)) }];

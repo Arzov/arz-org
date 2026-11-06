@@ -53,6 +53,11 @@ describe('Claude Code stream parsing', () => {
 describe('Claude Code invocation', () => {
   const base = { model: 'opus' as const, sessionId, cwd: '/app', ceoPrompt: 'CEO rules', subagents: [{ key: 'worker', description: 'Worker', prompt: 'Worker rules' }] };
 
+  it('reports a provider failure the CLI wrote as an assistant message as activity, never as something the agent said', () => {
+    const failure = { type: 'assistant', parent_tool_use_id: null, isApiErrorMessage: true, message: { model: '<synthetic>', content: [{ type: 'text', text: 'API Error: Connection lost mid-response.' }] } };
+    expect(parseClaudeLine(JSON.stringify(failure))).toEqual([{ kind: 'activity', agent: 'ceo', text: 'API Error: Connection lost mid-response.' }]);
+  });
+
   it('runs headless, read-only, with a Worker that inherits the CEO model and no prompt in argv', () => {
     const first = buildClaudeInvocation({ ...base, resume: false });
     expect(first.command).toBe('claude');

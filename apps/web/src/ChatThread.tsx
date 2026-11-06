@@ -1,4 +1,4 @@
-import { Bot, Brain, ChevronLeft, ChevronRight, CircleAlert, FileText, LoaderCircle, Pencil, Plug, Search, Terminal, Trash2, Wrench, type LucideIcon } from 'lucide-react';
+import { Bot, Brain, ChevronLeft, ChevronRight, CircleAlert, FileText, LoaderCircle, MessageSquareText, Pencil, Plug, Search, Terminal, Trash2, Wrench, type LucideIcon } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { AgentRun, ChatActivity, ChatMessage, ChatThread as Thread } from '../../../packages/domain/src/chat';
@@ -33,7 +33,21 @@ function runFailure(run: AgentRun) {
   return `Run failed: ${run.error}`;
 }
 
-function stepIcon(entry: ChatActivity): LucideIcon {
+/** A line of the work log: a tool call, thinking, or something the agent said on its way to the answer. */
+type WorkStep = Omit<ChatActivity, 'kind'> & { kind: ChatActivity['kind'] | 'note' };
+
+/** What the agent said before it kept working is part of the work, not the answer: only its last message after the last step is. */
+function splitTurn(messages: ChatMessage[], steps: ChatActivity[]) {
+  const said = messages.filter(message => message.role === 'ceo');
+  const lastStep = steps.reduce((latest, step) => Math.max(latest, Date.parse(step.createdAt)), 0);
+  const final = said.filter((message, index) => index === said.length - 1 && Date.parse(message.createdAt) >= lastStep);
+  const notes: WorkStep[] = said.filter(message => !final.includes(message)).map(message => ({ id: message.id, runId: message.runId ?? '', agent: 'ceo', kind: 'note', text: message.body, createdAt: message.createdAt }));
+  const log = [...steps, ...notes].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
+  return { final, log };
+}
+
+function stepIcon(entry: WorkStep): LucideIcon {
+  if (entry.kind === 'note') return MessageSquareText;
   if (entry.kind === 'thinking') return Brain;
   if (entry.kind === 'delegation') return Bot;
   if (entry.kind === 'output') return Terminal;
@@ -53,7 +67,7 @@ function duration(run: AgentRun) {
 
 /** The provider's work for one run: thinking, tools, delegation and Worker reports, collapsible. */
 function WorkBlock({ run, steps, reports, delegated, onArtifact, local, localSlot }: {
-  run: AgentRun; steps: ChatActivity[]; reports: ChatMessage[]; delegated: boolean; onArtifact?: (id: string) => void;
+  run: AgentRun; steps: WorkStep[]; reports: ChatMessage[]; delegated: boolean; onArtifact?: (id: string) => void;
   /** The local runner work this turn started, which keeps the block working after the agent's own turn ends. */
   local?: LocalWork | null; localSlot?: (element: HTMLDivElement | null) => void;
 }) {
@@ -308,7 +322,7 @@ export function ChatThread({ sessionId, agents = [], projects, referenceOptions 
           const latest = index === topRuns.length - 1;
           const messages = thread.messages.filter(message => message.runId === run.id);
           const delegated = thread.runs.some(entry => entry.parentRunId === run.id);
-          const steps = thread.activity.filter(entry => entry.runId === run.id);
+          const { final, log: steps } = splitTurn(messages, thread.activity.filter(entry => entry.runId === run.id));
           return <div key={run.id} className="turn">
             {messages.filter(message => message.role === 'user').map(own)}
             <div className="turn-agent">
@@ -317,7 +331,7 @@ export function ChatThread({ sessionId, agents = [], projects, referenceOptions 
               {/* The work log comes first, so what the agent says is always the newest line of its turn. */}
               <WorkBlock run={run} steps={steps} reports={messages.filter(message => message.role === 'worker')} delegated={delegated} onArtifact={onArtifact}
                 {...latest && localWork ? { local: localWork, localSlot: setLocalSlot } : {}} />
-              {messages.filter(message => message.role === 'ceo').map(answer)}
+              {final.map(answer)}
               {latest && <div ref={setApprovalSlot} className="turn-approval" />}
               {/* The agent proposed a local action but nothing waits here: it expired or was lost when the server restarted. */}
               {latest && !running && localWork === null && steps.some(step => step.kind === 'tool' && step.text.includes('propose_local_action')) &&
