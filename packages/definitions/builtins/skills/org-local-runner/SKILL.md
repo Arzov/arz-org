@@ -20,6 +20,7 @@ The job's analysis notes describe the person's computer: OS, Docker, host tools 
 
 | Rule | Detail |
 |---|---|
+| Which branch | Know it before anything else, in this order: the branch the person named; the branch of the work in progress on the server; else the repository's default branch from `get_repository` (`defaultBranch`), saying which you use. Never guess a name such as `main`. `worktree_create` on a branch that is not on GitHub does not fail: it creates a new local branch (`origin: new-branch`, `existsOnRemote: false`) that local review cannot find until it is pushed. |
 | Edit only on the server | Code changes happen in the server worktree. The local checkout is a read-only mirror: an edit made there is never a fix. |
 | Hand-off is git | Commit with the person's identity and push the branch they selected (or the feature branch the work already uses). Asking to see the work locally authorizes that push. Never force-push, never push the default or a protected branch unless asked, never invent or switch a branch. |
 | Cannot push | No access, protected branch or the person declines → `offer_local_review` on the worktree freezes a snapshot for the person to approve. Never test an older SHA silently. |
@@ -30,6 +31,7 @@ The job's analysis notes describe the person's computer: OS, Docker, host tools 
 
 - Call `request_local_connection` first. With no computer connected it opens the connection panel beside the chat; tell the person to paste the runner command and allow the computer, then end your turn. You resume on connect.
 - Then `offer_local_review` with the worktree. Runner events resume you on their own.
+- If `offer_local_review` fails, no card exists: read the error, fix it yourself (for a missing branch, read the real branches with `get_repository` and ask the person which one) and offer again. Never tell the person to click a card or button you have not confirmed exists.
 - Explain every proposed action in the chat reply: what runs, where, why, what it changes. Say when it needs approval; the button appears under your message. Never point the person at the collapsible work block.
 
 ## Choosing how to run (in this order)
