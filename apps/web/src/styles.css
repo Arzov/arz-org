@@ -930,3 +930,6 @@ textarea.mono, input.mono { font-family: var(--font-mono); font-size: var(--text
 .segmented button[aria-pressed="true"] { background: var(--selected); color: var(--text); font-weight: 600; }
 .file-html-frame { flex: 1; min-height: 240px; width: 100%; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; }
 .file-html > .file-content { flex: 1; }
+.file-mode-actions { display: inline-flex; align-items: center; gap: 8px; }
+.file-open-link { display: inline-flex; align-items: center; min-height: 28px; padding: 0 10px; border: 1px solid var(--strong-line); border-radius: var(--radius); color: var(--text); font-size: var(--text-sm); font-weight: 500; text-decoration: none; }
+.file-open-link:hover { background: var(--hover); }

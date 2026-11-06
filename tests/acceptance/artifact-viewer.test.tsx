@@ -12,8 +12,13 @@ it('previews artifact HTML in a sandboxed frame and keeps the source one click a
   vi.stubGlobal('fetch', vi.fn(async () => json({ kind: 'text', path: 'page.html', size: 30, text: '<script>alert(1)</script>', sensitive: false })));
   const { container } = render(<ArtifactViewer artifactId="file" name="page.html" onBack={vi.fn()} onSessionExpired={vi.fn()} />);
   const frame = await screen.findByTitle('Preview of page.html');
-  // Static by default: an empty sandbox allows no scripts, and the frame loads the server's own policy-locked route.
-  expect(frame.getAttribute('sandbox')).toBe('');
+  // Static by default: no scripts (links may only open new tabs), and the frame loads the server's own policy-locked route.
+  expect(frame.getAttribute('sandbox')).toBe('allow-popups allow-popups-to-escape-sandbox');
+  expect(frame.getAttribute('sandbox')).not.toContain('allow-scripts');
+  const open = screen.getByRole('link', { name: /Open in new tab/ });
+  expect(open).toHaveAttribute('target', '_blank');
+  expect(open).toHaveAttribute('rel', 'noopener noreferrer');
+  expect(open.getAttribute('href')).toBe(frame.getAttribute('src'));
   expect(frame.getAttribute('src')).toContain('/api/artifacts/file/render');
   expect(frame.getAttribute('src')).not.toContain('scripts=1');
   expect(container.querySelector('script')).toBeNull();
@@ -25,9 +30,27 @@ it('previews artifact HTML in a sandboxed frame and keeps the source one click a
   await userEvent.click(screen.getByRole('button', { name: 'Preview' }));
   await userEvent.click(screen.getByRole('button', { name: 'Run scripts' }));
   const live = screen.getByTitle('Preview of page.html');
-  expect(live.getAttribute('sandbox')).toBe('allow-scripts');
+  expect(live.getAttribute('sandbox')).toBe('allow-scripts allow-popups allow-popups-to-escape-sandbox');
   expect(live.getAttribute('src')).toContain('scripts=1');
-  expect(screen.getByText(/cannot reach the network/)).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: /Open in new tab/ }).getAttribute('href')).toContain('scripts=1');
+  expect(screen.getByText(/cannot read your data or call its API/)).toBeInTheDocument();
+});
+
+it('still renders a large HTML artifact when the code viewer refuses its source', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => json({ error: 'File is larger than 512 KB to preview' }, 409)));
+  const { container } = render(<ArtifactViewer artifactId="big" name="report.html" onBack={vi.fn()} onSessionExpired={vi.fn()} />);
+  const frame = await screen.findByTitle('Preview of report.html');
+  expect(frame.getAttribute('src')).toContain('/api/artifacts/big/render');
+  expect(screen.queryByRole('alert')).toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: 'Code' }));
+  expect(screen.getByRole('status')).toHaveTextContent(/Source not shown \(File is larger than 512 KB to preview\)/);
+  expect(container.querySelector('.file-content')).toBeNull();
+});
+
+it('keeps the size error for a large file that is not HTML', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => json({ error: 'File is larger than 512 KB to preview' }, 409)));
+  render(<ArtifactViewer artifactId="big" name="dump.txt" onBack={vi.fn()} onSessionExpired={vi.fn()} />);
+  expect(await screen.findByRole('alert')).toHaveTextContent('larger than 512 KB');
 });
 
 it('offers no rendered preview for source files that are not HTML', async () => {

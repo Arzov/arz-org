@@ -8,7 +8,7 @@ import type { Persistence } from '../../../packages/persistence/src/index.ts';
 import type { ArtifactRow } from '../../../packages/persistence/src/artifacts.ts';
 import type { Owner } from '../../../packages/persistence/src/chat.ts';
 import { TaskError } from '../../../packages/domain/src/tasks.ts';
-import { MAX_PREVIEW_BYTES, previewBytes } from './file-preview.ts';
+import { previewBytes } from './file-preview.ts';
 import { ORGANIZATION_HEADER } from './organizations.ts';
 
 const LIMIT = 10 * 1024 * 1024;
@@ -145,11 +145,10 @@ export function createArtifactActions({ persistence, root, now }: { persistence:
       const { artifact, bytes } = await read(owner, id);
       return previewBytes(bytes, artifact.name);
     },
-    /** The source of an HTML artifact, for the inert rendered preview; other types have no rendered form. */
+    /** The source of an HTML artifact, for the inert rendered preview; other types have no rendered form. Uploads are already capped, so the source-viewer's 512 KB limit does not apply: the frame, not a JSON preview, carries it. */
     async render(owner: Owner, id: string) {
       const { artifact, bytes } = await read(owner, id);
       if (!/\.html?$/i.test(artifact.name)) throw new TaskError(409, 'Only HTML artifacts can be rendered');
-      if (bytes.length > MAX_PREVIEW_BYTES) throw new TaskError(409, 'File is larger than 512 KB to preview');
       return bytes.toString('utf8');
     },
     async prepare(owner: Owner, projectKey: string | null, cwd: string) {
@@ -285,8 +284,9 @@ export function registerArtifactRoutes(server: FastifyInstance, { actions, autho
   }));
   /**
    * The rendered preview of an HTML artifact, loaded in a sandboxed frame. The artifact is untrusted: its own policy
-   * (not the app's) allows inline styles and images it embeds but no network, frames, forms or storage; scripts run only
-   * on the person's explicit opt-in and still cannot reach the network or this origin (the sandbox gives an opaque origin).
+   * (not the app's) lets the page load passive resources over https (web fonts, stylesheets, images, media) so it looks as
+   * authored, but allows no fetch/XHR, forms, frames or storage, and the sandbox gives it an opaque origin with no access to
+   * Zorg. Scripts run only on the person's explicit opt-in. Links may open new tabs, which escape the sandbox like any site.
    */
   // A frame navigation cannot send the organization header, so this read-only route also takes it as `?org=`.
   const organizationFromQuery = async (request: FastifyRequest) => {
@@ -298,8 +298,9 @@ export function registerArtifactRoutes(server: FastifyInstance, { actions, autho
     if (!query.success) throw bad();
     const scripts = query.data.scripts === '1';
     const html = await actions.render(owner, params(request).id);
-    const policy = ["default-src 'none'", "style-src 'unsafe-inline'", 'img-src data: blob:', 'font-src data:', 'media-src data:',
-      ...(scripts ? ["script-src 'unsafe-inline'"] : []), "base-uri 'none'", "form-action 'none'", "frame-ancestors 'self'", scripts ? 'sandbox allow-scripts' : 'sandbox'].join('; ');
+    const policy = ["default-src 'none'", "style-src 'unsafe-inline' https:", 'img-src data: blob: https:', 'font-src data: https:', 'media-src data: https:',
+      ...(scripts ? ["script-src 'unsafe-inline' https:"] : []), "base-uri 'none'", "form-action 'none'", "frame-ancestors 'self'",
+      `sandbox${scripts ? ' allow-scripts' : ''} allow-popups allow-popups-to-escape-sandbox`].join('; ');
     return reply.type('text/html; charset=utf-8').header('Cache-Control', 'private, no-store').header('X-Content-Type-Options', 'nosniff')
       .header('X-Frame-Options', 'SAMEORIGIN').header('Content-Security-Policy', policy).send(html);
   }));

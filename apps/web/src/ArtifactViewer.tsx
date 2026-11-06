@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { activeOrganizationId, ApiError, request } from './api';
-import { FilePreviewBody, type FilePreview } from './FilePreviewBody';
+import { FilePreviewBody, isHtmlPath, type FilePreview } from './FilePreviewBody';
 import { downloadArtifact } from './artifactDownload';
 
 export function ArtifactViewer({ artifactId, name, onBack, onSessionExpired }: {
@@ -24,10 +24,16 @@ export function ArtifactViewer({ artifactId, name, onBack, onSessionExpired }: {
         const response = await request(`/api/artifacts/${encodeURIComponent(artifactId)}/preview`, undefined, controller.signal);
         const data = await response.json() as FilePreview;
         if (!controller.signal.aborted && organization === activeOrganizationId()) setFile(data);
-      } catch (reason) { if (!controller.signal.aborted && organization === activeOrganizationId()) report(reason); }
+      } catch (reason) {
+        if (controller.signal.aborted || organization !== activeOrganizationId()) return;
+        // The code viewer caps what it highlights, but a rendered HTML page does not need the source.
+        if (isHtmlPath(name) && reason instanceof ApiError && reason.status === 409 && /larger than/i.test(reason.detail ?? reason.message))
+          setFile({ kind: 'text', path: name, size: 0, text: '', sensitive: false, omitted: reason.detail ?? reason.message });
+        else report(reason);
+      }
     })();
     return () => { controller.abort(); download.current?.abort(); download.current = null; };
-  }, [artifactId, organization]);
+  }, [artifactId, organization, name]);
   useEffect(() => {
     const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') onBack(); };
     window.addEventListener('keydown', escape);
@@ -43,7 +49,7 @@ export function ArtifactViewer({ artifactId, name, onBack, onSessionExpired }: {
   return <section className="file-viewer artifact-viewer" aria-label={`Viewing ${name}`}>
     <header className="file-viewer-header"><button type="button" className="ghost" onClick={onBack}>Back to chat</button>
       <div className="file-crumb"><span>Artifact</span><code>{name}</code></div>
-      {file && <span className="muted">{file.size.toLocaleString()} bytes</span>}
+      {file && !(file.kind !== 'image' && file.omitted) && <span className="muted">{file.size.toLocaleString()} bytes</span>}
       <button type="button" className="artifact-action" disabled={pending} onClick={() => void save()}>Download</button>
     </header>
     {file?.sensitive && <p className="form-note">This file may hold credentials. It is shown only to you and stays read-only.</p>}

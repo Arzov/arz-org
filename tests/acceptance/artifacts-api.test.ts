@@ -58,18 +58,29 @@ it('renders only HTML artifacts, under a policy that allows no network, frames o
   expect(frame.body).toBe('<style>p{color:red}</style><p>Hi</p>');
   const policy = String(frame.headers['content-security-policy']);
   expect(policy).toContain("default-src 'none'");
-  expect(policy).toContain("style-src 'unsafe-inline'");
-  expect(policy).toMatch(/(^|; )sandbox$/);
+  // Passive resources load over https only, so fonts, stylesheets and images look as authored; nothing else leaves the frame.
+  expect(policy).toContain("style-src 'unsafe-inline' https:");
+  expect(policy).toContain('font-src data: https:');
+  expect(policy).toContain('img-src data: blob: https:');
+  expect(policy).toMatch(/(^|; )sandbox allow-popups allow-popups-to-escape-sandbox$/);
   expect(policy).not.toContain('script-src');
+  expect(policy).not.toContain('connect-src');
+  expect(policy).toContain("form-action 'none'");
   expect(frame.headers['x-frame-options']).toBe('SAMEORIGIN');
   expect(frame.headers['cache-control']).toContain('no-store');
   const live = await call('GET', `/api/artifacts/${html.id}/render?scripts=1`);
-  expect(String(live.headers['content-security-policy'])).toContain("script-src 'unsafe-inline'");
-  expect(String(live.headers['content-security-policy'])).toContain('sandbox allow-scripts');
+  expect(String(live.headers['content-security-policy'])).toContain("script-src 'unsafe-inline' https:");
+  expect(String(live.headers['content-security-policy'])).toContain('sandbox allow-scripts allow-popups');
   expect(String(live.headers['content-security-policy'])).toContain("default-src 'none'");
   expect((await call('GET', `/api/artifacts/${html.id}/render?scripts=2`)).statusCode).toBe(400);
   const text = (await upload('notes.txt')).json().artifact;
   expect((await call('GET', `/api/artifacts/${text.id}/render`)).statusCode).toBe(409);
+  // The 512 KB limit belongs to the source viewer: a large page still renders, and only its code preview is refused.
+  const large = (await upload('large.html', `<p>${'x'.repeat(600 * 1024)}</p>`)).json().artifact;
+  expect((await call('GET', `/api/artifacts/${large.id}/preview`)).statusCode).toBe(409);
+  const rendered = await call('GET', `/api/artifacts/${large.id}/render`);
+  expect(rendered.statusCode).toBe(200);
+  expect(rendered.body.length).toBeGreaterThan(600 * 1024);
   expect((await call('GET', `/api/artifacts/${html.id}/render`, undefined, '')).statusCode).toBe(401);
   // A frame cannot send the organization header: the query names it, and an organization the person is not in is refused.
   expect((await call('GET', `/api/artifacts/${html.id}/render?org=not-my-organization`)).statusCode).toBe(403);
