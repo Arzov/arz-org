@@ -1,4 +1,4 @@
-import { CircleAlert, Files, FolderTree, LoaderCircle, Plug, Square, SquarePen } from 'lucide-react';
+import { CircleAlert, Files, FolderTree, LoaderCircle, MessagesSquare, Plug, Square, SquarePen } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ChatSession } from '../../../packages/domain/src/chat';
 import { HARNESS_NAMES, type RuntimeOption } from '../../../packages/domain/src/runtimes';
@@ -27,6 +27,16 @@ function ago(iso: string) {
 
 export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, recheckMs = 45_000, taskDraft, onTaskDraftConsumed }: { catalog: CatalogData; onSessionExpired: () => void; pollMs?: number; retryMs?: number; recheckMs?: number; taskDraft?: TaskChatDraft; onTaskDraftConsumed?: () => void }) {
   const chats = usePanelSettings('chats', 264, 180, 400);
+  // On phones the chat list lives in the right-hand panel instead of on top of the conversation.
+  const [mobile, setMobile] = useState(() => typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 720px)').matches);
+  const [chatsOpen, setChatsOpen] = useState(false);
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return;
+    const query = window.matchMedia('(max-width: 720px)');
+    const change = () => setMobile(query.matches);
+    change(); query.addEventListener('change', change);
+    return () => query.removeEventListener('change', change);
+  }, []);
   const localPanel = usePanelSettings('local', 360, 260, 600, true);
   const filesPanel = usePanelSettings('files', 340, 260, 600, true);
   const artifactsPanel = usePanelSettings('artifacts', 340, 260, 600, true);
@@ -120,14 +130,16 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, rechec
   useEffect(() => { if (runtimes.length) setChoice(current => current.harness ? current : defaultChoice(catalog.agents, runtimes)); }, [runtimes, catalog.agents]);
   const select = (id: string | null) => {
     if (pending) return;
+    setChatsOpen(false);
     attachmentDraft.discard(); draftSession.current = null; submission.current = null;
     setError(''); setSelected(id); setViewer(null);
   };
 
   /** The right rail shows one inspector at a time. */
-  function openFiles() { localPanel.collapse(); artifactsPanel.collapse(); filesPanel.open(); }
-  function showLocal() { filesPanel.collapse(); artifactsPanel.collapse(); localPanel.open(); }
-  function showArtifacts() { setArtifactFocus(null); filesPanel.collapse(); localPanel.collapse(); artifactsPanel.open(); }
+  function openFiles() { setChatsOpen(false); localPanel.collapse(); artifactsPanel.collapse(); filesPanel.open(); }
+  function showChats() { filesPanel.collapse(); artifactsPanel.collapse(); localPanel.collapse(); setChatsOpen(true); }
+  function showLocal() { setChatsOpen(false); filesPanel.collapse(); artifactsPanel.collapse(); localPanel.open(); }
+  function showArtifacts() { setChatsOpen(false); setArtifactFocus(null); filesPanel.collapse(); localPanel.collapse(); artifactsPanel.open(); }
   function openLinkedArtifact(id: string) {
     showArtifacts(); setViewer(null);
     setArtifactFocus({ id, version: ++artifactFocusVersion.current });
@@ -146,7 +158,7 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, rechec
 
   async function openLocal() {
     if (connectingLocal) return;
-    filesPanel.collapse(); artifactsPanel.collapse(); setConnectHint(''); setConnectRequested(true); localPanel.open();
+    setChatsOpen(false); filesPanel.collapse(); artifactsPanel.collapse(); setConnectHint(''); setConnectRequested(true); localPanel.open();
     // Already connected: nothing to wait for. Otherwise every press opens a fresh window for the command.
     if (localConnection !== 'none') return;
     setConnectingLocal(true);
@@ -199,24 +211,26 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, rechec
     finally { finishAttachments?.(accepted); if (mounted.current) setPending(false); }
   }
 
-  const localCard = <LocalReviewCard key={localReviewVersion} onSessionExpired={onSessionExpired} onConnectionChange={setLocalConnection} onOfferChange={setLocalOffer} mode="connection" launcherVisible={connectRequested || localConnection !== 'none'} />;
-  const inspector = !filesPanel.collapsed ? 'files' : !localPanel.collapsed ? 'local' : !artifactsPanel.collapsed ? 'artifacts' : null;
-  const inspectorName = inspector === 'files' ? 'repositories' : inspector;
-  const inspectorResizer = inspector === 'files' ? filesPanel : inspector === 'artifacts' ? artifactsPanel : localPanel;
-  const inspectorWidth = inspector ? inspectorResizer.width : 48;
-  return <div className={`chat-page${selected || viewer ? ' has-selection' : ''}${chats.collapsed ? ' chats-collapsed' : ''}${chats.resizing || inspectorResizer.resizing ? ' is-resizing' : ''}`} style={{ gridTemplateColumns: `${chats.collapsed ? 48 : chats.width}px minmax(0, 1fr) ${inspectorWidth}px` }}>
-    <aside className={`chat-sessions${chats.resizing ? ' is-resizing' : ''}`} aria-label="Chats">
-      <div className="chat-sessions-header">{!chats.collapsed && <h1>Chats</h1>}
-        <button type="button" className="ghost icon-button" aria-label={chats.collapsed ? 'Expand chats' : 'Collapse chats'} aria-expanded={!chats.collapsed} aria-controls="chat-session-list" onClick={chats.toggle}>{chats.collapsed ? '›' : '‹'}</button></div>
-      {!chats.collapsed && <div className="chat-sessions-new"><button type="button" className="ghost" onClick={() => select(null)}><SquarePen size={16} aria-hidden="true" /> New chat</button></div>}
-      {!chats.collapsed && <PanelResizer label="chats" side="right" width={chats.width} initialWidth={chats.initialWidth} min={chats.min} max={chats.max}
-        onChange={chats.setWidth} onStart={chats.beginResize} onEnd={chats.endResize} />}
-      <div id="chat-session-list" hidden={chats.collapsed} className="chat-sessions-body">{sessions && (sessions.length ? <ul className="chat-session-list">{sessions.map(session => <li key={session.id}>
+  const sessionList = sessions && (sessions.length ? <ul className="chat-session-list">{sessions.map(session => <li key={session.id}>
         <button type="button" aria-current={selected === session.id || undefined} onClick={() => select(session.id)}>
           <strong>{session.title}</strong>
           <span className="session-meta">{session.projectKey ? `${projects.find(entry => entry.key === session.projectKey)?.name ?? session.projectKey} · ` : ''}{catalog.agents.find(entry => entry.key === session.agentKey)?.name ?? session.agentKey} · {HARNESS_NAMES[session.harness]} · {session.model}{session.effort ? ` · ${session.effort}` : ''} · {ago(session.updatedAt)}</span>
         </button></li>)}</ul>
-        : <p className="chat-sessions-empty">No chats yet.</p>)}</div>
+        : <p className="chat-sessions-empty">No chats yet.</p>);
+  const localCard = <LocalReviewCard key={localReviewVersion} onSessionExpired={onSessionExpired} onConnectionChange={setLocalConnection} onOfferChange={setLocalOffer} mode="connection" launcherVisible={connectRequested || localConnection !== 'none'} />;
+  const inspector = mobile && chatsOpen ? 'chats' : !filesPanel.collapsed ? 'files' : !localPanel.collapsed ? 'local' : !artifactsPanel.collapsed ? 'artifacts' : null;
+  const inspectorName = inspector === 'files' ? 'repositories' : inspector;
+  const chatsSheet = { width: 340, initialWidth: 340, min: 260, max: 600, resizing: false, setWidth: () => undefined, beginResize: () => undefined, endResize: () => undefined, toggle: () => setChatsOpen(false) };
+  const inspectorResizer = inspector === 'chats' ? chatsSheet : inspector === 'files' ? filesPanel : inspector === 'artifacts' ? artifactsPanel : localPanel;
+  const inspectorWidth = inspector ? inspectorResizer.width : 48;
+  return <div className={`chat-page${selected || viewer ? ' has-selection' : ''}${chats.collapsed ? ' chats-collapsed' : ''}${chats.resizing || inspectorResizer.resizing ? ' is-resizing' : ''}`} style={{ gridTemplateColumns: `${chats.collapsed ? 48 : chats.width}px minmax(0, 1fr) ${inspectorWidth}px` }}>
+    <aside className={`chat-sessions${chats.resizing ? ' is-resizing' : ''}`} aria-label="Chats">
+      <div className="chat-sessions-header">{!chats.collapsed && <h1>Chats</h1>}
+        <button type="button" className="ghost icon-button" aria-label={chats.collapsed ? 'Expand chats' : 'Collapse chats'} aria-expanded={!chats.collapsed} aria-controls="chat-session-list" onClick={chats.toggle}>{chats.collapsed ? <MessagesSquare size={16} aria-hidden="true" /> : '‹'}</button></div>
+      {!chats.collapsed && <div className="chat-sessions-new"><button type="button" className="ghost" onClick={() => select(null)}><SquarePen size={16} aria-hidden="true" /> New chat</button></div>}
+      {!chats.collapsed && <PanelResizer label="chats" side="right" width={chats.width} initialWidth={chats.initialWidth} min={chats.min} max={chats.max}
+        onChange={chats.setWidth} onStart={chats.beginResize} onEnd={chats.endResize} />}
+      <div id="chat-session-list" hidden={chats.collapsed} className="chat-sessions-body">{!mobile && sessionList}</div>
     </aside>
       <div className="chat-main">
       {viewer && (viewer.kind === 'artifact' ? <ArtifactViewer key={viewer.id} artifactId={viewer.id} name={viewer.name} onBack={() => setViewer(null)} onSessionExpired={onSessionExpired} />
@@ -225,7 +239,7 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, rechec
       {offeredDraft && <div className="confirmation-panel" role="region" aria-label="Task draft handoff"><p>Use the task draft in a new chat? Your current composer or selected chat will be replaced.</p>
         <div className="form-actions"><button type="button" disabled={pending} onClick={() => applyTaskDraft(offeredDraft)}>Use task draft</button>
           <button type="button" onClick={() => { setOfferedDraft(null); onTaskDraftConsumed?.(); }}>Keep current draft</button></div></div>}
-        {selected ? <ChatThread key={selected} sessionId={selected} agents={catalog.agents} projects={projects} referenceOptions={referenceOptions} referenceError={myRepositories.error} runtimes={runtimes} pollMs={pollMs} onArtifact={openLinkedArtifact} onLocalConnect={() => void openLocal()} onSessionExpired={onSessionExpired} onUpdated={refresh} onBack={() => select(null)}
+        {selected ? <ChatThread key={selected} sessionId={selected} agents={catalog.agents} projects={projects} referenceOptions={referenceOptions} referenceError={myRepositories.error} runtimes={runtimes} pollMs={pollMs} onArtifact={openLinkedArtifact} onLocalConnect={() => void openLocal()} onSessionExpired={onSessionExpired} onUpdated={refresh} onBack={() => mobile ? showChats() : select(null)}
         onDeleted={() => { select(null); void refresh(); }} />
         : <section className="chat-thread" aria-label="New chat">
           <div className="chat-empty"><h2>What should we work on?</h2><p>The CEO reads the repositories, plans with tasks and delegates to its Worker.</p></div>
@@ -246,14 +260,19 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, rechec
           onChange={inspectorResizer.setWidth} onStart={inspectorResizer.beginResize} onEnd={inspectorResizer.endResize} />}
         <aside id="chat-inspector" className={`local-session-panel${inspector ? '' : ' is-collapsed'}${inspectorResizer.resizing ? ' is-resizing' : ''}`} aria-label="Chat inspector">
           {!inspector && <div className="local-rail-toggle-group">
+            {mobile && <button type="button" className="ghost icon-button local-rail-toggle" aria-label="Show chats panel" aria-expanded={false} aria-controls="chat-inspector-chats" onClick={showChats}><MessagesSquare size={16} aria-hidden="true" /></button>}
             <button type="button" className="ghost icon-button local-rail-toggle" aria-label="Show repositories panel" aria-expanded={false} aria-controls="chat-inspector-files" onClick={openFiles}><FolderTree size={16} aria-hidden="true" /></button>
             <button type="button" className="ghost icon-button local-rail-toggle" aria-label="Show artifacts panel" aria-expanded={false} aria-controls="chat-inspector-artifacts" onClick={showArtifacts}><Files size={16} aria-hidden="true" /></button>
             <button type="button" className="ghost icon-button local-rail-toggle" aria-label="Show local panel" aria-expanded={false} aria-controls="chat-inspector-local" onClick={showLocal}><Plug size={16} aria-hidden="true" /></button>
           </div>}
           {inspector && <div className="local-panel-header">
             <button type="button" className="ghost icon-button" aria-label={`Hide ${inspectorName} panel`} onClick={inspectorResizer.toggle}>›</button>
-            <Select id="chat-inspector-select" ariaLabel="Panel" compact value={inspector} onChange={value => value === 'files' ? openFiles() : value === 'artifacts' ? showArtifacts() : showLocal()} options={[{ value: 'files', label: 'Repositories' }, { value: 'artifacts', label: 'Artifacts' }, { value: 'local', label: 'Local Connect' }]} />
+            <Select id="chat-inspector-select" ariaLabel="Panel" compact value={inspector} onChange={value => value === 'chats' ? showChats() : value === 'files' ? openFiles() : value === 'artifacts' ? showArtifacts() : showLocal()} options={[...(mobile ? [{ value: 'chats', label: 'Chats' }] : []), { value: 'files', label: 'Repositories' }, { value: 'artifacts', label: 'Artifacts' }, { value: 'local', label: 'Local Connect' }]} />
           </div>}
+          <div id="chat-inspector-chats" className="local-panel-content" hidden={inspector !== 'chats'} aria-hidden={inspector !== 'chats' || undefined} inert={inspector !== 'chats'}>
+            {mobile && <><div className="chat-sessions-new"><button type="button" className="ghost" onClick={() => select(null)}><SquarePen size={16} aria-hidden="true" /> New chat</button></div>
+              <div className="chat-sessions-body">{sessionList}</div></>}
+          </div>
           <div id="chat-inspector-files" className="local-panel-content" hidden={inspector !== 'files'} aria-hidden={inspector !== 'files' || undefined} inert={inspector !== 'files'}>
             <RepositoryFiles onOpen={file => setViewer({ ...file, kind: 'file' })} onSessionExpired={onSessionExpired} />
           </div>
