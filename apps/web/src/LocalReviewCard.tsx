@@ -327,18 +327,16 @@ export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpir
   </>;
   // The decision lives in the conversation, under the agent's explanation, so a collapsed work block never hides it.
   const proposal = live?.guided?.state === 'awaiting_approval' ? live.guided.proposal : undefined;
-  // Shown as soon as it exists; while the agent is still finishing its turn the button waits, so the card never goes missing.
+  // The approval appears once, ready to use, when the agent has finished its turn; the work block already says it is waiting.
   const finishing = !approvalReady;
   const expired = !!proposal && Date.parse(proposal.expiresAt) <= Date.now();
-  const waitNote = finishing && <p className="form-note" role="status">The agent is finishing its turn; you can approve when it stops.</p>;
-  const approval = mode !== 'work' || !live ? null
+  const approval = mode !== 'work' || !live || finishing ? null
     : live.status === 'awaiting_source_approval' && live.sourceDigest && live.sourceFiles ? <section className="local-approval" aria-label="Approval needed">
       <p><strong>Approval needed:</strong> transfer this frozen snapshot <code>{live.sourceDigest.slice(0, 12)}</code> of commit <code>{live.commitSha.slice(0, 12)}</code> to your computer.</p>
       <ul>{live.sourceFiles.slice(0, 40).map(file => <li key={file.path}><code>{file.path}</code> · {file.size} bytes</li>)}</ul>
       {live.sourceFiles.length > 40 && <p className="form-note">and {live.sourceFiles.length - 40} more files</p>}
       <p className="notice is-warning">Filenames cannot prove the absence of secrets. Transfer only files you intend to review on that computer.</p>
-      {waitNote}
-      <div className="form-actions"><button type="button" className="primary" disabled={pending || finishing} onClick={() => void approveSource(view)}>Approve transferring these files</button></div>
+      <div className="form-actions"><button type="button" className="primary" disabled={pending} onClick={() => void approveSource(view)}>Approve transferring these files</button></div>
     </section>
     : proposal ? <section className="local-approval" aria-label="Approval needed">
       <p><strong>Approval needed</strong> to run on your computer:</p>
@@ -347,8 +345,8 @@ export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpir
       <p>Effects: {proposal.effects.join('; ')}</p>
       {proposal.installation && <p>Installs {proposal.source} {proposal.version}. It persists on this computer after the review.</p>}
       {error && <p className="error" role="alert">{error}</p>}
-      {expired ? <p className="notice is-warning">This proposal expired before it was approved. Ask the agent in the chat to propose it again.</p> : waitNote}
-      {!expired && <div className="form-actions"><button type="button" className="primary" disabled={pending || finishing} aria-busy={pendingLabel === 'approving' || undefined} onClick={() => void approveAction(view)}>{pendingLabel === 'approving' ? <><LoaderCircle className="spinner" size={14} aria-hidden="true" />Approving…</> : proposal.installation ? 'Install and continue' : proposal.privilege === 'elevated' ? 'Run as administrator' : 'Approve this action'}</button></div>}
+      {expired && <p className="notice is-warning">This proposal expired before it was approved. Ask the agent in the chat to propose it again.</p>}
+      {!expired && <div className="form-actions"><button type="button" className="primary" disabled={pending} aria-busy={pendingLabel === 'approving' || undefined} onClick={() => void approveAction(view)}>{pendingLabel === 'approving' ? <><LoaderCircle className="spinner" size={14} aria-hidden="true" />Approving…</> : proposal.installation ? 'Install and continue' : proposal.privilege === 'elevated' ? 'Run as administrator' : 'Approve this action'}</button></div>}
     </section> : null;
   if (mode === 'work') return <section className="local-turn" aria-label="Local work">{content}{approval && (approvalTarget ? createPortal(approval, approvalTarget) : approval)}</section>;
   return <section className="local-review-card" aria-label="Local review">{content}</section>;

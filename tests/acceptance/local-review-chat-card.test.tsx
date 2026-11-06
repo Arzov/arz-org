@@ -207,16 +207,17 @@ it('keeps working while the agent prepares the next action and shows the runner 
   expect(log).toHaveTextContent('the agent is preparing the next action');
 });
 
-it('shows a proposed action while the agent finishes its turn, and says so when it expired', async () => {
+it('holds a proposed action until the agent finishes its turn, and says so when it expired', async () => {
   const proposal = (expiresAt: string) => ({ id: 'job-3', status: 'plan_ready', commitSha: 'b'.repeat(40), guided: { state: 'awaiting_approval', digest: 'd'.repeat(64),
     proposal: { executable: 'npm', args: ['test'], cwd: '.', target: 'host', privilege: 'user', network: 'none', effects: ['Run the tests'], expiresAt } } });
   let job = proposal(new Date(Date.now() + 600_000).toISOString());
   vi.stubGlobal('fetch', vi.fn(async () => json({ offer, launcher, pendingPairing: null, devices: [{ id: 'device-1', capabilities, connected: true }], job })));
   const { rerender } = render(<LocalReviewCard sessionId="session-1" mode="work" approvalReady={false} onSessionExpired={vi.fn()} />);
-  expect(await screen.findByRole('button', { name: 'Approve this action' })).toBeDisabled();
-  expect(screen.getByText(/finishing its turn/)).toBeInTheDocument();
+  // No disabled placeholder: the approval appears once, already usable, when the agent stops.
+  await waitFor(() => expect(fetch).toHaveBeenCalled());
+  expect(screen.queryByRole('button', { name: 'Approve this action' })).toBeNull();
   rerender(<LocalReviewCard sessionId="session-1" mode="work" onSessionExpired={vi.fn()} />);
-  expect(screen.getByRole('button', { name: 'Approve this action' })).toBeEnabled();
+  expect(await screen.findByRole('button', { name: 'Approve this action' })).toBeEnabled();
   cleanup();
   job = proposal(new Date(Date.now() - 1_000).toISOString());
   render(<LocalReviewCard sessionId="session-1" mode="work" onSessionExpired={vi.fn()} />);

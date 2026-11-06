@@ -917,3 +917,6 @@ textarea.mono, input.mono { font-family: var(--font-mono); font-size: var(--text
 #chat-inspector-chats.local-panel-content { flex: 1; overflow-y: auto; overflow-x: hidden; }
 #chat-inspector-chats .chat-sessions-new { padding: 0; }
 #chat-inspector-chats .chat-session-list { padding: 0 0 12px; }
+
+@media (prefers-reduced-motion: no-preference) { .local-approval { animation: approval-in 160ms var(--ease) both; } }
+@keyframes approval-in { from { opacity: 0; transform: translateY(4px); } }
