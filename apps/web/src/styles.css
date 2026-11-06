@@ -828,9 +828,10 @@ textarea.mono, input.mono { font-family: var(--font-mono); font-size: var(--text
 .artifact-search { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .artifact-search input { flex: 1; min-width: 100px; width: 100%; }
 .artifact-link-filter { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; font-size: var(--text-xs); color: var(--muted); }
-.artifact-upload { display: grid; gap: 8px; margin: 0; font-size: var(--text-sm); font-weight: 500; }
-.artifact-upload input { max-width: 100%; min-width: 0; font: inherit; }
-.artifact-upload input::file-selector-button { color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 6px 10px; margin-right: 8px; cursor: pointer; }
+.artifact-upload { display: inline-flex; align-items: center; justify-content: center; gap: 6px; margin: 0; width: fit-content; max-width: 100%; position: relative; font-size: var(--text-sm); font-weight: 500; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 6px 10px; cursor: pointer; }
+.artifact-upload:hover { background: var(--surface-2, var(--surface)); }
+.artifact-upload:focus-within { outline: 2px solid var(--focus, currentColor); outline-offset: 2px; }
+.artifact-upload.is-disabled { opacity: .55; cursor: not-allowed; }
 .artifact-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .artifact-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 8px; border-bottom: 1px solid var(--line); padding: 10px 0; align-items: center; }
 .artifact-name { grid-column: 1 / -1; font-size: var(--text-sm); overflow-wrap: anywhere; }
