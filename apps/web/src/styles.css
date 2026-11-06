@@ -602,7 +602,6 @@ textarea.mono, input.mono { font-family: var(--font-mono); font-size: var(--text
 .chat-sessions-new button { width: 100%; justify-content: flex-start; }
 @keyframes local-panel-in { from { padding-left: 0; padding-right: 0; opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .local-session-panel { animation: none; transition: none; } }
-@media (max-width: 760px) { .chat-page { grid-template-columns: 48px minmax(0, 1fr) 48px !important; } .chat-workspace { flex-direction: column; } .local-session-panel { min-width: 0; border-left: 1px solid var(--line); } }
 .chat-header { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 8px 16px 8px 24px; border-bottom: 1px solid var(--line); }
 .chat-header h2 { margin: 0; font-size: var(--text-base); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .chat-header .chat-header-meta { color: var(--faint); font-size: var(--text-xs); white-space: nowrap; }
@@ -868,17 +867,37 @@ textarea.mono, input.mono { font-family: var(--font-mono); font-size: var(--text
 .local-review-card .device-code > button { align-self: start; }
 .local-review-card .work-output { min-width: 0; max-width: 100%; max-height: 240px; overflow: auto; margin: 0; padding: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm); font-size: var(--text-xs); white-space: pre-wrap; overflow-wrap: anywhere; }
 
-@media (max-width: 760px) {
-  .chat-page { position: relative; }
-  .local-panel-slot:has(> .local-session-panel:not(.is-collapsed)) { position: absolute; inset: 0 0 0 auto; width: min(360px, calc(100% - 48px)); z-index: 10; box-shadow: var(--shadow-lg); }
+/* Narrow screens: the inspector (repositories, artifacts, local connection) is a sheet over the chat.
+   It spans the whole chat grid (grid-column/row 1 / -1) so its percentage widths resolve against the page,
+   not against the 48px rail column it occupies while collapsed. */
+@media (max-width: 1000px) {
+  .chat-page { position: relative; grid-template-columns: 220px minmax(0, 1fr) 48px !important; }
+  .chat-page.chats-collapsed { grid-template-columns: 48px minmax(0, 1fr) 48px !important; }
+  .chat-page:has(.local-session-panel:not(.is-collapsed)) { grid-template-columns: 220px minmax(0, 1fr) 0 !important; }
+  .chat-page.chats-collapsed:has(.local-session-panel:not(.is-collapsed)) { grid-template-columns: 48px minmax(0, 1fr) 0 !important; }
+  .local-panel-slot:has(> .local-session-panel:not(.is-collapsed)) { grid-column: 1 / -1; grid-row: 1 / -1; position: absolute; inset: 0 0 0 auto; width: min(420px, 100%); z-index: 10; box-shadow: var(--shadow-lg); }
   .local-panel-slot > .panel-resizer { display: none; }
 }
 @media (max-width: 720px) {
-  .chat-page { grid-template-columns: minmax(0, 1fr) 48px !important; }
+  .chat-page, .chat-page.chats-collapsed { grid-template-columns: minmax(0, 1fr) 48px !important; }
+  .chat-page:has(.local-session-panel:not(.is-collapsed)), .chat-page.chats-collapsed:has(.local-session-panel:not(.is-collapsed)) { grid-template-columns: minmax(0, 1fr) 0 !important; }
   .chat-sessions { grid-column: 1; grid-row: 1; }
   .chat-main { grid-column: 1; grid-row: 2; }
   .chat-page.has-selection .chat-main { grid-row: 1; }
   .local-panel-slot { grid-column: 2; grid-row: 1 / -1; }
+  .local-panel-slot:has(> .local-session-panel:not(.is-collapsed)) { grid-column: 1 / -1; inset: 0; width: 100%; box-shadow: none; }
+  .local-session-panel { border-left: 0; }
+  .usage-panel { position: fixed; left: 12px; right: 12px; top: 56px; width: auto; max-height: calc(100svh - 72px); }
+  .composer-dock { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+  .chat-column { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+}
+
+/* Touch screens: comfortable targets without changing the dense desktop layout. */
+@media (pointer: coarse) {
+  button, .select-trigger:not(.is-compact), .view-switch button, .workspace-sidebar nav a, .theme-toggle { min-height: 40px; }
+  button.icon-button, button.icon-button.small { width: 40px; min-width: 40px; min-height: 40px; }
+  .select-trigger.is-compact, .usage-button { min-height: 40px; }
+  .select-item, .menu-item { min-height: 40px; }
 }
 
 .local-review-card-step input[aria-label="Work folder"] { width: 100%; margin-top: 4px; }
