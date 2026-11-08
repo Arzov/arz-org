@@ -98,6 +98,11 @@ export function parseClaudeLine(line: string): ClaudeEvent[] {
   const content = record(data.message)?.content;
   if (!Array.isArray(content)) return [];
   const agent = data.parent_tool_use_id ? 'worker' : 'ceo';
+  // The CLI reports provider failures (lost connection, overload) as an assistant message of its own making: that is a failure, not something the agent said.
+  if (data.isApiErrorMessage === true || record(data.message)?.model === '<synthetic>') {
+    const failure = content.map((block) => string(record(block)?.text) ?? '').join(' ').trim();
+    return failure ? [{ kind: 'activity', agent, text: failure.slice(0, 200) }] : [];
+  }
   return content.flatMap((block): ClaudeEvent[] => {
     const entry = record(block);
     if (entry?.type === 'tool_use' && string(entry.name)) return [{ kind: 'activity', agent, text: describeTool(entry.name as string, record(entry.input)) }];
@@ -166,8 +171,11 @@ export function createProcessRunner(options: { spawn?: SpawnProcess; env?: NodeJ
         // Drain stderr so the process cannot block; never persist it (it may echo credentials). Only a diagnosis the adapter extracts
         // from a line (such as an exhausted usage limit) is kept, and it ends the run with that message.
         let logged = '';
+        // The tail of stderr stays in memory only to be written to the server log when the process dies abnormally (see 'close').
+        let tail = '';
         child.stderr.setEncoding('utf8');
         child.stderr.on('data', (chunk: string) => {
+          tail = (tail + chunk).slice(-2000);
           if (!diagnose) return;
           logged += chunk;
           const lines = logged.split('\n');
@@ -183,6 +191,8 @@ export function createProcessRunner(options: { spawn?: SpawnProcess; env?: NodeJ
         child.on('close', (code) => {
           clearTimeout(timer);
           flush(buffer);
+          // An abort or crash (exit 134, 137, 139…) says nothing in the chat; the operator can read why in the server log, never in stored data.
+          if (code !== null && code > 128 && !stopped && !failure) console.error(`${cliNames[invocation.command] ?? invocation.command} ended abnormally (exit ${code}). Last stderr: ${tail.trim() || '(nothing)'}`);
           signal?.removeEventListener('abort', stop);
           resolve({ exitCode: code, failure: failure ?? (code === 0 ? null : `${cliNames[invocation.command] ?? invocation.command} exited with code ${code}`), ...(stopped ? { stopped } : {}) });
         });

@@ -1,4 +1,4 @@
-import { Bot, Brain, ChevronLeft, ChevronRight, CircleAlert, FileText, LoaderCircle, Pencil, Plug, Search, Terminal, Trash2, Wrench, type LucideIcon } from 'lucide-react';
+import { Bot, Brain, ChevronLeft, ChevronRight, CircleAlert, FileText, LoaderCircle, MessageSquareText, Pencil, Plug, Search, Terminal, Trash2, Wrench, type LucideIcon } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { AgentRun, ChatActivity, ChatMessage, ChatThread as Thread } from '../../../packages/domain/src/chat';
@@ -9,6 +9,7 @@ import { Composer } from './Composer';
 import { Markdown } from './Markdown';
 import { useChatAttachments } from './useChatAttachments';
 import { MessageAttachments } from './MessageAttachments';
+import { ArtifactChangeCards } from './ArtifactChangeCard';
 import { LocalReviewCard, type LocalWork } from './LocalReviewCard';
 import type { RuntimeChoice } from './RuntimePicker';
 import { MessageActions } from './MessageActions';
@@ -33,7 +34,21 @@ function runFailure(run: AgentRun) {
   return `Run failed: ${run.error}`;
 }
 
-function stepIcon(entry: ChatActivity): LucideIcon {
+/** A line of the work log: a tool call, thinking, or something the agent said on its way to the answer. */
+type WorkStep = Omit<ChatActivity, 'kind'> & { kind: ChatActivity['kind'] | 'note' };
+
+/** What the agent says while it works is part of the work, not the answer: only once its turn ends is the last message the answer. */
+function splitTurn(messages: ChatMessage[], steps: ChatActivity[], working: boolean) {
+  const said = messages.filter(message => message.role === 'ceo');
+  const lastStep = steps.reduce((latest, step) => Math.max(latest, Date.parse(step.createdAt)), 0);
+  const final = working ? [] : said.filter((message, index) => index === said.length - 1 && Date.parse(message.createdAt) >= lastStep);
+  const notes: WorkStep[] = said.filter(message => !final.includes(message)).map(message => ({ id: message.id, runId: message.runId ?? '', agent: 'ceo', kind: 'note', text: message.body, createdAt: message.createdAt }));
+  const log = [...steps, ...notes].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
+  return { final, log };
+}
+
+function stepIcon(entry: WorkStep): LucideIcon {
+  if (entry.kind === 'note') return MessageSquareText;
   if (entry.kind === 'thinking') return Brain;
   if (entry.kind === 'delegation') return Bot;
   if (entry.kind === 'output') return Terminal;
@@ -53,7 +68,7 @@ function duration(run: AgentRun) {
 
 /** The provider's work for one run: thinking, tools, delegation and Worker reports, collapsible. */
 function WorkBlock({ run, steps, reports, delegated, onArtifact, local, localSlot }: {
-  run: AgentRun; steps: ChatActivity[]; reports: ChatMessage[]; delegated: boolean; onArtifact?: (id: string) => void;
+  run: AgentRun; steps: WorkStep[]; reports: ChatMessage[]; delegated: boolean; onArtifact?: (id: string) => void;
   /** The local runner work this turn started, which keeps the block working after the agent's own turn ends. */
   local?: LocalWork | null; localSlot?: (element: HTMLDivElement | null) => void;
 }) {
@@ -199,6 +214,14 @@ export function ChatThread({ sessionId, agents = [], projects, referenceOptions 
     return () => { element.removeEventListener('scroll', onScroll); observer?.disconnect(); };
   }, [thread !== null, follow]);
 
+  /** Keeps the picked project or reference repositories on the chat right away, so leaving or reloading does not lose them. A failure is silent: sending still carries them. */
+  function remember(context: { projectKey?: string | null; repositories?: string[] }) {
+    request(path, context, undefined, 'PATCH').then(response => response.json()).then((data: { session?: Thread['session'] }) => {
+      if (mounted.current && data.session) setThread(current => current && current.session.id === data.session!.id ? { ...current, session: { ...current.session, projectKey: data.session!.projectKey, repositories: data.session!.repositories } } : current);
+      onUpdated?.();
+    }).catch(error => { if (error instanceof ApiError && error.status === 401) onSessionExpired(); });
+  }
+
   /** Sends the composer's text, or `again` (a message of yours sent a second time, leaving the draft alone). */
   async function send(again?: string, originalAttachmentIds?: string[]) {
     if (sending || running || attachmentDraft.busy) return;
@@ -308,7 +331,7 @@ export function ChatThread({ sessionId, agents = [], projects, referenceOptions 
           const latest = index === topRuns.length - 1;
           const messages = thread.messages.filter(message => message.runId === run.id);
           const delegated = thread.runs.some(entry => entry.parentRunId === run.id);
-          const steps = thread.activity.filter(entry => entry.runId === run.id);
+          const { final, log: steps } = splitTurn(messages, thread.activity.filter(entry => entry.runId === run.id), run.status === 'running');
           return <div key={run.id} className="turn">
             {messages.filter(message => message.role === 'user').map(own)}
             <div className="turn-agent">
@@ -317,8 +340,9 @@ export function ChatThread({ sessionId, agents = [], projects, referenceOptions 
               {/* The work log comes first, so what the agent says is always the newest line of its turn. */}
               <WorkBlock run={run} steps={steps} reports={messages.filter(message => message.role === 'worker')} delegated={delegated} onArtifact={onArtifact}
                 {...latest && localWork ? { local: localWork, localSlot: setLocalSlot } : {}} />
-              {messages.filter(message => message.role === 'ceo').map(answer)}
+              {final.map(answer)}
               {latest && <div ref={setApprovalSlot} className="turn-approval" />}
+              {latest && <ArtifactChangeCards sessionId={sessionId} ready={!running} refresh={thread.messages.length} onSessionExpired={onSessionExpired} />}
               {/* The agent proposed a local action but nothing waits here: it expired or was lost when the server restarted. */}
               {latest && !running && localWork === null && steps.some(step => step.kind === 'tool' && step.text.includes('propose_local_action')) &&
                 <p className="notice is-warning">The local action the agent proposed is no longer available here; the server may have restarted or the proposal expired. Ask the agent to propose it again, and start the runner again if it stopped.</p>}
@@ -336,8 +360,8 @@ export function ChatThread({ sessionId, agents = [], projects, referenceOptions 
       {sendError && <p className="error" role="alert"><CircleAlert size={16} aria-hidden="true" />{sendError}</p>}
       <Composer body={body} onBody={setBody} choice={choice} onChoice={next => { chosen.current = true; setChoice(next); }} agents={agents} runtimes={runtimes}
         attachments={attachmentDraft.items} onAddFiles={attachmentDraft.add} onRemoveAttachment={attachmentDraft.remove} attachmentsBusy={attachmentDraft.busy} attachmentError={attachmentDraft.error} onRetryAttachments={() => { void attachmentDraft.upload().catch(() => {}); }}
-        projects={projects} project={project} onProject={next => { chosen.current = true; setProject(next); }}
-        references={references} onReferences={next => { chosen.current = true; setReferences(next); }} referenceOptions={referenceOptions} referenceError={referenceError}
+        projects={projects} project={project} onProject={next => { chosen.current = true; setProject(next); remember({ projectKey: next || null }); }}
+        references={references} onReferences={next => { chosen.current = true; setReferences(next); remember({ repositories: next }); }} referenceOptions={referenceOptions} referenceError={referenceError}
         running={running} sending={sending} stopping={stopping} onSend={() => void send()} onStop={() => void stop()} placeholder="Ask for follow-up changes" />
        <p className="composer-hint">Enter to send · Shift+Enter for a new line</p>
      </div>

@@ -232,6 +232,13 @@ export function createChatStore(transactions: Transactions) {
       if (clean !== session.title) await db().update(schema.chatSession).set({ title: clean, titled: true }).where(eq(schema.chatSession.id, id));
       return { ...sessionDTO({ ...session, title: clean, titled: true }), taskId: (await db().select().from(schema.chatTaskLink).where(eq(schema.chatTaskLink.sessionId, id)))[0]?.taskId ?? null };
     },
+    /** Saves the project and reference repositories the person picked, so they are still there when the chat is opened again. */
+    async setContext(id: string, owner: Owner, input: { projectKey?: string | null; repositories?: string[] }): Promise<ChatSession> {
+      const session = await owned(id, owner);
+      const next = { ...input.projectKey !== undefined ? { projectKey: input.projectKey } : {}, ...input.repositories !== undefined ? { repositories: input.repositories } : {} };
+      if (Object.keys(next).length) await db().update(schema.chatSession).set(next).where(eq(schema.chatSession.id, id));
+      return { ...sessionDTO({ ...session, ...next }), taskId: (await db().select().from(schema.chatTaskLink).where(eq(schema.chatTaskLink.sessionId, id)))[0]?.taskId ?? null };
+    },
     async remove(id: string, owner: Owner, beforeRemove?: () => Promise<() => Promise<void>>) {
       const cleanup = await transaction(async () => {
         await owned(id, owner);
