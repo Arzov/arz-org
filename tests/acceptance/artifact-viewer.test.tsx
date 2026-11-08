@@ -12,16 +12,16 @@ it('previews artifact HTML in a sandboxed frame and keeps the source one click a
   vi.stubGlobal('fetch', vi.fn(async () => json({ kind: 'text', path: 'page.html', size: 30, text: '<script>alert(1)</script>', sensitive: false })));
   const { container } = render(<ArtifactViewer artifactId="file" name="page.html" onBack={vi.fn()} onSessionExpired={vi.fn()} />);
   const frame = await screen.findByTitle('Preview of page.html');
-  // Static by default: no scripts (links may only open new tabs), and the frame loads the server's own policy-locked route.
-  expect(frame.getAttribute('sandbox')).toBe('allow-popups allow-popups-to-escape-sandbox');
-  expect(frame.getAttribute('sandbox')).not.toContain('allow-scripts');
+  // Scripts run by default, but only in the sandbox: no same-origin, forms or top navigation, and the frame loads the server's own policy-locked route.
+  expect(frame.getAttribute('sandbox')).toBe('allow-scripts allow-popups allow-popups-to-escape-sandbox');
+  expect(frame.getAttribute('sandbox')).not.toContain('allow-same-origin');
+  expect(screen.queryByRole('button', { name: /scripts/i })).toBeNull();
   const open = screen.getByRole('link', { name: /Open in new tab/ });
   expect(open).toHaveAttribute('target', '_blank');
   expect(open).toHaveAttribute('rel', 'noopener noreferrer');
   expect(open.getAttribute('href')).toBe(frame.getAttribute('src'));
-  expect(screen.getByText(/Scripts are off/)).toBeInTheDocument();
   expect(frame.getAttribute('src')).toContain('/api/artifacts/file/render');
-  expect(frame.getAttribute('src')).not.toContain('scripts=1');
+  expect(frame.getAttribute('src')).toContain('scripts=1');
   expect(container.querySelector('script')).toBeNull();
   await userEvent.click(screen.getByRole('button', { name: 'Code' }));
   expect(container.querySelector('.file-content')).toHaveTextContent('alert(1)');
@@ -29,12 +29,8 @@ it('previews artifact HTML in a sandboxed frame and keeps the source one click a
   expect(container.querySelector('script')).toBeNull();
   expect(screen.queryByTitle('Preview of page.html')).toBeNull();
   await userEvent.click(screen.getByRole('button', { name: 'Preview' }));
-  await userEvent.click(screen.getByRole('button', { name: 'Run scripts' }));
-  const live = screen.getByTitle('Preview of page.html');
-  expect(live.getAttribute('sandbox')).toBe('allow-scripts allow-popups allow-popups-to-escape-sandbox');
-  expect(live.getAttribute('src')).toContain('scripts=1');
+  expect(screen.getByTitle('Preview of page.html').getAttribute('src')).toContain('scripts=1');
   expect(screen.getByRole('link', { name: /Open in new tab/ }).getAttribute('href')).toContain('scripts=1');
-  expect(screen.getByText(/cannot read your data or call its API/)).toBeInTheDocument();
 });
 
 it('still renders a large HTML artifact when the code viewer refuses its source', async () => {

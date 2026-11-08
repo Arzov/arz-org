@@ -54,6 +54,6 @@ export function ArtifactViewer({ artifactId, name, onBack, onSessionExpired }: {
     </header>
     {file?.sensitive && <p className="form-note">This file may hold credentials. It is shown only to you and stays read-only.</p>}
     {error && <p role="alert" className="artifact-error">{error}</p>}
-    {file ? <FilePreviewBody file={file} renderSrc={scripts => `/api/artifacts/${encodeURIComponent(artifactId)}/render?${new URLSearchParams({ ...(organization ? { org: organization } : {}), ...(scripts ? { scripts: '1' } : {}) })}`} /> : !error && <p role="status" className="muted">Loading artifact…</p>}
+    {file ? <FilePreviewBody file={file} renderSrc={`/api/artifacts/${encodeURIComponent(artifactId)}/render?${new URLSearchParams({ ...(organization ? { org: organization } : {}), scripts: '1' })}`} /> : !error && <p role="status" className="muted">Loading artifact…</p>}
   </section>;
 }
