@@ -117,6 +117,19 @@ describe('chat sessions with a primary agent through Claude Code', () => {
     expect(promptOf()).not.toContain('## Reference repositories');
   });
 
+  it('keeps the picked project and reference repositories as soon as they are chosen, before any message', async () => {
+    const { id } = (await open()).json().session;
+    const patch = (payload: object) => app.inject({ method: 'PATCH', url: `/api/chat/sessions/${id}`, headers: headers(), payload });
+    expect((await patch({ projectKey: 'NOPE' })).statusCode).toBe(400);
+    expect((await patch({})).statusCode).toBe(400);
+    expect((await patch({ projectKey: 'STG', repositories: ['acme/web', 'acme/web', 'acme/api'] })).json().session).toMatchObject({ projectKey: 'STG', repositories: ['acme/web', 'acme/api'] });
+    expect((await thread(id)).session).toMatchObject({ projectKey: 'STG', repositories: ['acme/web', 'acme/api'] });
+    // Each part changes alone; the title stays.
+    expect((await patch({ repositories: [] })).json().session).toMatchObject({ projectKey: 'STG', repositories: [], title: 'New session' });
+    expect((await patch({ projectKey: null })).json().session.projectKey).toBeNull();
+    expect((await thread(id)).session).toMatchObject({ projectKey: null, repositories: [] });
+  });
+
   it('works on an optional project: chosen when opening or on any message, cleared with null, and described to the agent', async () => {
     const promptOf = () => { const args = calls.at(-1)!.invocation.args; return args[args.indexOf('--append-system-prompt') + 1]!; };
     expect((await open({ agentKey: 'ceo', harness: 'claude', model: 'sonnet', projectKey: 'NOPE' })).statusCode).toBe(400);

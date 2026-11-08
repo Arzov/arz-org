@@ -4,7 +4,7 @@ import { Select } from './ui/Select';
 import { downloadArtifact } from './artifactDownload';
 import { Confirm } from './Definitions';
 import { Menu } from './ui/Menu';
-import { Download, Folder, Trash2 } from 'lucide-react';
+import { Download, Folder, Trash2, Upload } from 'lucide-react';
 
 export interface Artifact {
   id: string; projectKey: string | null; originSessionId?: string | null; name: string;
@@ -122,7 +122,7 @@ export function ArtifactsPanel({ projects, focusArtifact, onFocusCleared, onOpen
   }).sort((left, right) => (Date.parse(right.createdAt) || 0) - (Date.parse(left.createdAt) || 0) || right.id.localeCompare(left.id));
   return <section className="artifacts-panel" aria-label="Artifacts" aria-busy={loading || pending}>
     <p className="form-note">All your artifacts in this organization. Uploads start in Global; use the file menu to change project. Up to 10 MiB per file.</p>
-    <label className="artifact-upload">Upload files<input type="file" multiple aria-label="Upload files" disabled={pending} onChange={event => { const files = Array.from(event.currentTarget.files ?? []); event.currentTarget.value = ''; void upload(files); }} /></label>
+    <label className={`artifact-upload${pending ? ' is-disabled' : ''}`}><Upload size={14} aria-hidden="true" /> Upload files<input type="file" className="sr-only" multiple aria-label="Upload files" disabled={pending} onChange={event => { const files = Array.from(event.currentTarget.files ?? []); event.currentTarget.value = ''; void upload(files); }} /></label>
     <div className="artifact-search"><input type="search" aria-label="Search artifacts" placeholder="Search name, project or extension" value={search} onChange={event => { setSearch(event.target.value); clearLinked(); }} /></div>
     {linkedId && <div className="artifact-link-filter"><span>Linked artifact</span><button type="button" className="ghost" onClick={() => { clearLinked(); setSearch(''); }}>Show all artifacts</button></div>}
     {(loading || pending) && <span className="artifact-spinner" role="status">{pending ? 'Processing files…' : 'Loading artifacts…'}</span>}

@@ -50,6 +50,47 @@ it('keeps uploaded bytes durable and independently owner-scoped', async () => {
   expect((await call('GET', `/api/artifacts/${artifact.id}/download`)).body).toBe('Supporting facts');
 });
 
+it('renders only HTML artifacts, under a policy that allows no network, frames or scripts unless asked', async () => {
+  const html = (await upload('page.html', '<style>p{color:red}</style><p>Hi</p>')).json().artifact;
+  const frame = await call('GET', `/api/artifacts/${html.id}/render`);
+  expect(frame.statusCode).toBe(200);
+  expect(frame.headers['content-type']).toContain('text/html');
+  expect(frame.body).toBe('<style>p{color:red}</style><p>Hi</p>');
+  const policy = String(frame.headers['content-security-policy']);
+  expect(policy).toContain("default-src 'none'");
+  // Passive resources load over https only, so fonts, stylesheets and images look as authored; nothing else leaves the frame.
+  expect(policy).toContain("style-src 'unsafe-inline' https:");
+  expect(policy).toContain('font-src data: https:');
+  expect(policy).toContain('img-src data: blob: https:');
+  expect(policy).toMatch(/(^|; )sandbox allow-popups allow-popups-to-escape-sandbox$/);
+  expect(policy).not.toContain('script-src');
+  expect(policy).not.toContain('connect-src');
+  expect(policy).toContain("form-action 'none'");
+  expect(frame.headers['x-frame-options']).toBe('SAMEORIGIN');
+  expect(frame.headers['cache-control']).toContain('no-store');
+  const live = await call('GET', `/api/artifacts/${html.id}/render?scripts=1`);
+  expect(String(live.headers['content-security-policy'])).toContain("script-src 'unsafe-inline' 'unsafe-eval' data: blob: https:");
+  expect(String(live.headers['content-security-policy'])).toContain('sandbox allow-scripts allow-popups');
+  expect(String(live.headers['content-security-policy'])).toContain("default-src 'none'");
+  expect((await call('GET', `/api/artifacts/${html.id}/render?scripts=2`)).statusCode).toBe(400);
+  const text = (await upload('notes.txt')).json().artifact;
+  expect((await call('GET', `/api/artifacts/${text.id}/render`)).statusCode).toBe(409);
+  // The 512 KB limit belongs to the source viewer: a large page still renders, and only its code preview is refused.
+  const large = (await upload('large.html', `<p>${'x'.repeat(600 * 1024)}</p>`)).json().artifact;
+  expect((await call('GET', `/api/artifacts/${large.id}/preview`)).statusCode).toBe(409);
+  const rendered = await call('GET', `/api/artifacts/${large.id}/render`);
+  expect(rendered.statusCode).toBe(200);
+  expect(rendered.body.length).toBeGreaterThan(600 * 1024);
+  expect((await call('GET', `/api/artifacts/${html.id}/render`, undefined, '')).statusCode).toBe(401);
+  // A frame cannot send the organization header: the query names it, and an organization the person is not in is refused.
+  expect((await call('GET', `/api/artifacts/${html.id}/render?org=not-my-organization`)).statusCode).toBe(403);
+  // The app itself still refuses to be framed by anyone else, and now only frames itself.
+  const page = await call('GET', '/api/artifacts');
+  expect(String(page.headers['content-security-policy'])).toContain("frame-src 'self'");
+  expect(String(page.headers['content-security-policy'])).toContain("frame-ancestors 'none'");
+  expect(page.headers['x-frame-options']).toBe('DENY');
+});
+
 it('rejects unsafe names, forged generated attribution and invalid encodings', async () => {
   expect((await upload('../escape')).statusCode).toBe(400);
   expect((await call('POST', '/api/artifacts', { name: 'x', base64: 'not base64' })).statusCode).toBe(400);
@@ -231,4 +272,52 @@ it.runIf(process.platform === 'linux')('blocks reuse if quarantine fails after a
     expect(current.runs.at(-1).error).toMatch(/recovery/);
   });
   expect(runs).toBe(1);
+});
+
+it('replaces an artifact only after the person approves the proposed change, and never a stale or foreign one', async () => {
+  const id = await session();
+  const artifact = (await upload('plan.md', 'one\ntwo\nthree')).json().artifact;
+  const binary = (await call('POST', '/api/artifacts', { name: 'logo.bin', base64: Buffer.from([0, 1, 2, 3]).toString('base64') })).json().artifact;
+  const user = (await call('GET', '/api/session')).json().user;
+  const persistence = await openPersistence(await connectionFor(join(directory, 'app.db')));
+  let clock = new Date();
+  const actions = createArtifactActions({ persistence, root: join(directory, 'artifacts'), now: () => clock });
+  const owner = { id: user.id, organizationId: user.organization.id };
+
+  await expect(actions.proposeChange(owner, id, binary.id, 'text')).rejects.toThrow(/text/i);
+  await expect(actions.proposeChange(owner, id, artifact.id, 'one\ntwo\nthree')).rejects.toThrow(/identical/i);
+  // Proposing writes nothing.
+  const proposal = await actions.proposeChange(owner, id, artifact.id, 'one\nTWO\nthree');
+  expect((await call('GET', `/api/artifacts/${artifact.id}/download`)).body).toBe('one\ntwo\nthree');
+  expect(await actions.pendingChanges(owner, id)).toEqual([{ id: proposal.id, artifactId: artifact.id, name: 'plan.md', current: 'one\ntwo\nthree', proposed: 'one\nTWO\nthree' }]);
+  // A newer proposal for the same artifact replaces the older one.
+  const newer = await actions.proposeChange(owner, id, artifact.id, 'one\ntwo\nthree\nfour');
+  expect((await actions.pendingChanges(owner, id)).map(entry => entry.id)).toEqual([newer.id]);
+  await expect(actions.approveChange({ ...owner, id: 'someone-else' }, newer.id)).rejects.toMatchObject({ statusCode: 404 });
+  const approved = await actions.approveChange(owner, newer.id);
+  expect(approved).toMatchObject({ id: artifact.id, name: 'plan.md', size: 18 });
+  expect((await call('GET', `/api/artifacts/${artifact.id}/download`)).body).toBe('one\ntwo\nthree\nfour');
+  expect(await actions.pendingChanges(owner, id)).toEqual([]);
+  await expect(actions.approveChange(owner, newer.id)).rejects.toMatchObject({ statusCode: 404 });
+
+  // Rejecting keeps the artifact; a change that outlived an edit or an hour is refused.
+  const rejected = await actions.proposeChange(owner, id, artifact.id, 'rejected');
+  await actions.rejectChange(owner, rejected.id);
+  await expect(actions.approveChange(owner, rejected.id)).rejects.toMatchObject({ statusCode: 404 });
+  // Two chats propose against the same content: whichever is approved first makes the other one stale.
+  const stale = await actions.proposeChange(owner, id, artifact.id, 'stale');
+  await actions.approveChange(owner, (await actions.proposeChange(owner, await session(), artifact.id, 'newer content')).id);
+  await expect(actions.approveChange(owner, stale.id)).rejects.toMatchObject({ statusCode: 409 });
+  const expiring = await actions.proposeChange(owner, id, artifact.id, 'expiring');
+  clock = new Date(clock.getTime() + 61 * 60 * 1000);
+  await expect(actions.approveChange(owner, expiring.id)).rejects.toMatchObject({ statusCode: 404 });
+  expect((await call('GET', `/api/artifacts/${artifact.id}/download`)).body).toBe('newer content');
+});
+
+it('lists pending changes of a chat and answers unknown ones with 404', async () => {
+  const id = await session();
+  expect((await call('GET', `/api/chat/sessions/${id}/artifact-changes`)).json()).toEqual({ changes: [] });
+  expect((await call('POST', '/api/artifact-changes/missing/approve', {})).statusCode).toBe(404);
+  expect((await call('POST', '/api/artifact-changes/missing/reject', {})).statusCode).toBe(404);
+  expect((await call('GET', `/api/chat/sessions/${id}/artifact-changes`, undefined, '')).statusCode).toBe(401);
 });

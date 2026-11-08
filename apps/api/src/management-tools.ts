@@ -38,7 +38,7 @@ export function createManagementTools(options: {
   persistence: Pick<Persistence, 'tasks' | 'organizations'> & Partial<Pick<Persistence, 'artifacts'>>;
   now: () => Date;
   connections?: UserConnections;
-  artifacts?: Pick<ArtifactActions, 'listForChat' | 'readForChat' | 'upload'>;
+  artifacts?: Pick<ArtifactActions, 'listForChat' | 'readForChat' | 'upload' | 'proposeChange'>;
   localReview?: {
     listGuided(actor: TaskActor): unknown;
     createOffer(actor: ToolActor, worktreeId: string): Promise<unknown>;
@@ -171,6 +171,10 @@ export function createManagementTools(options: {
         const artifact = await options.artifacts!.upload(actor, context.projectKey, { name, base64: Buffer.from(content).toString('base64') }, 'generated', { sessionId: id, runId: context.runId });
         return { artifact: { ...artifact, href: `#artifact=${artifact.id}` } };
       });
+    registry.update_artifact = tool('Propose replacing the whole content of an existing text artifact of this chat. Artifacts keep no history, so nothing changes until the person approves: a card with the exact differences appears under your message. Read the artifact first and send the complete new content. Use this instead of creating a copy when the person wants an existing artifact changed. Explain the change in plain words, then end your turn.',
+      z.strictObject({ artifactId: text(128), text: z.string().min(1).max(60000) }), async ({ artifactId, text: content }, actor) => ({
+        proposal: await options.artifacts!.proposeChange(actor, session(actor), artifactId, content),
+        next: 'Nothing is changed yet. Say in the chat what you changed and why; the approval card appears under your message. End your turn and wait: do not claim the artifact is updated until the person approves.' }));
   }
   const connections = options.connections;
   if (connections) {

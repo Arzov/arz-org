@@ -34,9 +34,10 @@
 
 1. Before each run, capture immutable owner/project/run context and copy the owner's Global plus current-project artifacts into the run's private input folder. Uploaded content is explicitly untrusted data.
 2. `list_artifacts`/`read_artifact` use server-derived run context. They expose owner Global and current-project scope only. Client input cannot select a different organization, chat, project, or run.
-3. `create_artifact` saves small text outputs in the run's project, or Global for a projectless run. Large/binary outputs go in `artifacts/output/` and are collected before teardown.
-4. If the origin chat is deleted while output is pending, recovery uses the persisted run-scope snapshot, saves output with null chat provenance, and retains project/global scope.
-5. The agent must use the explicit output folder/tools. Arbitrary files in repositories, user homes and runtime temp directories are never harvested.
+3. `update_artifact` only proposes replacing the full text of an existing artifact (no history is kept). The proposal is held in server memory for an hour, shown in the chat as an approval card with the differences once the agent's turn ends, and applied only by the person's approval; it is dropped if the artifact changes meanwhile or the server restarts. Binary artifacts cannot be changed.
+4. `create_artifact` saves small text outputs in the run's project, or Global for a projectless run. Large/binary outputs go in `artifacts/output/` and are collected before teardown.
+5. If the origin chat is deleted while output is pending, recovery uses the persisted run-scope snapshot, saves output with null chat provenance, and retains project/global scope.
+6. The agent must use the explicit output folder/tools. Arbitrary files in repositories, user homes and runtime temp directories are never harvested.
 
 ## Limits and Preview
 

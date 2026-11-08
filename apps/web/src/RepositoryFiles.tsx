@@ -1,10 +1,11 @@
-import { ChevronRight, File as FileIcon, Folder, FolderOpen, RefreshCw } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
-import { FilePreviewBody, type FilePreview } from './FilePreviewBody';
+import { ChevronRight, File as FileIcon, Folder, FolderOpen, RefreshCw, X } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { FilePreviewBody, PreviewBar, type FilePreview } from './FilePreviewBody';
 import { ApiError, failureMessage, request } from './api';
 import { Notice } from './ui/Notice';
 import { SearchSelect } from './ui/SearchSelect';
 import { Select } from './ui/Select';
+import { useEscapeClose } from './ui/useEscapeClose';
 import { useMyRepositories } from './useMyRepositories';
 
 export interface WorktreeSummary {
@@ -171,21 +172,19 @@ export function FileViewer({ source, label, path, onBack, onSessionExpired }: {
     })();
     return () => { alive = false; };
   }, [key, path, onSessionExpired]);
-  useEffect(() => {
-    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') onBack(); };
-    window.addEventListener('keydown', escape);
-    return () => window.removeEventListener('keydown', escape);
-  }, [onBack]);
+  const panel = useRef<HTMLElement>(null);
+  useEscapeClose(panel, onBack);
   const text = file && file.kind !== 'image' ? file.text : '';
   const lines = text.split('\n');
-  return <section className="file-viewer" aria-label={`Viewing ${path}`}>
-    <header className="file-viewer-header">
-      <button type="button" className="ghost" onClick={onBack}><ChevronRight size={14} className="file-back-icon" aria-hidden="true" />Back to chat</button>
-      <div className="file-crumb"><span>{label}</span><code>{path}</code></div>
-      {file && <span className="muted">{file.kind === 'image' ? `${file.mime} · ` : `${Math.max(lines.length - (text.endsWith('\n') ? 1 : 0), 0)} lines · `}{file.size.toLocaleString()} bytes</span>}
-    </header>
+  const leading = <>
+    <button type="button" className="ghost icon-button" aria-label="Close preview" onClick={onBack}><X size={16} aria-hidden="true" /></button>
+    <div className="file-crumb"><code title={`${label} · ${path}`}>{path}</code>
+      {file && <span className="muted">{file.kind === 'image' ? `${file.mime} · ` : `${Math.max(lines.length - (text.endsWith('\n') ? 1 : 0), 0)} lines · `}{file.size.toLocaleString()} bytes</span>}</div>
+  </>;
+  return <section ref={panel} className="file-viewer" aria-label={`Viewing ${path}`}>
+    {!file && <PreviewBar leading={leading} />}
     {file?.sensitive && <Notice tone="warning">This file may hold credentials. It is shown only to you and stays read-only.</Notice>}
     {error ? <Notice tone="error">{error}</Notice> : !file ? <p role="status" className="muted">Loading file…</p>
-      : <FilePreviewBody file={file} />}
+      : <FilePreviewBody file={file} leading={leading} />}
   </section>;
 }

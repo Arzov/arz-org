@@ -84,14 +84,14 @@ it('renders image previews as images, not active markup or source text', async (
   expect(screen.queryByText(/lines ·/)).toBeNull();
 });
 
-it('reads a branch file from GitHub and returns with Back to chat or Escape', async () => {
+it('reads a branch file from GitHub and closes with Close preview or Escape', async () => {
   const fetchMock = server();
   const onBack = vi.fn();
   const { rerender } = render(<FileViewer source={{ kind: 'repository', repository: 'acme/api', ref: 'dev' }} label="acme/api · dev" path="README.md" onBack={onBack} onSessionExpired={vi.fn()} />);
   expect(await screen.findByText('one')).toBeInTheDocument();
   expect(screen.getByText('2 lines · 30 bytes')).toBeInTheDocument();
   expect(called(fetchMock, '/api/repositories/acme/api/file?ref=dev&path=README.md')).toBe(true);
-  await userEvent.click(screen.getByRole('button', { name: /Back to chat/ }));
+  await userEvent.click(screen.getByRole('button', { name: /Close preview/ }));
   expect(onBack).toHaveBeenCalledTimes(1);
   rerender(<FileViewer source={{ kind: 'worktree', worktreeId: 'aaaa1111' }} label="acme/web · topic" path=".env" onBack={onBack} onSessionExpired={vi.fn()} />);
   expect(await screen.findByText(/may hold credentials/)).toBeInTheDocument();
