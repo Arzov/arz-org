@@ -152,6 +152,8 @@ describe('chat screen', () => {
     await userEvent.click(thread);
     await userEvent.click(await screen.findByRole('checkbox', { name: 'acme/web' }));
     await userEvent.keyboard('{Escape}');
+    // The pick is kept on the chat right away, so leaving or reloading before sending does not lose it.
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url, init]) => url === '/api/chat/sessions/s1' && (init as RequestInit | undefined)?.method === 'PATCH' && String((init as RequestInit).body) === JSON.stringify({ repositories: ['acme/api'] }))).toBe(true));
     await userEvent.type(screen.getByLabelText('Message'), 'Only the API');
     await userEvent.click(screen.getByRole('button', { name: 'Send' }));
     await waitFor(() => expect(bodyOf(fetchMock, '/api/chat/sessions/s1/messages')[1]).toMatchObject({ body: 'Only the API', repositories: ['acme/api'] }));

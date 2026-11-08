@@ -214,6 +214,14 @@ export function ChatThread({ sessionId, agents = [], projects, referenceOptions 
     return () => { element.removeEventListener('scroll', onScroll); observer?.disconnect(); };
   }, [thread !== null, follow]);
 
+  /** Keeps the picked project or reference repositories on the chat right away, so leaving or reloading does not lose them. A failure is silent: sending still carries them. */
+  function remember(context: { projectKey?: string | null; repositories?: string[] }) {
+    request(path, context, undefined, 'PATCH').then(response => response.json()).then((data: { session?: Thread['session'] }) => {
+      if (mounted.current && data.session) setThread(current => current && current.session.id === data.session!.id ? { ...current, session: { ...current.session, projectKey: data.session!.projectKey, repositories: data.session!.repositories } } : current);
+      onUpdated?.();
+    }).catch(error => { if (error instanceof ApiError && error.status === 401) onSessionExpired(); });
+  }
+
   /** Sends the composer's text, or `again` (a message of yours sent a second time, leaving the draft alone). */
   async function send(again?: string, originalAttachmentIds?: string[]) {
     if (sending || running || attachmentDraft.busy) return;
@@ -352,8 +360,8 @@ export function ChatThread({ sessionId, agents = [], projects, referenceOptions 
       {sendError && <p className="error" role="alert"><CircleAlert size={16} aria-hidden="true" />{sendError}</p>}
       <Composer body={body} onBody={setBody} choice={choice} onChoice={next => { chosen.current = true; setChoice(next); }} agents={agents} runtimes={runtimes}
         attachments={attachmentDraft.items} onAddFiles={attachmentDraft.add} onRemoveAttachment={attachmentDraft.remove} attachmentsBusy={attachmentDraft.busy} attachmentError={attachmentDraft.error} onRetryAttachments={() => { void attachmentDraft.upload().catch(() => {}); }}
-        projects={projects} project={project} onProject={next => { chosen.current = true; setProject(next); }}
-        references={references} onReferences={next => { chosen.current = true; setReferences(next); }} referenceOptions={referenceOptions} referenceError={referenceError}
+        projects={projects} project={project} onProject={next => { chosen.current = true; setProject(next); remember({ projectKey: next || null }); }}
+        references={references} onReferences={next => { chosen.current = true; setReferences(next); remember({ repositories: next }); }} referenceOptions={referenceOptions} referenceError={referenceError}
         running={running} sending={sending} stopping={stopping} onSend={() => void send()} onStop={() => void stop()} placeholder="Ask for follow-up changes" />
        <p className="composer-hint">Enter to send · Shift+Enter for a new line</p>
      </div>

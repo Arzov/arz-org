@@ -303,8 +303,13 @@ export async function registerChatRoutes(server: FastifyInstance, options: {
     return reply.code(201).send({ session });
   }));
   server.patch('/api/chat/sessions/:id', route(async (request, _reply, actor) => {
-    const { title } = z.strictObject({ title: z.string().min(1).max(80) }).parse(request.body);
-    return { session: await persistence.chat.rename(idInput.parse(request.params).id, actor, title) };
+    const input = z.strictObject({ title: z.string().min(1).max(80).optional(), ...project, ...references }).refine(value => Object.keys(value).length > 0).parse(request.body);
+    const id = idInput.parse(request.params).id;
+    if (input.projectKey !== undefined) await findProject(input.projectKey, actor);
+    let session = input.title !== undefined ? await persistence.chat.rename(id, actor, input.title) : undefined;
+    // The project and reference repositories are kept as soon as they are picked, not only when the next message goes out.
+    if (input.projectKey !== undefined || input.repositories !== undefined) session = await persistence.chat.setContext(id, actor, { projectKey: input.projectKey, repositories: input.repositories });
+    return { session };
   }));
   server.delete('/api/chat/sessions/:id', route(async (request, _reply, actor) => {
     const id = idInput.parse(request.params).id;
