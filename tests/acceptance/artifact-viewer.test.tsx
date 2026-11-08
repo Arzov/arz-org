@@ -16,7 +16,7 @@ it('previews artifact HTML in a sandboxed frame and keeps the source one click a
   expect(frame.getAttribute('sandbox')).toBe('allow-scripts allow-popups allow-popups-to-escape-sandbox');
   expect(frame.getAttribute('sandbox')).not.toContain('allow-same-origin');
   expect(screen.queryByRole('button', { name: /scripts/i })).toBeNull();
-  const open = screen.getByRole('link', { name: /Open in new tab/ });
+  const open = screen.getByRole('link', { name: /^Open/ });
   expect(open).toHaveAttribute('target', '_blank');
   expect(open).toHaveAttribute('rel', 'noopener noreferrer');
   expect(open.getAttribute('href')).toBe(frame.getAttribute('src'));
@@ -30,7 +30,7 @@ it('previews artifact HTML in a sandboxed frame and keeps the source one click a
   expect(screen.queryByTitle('Preview of page.html')).toBeNull();
   await userEvent.click(screen.getByRole('button', { name: 'Preview' }));
   expect(screen.getByTitle('Preview of page.html').getAttribute('src')).toContain('scripts=1');
-  expect(screen.getByRole('link', { name: /Open in new tab/ }).getAttribute('href')).toContain('scripts=1');
+  expect(screen.getByRole('link', { name: /^Open/ }).getAttribute('href')).toContain('scripts=1');
 });
 
 it('still renders a large HTML artifact when the code viewer refuses its source', async () => {
@@ -68,5 +68,19 @@ it('keeps download available when a binary artifact cannot be previewed', async 
   vi.stubGlobal('fetch', vi.fn(async () => json({ error: 'Binary file preview is not supported' }, 409)));
   render(<ArtifactViewer artifactId="file" name="data.bin" onBack={vi.fn()} onSessionExpired={vi.fn()} />);
   expect(await screen.findByRole('alert')).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: /Download/ })).toBeInTheDocument();
+  // Download is in the overflow menu, not on the toolbar.
+  expect(screen.queryByRole('button', { name: 'Download' })).toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: 'More actions' }));
+  expect(await screen.findByRole('menuitem', { name: 'Download' })).toBeInTheDocument();
+});
+
+it('keeps one toolbar: close and name on the left, Preview, Code and Open, then the menu', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => json({ kind: 'text', path: 'page.html', size: 30, text: '<p>Hi</p>', sensitive: false })));
+  const onBack = vi.fn();
+  render(<ArtifactViewer artifactId="file" name="page.html" onBack={onBack} onSessionExpired={vi.fn()} />);
+  await screen.findByTitle('Preview of page.html');
+  const names = Array.from(document.querySelectorAll('.file-mode-bar button, .file-mode-bar a')).map(element => element.getAttribute('aria-label') ?? element.textContent?.replace(/\s+/g, ' ').trim());
+  expect(names).toEqual(['Close preview', 'Preview', 'Code', 'Open in a new browser tab', 'More actions']);
+  await userEvent.click(screen.getByRole('button', { name: 'Close preview' }));
+  expect(onBack).toHaveBeenCalled();
 });

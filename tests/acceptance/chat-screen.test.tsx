@@ -37,15 +37,16 @@ describe('chat screen', () => {
     stubFetch(async () => json({ sessions: [] }));
     render(<Chat catalog={catalog} onSessionExpired={vi.fn()} />);
     await screen.findByRole('heading', { name: 'What should we work on?' });
-    const resizer = screen.getByRole('separator', { name: 'Resize chats' });
-    fireEvent.pointerDown(resizer, { pointerId: 1, clientX: 260 });
-    fireEvent.pointerMove(resizer, { pointerId: 1, clientX: 220 });
+    const resizer = screen.getByRole('separator', { name: 'Resize sidebar' });
+    fireEvent.pointerDown(resizer, { pointerId: 1, clientX: 288 });
+    fireEvent.pointerMove(resizer, { pointerId: 1, clientX: 248 });
     fireEvent.pointerUp(resizer, { pointerId: 1 });
-    expect(JSON.parse(localStorage.getItem('arz-panel-chats')!)).toMatchObject({ width: 224 });
-    await userEvent.click(screen.getByRole('button', { name: 'Collapse chats' }));
+    expect(JSON.parse(localStorage.getItem('arz-panel-chats')!)).toMatchObject({ width: 248 });
+    await userEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
     expect(screen.getByLabelText('Message')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Expand chats' }));
-    expect(screen.getByRole('complementary', { name: 'Chats' })).toBeInTheDocument();
+    // Collapsed, the sidebar is a rail with one icon per section; any of them opens it again.
+    await userEvent.click(screen.getByRole('button', { name: 'Show chats panel' }));
+    expect(screen.getByRole('tab', { name: 'Chats' })).toHaveAttribute('aria-selected', 'true');
   });
   it('starts a chat by typing, then shows the answer with a collapsible log of thinking, tools and Worker delegation', async () => {
     const created = session('s1', 'New session', { effort: 'high' });
@@ -513,14 +514,12 @@ it('keeps Local Connect on the Chats screen, independent of a selected conversat
   });
   render(<Chat catalog={catalog} onSessionExpired={vi.fn()} />);
   await screen.findByRole('heading', { name: 'What should we work on?' });
-  await userEvent.click(screen.getByRole('button', { name: 'Show local panel' }));
+  await userEvent.click(screen.getByRole('tab', { name: 'Local Connect' }));
   expect(screen.queryByText('Inspector panel')).toBeNull();
-  await userEvent.click(screen.getByRole('combobox', { name: 'Panel' }));
-  await userEvent.click(screen.getByRole('option', { name: 'Repositories' }));
-  expect(screen.getByRole('combobox', { name: 'Panel' })).toHaveTextContent('Repositories');
-  await userEvent.click(screen.getByRole('combobox', { name: 'Panel' }));
-  await userEvent.click(screen.getByRole('option', { name: 'Local Connect' }));
-  expect(screen.getByRole('combobox', { name: 'Panel' })).toHaveTextContent('Local Connect');
+  await userEvent.click(screen.getByRole('tab', { name: 'Repositories' }));
+  expect(screen.getByRole('tab', { name: 'Repositories' })).toHaveAttribute('aria-selected', 'true');
+  await userEvent.click(screen.getByRole('tab', { name: 'Local Connect' }));
+  expect(screen.getByRole('tab', { name: 'Local Connect' })).toHaveAttribute('aria-selected', 'true');
   expect(screen.getByText('Connect your computer so the agent can clone repositories and run local checks. Nothing runs until you approve an action.')).toBeInTheDocument();
   expect(fetchMock.mock.calls.some(([path, init]) => path === '/api/local-review/connections' && (init as RequestInit | undefined)?.method === 'POST')).toBe(false);
   await userEvent.click(screen.getByRole('button', { name: 'Connect local' }));
@@ -542,8 +541,8 @@ it('uploads global artifacts without creating a chat or changing its draft', asy
   render(<Chat catalog={catalog} onSessionExpired={vi.fn()} />);
   await waitFor(() => expect(screen.getByLabelText('Model')).toHaveTextContent('Opus'));
   await userEvent.type(screen.getByLabelText('Message'), 'Use this brief');
-  await userEvent.click(screen.getByRole('button', { name: 'Show artifacts panel' }));
-  expect(screen.getByRole('combobox', { name: 'Panel' })).toHaveTextContent('Artifacts');
+  await userEvent.click(screen.getByRole('tab', { name: 'Artifacts' }));
+  expect(screen.getByRole('tab', { name: 'Artifacts' })).toHaveAttribute('aria-selected', 'true');
   await userEvent.upload(screen.getByLabelText('Upload files'), new File(['facts'], 'brief.txt'));
   await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/artifacts', expect.objectContaining({ method: 'POST' })));
   expect(screen.getByLabelText('Message')).toHaveValue('Use this brief');
@@ -551,7 +550,7 @@ it('uploads global artifacts without creating a chat or changing its draft', asy
   expect(fetchMock.mock.calls.some(([path, init]) => path === '/api/chat/sessions' && init?.method === 'POST')).toBe(false);
 });
 
-it('opens artifact previews in place of chat and returns to the preserved composer', async () => {
+it('opens artifact previews beside the chat, keeping the composer, and closes them', async () => {
   localStorage.clear();
   const fetchMock = stubFetch(async (path, init) => {
     if (path === '/api/chat/sessions') return json({ sessions: [] });
@@ -562,11 +561,14 @@ it('opens artifact previews in place of chat and returns to the preserved compos
   render(<Chat catalog={catalog} onSessionExpired={vi.fn()} />);
   await waitFor(() => expect(screen.getByLabelText('Model')).toHaveTextContent('Opus'));
   await userEvent.type(screen.getByLabelText('Message'), 'First draft');
-  await userEvent.click(screen.getByRole('button', { name: 'Show artifacts panel' }));
+  await userEvent.click(screen.getByRole('tab', { name: 'Artifacts' }));
   await userEvent.click(await screen.findByRole('button', { name: 'Preview brief.txt' }));
   expect(await screen.findByText('Facts')).toBeInTheDocument();
-  expect(screen.getByLabelText('Message')).not.toBeVisible();
-  await userEvent.click(screen.getByRole('button', { name: 'Back to chat' }));
+  // The preview sits on the right; the conversation and its draft stay where they were.
+  expect(screen.getByLabelText('Message')).toBeVisible();
+  expect(screen.getByLabelText('Message')).toHaveValue('First draft');
+  await userEvent.click(screen.getByRole('button', { name: 'Close preview' }));
+  expect(screen.queryByText('Facts')).toBeNull();
   expect(screen.getByLabelText('Message')).toHaveValue('First draft');
   expect(fetchMock.mock.calls.some(([path, init]) => path === '/api/chat/sessions' && init?.method === 'POST')).toBe(false);
 });
@@ -586,7 +588,7 @@ it('opens the Artifacts panel filtered by the file linked in an answer', async (
   render(<Chat catalog={catalog} onSessionExpired={vi.fn()} />);
   await userEvent.click(await screen.findByRole('button', { name: /Document work/ }));
   await userEvent.click(await screen.findByRole('link', { name: 'Open report' }));
-  expect(screen.getByRole('combobox', { name: 'Panel' })).toHaveTextContent('Artifacts');
+  expect(screen.getByRole('tab', { name: 'Artifacts' })).toHaveAttribute('aria-selected', 'true');
   expect(await screen.findByText('report.html')).toBeInTheDocument();
   expect(screen.queryByText('other.txt')).toBeNull();
   expect(screen.getByRole('button', { name: 'Show all artifacts' })).toBeInTheDocument();
