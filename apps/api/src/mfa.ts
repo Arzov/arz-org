@@ -1,4 +1,5 @@
-import { createCipheriv, createDecipheriv, createHash, createHmac, hkdfSync, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
+import { createSealer } from './sealer.ts';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { verifyPassword } from 'better-auth/crypto';
 import { z } from 'zod';
@@ -40,30 +41,11 @@ const newBackupCode = () => {
   return `${raw.slice(0, 5)}-${raw.slice(5)}`;
 };
 
-/** Secrets rest encrypted with a key derived from the server's authentication secret. */
-function sealer(authSecret: string) {
-  // A key-derivation label, not a name: changing it would make every stored two-step secret unreadable.
-  const key = Buffer.from(hkdfSync('sha256', authSecret, '', 'arzov-org-mfa', 32));
-  return {
-    seal(plain: string): string {
-      const iv = randomBytes(12);
-      const cipher = createCipheriv('aes-256-gcm', key, iv);
-      const body = Buffer.concat([cipher.update(plain, 'utf8'), cipher.final()]);
-      return [iv, cipher.getAuthTag(), body].map((part) => part.toString('base64url')).join('.');
-    },
-    open(sealed: string): string {
-      const [iv, tag, body] = sealed.split('.').map((part) => Buffer.from(part, 'base64url')) as [Buffer, Buffer, Buffer];
-      const decipher = createDecipheriv('aes-256-gcm', key, iv);
-      decipher.setAuthTag(tag);
-      return Buffer.concat([decipher.update(body), decipher.final()]).toString('utf8');
-    },
-  };
-}
-
 /** Two-step verification checks used by sign-in and by the account routes. */
 export function createSecondFactor(options: { persistence: Persistence; authSecret: string; now: () => Date }) {
   const { persistence, now } = options;
-  const { seal, open } = sealer(options.authSecret);
+  // A key-derivation label, not a name: changing it would make every stored two-step secret unreadable.
+  const { seal, open } = createSealer(options.authSecret, 'arzov-org-mfa');
   const failures = new Map<string, { count: number; lockedUntil: number }>();
   const stepNow = () => Math.floor(now().getTime() / 1000 / STEP_SECONDS);
   /** The accepted step for a TOTP code within one step of clock drift, if any. */
