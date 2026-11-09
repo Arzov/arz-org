@@ -27,14 +27,22 @@ export interface GoogleDriveActor { id: string; organizationId: string; role: st
  */
 export function createGoogleDrive(options: {
   persistence: Persistence; authSecret: string; baseUrl: string; now: () => Date;
+  /** Every address this server is reachable at (its base URL and a running publication); a sign-in may only return to one of these. */
+  origins?: () => string[];
   instanceClient?: { clientId?: string; clientSecret?: string };
   fetch?: typeof fetch;
 }) {
   const store = options.persistence.googleDrive;
   const { seal, open } = createSealer(options.authSecret, 'zorg-google-drive');
   const call = options.fetch ?? fetch;
-  const redirectUri = `${new URL(options.baseUrl).origin}/api/connections/google-drive/callback`;
-  const pending = new Map<string, { organizationId: string; userId: string; verifier: string; expires: number }>();
+  const baseOrigin = new URL(options.baseUrl).origin;
+  const redirectFor = (origin: string) => `${origin}/api/connections/google-drive/callback`;
+  /** The address the person is using, only when this server is known to answer there; any other value falls back to the base URL. */
+  const resolveOrigin = (candidate?: string) => {
+    if (!candidate) return baseOrigin;
+    return [baseOrigin, ...options.origins?.() ?? []].find((origin) => origin === candidate) ?? baseOrigin;
+  };
+  const pending = new Map<string, { organizationId: string; userId: string; verifier: string; origin: string; expires: number }>();
   const tokens = new Map<string, { token: string; expires: number }>();
   const key = (organizationId: string, userId: string) => `${organizationId}:${userId}`;
   const instance = options.instanceClient?.clientId && options.instanceClient.clientSecret ? { clientId: options.instanceClient.clientId, clientSecret: options.instanceClient.clientSecret } : undefined;
@@ -52,9 +60,11 @@ export function createGoogleDrive(options: {
   const needAdmin = (actor: GoogleDriveActor) => { if (actor.role !== 'admin') throw new GoogleDriveError(403, 'Administrator required'); };
 
   return {
-    redirectUri,
+    resolveOrigin,
+    redirectFor,
     /** What the person sees about Drive here; administrators also get what they need to set the client up. */
-    async status(actor: GoogleDriveActor) {
+    async status(actor: GoogleDriveActor, origin?: string) {
+      const redirectUri = redirectFor(resolveOrigin(origin));
       const client = await resolveClient(actor.organizationId);
       const connection = await store.connection(actor.organizationId, actor.id);
       return {
@@ -66,7 +76,7 @@ export function createGoogleDrive(options: {
       };
     },
     /** Saves the organization's client after asking Google whether it recognizes it: a wrong ID or secret is refused, an unreachable Google is not. */
-    async saveClient(actor: GoogleDriveActor, input: { clientId: string; clientSecret: string }) {
+    async saveClient(actor: GoogleDriveActor, input: { clientId: string; clientSecret: string }, origin?: string) {
       needAdmin(actor);
       const clientId = input.clientId.trim();
       const clientSecret = input.clientSecret.trim();
@@ -75,7 +85,7 @@ export function createGoogleDrive(options: {
       let validated = true;
       try {
         // A client Google knows answers a made-up code with invalid_grant; one it does not know answers invalid_client.
-        const { body } = await token({ grant_type: 'authorization_code', code: 'zorg-validation', redirect_uri: redirectUri, client_id: clientId, client_secret: clientSecret });
+        const { body } = await token({ grant_type: 'authorization_code', code: 'zorg-validation', redirect_uri: redirectFor(resolveOrigin(origin)), client_id: clientId, client_secret: clientSecret });
         if (body.error === 'invalid_client') throw new GoogleDriveError(400, 'Google did not accept that client ID and secret. Copy them again from Google Cloud.');
       } catch (error) {
         if (error instanceof GoogleDriveError) throw error;
@@ -94,7 +104,8 @@ export function createGoogleDrive(options: {
       return { removed: true };
     },
     /** The Google sign-in address for this person. PKCE and a one-time state tie the answer to this person and organization. */
-    async startConnect(actor: GoogleDriveActor) {
+    async startConnect(actor: GoogleDriveActor, origin?: string) {
+      const returnOrigin = resolveOrigin(origin);
       const client = await resolveClient(actor.organizationId);
       if (!client) throw new GoogleDriveError(409, 'Google Drive is not set up for this organization. An administrator has to add its Google OAuth client first.');
       const now = options.now().getTime();
@@ -102,10 +113,10 @@ export function createGoogleDrive(options: {
       if (pending.size > 1000) throw new GoogleDriveError(429, 'Too many pending sign-ins');
       const state = randomBytes(24).toString('base64url');
       const verifier = randomBytes(48).toString('base64url');
-      pending.set(state, { organizationId: actor.organizationId, userId: actor.id, verifier, expires: now + STATE_TTL });
+      pending.set(state, { organizationId: actor.organizationId, userId: actor.id, verifier, origin: returnOrigin, expires: now + STATE_TTL });
       const url = new URL(AUTHORIZE);
       for (const [name, value] of Object.entries({
-        client_id: client.clientId, redirect_uri: redirectUri, response_type: 'code', scope: SCOPES.join(' '), access_type: 'offline', prompt: 'consent',
+        client_id: client.clientId, redirect_uri: redirectFor(returnOrigin), response_type: 'code', scope: SCOPES.join(' '), access_type: 'offline', prompt: 'consent',
         include_granted_scopes: 'true', state, code_challenge: createHash('sha256').update(verifier).digest('base64url'), code_challenge_method: 'S256',
       })) url.searchParams.set(name, value);
       return { url: url.toString() };
@@ -117,7 +128,7 @@ export function createGoogleDrive(options: {
       if (!entry || entry.expires < options.now().getTime() || entry.userId !== userId) throw new GoogleDriveError(400, 'This sign-in expired. Start again.');
       const client = await resolveClient(entry.organizationId);
       if (!client) throw new GoogleDriveError(409, 'Google Drive is no longer set up for this organization.');
-      const { ok, body } = await token({ grant_type: 'authorization_code', code: input.code, redirect_uri: redirectUri, client_id: client.clientId, client_secret: client.clientSecret, code_verifier: entry.verifier });
+      const { ok, body } = await token({ grant_type: 'authorization_code', code: input.code, redirect_uri: redirectFor(entry.origin), client_id: client.clientId, client_secret: client.clientSecret, code_verifier: entry.verifier });
       if (!ok || typeof body.refresh_token !== 'string') throw new GoogleDriveError(502, 'Google did not complete the sign-in.');
       const scope = typeof body.scope === 'string' ? body.scope : '';
       // Google lets people untick what an app asks for; without Drive there is nothing to connect.
@@ -130,7 +141,7 @@ export function createGoogleDrive(options: {
       } catch { /* The account name is a label only. */ }
       await store.saveConnection({ organizationId: entry.organizationId, userId, refreshTokenSealed: seal(body.refresh_token), scope, accountEmail: account, needsReconnect: false, connectedAt: options.now() });
       if (typeof body.access_token === 'string') tokens.set(key(entry.organizationId, userId), { token: body.access_token, expires: options.now().getTime() + (Number(body.expires_in) || 3600) * 1000 - 60_000 });
-      return { account };
+      return { account, origin: entry.origin };
     },
     async disconnect(actor: GoogleDriveActor) {
       const connection = await store.connection(actor.organizationId, actor.id);
@@ -173,6 +184,11 @@ export function registerGoogleDriveRoutes(server: FastifyInstance, options: {
   baseUrl: string;
 }) {
   const { drive } = options;
+  /** The address the browser is on: its Origin, or the page that made the request. Only a known address of this server is honored. */
+  const originOf = (request: FastifyRequest) => {
+    const referer = (() => { try { return request.headers.referer ? new URL(request.headers.referer).origin : undefined; } catch { return undefined; } })();
+    return drive.resolveOrigin(request.headers.origin ?? referer);
+  };
   const route = (admin: boolean, operation: (request: FastifyRequest, reply: FastifyReply, actor: GoogleDriveActor) => Promise<unknown>) => async (request: FastifyRequest, reply: FastifyReply) => {
     const actor = await options.authorize(request, reply, admin);
     if (!actor) return;
@@ -184,20 +200,20 @@ export function registerGoogleDriveRoutes(server: FastifyInstance, options: {
     }
   };
   const clientInput = z.strictObject({ clientId: z.string().min(1).max(300), clientSecret: z.string().min(1).max(300) });
-  server.get('/api/connections/google-drive', route(false, async (request, reply, actor) => { reply.header('Cache-Control', 'no-store'); return drive.status(actor); }));
-  server.put('/api/connections/google-drive/client', route(true, async (request, _reply, actor) => drive.saveClient(actor, clientInput.parse(request.body))));
+  server.get('/api/connections/google-drive', route(false, async (request, reply, actor) => { reply.header('Cache-Control', 'no-store'); return drive.status(actor, originOf(request)); }));
+  server.put('/api/connections/google-drive/client', route(true, async (request, _reply, actor) => drive.saveClient(actor, clientInput.parse(request.body), originOf(request))));
   server.delete('/api/connections/google-drive/client', route(true, async (_request, _reply, actor) => drive.removeClient(actor)));
-  server.post('/api/connections/google-drive/connect', route(false, async (_request, _reply, actor) => drive.startConnect(actor)));
+  server.post('/api/connections/google-drive/connect', route(false, async (request, _reply, actor) => drive.startConnect(actor, originOf(request))));
   server.post('/api/connections/google-drive/disconnect', route(false, async (_request, _reply, actor) => drive.disconnect(actor)));
   // Google sends the browser here: back to Connectors, with what happened in the address for the page to show once.
   server.get('/api/connections/google-drive/callback', async (request, reply) => {
     const user = await options.authenticate(request, reply);
     if (!user) return;
-    const back = (outcome: string) => reply.header('Cache-Control', 'no-store').redirect(`${new URL(options.baseUrl).origin}/?google=${encodeURIComponent(outcome)}#connectors`);
+    const back = (outcome: string, origin = new URL(options.baseUrl).origin) => reply.header('Cache-Control', 'no-store').redirect(`${origin}/?google=${encodeURIComponent(outcome)}#connectors`);
     const query = z.object({ state: z.string().max(200).optional(), code: z.string().max(2048).optional(), error: z.string().max(100).optional() }).safeParse(request.query);
     if (!query.success || !query.data.state) return back('error');
     if (query.data.error || !query.data.code) return back(query.data.error === 'access_denied' ? 'denied' : 'error');
-    try { await drive.complete({ state: query.data.state, code: query.data.code }, user.id); return back('connected'); }
+    try { const done = await drive.complete({ state: query.data.state, code: query.data.code }, user.id); return back('connected', done.origin); }
     catch (error) {
       if (error instanceof GoogleDriveError) return back(error.statusCode === 400 && /allow/i.test(error.message) ? 'denied' : 'error');
       throw error;
