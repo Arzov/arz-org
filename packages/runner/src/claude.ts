@@ -45,7 +45,9 @@ const cliNames: Record<string, string> = { claude: 'Claude Code', codex: 'Codex'
 /** Name of the Zorg MCP server inside Claude Code (`mcp__zorg__*` tools). */
 export const MCP_SERVER = 'zorg';
 // CLI home/config locations and update switches only; never application secrets or provider keys.
-const ENVIRONMENT = ['PATH', 'HOME', 'LANG', 'TMPDIR', 'GIT_TERMINAL_PROMPT', 'CLAUDE_CONFIG_DIR', 'DISABLE_AUTOUPDATER', 'CODEX_HOME', 'GH_CONFIG_DIR', 'GH_NO_UPDATE_NOTIFIER', 'OPENCODE_DISABLE_AUTOUPDATE'];
+const ENVIRONMENT = ['PATH', 'HOME', 'LANG', 'TMPDIR', 'GIT_TERMINAL_PROMPT', 'CLAUDE_CONFIG_DIR', 'DISABLE_AUTOUPDATER', 'CODEX_HOME', 'GH_CONFIG_DIR', 'GH_NO_UPDATE_NOTIFIER', 'OPENCODE_DISABLE_AUTOUPDATE',
+  // The Google Cloud CLI: where its sign-in lives, the Python it runs on, and no questions, update checks or telemetry.
+  'CLOUDSDK_CONFIG', 'CLOUDSDK_PYTHON', 'CLOUDSDK_CORE_DISABLE_PROMPTS', 'CLOUDSDK_COMPONENT_MANAGER_DISABLE_UPDATE_CHECK', 'CLOUDSDK_CORE_DISABLE_USAGE_REPORTING'];
 const record = (value: unknown): Record<string, unknown> | undefined =>
   value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
 const string = (value: unknown) => typeof value === 'string' ? value : undefined;

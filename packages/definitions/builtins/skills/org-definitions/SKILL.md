@@ -22,6 +22,7 @@ Everything the app does with definitions has an MCP tool, and you act with the p
 ## Repositories and Git
 - Every change to a repository happens in a worktree (`worktree_create`), even with nobody else working on it: the person's copies are bare, and worktrees live in `/workspaces/<organization>/<person>`. Remove yours with `worktree_remove` once the work is pushed.
 - Registering a repository on a project (admins) names it as the organization's; it never grants access. GitHub decides, per person, with their own login. Unregistered repositories are fine to work in: that is work without a project.
+- If GitHub refuses a push because the person's login lacks a permission (for example `workflow`, needed for anything under `.github/workflows/`), say exactly that and tell them to open **Connectors → GitHub → Update permissions**, then push again. Never drop the file from the commit unless they say so, and never ask for a token. Change workflow files only when the work calls for it.
 - To let the person see the work on their own computer, commit and push the branch, then follow `org-local-runner`; never ask them to set anything up.
 - Commits use the person's own Git identity, taken from their GitHub account when they connect it. Read it with `git_identity_get`; change it with `git_identity_set` only when the person asks or agrees. Which email or branches to use is this organization's policy, in its own skills.
 

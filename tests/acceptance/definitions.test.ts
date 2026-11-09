@@ -41,7 +41,7 @@ describe('organization definitions in the database', () => {
     expect(catalog.projects.map((project: { key: string; acronym: string; system: boolean }) => [project.key, project.acronym, project.system])).toEqual([['ARZ', 'ARZ', false], ['STG', 'STG', false], ['ORG', 'ORG', true]]);
     expect(catalog.projects[1].repositories.map((repository: { github: string }) => repository.github)).toEqual(['Arzov/stg-api', 'Arzov/stg-app', 'Arzov/stg-infra']);
     expect(catalog.agents.map((agent: { key: string; reportsTo: string | null }) => [agent.key, agent.reportsTo])).toEqual([['ceo', null], ['worker', 'ceo']]);
-    expect(catalog.skills.filter((skill: { scope: string }) => skill.scope === 'builtin').map((skill: { name: string }) => skill.name)).toEqual(['org-definitions', 'org-delegation', 'org-local-runner', 'org-tasks']);
+    expect(catalog.skills.filter((skill: { scope: string }) => skill.scope === 'builtin').map((skill: { name: string }) => skill.name)).toEqual(['org-definitions', 'org-delegation', 'org-gcloud', 'org-local-runner', 'org-tasks']);
     expect(catalog.skills.filter((skill: { scope: string }) => skill.scope === 'organization')).toHaveLength(18);
     const builtin = (await call('GET', '/api/skills/builtin:org-tasks', member)).json();
     expect(builtin.files['SKILL.md']).toContain('# Tasks in Zorg');

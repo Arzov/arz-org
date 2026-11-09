@@ -6,6 +6,7 @@ import type { SpawnProcess } from '../../../packages/runner/src/claude.ts';
 import { createCommandRunner } from '../../../packages/runner/src/command.ts';
 import { codexLogin, githubLogin } from '../../../packages/runner/src/device-login.ts';
 import { createClones, createMirrors } from '../../../packages/runner/src/clones.ts';
+import { createGcloudAuth } from '../../../packages/runner/src/gcloud-auth.ts';
 import { createGitIdentity } from '../../../packages/runner/src/git-identity.ts';
 import { createRepositoryAccess } from '../../../packages/runner/src/repository-access.ts';
 import { createWorktrees } from '../../../packages/runner/src/worktrees.ts';
@@ -42,7 +43,7 @@ export function createPersonalServices(options: { homes: ReturnType<typeof creat
       const github = githubLogin({ env, spawn: options.spawn });
       mine = {
         claude: createClaudeAuth({ env, spawn: options.spawn }), catalog: createRuntimeCatalog({ run, cacheDir }),
-        codex: codexLogin({ env, spawn: options.spawn }), github, gitIdentity: createGitIdentity({ run }), access: createRepositoryAccess({ run }),
+        codex: codexLogin({ env, spawn: options.spawn }), github, gcloud: createGcloudAuth({ env, spawn: options.spawn }), gitIdentity: createGitIdentity({ run }), access: createRepositoryAccess({ run }),
         opencode: openCodeCredentials, repositories: createGitHub({ run, identity: async () => {
           const status = await github.status();
           return status.connected ? status.account : null;

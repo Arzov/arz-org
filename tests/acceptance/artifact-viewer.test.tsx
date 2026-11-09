@@ -50,12 +50,33 @@ it('keeps the size error for a large file that is not HTML', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent('larger than 512 KB');
 });
 
-it('offers no rendered preview for source files that are not HTML', async () => {
-  vi.stubGlobal('fetch', vi.fn(async () => json({ kind: 'text', path: 'notes.md', size: 10, text: '# Title', sensitive: false })));
-  const { container } = render(<ArtifactViewer artifactId="file" name="notes.md" onBack={vi.fn()} onSessionExpired={vi.fn()} />);
+it('offers no rendered preview for source files that are neither HTML nor Markdown', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => json({ kind: 'text', path: 'notes.txt', size: 10, text: '# Title', sensitive: false })));
+  const { container } = render(<ArtifactViewer artifactId="file" name="notes.txt" onBack={vi.fn()} onSessionExpired={vi.fn()} />);
   await waitFor(() => expect(container.querySelector('.file-content')).toHaveTextContent('# Title'));
   expect(container.querySelector('iframe')).toBeNull();
   expect(screen.queryByRole('button', { name: 'Preview' })).toBeNull();
+});
+
+it('shows a Markdown artifact as formatted text with the source one click away, never active markup', async () => {
+  const text = '# Plan\n\nSome **bold** text and a [link](https://example.com).\n\n- [x] Draft\n- [ ] Ship\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n<script>alert(1)</script>\n\n![remote](https://tracker.example/pixel.png)\n';
+  vi.stubGlobal('fetch', vi.fn(async () => json({ kind: 'text', path: 'plan.md', size: text.length, text, sensitive: false })));
+  const { container } = render(<ArtifactViewer artifactId="file" name="plan.md" onBack={vi.fn()} onSessionExpired={vi.fn()} />);
+  expect(await screen.findByRole('heading', { name: 'Plan' })).toBeInTheDocument();
+  expect(screen.getByText('bold')).toHaveProperty('tagName', 'STRONG');
+  expect(screen.getByRole('link', { name: 'link' })).toHaveAttribute('target', '_blank');
+  expect(screen.getByRole('link', { name: 'link' })).toHaveAttribute('rel', 'noopener noreferrer');
+  expect(screen.getByRole('table')).toBeInTheDocument();
+  expect(screen.getAllByRole('checkbox')).toHaveLength(2);
+  // Raw HTML is dropped, and nothing here is a frame or a script.
+  expect(container.querySelector('script')).toBeNull();
+  expect(container.querySelector('iframe')).toBeNull();
+  expect(screen.queryByRole('link', { name: /^Open/ })).toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: 'Code' }));
+  expect(container.querySelector('.file-content')).toHaveTextContent('# Plan');
+  expect(container.querySelector('.file-markdown')).toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: 'Preview' }));
+  expect(await screen.findByRole('heading', { name: 'Plan' })).toBeInTheDocument();
 });
 
 it('displays image artifacts in an inert image context', async () => {

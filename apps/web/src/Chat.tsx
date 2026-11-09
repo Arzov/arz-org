@@ -1,4 +1,4 @@
-import { CircleAlert, Files, FolderTree, LoaderCircle, MessagesSquare, Plug, Square, SquarePen, type LucideIcon } from 'lucide-react';
+import { CircleAlert, LoaderCircle, MessagesSquare, Plug, Square, SquarePen } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ChatSession } from '../../../packages/domain/src/chat';
 import { HARNESS_NAMES, type RuntimeOption } from '../../../packages/domain/src/runtimes';
@@ -12,7 +12,9 @@ import { taskChatPrompt, type TaskChatDraft } from './taskChat';
 import { FileViewer, RepositoryFiles, type FileSource } from './RepositoryFiles';
 import { ArtifactsPanel } from './ArtifactsPanel';
 import { ArtifactViewer } from './ArtifactViewer';
+import { DriveFiles, DriveViewer, type DriveFile } from './DriveFiles';
 import { useChatAttachments } from './useChatAttachments';
+import { ArtifactIcon, GoogleDriveIcon, RepositoryIcon, type IconComponent } from './ui/BrandIcons';
 import { PanelResizer, usePanelSettings } from './ui/PanelSettings';
 import { useMyRepositories } from './useMyRepositories';
 
@@ -24,13 +26,15 @@ function ago(iso: string) {
   return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 
-type Section = 'chats' | 'files' | 'artifacts' | 'local';
+type Section = 'chats' | 'files' | 'drive' | 'artifacts' | 'local';
 /** Everything the person works with sits in the left sidebar; the right side only previews what they open. */
-const SECTIONS: { id: Section; title: string; icon: LucideIcon; show: string }[] = [
+const SECTIONS: { id: Section; title: string; icon: IconComponent; show: string }[] = [
   { id: 'chats', title: 'Chats', icon: MessagesSquare, show: 'Show chats panel' },
-  { id: 'files', title: 'Repositories', icon: FolderTree, show: 'Show repositories panel' },
+  { id: 'files', title: 'Repositories', icon: RepositoryIcon, show: 'Show repositories panel' },
+  { id: 'drive', title: 'Google Drive', icon: GoogleDriveIcon, show: 'Show Google Drive panel' },
+  { id: 'artifacts', title: 'Artifacts', icon: ArtifactIcon, show: 'Show artifacts panel' },
+  // The connection to the person's computer closes the list: it is set up once, the rest are used every day.
   { id: 'local', title: 'Local Connect', icon: Plug, show: 'Show local panel' },
-  { id: 'artifacts', title: 'Artifacts', icon: Files, show: 'Show artifacts panel' },
 ];
 
 export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, recheckMs = 45_000, taskDraft, onTaskDraftConsumed }: { catalog: CatalogData; onSessionExpired: () => void; pollMs?: number; retryMs?: number; recheckMs?: number; taskDraft?: TaskChatDraft; onTaskDraftConsumed?: () => void }) {
@@ -76,7 +80,7 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, rechec
   const [disconnectingLocal, setDisconnectingLocal] = useState(false);
   const [connectHint, setConnectHint] = useState('');
   const [localReviewVersion, setLocalReviewVersion] = useState(0);
-  const [viewer, setViewer] = useState<{ kind: 'file'; source: FileSource; label: string; path: string } | { kind: 'artifact'; id: string; name: string } | null>(null);
+  const [viewer, setViewer] = useState<{ kind: 'file'; source: FileSource; label: string; path: string } | { kind: 'artifact'; id: string; name: string } | { kind: 'drive'; file: DriveFile } | null>(null);
   const [artifactFocus, setArtifactFocus] = useState<{ id: string; version: number } | null>(null);
   const artifactFocusVersion = useRef(0);
   const seenDrafts = useRef(new Set<string>());
@@ -233,10 +237,10 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, rechec
   return <div className={`chat-page${viewer ? ' has-preview' : ''}${collapsed ? ' chats-collapsed' : ''}${mobile && sheetOpen ? ' sheet-open' : ''}${chats.resizing || preview.resizing ? ' is-resizing' : ''}`} style={{ gridTemplateColumns: `${collapsed ? 48 : chats.width}px minmax(0, 1fr) ${viewer ? preview.width : 0}px` }}>
     <aside className={`chat-sessions${chats.resizing ? ' is-resizing' : ''}`} aria-label="Sidebar">
       {collapsed ? <div className="sidebar-rail" role="toolbar" aria-label="Sidebar sections">
-        {SECTIONS.map(entry => <button key={entry.id} type="button" className="ghost icon-button local-rail-toggle" aria-label={entry.show} aria-expanded={false} aria-controls={`sidebar-${entry.id}`} onClick={() => show(entry.id)}><entry.icon size={16} aria-hidden="true" /></button>)}
+        {SECTIONS.map(entry => <button key={entry.id} type="button" className="ghost icon-button local-rail-toggle" aria-label={entry.show} aria-expanded={false} aria-controls={`sidebar-${entry.id}`} onClick={() => show(entry.id)}><entry.icon size={16} /></button>)}
       </div> : <>
         <div className="sidebar-tabs" role="tablist" aria-label="Sidebar sections">
-          {SECTIONS.map(entry => <button key={entry.id} type="button" role="tab" className="ghost icon-button" title={entry.title} aria-label={entry.title} aria-selected={section === entry.id} aria-controls={`sidebar-${entry.id}`} onClick={() => entry.id === 'artifacts' ? showArtifacts() : show(entry.id)}><entry.icon size={16} aria-hidden="true" /></button>)}
+          {SECTIONS.map(entry => <button key={entry.id} type="button" role="tab" className="ghost icon-button" title={entry.title} aria-label={entry.title} aria-selected={section === entry.id} aria-controls={`sidebar-${entry.id}`} onClick={() => entry.id === 'artifacts' ? showArtifacts() : show(entry.id)}><entry.icon size={16} /></button>)}
         </div>
         <div className="chat-sessions-header"><h1>{SECTIONS.find(entry => entry.id === section)!.title}</h1>
           <button type="button" className="ghost icon-button" aria-label="Collapse sidebar" aria-expanded onClick={() => mobile ? setSheetOpen(false) : chats.collapse()}>{mobile ? '×' : '‹'}</button></div>
@@ -246,7 +250,10 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, rechec
           <div className="chat-sessions-body">{sessionList}</div>
         </div>
         <div {...panelProps('files')}>
-          <RepositoryFiles onOpen={file => openPreview({ ...file, kind: 'file' })} onSessionExpired={onSessionExpired} />
+          <RepositoryFiles active={section === 'files'} onOpen={file => openPreview({ ...file, kind: 'file' })} onSessionExpired={onSessionExpired} />
+        </div>
+        <div {...panelProps('drive')}>
+          <DriveFiles active={section === 'drive'} onOpen={file => openPreview({ kind: 'drive', file })} onSessionExpired={onSessionExpired} />
         </div>
         <div {...panelProps('artifacts')}>
           {section === 'artifacts' && <ArtifactsPanel projects={projects} focusArtifact={artifactFocus} onFocusCleared={() => setArtifactFocus(null)} onOpen={artifact => openPreview({ kind: 'artifact', id: artifact.id, name: artifact.name })} onSessionExpired={onSessionExpired} />}
@@ -285,6 +292,7 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, rechec
       {viewer && <div className="chat-preview">
         {!mobile && resizer('preview', preview, 'left')}
         {viewer.kind === 'artifact' ? <ArtifactViewer key={viewer.id} artifactId={viewer.id} name={viewer.name} onBack={() => setViewer(null)} onSessionExpired={onSessionExpired} />
+          : viewer.kind === 'drive' ? <DriveViewer key={viewer.file.id} file={viewer.file} onBack={() => setViewer(null)} onSessionExpired={onSessionExpired} />
           : <FileViewer source={viewer.source} label={viewer.label} path={viewer.path} onBack={() => setViewer(null)} onSessionExpired={onSessionExpired} />}
       </div>}
     </div>;

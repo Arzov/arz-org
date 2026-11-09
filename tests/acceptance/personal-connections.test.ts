@@ -18,7 +18,7 @@ describe('one private runtime home per person', () => {
     const homes = createUserHomes(join(directory, 'users'), { PATH: '/bin', HOME: '/home/node', CLAUDE_CONFIG_DIR: '/home/node/.claude', SECRET: 'x' });
     const env = homes.env('user-1');
     const home = join(directory, 'users', 'user-1');
-    expect(env).toEqual({ PATH: '/bin', HOME: home, CLAUDE_CONFIG_DIR: join(home, '.claude'), CODEX_HOME: join(home, '.codex'), GH_CONFIG_DIR: join(home, '.config/gh'), GIT_TERMINAL_PROMPT: '0' });
+    expect(env).toEqual({ PATH: '/bin', HOME: home, CLAUDE_CONFIG_DIR: join(home, '.claude'), CODEX_HOME: join(home, '.codex'), GH_CONFIG_DIR: join(home, '.config/gh'), CLOUDSDK_CONFIG: join(home, '.config/gcloud'), CLOUDSDK_CORE_DISABLE_PROMPTS: '1', GIT_TERMINAL_PROMPT: '0' });
     expect((await stat(home)).mode & 0o777).toBe(0o700);
     // Codex refuses to start (no sign-in, no runs) when CODEX_HOME points at a folder that does not exist.
     expect((await stat(join(home, '.codex'))).isDirectory()).toBe(true);

@@ -4,6 +4,8 @@ import type { ClaudeStatus } from '../../../packages/runner/src/claude-auth';
 import { ApiError, failureMessage, request } from './api';
 import { DeviceConnection } from './DeviceConnection';
 import { GitIdentityCard } from './GitIdentity';
+import { GoogleCloudCard } from './GoogleCloud';
+import { GoogleDriveCard } from './GoogleDrive';
 import { useProviderUsage } from './providerUsage';
 import type { RuntimeUsage } from '../../../packages/domain/src/runtimes';
 import { ClaudeIcon, GitHubIcon, OpenAIIcon } from './ui/BrandIcons';
@@ -90,6 +92,8 @@ export function RuntimePage({ onSessionExpired }: { onSessionExpired: () => void
     <OpenCodeProviders onSessionExpired={onSessionExpired} usage={of('opencode')} onUsageRefresh={() => refreshUsage('opencode')} />
     <DeviceConnection name="github" title="GitHub" icon={GitHubIcon} description="Your GitHub account: you and your agents see the repositories you can access."
       note="You and your agents use this login for git and gh, with exactly your permissions on GitHub." onSessionExpired={onSessionExpired} onConnected={connected => setGithubConnected(connected)} />
+    <GoogleCloudCard onSessionExpired={onSessionExpired} />
+    <GoogleDriveCard onSessionExpired={onSessionExpired} />
     {/* Connecting GitHub takes that account's name and email, so the card reads them again. */}
     <GitIdentityCard key={String(githubConnected)} onSessionExpired={onSessionExpired} />
   </div>;

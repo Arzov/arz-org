@@ -31,33 +31,39 @@ export function DeviceConnection({ name, title, icon, description, note, warning
   }, [onSessionExpired]);
 
   useEffect(() => { void act(base, undefined, `Unable to read the ${title} status.`); }, [act, base, title]);
+  // Connected with permissions missing: the person can add them, and the code is shown until they are.
+  const lacking = status?.connected ? status.missingScopes ?? [] : [];
+  const settled = !!status?.connected && !lacking.length;
   useEffect(() => {
-    if (!login || status?.connected) return;
+    if (!login || settled) return;
     const timer = setInterval(() => { void act(base, undefined, `Unable to read the ${title} status.`); }, pollMs);
     return () => clearInterval(timer);
-  }, [login, status?.connected, act, base, title, pollMs]);
-  useEffect(() => { if (status?.connected) setLogin(null); }, [status]);
+  }, [login, settled, act, base, title, pollMs]);
+  useEffect(() => { if (settled) setLogin(null); }, [settled]);
   useEffect(() => { if (status) onConnected?.(status.connected); }, [status?.connected]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  async function connect() {
-    const data = await act(`${base}/login`, {}, 'Sign-in could not start.');
+  async function connect(upgrade = false) {
+    const data = await act(`${base}/login`, upgrade ? { upgrade: true } : {}, 'Sign-in could not start.');
     if (data?.url && data.code) setLogin({ url: data.url, code: data.code });
   }
 
   const state = !status ? null : !status.installed ? { label: 'Not installed', tone: 'warning' as const }
-    : status.connected ? { label: `Connected as ${status.account ?? 'an account'}`, tone: 'success' as const } : { label: 'Not connected', tone: 'neutral' as const };
+    : status.connected ? { label: `Connected as ${status.account ?? 'an account'}`, tone: lacking.length ? 'warning' as const : 'success' as const } : { label: 'Not connected', tone: 'neutral' as const };
   return <ConnectorCard id={name} icon={icon ?? Plug} title={title} state={state} usage={usage}>
     <p className="muted">{description}</p>
     {note && <p className="form-note">{note}</p>}
     {warning && <p className="notice is-warning">{warning}</p>}
     {status && !status.installed && <p className="notice is-warning">{title} CLI is not installed in this runtime. Rebuild the container image.</p>}
-    {login && !status?.connected ? <div className="device-code">
+    {lacking.length > 0 && !login && <p className="notice is-warning" role="status">This sign-in lacks permissions your agents need: <code>{lacking.join(', ')}</code>. Without <code>workflow</code> they cannot push changes to GitHub Actions workflows. Update the permissions to add them; your repositories stay connected.</p>}
+    {login && !settled ? <div className="device-code">
       <ol><li><a href={login.url} target="_blank" rel="noopener noreferrer">Open sign-in page <ExternalLink size={12} aria-hidden="true" /></a></li>
         <li>Enter this code: <code className="device-code-value">{login.code}</code></li></ol>
       <div className="form-actions is-split"><span className="device-waiting"><LoaderCircle className="spinner" size={14} aria-hidden="true" />Waiting for authorization…</span>
         <button type="button" className="ghost" disabled={pending} onClick={() => { void act(`${base}/login/cancel`, {}, 'Unable to cancel the sign-in.'); setLogin(null); }}>Cancel sign-in</button></div>
     </div> : status?.installed && <div className="form-actions">
-      {status.connected ? <button type="button" disabled={pending} onClick={() => void act(`${base}/logout`, {}, `Unable to disconnect ${title}.`)}>Disconnect</button>
+      {status.connected ? <>
+        {lacking.length > 0 && <button className="primary" type="button" disabled={pending} onClick={() => void connect(true)}>Update permissions</button>}
+        <button type="button" disabled={pending} onClick={() => void act(`${base}/logout`, {}, `Unable to disconnect ${title}.`)}>Disconnect</button></>
         : <button className="primary" type="button" disabled={pending} onClick={() => void connect()}>Connect {title}</button>}
     </div>}
     {error && <p className="error" role="alert">{error}</p>}
