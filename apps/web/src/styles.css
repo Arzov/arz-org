@@ -961,3 +961,9 @@ textarea.mono, input.mono { font-family: var(--font-mono); font-size: var(--text
 .drive-meta { margin-left: auto; padding-left: 8px; color: var(--faint); font-size: var(--text-xs); white-space: nowrap; }
 .drive-confirm { flex-basis: 100%; display: grid; gap: 6px; padding: 8px; margin: 2px 0 6px; border: 1px solid var(--warning, #b7791f); border-radius: var(--radius-sm); font-size: var(--text-sm); }
 @media (max-width: 720px) { .drive-meta { display: none; } }
+
+/* Markdown files: formatted text beside the source. */
+.file-markdown { flex: 1; min-height: 0; overflow: auto; padding: 4px 4px 16px; overflow-wrap: anywhere; }
+.file-markdown img { max-width: 100%; height: auto; }
+.file-markdown pre { overflow: auto; }
+.file-markdown table { display: block; overflow: auto; max-width: 100%; }

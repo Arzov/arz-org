@@ -124,6 +124,14 @@ it('reads worktrees and branches again when the panel comes back or Refresh is p
   await waitFor(async () => expect((await optionsOf(userEvent, await screen.findByRole('combobox', { name: 'Branch' }))).labels).toContain('late'));
 });
 
+it('shows a README as formatted text in the viewer, with the source behind Code', async () => {
+  server({ file: { path: 'README.md', size: 24, text: '# Hello\n\nA **repo**.\n', sensitive: false } });
+  const { container } = render(<FileViewer source={{ kind: 'repository', repository: 'acme/api', ref: 'dev' }} label="acme/api · dev" path="README.md" onBack={vi.fn()} onSessionExpired={vi.fn()} />);
+  expect(await screen.findByRole('heading', { name: 'Hello' })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Code' }));
+  expect(container.querySelector('.file-content')).toHaveTextContent('# Hello');
+});
+
 it('renders image previews as images, not active markup or source text', async () => {
   server({ file: { kind: 'image', path: 'logo.svg', size: 100, mime: 'image/svg+xml', dataUrl: 'data:image/svg+xml;base64,PHN2Zy8+', sensitive: false } });
   render(<FileViewer source={{ kind: 'worktree', worktreeId: 'aaaa1111' }} label="acme/web" path="logo.svg" onBack={vi.fn()} onSessionExpired={vi.fn()} />);
@@ -134,10 +142,10 @@ it('renders image previews as images, not active markup or source text', async (
 it('reads a branch file from GitHub and closes with Close preview or Escape', async () => {
   const fetchMock = server();
   const onBack = vi.fn();
-  const { rerender } = render(<FileViewer source={{ kind: 'repository', repository: 'acme/api', ref: 'dev' }} label="acme/api · dev" path="README.md" onBack={onBack} onSessionExpired={vi.fn()} />);
+  const { rerender } = render(<FileViewer source={{ kind: 'repository', repository: 'acme/api', ref: 'dev' }} label="acme/api · dev" path="notes.txt" onBack={onBack} onSessionExpired={vi.fn()} />);
   expect(await screen.findByText('one')).toBeInTheDocument();
   expect(screen.getByText('2 lines · 30 bytes')).toBeInTheDocument();
-  expect(called(fetchMock, '/api/repositories/acme/api/file?ref=dev&path=README.md')).toBe(true);
+  expect(called(fetchMock, '/api/repositories/acme/api/file?ref=dev&path=notes.txt')).toBe(true);
   await userEvent.click(screen.getByRole('button', { name: /Close preview/ }));
   expect(onBack).toHaveBeenCalledTimes(1);
   rerender(<FileViewer source={{ kind: 'worktree', worktreeId: 'aaaa1111' }} label="acme/web · topic" path=".env" onBack={onBack} onSessionExpired={vi.fn()} />);
