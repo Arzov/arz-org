@@ -1,4 +1,4 @@
-import { CircleAlert, Files, FolderTree, HardDrive, LoaderCircle, MessagesSquare, Plug, Square, SquarePen, type LucideIcon } from 'lucide-react';
+import { CircleAlert, Files, FolderTree, LoaderCircle, MessagesSquare, Plug, Square, SquarePen } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ChatSession } from '../../../packages/domain/src/chat';
 import { HARNESS_NAMES, type RuntimeOption } from '../../../packages/domain/src/runtimes';
@@ -14,6 +14,7 @@ import { ArtifactsPanel } from './ArtifactsPanel';
 import { ArtifactViewer } from './ArtifactViewer';
 import { DriveFiles, DriveViewer, type DriveFile } from './DriveFiles';
 import { useChatAttachments } from './useChatAttachments';
+import { GoogleDriveIcon, type IconComponent } from './ui/BrandIcons';
 import { PanelResizer, usePanelSettings } from './ui/PanelSettings';
 import { useMyRepositories } from './useMyRepositories';
 
@@ -27,10 +28,10 @@ function ago(iso: string) {
 
 type Section = 'chats' | 'files' | 'drive' | 'artifacts' | 'local';
 /** Everything the person works with sits in the left sidebar; the right side only previews what they open. */
-const SECTIONS: { id: Section; title: string; icon: LucideIcon; show: string }[] = [
+const SECTIONS: { id: Section; title: string; icon: IconComponent; show: string }[] = [
   { id: 'chats', title: 'Chats', icon: MessagesSquare, show: 'Show chats panel' },
   { id: 'files', title: 'Repositories', icon: FolderTree, show: 'Show repositories panel' },
-  { id: 'drive', title: 'Google Drive', icon: HardDrive, show: 'Show Google Drive panel' },
+  { id: 'drive', title: 'Google Drive', icon: GoogleDriveIcon, show: 'Show Google Drive panel' },
   { id: 'local', title: 'Local Connect', icon: Plug, show: 'Show local panel' },
   { id: 'artifacts', title: 'Artifacts', icon: Files, show: 'Show artifacts panel' },
 ];
@@ -235,10 +236,10 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, rechec
   return <div className={`chat-page${viewer ? ' has-preview' : ''}${collapsed ? ' chats-collapsed' : ''}${mobile && sheetOpen ? ' sheet-open' : ''}${chats.resizing || preview.resizing ? ' is-resizing' : ''}`} style={{ gridTemplateColumns: `${collapsed ? 48 : chats.width}px minmax(0, 1fr) ${viewer ? preview.width : 0}px` }}>
     <aside className={`chat-sessions${chats.resizing ? ' is-resizing' : ''}`} aria-label="Sidebar">
       {collapsed ? <div className="sidebar-rail" role="toolbar" aria-label="Sidebar sections">
-        {SECTIONS.map(entry => <button key={entry.id} type="button" className="ghost icon-button local-rail-toggle" aria-label={entry.show} aria-expanded={false} aria-controls={`sidebar-${entry.id}`} onClick={() => show(entry.id)}><entry.icon size={16} aria-hidden="true" /></button>)}
+        {SECTIONS.map(entry => <button key={entry.id} type="button" className="ghost icon-button local-rail-toggle" aria-label={entry.show} aria-expanded={false} aria-controls={`sidebar-${entry.id}`} onClick={() => show(entry.id)}><entry.icon size={16} /></button>)}
       </div> : <>
         <div className="sidebar-tabs" role="tablist" aria-label="Sidebar sections">
-          {SECTIONS.map(entry => <button key={entry.id} type="button" role="tab" className="ghost icon-button" title={entry.title} aria-label={entry.title} aria-selected={section === entry.id} aria-controls={`sidebar-${entry.id}`} onClick={() => entry.id === 'artifacts' ? showArtifacts() : show(entry.id)}><entry.icon size={16} aria-hidden="true" /></button>)}
+          {SECTIONS.map(entry => <button key={entry.id} type="button" role="tab" className="ghost icon-button" title={entry.title} aria-label={entry.title} aria-selected={section === entry.id} aria-controls={`sidebar-${entry.id}`} onClick={() => entry.id === 'artifacts' ? showArtifacts() : show(entry.id)}><entry.icon size={16} /></button>)}
         </div>
         <div className="chat-sessions-header"><h1>{SECTIONS.find(entry => entry.id === section)!.title}</h1>
           <button type="button" className="ghost icon-button" aria-label="Collapse sidebar" aria-expanded onClick={() => mobile ? setSheetOpen(false) : chats.collapse()}>{mobile ? '×' : '‹'}</button></div>

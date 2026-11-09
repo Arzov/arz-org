@@ -1,6 +1,7 @@
-import { Copy, HardDrive } from 'lucide-react';
+import { Copy } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { ApiError, failureMessage, request } from './api';
+import { GoogleDriveIcon } from './ui/BrandIcons';
 import { Button } from './ui/Button';
 import { ConnectorCard } from './ui/ConnectorCard';
 
@@ -76,7 +77,7 @@ export function GoogleDriveCard({ onSessionExpired, navigate = url => window.loc
   const admin = status.admin;
   const state = status.connected ? { label: 'Connected', tone: 'success' as const } : status.needsReconnect ? { label: 'Reconnect needed', tone: 'warning' as const } : { label: status.configured ? 'Not connected' : 'Not set up', tone: 'neutral' as const };
   const setup = admin && (editing || !status.configured);
-  return <ConnectorCard id="google-drive" icon={HardDrive} title="Google Drive" state={state}>
+  return <ConnectorCard id="google-drive" icon={GoogleDriveIcon} title="Google Drive" state={state}>
     <p>Your Google account's drives and shared drives: you and your agents reach the files your account can, nothing more.</p>
     {outcome && <p className={outcome.tone === 'error' ? 'error' : 'notice'} role="status">{outcome.text}</p>}
     {status.connected && <p><code>{status.account}</code></p>}

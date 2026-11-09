@@ -1,4 +1,4 @@
-import { ChevronRight, File as FileIcon, Folder, HardDrive, Plus, RefreshCw, Search, Upload, X } from 'lucide-react';
+import { ChevronRight, File as FileIcon, Files, Folder, Plus, RefreshCw, Search, Upload, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { ApiError, failureMessage, request } from './api';
 import { downloadFile } from './artifactDownload';
@@ -173,7 +173,7 @@ export function DriveViewer({ file, onBack, onSessionExpired }: { file: DriveFil
     <FilePane name={file.name} label="file" previewPath={`${path}/preview`} renderPath={`${path}/render`} onBack={onBack} onSessionExpired={onSessionExpired}
       save={signal => downloadFile(`${path}/download`, file.name, signal)}
       actions={[
-        { label: 'Save to Artifacts', icon: HardDrive, onSelect: () => { setNote(''); setError(''); void json<{ artifact: { name: string } }>(`${path}/import`, {}).then(result => setNote(`Saved to Artifacts as ${result.artifact.name}.`)).catch(caught => { if (caught instanceof ApiError && caught.status === 401) onSessionExpired(); else setError(caught instanceof ApiError && caught.detail ? caught.detail : 'Unable to save that to Artifacts.'); }); } },
+        { label: 'Save to Artifacts', icon: Files, onSelect: () => { setNote(''); setError(''); void json<{ artifact: { name: string } }>(`${path}/import`, {}).then(result => setNote(`Saved to Artifacts as ${result.artifact.name}.`)).catch(caught => { if (caught instanceof ApiError && caught.status === 401) onSessionExpired(); else setError(caught instanceof ApiError && caught.detail ? caught.detail : 'Unable to save that to Artifacts.'); }); } },
         ...file.webViewLink ? [{ label: 'Open in Google Drive', onSelect: () => { window.open(file.webViewLink!, '_blank', 'noopener,noreferrer'); } }] : [],
       ]} />
   </>;

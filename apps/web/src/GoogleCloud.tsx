@@ -1,7 +1,7 @@
-import { Cloud } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import type { GcloudProject, GcloudStatus } from '../../../packages/runner/src/gcloud-auth';
 import { ApiError, failureMessage, request } from './api';
+import { GoogleCloudIcon } from './ui/BrandIcons';
 import { Button } from './ui/Button';
 import { ConnectorCard } from './ui/ConnectorCard';
 import { SearchSelect } from './ui/SearchSelect';
@@ -64,7 +64,7 @@ export function GoogleCloudCard({ onSessionExpired }: { onSessionExpired: () => 
     : status.connected ? { label: `Connected as ${status.account ?? 'an account'}`, tone: 'success' as const } : { label: 'Not connected', tone: 'neutral' as const };
   const options = (projects ?? []).map(project => ({ value: project.id, label: project.name === project.id ? project.id : `${project.name} (${project.id})` }));
   const current = status?.project && !options.some(option => option.value === status.project) ? [{ value: status.project, label: status.project }, ...options] : options;
-  return <ConnectorCard id="gcloud" icon={Cloud} title="Google Cloud" state={state}>
+  return <ConnectorCard id="gcloud" icon={GoogleCloudIcon} title="Google Cloud" state={state}>
     <p className="muted">Your Google account for the <code>gcloud</code> CLI: you and your agents manage Google Cloud with exactly the permissions your account has there.</p>
     {status && !status.installed && <p className="notice is-warning">The Google Cloud CLI is not installed in this runtime. Rebuild the container image.</p>}
     {status?.needsReconnect && <p className="notice is-warning" role="status">Google ended this sign-in (it was revoked, or your organization asks you to sign in again). Connect again to keep using Google Cloud.</p>}
