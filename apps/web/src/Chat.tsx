@@ -246,7 +246,7 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, rechec
           <div className="chat-sessions-body">{sessionList}</div>
         </div>
         <div {...panelProps('files')}>
-          <RepositoryFiles onOpen={file => openPreview({ ...file, kind: 'file' })} onSessionExpired={onSessionExpired} />
+          <RepositoryFiles active={section === 'files'} onOpen={file => openPreview({ ...file, kind: 'file' })} onSessionExpired={onSessionExpired} />
         </div>
         <div {...panelProps('artifacts')}>
           {section === 'artifacts' && <ArtifactsPanel projects={projects} focusArtifact={artifactFocus} onFocusCleared={() => setArtifactFocus(null)} onOpen={artifact => openPreview({ kind: 'artifact', id: artifact.id, name: artifact.name })} onSessionExpired={onSessionExpired} />}

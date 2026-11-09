@@ -77,6 +77,53 @@ it('still browses worktrees when GitHub is not connected, and says why other rep
   expect(screen.getByText('Connect GitHub in Connectors to see repositories.')).toBeInTheDocument();
 });
 
+it('shows a failed branch read with a way to try again instead of keeping it as an empty list', async () => {
+  let fail = true;
+  const fetchMock = vi.fn(async (url: string) => {
+    const parsed = new URL(url, 'http://localhost');
+    if (parsed.pathname === '/api/worktrees/mine') return json({ worktrees: [] });
+    if (parsed.pathname === '/api/repositories') return json({ repositories: [{ fullName: 'acme/web', defaultBranch: 'main' }] });
+    if (parsed.pathname === '/api/repositories/acme/web/branches') return fail ? json({ error: 'GitHub is busy' }, 503) : json({ branches: ['main', 'dev'] });
+    if (parsed.pathname === '/api/repositories/acme/web/tree') return json({ entries: [entry('README.md')], truncated: false });
+    return json({}, 404);
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  render(<RepositoryFiles onOpen={vi.fn()} onSessionExpired={vi.fn()} />);
+  expect(await screen.findByRole('alert')).toHaveTextContent('Unable to load the branches.');
+  expect(screen.queryByText('Loading branches…')).toBeNull();
+  const reads = () => fetchMock.mock.calls.filter(([url]) => String(url) === '/api/repositories/acme/web/branches').length;
+  expect(reads()).toBe(1);
+  fail = false;
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  expect(await screen.findByRole('list', { name: 'Files in acme/web · main' })).toBeInTheDocument();
+  expect(reads()).toBe(2);
+});
+
+it('reads worktrees and branches again when the panel comes back or Refresh is pressed, so branches made meanwhile show up', async () => {
+  let worktrees = [worktree('aaaa1111')];
+  let branches = ['main', 'topic-aaaa1111'];
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    const parsed = new URL(url, 'http://localhost');
+    if (parsed.pathname === '/api/worktrees/mine') return json({ worktrees });
+    if (parsed.pathname === '/api/repositories') return json({ repositories: [{ fullName: 'acme/web', defaultBranch: 'main' }] });
+    if (parsed.pathname === '/api/repositories/acme/web/branches') return json({ branches });
+    if (parsed.pathname.endsWith('/tree')) return json({ entries: [entry('README.md')], truncated: false });
+    return json({}, 404);
+  }));
+  const view = render(<RepositoryFiles active onOpen={vi.fn()} onSessionExpired={vi.fn()} />);
+  const branch = await screen.findByRole('combobox', { name: 'Branch' });
+  await waitFor(async () => expect((await optionsOf(userEvent, branch)).labels).toEqual(['topic-aaaa1111 · worktree', 'main']));
+  // An agent pushes a branch and starts a worktree while the person looks at something else.
+  branches = ['main', 'topic-aaaa1111', 'feat/new'];
+  worktrees = [worktree('aaaa1111'), worktree('bbbb2222', { branch: 'feat/new' })];
+  view.rerender(<RepositoryFiles active={false} onOpen={vi.fn()} onSessionExpired={vi.fn()} />);
+  view.rerender(<RepositoryFiles active onOpen={vi.fn()} onSessionExpired={vi.fn()} />);
+  await waitFor(async () => expect((await optionsOf(userEvent, await screen.findByRole('combobox', { name: 'Branch' }))).labels).toEqual(['topic-aaaa1111 · worktree', 'feat/new · worktree', 'main']));
+  branches = [...branches, 'late'];
+  await userEvent.click(screen.getByRole('button', { name: 'Refresh files' }));
+  await waitFor(async () => expect((await optionsOf(userEvent, await screen.findByRole('combobox', { name: 'Branch' }))).labels).toContain('late'));
+});
+
 it('renders image previews as images, not active markup or source text', async () => {
   server({ file: { kind: 'image', path: 'logo.svg', size: 100, mime: 'image/svg+xml', dataUrl: 'data:image/svg+xml;base64,PHN2Zy8+', sensitive: false } });
   render(<FileViewer source={{ kind: 'worktree', worktreeId: 'aaaa1111' }} label="acme/web" path="logo.svg" onBack={vi.fn()} onSessionExpired={vi.fn()} />);
