@@ -142,6 +142,8 @@ export function createGoogleDrive(options: {
       tokens.delete(key(actor.organizationId, actor.id));
       return { connected: false };
     },
+    /** Drops the cached access token, for when Google answered 401 to it. */
+    forgetToken(actor: GoogleDriveActor) { tokens.delete(key(actor.organizationId, actor.id)); },
     /** A current access token for this person's Drive; a revoked or expired grant marks the connection for reconnecting. */
     async accessToken(actor: GoogleDriveActor) {
       const cached = tokens.get(key(actor.organizationId, actor.id));

@@ -21,6 +21,7 @@ import { createLocalReviewRuntime, LocalReviewError, registerLocalReviewRoutes }
 import { localConnectionOrigin, publishedOrigin } from './launcher.ts';
 import { createArtifactActions, registerArtifactRoutes } from './artifacts.ts';
 import { createGoogleDrive, registerGoogleDriveRoutes } from './google-drive.ts';
+import { createGoogleDriveFiles, registerGoogleDriveFilesRoutes } from './google-drive-files.ts';
 import { createAttachmentActions, registerAttachmentRoutes } from './attachments.ts';
 import { quarantineArtifactRun, recoverArtifactRuns, preserveArtifactWorkspace } from './artifact-recovery.ts';
 import { registerDefinitionRoutes } from './definitions.ts';
@@ -227,6 +228,7 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
     const environmentActions = createEnvironmentActions({ persistence, workspace: options.workspace, workspacesRoot: options.workspacesRoot });
     const googleDrive = createGoogleDrive({ persistence, authSecret: options.authSecret, baseUrl: options.baseUrl, now, instanceClient: options.googleDrive });
     registerGoogleDriveRoutes(server, { drive: googleDrive, baseUrl: options.baseUrl, authenticate: (request, reply) => authenticate(request, reply, true), authorize: (request, reply, admin) => authorize(request, reply, true, admin) });
+    registerGoogleDriveFilesRoutes(server, { files: createGoogleDriveFiles({ drive: googleDrive, artifacts }), authorize: (request, reply) => authorize(request, reply, true) });
     registerArtifactRoutes(server, { actions: artifacts, authorize: (request, reply) => authorize(request, reply, true) });
     registerAttachmentRoutes(server, { actions: attachments, authorize: (request, reply) => authorize(request, reply, true) });
     const worktreeActions = createWorktreeActions({ persistence, connections: options.connections, now, target: repositoryTarget, onRemoved: environmentActions.forget });

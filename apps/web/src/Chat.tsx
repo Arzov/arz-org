@@ -1,4 +1,4 @@
-import { CircleAlert, Files, FolderTree, LoaderCircle, MessagesSquare, Plug, Square, SquarePen, type LucideIcon } from 'lucide-react';
+import { CircleAlert, Files, FolderTree, HardDrive, LoaderCircle, MessagesSquare, Plug, Square, SquarePen, type LucideIcon } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ChatSession } from '../../../packages/domain/src/chat';
 import { HARNESS_NAMES, type RuntimeOption } from '../../../packages/domain/src/runtimes';
@@ -12,6 +12,7 @@ import { taskChatPrompt, type TaskChatDraft } from './taskChat';
 import { FileViewer, RepositoryFiles, type FileSource } from './RepositoryFiles';
 import { ArtifactsPanel } from './ArtifactsPanel';
 import { ArtifactViewer } from './ArtifactViewer';
+import { DriveFiles, DriveViewer, type DriveFile } from './DriveFiles';
 import { useChatAttachments } from './useChatAttachments';
 import { PanelResizer, usePanelSettings } from './ui/PanelSettings';
 import { useMyRepositories } from './useMyRepositories';
@@ -24,11 +25,12 @@ function ago(iso: string) {
   return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 
-type Section = 'chats' | 'files' | 'artifacts' | 'local';
+type Section = 'chats' | 'files' | 'drive' | 'artifacts' | 'local';
 /** Everything the person works with sits in the left sidebar; the right side only previews what they open. */
 const SECTIONS: { id: Section; title: string; icon: LucideIcon; show: string }[] = [
   { id: 'chats', title: 'Chats', icon: MessagesSquare, show: 'Show chats panel' },
   { id: 'files', title: 'Repositories', icon: FolderTree, show: 'Show repositories panel' },
+  { id: 'drive', title: 'Google Drive', icon: HardDrive, show: 'Show Google Drive panel' },
   { id: 'local', title: 'Local Connect', icon: Plug, show: 'Show local panel' },
   { id: 'artifacts', title: 'Artifacts', icon: Files, show: 'Show artifacts panel' },
 ];
@@ -76,7 +78,7 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, rechec
   const [disconnectingLocal, setDisconnectingLocal] = useState(false);
   const [connectHint, setConnectHint] = useState('');
   const [localReviewVersion, setLocalReviewVersion] = useState(0);
-  const [viewer, setViewer] = useState<{ kind: 'file'; source: FileSource; label: string; path: string } | { kind: 'artifact'; id: string; name: string } | null>(null);
+  const [viewer, setViewer] = useState<{ kind: 'file'; source: FileSource; label: string; path: string } | { kind: 'artifact'; id: string; name: string } | { kind: 'drive'; file: DriveFile } | null>(null);
   const [artifactFocus, setArtifactFocus] = useState<{ id: string; version: number } | null>(null);
   const artifactFocusVersion = useRef(0);
   const seenDrafts = useRef(new Set<string>());
@@ -248,6 +250,9 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, rechec
         <div {...panelProps('files')}>
           <RepositoryFiles active={section === 'files'} onOpen={file => openPreview({ ...file, kind: 'file' })} onSessionExpired={onSessionExpired} />
         </div>
+        <div {...panelProps('drive')}>
+          <DriveFiles active={section === 'drive'} onOpen={file => openPreview({ kind: 'drive', file })} onSessionExpired={onSessionExpired} />
+        </div>
         <div {...panelProps('artifacts')}>
           {section === 'artifacts' && <ArtifactsPanel projects={projects} focusArtifact={artifactFocus} onFocusCleared={() => setArtifactFocus(null)} onOpen={artifact => openPreview({ kind: 'artifact', id: artifact.id, name: artifact.name })} onSessionExpired={onSessionExpired} />}
         </div>
@@ -285,6 +290,7 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, rechec
       {viewer && <div className="chat-preview">
         {!mobile && resizer('preview', preview, 'left')}
         {viewer.kind === 'artifact' ? <ArtifactViewer key={viewer.id} artifactId={viewer.id} name={viewer.name} onBack={() => setViewer(null)} onSessionExpired={onSessionExpired} />
+          : viewer.kind === 'drive' ? <DriveViewer key={viewer.file.id} file={viewer.file} onBack={() => setViewer(null)} onSessionExpired={onSessionExpired} />
           : <FileViewer source={viewer.source} label={viewer.label} path={viewer.path} onBack={() => setViewer(null)} onSessionExpired={onSessionExpired} />}
       </div>}
     </div>;

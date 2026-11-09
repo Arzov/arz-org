@@ -941,3 +941,23 @@ textarea.mono, input.mono { font-family: var(--font-mono); font-size: var(--text
 /* Google Cloud connector: the default project. */
 .gcloud-project { display: grid; gap: 6px; }
 .gcloud-project p { margin: 0; }
+
+/* Google Drive in the sidebar. */
+.drive-panel { display: grid; gap: 8px; align-content: start; min-width: 0; }
+.drive-panel p { margin: 0; }
+.drive-search { display: flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 0 8px; background: var(--surface); }
+.drive-search input { flex: 1; min-width: 0; border: 0; background: transparent; padding: 6px 0; font: inherit; }
+.drive-search input:focus { outline: none; }
+.drive-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; font-size: var(--text-sm); color: var(--muted); }
+.drive-crumbs span { display: inline-flex; align-items: center; gap: 2px; }
+.drive-crumbs [aria-current] { color: var(--text); font-weight: 500; }
+.drive-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.drive-inline { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.drive-inline input { flex: 1; min-width: 0; }
+.drive-list { list-style: none; margin: 0; padding: 0; }
+.drive-row { position: relative; display: flex; flex-wrap: wrap; align-items: center; }
+.drive-row > .file-row { flex: 1; min-width: 0; }
+.drive-row > .menu-trigger { flex-shrink: 0; }
+.drive-meta { margin-left: auto; padding-left: 8px; color: var(--faint); font-size: var(--text-xs); white-space: nowrap; }
+.drive-confirm { flex-basis: 100%; display: grid; gap: 6px; padding: 8px; margin: 2px 0 6px; border: 1px solid var(--warning, #b7791f); border-radius: var(--radius-sm); font-size: var(--text-sm); }
+@media (max-width: 720px) { .drive-meta { display: none; } }
