@@ -307,6 +307,26 @@ export function createArtifactActions({ persistence, root, now }: { persistence:
 }
 export type ArtifactActions = ReturnType<typeof createArtifactActions>;
 
+/** The organization header cannot ride a frame navigation, so read-only render routes also take it as `?org=`. */
+export const organizationFromQuery = async (request: FastifyRequest) => {
+  const organization = (request.query as { org?: unknown } | undefined)?.org;
+  if (typeof organization === 'string' && organization && !request.headers[ORGANIZATION_HEADER]) request.headers[ORGANIZATION_HEADER] = organization;
+};
+
+/**
+ * Untrusted HTML for a sandboxed frame, under its own policy (not the app's): passive resources load over https so the page looks as
+ * authored, but there is no fetch/XHR, no forms, no frames, no storage, and the sandbox gives it an opaque origin with no access to Zorg.
+ * Scripts run in full (inline, data:/blob: sources and eval, which single-file apps and template runtimes need) only inside that sandbox.
+ * Links may open new tabs, which escape the sandbox like any site.
+ */
+export function sendSandboxedHtml(reply: FastifyReply, html: string, scripts: boolean) {
+  const policy = ["default-src 'none'", "style-src 'unsafe-inline' https:", 'img-src data: blob: https:', 'font-src data: https:', 'media-src data: https:',
+    ...(scripts ? ["script-src 'unsafe-inline' 'unsafe-eval' data: blob: https:"] : []), "base-uri 'none'", "form-action 'none'", "frame-ancestors 'self'",
+    `sandbox${scripts ? ' allow-scripts' : ''} allow-popups allow-popups-to-escape-sandbox`].join('; ');
+  return reply.type('text/html; charset=utf-8').header('Cache-Control', 'private, no-store').header('X-Content-Type-Options', 'nosniff')
+    .header('X-Frame-Options', 'SAMEORIGIN').header('Content-Security-Policy', policy).send(html);
+}
+
 export function registerArtifactRoutes(server: FastifyInstance, { actions, authorize }: { actions: ArtifactActions; authorize: (request: FastifyRequest, reply: FastifyReply) => Promise<Owner | undefined> }) {
   const route = (operation: (request: FastifyRequest, reply: FastifyReply, owner: Owner) => Promise<unknown>) => async (request: FastifyRequest, reply: FastifyReply) => {
     const owner = await authorize(request, reply);
@@ -358,21 +378,12 @@ export function registerArtifactRoutes(server: FastifyInstance, { actions, autho
    * single-file apps and template runtimes need): that adds no reach beyond what the page's own script already has inside
    * the sandbox. Links may open new tabs, which escape the sandbox like any site.
    */
-  // A frame navigation cannot send the organization header, so this read-only route also takes it as `?org=`.
-  const organizationFromQuery = async (request: FastifyRequest) => {
-    const organization = (request.query as { org?: unknown } | undefined)?.org;
-    if (typeof organization === 'string' && organization && !request.headers[ORGANIZATION_HEADER]) request.headers[ORGANIZATION_HEADER] = organization;
-  };
   server.get('/api/artifacts/:id/render', { onRequest: organizationFromQuery }, route(async (request, reply, owner) => {
     const query = z.strictObject({ scripts: z.literal('1').optional(), org: z.string().min(1).max(100).optional() }).safeParse(request.query);
     if (!query.success) throw bad();
     const scripts = query.data.scripts === '1';
     const html = await actions.render(owner, params(request).id);
-    const policy = ["default-src 'none'", "style-src 'unsafe-inline' https:", 'img-src data: blob: https:', 'font-src data: https:', 'media-src data: https:',
-      ...(scripts ? ["script-src 'unsafe-inline' 'unsafe-eval' data: blob: https:"] : []), "base-uri 'none'", "form-action 'none'", "frame-ancestors 'self'",
-      `sandbox${scripts ? ' allow-scripts' : ''} allow-popups allow-popups-to-escape-sandbox`].join('; ');
-    return reply.type('text/html; charset=utf-8').header('Cache-Control', 'private, no-store').header('X-Content-Type-Options', 'nosniff')
-      .header('X-Frame-Options', 'SAMEORIGIN').header('Content-Security-Policy', policy).send(html);
+    return sendSandboxedHtml(reply, html, scripts);
   }));
   server.get('/api/artifacts/:id/download', route(async (request, reply, owner) => {
     const { artifact, bytes } = await actions.read(owner, params(request).id);

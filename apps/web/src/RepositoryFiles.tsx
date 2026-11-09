@@ -29,14 +29,18 @@ const statusName: Record<string, string> = { modified: 'modified', added: 'added
  * Read-only browser of any repository the person reaches: a branch with their worktree shows the local tree (Git state,
  * ignored files); any other branch is read from GitHub with their own login. Likely secrets are flagged.
  */
-export function RepositoryFiles({ onOpen, onSessionExpired }: {
+export function RepositoryFiles({ onOpen, onSessionExpired, active = true }: {
   onOpen: (file: { source: FileSource; label: string; path: string }) => void;
   onSessionExpired: () => void;
+  /** Whether the panel is in front of the person. It stays mounted when they look at something else, so it reads again when it comes back. */
+  active?: boolean;
 }) {
   const mine = useMyRepositories(onSessionExpired);
   const [worktrees, setWorktrees] = useState<WorktreeSummary[] | null>(null);
   const [repository, setRepository] = useState('');
   const [branches, setBranches] = useState<Record<string, string[]>>({});
+  // A failed read is shown and can be tried again; it is never kept as an empty list of branches.
+  const [branchError, setBranchError] = useState<Record<string, boolean>>({});
   const [selected, setSelected] = useState('');
   const [children, setChildren] = useState<Record<string, Entry[]>>({});
   const [expanded, setExpanded] = useState<Set<string>>(new Set(['']));
@@ -48,27 +52,28 @@ export function RepositoryFiles({ onOpen, onSessionExpired }: {
     if (caught instanceof ApiError && caught.status === 401) onSessionExpired(); else then();
   }, [onSessionExpired]);
 
-  useEffect(() => {
-    void (async () => {
-      try { setWorktrees((await json<{ worktrees: WorktreeSummary[] }>('/api/worktrees/mine')).worktrees ?? []); }
-      catch (caught) { expiredOr(caught, () => { setWorktrees([]); setError(failureMessage(caught, 'Unable to load your worktrees.')); }); }
-    })();
+  const loadWorktrees = useCallback(async () => {
+    try { setWorktrees((await json<{ worktrees: WorktreeSummary[] }>('/api/worktrees/mine')).worktrees ?? []); setError(''); }
+    catch (caught) { expiredOr(caught, () => { setWorktrees(current => current ?? []); setError(failureMessage(caught, 'Unable to load your worktrees.')); }); }
   }, [expiredOr]);
+  useEffect(() => { void loadWorktrees(); }, [loadWorktrees]);
 
   // Repositories with the person's worktrees come first, then everything else their GitHub login reaches.
   const repositories = [...new Set([...(worktrees ?? []).map(entry => entry.repository), ...(mine.repositories ?? []).map(entry => entry.fullName)])];
   const ready = worktrees !== null && mine.repositories !== null;
   useEffect(() => { if (ready && !repositories.includes(repository)) setRepository(repositories[0] ?? ''); }, [ready, repositories.join('\n'), repository]);
 
-  useEffect(() => {
-    if (!repository || branches[repository]) return;
-    void (async () => {
-      let names: string[] = [];
-      try { names = (await json<{ branches: string[] }>(`${repositoryPath(repository)}/branches`)).branches ?? []; }
-      catch (caught) { if (caught instanceof ApiError && caught.status === 401) { onSessionExpired(); return; } }
-      setBranches(current => ({ ...current, [repository]: names }));
-    })();
-  }, [repository, branches, onSessionExpired]);
+  const loadBranches = useCallback(async (name: string) => {
+    try {
+      const names = (await json<{ branches: string[] }>(`${repositoryPath(name)}/branches`)).branches ?? [];
+      setBranches(current => ({ ...current, [name]: names }));
+      setBranchError(current => ({ ...current, [name]: false }));
+    } catch (caught) {
+      if (caught instanceof ApiError && caught.status === 401) { onSessionExpired(); return; }
+      setBranchError(current => ({ ...current, [name]: true }));
+    }
+  }, [onSessionExpired]);
+  useEffect(() => { if (repository && !branches[repository] && !branchError[repository]) void loadBranches(repository); }, [repository, branches, branchError, loadBranches]);
 
   const local = (worktrees ?? []).filter(entry => entry.repository === repository);
   const published = (branches[repository] ?? []).filter(name => !local.some(entry => entry.branch === name));
@@ -104,6 +109,26 @@ export function RepositoryFiles({ onOpen, onSessionExpired }: {
     if (source) void folder(source, '');
   }, [key, folder]);
 
+  /** Reads again what changes while an agent works: worktrees, the branches on GitHub and the open folder. */
+  const reload = useCallback(() => {
+    void loadWorktrees();
+    if (repository) void loadBranches(repository);
+    if (source) { setChildren({}); setExpanded(new Set([''])); void folder(source, ''); }
+  }, [loadWorktrees, loadBranches, repository, key, folder]); // eslint-disable-line react-hooks/exhaustive-deps
+  const wasActive = useRef(active);
+  useEffect(() => {
+    const returned = active && !wasActive.current;
+    wasActive.current = active;
+    if (returned) reload();
+  }, [active, reload]);
+  // Coming back to the tab after working elsewhere (an agent may have pushed a branch meanwhile).
+  useEffect(() => {
+    if (!active) return;
+    const visible = () => { if (document.visibilityState === 'visible') reload(); };
+    document.addEventListener('visibilitychange', visible);
+    return () => document.removeEventListener('visibilitychange', visible);
+  }, [active, reload]);
+
   async function toggle(entry: Entry) {
     if (entry.type !== 'dir' || !source) return;
     const next = new Set(expanded);
@@ -138,9 +163,11 @@ export function RepositoryFiles({ onOpen, onSessionExpired }: {
     <div className="files-toolbar">
       <div className="files-select">
         {options.length ? <Select id="chat-branch-select" ariaLabel="Branch" compact value={selected} onChange={setSelected} options={options} />
+          : branchError[repository] ? <p role="alert" className="muted">Unable to load the branches. <button type="button" className="link-button" onClick={() => void loadBranches(repository)}>Try again</button></p>
+          : branches[repository] ? <p role="status" className="muted">No branches to show.</p>
           : <p role="status" className="muted">Loading branches…</p>}
       </div>
-      <button type="button" className="ghost icon-button" aria-label="Refresh files" disabled={!!busy || !source} onClick={() => { if (source) { setChildren({}); setExpanded(new Set([''])); void folder(source, ''); } }}><RefreshCw size={14} aria-hidden="true" /></button>
+      <button type="button" className="ghost icon-button" aria-label="Refresh files" disabled={!!busy} onClick={reload}><RefreshCw size={14} aria-hidden="true" /></button>
     </div>
     {mine.error && <Notice tone="warning">{mine.error}</Notice>}
     {error && <Notice tone="error">{error}</Notice>}

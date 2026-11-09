@@ -28,7 +28,7 @@ export function createUserHomes(root: string, base: NodeJS.ProcessEnv = process.
       mkdirSync(home, { recursive: true, mode: 0o700 });
       // Codex refuses to start when its home folder does not exist yet.
       mkdirSync(join(home, '.codex'), { recursive: true, mode: 0o700 });
-      return { ...shared, HOME: home, CLAUDE_CONFIG_DIR: join(home, '.claude'), CODEX_HOME: join(home, '.codex'), GH_CONFIG_DIR: join(home, '.config/gh'), GIT_TERMINAL_PROMPT: '0' };
+      return { ...shared, HOME: home, CLAUDE_CONFIG_DIR: join(home, '.claude'), CODEX_HOME: join(home, '.codex'), GH_CONFIG_DIR: join(home, '.config/gh'), CLOUDSDK_CONFIG: join(home, '.config/gcloud'), CLOUDSDK_CORE_DISABLE_PROMPTS: '1', GIT_TERMINAL_PROMPT: '0' };
     },
   };
 }

@@ -451,3 +451,23 @@ export const localValidationReport = pgTable('local_validation_report', {
   check('local_validation_report_outcome', sql`${table.outcome} IN ('passed', 'changes_requested', 'blocked')`),
   check('local_validation_report_feedback', sql`length(trim(${table.feedback})) > 0 AND length(${table.feedback}) <= 8000`),
   check('local_validation_report_environment', sql`length(trim(${table.environment})) > 0 AND length(${table.environment}) <= 2000`)]);
+
+/** An organization's own Google OAuth client, for its people's Drive connections. The secret is stored sealed, never readable back. */
+export const googleDriveClient = pgTable('google_drive_client', {
+  organizationId: text('organization_id').primaryKey().references(() => organization.id, { onDelete: 'cascade' }),
+  clientId: text('client_id').notNull(),
+  clientSecretSealed: text('client_secret_sealed').notNull(),
+  configuredBy: text('configured_by').references(() => user.id, { onDelete: 'set null' }),
+  updatedAt: at('updated_at').notNull(),
+});
+
+/** One person's Drive connection in one organization: their refresh token (sealed) and the account it belongs to. */
+export const googleDriveConnection = pgTable('google_drive_connection', {
+  organizationId: text('organization_id').notNull().references(() => organization.id, { onDelete: 'cascade' }),
+  userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+  refreshTokenSealed: text('refresh_token_sealed').notNull(),
+  scope: text('scope').notNull(),
+  accountEmail: text('account_email').notNull(),
+  needsReconnect: boolean('needs_reconnect').notNull().default(false),
+  connectedAt: at('connected_at').notNull(),
+}, (table) => [primaryKey({ columns: [table.organizationId, table.userId] })]);

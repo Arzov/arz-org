@@ -6,7 +6,7 @@ import { PassThrough } from 'node:stream';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SpawnProcess } from '../../packages/runner/src/claude.ts';
 import { createCommandRunner, type CommandRunner } from '../../packages/runner/src/command.ts';
-import { codexLogin, githubLogin } from '../../packages/runner/src/device-login.ts';
+import { codexLogin, githubLogin, missingGithubScopes } from '../../packages/runner/src/device-login.ts';
 import { createOpenCodeCredentials } from '../../packages/runner/src/opencode-auth.ts';
 import { createRuntimeCatalog } from '../../packages/runner/src/catalog.ts';
 import { createGitHub, GitHubError } from '../../packages/runner/src/github.ts';
@@ -75,20 +75,38 @@ describe('device-code logins (Codex, GitHub)', () => {
   it('starts a GitHub device login after pressing Enter and reports the signed-in account', async () => {
     let login = '';
     const { spawn, spawned } = fakeSpawn((_command, args, process) => {
-      if (args[0] === 'api') return finish(process, login ? `${login}\n` : '', login ? 0 : 1);
+      if (args[0] === 'api') return finish(process, login ? `HTTP/2.0 200 OK\nX-Oauth-Scopes: repo, read:org, gist, user:email, workflow, project\n\n{"login":"${login}"}\n` : '', login ? 0 : 1);
       if (args[0] === 'auth' && args[1] === 'login') { process.stdin.on('data', () => process.stderr.write(ghOutput)); return; }
       if (args[0] === 'auth' && args[1] === 'logout') { login = ''; return finish(process, ''); }
     });
     const github = githubLogin({ spawn, env: {} });
     expect((await github.status()).connected).toBe(false);
     expect(await github.start()).toEqual({ url: 'https://github.com/login/device', code: 'AB12-CD34' });
-    expect(spawned.find((entry) => entry.args[1] === 'login')!.args).toEqual(['auth', 'login', '--hostname', 'github.com', '--git-protocol', 'https', '--web', '--skip-ssh-key', '--scopes', 'user:email']);
+    expect(spawned.find((entry) => entry.args[1] === 'login')!.args).toEqual(['auth', 'login', '--hostname', 'github.com', '--git-protocol', 'https', '--web', '--skip-ssh-key', '--scopes', 'user:email,workflow,project']);
     login = 'arzov-admin';
     github.cancel();
     expect(spawned.find((entry) => entry.args[1] === 'login')!.process.kill).toHaveBeenCalledWith('SIGTERM');
     expect(await github.status()).toEqual({ installed: true, connected: true, account: 'arzov-admin', loginPending: false });
     expect((await github.logout()).connected).toBe(false);
     expect(spawned.find((entry) => entry.args[1] === 'logout')!.args).toEqual(['auth', 'logout', '--hostname', 'github.com']);
+  });
+
+  it('asks GitHub for the permissions agents need, reports the ones a sign-in lacks, and extends it without starting over', async () => {
+    expect(missingGithubScopes('HTTP/2.0 200 OK\nX-OAuth-Scopes: gist, read:org, repo, user:email')).toEqual(['workflow', 'project']);
+    expect(missingGithubScopes('x-oauth-scopes: repo, workflow, project, user')).toEqual([]);
+    expect(missingGithubScopes('HTTP/2.0 200 OK\nContent-Type: application/json')).toBeNull();
+    let scopes = 'gist, read:org, repo, user:email';
+    const { spawn, spawned } = fakeSpawn((_command, args, process) => {
+      if (args[0] === 'api') return finish(process, `HTTP/2.0 200 OK\nX-Oauth-Scopes: ${scopes}\n\n{"login":"ada"}\n`);
+      if (args[0] === 'auth') { process.stdin.on('data', () => process.stderr.write(ghOutput)); return; }
+    });
+    const github = githubLogin({ spawn, env: {} });
+    expect(await github.status()).toEqual({ installed: true, connected: true, account: 'ada', loginPending: false, missingScopes: ['workflow', 'project'] });
+    expect(await github.start({ upgrade: true })).toEqual({ url: 'https://github.com/login/device', code: 'AB12-CD34' });
+    expect(spawned.find((entry) => entry.args[0] === 'auth')!.args).toEqual(['auth', 'refresh', '--hostname', 'github.com', '--scopes', 'user:email,workflow,project']);
+    github.cancel();
+    scopes = 'gist, read:org, repo, user:email, workflow, project';
+    expect(await github.status()).toEqual({ installed: true, connected: true, account: 'ada', loginPending: false });
   });
 
   it('reports a missing CLI, a login that never shows a code, and a timeout', async () => {

@@ -37,6 +37,9 @@ services:
       ZORG_BEHIND_PROXY: "true"
       ZORG_PUBLISH_ORIGIN: app:8080
       ZORG_BASE_URL: ${ZORG_BASE_URL:-http://localhost:3000}
+      # Optional instance-wide Google OAuth client for Drive; an organization's own client (Connectors) wins.
+      ZORG_GOOGLE_CLIENT_ID: ${ZORG_GOOGLE_CLIENT_ID:-}
+      ZORG_GOOGLE_CLIENT_SECRET: ${ZORG_GOOGLE_CLIENT_SECRET:-}
       ZORG_CONFIG_ROOT: /app
       ZORG_DATA_DIR: /data
       DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in your private .env to the matching PostgreSQL URL}

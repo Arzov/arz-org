@@ -52,6 +52,7 @@ async function start(database: Connection, dataDirectory: string, secretFile: st
     database,
     dataDirectory,
     baseUrl: process.env.ZORG_BASE_URL ?? 'http://localhost:3000',
+    googleDrive: { clientId: process.env.ZORG_GOOGLE_CLIENT_ID || undefined, clientSecret: process.env.ZORG_GOOGLE_CLIENT_SECRET || undefined },
     authSecret,
     // A server without accounts waits for first-run setup, protected by this one-time token.
     setupTokenFile: resolve(dataDirectory, 'setup-token'),
