@@ -22,6 +22,7 @@ import type { LocalValidationActions } from './local-validation.ts';
 import type { ManagementTool } from './management-tools.ts';
 import { LocalReviewError } from './local-review.ts';
 import { ConnectionError } from '../../../packages/runner/src/device-login.ts';
+import { GoogleDriveError } from './google-drive.ts';
 
 type Tasks = Awaited<ReturnType<typeof openPersistence>>['tasks'];
 type Definitions = Awaited<ReturnType<typeof openPersistence>>['definitions'];
@@ -306,7 +307,7 @@ export function registerMcpRoutes(server: FastifyInstance, options: { resolveAct
           if (error instanceof z.ZodError) return output({ error: 'Invalid arguments' }, true);
           if (error instanceof LocalValidationError) return output({ error: error.message, statusCode: error.statusCode, ...(error.reason ? { reason: error.reason } : {}) }, true);
           if (error instanceof LocalReviewError) return output({ error: error.message, statusCode: error.statusCode }, true);
-          if (error instanceof DefinitionError || error instanceof OrganizationError || error instanceof TaskError || error instanceof GitHubError || error instanceof CloneError || error instanceof IdentityError || error instanceof WorkspaceUnavailable || error instanceof ConnectionError) return output({ error: error.message }, true);
+          if (error instanceof DefinitionError || error instanceof OrganizationError || error instanceof TaskError || error instanceof GitHubError || error instanceof CloneError || error instanceof IdentityError || error instanceof WorkspaceUnavailable || error instanceof ConnectionError || error instanceof GoogleDriveError) return output({ error: error.message }, true);
           if (error instanceof WorktreeConflict) return output({ error: error.message, conflicts: error.conflicts }, true);
           throw error;
         }
