@@ -141,7 +141,7 @@ describe('definition rules', () => {
     expect(skillDescription('---\ndescription: Use it\n---\nBody')).toBe('Use it');
     expect(skillDescription('No header')).toBeUndefined();
     expect(skillDescription('---\nname: x\n---\n')).toBeUndefined();
-    expect(BUILTIN_SKILLS.map((skill) => skill.id)).toEqual(['builtin:org-definitions', 'builtin:org-delegation', 'builtin:org-gcloud', 'builtin:org-local-runner', 'builtin:org-tasks']);
+    expect(BUILTIN_SKILLS.map((skill) => skill.id)).toEqual(['builtin:org-definitions', 'builtin:org-delegation', 'builtin:org-gcloud', 'builtin:org-google-drive', 'builtin:org-local-runner', 'builtin:org-tasks']);
   });
 });
 
