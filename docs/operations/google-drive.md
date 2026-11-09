@@ -9,7 +9,9 @@ own Google account, so Google decides which drives and files each person (and th
 2. **OAuth consent screen:** choose **Internal** (Google Workspace). Internal apps need no Google verification and their tokens do not
    expire. Add the scope `https://www.googleapis.com/auth/drive`.
 3. **Credentials → Create OAuth client → Web application.** Add the **authorized redirect URI** shown in Zorg
-   (Connectors → Google Drive): `<ZORG_BASE_URL>/api/connections/google-drive/callback`.
+   (Connectors → Google Drive): `<address>/api/connections/google-drive/callback`. The address is the one you are using
+   to open Zorg, so it follows where you sign in: add one URI per address people use (for example `http://localhost:3000`
+   and your published address).
 4. In Zorg, **Connectors → Google Drive**, paste the client ID and secret and save. Zorg asks Google whether it recognizes the
    client and refuses a wrong ID or secret. The secret is stored encrypted and is never shown again.
 5. If your Workspace restricts third-party apps, a Workspace administrator must also mark the client as trusted
@@ -30,4 +32,7 @@ An organization that adds its own client uses that one. Changing the client ID d
 - **Reconnecting:** if Google revokes or expires a person's grant, their card shows *Reconnect needed*.
 - **Storage:** refresh tokens are sealed with AES-256-GCM using a key derived from the server's authentication secret.
   Access tokens live only in memory.
-- **Redirect address:** it must be exactly the one shown in Zorg, over HTTPS (or `http://localhost` for local use).
+- **Redirect address:** it must be exactly the one shown in Zorg, over HTTPS (or `http://localhost` for local use). Zorg
+  uses the address the person signs in from, so it needs no setting per organization. Only an address this server is known
+  to answer at is honored: `ZORG_BASE_URL` and the running publication (Publishing). Any other address falls back to
+  `ZORG_BASE_URL`, and after Google the person returns to the same address they started from.
