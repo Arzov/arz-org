@@ -97,6 +97,12 @@ export function createGoogleDriveFiles(options: { drive: GoogleDrive; artifacts:
       }
       return drives.sort((a, b) => a.name.localeCompare(b.name));
     },
+    /** A new shared drive; Google (and the Workspace administrator's policy) decides whether this account may create one. The request ID makes a retry safe. */
+    async createDrive(actor: GoogleDriveActor, name: string) {
+      if (!validName(name)) throw bad('That name is not valid.');
+      const created = await json<{ id?: string; name?: string }>(actor, `${API}/drives?requestId=${randomBytes(16).toString('hex')}&fields=${encodeURIComponent('id,name')}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) });
+      return { id: created.id ?? '', name: created.name ?? name };
+    },
     /** A folder's contents (`root` for My Drive, `shared` for what was shared with the person) or a search across everything they reach. */
     async list(actor: GoogleDriveActor, input: { parent?: string; driveId?: string; search?: string; pageToken?: string }) {
       const parent = input.parent ?? 'root';
@@ -155,6 +161,15 @@ export function createGoogleDriveFiles(options: { drive: GoogleDrive; artifacts:
     async rename(actor: GoogleDriveActor, fileId: string, name: string) {
       if (!validName(name)) throw bad('That name is not valid.');
       return file(await json<Raw>(actor, `${API}/files/${id(fileId)}?supportsAllDrives=true&fields=${encodeURIComponent(FIELDS)}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) }));
+    },
+    /** Moves a file or folder under another folder (or shared drive root), keeping its ID so existing links keep working. Google decides whether this account may. */
+    async move(actor: GoogleDriveActor, fileId: string, destination: string) {
+      const target = id(fileId);
+      const parent = destination === 'root' ? 'root' : id(destination);
+      const current = await json<{ parents?: string[] }>(actor, `${API}/files/${target}?supportsAllDrives=true&fields=parents`);
+      const params = new URLSearchParams({ supportsAllDrives: 'true', fields: FIELDS, addParents: parent });
+      if (current.parents?.length) params.set('removeParents', current.parents.join(','));
+      return file(await json<Raw>(actor, `${API}/files/${target}?${params}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: '{}' }));
     },
     /** Sends to Google's trash, where it can be restored; there is no permanent delete here. */
     async trash(actor: GoogleDriveActor, fileId: string) {
