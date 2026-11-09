@@ -33,6 +33,19 @@ RUN arch="${TARGETARCH:-$(dpkg --print-architecture)}" && cd /tmp \
   && grep " gh_${GH_VERSION}_linux_${arch}.tar.gz\$" "gh_${GH_VERSION}_checksums.txt" | sha256sum -c - \
   && tar -xzf "gh_${GH_VERSION}_linux_${arch}.tar.gz" && install -m 0755 "gh_${GH_VERSION}_linux_${arch}/bin/gh" /usr/local/bin/gh \
   && rm -rf /tmp/gh_* && mkdir -p /home/node/users && chown -R node:node /home/node
+# Google Cloud CLI from the official archive, verified against its checksum. The arm64 archive ships no Python, so the image carries one
+# for both. Update checks and telemetry stay off: the root filesystem is read-only and each person's sign-in lives in their own home.
+ARG GCLOUD_VERSION=542.0.0
+ENV CLOUDSDK_PYTHON=/usr/bin/python3 CLOUDSDK_COMPONENT_MANAGER_DISABLE_UPDATE_CHECK=true CLOUDSDK_CORE_DISABLE_USAGE_REPORTING=true
+RUN apt-get update && apt-get install -y --no-install-recommends python3 && rm -rf /var/lib/apt/lists/* \
+  && arch="${TARGETARCH:-$(dpkg --print-architecture)}" && cd /tmp \
+  && case "$arch" in \
+    amd64) gc_arch=x86_64; gc_sha=00ec6884f6eaae8f638998dca4905798f8871e6e2e58683a184880948cacc11a ;; \
+    arm64) gc_arch=arm; gc_sha=7c8dde414d73124ae306ca802fd8653e72a529d3713d028ac28ca7ca1a35a7a4 ;; \
+    *) echo "unsupported architecture $arch" >&2; exit 1 ;; esac \
+  && curl -fsSLo gcloud.tgz "https://dl.google.com/dl/cloudsdk/channels/rapid/downloads/google-cloud-cli-${GCLOUD_VERSION}-linux-${gc_arch}.tar.gz" && echo "${gc_sha}  gcloud.tgz" | sha256sum -c - \
+  && tar -xzf gcloud.tgz -C /opt && rm -f gcloud.tgz && rm -rf /opt/google-cloud-sdk/platform/bundledpythonunix \
+  && ln -s /opt/google-cloud-sdk/bin/gcloud /usr/local/bin/gcloud
 # Publishing: ngrok from the vendor's signed apt repository (no checksum is published for its archives), and Cloudflare Tunnel (on the person's own domain). Pinned and verified against the published checksums.
 ARG CLOUDFLARED_VERSION=2026.10.5
 RUN arch="${TARGETARCH:-$(dpkg --print-architecture)}" && cd /tmp \

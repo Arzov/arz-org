@@ -7,6 +7,7 @@ import type { createOpenCodeCredentials } from '../../../packages/runner/src/ope
 import { CloneError, type createClones } from '../../../packages/runner/src/clones.ts';
 import type { createWorktrees } from '../../../packages/runner/src/worktrees.ts';
 import { ClaudeAuthError, type ClaudeAuth } from '../../../packages/runner/src/claude-auth.ts';
+import { GcloudError, type GcloudAuth } from '../../../packages/runner/src/gcloud-auth.ts';
 import { IdentityError, type createGitIdentity } from '../../../packages/runner/src/git-identity.ts';
 import { previewBytes, SECRET_NAME } from './file-preview.ts';
 import { TaskError } from '../../../packages/domain/src/tasks.ts';
@@ -18,6 +19,8 @@ export interface Connections {
   catalog?: { options(): Promise<RuntimeOption[]>; invalidate(): void };
   codex?: DeviceLogin;
   github?: DeviceLogin;
+  /** The person's own Google Cloud CLI sign-in: Google's IAM decides what they and their agents can do. */
+  gcloud?: GcloudAuth;
   /** The person's Git identity: their GitHub account's, then whatever they choose. */
   gitIdentity?: ReturnType<typeof createGitIdentity>;
   /** What the person may do in each repository, as GitHub tells them. */
@@ -36,6 +39,7 @@ const repositoryParams = z.strictObject({ owner: z.string().min(1).max(100), nam
 const codeInput = z.strictObject({ code: z.string().max(4096) });
 const browseQuery = z.object({ ref: z.string().min(1).max(255), path: z.string().max(512).default('') });
 const usageQuery = z.object({ refresh: z.string().optional(), harness: z.enum(HARNESSES).optional() });
+const projectInput = z.strictObject({ project: z.string().min(1).max(100) });
 const identityInput = z.strictObject({ name: z.string().max(200), email: z.string().max(300) });
 type Authorize = (request: FastifyRequest, reply: FastifyReply) => Promise<{ id: string; name?: string; organizationId?: string; role?: string } | undefined>;
 type Service = keyof Connections;
@@ -59,7 +63,7 @@ export function registerConnectionRoutes(server: FastifyInstance, options: {
       used.add(mine);
       try { return await operation(service as NonNullable<Connections[K]>, request, mine); }
       catch (error) {
-        if (error instanceof ConnectionError || error instanceof GitHubError || error instanceof ClaudeAuthError || error instanceof CloneError || error instanceof IdentityError) return reply.code(error.statusCode).send({ error: error.message });
+        if (error instanceof ConnectionError || error instanceof GitHubError || error instanceof ClaudeAuthError || error instanceof CloneError || error instanceof IdentityError || error instanceof GcloudError) return reply.code(error.statusCode).send({ error: error.message });
         if (error instanceof z.ZodError) return reply.code(400).send({ error: 'Invalid request' });
         if (error instanceof Error && error.message === 'Invalid provider or API key') return reply.code(400).send({ error: error.message });
         throw error;
@@ -68,7 +72,7 @@ export function registerConnectionRoutes(server: FastifyInstance, options: {
   }
   const changed = (mine: Connections) => mine.catalog?.invalidate();
 
-  server.addHook('onClose', async () => { for (const mine of used) { mine.claude?.cancel(); mine.codex?.cancel(); mine.github?.cancel(); } });
+  server.addHook('onClose', async () => { for (const mine of used) { mine.claude?.cancel(); mine.codex?.cancel(); mine.github?.cancel(); mine.gcloud?.cancel(); } });
   server.get('/api/runtime/claude', route('claude', async (auth) => ({ status: await auth.status() })));
   server.post('/api/runtime/claude/login', route('claude', (auth) => auth.startLogin()));
   server.post('/api/runtime/claude/login/code', route('claude', async (auth, request, mine) => { const status = await auth.submitCode(codeInput.parse(request.body).code); changed(mine); return { status }; }));
@@ -87,6 +91,13 @@ export function registerConnectionRoutes(server: FastifyInstance, options: {
     server.post(`/api/runtime/${name}/login/cancel`, route(name, async (service, _request, mine) => { service.cancel(); changed(mine); return { status: await service.status() }; }));
     server.post(`/api/runtime/${name}/logout`, route(name, async (service, _request, mine) => { const status = await service.logout(); changed(mine); return { status }; }));
   }
+  server.get('/api/runtime/gcloud', route('gcloud', async (auth) => ({ status: await auth.status() })));
+  server.post('/api/runtime/gcloud/login', route('gcloud', (auth) => auth.startLogin()));
+  server.post('/api/runtime/gcloud/login/code', route('gcloud', async (auth, request) => ({ status: await auth.submitCode(codeInput.parse(request.body).code) })));
+  server.post('/api/runtime/gcloud/login/cancel', route('gcloud', async (auth) => { auth.cancel(); return { status: await auth.status() }; }));
+  server.post('/api/runtime/gcloud/logout', route('gcloud', async (auth) => ({ status: await auth.logout() })));
+  server.get('/api/runtime/gcloud/projects', route('gcloud', async (auth) => ({ projects: await auth.projects() })));
+  server.put('/api/runtime/gcloud/project', route('gcloud', async (auth, request) => ({ status: await auth.setProject(projectInput.parse(request.body).project) })));
   // Taken from the GitHub account once it is connected (never over the person's own choice), and editable by them.
   server.get('/api/runtime/github/identity', route('gitIdentity', async (identity, _request, mine) => {
     const connected = (await mine.github?.status().catch(() => null))?.connected;

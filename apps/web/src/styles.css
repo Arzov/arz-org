@@ -937,3 +937,7 @@ textarea.mono, input.mono { font-family: var(--font-mono); font-size: var(--text
 .drive-steps { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: var(--text-sm); }
 .drive-redirect { display: flex; align-items: center; gap: 8px; margin-top: 4px; min-width: 0; }
 .drive-redirect code { min-width: 0; overflow-wrap: anywhere; }
+
+/* Google Cloud connector: the default project. */
+.gcloud-project { display: grid; gap: 6px; }
+.gcloud-project p { margin: 0; }
