@@ -82,7 +82,8 @@ export function registerConnectionRoutes(server: FastifyInstance, options: {
   server.get('/api/runtime/options', route('catalog', async (catalog) => ({ runtimes: await catalog.options() })));
   for (const name of ['codex', 'github'] as const) {
     server.get(`/api/runtime/${name}`, route(name, async (service) => ({ status: await service.status() })));
-    server.post(`/api/runtime/${name}/login`, route(name, (service) => service.start()));
+    // `upgrade` extends the current GitHub sign-in with the permissions it lacks instead of starting over.
+    server.post(`/api/runtime/${name}/login`, route(name, (service, request) => service.start({ upgrade: (request.body as { upgrade?: unknown } | null | undefined)?.upgrade === true })));
     server.post(`/api/runtime/${name}/login/cancel`, route(name, async (service, _request, mine) => { service.cancel(); changed(mine); return { status: await service.status() }; }));
     server.post(`/api/runtime/${name}/logout`, route(name, async (service, _request, mine) => { const status = await service.logout(); changed(mine); return { status }; }));
   }

@@ -33,6 +33,27 @@ describe('device-code connections (Codex, GitHub)', () => {
     expect(await screen.findByText('Not connected')).toBeInTheDocument();
   });
 
+  it('offers to add the permissions a GitHub sign-in lacks, shows the code, and settles once they are granted', async () => {
+    let state: { installed: boolean; connected: boolean; account: string | null; loginPending: boolean; missingScopes?: string[] } = { installed: true, connected: true, account: 'ada', loginPending: false, missingScopes: ['workflow', 'project'] };
+    const fetchMock = vi.fn(async (path: string, init?: RequestInit) => {
+      if (path.endsWith('/login')) { state = { ...state, loginPending: true }; return json({ url: 'https://github.com/login/device', code: 'AB12-CD34' }); }
+      if (init?.method === 'GET' && state.loginPending) { state = { installed: true, connected: true, account: 'ada', loginPending: false }; return json({ status: { ...state, loginPending: true, missingScopes: ['workflow', 'project'] } }); }
+      return json({ status: state });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<DeviceConnection name="github" title="GitHub" description="Your account." onSessionExpired={vi.fn()} pollMs={10} />);
+    expect(await screen.findByText(/lacks permissions your agents need/)).toHaveTextContent('workflow, project');
+    expect(screen.getByRole('button', { name: 'Disconnect' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Update permissions' }));
+    const login = fetchMock.mock.calls.find(([path]) => String(path).endsWith('/login'))!;
+    expect(JSON.parse(String((login[1] as RequestInit).body))).toEqual({ upgrade: true });
+    expect(await screen.findByText('AB12-CD34')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText('AB12-CD34')).toBeNull(), { timeout: 5000 });
+    expect(screen.queryByText(/lacks permissions/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Update permissions' })).toBeNull();
+    expect(screen.getByText(/Connected as ada/)).toBeInTheDocument();
+  });
+
   it('cancels a pending sign-in and reports missing CLIs, start failures and expired sessions', async () => {
     vi.stubGlobal('fetch', vi.fn(async (path: string) => {
       if (path.endsWith('/login')) return json({ url: 'https://auth.openai.com/codex/device', code: 'JID1-XU7M3' });
