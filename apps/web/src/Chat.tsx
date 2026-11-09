@@ -1,4 +1,4 @@
-import { CircleAlert, Files, FolderTree, LoaderCircle, MessagesSquare, Plug, Square, SquarePen } from 'lucide-react';
+import { CircleAlert, LoaderCircle, MessagesSquare, Plug, Square, SquarePen } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ChatSession } from '../../../packages/domain/src/chat';
 import { HARNESS_NAMES, type RuntimeOption } from '../../../packages/domain/src/runtimes';
@@ -14,7 +14,7 @@ import { ArtifactsPanel } from './ArtifactsPanel';
 import { ArtifactViewer } from './ArtifactViewer';
 import { DriveFiles, DriveViewer, type DriveFile } from './DriveFiles';
 import { useChatAttachments } from './useChatAttachments';
-import { GoogleDriveIcon, type IconComponent } from './ui/BrandIcons';
+import { ArtifactIcon, GoogleDriveIcon, RepositoryIcon, type IconComponent } from './ui/BrandIcons';
 import { PanelResizer, usePanelSettings } from './ui/PanelSettings';
 import { useMyRepositories } from './useMyRepositories';
 
@@ -30,10 +30,11 @@ type Section = 'chats' | 'files' | 'drive' | 'artifacts' | 'local';
 /** Everything the person works with sits in the left sidebar; the right side only previews what they open. */
 const SECTIONS: { id: Section; title: string; icon: IconComponent; show: string }[] = [
   { id: 'chats', title: 'Chats', icon: MessagesSquare, show: 'Show chats panel' },
-  { id: 'files', title: 'Repositories', icon: FolderTree, show: 'Show repositories panel' },
+  { id: 'files', title: 'Repositories', icon: RepositoryIcon, show: 'Show repositories panel' },
   { id: 'drive', title: 'Google Drive', icon: GoogleDriveIcon, show: 'Show Google Drive panel' },
+  { id: 'artifacts', title: 'Artifacts', icon: ArtifactIcon, show: 'Show artifacts panel' },
+  // The connection to the person's computer closes the list: it is set up once, the rest are used every day.
   { id: 'local', title: 'Local Connect', icon: Plug, show: 'Show local panel' },
-  { id: 'artifacts', title: 'Artifacts', icon: Files, show: 'Show artifacts panel' },
 ];
 
 export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, recheckMs = 45_000, taskDraft, onTaskDraftConsumed }: { catalog: CatalogData; onSessionExpired: () => void; pollMs?: number; retryMs?: number; recheckMs?: number; taskDraft?: TaskChatDraft; onTaskDraftConsumed?: () => void }) {

@@ -1,4 +1,4 @@
-import { Bot, Building2, Folder, Globe, Menu as MenuIcon, MessageSquare, PanelLeftClose, PanelLeftOpen, Plug, Puzzle, ShieldCheck, SquareKanban, Users, X } from 'lucide-react';
+import { Bot, Building2, Folder, Globe, Menu as MenuIcon, PanelLeftClose, PanelLeftOpen, Plug, Puzzle, ShieldCheck, SquareKanban, Users, X } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import type { Role, User } from './api';
 import { AgentsPage } from './Agents';
@@ -18,11 +18,12 @@ import { UsageButton } from './UsageButton';
 import type { Task } from './tasks';
 import { taskChatPrompt, type TaskChatDraft } from './taskChat';
 import { PanelResizer, usePanelSettings } from './ui/PanelSettings';
+import { WorkspaceIcon } from './ui/BrandIcons';
 import { ThemeToggle, useTheme } from './ui/Theme';
 
 const routes = [
   { key: 'overview', label: 'Overview', icon: Building2 },
-  { key: 'chat', label: 'Workspace', icon: MessageSquare },
+  { key: 'chat', label: 'Workspace', icon: WorkspaceIcon },
   { key: 'tasks', label: 'Tasks', icon: SquareKanban },
   { key: 'projects', label: 'Projects', icon: Folder },
   { key: 'agents', label: 'Agents', icon: Bot },
