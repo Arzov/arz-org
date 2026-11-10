@@ -13,6 +13,8 @@ interface Job {
   output?: { text: string; truncated: boolean };
   activity?: { at: string; text: string }[];
   sourceFiles?: { path: string; size: number; sha256: string; mode?: number }[];
+  /** The published commit the changed files build on, and the files removed since it. */
+  sourceBase?: string; sourceDeleted?: string[]; refresh?: boolean;
   guided?: { state: string; analysis?: { paths: string[]; notes?: string[] }; proposal?: Proposal; digest?: string; result?: { outcome: string; summary: string } };
 }
 interface View {
@@ -321,9 +323,6 @@ export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpir
       <div className="form-actions"><button ref={allowButton} type="button" className="primary" disabled={pending} aria-busy={pendingLabel === 'authorizing' || undefined} onClick={() => void authorize(pendingPairing.code)}>{pendingLabel === 'authorizing' ? <><LoaderCircle className="spinner" size={14} aria-hidden="true" />{connecting ? 'Waiting for the computer…' : 'Allowing…'}</> : 'Allow and start local session'}</button></div>
     </div>}
     {mode === 'connection' && devices.length > 0 && elevatedSession && <p className="notice is-warning" role="status">Administrator session: actions you approve run with full system privileges. Nothing runs without your click.</p>}
-    {mode === 'work' && devices.length > 0 && !pending && !connecting && (job ? ['failed', 'stopped'].includes(job.status) : offer.autonomy !== 'repository-user') && <div className="form-actions">
-      <button type="button" className="primary" onClick={() => void start(view)}>{job ? 'Retry local review' : 'Start local review'}</button>
-    </div>}
     {mode === 'work' && live && <div className="local-review-card-step">
       {live.sourceKind === 'worktree-snapshot' && live.sourceDigest && live.status !== 'awaiting_source_approval' && <p className="form-note">Frozen snapshot <code>{live.sourceDigest.slice(0, 12)}</code> from commit <code>{live.commitSha.slice(0, 12)}</code>.</p>}
       {live.guided?.proposal && <section aria-label="Agent-guided action">
@@ -340,10 +339,16 @@ export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpir
   // The approval appears once, ready to use, when the agent has finished its turn; the work block already says it is waiting.
   const finishing = !approvalReady;
   const expired = !!proposal && Date.parse(proposal.expiresAt) <= Date.now();
-  const approval = mode !== 'work' || !live || finishing ? null
+  // Starting (or retrying) the review is a decision for the person, so it sits in the chat under the agent's message, not in the work log.
+  const startControl = mode === 'work' && !finishing && devices.length > 0 && !pending && !connecting && (job ? ['failed', 'stopped'].includes(job.status) : offer.autonomy !== 'repository-user' || autoStarted.has(`${offer.id}:new`))
+    ? <section className="local-approval" aria-label="Local review"><p><strong>{job?.refresh ? 'The code changed. Update the review with the latest changes?' : job ? 'The local review stopped.' : 'Ready to start the review on your computer.'}</strong></p>
+      <div className="form-actions"><button type="button" className="primary" onClick={() => void start(view)}>{job?.refresh ? 'Update with latest changes' : job ? 'Retry local review' : 'Start local review'}</button></div></section> : null;
+  const approval = mode !== 'work' || !live || finishing ? startControl
     : live.status === 'awaiting_source_approval' && live.sourceDigest && live.sourceFiles ? <section className="local-approval" aria-label="Approval needed">
-      <p><strong>Approval needed:</strong> transfer this frozen snapshot <code>{live.sourceDigest.slice(0, 12)}</code> of commit <code>{live.commitSha.slice(0, 12)}</code> to your computer.</p>
-      <ul>{live.sourceFiles.slice(0, 40).map(file => <li key={file.path}><code>{file.path}</code> · {file.size} bytes</li>)}</ul>
+      {live.sourceBase
+        ? <p><strong>Approval needed:</strong> your computer gets the published commit <code>{live.sourceBase.slice(0, 12)}</code> from GitHub, and these changes from this worktree (<code>{live.sourceDigest.slice(0, 12)}</code>) are applied on top of it. Only these files are transferred.</p>
+        : <p><strong>Approval needed:</strong> transfer this frozen snapshot <code>{live.sourceDigest.slice(0, 12)}</code> of commit <code>{live.commitSha.slice(0, 12)}</code> to your computer.</p>}
+      <ul>{live.sourceFiles.slice(0, 40).map(file => <li key={file.path}><code>{file.path}</code> · {file.size} bytes</li>)}{live.sourceDeleted?.slice(0, 40).map(path => <li key={`removed:${path}`}><code>{path}</code> · removed</li>)}</ul>
       {live.sourceFiles.length > 40 && <p className="form-note">and {live.sourceFiles.length - 40} more files</p>}
       <p className="notice is-warning">Filenames cannot prove the absence of secrets. Transfer only files you intend to review on that computer.</p>
       <div className="form-actions"><button type="button" className="primary" disabled={pending} onClick={() => void approveSource(view)}>Approve transferring these files</button></div>

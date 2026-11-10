@@ -129,13 +129,19 @@ export function createWorktreeActions(options: {
       if (!service?.files || !service.revision) throw new CloneError(503, 'Worktree snapshot is unavailable');
       try {
         const headSha = await service.revision(entry.path);
-        const paths = await service.files(entry.path);
-        const snapshot = await captureWorktreeSnapshot(entry.path, paths);
-        if (await service.revision(entry.path) !== headSha || JSON.stringify(await service.files(entry.path)) !== JSON.stringify(paths)) throw new CloneError(409, 'Worktree changed during snapshot capture');
+        // Only what changed since the published commit travels; the person's computer clones that commit and applies it.
+        // A service that cannot list changes falls back to the whole tree, within the same file limits.
+        const listed = service.changes ? await service.changes(entry.path) : undefined;
+        const paths = listed?.files ?? await service.files(entry.path);
+        const snapshot = await captureWorktreeSnapshot(entry.path, paths, listed ? { base: listed.base, deleted: listed.deleted } : undefined);
+        const again = service.changes ? await service.changes(entry.path) : undefined;
+        if (await service.revision(entry.path) !== headSha || JSON.stringify(again ? [again.base, again.files, again.deleted] : await service.files(entry.path)) !== JSON.stringify(listed ? [listed.base, listed.files, listed.deleted] : paths)) throw new CloneError(409, 'Worktree changed during snapshot capture');
         return { id, repository: entry.repository, branch: entry.branch, headSha, snapshot };
       } catch (error) {
         if (error instanceof CloneError) throw error;
-        throw new CloneError(409, 'Worktree snapshot contains unsupported, sensitive or changing files');
+        // Say what was refused (a path, a size, a count): the person can fix it; the contents are never in the message.
+        const reason = error instanceof Error && /^(Sensitive snapshot path|Snapshot )/.test(error.message) ? `: ${error.message}` : '';
+        throw new CloneError(409, `Worktree snapshot contains unsupported, sensitive or changing files${reason}`);
       }
     },
 
