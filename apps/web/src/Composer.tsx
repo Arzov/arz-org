@@ -1,5 +1,5 @@
 import { ArrowUp, FileText, Folder, Paperclip, Square } from 'lucide-react';
-import { useRef, type FormEvent, type KeyboardEvent } from 'react';
+import { useLayoutEffect, useRef, type FormEvent, type KeyboardEvent } from 'react';
 import { safeAttachmentImage, type DraftChatAttachment } from './useChatAttachments';
 import type { RuntimeOption } from '../../../packages/domain/src/runtimes';
 import type { CatalogData } from './Catalog';
@@ -22,6 +22,14 @@ export function Composer({ body, onBody, choice, onChoice, agents, runtimes, run
   attachmentsBusy?: boolean; attachmentError?: string | null; onRetryAttachments?: () => void;
 }) {
   const picker = useRef<HTMLInputElement>(null);
+  const field = useRef<HTMLTextAreaElement>(null);
+  // The box grows with what is typed (the CSS caps it, then it scrolls) and shrinks back once the message is sent.
+  useLayoutEffect(() => {
+    const element = field.current;
+    if (!element) return;
+    element.style.height = 'auto';
+    element.style.height = `${element.scrollHeight}px`;
+  }, [body]);
   const attachmentLocked = attachmentsBusy || sending || locked || running;
   const available = runtimes.some(runtime => runtime.harness === choice.harness && runtime.installed && runtime.connected && runtime.models.some(model => model.id === choice.model));
   const ready = !attachmentLocked && attachments.every(item => item.status === 'ready') && (!!body.trim() || attachments.length > 0) && available;
@@ -38,7 +46,7 @@ export function Composer({ body, onBody, choice, onChoice, agents, runtimes, run
   }
   return <form className="composer" onSubmit={submit}>
     <label className="sr-only" htmlFor="chat-body">Message</label>
-    <textarea id="chat-body" rows={2} maxLength={8000} placeholder={placeholder} value={body} disabled={locked || sending} onChange={event => onBody(event.target.value)} onKeyDown={keyDown} onPaste={event => {
+    <textarea id="chat-body" ref={field} rows={2} maxLength={8000} placeholder={placeholder} value={body} disabled={locked || sending} onChange={event => onBody(event.target.value)} onKeyDown={keyDown} onPaste={event => {
       const direct = Array.from(event.clipboardData.files ?? []);
       const files = direct.length ? direct : Array.from(event.clipboardData.items ?? []).flatMap(item => { const file = item.kind === 'file' ? item.getAsFile() : null; return file ? [file] : []; });
       if (files.length && onAddFiles) { event.preventDefault(); if (!attachmentLocked) onAddFiles(files); }

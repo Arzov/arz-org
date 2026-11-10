@@ -1,4 +1,5 @@
 import { ExternalLink, LoaderCircle, Plug } from 'lucide-react';
+import { startPolling } from './polling';
 import type { IconComponent } from './ui/BrandIcons';
 import { useCallback, useEffect, useState } from 'react';
 import type { ConnectionStatus } from '../../../packages/runner/src/device-login';
@@ -36,8 +37,7 @@ export function DeviceConnection({ name, title, icon, description, note, warning
   const settled = !!status?.connected && !lacking.length;
   useEffect(() => {
     if (!login || settled) return;
-    const timer = setInterval(() => { void act(base, undefined, `Unable to read the ${title} status.`); }, pollMs);
-    return () => clearInterval(timer);
+    return startPolling(() => { void act(base, undefined, `Unable to read the ${title} status.`); }, pollMs);
   }, [login, settled, act, base, title, pollMs]);
   useEffect(() => { if (settled) setLogin(null); }, [settled]);
   useEffect(() => { if (status) onConnected?.(status.connected); }, [status?.connected]); // eslint-disable-line react-hooks/exhaustive-deps

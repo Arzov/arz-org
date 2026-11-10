@@ -662,8 +662,8 @@ textarea.mono, input.mono { font-family: var(--font-mono); font-size: var(--text
 .chat-empty p { color: var(--muted); margin: 0; }
 .composer-dock { padding: 0 24px 18px; }
 .composer { width: min(760px, 100%); margin: 0 auto; border: 1px solid var(--strong-line); border-radius: 16px; background: var(--surface); box-shadow: var(--shadow); transition: border-color var(--duration) var(--ease); }
-.composer:focus-within { border-color: color-mix(in oklch, var(--focus) 60%, var(--strong-line)); }
-.composer textarea { display: block; width: 100%; min-height: 52px; max-height: 240px; resize: none; border: 0; box-shadow: none; background: transparent; padding: 14px 16px 6px; font-size: var(--text-base); }
+.composer:focus-within { border-color: var(--focus); box-shadow: var(--shadow), 0 0 0 3px color-mix(in oklch, var(--focus) 22%, transparent); }
+.composer textarea { display: block; width: 100%; min-height: 52px; max-height: min(320px, 45vh); overflow-y: auto; resize: none; border: 0; box-shadow: none; background: transparent; padding: 14px 16px 6px; font-size: var(--text-base); }
 .composer textarea:focus-visible { box-shadow: none; outline: none; }
 .composer-bar { display: flex; align-items: center; gap: 2px; padding: 4px 8px 8px; flex-wrap: wrap; }
 .composer-bar .composer-send { margin-left: auto; width: 32px; min-width: 32px; height: 32px; padding: 0; border-radius: 50%; }
@@ -895,6 +895,8 @@ textarea.mono, input.mono { font-family: var(--font-mono); font-size: var(--text
   button.icon-button, button.icon-button.small { width: 40px; min-width: 40px; min-height: 40px; }
   .select-trigger.is-compact, .usage-button { min-height: 40px; }
   .select-item, .menu-item { min-height: 40px; }
+  .composer-bar .composer-send { width: 40px; min-width: 40px; height: 40px; }
+  .composer-attach { width: 40px; min-width: 40px; height: 40px; }
 }
 
 .local-review-card-step input[aria-label="Work folder"] { width: 100%; margin-top: 4px; }
