@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { createClaudeAuth } from '../../../packages/runner/src/claude-auth.ts';
 import { createRuntimeCatalog } from '../../../packages/runner/src/catalog.ts';
 import type { SpawnProcess } from '../../../packages/runner/src/claude.ts';
-import { createCommandRunner } from '../../../packages/runner/src/command.ts';
+import { createCommandRunner, createLimiter } from '../../../packages/runner/src/command.ts';
 import { codexLogin, githubLogin } from '../../../packages/runner/src/device-login.ts';
 import { createClones, createMirrors } from '../../../packages/runner/src/clones.ts';
 import { createGcloudAuth } from '../../../packages/runner/src/gcloud-auth.ts';
@@ -30,6 +30,7 @@ export function createPersonalServices(options: { homes: ReturnType<typeof creat
   // Every organization's worktrees, per person: /workspaces/<ORG>/<person>/<owner>/<repo>/<id>.
   const workspaces = options.workspacesRoot ?? join(options.homes.root, '..', 'workspaces');
   const services = new Map<string, Connections>();
+  const statusReads = createLimiter(2);
   // The organization's shared, read-only mirrors; every person clones from them into their own home.
   const mirrors = options.reposRoot ? createMirrors({ root: options.reposRoot }) : undefined;
   const connections: UserConnections = (userId) => {
@@ -37,17 +38,19 @@ export function createPersonalServices(options: { homes: ReturnType<typeof creat
     if (!mine) {
       const env = options.homes.env(userId);
       const run = createCommandRunner({ env, spawn: options.spawn });
+      // Reading which runtimes are signed in and how much is used starts heavy CLIs; two at a time, for everyone, keeps agent runs their processes.
+      const statusRun = createCommandRunner({ env, spawn: options.spawn, limiter: statusReads });
       // Last known runtimes and usage, in the person's own home, so they show at once even right after a restart.
       const cacheDir = join(env.HOME!, '.cache', 'zorg');
       const openCodeCredentials = createOpenCodeCredentials(env.HOME!);
       const github = githubLogin({ env, spawn: options.spawn });
       mine = {
-        claude: createClaudeAuth({ env, spawn: options.spawn }), catalog: createRuntimeCatalog({ run, cacheDir }),
+        claude: createClaudeAuth({ env, spawn: options.spawn }), catalog: createRuntimeCatalog({ run: statusRun, cacheDir }),
         codex: codexLogin({ env, spawn: options.spawn }), github, gcloud: createGcloudAuth({ env, spawn: options.spawn }), gitIdentity: createGitIdentity({ run }), access: createRepositoryAccess({ run }),
         opencode: openCodeCredentials, repositories: createGitHub({ run, identity: async () => {
           const status = await github.status();
           return status.connected ? status.account : null;
-        } }), usage: createUsageReader({ run, cacheDir, openCodeGoKey: () => openCodeCredentials.getApiKey('opencode-go') }),
+        } }), usage: createUsageReader({ run: statusRun, cacheDir, openCodeGoKey: () => openCodeCredentials.getApiKey('opencode-go') }),
         // Copying a large repository takes far longer than a status check.
         ...mirrors ? (() => {
           const long = createCommandRunner({ env, spawn: options.spawn, timeoutMs: 15 * 60_000 });

@@ -1,7 +1,7 @@
 import { HARNESSES, type Harness, type RuntimeUsage, type UsageWindow } from '../../domain/src/runtimes.ts';
-import type { CommandRunner } from './command.ts';
+import { commandCrashed, type CommandRunner } from './command.ts';
 import { join } from 'node:path';
-import { fileStore, staleWhileRevalidate } from './stale.ts';
+import { fileStore, staleWhileRevalidate, type Store } from './stale.ts';
 
 function parse(text: string): unknown {
   try { return JSON.parse(text); } catch { return undefined; }
@@ -9,9 +9,11 @@ function parse(text: string): unknown {
 const unavailable = (harness: Harness, note: string): RuntimeUsage => ({ harness, available: false, plan: null, windows: [], spend: null, note });
 
 /** `claude -p /usage` is answered locally by the CLI (no model call): one line per limit window. */
-async function claude(run: CommandRunner): Promise<RuntimeUsage> {
+/** `undefined` means the CLI could not be read (it crashed or printed nothing), which is not the same as being signed out. */
+async function claude(run: CommandRunner): Promise<RuntimeUsage | undefined> {
   const result = await run('claude', ['-p', '/usage', '--output-format', 'json']);
   if (!result) return unavailable('claude', 'Claude Code is not installed.');
+  if (commandCrashed(result) || !result.stdout.trim()) return undefined;
   const text = (parse(result.stdout) as { result?: unknown } | undefined)?.result;
   if (typeof text !== 'string') return unavailable('claude', 'Connect Claude Code to see its usage.');
   const windows = [...text.matchAll(/^(.+?): (\d+)% used(?: · resets (.+))?$/gm)]
@@ -24,7 +26,7 @@ interface CodexWindow { usedPercent?: unknown; windowDurationMins?: unknown; res
 const windowLabel = (minutes: number) => minutes === 300 ? '5-hour window' : minutes === 10080 ? 'Weekly' : minutes % 1440 === 0 ? `${minutes / 1440}-day window` : `${Math.round(minutes / 60)}-hour window`;
 
 /** Codex's app server answers `account/rateLimits/read` over JSON-RPC on stdio; it exits on end of input, so stdin stays open. */
-async function codex(run: CommandRunner): Promise<RuntimeUsage> {
+async function codex(run: CommandRunner): Promise<RuntimeUsage | undefined> {
   const requests = [
     { id: 1, method: 'initialize', params: { clientInfo: { name: 'zorg', version: '0.1.0' } } },
     { method: 'initialized' },
@@ -34,7 +36,7 @@ async function codex(run: CommandRunner): Promise<RuntimeUsage> {
   const result = await run('codex', ['app-server'], { stdin: requests, until: (stdout) => !!answer(stdout) });
   if (!result) return unavailable('codex', 'Codex is not installed.');
   const limits = (answer(result.stdout)?.result as { rateLimits?: { primary?: CodexWindow | null; secondary?: CodexWindow | null; planType?: unknown } } | undefined)?.rateLimits;
-  if (!limits) return unavailable('codex', 'Connect Codex with a ChatGPT plan to see its usage.');
+  if (!limits) return result.stdout.trim() ? unavailable('codex', 'Connect Codex with a ChatGPT plan to see its usage.') : undefined;
   const windows = [limits.primary, limits.secondary].flatMap((entry): UsageWindow[] =>
     entry && typeof entry.usedPercent === 'number' && typeof entry.windowDurationMins === 'number' ? [{
       label: windowLabel(entry.windowDurationMins), usedPercent: entry.usedPercent,
@@ -138,12 +140,21 @@ async function opencode(options: { openCodeGoKey?: () => Promise<string | null>;
  */
 export function createUsageReader(options: { run: CommandRunner; ttlMs?: number; cacheDir?: string; openCodeGoKey?: () => Promise<string | null>; fetch?: typeof globalThis.fetch }) {
   const ttlMs = options.ttlMs ?? 60_000;
-  const readers: Record<Harness, () => Promise<RuntimeUsage>> = {
+  const readers: Record<Harness, () => Promise<RuntimeUsage | undefined>> = {
     claude: () => claude(options.run), codex: () => codex(options.run),
     opencode: () => opencode({ openCodeGoKey: options.openCodeGoKey, fetch: options.fetch ?? globalThis.fetch }),
   };
-  const checks = Object.fromEntries(HARNESSES.map((harness) => [harness, staleWhileRevalidate(() => readers[harness](), {
-    ttlMs, ...options.cacheDir ? { store: fileStore<RuntimeUsage>(join(options.cacheDir, `usage-${harness}.json`)) } : {},
+  const stores = Object.fromEntries(HARNESSES.map((harness) => [harness, options.cacheDir ? fileStore<RuntimeUsage>(join(options.cacheDir, `usage-${harness}.json`)) : undefined])) as Record<Harness, Store<RuntimeUsage> | undefined>;
+  // The last reading that worked: a read that fails (the CLI crashed or could not start) keeps it instead of saying "not connected".
+  const lastGood = new Map<Harness, RuntimeUsage>(HARNESSES.flatMap((harness) => { const saved = stores[harness]?.load(); return saved?.available ? [[harness, saved] as const] : []; }));
+  const read = (harness: Harness) => async (): Promise<RuntimeUsage> => {
+    const reading = await readers[harness]();
+    if (!reading) return lastGood.get(harness) ?? unavailable(harness, 'Usage could not be read right now. Try again in a moment.');
+    if (reading.available) lastGood.set(harness, reading); else lastGood.delete(harness);
+    return reading;
+  };
+  const checks = Object.fromEntries(HARNESSES.map((harness) => [harness, staleWhileRevalidate(read(harness), {
+    ttlMs, ...stores[harness] ? { store: stores[harness] } : {},
   })])) as Record<Harness, ReturnType<typeof staleWhileRevalidate<RuntimeUsage>>>;
   return {
     usage(refresh = false, harness?: Harness): Promise<RuntimeUsage[]> {

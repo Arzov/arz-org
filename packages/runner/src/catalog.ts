@@ -1,5 +1,5 @@
 import { CLAUDE_MODELS, HARNESS_EFFORTS, HARNESS_NAMES, type RuntimeModel, type RuntimeOption } from '../../domain/src/runtimes.ts';
-import type { CommandRunner } from './command.ts';
+import { commandCrashed, type CommandRunner } from './command.ts';
 import { join } from 'node:path';
 import { fileStore, staleWhileRevalidate } from './stale.ts';
 
@@ -19,7 +19,7 @@ async function claude(run: CommandRunner): Promise<Reading> {
   }
   const models = CLAUDE_MODELS.map((id) => ({ id, label: id, efforts: [...HARNESS_EFFORTS.claude] }));
   const loggedIn = (parse(status?.stdout ?? '') as { loggedIn?: unknown } | undefined)?.loggedIn;
-  return { option: { harness: 'claude', name: HARNESS_NAMES.claude, installed: !!status, connected: loggedIn === true, models }, known: !status || typeof loggedIn === 'boolean' };
+  return { option: { harness: 'claude', name: HARNESS_NAMES.claude, installed: !!status, connected: loggedIn === true, models }, known: !status || (typeof loggedIn === 'boolean' && !commandCrashed(status)) };
 }
 
 async function codex(run: CommandRunner): Promise<Reading> {
@@ -34,7 +34,7 @@ async function codex(run: CommandRunner): Promise<Reading> {
   return { option: {
     harness: 'codex', name: HARNESS_NAMES.codex, installed: !!catalog, connected: login?.code === 0,
     models: catalog ? [{ id: 'default', label: 'Default', efforts: [...HARNESS_EFFORTS.codex] }, ...models] : [],
-  }, known: !catalog || (catalog.code !== null && !!login && login.code !== null) };
+  }, known: !catalog || (!commandCrashed(catalog) && Array.isArray(listed) && !!login && !commandCrashed(login)) };
 }
 
 async function opencode(run: CommandRunner): Promise<Reading> {
@@ -43,7 +43,7 @@ async function opencode(run: CommandRunner): Promise<Reading> {
   const models = (listed?.stdout ?? '').split('\n').map((line) => line.trim()).filter((line) => /^[A-Za-z0-9][A-Za-z0-9._-]*\/[A-Za-z0-9._:-]+$/.test(line))
     .map((id) => ({ id, label: id, efforts: [...HARNESS_EFFORTS.opencode] }));
   // Free OpenCode Zen models need no login, so an installed OpenCode is always usable.
-  return { option: { harness: 'opencode', name: HARNESS_NAMES.opencode, installed: !!listed, connected: !!listed, models }, known: !listed || listed.code === 0 };
+  return { option: { harness: 'opencode', name: HARNESS_NAMES.opencode, installed: !!listed, connected: !!listed, models }, known: !listed || (listed.code === 0 && models.length > 0) };
 }
 
 /**
