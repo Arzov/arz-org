@@ -1,4 +1,4 @@
-import { CircleAlert, LoaderCircle, MessagesSquare, Plug, Square, SquarePen } from 'lucide-react';
+import { CircleAlert, LoaderCircle, MessagesSquare, PencilLine, Plug, Square, SquarePen } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ChatSession } from '../../../packages/domain/src/chat';
 import { HARNESS_NAMES, type RuntimeOption } from '../../../packages/domain/src/runtimes';
@@ -17,6 +17,7 @@ import { useChatAttachments } from './useChatAttachments';
 import { ArtifactIcon, GoogleDriveIcon, RepositoryIcon, type IconComponent } from './ui/BrandIcons';
 import { PanelResizer, usePanelSettings } from './ui/PanelSettings';
 import { useMyRepositories } from './useMyRepositories';
+import { getChatDraft, NEW_CHAT_DRAFT, setChatDraft, useChatDrafts } from './chatDrafts';
 
 function ago(iso: string) {
   const minutes = Math.round((Date.now() - Date.parse(iso)) / 60000);
@@ -57,7 +58,10 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, rechec
   const [selected, setSelected] = useState<string | null>(null);
   const [runtimes, setRuntimes] = useState<RuntimeOption[]>([]);
   const [choice, setChoice] = useState<RuntimeChoice>({ agentKey: primary[0]?.key ?? '', harness: '', model: '', effort: '' });
-  const [body, setBody] = useState('');
+  const [body, setBody] = useState(() => getChatDraft(NEW_CHAT_DRAFT));
+  const drafts = useChatDrafts();
+  // What is typed here survives going to another screen or chat, and marks the chat list.
+  useEffect(() => { setChatDraft(NEW_CHAT_DRAFT, body); }, [body]);
   const attachmentDraft = useChatAttachments(onSessionExpired);
   const draftSession = useRef<ChatSession | null>(null);
   const submission = useRef<{ signature: string; id: string } | null>(null);
@@ -224,8 +228,9 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, rechec
   }
 
   const sessionList = sessions && (sessions.length ? <ul className="chat-session-list">{sessions.map(session => <li key={session.id}>
-        <button type="button" aria-current={selected === session.id || undefined} onClick={() => select(session.id)}>
+        <button type="button" className={drafts[session.id] && selected !== session.id ? 'has-draft' : undefined} aria-current={selected === session.id || undefined} onClick={() => select(session.id)}>
           <strong>{session.title}</strong>
+          {drafts[session.id] && selected !== session.id && <PencilLine size={13} className="session-draft" role="img" aria-label="Unsent message" />}
           <span className="session-meta">{session.projectKey ? `${projects.find(entry => entry.key === session.projectKey)?.name ?? session.projectKey} · ` : ''}{catalog.agents.find(entry => entry.key === session.agentKey)?.name ?? session.agentKey} · {HARNESS_NAMES[session.harness]} · {session.model}{session.effort ? ` · ${session.effort}` : ''} · {ago(session.updatedAt)}</span>
         </button></li>)}</ul>
         : <p className="chat-sessions-empty">No chats yet.</p>);
@@ -246,7 +251,7 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, rechec
           <button type="button" className="ghost icon-button" aria-label="Collapse sidebar" aria-expanded onClick={() => mobile ? setSheetOpen(false) : chats.collapse()}>{mobile ? '×' : '‹'}</button></div>
         {!mobile && resizer('sidebar', chats, 'right')}
         <div {...panelProps('chats')}>
-          <div className="chat-sessions-new"><button type="button" className="ghost" onClick={() => select(null)}><SquarePen size={16} aria-hidden="true" /> New chat</button></div>
+          <div className="chat-sessions-new"><button type="button" className="ghost" onClick={() => select(null)}><SquarePen size={16} aria-hidden="true" /> New chat{drafts[NEW_CHAT_DRAFT] && selected !== null && <PencilLine size={13} className="session-draft" role="img" aria-label="Unsent message" />}</button></div>
           <div className="chat-sessions-body">{sessionList}</div>
         </div>
         <div {...panelProps('files')}>

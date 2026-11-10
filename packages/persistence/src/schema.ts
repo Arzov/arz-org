@@ -110,6 +110,8 @@ export const invitation = pgTable('invitation', {
   organizationId: text('organization_id').notNull().references(() => organization.id, { onDelete: 'cascade' }),
   email: citext('email').notNull(),
   name: text('name').notNull(),
+  /** The role the person gets in the organization when they accept. */
+  role: text('role', { enum: ['admin', 'collaborator'] }).notNull().default('collaborator'),
   tokenHash: text('token_hash').notNull().unique(),
   expiresAt: at('expires_at').notNull(),
   createdBy: text('created_by').notNull().references(() => user.id),

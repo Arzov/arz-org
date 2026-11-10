@@ -7,7 +7,7 @@ import { createChatStore } from './chat.ts';
 import { createArtifactStore } from './artifacts.ts';
 import { createAttachmentStore } from './attachments.ts';
 import { createTaskStore } from './tasks.ts';
-import { createOrganizationStore } from './organizations.ts';
+import { createOrganizationStore, type OrganizationRole } from './organizations.ts';
 import { createDefinitionStore } from './definitions.ts';
 import { createSecurityStore } from './security.ts';
 import { createWorktreeStore } from './worktrees.ts';
@@ -107,21 +107,30 @@ export async function openPersistence(connection: Connection) {
       await use().update(schema.user).set({ mustChangePassword: false, updatedAt: new Date() }).where(eq(schema.user.id, id));
     },
     /** One pending invitation per organization and email; people who are already members are not invited again. */
-    issueInvitation(organizationId: string, email: string, name: string, tokenHash: string, expiresAt: Date, createdBy: string): Promise<boolean> {
+    issueInvitation(organizationId: string, email: string, name: string, tokenHash: string, expiresAt: Date, createdBy: string, role: OrganizationRole = 'collaborator'): Promise<boolean> {
       return transaction(async () => {
         const existing = await userByEmail(email);
         if (existing && await organizations.role(organizationId, existing.id)) return false;
-        await use().insert(schema.invitation).values({ organizationId, email, name, tokenHash, expiresAt, createdBy })
-          .onConflictDoUpdate({ target: [schema.invitation.organizationId, schema.invitation.email], set: { name, tokenHash, expiresAt, createdBy } });
+        await use().insert(schema.invitation).values({ organizationId, email, name, role, tokenHash, expiresAt, createdBy })
+          .onConflictDoUpdate({ target: [schema.invitation.organizationId, schema.invitation.email], set: { name, role, tokenHash, expiresAt, createdBy } });
         return true;
       });
+    },
+    /** Everyone invited to the organization who has not joined yet, soonest to expire first; expired ones stay so they can be removed. */
+    async invitations(organizationId: string) {
+      return use().select({ email: schema.invitation.email, name: schema.invitation.name, role: schema.invitation.role, tokenHash: schema.invitation.tokenHash, expiresAt: schema.invitation.expiresAt }).from(schema.invitation)
+        .where(eq(schema.invitation.organizationId, organizationId)).orderBy(schema.invitation.expiresAt);
+    },
+    /** Cancels a pending invitation: its link stops working. False when there was none. */
+    async revokeInvitation(organizationId: string, email: string): Promise<boolean> {
+      return (await use().delete(schema.invitation).where(and(eq(schema.invitation.organizationId, organizationId), eq(schema.invitation.email, email))).returning({ email: schema.invitation.email })).length > 0;
     },
     /** What an invitation link leads to, without claiming it. */
     async invitation(tokenHash: string, now: Date) {
       const row = await pendingInvitation(tokenHash, now);
       if (!row) return undefined;
       const organization = (await organizations.get(row.organizationId))!;
-      return { organization: { id: organization.id, key: organization.key, name: organization.name }, email: row.email, existingAccount: !!await userByEmail(row.email) };
+      return { organization: { id: organization.id, key: organization.key, name: organization.name }, email: row.email, role: row.role, existingAccount: !!await userByEmail(row.email) };
     },
     /** New account from an invitation: identity and collaborator membership commit with the token claim. */
     acceptInvitation(tokenHash: string, passwordHash: string, now: Date): Promise<boolean> {
@@ -130,7 +139,7 @@ export async function openPersistence(connection: Connection) {
         if (!pending || await userByEmail(pending.email)) return false;
         await use().delete(schema.invitation).where(eq(schema.invitation.tokenHash, tokenHash));
         const userId = await insertIdentity(pending.email, pending.name, passwordHash, { mustChangePassword: false });
-        await organizations.join(pending.organizationId, userId, 'collaborator', now);
+        await organizations.join(pending.organizationId, userId, pending.role, now);
         await organizations.remember(userId, pending.organizationId);
         return true;
       });
@@ -142,7 +151,7 @@ export async function openPersistence(connection: Connection) {
         if (!pending) return 'invalid' as const;
         if (pending.email.toLowerCase() !== user.email.toLowerCase()) return 'mismatch' as const;
         await use().delete(schema.invitation).where(eq(schema.invitation.tokenHash, tokenHash));
-        await organizations.join(pending.organizationId, user.id, 'collaborator', now);
+        await organizations.join(pending.organizationId, user.id, pending.role, now);
         await organizations.remember(user.id, pending.organizationId);
         return 'joined' as const;
       });

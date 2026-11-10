@@ -13,6 +13,15 @@ export const agentInput = z.strictObject({
 const files = z.record(z.string().max(300), z.string()).refine((value) => Object.keys(value).length <= 100, 'Too many files');
 export const skillInput = z.strictObject({ description: z.string().max(1024), files, note: z.string().max(800).optional() });
 export const version = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER - 1);
+/** A change to part of a skill: only what is sent changes, the rest of its files stay as they are. */
+export const skillPatchInput = z.strictObject({
+  version,
+  description: z.string().max(1024).optional(),
+  files: files.optional(),
+  edits: z.array(z.strictObject({ path: z.string().min(1).max(300), find: z.string().min(1).max(200_000), replace: z.string().max(1_000_000) })).max(100).optional(),
+  remove: z.array(z.string().min(1).max(300)).max(100).optional(),
+  note: z.string().max(800).optional(),
+});
 // JSON may escape each content character to six bytes; include bounded keys and metadata too.
 const agentBodyLimit = 256 * 1024;
 const skillBodyLimit = 6_000_000 + 256 * 1024;

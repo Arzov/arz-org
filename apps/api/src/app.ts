@@ -451,7 +451,7 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
     server.addHook('onClose', async () => { await options.publisher?.stop(); });
     registerMfaRoutes(server, { persistence, secondFactor, now, authenticate: (request, reply) => authenticate(request, reply), lock: (key, operation) => credentialLock.run(key, operation) });
     registerOrganizationRoutes(server, {
-      persistence, now, setupToken: () => setupToken,
+      persistence, now, authSecret: options.authSecret, setupToken: () => setupToken,
       authorize: (request, reply, admin = false) => authorize(request, reply, true, admin),
       authenticate: (request, reply) => authenticate(request, reply),
       onSetupComplete: () => { setupToken = undefined; if (options.setupTokenFile) void rm(options.setupTokenFile, { force: true }); },

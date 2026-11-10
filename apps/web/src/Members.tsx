@@ -1,5 +1,5 @@
-import { UserMinus } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { Copy, MailX, UserMinus } from 'lucide-react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { ApiError, failureMessage, request, roleLabels, type Role, type User } from './api';
 import { Modal } from './Modal';
 import { Badge } from './ui/Badge';
@@ -11,6 +11,8 @@ import { PageHeader } from './ui/PageHeader';
 import { Select } from './ui/Select';
 
 interface Member { userId: string; name: string; email: string; role: Role; joinedAt: string; you: boolean }
+interface PendingInvitation { email: string; name: string; role: Role; expiresAt: string; expired: boolean; invitationToken: string | null }
+const day = (value: string) => new Date(value).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
 const roleOptions = (Object.keys(roleLabels) as Role[]).map(value => ({ value, label: roleLabels[value] }));
 
 /** The server's own explanation (for example "An organization needs at least one admin."), else the fallback. */
@@ -19,9 +21,10 @@ function reason(error: unknown, fallback: string) {
 }
 const unauthorized = (error: unknown) => error instanceof ApiError && error.status === 401;
 
-export function InviteMember({ onSessionExpired }: { onSessionExpired: () => void }) {
+export function InviteMember({ onSessionExpired, onInvited }: { onSessionExpired: () => void; onInvited?: () => void }) {
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
+  const [role, setRole] = useState<Role>('collaborator');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const [invitation, setInvitation] = useState<{ link: string; expiresAt: string; published: boolean } | null>(null);
@@ -33,7 +36,7 @@ export function InviteMember({ onSessionExpired }: { onSessionExpired: () => voi
     setError('');
     setInvitation(null);
     try {
-      const response = await request('/api/invitations', { email: email.trim(), name: name.trim() });
+      const response = await request('/api/invitations', { email: email.trim(), name: name.trim(), role });
       const data = await response.json() as { invitationToken: string; expiresAt: string; origin?: string | null };
       if (!data.invitationToken || !data.expiresAt) throw new Error('Invalid invitation response');
       // A published app links to its public address; otherwise the link keeps this browser's own origin.
@@ -42,6 +45,7 @@ export function InviteMember({ onSessionExpired }: { onSessionExpired: () => voi
       setInvitation({ link: url.href, expiresAt: data.expiresAt, published: Boolean(data.origin) });
       setEmail('');
       setName('');
+      onInvited?.();
     } catch (error) {
       if (unauthorized(error)) onSessionExpired();
       else setError(reason(error, 'Unable to create an invitation. Check the details and your administrator access.'));
@@ -51,13 +55,15 @@ export function InviteMember({ onSessionExpired }: { onSessionExpired: () => voi
   }
 
   return <section className="invite-panel" aria-labelledby="invite-title">
-    <div><h2 id="invite-title">Invite a member</h2><p className="muted">Create a single-use link. Invitees join as collaborators; an admin can promote them later. Share it privately; it expires and works once.</p></div>
+    <div><h2 id="invite-title">Invite a member</h2><p className="muted">Create a single-use link and choose the role the person joins with; you can change it later. Share it privately; it expires and works once.</p></div>
     <form onSubmit={submit} aria-busy={pending}>
       <fieldset disabled={pending}>
         <label htmlFor="invite-name">Member name</label>
         <input id="invite-name" autoComplete="off" required value={name} onChange={event => setName(event.target.value)} />
         <label htmlFor="invite-email">Member email</label>
         <input id="invite-email" type="email" autoComplete="off" required value={email} onChange={event => setEmail(event.target.value)} />
+        <label htmlFor="invite-role">Role</label>
+        <Select id="invite-role" ariaLabel="Role for the new member" value={role} options={roleOptions} onChange={value => setRole(value as Role)} />
         <button type="submit" className="primary">{pending ? 'Creating invitation…' : 'Create invitation'}</button>
       </fieldset>
       {error && <p className="error" role="alert">{error}</p>}
@@ -84,7 +90,47 @@ export function MembersPage({ user, onSessionExpired, onRoleChange }: { user: Us
   const [removing, setRemoving] = useState<Member | null>(null);
   const [removeError, setRemoveError] = useState('');
   const [pending, setPending] = useState(false);
+  const [invitations, setInvitations] = useState<PendingInvitation[]>([]);
+  const [invitationOrigin, setInvitationOrigin] = useState<string | null>(null);
+  const [cancelling, setCancelling] = useState<PendingInvitation | null>(null);
   const admin = user.role === 'admin';
+
+  const loadInvitations = useCallback(() => {
+    if (!admin) return;
+    void request('/api/organization/invitations').then(async response => {
+      const data = await response.json() as { invitations?: PendingInvitation[]; origin?: string | null };
+      setInvitations(Array.isArray(data.invitations) ? data.invitations : []);
+      setInvitationOrigin(data.origin ?? null);
+    }).catch(error => { if (unauthorized(error)) onSessionExpired(); });
+  }, [admin, onSessionExpired]);
+  useEffect(loadInvitations, [loadInvitations]);
+
+  /** The same link the invitee was given: a published app links to its public address, else this browser's own. */
+  async function copyLink(invitation: PendingInvitation) {
+    setError('');
+    setNotice('');
+    if (!invitation.invitationToken) { setError('This invitation was made before its link could be copied. Cancel it and invite again.'); return; }
+    const url = new URL(window.location.pathname, invitationOrigin || window.location.origin);
+    url.hash = new URLSearchParams({ invite: invitation.invitationToken }).toString();
+    try { await navigator.clipboard.writeText(url.href); setNotice(`Invitation link for ${invitation.name} copied.`); }
+    catch { setError('Unable to copy the link. Allow clipboard access and try again.'); }
+  }
+
+  async function cancelInvitation(invitation: PendingInvitation) {
+    setPending(true);
+    setRemoveError('');
+    try {
+      await request(`/api/organization/invitations/${encodeURIComponent(invitation.email)}`, undefined, undefined, 'DELETE');
+      setInvitations(list => list.filter(item => item.email !== invitation.email));
+      setCancelling(null);
+      setNotice(`The invitation for ${invitation.name} was cancelled; its link no longer works.`);
+    } catch (error) {
+      if (unauthorized(error)) onSessionExpired();
+      else setRemoveError(reason(error, 'Unable to cancel this invitation. Reload the page and try again.'));
+    } finally {
+      setPending(false);
+    }
+  }
 
   useEffect(() => {
     setLoadError('');
@@ -146,8 +192,29 @@ export function MembersPage({ user, onSessionExpired, onRoleChange }: { user: Us
           ? <Select id={`member-role-${member.userId}`} compact ariaLabel={`Role for ${member.name}`} value={member.role} options={roleOptions} onChange={value => void changeRole(member, value as Role)} />
           : <Badge tone={member.role === 'admin' ? 'solid' : 'neutral'}>{roleLabels[member.role]}</Badge>}
         {admin && !member.you ? <Menu label={`Actions for ${member.name}`} actions={[{ label: 'Remove from organization', icon: UserMinus, danger: true, onSelect: () => { setRemoveError(''); setRemoving(member); } }]} /> : <span />}
-      </li>)}</ul>}
-    {admin && <InviteMember onSessionExpired={onSessionExpired} />}
+      </li>)}
+        {admin && invitations.map(invitation => <li className="member-row is-pending" key={`invitation-${invitation.email}`}>
+          <span className="avatar" aria-hidden="true">{invitation.name.slice(0, 1).toUpperCase()}</span>
+          <div className="member-identity">
+            <span className="member-name"><strong>{invitation.name}</strong><Badge tone={invitation.expired ? 'neutral' : 'brand'}>{invitation.expired ? 'Expired' : 'Pending'}</Badge></span>
+            <span className="member-email">{invitation.email}</span>
+          </div>
+          <span className="member-joined">{invitation.expired ? 'Expired' : 'Expires'} <time dateTime={invitation.expiresAt}>{day(invitation.expiresAt)}</time></span>
+          <Badge tone={invitation.role === 'admin' ? 'solid' : 'neutral'}>{roleLabels[invitation.role] ?? roleLabels.collaborator}</Badge>
+          <Menu label={`Actions for the invitation to ${invitation.name}`} actions={[
+            ...invitation.expired ? [] : [{ label: 'Copy invitation link', icon: Copy, onSelect: () => void copyLink(invitation) }],
+            { label: 'Cancel invitation', icon: MailX, danger: true, onSelect: () => { setRemoveError(''); setCancelling(invitation); } },
+          ]} />
+        </li>)}</ul>}
+    {admin && <InviteMember onSessionExpired={onSessionExpired} onInvited={loadInvitations} />}
+    {cancelling && <Modal title={`Cancel the invitation for ${cancelling.name}?`} busy={pending} onClose={() => setCancelling(null)}>
+      <p>The link sent to {cancelling.email} stops working. You can invite them again later.</p>
+      {removeError && <Notice tone="error">{removeError}</Notice>}
+      <div className="form-actions">
+        <Button onClick={() => setCancelling(null)} disabled={pending}>Keep invitation</Button>
+        <Button variant="danger" className="solid" onClick={() => void cancelInvitation(cancelling)} disabled={pending}>{pending ? 'Cancelling…' : 'Cancel invitation'}</Button>
+      </div>
+    </Modal>}
     {removing && <Modal title={`Remove ${removing.name}?`} busy={pending} onClose={() => setRemoving(null)}>
       <p>{removing.name} ({removing.email}) loses access to this organization immediately. Their account and other organizations are not affected.</p>
       {removeError && <Notice tone="error">{removeError}</Notice>}
