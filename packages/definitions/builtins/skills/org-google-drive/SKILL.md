@@ -1,6 +1,6 @@
 ---
 name: org-google-drive
-description: How to work in Google Drive and shared drives as the person, and when to ask them before anything changes. Always active. Use whenever the work touches Google Drive: listing, reading, creating folders, renaming, moving or reorganizing files and shared drives.
+description: How to work in Google Drive and shared drives as the person, and when to ask them before anything changes. Always active. Use whenever the work touches Google Drive: listing, reading, uploading, creating folders, renaming, moving or reorganizing files and shared drives.
 ---
 
 # Google Drive through the drive_* tools
@@ -25,6 +25,10 @@ Say what you will change, in which drive and folder, and wait for a yes. This co
 | Trashing | Recoverable from Google's trash, but still changes what people see |
 
 A request that names the exact item and destination is already the confirmation. For a reorganization, write the plan (what moves where, new names) and get approval, then do one item as a pilot, check it with `drive_list_files`, and continue. Move whole folders, not loose files, so IDs and links keep working. Create the destination shared drives (`drive_create_shared_drive`, if the person's Workspace lets them) and folders (`drive_create_folder`) first. Reading and creating folders need no question.
+
+## Uploading
+
+`drive_upload_artifact` puts an artifact of this chat into a Drive folder or shared drive as a new file (up to 10 MB; it never overwrites). Get the artifact ID with `list_artifacts`. Files you write to `artifacts/output/` become artifacts when the run ends, so upload them in the next turn; text you save with `create_artifact` can be uploaded right away. Say which folder it goes to; a request that names the destination is already the go-ahead.
 
 ## Afterwards
 
