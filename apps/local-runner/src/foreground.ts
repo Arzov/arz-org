@@ -13,8 +13,9 @@ import { createDockerLifecycle } from './lifecycle.ts';
 import { createGuidedExecutor, describeActionFailure } from './guided-executor.ts';
 import { asInvokingPerson, elevatedUser, isElevated, ownForUser } from './elevation.ts';
 import { actionDigest, parseActionProposal } from '../../../packages/domain/src/local-action-proposal.ts';
-import { materializeSnapshot, validateSnapshot } from './snapshot.ts';
-import { describeLocalCheckout, openLocalRepository } from './repository-session.ts';
+import { desktopSession } from './desktop-session.ts';
+import { applyChange, materializeSnapshot, validateChange } from './snapshot.ts';
+import { describeLocalCheckout, extractBase, openLocalRepository } from './repository-session.ts';
 import { loadRoot, stacksDirectory, toolPaths, toolsDirectory } from './config.ts';
 import { composeDefinition, composeProject, composeRunArgs, detectFromPaths, executionTarget, imageFor, serviceFor, toolVolumes, worktreeHash } from './containers.ts';
 import { boundNotes, boundPaths, describeDevices, discoverDevices } from './devices.ts';
@@ -231,6 +232,12 @@ async function inspectGuided(job: Job, signal: AbortSignal, dockerUsable: boolea
         : 'Docker is unavailable: propose installing or starting Docker first, with source and version; propose host execution only as a separate action after that is refused or impossible.']) };
 }
 
+/** The person whose desktop this is: whoever invoked `sudo`, or the one running the runner. */
+function sessionUser() {
+  if (isElevated()) return elevatedUser();
+  return process.getuid ? { uid: process.getuid(), ...process.env.HOME ? { home: process.env.HOME } : {} } : null;
+}
+
 /** Keep the exact user-selected published branch as a Git checkout for the lifetime of this review job. */
 async function prepareGuided(repository: string, branch: string, sha: string, signal: AbortSignal, asIs = false): Promise<string> {
   const local = await openLocalRepository({ repository, branch, sha, signal, asIs,
@@ -301,7 +308,9 @@ async function executeGuided(input: ReturnType<typeof parseActionProposal>, sour
   const owner = isElevated() && input.privilege === 'user' ? elevatedUser() : null;
   if (owner) ownForUser(home, owner);
   const env: NodeJS.ProcessEnv = { PATH: isElevated() ? `${basePath}:/opt/homebrew/bin:/usr/local/bin` : basePath,
-    HOME: owner?.home ?? home, TMPDIR: home, LANG: 'C.UTF-8' };
+    HOME: owner?.home ?? home, TMPDIR: home, LANG: 'C.UTF-8',
+    // A program that opens a window (an emulator, a browser, a simulator) needs the person's desktop session, as from their own terminal.
+    ...desktopSession({ env: process.env, user: sessionUser() }) };
   const identity = owner ? { uid: owner.uid, gid: owner.gid } : {};
   if (process.platform === 'win32') env.SystemRoot = process.env.SystemRoot;
   spawnEnv ??= env;
@@ -475,7 +484,7 @@ export async function runForeground(api: string, input: ForegroundInput, signal:
   progress('Computer approved; waiting for work from the app.');
   const controllers = new Map<string, AbortController>();
   const inspected = new Map<string, { repository: string; sha: string; plan: ReturnType<typeof validateLocalReviewPlan> }>();
-  const snapshots = new Map<string, { worktreeId: string; commitSha: string; digest: string; files: unknown[] }>();
+  const snapshots = new Map<string, { worktreeId: string; commitSha: string; digest: string; files: unknown[]; base?: string; deleted?: string[] }>();
   const outputs = new Map<string, ReturnType<typeof createOutputPublisher>>();
   const reports = new Map<string, (message: string) => void>();
   const guided = createGuidedExecutor({ prepare: async (repository, sha, jobSignal, binding, asIs) => {
@@ -490,7 +499,13 @@ export async function runForeground(api: string, input: ForegroundInput, signal:
       const source = join(directory, 'source');
       try {
         await mkdir(source);
-        await materializeSnapshot({ files: saved.files, digest: saved.digest }, binding.sourceDigest, source);
+        if (saved.base) {
+          // Only the changes travelled: the published commit they build on comes from GitHub, then they are applied on top of it.
+          // Git and tar run as the invoking person, so under sudo the folder must be theirs before they write into it.
+          ownForUser(source, isElevated() ? elevatedUser() : null);
+          await extractBase({ repository, base: saved.base, destination: source, signal: jobSignal, run: (file, args, runSignal) => command(file, args, runSignal, 300_000) });
+          await applyChange({ files: saved.files, digest: saved.digest, base: saved.base, deleted: saved.deleted ?? [] }, binding.sourceDigest, source);
+        } else await materializeSnapshot({ files: saved.files, digest: saved.digest }, binding.sourceDigest, source);
         if (jobSignal.aborted) throw new Error('Snapshot preparation cancelled');
         snapshots.delete(binding.id);
         return source;
@@ -527,11 +542,17 @@ export async function runForeground(api: string, input: ForegroundInput, signal:
           if (job.sourceKind === 'worktree-snapshot') {
             if (!job.sourceDigest || !job.worktreeId) throw new Error('Snapshot provenance missing');
             const data = await request(`/api/local-review/runner/jobs/${job.id}/snapshot`, undefined, token, 'GET');
-            const supplied = z.object({ worktreeId: z.string(), commitSha: z.string().regex(/^[a-f0-9]{40}$/i), digest: z.string().regex(/^[a-f0-9]{64}$/i), files: z.array(z.unknown()) }).parse(data);
+            const supplied = z.object({ worktreeId: z.string(), commitSha: z.string().regex(/^[a-f0-9]{40}$/i), digest: z.string().regex(/^[a-f0-9]{64}$/i), files: z.array(z.unknown()), base: z.string().regex(/^[a-f0-9]{40}$/i).optional(), deleted: z.array(z.string()).optional() }).parse(data);
             if (supplied.worktreeId !== job.worktreeId || supplied.commitSha.toLowerCase() !== job.commitSha.toLowerCase() || supplied.digest !== job.sourceDigest) throw new Error('Snapshot provenance mismatch');
-            const paths = validateSnapshot({ files: supplied.files, digest: supplied.digest }, job.sourceDigest).map(file => file.path);
+            const change = validateChange({ files: supplied.files, digest: supplied.digest, ...supplied.base ? { base: supplied.base, deleted: supplied.deleted ?? [] } : {} }, job.sourceDigest);
             snapshots.set(job.id, supplied);
-            evidence = { paths: boundPaths(paths), notes: [`Local ${platform()}/${arch()}`, 'Frozen unpublished worktree snapshot; these files are not a GitHub commit.', 'Review exact command effects before approving host execution.'] };
+            const frozen = 'Frozen unpublished worktree snapshot; these files are not a GitHub commit.';
+            const review = 'Review exact command effects before approving host execution.';
+            if (change.base) {
+              // The repository is read at the published commit the change builds on; the change itself is listed apart.
+              const published = await inspectGuided({ ...job, commitSha: change.base, branch: undefined } as Job, AbortSignal.any([signal, controller.signal]), dockerUsable, report);
+              evidence = { paths: published.paths, notes: boundNotes([...published.notes, `${frozen} It is the published commit ${change.base.slice(0, 12)} with ${change.files.length} changed or new file(s) and ${change.deleted.length} removed file(s) applied: changed ${change.files.slice(0, 20).map(file => file.path).join(', ') || 'none'}${change.deleted.length ? `; removed ${change.deleted.slice(0, 20).join(', ')}` : ''}.`, review]) };
+            } else evidence = { paths: boundPaths(change.files.map(file => file.path)), notes: [`Local ${platform()}/${arch()}`, frozen, review] };
           } else evidence = await inspectGuided(job, AbortSignal.any([signal, controller.signal]), dockerUsable, report);
           if (!controller.signal.aborted) await request(`/api/local-review/runner/jobs/${job.id}/analysis`, evidence, token);
           report(`Inspection sent (${evidence.paths.length} paths, ${evidence.notes.length} notes); the agent will propose the next action.`);

@@ -92,6 +92,33 @@ export function createWorktrees(options: {
       if (paths.length > 200) throw new CloneError(409, 'Worktree source file count exceeds snapshot limit');
       return paths;
     },
+    /**
+     * What differs from the last commit GitHub has: the files changed or new since the merge base with the published branch
+     * (or the default branch for a branch never pushed), and the ones removed. Unpushed commits count as changes, so a computer
+     * that clones `base` and applies this gets exactly the worktree. Bounded before any file is read.
+     */
+    async changes(path: string): Promise<{ base: string; files: string[]; deleted: string[] }> {
+      const target = resolve(path);
+      if (!owned(target)) throw new CloneError(400, 'That folder is not one of your worktrees.');
+      const git = (args: string[], bounded = false) => run('git', ['-C', target, ...args], bounded ? { until: output => output.length > 64 * 1024 } : undefined);
+      let reference = first((await git(['rev-parse', '--verify', '--quiet', '@{upstream}']))?.stdout);
+      if (!/^[a-f0-9]{40}$/i.test(reference)) {
+        const head = first((await git(['symbolic-ref', '--short', 'refs/remotes/origin/HEAD']))?.stdout);
+        reference = head ? first((await git(['rev-parse', '--verify', '--quiet', head]))?.stdout) : '';
+      }
+      if (!/^[a-f0-9]{40}$/i.test(reference)) throw new CloneError(409, 'This branch has no published commit to compare with. Push it first.');
+      const base = first((await git(['merge-base', 'HEAD', reference]))?.stdout);
+      if (!/^[a-f0-9]{40}$/i.test(base)) throw new CloneError(409, 'This branch shares no history with the published one.');
+      const diff = await git(['diff', '--name-status', '-z', '--no-renames', base], true);
+      const others = await git(['ls-files', '--others', '--exclude-standard', '-z'], true);
+      if (diff?.code !== 0 || others?.code !== 0 || diff.stdout.length > 64 * 1024 || others.stdout.length > 64 * 1024) throw new CloneError(409, 'Worktree changes cannot be safely listed');
+      const files = new Set(others.stdout.split('\0').filter(Boolean));
+      const deleted = new Set<string>();
+      const tokens = diff.stdout.split('\0').filter(Boolean);
+      for (let index = 0; index + 1 < tokens.length; index += 2) (tokens[index]!.startsWith('D') ? deleted : files).add(tokens[index + 1]!);
+      if (files.size > 200 || deleted.size > 200) throw new CloneError(409, `This worktree changed ${files.size + deleted.size} files, more than the 200 a snapshot can carry. Commit and push instead.`);
+      return { base, files: [...files], deleted: [...deleted] };
+    },
     /** A folder on a branch of the person's own copy (made and refreshed here if needed). */
     async add(input: { organization: string; repository: string; branch: string; base?: string }): Promise<Worktree> {
       const root = personal(input.organization);

@@ -44,6 +44,7 @@ export function createManagementTools(options: {
     createOffer(actor: ToolActor, worktreeId: string): Promise<unknown>;
     requestConnection(actor: ToolActor): Promise<unknown>;
     proposeGuided(actor: TaskActor, id: string, input: unknown): unknown;
+    refreshSource(actor: TaskActor, id: string): unknown;
     getJob(actor: TaskActor, id: string): { mode?: 'guided'; sourceKind?: 'published-commit' | 'worktree-snapshot'; repository: string; commitSha: string };
     getSnapshotFile(actor: TaskActor, id: string, path: string): string;
     getAgentOutput(actor: ToolActor, id: string): Promise<{ text: string; truncated: boolean }>;
@@ -115,6 +116,11 @@ export function createManagementTools(options: {
         if (!actor.sessionId) throw new ConnectionError(409, 'Local review offers require a chat session');
         const offer = await options.localReview!.createOffer(actor, worktreeId);
         return { offer, next: 'Tell the person the review card is ready in this chat; nothing has run.' };
+      });
+    registry.refresh_local_review = tool('Use after you changed files in the worktree while a local review is open and the person needs to see them (any kind of app: mobile, web, API, library). The running review holds the files approved earlier and cannot see newer edits. This ends that review and asks the person, in the chat card, whether to update it with the latest changes; on yes a new frozen snapshot is captured for their approval. The connected computer stays connected: nothing to restart or paste again. After they approve, propose the build/run actions again.',
+      z.strictObject({ jobId: z.string().uuid() }), async ({ jobId }, actor) => {
+        if (!actor.sessionId) throw new ConnectionError(409, 'Local review refresh requires a chat session');
+        return { job: options.localReview!.refreshSource(actor, jobId), next: 'Tell the person the review card asks whether to update it with the latest changes, and end your turn.' };
       });
     registry.request_local_connection = tool('Check whether the person has a computer connected through the local runner, before any local work (run, build, test or preview on their computer). When none is connected, this opens the connection panel beside the chat with the runner command; tell the person to connect there and end your turn: you resume automatically when the computer connects. Never ask them to find the panel themselves.',
       z.strictObject({}), async (_input, actor) => {

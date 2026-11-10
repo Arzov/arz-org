@@ -1,5 +1,5 @@
 import { access, appendFile, mkdir, readFile, rm } from 'node:fs/promises';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { elevatedUser, isElevated, ownForUser } from './elevation.ts';
 import { loadRoot } from './config.ts';
 
@@ -87,15 +87,9 @@ export async function describeLocalCheckout({ repository, branch, sha, signal, r
   return notes;
 }
 
-/**
- * The person's persistent checkout of exactly the selected branch at the pinned revision. A clean checkout moves
- * forward to it; uncommitted changes or local commits are never overwritten and raise a conflict instead.
- * `asIs` returns the checkout without updating it, for the person-approved Git command that resolves such a conflict.
- * Never commits, pushes or switches the branch of a checkout.
- */
-export async function openLocalRepository({ repository, branch, sha, signal, run, asIs = false }: Binding & { asIs?: boolean }) {
-  assertBinding({ repository, branch, sha });
-  const { root, worktree } = await localCheckoutPaths(repository, branch);
+/** The person's clone of the repository, cloned now if it is missing. Never moves a branch or touches their changes. */
+async function ensureClone(repository: string, signal: AbortSignal, run: Run) {
+  const { root } = await localCheckoutPaths(repository, 'main');
   const elevated = isElevated() ? elevatedUser() : null;
   const cloned = await exists(join(root, '.git'));
   if (!cloned) {
@@ -111,6 +105,20 @@ export async function openLocalRepository({ repository, branch, sha, signal, run
   }
   const git = gitIn(run, signal, root);
   await assertOrigin(git, repository, root);
+  return { root, git };
+}
+
+/**
+ * The person's persistent checkout of exactly the selected branch at the pinned revision. A clean checkout moves
+ * forward to it; uncommitted changes or local commits are never overwritten and raise a conflict instead.
+ * `asIs` returns the checkout without updating it, for the person-approved Git command that resolves such a conflict.
+ * Never commits, pushes or switches the branch of a checkout.
+ */
+export async function openLocalRepository({ repository, branch, sha, signal, run, asIs = false }: Binding & { asIs?: boolean }) {
+  assertBinding({ repository, branch, sha });
+  const { worktree } = await localCheckoutPaths(repository, branch);
+  const elevated = isElevated() ? elevatedUser() : null;
+  const { root, git } = await ensureClone(repository, signal, run);
   // Worktrees stay out of the clone's own status.
   const exclude = join(root, '.git', 'info', 'exclude');
   if (!(await readFile(exclude, 'utf8').catch(() => '')).split('\n').includes(`/${WORKTREES}/`)) {
@@ -139,4 +147,20 @@ export async function openLocalRepository({ repository, branch, sha, signal, run
   }
   if ((await here(['rev-parse', 'HEAD'])).toLowerCase() !== sha.toLowerCase()) throw new Error('Local checkout is not at the pinned revision');
   return { source };
+}
+
+/**
+ * A private copy of the published commit `base`, for an unpublished change to be applied on top of it. It comes from the person's
+ * clone (cloned now if missing) and is a plain folder with no Git link, so nothing run in it can touch the clone or its branches.
+ */
+export async function extractBase({ repository, base, destination, signal, run }: { repository: string; base: string; destination: string; signal: AbortSignal; run: Run }) {
+  assertBinding({ repository, branch: 'main', sha: base });
+  const { root, git } = await ensureClone(repository, signal, run);
+  await git(['fetch', '--no-tags', '--no-recurse-submodules', 'origin', base]).catch(() => undefined);
+  await git(['cat-file', '-e', `${base}^{commit}`]).catch(() => { throw new Error('The published commit this change builds on is not on GitHub (it may have been force-pushed away). Push the branch and start again.'); });
+  const archive = join(dirname(destination), 'base.tar');
+  try {
+    await git(['archive', '--format=tar', '-o', archive, base]);
+    await run('tar', ['-xf', archive, '-C', destination], signal);
+  } finally { await rm(archive, { force: true }); }
 }
