@@ -37,7 +37,7 @@ type Snapshot = Awaited<ReturnType<WorktreeActions['capture']>>['snapshot'];
 interface LocalReviewJob {
   id: string; taskId?: string; revisionId?: string; worktreeId?: string; offerId?: string; repository: string; branch: string; commitSha: string;
   sourceKind?: 'published-commit' | 'worktree-snapshot'; sourceDigest?: string; snapshot?: Snapshot;
-  mode?: 'guided'; autonomy?: 'repository-user';
+  mode?: 'guided'; autonomy?: 'repository-user'; refresh?: boolean;
   actorId: string; organizationId: string; deviceId: string; status: JobStatus; createdAt: Date; updatedAt: Date;
   plan?: LocalReviewPlan; planHash?: string; previewUrl?: string; failure?: z.infer<typeof localReviewFailureSchema>;
 }
@@ -45,10 +45,10 @@ const jobDto = (job: LocalReviewJob) => ({
   id: job.id, ...(job.taskId ? { taskId: job.taskId, revisionId: job.revisionId } : {}),
   ...(job.offerId ? { offerId: job.offerId } : {}),
   ...(job.worktreeId ? { worktreeId: job.worktreeId, sourceKind: job.sourceKind,
-    ...(job.snapshot ? { sourceDigest: job.sourceDigest, sourceFiles: job.snapshot.files.map(({ path, size, sha256, mode }) => ({ path, size, sha256, mode })) } : {}) } : {}), repository: job.repository, branch: job.branch,
+    ...(job.snapshot ? { sourceDigest: job.sourceDigest, sourceFiles: job.snapshot.files.map(({ path, size, sha256, mode }) => ({ path, size, sha256, mode })), ...job.snapshot.base ? { sourceBase: job.snapshot.base, sourceDeleted: job.snapshot.deleted ?? [] } : {} } : {}) } : {}), repository: job.repository, branch: job.branch,
   commitSha: job.commitSha, status: job.status, createdAt: job.createdAt.toISOString(), updatedAt: job.updatedAt.toISOString(),
   ...(job.plan ? { plan: job.plan, planHash: job.planHash } : {}), ...(job.previewUrl ? { previewUrl: job.previewUrl } : {}), ...(job.failure ? { failure: job.failure } : {}),
-  ...(job.mode ? { mode: job.mode } : {}), ...(job.autonomy ? { autonomy: job.autonomy } : {}),
+  ...(job.mode ? { mode: job.mode } : {}), ...(job.autonomy ? { autonomy: job.autonomy } : {}), ...(job.refresh ? { refresh: true } : {}),
 });
 const runnerJob = (job: LocalReviewJob, action: 'inspect' | 'install' | 'start' | 'stop' | 'execute') => ({
   id: job.id, action, ...(job.taskId ? { taskId: job.taskId, revisionId: job.revisionId } : {}),
@@ -539,7 +539,7 @@ export function createLocalReviewRuntime(options: {
       if (!resolved) throw new LocalReviewError(401, 'Runner authorization expired');
       const job = ownedRunnerJob(resolved.device, id);
       if (job.sourceKind !== 'worktree-snapshot' || !job.snapshot || job.status !== 'inspecting') throw new LocalReviewError(409, 'Source transfer has not been approved for inspection');
-      return { worktreeId: job.worktreeId, commitSha: job.commitSha, digest: job.sourceDigest, files: job.snapshot.files };
+      return { worktreeId: job.worktreeId, commitSha: job.commitSha, digest: job.sourceDigest, files: job.snapshot.files, ...job.snapshot.base ? { base: job.snapshot.base, deleted: job.snapshot.deleted ?? [] } : {} };
     },
     getJob(actor: TaskActor, id: string) { return jobView(actor, ownedJob(actor, id)); },
     getSnapshotFile(actor: TaskActor, id: string, path: string) {
@@ -654,6 +654,15 @@ export function createLocalReviewRuntime(options: {
       job.status = job.status === 'queued' || job.status === 'awaiting_source_approval' ? 'stopped' : 'stop_requested';
       job.updatedAt = options.now();
       return jobDto(job);
+    },
+    /** The code changed after the review began: end this one so the person can start it again from the latest changes, without reconnecting the computer. */
+    refreshSource(actor: TaskActor, id: string) {
+      const job = ownedJob(actor, id);
+      if (!job.mode || !job.worktreeId) throw new LocalReviewError(409, 'Only a guided worktree review can be refreshed');
+      if (['failed', 'stopped', 'stop_requested'].includes(job.status)) { job.refresh = true; return jobDto(job); }
+      const stopped = this.stop(actor, id);
+      job.refresh = true;
+      return { ...stopped, refresh: true };
     },
     async next(token: string | undefined) {
       const resolved = await actorFor(token);
