@@ -68,7 +68,9 @@ services:
       - seccomp=docker/seccomp-sandbox.json
     cap_drop:
       - ALL
-    pids_limit: 128
+    # Every thread counts: a Claude Code, Codex or OpenCode process starts dozens. At 128, runs and status reads starved each other
+    # ("Failed to start HTTP Client thread", bwrap exit 134) and runtimes looked signed out.
+    pids_limit: 1024
     stop_grace_period: 30s
     healthcheck:
       test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:3000/api/health"]
