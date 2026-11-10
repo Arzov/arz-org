@@ -79,14 +79,14 @@ export function createPublisher(options: {
   }
 
   async function startNamed(hostname: string | null): Promise<PublishStatus> {
-    if (!hostname || !HOSTNAME.test(hostname)) throw new PublishError('Enter the hostname you routed to the tunnel, for example org.example.com.');
+    if (!hostname || !HOSTNAME.test(hostname)) throw new PublishError('Enter the hostname you routed to the tunnel, for example zorg.example.com.');
     try { await stat(secretFile.cloudflare); } catch { throw new PublishError('Save a Cloudflare tunnel token first.'); }
     let done!: () => void;
     const ready = new Promise<void>((resolve) => { done = resolve; });
     const lost = launch('cloudflared', ['tunnel', '--no-autoupdate', 'run', '--token-file', secretFile.cloudflare], (text) => { if (REGISTERED.test(text)) done(); });
     await until(ready, lost);
     const url = `https://${hostname}`;
-    await answers(url, `Check that the tunnel has a route for this hostname (Routes → Add route → HTTP ${origin}) and that its DNS is on Cloudflare.`);
+    await answers(url, `Check that the tunnel has a route for this hostname (Routes → Add route → HTTP, URL http://${origin}) and that its DNS is on Cloudflare.`);
     return { state: 'running', url, error: null };
   }
 
@@ -141,7 +141,9 @@ export function createPublisher(options: {
       try { await stat(secretFile[provider]); return true; } catch { return false; }
     },
     /** Tokens are write-only: stored privately and never read back. */
-    async saveSecret(provider: Provider, value: string) {
+    async saveSecret(provider: Provider, rawValue: string) {
+      // Cloudflare shows the token inside an install command (`cloudflared service install <token>` or `--token <token>`): keep only the token.
+      const value = provider === 'cloudflare' ? (/--token[=\s]+(\S+)/.exec(rawValue)?.[1] ?? /\binstall\s+(\S+)\s*$/.exec(rawValue.trim())?.[1] ?? rawValue).trim() : rawValue;
       if (!(provider === 'ngrok' ? NGROK_TOKEN : SECRET).test(value)) throw new PublishError('That token does not look right.');
       await mkdir(directory, { recursive: true, mode: 0o700 });
       // ngrok reads its authtoken from a config file; Cloudflare reads the raw token from a file.
