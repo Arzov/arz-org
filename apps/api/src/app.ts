@@ -327,7 +327,7 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
     });
     const runTokens = createRunTokens();
     registerMcpRoutes(server, {
-      management: { ...createManagementTools({ persistence, now, connections: options.connections, localReview, artifacts }), ...createGoogleDriveTools({ files: googleDriveFiles }) },
+      management: { ...createManagementTools({ persistence, now, connections: options.connections, localReview, artifacts }), ...createGoogleDriveTools({ files: googleDriveFiles, artifacts }) },
       resolveActor: async (actor) => {
         const user = await persistence.findUserById(actor.id);
         if (!user || user.mustChangePassword) return undefined;
