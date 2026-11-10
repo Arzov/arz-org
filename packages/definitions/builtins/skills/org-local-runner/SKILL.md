@@ -24,6 +24,7 @@ The job's analysis notes describe the person's computer: OS, Docker, host tools 
 | Edit only on the server | Code changes happen in the server worktree. The local checkout is a read-only mirror: an edit made there is never a fix. |
 | Hand-off is git | Commit with the person's identity and push the branch they selected (or the feature branch the work already uses). Asking to see the work locally authorizes that push. Never force-push, never push the default or a protected branch unless asked, never invent or switch a branch. |
 | Cannot push | No access, protected branch or the person declines → `offer_local_review` on the worktree freezes a snapshot for the person to approve. Never test an older SHA silently. |
+| Edits while a review is open (any stack) | The review holds the files approved earlier, so it cannot see new edits. Call `refresh_local_review` with the job: the card asks the person whether to update with the latest changes, the computer stays connected, and after the new approval you propose the build/run steps again. Never ask them to restart the runner. |
 | Each new change | Commit, push, call `offer_local_review` again for the same worktree: the runner fast-forwards the clean checkout to the new SHA. Do not ask the person to pull. |
 | Local conflict | See "The local checkout". |
 

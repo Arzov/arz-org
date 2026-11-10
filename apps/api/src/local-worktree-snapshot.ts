@@ -25,7 +25,7 @@ function safeSegments(path: string): string[] {
       name.includes('secret') || name.includes('credential') ||
       /(^|[._-])(private[._-]?key|id_rsa|id_ed25519|id_ecdsa)([._-]|$)/.test(name) ||
       /\.(pem|key|p12|pfx|jks|keystore|asc)$/.test(name)
-    ) throw new Error('Sensitive snapshot path');
+    ) throw new Error(`Sensitive snapshot path: ${path}`);
   }
   return segments;
 }
@@ -35,11 +35,26 @@ function unchanged(before: Awaited<ReturnType<typeof lstat>>, after: Awaited<Ret
     before.size === after.size && before.mtimeMs === after.mtimeMs && before.ctimeMs === after.ctimeMs;
 }
 
+/**
+ * With `base`, the files are only what changed since that published commit and `deleted` what was removed: the computer clones
+ * `base` and applies them. The digest then covers base and deletions too, so approving it approves exactly that result.
+ */
+export function snapshotDigest(files: Array<{ path: string; size: number; sha256: string; mode: number }>, change?: { base: string; deleted: string[] }) {
+  const manifest = files.map(({ path, size, sha256, mode }) => [path, size, sha256, mode]);
+  return createHash('sha256').update(JSON.stringify(change ? { base: change.base, files: manifest, deleted: change.deleted } : manifest)).digest('hex');
+}
+
 export async function captureWorktreeSnapshot(
   root: string,
   paths: string[],
-): Promise<{ files: SnapshotFile[]; digest: string }> {
+  change?: { base: string; deleted: string[] },
+): Promise<{ files: SnapshotFile[]; digest: string; base?: string; deleted?: string[] }> {
   if (!Array.isArray(paths) || paths.length > MAX_FILES) throw new Error('Snapshot file count limit exceeded');
+  if (change) {
+    if (!/^[a-f0-9]{40}$/i.test(change.base) || change.deleted.length > MAX_FILES) throw new Error('Invalid snapshot base');
+    change = { base: change.base.toLowerCase(), deleted: [...new Set(change.deleted)].sort() };
+    for (const path of change.deleted) safeSegments(path);
+  }
   const base = resolve(root);
   const baseStat = await lstat(base);
   if (!baseStat.isDirectory() || baseStat.isSymbolicLink()) throw new Error('Invalid snapshot root');
@@ -115,7 +130,5 @@ export async function captureWorktreeSnapshot(
   if (!unchanged(baseStat, await lstat(base)) || await realpath(base) !== actualBase) {
     throw new Error('Snapshot root changed during capture');
   }
-   const digest = createHash('sha256').update(JSON.stringify(files.map(({ path, size, sha256, mode }) =>
-     [path, size, sha256, mode]))).digest('hex');
-  return { files, digest };
+  return { files, digest: snapshotDigest(files, change), ...change ? { base: change.base, deleted: change.deleted } : {} };
 }
