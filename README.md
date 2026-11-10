@@ -33,7 +33,7 @@ The server owner opens **Publishing** and picks how the app is reachable; the ap
 | Mode | Reach | Needs |
 |---|---|---|
 | Off | This computer only | — |
-| Cloudflare Tunnel with my domain | The internet, on a stable hostname of your own (for example `org.example.com`) | A domain whose DNS is on Cloudflare, a tunnel token, and a route (hostname → `HTTP app:8080`, the front service; shown on the Publishing page) in the tunnel |
+| Cloudflare Tunnel with my domain | The internet, on a stable hostname of your own (for example `zorg.example.com`) | A domain whose DNS is on Cloudflare, a tunnel token, and a route (hostname → `HTTP http://app:8080`, the front service; shown on the Publishing page) in the tunnel |
 | ngrok (free account) | The internet, on the one fixed address (`your-name.ngrok-free.dev`) your free ngrok account includes, so no domain is needed | An ngrok account, its fixed domain and its authtoken. Free plan: 1 GB transfer and 20,000 requests a month |
 
 - Tokens are write-only: stored privately under `/data/publication` (mode 0600), passed to `cloudflared`/`ngrok` by file, never in arguments, never shown again.

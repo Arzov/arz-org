@@ -9,7 +9,9 @@ type Owner = { id: string; instanceOwner: boolean };
 
 const input = z.strictObject({
   mode: z.enum(['off', 'cloudflare', 'ngrok']),
-  hostname: z.string().trim().regex(/^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$/i).nullable().optional(),
+  // A pasted address (https://zorg.example.com/) is accepted: only the hostname is kept.
+  hostname: z.string().trim().transform(value => value.toLowerCase().replace(/^https?:\/\//, '').replace(/[/?#].*$/, '').replace(/\.$/, ''))
+    .pipe(z.string().regex(/^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$/)).nullable().optional(),
   secret: z.string().max(512).optional(),
 });
 

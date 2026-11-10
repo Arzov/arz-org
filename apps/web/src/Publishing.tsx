@@ -19,12 +19,12 @@ const link = (href: string, text: string) => <a href={href} target="_blank" rel=
 const choicesFor = (origin: string): { mode: Mode; label: string; hint: string; icon?: IconComponent; steps?: ReactNode[] }[] => [
   { mode: 'off', label: 'Off', hint: 'Only reachable on this computer.' },
   { mode: 'cloudflare', label: 'Cloudflare Tunnel with my domain', icon: CloudflareIcon,
-    hint: 'A stable address on a domain you own, like org.example.com. The domain must use Cloudflare for its DNS.', steps: [
-      <>You need a domain added to Cloudflare (a domain costs about US$10 a year at any registrar; adding it to Cloudflare is free). Without a domain, use ngrok instead.</>,
-      <>In {link('https://one.dash.cloudflare.com', 'Cloudflare Zero Trust')} open <strong>Networks → Tunnels</strong>, create a tunnel of type <strong>Cloudflared</strong> and name it, for example <code>zorg</code>.</>,
-      <>Copy the <strong>tunnel token</strong> (the long string after <code>--token</code> in the install command) and paste it below. After you press Apply, the tunnel's Overview shows one healthy replica.</>,
-      <>In the tunnel's <strong>Routes</strong> tab choose <strong>Add route</strong> and pick the option to publish an application with a hostname: subdomain <code>org</code>, your domain, service type <code>HTTP</code>, URL <code>{origin}</code> (where this server's app answers). Cloudflare creates the DNS record for you.</>,
-      <>Type the full hostname you routed (for example <code>org.example.com</code>) below and press Apply. Two-step verification is recommended (Security) but not required.</>,
+    hint: 'A stable address on a domain you own, such as a subdomain like zorg.example.com. The domain must use Cloudflare for its DNS.', steps: [
+      <>You need a domain whose DNS is on Cloudflare. If it already is, you only add a subdomain: nothing else changes for the rest of the domain. A new domain costs about US$10 a year at any registrar, and adding it to Cloudflare is free. Without a domain, use ngrok instead.</>,
+      <>In {link('https://one.dash.cloudflare.com', 'Cloudflare Zero Trust')} open <strong>Networks → Tunnels</strong>, create a tunnel of type <strong>Cloudflared</strong> and name it, for example <code>zorg</code>. If you already have a tunnel for this server, open it instead.</>,
+      <>Copy the <strong>tunnel token</strong> Cloudflare shows (the long string after <code>--token</code>, or the whole install command; the token is picked out of it) and keep it at hand. Save the tunnel; you do not need to run anything on your own computer.</>,
+      <>Before pressing Apply, create the route: in the tunnel's <strong>Routes</strong> tab choose <strong>Add route</strong> and pick the option to publish an application with a hostname: subdomain <code>zorg</code>, your domain (for example <code>example.com</code>), service type <code>HTTP</code>, URL <code>http://{origin}</code> (where this server's app answers). Cloudflare creates the DNS record for you. If that name already has a DNS record, delete it first in the domain's DNS settings, or the route is refused.</>,
+      <>Now come back here: paste the token, type the full hostname you routed (for example <code>zorg.example.com</code>; a pasted <code>https://</code> address is fine) and press Apply. Zorg connects the tunnel and checks that the address answers; the tunnel's Overview then shows one healthy replica. If it says the address does not answer, the route is missing or still propagating: check it and press Apply again. Two-step verification is recommended (Security) but not required.</>,
     ] },
   { mode: 'ngrok', label: 'ngrok (free account, fixed address)', icon: NgrokIcon,
     hint: 'A free ngrok account includes one fixed address, like your-name.ngrok-free.dev, that does not change on restart. No domain of your own needed.', steps: [
@@ -93,7 +93,7 @@ export function PublishingPage({ onSessionExpired }: { onSessionExpired: () => v
           </div>)}
           {(mode === 'cloudflare' || mode === 'ngrok') && <>
             <label htmlFor="publish-hostname">{mode === 'ngrok' ? 'Your ngrok domain' : 'Hostname you routed to the tunnel'}</label>
-            <input id="publish-hostname" autoComplete="off" required value={hostname} placeholder={mode === 'ngrok' ? 'your-name.ngrok-free.dev' : 'org.example.com'} onChange={event => setHostname(event.target.value)} />
+            <input id="publish-hostname" autoComplete="off" required value={hostname} placeholder={mode === 'ngrok' ? 'your-name.ngrok-free.dev' : 'zorg.example.com'} onChange={event => setHostname(event.target.value)} />
             <label htmlFor="publish-secret">{mode === 'ngrok' ? 'ngrok authtoken' : 'Cloudflare tunnel token'}</label>
             <input id="publish-secret" type="password" autoComplete="off" required={!current.secrets[mode]} value={secret} onChange={event => setSecret(event.target.value)} />
             <p className="form-note">{current.secrets[mode] ? 'A token is already saved; leave blank to keep it.' : 'Stored privately on the server and never shown again.'}</p>
