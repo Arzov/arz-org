@@ -6,6 +6,7 @@ import { HARNESS_NAMES, type RuntimeOption } from '../../../packages/domain/src/
 import { ApiError, failureMessage, request } from './api';
 import type { CatalogData } from './Catalog';
 import { Composer } from './Composer';
+import { startPolling } from './polling';
 import { getChatDraft, setChatDraft } from './chatDrafts';
 import { Markdown } from './Markdown';
 import { useChatAttachments } from './useChatAttachments';
@@ -196,8 +197,8 @@ export function ChatThread({ sessionId, agents = [], projects, referenceOptions 
     wasRunning.current = running;
     if (!running && !localAttached) return;
     const controller = new AbortController();
-    const timer = setInterval(() => { void load(controller.signal); }, pollMs);
-    return () => { clearInterval(timer); controller.abort(); };
+    const stop = startPolling(() => { void load(controller.signal); }, pollMs);
+    return () => { stop(); controller.abort(); };
   }, [running, localAttached, load, pollMs, onUpdated]);
 
   // Follow the conversation as it grows, like a terminal, while the reader is at the bottom; scrolling up to read stops it.

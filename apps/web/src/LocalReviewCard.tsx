@@ -1,4 +1,5 @@
 import { Check, Copy, LoaderCircle, MonitorSmartphone, Terminal } from 'lucide-react';
+import { startPolling } from './polling';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ApiError, failureMessage, request } from './api';
@@ -49,7 +50,7 @@ export interface LocalWork { active: boolean; waiting: boolean; attention: boole
 /** Offers already started automatically in this page: shared by the side panel and the chat card, and kept when a card remounts. */
 const autoStarted = new Set<string>();
 
-export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpired, onConnectionChange, onLocalStatusChange, onOfferChange, onWork, onConnectionRequested, approvalTarget, approvalReady = true, launcherVisible = true }: {
+export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpired, onConnectionChange, onLocalStatusChange, onOfferChange, onWork, onConnectionRequested, approvalTarget, approvalReady = true, launcherVisible = true, background = false }: {
   sessionId?: string; mode?: 'connection' | 'work'; onSessionExpired: () => void; onConnectionChange?: (state: 'none' | 'online' | 'offline') => void; onLocalStatusChange?: (status: string | null) => void; onOfferChange?: (present: boolean) => void;
   /** Work mode: the runner state for the agent's work block, or null when there is nothing local to show. */
   onWork?: (work: LocalWork | null) => void;
@@ -61,6 +62,8 @@ export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpir
   approvalReady?: boolean;
   /** The launcher stays hidden until the person asks to connect from the panel. */
   launcherVisible?: boolean;
+  /** The card is out of sight (its panel is closed): it only needs to notice a change now and then. */
+  background?: boolean;
 }) {
   const [view, setView] = useState<View | null>(null);
   const [error, setError] = useState('');
@@ -77,6 +80,8 @@ export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpir
   };
   const mounted = useRef(true);
   const loadVersion = useRef(0);
+  // Without an offer nothing is happening on a computer, so the card looks less often.
+  const hasOffer = useRef(false);
 
   const apply = useCallback((caught: unknown, fallback: string) => {
     if (caught instanceof ApiError && caught.status === 401) onSessionExpired();
@@ -90,6 +95,7 @@ export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpir
       const data = await (await request(path, undefined, signal)).json() as View;
       if (mounted.current && !signal?.aborted && version === loadVersion.current) {
         setView(data);
+        hasOffer.current = !!data.offer;
         onOfferChange?.(!!data.offer);
         onConnectionRequested?.(!!data.connectionRequested);
         onConnectionChange?.(!data.offer || !data.devices.length ? 'none' : data.devices.some(device => device.connected) ? 'online' : 'offline');
@@ -104,9 +110,13 @@ export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpir
     mounted.current = true;
     const controller = new AbortController();
     void load(controller.signal);
-    const timer = setInterval(() => { void load(controller.signal); }, 3_000);
-    return () => { mounted.current = false; clearInterval(timer); controller.abort(); };
+    return () => { mounted.current = false; controller.abort(); };
   }, [load]);
+  useEffect(() => {
+    const controller = new AbortController();
+    const stop = startPolling(() => { void load(controller.signal); }, () => background ? 20_000 : hasOffer.current ? 3_000 : 10_000);
+    return () => { stop(); controller.abort(); };
+  }, [load, background]);
 
   async function act(work: () => Promise<void>, fallback: string, label = '') {
     const started = Date.now();

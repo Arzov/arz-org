@@ -234,7 +234,7 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, rechec
           <span className="session-meta">{session.projectKey ? `${projects.find(entry => entry.key === session.projectKey)?.name ?? session.projectKey} · ` : ''}{catalog.agents.find(entry => entry.key === session.agentKey)?.name ?? session.agentKey} · {HARNESS_NAMES[session.harness]} · {session.model}{session.effort ? ` · ${session.effort}` : ''} · {ago(session.updatedAt)}</span>
         </button></li>)}</ul>
         : <p className="chat-sessions-empty">No chats yet.</p>);
-  const localCard = <LocalReviewCard key={localReviewVersion} onSessionExpired={onSessionExpired} onConnectionChange={setLocalConnection} onOfferChange={setLocalOffer} mode="connection" launcherVisible={connectRequested || localConnection !== 'none'} />;
+  const localCard = <LocalReviewCard key={localReviewVersion} background={section !== 'local'} onSessionExpired={onSessionExpired} onConnectionChange={setLocalConnection} onOfferChange={setLocalOffer} mode="connection" launcherVisible={connectRequested || localConnection !== 'none'} />;
   const collapsed = mobile ? !sheetOpen : chats.collapsed;
   const resizer = (label: string, panel: typeof chats, side: 'left' | 'right') => <PanelResizer label={label} side={side} width={panel.width} initialWidth={panel.initialWidth} min={panel.min} max={panel.max}
     onChange={panel.setWidth} onStart={panel.beginResize} onEnd={panel.endResize} />;

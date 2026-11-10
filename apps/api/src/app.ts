@@ -194,7 +194,10 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
         return fail(reply, 403, 'Same-origin request required');
       }
     });
-    await server.register(rateLimit, { global: true, max: 100, timeWindow: '1 minute' });
+    // Per address, for everything the web app asks. The app itself polls (the running chat, the local connection, each connector)
+    // and every tab, even a hidden one, adds to it, so 100 a minute cut people off after two messages. Sign-in, setup, invitations
+    // and local pairing keep their own, much lower limits below.
+    await server.register(rateLimit, { global: true, max: 1000, timeWindow: '1 minute' });
     server.setErrorHandler((error, _request, reply) => {
       const code = error instanceof Error && 'statusCode' in error && typeof error.statusCode === 'number' ? error.statusCode : 500;
       const status = code === 429 ? 429 : code >= 400 && code < 500 ? 400 : 500;
