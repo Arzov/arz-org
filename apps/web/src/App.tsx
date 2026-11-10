@@ -8,6 +8,7 @@ import { Field } from './ui/Field';
 import { Notice } from './ui/Notice';
 import { ThemeToggle, useTheme } from './ui/Theme';
 import { Workspace } from './Workspace';
+import { clearChatDrafts } from './chatDrafts';
 
 /** Mounted only outside the workspace, which has its own toggle, so each reads the remembered choice when it appears. */
 function AuthThemeToggle() {
@@ -146,7 +147,7 @@ function ChangePassword({ user, onAuthenticated, disabled, onPendingChange }: {
   </AuthPanel>;
 }
 
-function AcceptInvitation({ token, organization, onDone }: { token: string; organization: string; onDone: (notice: string) => void }) {
+function AcceptInvitation({ token, organization, role, onDone }: { token: string; organization: string; role?: string; onDone: (notice: string) => void }) {
   const [password, setPassword] = useState('');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
@@ -169,7 +170,7 @@ function AcceptInvitation({ token, organization, onDone }: { token: string; orga
   }
 
   return <AuthPanel eyebrow="You’re invited" title="Join your workspace">
-    <p className="muted">Set a password to join {organization} as a collaborator. This invitation works once.</p>
+    <p className="muted">Set a password to join {organization} as {roleWord(role)}. This invitation works once.</p>
     <form onSubmit={submit} aria-busy={pending}>
       <fieldset disabled={pending}>
         <label htmlFor="invite-password">New password</label>
@@ -269,7 +270,8 @@ function Setup({ onDone }: { onDone: (notice: string) => void }) {
 }
 
 const invalidInvitation = 'This invitation is invalid or has expired.';
-interface InvitationPreview { organization: { name: string }; email: string; existingAccount: boolean }
+interface InvitationPreview { organization: { name: string }; email: string; role?: 'admin' | 'collaborator'; existingAccount: boolean }
+const roleWord = (role?: string) => role === 'admin' ? 'an admin' : 'a collaborator';
 
 /** An invitation for an email that already has an account: sign in as that email, then join. */
 function JoinInvitation({ token, invitation, onJoined }: { token: string; invitation: InvitationPreview; onJoined: () => void }) {
@@ -307,7 +309,7 @@ function JoinInvitation({ token, invitation, onJoined }: { token: string; invita
     onAuthenticated={user => { setSession(user); if (invited(user)) void join(); }} />;
   return <AuthPanel eyebrow="You’re invited" title={`Join ${organization}`}>
     {invited(session) ? <>
-      <p className="muted">You are signed in as {session.email}. Join {organization} as a collaborator to work in its workspace.</p>
+      <p className="muted">You are signed in as {session.email}. Join {organization} as {roleWord(invitation.role)} to work in its workspace.</p>
       <Button variant="primary" disabled={pending} onClick={() => void join()}>{pending ? 'Joining…' : 'Join organization'}</Button>
     </> : <>
       <Notice tone="warning">{mismatch}</Notice>
@@ -332,7 +334,7 @@ function Invitation({ token, onDone, onJoined }: { token: string; onDone: (notic
     <button className="text-button" type="button" onClick={() => onDone('')}>Return to sign in</button>
   </AuthPanel>;
   if (!invitation) return <p className="loading" role="status">Opening your invitation…</p>;
-  if (!invitation.existingAccount) return <AcceptInvitation token={token} organization={invitation.organization.name} onDone={onDone} />;
+  if (!invitation.existingAccount) return <AcceptInvitation token={token} organization={invitation.organization.name} role={invitation.role} onDone={onDone} />;
   return <JoinInvitation token={token} invitation={invitation} onJoined={onJoined} />;
 }
 
@@ -341,6 +343,8 @@ export function App() {
   const [session, setSession] = useState<User | null | undefined>(undefined);
   const [setupNeeded, setSetupNeeded] = useState(false);
   const [sessionError, setSessionError] = useState('');
+  // Unsent chat messages belong to the person who typed them: signing out, or an expired session, drops them.
+  useEffect(() => { if (session === null) clearChatDrafts(); }, [session]);
   const [attempt, setAttempt] = useState(0);
   const [notice, setNotice] = useState('');
   const [signingOut, setSigningOut] = useState(false);

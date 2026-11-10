@@ -6,6 +6,7 @@ import { HARNESS_NAMES, type RuntimeOption } from '../../../packages/domain/src/
 import { ApiError, failureMessage, request } from './api';
 import type { CatalogData } from './Catalog';
 import { Composer } from './Composer';
+import { getChatDraft, setChatDraft } from './chatDrafts';
 import { Markdown } from './Markdown';
 import { useChatAttachments } from './useChatAttachments';
 import { MessageAttachments } from './MessageAttachments';
@@ -114,7 +115,9 @@ export function ChatThread({ sessionId, agents = [], projects, referenceOptions 
   const [thread, setThread] = useState<Thread | null>(null);
   const [loadError, setLoadError] = useState('');
   const [sendError, setSendError] = useState('');
-  const [body, setBody] = useState('');
+  const [body, setBody] = useState(() => getChatDraft(sessionId));
+  // What is typed here survives going to another screen or chat, and marks the chat list.
+  useEffect(() => { setChatDraft(sessionId, body); }, [sessionId, body]);
   const attachmentDraft = useChatAttachments(onSessionExpired);
   const submission = useRef<{ signature: string; id: string } | null>(null);
   const mounted = useRef(true);
@@ -169,7 +172,7 @@ export function ChatThread({ sessionId, agents = [], projects, referenceOptions 
   useEffect(() => {
     const controller = new AbortController();
     chosen.current = false;
-    setThread(null); setBody(''); setSendError(''); setConfirmDelete(false);
+    setThread(null); setBody(getChatDraft(sessionId)); setSendError(''); setConfirmDelete(false);
     void load(controller.signal);
     return () => controller.abort();
   }, [load]);
