@@ -1,4 +1,4 @@
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { hashPassword } from 'better-auth/crypto';
 import { z } from 'zod';
@@ -21,7 +21,7 @@ const descriptionInput = z.strictObject({ description: z.string().trim().max(100
 const switchInput = z.strictObject({ organizationId: z.string().min(1).max(64) });
 const memberInput = z.strictObject({ userId: z.string().min(1).max(128) });
 const roleInput = z.strictObject({ role: z.enum(['admin', 'collaborator']) });
-const invitationInput = z.strictObject({ email, name: z.string().trim().min(1).max(120) });
+const invitationInput = z.strictObject({ email, name: z.string().trim().min(1).max(120), role: z.enum(['admin', 'collaborator']).default('collaborator') });
 const tokenInput = z.strictObject({ token: z.string().min(32).max(256) });
 const acceptInput = z.strictObject({ token: z.string().min(32).max(256), password });
 const digest = (token: string) => createHash('sha256').update(token).digest('hex');
@@ -87,10 +87,14 @@ export function registerOrganizationRoutes(server: FastifyInstance, options: {
   onSetupComplete: () => void;
   /** Where invitation links point when the app is published; null keeps the inviting browser's own origin. */
   invitationOrigin?: () => Promise<string | null>;
+  /** Invitation links are derived from it, so an administrator can copy a pending invitation's link again without it being stored. */
+  authSecret: string;
   now: () => Date;
 }): void {
   const { persistence, now } = options;
   const fail = (reply: FastifyReply, code: number, error: string) => reply.code(code).send({ error });
+  /** The link's secret: unguessable without the server's auth secret, and different for every invitation (a new one changes the expiry). */
+  const inviteToken = (organizationId: string, invitee: string, expiresAt: Date) => createHmac('sha256', options.authSecret).update(`zorg-invitation:${organizationId}:${invitee}:${expiresAt.getTime()}`).digest('base64url');
   const guard = async (operation: () => unknown, reply: FastifyReply) => {
     try { return await operation(); }
     catch (error) {
@@ -203,24 +207,45 @@ export function registerOrganizationRoutes(server: FastifyInstance, options: {
     return guard(async () => { await persistence.organizations.remove(actor.organizationId, params.data.userId); return { removed: true }; }, reply);
   });
 
-  // Invitations: only admins invite, always as collaborators of their active organization.
+  // Invitations: only admins invite, as a collaborator or an admin of their active organization.
   server.post('/api/invitations', async (request, reply) => {
     const actor = await options.authorize(request, reply, true);
     if (!actor) return;
     const input = invitationInput.safeParse(request.body);
     if (!input.success) return fail(reply, 400, 'Invalid invitation');
-    const invitationToken = randomBytes(32).toString('base64url');
     const expiresAt = new Date(now().getTime() + 24 * 60 * 60 * 1000);
-    if (!await persistence.issueInvitation(actor.organizationId, input.data.email, input.data.name, digest(invitationToken), expiresAt, actor.id)) {
+    const invitationToken = inviteToken(actor.organizationId, input.data.email, expiresAt);
+    if (!await persistence.issueInvitation(actor.organizationId, input.data.email, input.data.name, digest(invitationToken), expiresAt, actor.id, input.data.role)) {
       return fail(reply, 409, 'This person is already a member');
     }
     return reply.code(201).send({ invitationToken, expiresAt: expiresAt.toISOString(), origin: await options.invitationOrigin?.() ?? null });
+  });
+  // Pending invitations show in the member list; an administrator can copy a link again or cancel it.
+  server.get('/api/organization/invitations', async (request, reply) => {
+    const actor = await options.authorize(request, reply, true);
+    if (!actor) return;
+    const origin = await options.invitationOrigin?.() ?? null;
+    const invitations = (await persistence.invitations(actor.organizationId)).map((row) => {
+      const token = inviteToken(actor.organizationId, row.email, row.expiresAt);
+      // An invitation made before links could be derived has no recoverable link: it has to be created again.
+      return { email: row.email, name: row.name, role: row.role, expiresAt: row.expiresAt.toISOString(), expired: row.expiresAt.getTime() <= now().getTime(), invitationToken: sameSecret(digest(token), row.tokenHash) ? token : null };
+    });
+    reply.header('Cache-Control', 'no-store');
+    return { invitations, origin };
+  });
+  server.delete('/api/organization/invitations/:email', async (request, reply) => {
+    const actor = await options.authorize(request, reply, true);
+    if (!actor) return;
+    const params = z.strictObject({ email }).safeParse(request.params);
+    if (!params.success) return fail(reply, 400, 'Invalid request');
+    if (!await persistence.revokeInvitation(actor.organizationId, params.data.email)) return fail(reply, 404, 'No pending invitation for that email');
+    return { removed: true };
   });
   server.get('/api/invitations/:token', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (request, reply) => {
     const params = tokenInput.safeParse(request.params);
     const invitation = params.success ? await persistence.invitation(digest(params.data.token), now()) : undefined;
     if (!invitation) return fail(reply, 404, 'Invalid or expired invitation');
-    return { organization: { name: invitation.organization.name }, email: invitation.email, existingAccount: invitation.existingAccount };
+    return { organization: { name: invitation.organization.name }, email: invitation.email, role: invitation.role, existingAccount: invitation.existingAccount };
   });
   server.post('/api/invitations/accept', { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (request, reply) => {
     const input = acceptInput.safeParse(request.body);

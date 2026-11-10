@@ -589,6 +589,10 @@ textarea.mono, input.mono { font-family: var(--font-mono); font-size: var(--text
 .chat-session-list li > button:hover { background: var(--hover); }
 .chat-session-list li > button[aria-current] { background: var(--selected); }
 .chat-session-list strong { font-weight: 500; font-size: var(--text-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-session-list li > button { position: relative; }
+.chat-session-list li > button.has-draft strong { padding-right: 22px; }
+.chat-session-list .session-draft { position: absolute; top: 10px; right: 10px; color: var(--faint); }
+.chat-sessions-new .session-draft { margin-left: auto; color: var(--faint); }
 .chat-session-list .session-meta { color: var(--faint); font-size: var(--text-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-sessions-empty { padding: 8px 14px; color: var(--faint); font-size: var(--text-sm); }
 .chat-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }

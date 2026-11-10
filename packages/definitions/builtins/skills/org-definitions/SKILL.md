@@ -16,7 +16,8 @@ Per-organization database owns definitions/history; admin direct changes record 
 | Built-in `org-*` skills | Nobody | Shipped immutable; always included on every agent |
 
 ## Tools
-Everything the app does with definitions has an MCP tool, and you act with the permissions of the person you work for (an admin's agent can do what an admin does; otherwise the same refusals apply): `catalog_get`, `agent_get/create/update/remove`, `skill_get/create/update/remove/fork/publish`, `publication_list/decide`, `project_create/update`, `repository_add/update/remove`, `definitions_import`.
+Everything the app does with definitions has an MCP tool, and you act with the permissions of the person you work for (an admin's agent can do what an admin does; otherwise the same refusals apply): `catalog_get`, `agent_get/create/update/remove`, `skill_get/create/update/patch/remove/fork/publish`, `publication_list/decide`, `project_create/update`, `repository_add/update/remove`, `definitions_import`.
+- To change part of a skill, read it with `skill_get`, then use `skill_patch { id, version, … }`: `edits` replaces an exact piece of text in a file (it must appear once), `files` adds or replaces whole files, `remove` deletes files. Only what you send changes, so a one-file change never means resending the others. `skill_update` replaces every file and is for rewriting a skill completely.
 - `definitions_import { folder }` (admins): loads a definitions folder (`config/instance.yaml`, `agents/`, `skills/`, `projects/`) from any source. Clone the repository first with your GitHub tools under `~/repos` or `~/work`; the folder must be inside the person's home. Existing definitions get a new version. Import skills before agents that use them, and check the primary agent first: a different `ceo` key creates a second primary.
 
 ## Repositories and Git

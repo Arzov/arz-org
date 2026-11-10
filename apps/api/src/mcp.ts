@@ -6,7 +6,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { COMMENT_MAX_LENGTH, TASK_STATUSES, TaskError, isCalendarDate, type Task, type TaskActor } from '../../../packages/domain/src/tasks.ts';
 import { DefinitionError, OrganizationError } from '../../../packages/persistence/src/index.ts';
-import { agentInput, newProjectInput, projectInput, repositoryInput, skillInput, slug, version } from './definitions.ts';
+import { agentInput, newProjectInput, projectInput, repositoryInput, skillInput, skillPatchInput, slug, version } from './definitions.ts';
 import { CloneError } from '../../../packages/runner/src/clones.ts';
 import { IdentityError } from '../../../packages/runner/src/git-identity.ts';
 import { WorkspaceUnavailable } from '../../../packages/workspace/src/client.ts';
@@ -126,6 +126,7 @@ const tools = {
   skill_get: { description: 'Read one skill with its files and version history. Use the id from catalog_get.', input: z.strictObject({ id: slug }) },
   skill_create: { description: 'Create a skill from its files (SKILL.md plus references). scope "personal" (default) is private to the person; "organization" is admin only.', input: skillInput.extend({ name: slug, scope: z.enum(['personal', 'organization']).default('personal') }) },
   skill_update: { description: 'Replace a skill\'s files and description (requires its current version). Organization and built-in changes follow the person\'s role.', input: skillInput.extend({ id: slug, version }) },
+  skill_patch: { description: 'Change only part of a skill (requires its current version): `files` adds or replaces whole files, `edits` replaces an exact piece of text inside a file (the text must appear exactly once), `remove` deletes files, `description` changes the description. Every other file stays as it is, so prefer this over skill_update, which needs every file of the skill. Read the skill with skill_get first.', input: skillPatchInput.extend({ id: slug }) },
   skill_remove: { description: 'Remove a skill.', input: z.strictObject({ id: slug }) },
   skill_fork: { description: 'Copy an organization skill into a personal skill to edit it privately.', input: z.strictObject({ id: slug }) },
   skill_publish: { description: 'Publish a personal skill to the organization: an admin publishes directly, anyone else proposes it for an admin to approve.', input: z.strictObject({ id: slug }) },
@@ -192,6 +193,23 @@ export function registerMcpRoutes(server: FastifyInstance, options: { resolveAct
     skill_get: ({ id }, actor) => definitions(actor).skill(id, actor),
     skill_create: async ({ name, scope, ...input }, actor) => withTask(await definitions(actor).createSkill(name, input, scope, actor, now()), 'skill'),
     skill_update: async ({ id, ...input }, actor) => withTask(await definitions(actor).updateSkill(id, input, actor, now()), 'skill'),
+    skill_patch: async ({ id, version, description, files, edits, remove, note }, actor) => {
+      if (description === undefined && !files && !edits?.length && !remove?.length) throw new DefinitionError(400, 'Nothing to change');
+      const current = await definitions(actor).skill(id, actor);
+      const next: Record<string, string> = { ...current.files, ...files };
+      for (const { path, find, replace } of edits ?? []) {
+        const text = next[path];
+        if (text === undefined) throw new DefinitionError(404, `The skill has no file ${path}`);
+        const matches = text.split(find).length - 1;
+        if (matches !== 1) throw new DefinitionError(409, matches === 0 ? `The text to replace was not found in ${path}` : `The text to replace appears ${matches} times in ${path}; include more around it so it is unique`);
+        next[path] = text.replace(find, () => replace);
+      }
+      for (const path of remove ?? []) {
+        if (!(path in next)) throw new DefinitionError(404, `The skill has no file ${path}`);
+        delete next[path];
+      }
+      return withTask(await definitions(actor).updateSkill(id, { description: description ?? current.skill.description, files: next, ...note ? { note } : {}, version }, actor, now()), 'skill');
+    },
     skill_remove: async ({ id }, actor) => ({ removed: true, task: task((await definitions(actor).removeSkill(id, actor, now())).task) }),
     skill_fork: ({ id }, actor) => definitions(actor).forkSkill(id, actor, now()),
     skill_publish: async ({ id }, actor) => {
