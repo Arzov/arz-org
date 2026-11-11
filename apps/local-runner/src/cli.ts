@@ -1,7 +1,7 @@
 import { runForeground, runnerStopHint } from './foreground.ts';
 import { initializeStorage, legacyStorageExists, migrateLegacyStorage, saveRoot } from './config.ts';
 
-const usage = 'Usage: runner --api <origin> (--offer <id> | --pair <code>) [--root <folder>] [--migrate-legacy]';
+const usage = 'Usage: runner --api <origin> (--offer <id> | --pair <code>) [--root <folder>] [--device <id>] [--migrate-legacy]';
 
 async function readStdin(): Promise<string> {
   let code = '';
@@ -26,6 +26,7 @@ async function main(): Promise<void> {
   let offerId: string | undefined;
   let code: string | undefined;
   let root: string | undefined;
+  let device: string | undefined;
   let migrate = false;
   for (let index = 0; index < args.length; index++) {
     const value = args[index]!;
@@ -33,6 +34,7 @@ async function main(): Promise<void> {
     else if (value === '--offer') offerId = args[++index];
     else if (value === '--pair') code = args[++index];
     else if (value === '--root') root = args[++index];
+    else if (value === '--device') device = args[++index];
     else if (value === '--migrate-legacy') migrate = true;
     else if (!api && !value.startsWith('--')) api = value;
     else throw new Error(usage);
@@ -42,6 +44,7 @@ async function main(): Promise<void> {
     code = await readStdin();
   }
   if (!api || (!offerId && !code)) throw new Error(usage);
+  if (device !== undefined && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(device)) throw new Error('Invalid local computer');
   if (root !== undefined) {
     await saveRoot(root);
   }
@@ -57,7 +60,7 @@ async function main(): Promise<void> {
   process.once('SIGINT', stop);
   process.once('SIGTERM', stop);
   try {
-    await runForeground(api, { ...(offerId ? { offerId } : { code: code! }) }, controller.signal);
+    await runForeground(api, { ...(offerId ? { offerId } : { code: code! }), ...(device ? { deviceId: device } : {}) }, controller.signal);
   } finally {
     code = '';
     process.removeListener('SIGINT', stop);

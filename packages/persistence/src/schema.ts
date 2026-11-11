@@ -2,6 +2,7 @@ import { bigserial, boolean, check, customType, foreignKey, index, integer, json
 import { sql } from 'drizzle-orm';
 import { HARNESSES } from '../../domain/src/runtimes.ts';
 import type { CustomBranchModel } from '../../domain/src/branch-model.ts';
+import type { LocalRunnerCapabilities } from '../../domain/src/local-review.ts';
 import { TASK_STATUSES, type TaskPullRequest } from '../../domain/src/tasks.ts';
 
 /** Emails compare without case, as people type them. */
@@ -453,6 +454,17 @@ export const localValidationReport = pgTable('local_validation_report', {
   check('local_validation_report_outcome', sql`${table.outcome} IN ('passed', 'changes_requested', 'blocked')`),
   check('local_validation_report_feedback', sql`length(trim(${table.feedback})) > 0 AND length(${table.feedback}) <= 8000`),
   check('local_validation_report_environment', sql`length(trim(${table.environment})) > 0 AND length(${table.environment}) <= 2000`)]);
+
+/** A computer that connected once: its profile and work-folder preference, never its logs or process state. */
+export const localDevice = pgTable('local_device', {
+  id: text('id').primaryKey(),
+  organizationId: text('organization_id').notNull().references(() => organization.id, { onDelete: 'cascade' }),
+  userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+  capabilities: jsonb('capabilities').$type<LocalRunnerCapabilities>().notNull(),
+  worktreesRoot: text('worktrees_root'),
+  createdAt: at('created_at').notNull(),
+  lastConnectedAt: at('last_connected_at').notNull(),
+}, (table) => [index('local_device_owner_idx').on(table.organizationId, table.userId, table.lastConnectedAt)]);
 
 /** An organization's own Google OAuth client, for its people's Drive connections. The secret is stored sealed, never readable back. */
 export const googleDriveClient = pgTable('google_drive_client', {

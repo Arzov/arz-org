@@ -4,15 +4,17 @@ export const launcherRootScript = `const f=require('node:fs'),p=require('node:pa
 const posixQuote = (value: string) => `'${value.replace(/'/g, "'\\''")}'`;
 const windowsQuote = (value: string) => `'${value.replace(/'/g, "''")}'`;
 
-export function localLauncherCommands(origin: string, offerId: string, version: string, root = '~/Zorg', migrate = false) {
+export function localLauncherCommands(origin: string, offerId: string, version: string, root = '~/Zorg', migrate = false, deviceId?: string) {
   const url = `${origin}/api/local-review/runner.mjs?v=${version}`;
-  const flags = `--api ${posixQuote(origin)} --offer ${posixQuote(offerId)} --root "$zorg_root"${migrate ? ' --migrate-legacy' : ''}`;
+  const device = deviceId ? ` --device ${posixQuote(deviceId)}` : '';
+  const windowsDevice = deviceId ? ` --device ${windowsQuote(deviceId)}` : '';
+  const flags = `--api ${posixQuote(origin)} --offer ${posixQuote(offerId)} --root "$zorg_root"${device}${migrate ? ' --migrate-legacy' : ''}`;
   const prepare = `zorg_root=$(node -e ${posixQuote(launcherRootScript)} ${posixQuote(root)}) && curl -fsSL ${posixQuote(url)} -o "$zorg_root/.zorg-runner/runtime/runner.mjs"`;
   return {
     version, origin, offerId,
     posix: `${prepare} && node "$zorg_root/.zorg-runner/runtime/runner.mjs" ${flags}`,
     posixElevated: `${prepare} && sudo env "PATH=$PATH" node "$zorg_root/.zorg-runner/runtime/runner.mjs" ${flags}`,
-    windows: `$zorgRoot = & node -e ${windowsQuote(launcherRootScript)} ${windowsQuote(root)}; if ($LASTEXITCODE -eq 0) { curl.exe -fsSL ${windowsQuote(url)} -o "$zorgRoot\\.zorg-runner\\runtime\\runner.mjs"; if ($LASTEXITCODE -eq 0) { node "$zorgRoot\\.zorg-runner\\runtime\\runner.mjs" --api ${windowsQuote(origin)} --offer ${windowsQuote(offerId)} --root $zorgRoot${migrate ? ' --migrate-legacy' : ''} } }`,
-    fallback: `pnpm exec tsx apps/local-runner/src/cli.ts --api ${posixQuote(origin)} --offer ${posixQuote(offerId)} --root ${posixQuote(root)}${migrate ? ' --migrate-legacy' : ''}`,
+    windows: `$zorgRoot = & node -e ${windowsQuote(launcherRootScript)} ${windowsQuote(root)}; if ($LASTEXITCODE -eq 0) { curl.exe -fsSL ${windowsQuote(url)} -o "$zorgRoot\\.zorg-runner\\runtime\\runner.mjs"; if ($LASTEXITCODE -eq 0) { node "$zorgRoot\\.zorg-runner\\runtime\\runner.mjs" --api ${windowsQuote(origin)} --offer ${windowsQuote(offerId)} --root $zorgRoot${windowsDevice}${migrate ? ' --migrate-legacy' : ''} } }`,
+    fallback: `pnpm exec tsx apps/local-runner/src/cli.ts --api ${posixQuote(origin)} --offer ${posixQuote(offerId)} --root ${posixQuote(root)}${device}${migrate ? ' --migrate-legacy' : ''}`,
   };
 }

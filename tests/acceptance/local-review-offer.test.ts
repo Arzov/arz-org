@@ -105,7 +105,8 @@ describe('local review offered in the chat', () => {
     expect((await call('GET', '/api/local-review')).json()).toMatchObject({ offer: { id: offerId, worktreeId, repository: 'Acme/flutter-demo', branch: 'main' } });
 
     expect((await call('POST', '/api/local-review/disconnect', {})).statusCode).toBe(200);
-    expect((await call('GET', '/api/local-review')).json()).toMatchObject({ offer: null, devices: [], job: null });
+    // The shared connection stays available so the panel can list remembered computers and offer a new command.
+    expect((await call('GET', '/api/local-review')).json()).toMatchObject({ offer: { id: offerId, connectionOnly: true }, devices: [], job: null });
   });
 
   it('accepts a foreground runner that has no browser origin', async () => {
@@ -151,7 +152,8 @@ describe('local review offered in the chat', () => {
     expect((await call('POST', '/api/local-review/pairings/claim', { code, secret, capabilities }, false)).statusCode).toBe(401);
 
     const paired = await call('GET', `/api/chat/sessions/${sessionId}/local-review`);
-    expect(paired.json().devices).toEqual([{ id: claimed.json().device.id, capabilities, connected: true }]);
+    expect(paired.json().devices).toHaveLength(1);
+    expect(paired.json().devices[0]).toMatchObject({ id: claimed.json().device.id, capabilities, connected: true });
     expect(paired.json().pendingPairing).toBeNull();
 
     expect((await call('POST', `/api/local-review/worktrees/${worktreeId}/jobs`, { deviceId: claimed.json().device.id })).statusCode).toBe(404);

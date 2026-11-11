@@ -270,7 +270,7 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
     // runner tokens any chat authority: only a validated, offer-bound local event can resume the agent.
     const localReviewBridge: { chat?: { continueLocalReview: (input: { sessionId: string; actor: { id: string; organizationId: string; role: 'admin' | 'collaborator'; email: string }; eventRef: string; jobId: string; kind: 'analysis' | 'result' | 'connected'; summary: string }) => Promise<void>; stopLocalReview: (sessionId: string) => void } } = {};
     const localReview = createLocalReviewRuntime({
-      persistence, localValidation, worktrees: worktreeActions, chat: persistence.chat, now,
+      persistence, localValidation, worktrees: worktreeActions, chat: persistence.chat, localDevices: persistence.localDevices, now,
       onLocalEvent: async ({ actor, sessionId, jobId, kind, eventRef, summary }) => {
         if (!localReviewBridge.chat) throw new Error('Chat is unavailable');
         const person = await persistence.findUserById(actor.id);

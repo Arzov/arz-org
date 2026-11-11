@@ -12,6 +12,7 @@ import { createDefinitionStore } from './definitions.ts';
 import { createSecurityStore } from './security.ts';
 import { createWorktreeStore } from './worktrees.ts';
 import { createLocalValidationStore } from './local-validation.ts';
+import { createLocalDeviceStore } from './local-devices.ts';
 import { createGoogleDriveStore } from './google-drive.ts';
 
 export { DefinitionError } from '../../definitions/src/index.ts';
@@ -76,6 +77,7 @@ export async function openPersistence(connection: Connection) {
     security: createSecurityStore(transactions),
     worktrees: createWorktreeStore(transactions),
     localValidation: createLocalValidationStore(transactions),
+    localDevices: createLocalDeviceStore(transactions),
     googleDrive: createGoogleDriveStore(transactions),
     /** No account exists yet: the server waits for first-run setup. */
     needsSetup: async () => !await hasUsers(),
