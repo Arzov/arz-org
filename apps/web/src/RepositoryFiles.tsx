@@ -1,4 +1,4 @@
-import { ChevronRight, File as FileIcon, Folder, FolderOpen, RefreshCw, X } from 'lucide-react';
+import { ChevronRight, File as FileIcon, Folder, FolderOpen, GitCompareArrows, RefreshCw, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FilePreviewBody, PreviewBar, type FilePreview } from './FilePreviewBody';
 import { ApiError, failureMessage, request } from './api';
@@ -19,7 +19,7 @@ interface Entry { name: string; path: string; type: 'dir' | 'file' | 'symlink' |
 
 const json = async <T,>(path: string) => (await request(path)).json() as Promise<T>;
 const repositoryPath = (repository: string) => `/api/repositories/${repository.split('/').map(encodeURIComponent).join('/')}`;
-const sourcePath = (source: FileSource, kind: 'tree' | 'file', path: string) => source.kind === 'worktree'
+const sourcePath = (source: FileSource, kind: 'tree' | 'file' | 'diff', path: string) => source.kind === 'worktree'
   ? `/api/worktrees/${encodeURIComponent(source.worktreeId)}/${kind}?path=${encodeURIComponent(path)}`
   : `${repositoryPath(source.repository)}/${kind}?ref=${encodeURIComponent(source.ref)}&path=${encodeURIComponent(path)}`;
 const statusMark: Record<string, string> = { modified: 'M', added: 'A', deleted: 'D', renamed: 'R', untracked: '?', ignored: '•' };
@@ -30,7 +30,7 @@ const statusName: Record<string, string> = { modified: 'modified', added: 'added
  * ignored files); any other branch is read from GitHub with their own login. Likely secrets are flagged.
  */
 export function RepositoryFiles({ onOpen, onSessionExpired, active = true }: {
-  onOpen: (file: { source: FileSource; label: string; path: string }) => void;
+  onOpen: (file: { source: FileSource; label: string; path: string; initialDiff?: boolean }) => void;
   onSessionExpired: () => void;
   /** Whether the panel is in front of the person. It stays mounted when they look at something else, so it reads again when it comes back. */
   active?: boolean;
@@ -47,6 +47,10 @@ export function RepositoryFiles({ onOpen, onSessionExpired, active = true }: {
   const [truncated, setTruncated] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
+  const [comparison, setComparison] = useState('');
+  const [changesTruncated, setChangesTruncated] = useState(false);
+  const [changesError, setChangesError] = useState('');
+  const sourceKey = useRef('');
 
   const expiredOr = useCallback((caught: unknown, then: () => void) => {
     if (caught instanceof ApiError && caught.status === 401) onSessionExpired(); else then();
@@ -93,19 +97,23 @@ export function RepositoryFiles({ onOpen, onSessionExpired, active = true }: {
   const branch = worktree?.branch ?? (source?.kind === 'repository' ? source.ref : '');
   const label = `${repository} · ${branch}`;
   const key = source ? JSON.stringify(source) : '';
+  sourceKey.current = key;
 
   const folder = useCallback(async (target: FileSource, path: string) => {
     setBusy(path || '.');
     try {
-      const result = await json<{ entries: Entry[]; truncated: boolean }>(sourcePath(target, 'tree', path));
+      const result = await json<{ entries: Entry[]; truncated: boolean; comparison?: { reference: string } | null; changesTruncated?: boolean; changesError?: string | null }>(sourcePath(target, 'tree', path));
+      if (JSON.stringify(target) !== sourceKey.current) return;
       setChildren(current => ({ ...current, [path]: result.entries }));
       setTruncated(current => ({ ...current, [path]: result.truncated }));
+      setComparison(result.comparison?.reference ?? ''); setChangesTruncated(!!result.changesTruncated);
+      setChangesError(result.changesError ?? '');
     } catch (caught) { expiredOr(caught, () => setError(failureMessage(caught, 'Unable to read that folder.'))); }
     finally { setBusy(''); }
   }, [expiredOr]);
 
   useEffect(() => {
-    setChildren({}); setExpanded(new Set([''])); setTruncated({}); setError('');
+    setChildren({}); setExpanded(new Set([''])); setTruncated({}); setError(''); setComparison(''); setChangesTruncated(false); setChangesError('');
     if (source) void folder(source, '');
   }, [key, folder]);
 
@@ -140,13 +148,13 @@ export function RepositoryFiles({ onOpen, onSessionExpired, active = true }: {
   if (!ready) return <p role="status" className="muted">Loading repositories…</p>;
   if (!repositories.length) return <>{mine.error ? <Notice tone="warning">{mine.error}</Notice> : <p className="muted">No repositories to show yet.</p>}</>;
   const rows = (path: string, depth: number): React.ReactNode => (children[path] ?? []).map(entry => <li key={entry.path}>
-    <button type="button" className={`file-row${entry.sensitive ? ' is-sensitive' : ''}`} style={{ paddingLeft: 8 + depth * 14 }}
+    <button type="button" className={`file-row${entry.status ? ` git-${entry.status}` : ''}${entry.sensitive ? ' is-sensitive' : ''}`} style={{ paddingLeft: 8 + depth * 14 }}
       aria-expanded={entry.type === 'dir' ? expanded.has(entry.path) : undefined}
-      title={entry.sensitive ? 'This file may hold credentials' : undefined}
-      onClick={() => entry.type === 'dir' ? void toggle(entry) : entry.type === 'file' && source ? onOpen({ source, label, path: entry.path }) : undefined}>
+      title={[entry.status ? statusName[entry.status] : '', entry.sensitive ? 'This file may hold credentials' : ''].filter(Boolean).join(' · ') || undefined}
+      onClick={() => entry.type === 'dir' ? void toggle(entry) : entry.type === 'file' && source ? onOpen({ source, label, path: entry.path, initialDiff: entry.status === 'deleted' }) : undefined}>
       {entry.type === 'dir' ? (expanded.has(entry.path) ? <FolderOpen size={14} aria-hidden="true" /> : <Folder size={14} aria-hidden="true" />) : <FileIcon size={14} aria-hidden="true" />}
       <span className="file-name">{entry.name}</span>
-      {entry.status && <span className={`file-status is-${entry.status}`} title={statusName[entry.status]}>{statusMark[entry.status]}</span>}
+      {entry.status && <span className={`file-status is-${entry.status}`} aria-label={statusName[entry.status]} title={statusName[entry.status]}>{statusMark[entry.status]}</span>}
     </button>
     {entry.type === 'dir' && expanded.has(entry.path) && <ul>{rows(entry.path, depth + 1)}
       {busy === entry.path && <li className="muted file-loading">Loading…</li>}
@@ -171,6 +179,9 @@ export function RepositoryFiles({ onOpen, onSessionExpired, active = true }: {
     </div>
     {mine.error && <Notice tone="warning">{mine.error}</Notice>}
     {error && <Notice tone="error">{error}</Notice>}
+    {comparison && <p className="file-git-reference" title={`Changes since the merge base with ${comparison}`}>Changes vs {comparison}{source?.kind === 'worktree' ? ' + local edits' : ''}</p>}
+    {changesTruncated && <Notice tone="warning">GitHub shows at most 300 changed files. Use a worktree for the complete comparison.</Notice>}
+    {changesError && <Notice tone="warning">{changesError}</Notice>}
     {source && <ul className="file-tree" aria-label={`Files in ${label}`}>
       {children[''] ? rows('', 0) : <li className="muted file-loading">Loading files…</li>}
       {truncated[''] && <li className="muted file-loading">Showing the first 2,000 entries.</li>}
@@ -179,15 +190,43 @@ export function RepositoryFiles({ onOpen, onSessionExpired, active = true }: {
 }
 
 /** Full-height read-only viewer. It replaces the conversation and returns to it with one action. */
-export function FileViewer({ source, label, path, onBack, onSessionExpired }: {
-  source: FileSource; label: string; path: string; onBack: () => void; onSessionExpired: () => void;
+interface FileDiff { path: string; base: string; reference: string; patch: string; truncated: boolean; sensitive: boolean; omitted?: boolean }
+
+function DiffBody({ diff }: { diff: FileDiff }) {
+  let before = 0; let after = 0; let inHunk = false;
+  return <>
+    <p className="file-git-reference">Changes since the merge base with <strong>{diff.reference}</strong> · <code>{diff.base.slice(0, 12)}</code></p>
+    {diff.truncated && <Notice tone="warning">Diff truncated at 512 KB.</Notice>}
+    {diff.omitted ? <p className="muted file-loading" role="status">GitHub did not provide a text diff for this file (binary or too large).</p>
+      : !diff.patch ? <p className="muted file-loading" role="status">No changes against this base. Ignored files are not included in Git diffs.</p>
+      : <pre className="file-content file-diff" tabIndex={0} aria-label={`Diff of ${diff.path}`}>{diff.patch.split('\n').map((line, index) => {
+        const hunk = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(line);
+        if (hunk) { before = Number(hunk[1]); after = Number(hunk[2]); inHunk = true; }
+        const meta = !!hunk || line.startsWith('\\') || !inHunk && /^(diff |index |--- |\+\+\+ |new file |deleted file |Binary )/.test(line);
+        const added = !meta && line.startsWith('+'); const removed = !meta && line.startsWith('-');
+        const context = !meta && line.startsWith(' ');
+        return <div key={index} className={`file-line${added ? ' diff-added' : removed ? ' diff-deleted' : meta ? ' diff-meta' : ''}`}>
+          <span className="file-line-number" aria-hidden="true">{removed || context ? before++ : ''}</span>
+          <span className="file-line-number" aria-hidden="true">{added || context ? after++ : ''}</span><span className="file-line-text">{line}</span></div>;
+      })}</pre>}
+  </>;
+}
+
+export function FileViewer({ source, label, path, initialDiff = false, onBack, onSessionExpired }: {
+  source: FileSource; label: string; path: string; initialDiff?: boolean; onBack: () => void; onSessionExpired: () => void;
 }) {
   const [file, setFile] = useState<FilePreview | null>(null);
   const [error, setError] = useState('');
+  const [mode, setMode] = useState<'file' | 'diff'>(initialDiff ? 'diff' : 'file');
+  const [diff, setDiff] = useState<FileDiff | null>(null);
+  const [diffError, setDiffError] = useState('');
+  const [version, setVersion] = useState(0);
   const key = JSON.stringify(source);
+  useEffect(() => { setMode(initialDiff ? 'diff' : 'file'); setDiff(null); setDiffError(''); }, [key, path, initialDiff]);
   useEffect(() => {
     let alive = true;
     setFile(null); setError('');
+    if (initialDiff) return;
     void (async () => {
       try {
         const result = await json<FilePreview>(sourcePath(JSON.parse(key) as FileSource, 'file', path));
@@ -198,7 +237,18 @@ export function FileViewer({ source, label, path, onBack, onSessionExpired }: {
       }
     })();
     return () => { alive = false; };
-  }, [key, path, onSessionExpired]);
+  }, [key, path, onSessionExpired, initialDiff, version]);
+  useEffect(() => {
+    if (mode !== 'diff') return;
+    let alive = true;
+    setDiff(null); setDiffError('');
+    void json<FileDiff>(sourcePath(JSON.parse(key) as FileSource, 'diff', path)).then(result => { if (alive) setDiff(result); }).catch(caught => {
+      if (!alive) return;
+      if (caught instanceof ApiError && caught.status === 401) onSessionExpired();
+      else setDiffError(caught instanceof ApiError && caught.detail ? caught.detail : failureMessage(caught, 'Unable to read the diff.'));
+    });
+    return () => { alive = false; };
+  }, [key, path, mode, version, onSessionExpired]);
   const panel = useRef<HTMLElement>(null);
   useEscapeClose(panel, onBack);
   const text = file && file.kind !== 'image' ? file.text : '';
@@ -208,10 +258,16 @@ export function FileViewer({ source, label, path, onBack, onSessionExpired }: {
     <div className="file-crumb"><code title={`${label} · ${path}`}>{path}</code>
       {file && <span className="muted">{file.kind === 'image' ? `${file.mime} · ` : `${Math.max(lines.length - (text.endsWith('\n') ? 1 : 0), 0)} lines · `}{file.size.toLocaleString()} bytes</span>}</div>
   </>;
+  const actions = <>
+    <button type="button" className="ghost" aria-pressed={mode === 'diff'} onClick={() => setMode(current => current === 'diff' ? 'file' : 'diff')}><GitCompareArrows size={14} aria-hidden="true" />{mode === 'diff' ? 'View file' : 'View diff'}</button>
+    <button type="button" className="ghost icon-button" aria-label="Refresh preview" onClick={() => setVersion(current => current + 1)}><RefreshCw size={14} aria-hidden="true" /></button>
+  </>;
   return <section ref={panel} className="file-viewer" aria-label={`Viewing ${path}`}>
-    {!file && <PreviewBar leading={leading} />}
-    {file?.sensitive && <Notice tone="warning">This file may hold credentials. It is shown only to you and stays read-only.</Notice>}
-    {error ? <Notice tone="error">{error}</Notice> : !file ? <p role="status" className="muted">Loading file…</p>
-      : <FilePreviewBody file={file} leading={leading} />}
+    {(mode === 'diff' || !file) && <PreviewBar leading={leading}>{actions}</PreviewBar>}
+    {(file?.sensitive || diff?.sensitive) && <Notice tone="warning">This file may hold credentials. It is shown only to you and stays read-only.</Notice>}
+    {mode === 'diff' ? diffError ? <Notice tone="error">{diffError}</Notice> : diff ? <DiffBody diff={diff} /> : <p role="status" className="muted">Loading diff…</p>
+      : initialDiff ? <p className="muted file-loading">This file was deleted. Use View diff to inspect its changes.</p>
+      : error ? <Notice tone="error">{error}</Notice> : !file ? <p role="status" className="muted">Loading file…</p>
+      : <FilePreviewBody file={file} leading={leading} trailing={actions} />}
   </section>;
 }

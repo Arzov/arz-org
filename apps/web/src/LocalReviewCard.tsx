@@ -100,7 +100,7 @@ export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpir
         hasOffer.current = !!data.offer;
         onOfferChange?.(!!data.offer);
         onConnectionRequested?.(!!data.connectionRequested);
-        onConnectionChange?.(!data.offer || !data.devices.length ? 'none' : data.devices.some(device => device.connected) ? 'online' : 'offline');
+        onConnectionChange?.(!data.devices.length ? 'none' : data.devices.some(device => device.connected) ? 'online' : 'offline');
         onLocalStatusChange?.(!data.offer || !data.job ? null : !data.devices.some(device => device.connected) ? 'offline' : data.job.guided?.state === 'running' ? 'executing' : data.job.status);
       }
     } catch (caught) {
@@ -138,7 +138,7 @@ export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpir
     setPending(true); setPendingLabel('authorizing'); setError(''); setNotice('');
     try {
       await request(`/api/local-review/pairings/${encodeURIComponent(code)}/authorize`, { scope: 'repository-user' });
-      setNotice('This computer has your repository-scoped session consent. Keep the runner open.');
+      setNotice('This computer is available to all your chats in this organization. Keep the runner open.');
       setConnecting(true);
     } catch (caught) {
       apply(caught, 'Unable to approve this computer.');
@@ -244,11 +244,13 @@ export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpir
     {mode === 'connection' && <header>
       <Terminal size={16} aria-hidden="true" />
       <strong>Test this on your computer</strong>
-      <span className="muted">{offer.connectionOnly ? 'Free connection' : offer.repository + ' · ' + offer.branch}</span>
+      <span className="muted">{offer.connectionOnly ? 'Shared across your chats' : offer.repository + ' · ' + offer.branch}</span>
     </header>}
 
     {mode === 'connection' && <p className="muted">{offer.connectionOnly
-      ? 'Your computer is connected. Nothing runs yet: ask in the chat and the agent decides which repository to clone and what to run.'
+      ? devices.some(device => device.connected)
+        ? 'Your computer is connected for all your chats in this organization. Ask in any chat to work locally; each review keeps its own repository and actions.'
+        : 'Connect your computer once to use it across all your chats in this organization. Keep the runner terminal open; changing chats or finishing a review does not disconnect it.'
       : dirty
       ? 'Your unpublished changes transfer as a frozen snapshot you approve here. No commit or push happens.'
       : offer.autonomy === 'repository-user'
@@ -284,8 +286,8 @@ export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpir
           </button></div>
         : <p className="notice is-warning">This server was built without the single-file runner. Use the development command in View instructions.</p>}
       {!windows && launcher?.posixElevated && <p className="form-note">Administrator session: your terminal asks for the password once, and every action still waits for your click here.</p>}
-      <p className="form-note">The runner asks this chat for approval; no code is typed or pasted.</p>
-      <p className="form-note">Reopen this chat later: the command is bound to this review and expires with it.</p>
+      <p className="form-note">Approve the computer here in Local Connect; no pairing code needs to be typed or pasted.</p>
+      <p className="form-note">The connection belongs to your user in this organization, independently of any chat or review. Use Disconnect here to close it for all your chats.</p>
     </div>}
     {mode === 'connection' && <details className="local-review-instructions">
       <summary>View instructions</summary>
@@ -319,7 +321,7 @@ export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpir
     </details>}
     {mode === 'connection' && pendingPairing && <div className="local-review-card-step">
       <p><MonitorSmartphone size={15} aria-hidden="true" /> A computer is asking to connect: {pendingPairing.capabilities.platform} · {pendingPairing.capabilities.arch}. Pairing code <code>{pendingPairing.code}</code>.</p>
-      <p className="form-note">Only approve a runner you started for {offer.repository} · {offer.branch}. While connected, project-local dependency, build and run commands may execute without another click, and the agent may fix failures on its own; tool installations it proposes appear here and stay installed after you confirm that action. In an administrator session every action waits for your click and runs with full system privileges. No automatic Git publication. Command output is sent to this server and the agent can read it. It may contain sensitive information; redaction is best effort and cannot guarantee removal of secrets. Host project code is not OS-sandboxed and may access files your account can read. Expires {new Date(pendingPairing.expiresAt).toLocaleTimeString()}.</p>
+      <p className="form-note">Only approve a runner you started. This computer will be available to all your chats in this organization. While connected, project-local dependency, build and run commands may execute without another click, and the agent may fix failures on its own; tool installations it proposes appear in the corresponding chat and stay installed after you confirm that action. In an administrator session every action waits for your click and runs with full system privileges. No automatic Git publication. Command output is sent to this server and the agent can read it. It may contain sensitive information; redaction is best effort and cannot guarantee removal of secrets. Host project code is not OS-sandboxed and may access files your account can read. Expires {new Date(pendingPairing.expiresAt).toLocaleTimeString()}.</p>
       <div className="form-actions"><button ref={allowButton} type="button" className="primary" disabled={pending} aria-busy={pendingLabel === 'authorizing' || undefined} onClick={() => void authorize(pendingPairing.code)}>{pendingLabel === 'authorizing' ? <><LoaderCircle className="spinner" size={14} aria-hidden="true" />{connecting ? 'Waiting for the computer…' : 'Allowing…'}</> : 'Allow and start local session'}</button></div>
     </div>}
     {mode === 'connection' && devices.length > 0 && elevatedSession && <p className="notice is-warning" role="status">Administrator session: actions you approve run with full system privileges. Nothing runs without your click.</p>}
