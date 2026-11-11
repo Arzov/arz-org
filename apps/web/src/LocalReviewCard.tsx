@@ -8,7 +8,7 @@ import { LocalServices } from './LocalServices';
 import { localLauncherCommands } from '../../../packages/domain/src/local-launcher';
 
 interface Capabilities { platform: string; arch: string; elevated?: boolean; git: { available: boolean }; githubCli: { available: boolean; authenticated?: boolean }; docker: { available: boolean; usable?: boolean }; worktreesRoot?: string; deviceProviders?: { id: string; available: boolean }[] }
-interface Device { id: string; capabilities: Capabilities; connected: boolean }
+interface Device { id: string; capabilities: Capabilities; connected: boolean; worktreesRoot?: string; lastConnectedAt?: string; tunnelId?: string }
 interface Proposal { executable: string; args: string[]; cwd: string; target: string; privilege: string; network: string; effects: string[]; installation?: boolean; source?: string; version?: string; mode?: string; port?: number; expiresAt: string }
 interface Job {
   id: string; status: string; commitSha: string; createdAt?: string; updatedAt?: string; failure?: string; sourceKind?: 'published-commit' | 'worktree-snapshot'; sourceDigest?: string;
@@ -80,6 +80,10 @@ export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpir
   const [copied, setCopied] = useState(false);
   // The folder the person typed is a browser convenience: shown again next time, the runner still validates it.
   const [workRoot, setWorkRoot] = useState(() => { try { return localStorage.getItem(WORK_ROOT_KEY) ?? ''; } catch { return ''; } });
+  const [selectedDeviceId, setSelectedDeviceId] = useState<string | null>(null);
+  const [choosingComputer, setChoosingComputer] = useState(false);
+  const [connectUntil, setConnectUntil] = useState<number | null>(null);
+  const previousTunnels = useRef(new Set<string>());
   const [migrateLegacy, setMigrateLegacy] = useState(false);
   const changeWorkRoot = (value: string) => {
     setWorkRoot(value);
@@ -105,7 +109,7 @@ export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpir
         hasOffer.current = !!data.offer || !!data.services?.some(activeLocalService);
         onOfferChange?.(!!data.offer);
         onConnectionRequested?.(!!data.connectionRequested);
-        onConnectionChange?.(!data.devices.length ? 'none' : data.devices.some(device => device.connected) ? 'online' : 'offline');
+        onConnectionChange?.(data.devices.some(device => device.connected) ? 'online' : 'none');
         onLocalStatusChange?.(!data.offer || !data.job ? null : !data.devices.some(device => device.connected) ? 'offline' : data.job.guided?.state === 'running' ? 'executing' : data.job.status);
       }
     } catch (caught) {
@@ -124,6 +128,10 @@ export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpir
     const stop = startPolling(() => { void load(controller.signal); }, () => background ? 20_000 : hasOffer.current ? 3_000 : 10_000);
     return () => { stop(); controller.abort(); };
   }, [load, background]);
+  // A remembered computer that was removed elsewhere stops being the selected one.
+  useEffect(() => {
+    if (view && selectedDeviceId && !view.devices.some(device => device.id === selectedDeviceId)) setSelectedDeviceId(null);
+  }, [view, selectedDeviceId]);
 
   async function act(work: () => Promise<void>, fallback: string, label = '') {
     const started = Date.now();
@@ -141,15 +149,41 @@ export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpir
   async function authorize(code: string) {
     // Keep the control loading until the runner is connected, not just until the request returns.
     setPending(true); setPendingLabel('authorizing'); setError(''); setNotice('');
+    previousTunnels.current = new Set(view?.devices.filter(device => device.connected).map(device => device.tunnelId ?? device.id));
     try {
       await request(`/api/local-review/pairings/${encodeURIComponent(code)}/authorize`, { scope: 'repository-user' });
-      setNotice('This computer is available to all your chats in this organization. Keep the runner open.');
+      setNotice('Waiting for the approved computer to connect…');
       setConnecting(true);
     } catch (caught) {
       apply(caught, 'Unable to approve this computer.');
       setPending(false); setPendingLabel('');
     }
     void load();
+  }
+
+  async function chooseComputer(device?: Device) {
+    setConnectUntil(null);
+    setSelectedDeviceId(device?.id ?? null);
+    changeWorkRoot(device?.worktreesRoot ?? device?.capabilities.worktreesRoot ?? '');
+    setChoosingComputer(true);
+    await act(async () => {
+      const data = await (await request('/api/local-review/connections', {})).json() as { offer: { connectExpiresAt: string } };
+      setConnectUntil(Date.parse(data.offer.connectExpiresAt));
+    }, 'Unable to prepare the local connection.');
+  }
+
+  async function cancelConnection() {
+    await act(async () => {
+      await request('/api/local-review/connections/cancel', {});
+      setChoosingComputer(false); setConnectUntil(null); setConnecting(false); setSelectedDeviceId(null);
+    }, 'Unable to cancel the connection.');
+  }
+
+  async function disconnectComputer() {
+    await act(async () => {
+      await request('/api/local-review/disconnect', {});
+      setChoosingComputer(false); setConnectUntil(null); setConnecting(false); setSelectedDeviceId(null);
+    }, 'Unable to disconnect the computer.');
   }
 
   async function start(view: View) {
@@ -202,8 +236,20 @@ export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpir
   // The approval control stays loading until the runner is really connected; the timer covers a runner that never shows up.
   useEffect(() => {
     if (!connecting) return;
-    if (view?.devices.some(device => device.connected)) { setConnecting(false); setPending(false); setPendingLabel(''); }
+    if (view?.devices.some(device => device.connected && !previousTunnels.current.has(device.tunnelId ?? device.id)) && !view.pendingPairing) {
+      setConnecting(false); setPending(false); setPendingLabel(''); setChoosingComputer(false); setConnectUntil(null); setSelectedDeviceId(null);
+      changeWorkRoot('');
+      setNotice('This computer is connected for all your chats. Keep the runner terminal open.');
+    }
   }, [view, connecting]);
+  useEffect(() => {
+    if (connectUntil === null || !Number.isFinite(connectUntil)) return;
+    const timer = setTimeout(() => {
+      setConnectUntil(null);
+      setError('The connection command expired. Choose a computer again to get a fresh command.');
+    }, Math.max(0, connectUntil - Date.now()));
+    return () => clearTimeout(timer);
+  }, [connectUntil]);
   useEffect(() => {
     if (!connecting) return;
     const timer = setTimeout(() => {
@@ -233,24 +279,30 @@ export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpir
   const loaded = view !== null;
   useEffect(() => { if (mode === 'work' && loaded) onWork?.(workKey ? JSON.parse(workKey) as LocalWork : null); }, [mode, loaded, workKey, onWork]);
 
-  if (!view?.offer) return null;
+  if (!view) return mode === 'connection' ? <section className="local-review-card" aria-label="Local connection">{error ? <p className="error" role="alert">{error}</p> : <p className="muted" role="status">Loading your computers…</p>}</section> : null;
+  if (mode === 'work' && !view.offer) return null;
   if (mode === 'work' && !work) return null;
-  const { offer, job, pendingPairing, devices, automationPaused, automationError } = view;
+  const { job, pendingPairing, devices, automationPaused, automationError } = view;
+  const offer: NonNullable<View['offer']> = view.offer ?? { id: '', worktreeId: '', repository: '', branch: '', connectionOnly: true };
+  const selectedDevice = devices.find(device => device.id === selectedDeviceId) ?? null;
+  const connectedDevice = devices.find(device => device.connected) ?? null;
+  const displayDevice = selectedDevice ?? (choosingComputer ? null : connectedDevice ?? devices[0] ?? null);
+  const root = workRoot.trim() || displayDevice?.worktreesRoot || displayDevice?.capabilities.worktreesRoot || '~/Zorg';
   const launcher = view.launcher?.origin && view.launcher.offerId
-    ? localLauncherCommands(view.launcher.origin, view.launcher.offerId, view.launcher.version, workRoot.trim() || devices[0]?.capabilities.worktreesRoot || '~/Zorg', migrateLegacy)
+    ? localLauncherCommands(view.launcher.origin, view.launcher.offerId, view.launcher.version, root, migrateLegacy, mode === 'connection' ? selectedDevice?.id : undefined)
     : view.launcher;
   const dirty = !!offer.worktree?.changes?.uncommitted || !!offer.worktree?.changes?.unpushed;
   const windows = /Windows/i.test(navigator.userAgent);
   // One command: the administrator session, which drops to the person's account for repository access.
   const baseCommand = launcher ? (windows ? launcher.windows : launcher.posixElevated ?? launcher.posix) : '';
   const command = baseCommand;
-  const capabilities = pendingPairing?.capabilities ?? devices[0]?.capabilities;
-  const elevatedSession = pendingPairing?.capabilities.elevated === true || devices.some(device => device.capabilities.elevated === true);
+  const capabilities = pendingPairing?.capabilities ?? displayDevice?.capabilities;
+  const elevatedSession = pendingPairing?.capabilities.elevated === true || connectedDevice?.capabilities.elevated === true;
   const live = job && !['stopped', 'failed'].includes(job.status) ? job : null;
   const content = <>
     {mode === 'connection' && <header>
       <Terminal size={16} aria-hidden="true" />
-      <strong>Test this on your computer</strong>
+      <strong>Your computers</strong>
       <span className="muted">{offer.connectionOnly ? 'Shared across your chats' : offer.repository + ' · ' + offer.branch}</span>
     </header>}
 
@@ -263,18 +315,32 @@ export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpir
       : offer.autonomy === 'repository-user'
         ? 'A clean worktree is reviewed at its published commit. While this computer stays connected, project-local dependency, build and run actions may execute without another click.'
         : 'A clean worktree is reviewed at its published commit. Nothing runs without your approval.'}</p>}
-    {devices[0]?.capabilities.worktreesRoot && <p className="form-note">Work folder: <code>{devices[0].capabilities.worktreesRoot}</code>{capabilities?.docker.usable ? ' · Docker ready' : ''}</p>}
+    {mode === 'work' && displayDevice && <p className="form-note">Work folder: <code>{displayDevice.worktreesRoot ?? displayDevice.capabilities.worktreesRoot ?? 'not set'}</code>{capabilities?.docker.usable ? ' · Docker ready' : ''}</p>}
     {error && <p className="error" role="alert">{error}</p>}
     {notice && <p className="notice">{notice}</p>}
-    {mode === 'connection' && capabilities && <section className="local-diagnostics" aria-label="Local diagnostics">
-      <p>Diagnostics</p>
-      <ul>
-        <li>Platform: {capabilities.platform} · {capabilities.arch}</li>
-        <li>Git: {capabilities.git.available ? 'available' : 'missing'} · GitHub CLI: {capabilities.githubCli.available ? capabilities.githubCli.authenticated === false ? 'installed, not signed in' : 'signed in' : 'missing'}</li>
-        <li>Docker: {capabilities.docker.usable ? 'running' : capabilities.docker.available ? 'installed, not ready' : 'missing'}</li>
-        <li>Device providers: {capabilities.deviceProviders?.length ? capabilities.deviceProviders.map(provider => `${provider.id} ${provider.available ? 'available' : 'missing'}`).join(' · ') : 'none declared'}</li>
-      </ul>
+    {mode === 'connection' && devices.length > 0 && <section className="local-device-list" aria-label="Your computers">
+      <ul>{devices.map(device => <li key={device.id} className={device.id === selectedDeviceId ? 'is-selected' : undefined}>
+        <div className="local-device-header"><strong>{device.capabilities.platform} · {device.capabilities.arch}</strong>
+          <span className={device.connected ? 'notice' : 'muted'} role="status">{device.connected ? 'Connected' : `Last connected ${device.lastConnectedAt ? new Date(device.lastConnectedAt).toLocaleString() : 'unknown'}`}</span></div>
+        <p className="form-note">Work folder: <code>{device.worktreesRoot ?? device.capabilities.worktreesRoot ?? 'not set'}</code></p>
+        <section className="local-diagnostics" aria-label={`Computer info (${device.capabilities.platform} · ${device.capabilities.arch})`}>
+          <p>Computer info</p>
+          <ul>
+            <li>Platform: {device.capabilities.platform} · {device.capabilities.arch}</li>
+            <li>Git: {device.capabilities.git.available ? 'available' : 'missing'} · GitHub CLI: {device.capabilities.githubCli.available ? device.capabilities.githubCli.authenticated === false ? 'installed, not signed in' : 'signed in' : 'missing'}</li>
+            <li>Docker: {device.capabilities.docker.usable ? 'running' : device.capabilities.docker.available ? 'installed, not ready' : 'missing'}</li>
+            <li>Device providers: {device.capabilities.deviceProviders?.length ? device.capabilities.deviceProviders.map(provider => `${provider.id} ${provider.available ? 'available' : 'missing'}`).join(' · ') : 'none declared'}</li>
+          </ul>
+        </section>
+        <div className="form-actions">{device.connected
+          ? <button type="button" className="ghost" disabled={pending} onClick={() => { void disconnectComputer(); }}>Disconnect</button>
+          : <button type="button" disabled={pending} className={device.id === selectedDeviceId ? 'primary' : 'ghost'} aria-label={`Reconnect this computer (${device.capabilities.platform} · ${device.capabilities.arch})`} onClick={() => { void chooseComputer(device); }}>Reconnect</button>}</div>
+      </li>)}</ul>
     </section>}
+    {mode === 'connection' && <>
+      {!devices.length && <p className="muted">No computers connected yet. Connect your first computer to use it in your chats.</p>}
+      <button type="button" className="primary" disabled={pending} onClick={() => { void chooseComputer(); }}>{devices.length ? 'Connect another computer' : 'Connect my first computer'}</button>
+    </>}
     {mode === 'work' && job?.guided?.analysis?.notes?.length && <section className="local-diagnostics" aria-label="Local stack diagnostics"><p>Stack diagnostics</p><ul>{job.guided.analysis.notes.slice(0, 10).map(note => <li key={note}>{note}</li>)}</ul></section>}
     {mode === 'work' && job?.status === 'failed' && job.failure && <p className="notice is-warning" role="alert">Inspection failed ({job.failure}). {failureHelp[job.failure] ?? 'Send the runner terminal output in this chat.'}</p>}
     {mode === 'work' && automationError && <p className="notice is-warning" role="alert">{automationError}</p>}
@@ -282,25 +348,29 @@ export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpir
     {mode === 'work' && !!job?.activity?.length && <section aria-label="Local runner activity"><p>Activity</p><pre className="work-output">{job.activity.map(entry => `${new Date(entry.at).toLocaleTimeString()}  ${entry.text}`).join('\n')}</pre></section>}
     {mode === 'work' && job?.output && <section aria-label="Local process output"><p>Local command output</p><pre className="work-output" aria-label="Local command output">{job.output.text}</pre>{job.output.truncated && <p className="notice is-warning">Output truncated.</p>}
       <p className="form-note">Output may contain sensitive information and is sent to this server. Persistent processes keep their own continuously updated output below.</p></section>}
-    <LocalServices services={view.services ?? []} pending={pending} onStop={service => { void act(async () => {
+    {mode === 'work' && <LocalServices services={view.services ?? []} pending={pending} onStop={service => { void act(async () => {
       await request(`/api/local-review/services/${encodeURIComponent(service.id)}/stop`, { confirmation: 'stop' });
-    }, 'Unable to stop this local service.'); }} />
-    {mode === 'connection' && launcherVisible && !elevatedSession && <div className="local-review-card-step">
-      <p>{devices.length ? 'Your computer is connected without administrator rights. To install tools, disconnect it and start an administrator session with this command:' : 'Paste this in any folder on your computer and leave it open:'}</p>
-      <label className="form-note">Work folder<input aria-label="Work folder" placeholder="~/Zorg" value={workRoot} onChange={event => changeWorkRoot(event.target.value)} /></label>
-      <p className="form-note">Clones stay in <code>{`${(workRoot.trim() || devices[0]?.capabilities.worktreesRoot || '~/Zorg').replace(/\/+$/, '')}/<repo>`}</code>, with branches in <code>{'<repo>/.worktrees/<branch>'}</code>. The runner, portable tools, caches and temporary files are stored in <code>{'<Work folder>/.zorg-runner'}</code>. They stay in this folder after disconnecting. Existing sign-ins and Docker/system storage remain managed by those applications.</p>
+    }, 'Unable to stop this local service.'); }} />}
+    {mode === 'connection' && launcherVisible && choosingComputer && <div className="local-review-card-step">
+      <p><strong>{selectedDevice ? `Reconnect ${selectedDevice.capabilities.platform} · ${selectedDevice.capabilities.arch}` : 'New computer'}</strong></p>
+      {connectedDevice && <p className="form-note">Connecting this computer will disconnect the current one. Your current connection stays active until the replacement connects.</p>}
+      <p>Paste this command on the chosen computer and leave its terminal open:</p>
+      <label className="form-note">Work folder<input aria-label="Work folder" placeholder={displayDevice?.worktreesRoot ?? '~/Zorg'} value={workRoot} onChange={event => changeWorkRoot(event.target.value)} /></label>
+      <p className="form-note">Clones stay in <code>{`${root.replace(/\/+$/, '')}/<repo>`}</code>, with branches in <code>{'<repo>/.worktrees/<branch>'}</code>. The runner, portable tools, caches and temporary files are stored in <code>{'<Work folder>/.zorg-runner'}</code>. They stay in this folder after disconnecting. Existing sign-ins and Docker/system storage remain managed by those applications.</p>
       <label className="form-note"><input type="checkbox" checked={migrateLegacy} onChange={event => setMigrateLegacy(event.target.checked)} />Copy tools from the old ~/.zorg-runner into this Work folder (keeps originals; does not overwrite existing tools).</label>
-      {command
+      {command && connectUntil !== null
         ? <div className="device-code"><code className="device-code-value">{command}</code>
           <button type="button" className="ghost" onClick={() => void copy(command)}>
             {copied ? <><Check size={14} aria-hidden="true" /> Copied</> : <><Copy size={14} aria-hidden="true" /> Copy</>}
           </button></div>
-        : <p className="notice is-warning">This server was built without the single-file runner. Use the development command in View instructions.</p>}
+        : pending ? <p role="status">Preparing the connection command…</p> : <p className="notice is-warning">Choose a computer again to prepare a fresh command, or use the development instructions if this server has no runner build.</p>}
       {!windows && launcher?.posixElevated && <p className="form-note">Administrator session: your terminal asks for the password once, and every action still waits for your click here.</p>}
       <p className="form-note">Approve the computer here in Local Connect; no pairing code needs to be typed or pasted.</p>
       <p className="form-note">The connection belongs to your user in this organization, independently of any chat or review. Use Disconnect here to close it for all your chats.</p>
+      {connectUntil !== null && !pendingPairing && <p className="form-note" role="status">Waiting for your computer… Run the command, then approve the computer here.</p>}
     </div>}
-    {mode === 'connection' && <details className="local-review-instructions">
+    {mode === 'connection' && (choosingComputer || pendingPairing) && <button type="button" className="ghost" disabled={pending && !connecting} onClick={() => { void cancelConnection(); }}>Cancel connection</button>}
+    {mode === 'connection' && choosingComputer && <details className="local-review-instructions">
       <summary>View instructions</summary>
       <p className="form-note">Needed on your computer before the command works. Nothing is installed for you.</p>
       <ul>
@@ -311,7 +381,7 @@ export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpir
         {launcher && <li>Development fallback inside a Zorg checkout: <code>corepack enable</code> and the command below.</li>}
       </ul>
       <p>Checks: <code>node --version</code>, <code>git --version</code>, <code>gh auth status</code>, <code>docker info</code>. If one fails, install it, reopen the terminal and run the command again.</p>
-      {launcher && <>
+      {launcher && connectUntil !== null && <>
         <p>Windows (PowerShell):</p>
         <div className="device-code"><code className="device-code-value">{launcher.windows}</code>
           <button type="button" className="ghost" onClick={() => void copy(launcher.windows)}>Copy</button></div>
