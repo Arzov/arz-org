@@ -26,7 +26,16 @@ const runtimes = [{ harness: 'claude' as const, name: 'Claude', installed: true,
 const noReview = { offer: null, devices: [], pendingPairing: null, job: null };
 const agents = [{ key: 'ceo', name: 'CEO', role: 'ceo', profiles: ['claude'] }];
 
-it('loads older turns only when requested, preserving the draft and reading position, and can return to recent turns', async () => {
+/** Gives the scroller a real size and reads upward, as a person would. */
+function scrollUp(height: number | (() => number)) {
+  const element = document.querySelector('.chat-scroll') as HTMLDivElement;
+  Object.defineProperty(element, 'scrollHeight', { get: typeof height === 'function' ? height : () => height });
+  Object.defineProperty(element, 'clientHeight', { value: 100 });
+  element.scrollTop = 40; fireEvent.scroll(element);
+  return element;
+}
+
+it('loads older turns when scrolling up, preserving the draft and reading position, and can return to recent turns', async () => {
   const fetchMock = vi.fn(async (path: string) => path.includes('local-review') ? json(noReview) : json(path.includes('?before=') ? older : latest));
   vi.stubGlobal('fetch', fetchMock);
   render(<ChatThread sessionId={session.id} agents={agents} runtimes={runtimes} onSessionExpired={vi.fn()} />);
@@ -34,11 +43,7 @@ it('loads older turns only when requested, preserving the draft and reading posi
   expect(screen.queryByText('Earlier answer')).toBeNull();
   expect(fetchMock.mock.calls.some(([path]) => path.includes('?before='))).toBe(false);
   await userEvent.type(screen.getByLabelText('Message'), 'Keep this draft');
-  const scroller = document.querySelector('.chat-scroll') as HTMLDivElement;
-  Object.defineProperty(scroller, 'scrollHeight', { get: () => screen.queryByText('Earlier answer') ? 800 : 400 });
-  Object.defineProperty(scroller, 'clientHeight', { value: 100 });
-  scroller.scrollTop = 40; fireEvent.scroll(scroller);
-  await userEvent.click(screen.getByRole('button', { name: 'Load earlier messages' }));
+  const scroller = scrollUp(() => screen.queryByText('Earlier answer') ? 800 : 400);
   await screen.findByText('Earlier answer');
   expect(screen.getByLabelText('Message')).toHaveValue('Keep this draft');
   expect(scroller.scrollTop).toBe(440);
@@ -52,18 +57,28 @@ it('loads older turns only when requested, preserving the draft and reading posi
   expect(screen.getByLabelText('Message')).toHaveValue('Keep this draft');
 });
 
+it('keeps loading older turns when the first page does not fill the viewport', async () => {
+  vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(600);
+  vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockImplementation(function (this: Element) {
+    return this.classList.contains('chat-scroll') && !screen.queryByText('Earlier answer') ? 400 : 1000;
+  });
+  vi.stubGlobal('fetch', vi.fn(async (path: string) => path.includes('local-review') ? json(noReview) : json(path.includes('?before=') ? older : latest)));
+  render(<ChatThread sessionId={session.id} agents={agents} runtimes={runtimes} onSessionExpired={vi.fn()} />);
+  expect(await screen.findByText('Earlier answer')).toBeInTheDocument();
+});
+
 it('keeps shown history and the draft after an older-page error, then allows retry', async () => {
   let fail = true;
   vi.stubGlobal('fetch', vi.fn(async (path: string) => path.includes('local-review') ? json(noReview) : path.includes('?before=') ? fail ? json({ error: 'Temporary error' }, 503) : json(older) : json(latest)));
   render(<ChatThread sessionId={session.id} agents={agents} runtimes={runtimes} onSessionExpired={vi.fn()} />);
   await screen.findByText('Recent answer');
   await userEvent.type(screen.getByLabelText('Message'), 'Unsent text');
-  await userEvent.click(screen.getByRole('button', { name: 'Load earlier messages' }));
+  scrollUp(400);
   expect(await screen.findByText('Unable to load earlier messages. Try again.')).toBeInTheDocument();
   expect(screen.getByText('Recent answer')).toBeInTheDocument();
   expect(screen.getByLabelText('Message')).toHaveValue('Unsent text');
   fail = false;
-  await userEvent.click(screen.getByRole('button', { name: 'Load earlier messages' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
   expect(await screen.findByText('Earlier answer')).toBeInTheDocument();
 });
 
@@ -92,7 +107,7 @@ it('keeps earlier turns when polling receives overlapping live updates', async (
   vi.stubGlobal('fetch', vi.fn(async (path: string) => path.includes('local-review') ? json(noReview) : json(path.includes('?before=') ? older : live)));
   render(<ChatThread sessionId={session.id} agents={agents} runtimes={runtimes} onSessionExpired={vi.fn()} pollMs={40} />);
   await screen.findByText('Current request');
-  await userEvent.click(screen.getByRole('button', { name: 'Load earlier messages' }));
+  scrollUp(400);
   await screen.findByText('Earlier answer');
   live = { ...latest, messages: [message('recent', 'Finished live answer')] };
   expect(await screen.findByText('Finished live answer')).toBeInTheDocument();
@@ -111,7 +126,7 @@ it('ignores a late older-page response after switching chats', async () => {
   const expired = vi.fn();
   const view = render(<ChatThread sessionId={session.id} agents={agents} runtimes={runtimes} onSessionExpired={expired} />);
   await screen.findByText('Recent answer');
-  await userEvent.click(screen.getByRole('button', { name: 'Load earlier messages' }));
+  scrollUp(400);
   view.rerender(<ChatThread sessionId="other-chat" agents={agents} runtimes={runtimes} onSessionExpired={expired} />);
   await screen.findByText('Other answer');
   await act(async () => { resolveOlder(json(older)); await pending; });
@@ -124,11 +139,13 @@ it('does not silently join disjoint history windows after many new turns arrive'
   vi.stubGlobal('fetch', vi.fn(async (path: string) => path.includes('local-review') ? json(noReview) : json(path.includes('?before=') ? older : live)));
   render(<ChatThread sessionId={session.id} agents={agents} runtimes={runtimes} onSessionExpired={vi.fn()} pollMs={40} />);
   await screen.findByText('Current request');
-  await userEvent.click(screen.getByRole('button', { name: 'Load earlier messages' }));
+  scrollUp(() => screen.queryByText('Earlier answer') ? 800 : 400);
   await screen.findByText('Earlier answer');
   live = { ...latest, runs: [run('much-newer')], messages: [message('much-newer', 'Much newer answer')], history: { hasMore: true, before: 'run:much-newer' } };
   await screen.findByText('Much newer answer');
   expect(screen.getByText(/More messages arrived while you were away/)).toBeInTheDocument();
   expect(screen.queryByText('Earlier answer')).toBeNull();
-  expect(screen.getByRole('button', { name: 'Load earlier messages' })).toBeEnabled();
+  const element = document.querySelector('.chat-scroll') as HTMLDivElement;
+  element.scrollTop = 40; fireEvent.scroll(element);
+  expect(await screen.findByText('Earlier answer')).toBeInTheDocument();
 });

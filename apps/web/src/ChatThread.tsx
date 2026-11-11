@@ -191,6 +191,9 @@ export function ChatThread({ sessionId, agents = [], projects, referenceOptions 
   const historyGeneration = useRef(0);
   const loadVersion = useRef(0);
   const prependAnchor = useRef<{ height: number; top: number } | null>(null);
+  // Infinite scroll calls the loader of the current render, never a stale closure from an earlier page.
+  const loadEarlierRef = useRef<() => void>(() => {});
+  useLayoutEffect(() => { loadEarlierRef.current = () => { if (!historyError && !historyRequest.current) void loadEarlier(); }; });
   const [sendError, setSendError] = useState('');
   const [body, setBody] = useState(() => getChatDraft(sessionId));
   // What is typed here survives going to another screen or chat, and marks the chat list.
@@ -312,12 +315,22 @@ export function ChatThread({ sessionId, agents = [], projects, referenceOptions 
       prependAnchor.current = null;
     }
   }, [thread]);
+  // A page too short to scroll cannot reach the top: keep loading until it fills the viewport or history ends.
+  useLayoutEffect(() => {
+    const element = scroller.current;
+    if (!element || !thread?.history?.hasMore || historyError || historyRequest.current) return;
+    if (element.clientHeight > 0 && element.scrollHeight <= element.clientHeight + 120) loadEarlierRef.current();
+  }, [thread, historyError]);
   const follow = useCallback(() => { if (pinned.current) scroller.current?.scrollTo?.({ top: scroller.current.scrollHeight }); }, []);
   useEffect(follow, [size, follow]);
   useEffect(() => {
     const element = scroller.current;
     if (!element) return;
-    const onScroll = () => { pinned.current = element.scrollHeight - element.scrollTop - element.clientHeight < 120; };
+    const onScroll = () => {
+      pinned.current = element.scrollHeight - element.scrollTop - element.clientHeight < 120;
+      // Reading upward past the first page loads the next one, like an infinite scroll.
+      if (element.scrollTop < 120) loadEarlierRef.current();
+    };
     element.addEventListener('scroll', onScroll, { passive: true });
     // Work blocks, local output and the approval grow without a new message.
     const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(follow);
@@ -459,10 +472,11 @@ export function ChatThread({ sessionId, agents = [], projects, referenceOptions 
     </div>}
     <div className="chat-workspace"><div className="chat-main"><div className="chat-scroll" ref={scroller}>
       <div className="chat-column" ref={column}>
-        {(thread.history?.hasMore || historyExpanded || historyError || historyNotice) && <div className="chat-history-controls">
-          {thread.history?.hasMore && <button type="button" className="ghost" disabled={loadingHistory} onClick={() => void loadEarlier()}>{loadingHistory ? 'Loading earlier messages…' : 'Load earlier messages'}</button>}
+        {(loadingHistory || historyExpanded || historyError || historyNotice) && <div className="chat-history-controls">
+          {loadingHistory && <p className="form-note chat-history-loading" role="status"><LoaderCircle className="spinner" size={14} aria-hidden="true" />Loading earlier messages…</p>}
+          {historyError && <><p className="error" role="alert">{historyError}</p>
+            <button type="button" className="ghost" onClick={() => void loadEarlier()}>Try again</button></>}
           {historyExpanded && <button type="button" className="ghost" onClick={showRecent}>Back to recent messages</button>}
-          {historyError && <p className="error" role="alert">{historyError}</p>}
           {historyNotice && <p className="form-note" role="status">{historyNotice}</p>}
         </div>}
         <HistoryTurns thread={thread} running={running} sending={sending} localWork={localWork} onResend={resend} onArtifact={onArtifact ? openArtifact : undefined}
