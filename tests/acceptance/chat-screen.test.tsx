@@ -201,7 +201,9 @@ describe('chat screen', () => {
     await userEvent.click(await screen.findByRole('button', { name: /Narrated/ }));
     const answer = await screen.findByText('All done: the ranking is fixed');
     expect(answer.closest('details')).toBeNull();
-    expect(screen.getByText('Now looking at the ranking').closest('details')).not.toBeNull();
+    expect(screen.queryByText('Now looking at the ranking')).toBeNull();
+    await userEvent.click(screen.getByText('Worked for 12s'));
+    expect((await screen.findByText('Now looking at the ranking')).closest('details')).not.toBeNull();
     expect(screen.getByText('2 steps')).toBeInTheDocument();
   });
 
@@ -219,7 +221,9 @@ describe('chat screen', () => {
     await userEvent.click(await screen.findByRole('button', { name: /Busy/ }));
     expect(await screen.findByText('Working')).toBeInTheDocument();
     // While it runs, what the agent writes belongs to the work log, not the chat: it never shows up there and then moves.
-    expect(screen.getByText('Here is what I have so far').closest('details')).not.toBeNull();
+    expect(screen.queryByText('Here is what I have so far')).toBeNull();
+    await userEvent.click(screen.getByText('Working'));
+    expect((await screen.findByText('Here is what I have so far')).closest('details')).not.toBeNull();
     expect(screen.getByText('Plan the steps first')).toBeInTheDocument();
     expect(screen.getByText('Run ls skills')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Send' })).toBeNull();

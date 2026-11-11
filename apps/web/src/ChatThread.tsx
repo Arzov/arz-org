@@ -1,5 +1,5 @@
 import { Bot, Brain, ChevronLeft, ChevronRight, CircleAlert, FileText, LoaderCircle, MessageSquareText, Pencil, Plug, Search, Terminal, Trash2, Wrench, type LucideIcon } from 'lucide-react';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { AgentRun, ChatActivity, ChatMessage, ChatThread as Thread } from '../../../packages/domain/src/chat';
 import { HARNESS_NAMES, type RuntimeOption } from '../../../packages/domain/src/runtimes';
@@ -20,6 +20,16 @@ import { Menu } from './ui/Menu';
 function isThread(value: unknown): value is Thread {
   const thread = value as Thread | null;
   return !!thread && typeof thread === 'object' && !!thread.session && Array.isArray(thread.messages) && Array.isArray(thread.runs);
+}
+
+/** Pages overlap during live polling. Keep old pages, but let the newer snapshot replace matching rows. */
+function mergeHistory(older: Thread, newer: Thread, history = older.history): Thread {
+  const merge = <T extends { id: string }>(a: T[], b: T[]) => [...new Map([...a, ...b].map(row => [row.id, row])).values()];
+  return { ...newer, messages: merge(older.messages, newer.messages), runs: merge(older.runs, newer.runs), activity: merge(older.activity, newer.activity), history };
+}
+
+function historyUnits(thread: Thread): string[] {
+  return [...thread.runs.filter(run => !run.parentRunId).map(run => `run:${run.id}`), ...thread.messages.filter(message => !message.runId).map(message => `message:${message.id}`)];
 }
 
 function sendFailure(error: unknown) {
@@ -74,6 +84,7 @@ function WorkBlock({ run, steps, reports, delegated, onArtifact, local, localSlo
   /** The local runner work this turn started, which keeps the block working after the agent's own turn ends. */
   local?: LocalWork | null; localSlot?: (element: HTMLDivElement | null) => void;
 }) {
+  const [open, setOpen] = useState(false);
   const agentRunning = run.status === 'running';
   const running = agentRunning || !!local?.active;
   if (!running && !steps.length && !reports.length && !local) return null;
@@ -81,13 +92,13 @@ function WorkBlock({ run, steps, reports, delegated, onArtifact, local, localSlo
   const label = agentRunning ? 'Working' : local?.waiting ? 'Pending approval' : local?.active ? 'Working on your computer' : run.stopped ? 'Stopped' : `Worked for ${duration(run)}`;
   const spinning = agentRunning || (!!local?.active && !local.waiting);
   // Always collapsed by default: the person opens it when they want the detail.
-  return <details className="work-block">
+  return <details className="work-block" onToggle={event => setOpen(event.currentTarget.open)}>
     <summary>
       {spinning ? <LoaderCircle className="spinner" size={14} aria-hidden="true" /> : <ChevronRight className="disclosure-chevron" size={14} aria-hidden="true" />}
       <span>{label}</span>
       <span className="work-summary-meta">{count}{delegated ? ' · delegated to Worker' : ''}</span>
     </summary>
-    <ol className="work-steps">
+    {open && <ol className="work-steps">
       {(running ? steps.slice(-12) : steps).map(entry => {
         const Icon = stepIcon(entry);
         return <li key={entry.id} className={`work-step is-${entry.kind}${entry.agent === 'worker' && entry.kind !== 'delegation' ? ' is-worker' : ''}`}>
@@ -102,11 +113,66 @@ function WorkBlock({ run, steps, reports, delegated, onArtifact, local, localSlo
         <Terminal size={14} aria-hidden="true" />
         <span className="work-text">{local.step}{local.detail && local.detail !== local.step ? <span className="work-agent"> · {local.detail}</span> : null}</span>
       </li>}
-    </ol>
+    </ol>}
     {localSlot && <div ref={localSlot} className="work-local" />}
-    {reports.map(report => <div key={report.id} className="worker-report"><Markdown onArtifact={onArtifact}>{report.body}</Markdown></div>)}
+    {open && reports.map(report => <div key={report.id} className="worker-report"><Markdown onArtifact={onArtifact}>{report.body}</Markdown></div>)}
   </details>;
 }
+
+/** The shown history is independent of the draft: typing must not parse Markdown or rebuild old work logs. */
+const HistoryTurns = memo(function HistoryTurns({ thread, running, sending, localWork, onResend, onArtifact, onSessionExpired, localSlot, approvalSlot }: {
+  thread: Thread; running: boolean; sending: boolean; localWork: LocalWork | null | undefined;
+  onResend: (message: ChatMessage) => void; onArtifact?: (id: string) => void; onSessionExpired: () => void;
+  localSlot: (element: HTMLDivElement | null) => void; approvalSlot: (element: HTMLDivElement | null) => void;
+}) {
+  const topRuns = thread.runs.filter(run => run.parentRunId === null);
+  const rootIds = new Set(topRuns.map(run => run.id));
+  const parent = new Map(thread.runs.map(run => [run.id, run.parentRunId ?? run.id]));
+  const delegated = new Set(thread.runs.map(run => run.parentRunId).filter(Boolean));
+  const messages = new Map<string, ChatMessage[]>();
+  const activity = new Map<string, ChatActivity[]>();
+  const orphans: ChatMessage[] = [];
+  for (const message of thread.messages) {
+    const root = message.runId ? parent.get(message.runId) : undefined;
+    if (!root || !rootIds.has(root)) { orphans.push(message); continue; }
+    const group = messages.get(root) ?? []; group.push(message); messages.set(root, group);
+  }
+  for (const entry of thread.activity) {
+    const root = parent.get(entry.runId) ?? entry.runId;
+    const group = activity.get(root) ?? []; group.push(entry); activity.set(root, group);
+  }
+  const own = (message: ChatMessage) => <div key={message.id} className="message message-user">{message.body && <div className="turn-user">{message.body}</div>}
+    {!!message.attachments?.length && <MessageAttachments attachments={message.attachments} onSessionExpired={onSessionExpired} />}
+    <MessageActions text={message.body} copyLabel="Copy your message" align="end" resendDisabled={running || sending} onResend={() => onResend(message)} /></div>;
+  const answer = (message: ChatMessage) => <div key={message.id} className="message message-answer"><div className="turn-answer"><Markdown onArtifact={onArtifact}>{message.body}</Markdown></div>
+    <MessageActions text={message.body} copyLabel="Copy answer" /></div>;
+  return <>
+    {!thread.messages.length && !topRuns.length && <p className="muted">No messages yet. Ask the CEO to plan, review or work on a task.</p>}
+    {orphans.map(message => message.role === 'user' ? own(message) : answer(message))}
+    {topRuns.map((run, index) => {
+      const latest = index === topRuns.length - 1;
+      const group = messages.get(run.id) ?? [];
+      const { final, log: steps } = splitTurn(group, activity.get(run.id) ?? [], run.status === 'running');
+      return <div key={run.id} className="turn">
+        {group.filter(message => message.role === 'user').map(own)}
+        <div className="turn-agent">
+          <div className="turn-agent-label"><strong>CEO</strong><span>{HARNESS_NAMES[run.harness]} · {run.model}{run.effort ? ` · ${run.effort}` : ''}</span></div>
+          {run.origin === 'local-event' && <p className="turn-origin">Continued after your computer reported back</p>}
+          <WorkBlock run={run} steps={steps} reports={group.filter(message => message.role === 'worker')} delegated={delegated.has(run.id)} onArtifact={onArtifact}
+            {...latest && localWork ? { local: localWork, localSlot } : {}} />
+          {final.map(answer)}
+          {latest && <div ref={approvalSlot} className="turn-approval" />}
+          {latest && <ArtifactChangeCards sessionId={thread.session.id} ready={!running} refresh={thread.messages.length} onSessionExpired={onSessionExpired} />}
+          {latest && !running && localWork === null && steps.some(step => step.kind === 'tool' && step.text.includes('propose_local_action')) &&
+            <p className="notice is-warning">The local action the agent proposed is no longer available here; the server may have restarted or the proposal expired. Ask the agent to propose it again, and start the runner again if it stopped.</p>}
+          {run.status === 'failed' && run.error && (run.stopped
+            ? <p className="notice">Stopped. Send a new message to continue.</p>
+            : <p className="error"><CircleAlert size={16} aria-hidden="true" />{runFailure(run)}</p>)}
+        </div>
+      </div>;
+    })}
+  </>;
+});
 
 export function ChatThread({ sessionId, agents = [], projects, referenceOptions = [], referenceError, runtimes = [], onSessionExpired, onUpdated, onDeleted, onBack, onArtifact, onLocalConnect, pollMs = 2000 }: {
   sessionId: string; onArtifact?: (id: string) => void;
@@ -115,6 +181,16 @@ export function ChatThread({ sessionId, agents = [], projects, referenceOptions 
 }) {
   const [thread, setThread] = useState<Thread | null>(null);
   const [loadError, setLoadError] = useState('');
+  const [historyError, setHistoryError] = useState('');
+  const [historyNotice, setHistoryNotice] = useState('');
+  const [loadingHistory, setLoadingHistory] = useState(false);
+  const [historyExpanded, setHistoryExpanded] = useState(false);
+  const expanded = useRef(false);
+  const latestSnapshot = useRef<Thread | null>(null);
+  const historyRequest = useRef<AbortController | null>(null);
+  const historyGeneration = useRef(0);
+  const loadVersion = useRef(0);
+  const prependAnchor = useRef<{ height: number; top: number } | null>(null);
   const [sendError, setSendError] = useState('');
   const [body, setBody] = useState(() => getChatDraft(sessionId));
   // What is typed here survives going to another screen or chat, and marks the chat list.
@@ -137,18 +213,35 @@ export function ChatThread({ sessionId, agents = [], projects, referenceOptions 
   const [localSlot, setLocalSlot] = useState<HTMLDivElement | null>(null);
   const [localFallback, setLocalFallback] = useState<HTMLDivElement | null>(null);
   const [approvalSlot, setApprovalSlot] = useState<HTMLDivElement | null>(null);
+  const events = useRef({ onArtifact, onSessionExpired, onLocalConnect, send });
+  useLayoutEffect(() => { events.current = { onArtifact, onSessionExpired, onLocalConnect, send }; });
+  const openArtifact = useCallback((id: string) => events.current.onArtifact?.(id), []);
+  const sessionExpired = useCallback(() => events.current.onSessionExpired(), []);
+  const resend = useCallback((message: ChatMessage) => { void events.current.send(message.body, message.attachments?.map(file => file.id)); }, []);
   const connectAsked = useRef(false);
   const connectionRequested = useCallback((requested: boolean) => {
-    if (requested && !connectAsked.current) onLocalConnect?.();
+    if (requested && !connectAsked.current) events.current.onLocalConnect?.();
     connectAsked.current = requested;
-  }, [onLocalConnect]);
+  }, []);
   const chosen = useRef(false);
   const scroller = useRef<HTMLDivElement>(null);
   const path = `/api/chat/sessions/${encodeURIComponent(sessionId)}`;
   const running = !!thread?.runs.some(run => run.status === 'running' && run.parentRunId === null);
 
   const accept = useCallback((next: Thread) => {
-    setThread(next);
+    const previous = latestSnapshot.current;
+    if (expanded.current && next.history?.hasMore && previous) {
+      const known = new Set(historyUnits(previous));
+      if (known.size && !historyUnits(next).some(id => known.has(id))) {
+        // More than one page arrived while away. Never stitch disjoint windows and silently hide the missing turns.
+        historyGeneration.current++; historyRequest.current?.abort(); historyRequest.current = null;
+        expanded.current = false; prependAnchor.current = null; pinned.current = true;
+        setHistoryExpanded(false); setLoadingHistory(false); setHistoryError('');
+        setHistoryNotice('More messages arrived while you were away. Showing recent messages; load earlier messages to continue reading.');
+      }
+    }
+    latestSnapshot.current = next;
+    setThread(current => expanded.current && current?.session.id === next.session.id ? mergeHistory(current, next) : next);
     if (chosen.current) return;
     // A session whose last agent is no longer primary continues with the first primary agent.
     const primary = agents.filter(agent => !agent.reportsTo);
@@ -159,23 +252,27 @@ export function ChatThread({ sessionId, agents = [], projects, referenceOptions 
   }, [agents]);
 
   const load = useCallback(async (signal?: AbortSignal) => {
+    const version = ++loadVersion.current;
     try {
       const data: unknown = await (await request(path, undefined, signal)).json();
       if (!isThread(data)) throw new Error('Invalid chat response');
-      if (!signal?.aborted) { accept(data); setLoadError(''); }
+      if (!signal?.aborted && version === loadVersion.current) { accept(data); setLoadError(''); }
     } catch (error) {
-      if (signal?.aborted) return;
-      if (error instanceof ApiError && error.status === 401) onSessionExpired();
+      if (signal?.aborted || version !== loadVersion.current) return;
+      if (error instanceof ApiError && error.status === 401) sessionExpired();
       else setLoadError('Unable to load this chat.');
     }
-  }, [path, accept, onSessionExpired]);
+  }, [path, accept, sessionExpired]);
 
   useEffect(() => {
     const controller = new AbortController();
+    historyGeneration.current++; historyRequest.current?.abort(); historyRequest.current = null;
+    expanded.current = false; latestSnapshot.current = null; prependAnchor.current = null;
+    setHistoryExpanded(false); setLoadingHistory(false); setHistoryError(''); setHistoryNotice('');
     chosen.current = false;
     setThread(null); setBody(getChatDraft(sessionId)); setSendError(''); setConfirmDelete(false);
     void load(controller.signal);
-    return () => controller.abort();
+    return () => { controller.abort(); historyGeneration.current++; historyRequest.current?.abort(); };
   }, [load]);
 
   const wasRunning = useRef(false);
@@ -205,6 +302,16 @@ export function ChatThread({ sessionId, agents = [], projects, referenceOptions 
   const pinned = useRef(true);
   const column = useRef<HTMLDivElement>(null);
   const size = (thread?.messages.length ?? 0) + (thread?.activity.length ?? 0);
+  useLayoutEffect(() => {
+    const anchor = prependAnchor.current; const element = scroller.current;
+    if (anchor && element) {
+      const behavior = element.style.scrollBehavior;
+      element.style.scrollBehavior = 'auto';
+      element.scrollTop = anchor.top + element.scrollHeight - anchor.height;
+      element.style.scrollBehavior = behavior;
+      prependAnchor.current = null;
+    }
+  }, [thread]);
   const follow = useCallback(() => { if (pinned.current) scroller.current?.scrollTo?.({ top: scroller.current.scrollHeight }); }, []);
   useEffect(follow, [size, follow]);
   useEffect(() => {
@@ -217,6 +324,37 @@ export function ChatThread({ sessionId, agents = [], projects, referenceOptions 
     if (column.current) observer?.observe(column.current);
     return () => { element.removeEventListener('scroll', onScroll); observer?.disconnect(); };
   }, [thread !== null, follow]);
+
+  async function loadEarlier() {
+    const before = thread?.history?.before;
+    if (!before || historyRequest.current) return;
+    const controller = new AbortController(); historyRequest.current = controller;
+    const generation = historyGeneration.current;
+    setLoadingHistory(true); setHistoryError(''); setHistoryNotice('');
+    try {
+      const data: unknown = await (await request(`${path}?before=${encodeURIComponent(before)}`, undefined, controller.signal)).json();
+      if (controller.signal.aborted || generation !== historyGeneration.current) return;
+      if (!isThread(data) || data.session.id !== sessionId) throw new Error('Invalid history response');
+      const element = scroller.current;
+      if (element) prependAnchor.current = { height: element.scrollHeight, top: element.scrollTop };
+      pinned.current = false; expanded.current = true; setHistoryExpanded(true);
+      setThread(current => current?.session.id === sessionId ? mergeHistory(data, current, data.history) : current);
+    } catch (error) {
+      if (controller.signal.aborted || generation !== historyGeneration.current) return;
+      if (error instanceof ApiError && error.status === 401) sessionExpired();
+      else setHistoryError('Unable to load earlier messages. Try again.');
+    } finally {
+      if (historyRequest.current === controller) { historyRequest.current = null; setLoadingHistory(false); }
+    }
+  }
+
+  function showRecent() {
+    historyGeneration.current++; historyRequest.current?.abort(); historyRequest.current = null;
+    expanded.current = false; prependAnchor.current = null; pinned.current = true;
+    setHistoryExpanded(false); setLoadingHistory(false); setHistoryError(''); setHistoryNotice('');
+    const latest = latestSnapshot.current;
+    if (latest) setThread(current => ({ ...latest, session: current?.session ?? latest.session }));
+  }
 
   /** Keeps the picked project or reference repositories on the chat right away, so leaving or reloading does not lose them. A failure is silent: sending still carries them. */
   function remember(context: { projectKey?: string | null; repositories?: string[] }) {
@@ -246,7 +384,7 @@ export function ChatThread({ sessionId, agents = [], projects, referenceOptions 
       const data = await (await request(`${path}/messages`, { ...payload, ...(attachmentIds.length ? { clientMessageId: submission.current!.id } : {}) })).json() as { thread: unknown };
       accepted = true;
       if (!mounted.current) return;
-      if (isThread(data.thread)) setThread(data.thread);
+      if (isThread(data.thread)) { loadVersion.current++; accept(data.thread); }
       if (again === undefined) { setBody(''); attachmentDraft.clear(); }
       submission.current = null;
       onUpdated?.();
@@ -298,14 +436,6 @@ export function ChatThread({ sessionId, agents = [], projects, referenceOptions 
 
   if (!thread || thread.session.id !== sessionId) return <section className="chat-thread" aria-label="Chat">{loadError ? <p className="error" role="alert"><CircleAlert size={16} aria-hidden="true" />{loadError}</p> : <p className="loading" role="status">Loading chat…</p>}</section>;
 
-  const topRuns = thread.runs.filter(run => run.parentRunId === null);
-  const shownRuns = new Set(topRuns.map(run => run.id));
-  const orphans = thread.messages.filter(message => !message.runId || !shownRuns.has(message.runId));
-  const own = (message: ChatMessage) => <div key={message.id} className="message message-user">{message.body && <div className="turn-user">{message.body}</div>}
-    {!!message.attachments?.length && <MessageAttachments attachments={message.attachments} onSessionExpired={onSessionExpired} />}
-    <MessageActions text={message.body} copyLabel="Copy your message" align="end" resendDisabled={running || sending} onResend={() => void send(message.body, message.attachments?.map(file => file.id))} /></div>;
-  const answer = (message: ChatMessage) => <div key={message.id} className="message message-answer"><div className="turn-answer"><Markdown onArtifact={onArtifact}>{message.body}</Markdown></div>
-    <MessageActions text={message.body} copyLabel="Copy answer" /></div>;
   return <section className="chat-thread" aria-label="Chat">
     <header className="chat-header">
       {onBack && <button type="button" className="ghost icon-button chat-back" aria-label="All chats" onClick={onBack}><ChevronLeft size={16} aria-hidden="true" /></button>}
@@ -329,35 +459,16 @@ export function ChatThread({ sessionId, agents = [], projects, referenceOptions 
     </div>}
     <div className="chat-workspace"><div className="chat-main"><div className="chat-scroll" ref={scroller}>
       <div className="chat-column" ref={column}>
-        {!thread.messages.length && !topRuns.length && <p className="muted">No messages yet. Ask the CEO to plan, review or work on a task.</p>}
-        {orphans.map(message => message.role === 'user' ? own(message) : answer(message))}
-        {topRuns.map((run, index) => {
-          const latest = index === topRuns.length - 1;
-          const messages = thread.messages.filter(message => message.runId === run.id);
-          const delegated = thread.runs.some(entry => entry.parentRunId === run.id);
-          const { final, log: steps } = splitTurn(messages, thread.activity.filter(entry => entry.runId === run.id), run.status === 'running');
-          return <div key={run.id} className="turn">
-            {messages.filter(message => message.role === 'user').map(own)}
-            <div className="turn-agent">
-              <div className="turn-agent-label"><strong>CEO</strong><span>{HARNESS_NAMES[run.harness]} · {run.model}{run.effort ? ` · ${run.effort}` : ''}</span></div>
-              {run.origin === 'local-event' && <p className="turn-origin">Continued after your computer reported back</p>}
-              {/* The work log comes first, so what the agent says is always the newest line of its turn. */}
-              <WorkBlock run={run} steps={steps} reports={messages.filter(message => message.role === 'worker')} delegated={delegated} onArtifact={onArtifact}
-                {...latest && localWork ? { local: localWork, localSlot: setLocalSlot } : {}} />
-              {final.map(answer)}
-              {latest && <div ref={setApprovalSlot} className="turn-approval" />}
-              {latest && <ArtifactChangeCards sessionId={sessionId} ready={!running} refresh={thread.messages.length} onSessionExpired={onSessionExpired} />}
-              {/* The agent proposed a local action but nothing waits here: it expired or was lost when the server restarted. */}
-              {latest && !running && localWork === null && steps.some(step => step.kind === 'tool' && step.text.includes('propose_local_action')) &&
-                <p className="notice is-warning">The local action the agent proposed is no longer available here; the server may have restarted or the proposal expired. Ask the agent to propose it again, and start the runner again if it stopped.</p>}
-              {run.status === 'failed' && run.error && (run.stopped
-                ? <p className="notice">Stopped. Send a new message to continue.</p>
-                : <p className="error"><CircleAlert size={16} aria-hidden="true" />{runFailure(run)}</p>)}
-            </div>
-          </div>;
-        })}
+        {(thread.history?.hasMore || historyExpanded || historyError || historyNotice) && <div className="chat-history-controls">
+          {thread.history?.hasMore && <button type="button" className="ghost" disabled={loadingHistory} onClick={() => void loadEarlier()}>{loadingHistory ? 'Loading earlier messages…' : 'Load earlier messages'}</button>}
+          {historyExpanded && <button type="button" className="ghost" onClick={showRecent}>Back to recent messages</button>}
+          {historyError && <p className="error" role="alert">{historyError}</p>}
+          {historyNotice && <p className="form-note" role="status">{historyNotice}</p>}
+        </div>}
+        <HistoryTurns thread={thread} running={running} sending={sending} localWork={localWork} onResend={resend} onArtifact={onArtifact ? openArtifact : undefined}
+          onSessionExpired={sessionExpired} localSlot={setLocalSlot} approvalSlot={setApprovalSlot} />
         <div className="chat-local-work" ref={setLocalFallback} />
-        {createPortal(<LocalReviewCard sessionId={sessionId} mode="work" onSessionExpired={onSessionExpired} onWork={setLocalWork} onConnectionRequested={connectionRequested} approvalTarget={approvalSlot?.isConnected ? approvalSlot : null} approvalReady={!running} />, localHost)}
+        {createPortal(<LocalReviewCard sessionId={sessionId} mode="work" onSessionExpired={sessionExpired} onWork={setLocalWork} onConnectionRequested={connectionRequested} approvalTarget={approvalSlot?.isConnected ? approvalSlot : null} approvalReady={!running} />, localHost)}
       </div>
     </div>
     <div className="composer-dock">

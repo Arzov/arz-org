@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, asc, desc, eq, gt, isNotNull, isNull, max } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, max, or, sql, type AnyColumn } from 'drizzle-orm';
 import type { Transactions } from './database.ts';
 import type { ActivityKind, AgentRun, ChatActivity, ChatEffort, ChatMessage, ChatModel, ChatRole, ChatSession, ChatThread } from '../../domain/src/chat.ts';
 import type { Harness, RunErrorKind } from '../../domain/src/runtimes.ts';
@@ -97,6 +97,51 @@ export function createChatStore(transactions: Transactions) {
           .orderBy(asc(schema.chatRun.startedAt), asc(schema.chatRun.position))).map(runDTO),
         activity: (await db().select().from(schema.chatActivity).where(eq(schema.chatActivity.sessionId, id))
           .orderBy(desc(schema.chatActivity.seq)).limit(ACTIVITY_LIMIT)).reverse().map(activityDTO),
+      };
+    },
+    /** UI-only keyset pagination by whole primary runs (including delegations), or individual legacy unlinked messages. */
+    async history(id: string, owner: Owner, input: { before?: string; limit?: number } = {}): Promise<ChatThread> {
+      const session = await owned(id, owner);
+      const limit = input.limit ?? 20;
+      if (!Number.isInteger(limit) || limit < 1 || limit > 50 || input.before && !/^(run|message):[0-9a-f-]{36}$/i.test(input.before)) throw new TaskError(400, 'Invalid history page');
+      let cursor: { at: Date; kind: string; position: number } | undefined;
+      if (input.before) {
+        const [kind, key] = input.before.split(':');
+        const [row] = kind === 'run'
+          ? await db().select({ at: schema.chatRun.startedAt, position: schema.chatRun.position }).from(schema.chatRun).where(and(eq(schema.chatRun.id, key!), eq(schema.chatRun.sessionId, id), isNull(schema.chatRun.parentRunId)))
+          : await db().select({ at: schema.chatMessage.createdAt, position: schema.chatMessage.seq }).from(schema.chatMessage).where(and(eq(schema.chatMessage.id, key!), eq(schema.chatMessage.sessionId, id), isNull(schema.chatMessage.runId)));
+        if (!row) throw new TaskError(404, 'History cursor not found in this chat');
+        cursor = { ...row, kind: kind! };
+      }
+      const before = (time: AnyColumn, kind: string, position: AnyColumn) => cursor
+        ? sql`(${time}, ${kind}, ${position}) < (${cursor.at.toISOString()}::timestamptz, ${cursor.kind}, ${cursor.position})` : undefined;
+      const [roots, unlinked] = await Promise.all([
+        db().select().from(schema.chatRun).where(and(eq(schema.chatRun.sessionId, id), isNull(schema.chatRun.parentRunId), before(schema.chatRun.startedAt, 'run', schema.chatRun.position))).orderBy(desc(schema.chatRun.startedAt), desc(schema.chatRun.position)).limit(limit + 1),
+        db().select().from(schema.chatMessage).where(and(eq(schema.chatMessage.sessionId, id), isNull(schema.chatMessage.runId), before(schema.chatMessage.createdAt, 'message', schema.chatMessage.seq))).orderBy(desc(schema.chatMessage.createdAt), desc(schema.chatMessage.seq)).limit(limit + 1),
+      ]);
+      const candidates = [
+        ...roots.map(row => ({ id: row.id, kind: 'run', at: row.startedAt, position: row.position })),
+        ...unlinked.map(row => ({ id: row.id, kind: 'message', at: row.createdAt, position: row.seq })),
+      ].sort((a, b) => b.at.getTime() - a.at.getTime() || (a.kind === b.kind ? b.position - a.position : a.kind < b.kind ? 1 : -1));
+      const hasMore = candidates.length > limit;
+      const selected = candidates.slice(0, limit).reverse();
+      const primaryIds = selected.filter(row => row.kind === 'run').map(row => row.id);
+      const messageIds = selected.filter(row => row.kind === 'message').map(row => row.id);
+      const runs = await db().select().from(schema.chatRun).where(and(eq(schema.chatRun.sessionId, id), or(inArray(schema.chatRun.id, primaryIds), inArray(schema.chatRun.parentRunId, primaryIds)))).orderBy(asc(schema.chatRun.startedAt), asc(schema.chatRun.position));
+      const runIds = runs.map(row => row.id);
+      const messages = await db().select().from(schema.chatMessage).where(and(eq(schema.chatMessage.sessionId, id), or(inArray(schema.chatMessage.runId, runIds), inArray(schema.chatMessage.id, messageIds)))).orderBy(asc(schema.chatMessage.seq));
+      const links = messages.length ? await db().select({ messageId: schema.chatMessageAttachment.messageId, attachment: schema.chatAttachment }).from(schema.chatMessageAttachment)
+        .innerJoin(schema.chatAttachment, eq(schema.chatMessageAttachment.attachmentId, schema.chatAttachment.id))
+        .where(inArray(schema.chatMessageAttachment.messageId, messages.map(row => row.id))).orderBy(asc(schema.chatMessageAttachment.order)) : [];
+      const attachments = new Map<string, ReturnType<typeof attachmentDTO>[]>();
+      for (const link of links) { const group = attachments.get(link.messageId) ?? []; group.push(attachmentDTO(link.attachment)); attachments.set(link.messageId, group); }
+      const oldest = selected[0];
+      return {
+        session: { ...sessionDTO(session), taskId: (await db().select().from(schema.chatTaskLink).where(eq(schema.chatTaskLink.sessionId, id)))[0]?.taskId ?? null },
+        messages: messages.map(row => ({ ...messageDTO(row), ...(attachments.has(row.id) ? { attachments: attachments.get(row.id)! } : {}) })),
+        runs: runs.map(runDTO),
+        activity: (await db().select().from(schema.chatActivity).where(and(eq(schema.chatActivity.sessionId, id), inArray(schema.chatActivity.runId, runIds))).orderBy(desc(schema.chatActivity.seq)).limit(ACTIVITY_LIMIT)).reverse().map(activityDTO),
+        ...(hasMore || input.before ? { history: { hasMore, before: hasMore && oldest ? `${oldest.kind}:${oldest.id}` : null } } : {}),
       };
     },
     /**
