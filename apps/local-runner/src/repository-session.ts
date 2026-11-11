@@ -1,7 +1,7 @@
 import { access, appendFile, mkdir, readFile, rm } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { elevatedUser, isElevated, ownForUser } from './elevation.ts';
-import { loadRoot } from './config.ts';
+import { assertWithinWorkFolder, loadRoot } from './config.ts';
 
 type Run = (executable: string, args: string[], signal: AbortSignal) => Promise<string>;
 type Binding = { repository: string; branch: string; sha: string; signal: AbortSignal; run: Run };
@@ -23,10 +23,24 @@ function assertBinding({ repository, branch, sha }: { repository: string; branch
 export async function localCheckoutPaths(repository: string, branch: string) {
   const base = await loadRoot();
   const root = join(base, repository.split('/')[1]!);
-  return { root, worktree: join(root, WORKTREES, branch.replace(/[^A-Za-z0-9._-]+/g, '-')) };
+  await assertWithinWorkFolder(root);
+  const worktree = join(root, WORKTREES, branch.replace(/[^A-Za-z0-9._-]+/g, '-'));
+  await assertWithinWorkFolder(worktree);
+  return { root, worktree };
 }
 
 const exists = (path: string) => access(path).then(() => true, () => false);
+
+/** Linked worktrees can refer to Git storage elsewhere even when their working directory is inside the root. */
+async function assertGitStorage(source: string) {
+  let git = join(source, '.git');
+  await assertWithinWorkFolder(git);
+  const link = await readFile(git, 'utf8').catch(() => '');
+  if (link.startsWith('gitdir: ')) git = resolve(source, link.slice(8).trim());
+  await assertWithinWorkFolder(git);
+  const common = await readFile(join(git, 'commondir'), 'utf8').catch(() => '');
+  if (common.trim()) await assertWithinWorkFolder(resolve(git, common.trim()));
+}
 
 function gitIn(run: Run, signal: AbortSignal, directory: string) {
   // GitHub's credential helper keeps https clones working even when git has no credential helper of its own.
@@ -56,7 +70,7 @@ async function branchCheckout(root: string, branch: string, git: (args: string[]
   let path = '';
   for (const line of list.split('\n')) {
     if (line.startsWith('worktree ')) path = line.slice(9);
-    else if (line === `branch refs/heads/${branch}`) return path || root;
+    else if (line === `branch refs/heads/${branch}`) { await assertWithinWorkFolder(path || root); await assertGitStorage(path || root); return path || root; }
   }
   return undefined;
 }
@@ -71,6 +85,7 @@ export async function describeLocalCheckout({ repository, branch, sha, signal, r
   if (!await exists(join(root, '.git'))) return [await exists(root)
     ? `Local checkout conflict: ${root} already exists and is not a Git clone of ${repository}. Ask the person to move or rename it.`
     : `Local checkout: ${repository} is not cloned yet; the first action clones it into ${root} and checks out ${branch} as the worktree ${worktree}. It persists after the session.`];
+  await assertGitStorage(root);
   const git = gitIn(run, signal, root);
   try { await assertOrigin(git, repository, root); }
   catch (error) { return [`Local checkout conflict: ${(error as Error).message}`]; }
@@ -103,6 +118,7 @@ async function ensureClone(repository: string, signal: AbortSignal, run: Run) {
     ownForUser(root, elevated);
     if (elevated) await run('chown', ['-R', `${elevated.uid}:${elevated.gid}`, root], signal).catch(() => undefined);
   }
+  await assertGitStorage(root);
   const git = gitIn(run, signal, root);
   await assertOrigin(git, repository, root);
   return { root, git };
@@ -121,6 +137,7 @@ export async function openLocalRepository({ repository, branch, sha, signal, run
   const { root, git } = await ensureClone(repository, signal, run);
   // Worktrees stay out of the clone's own status.
   const exclude = join(root, '.git', 'info', 'exclude');
+  await assertWithinWorkFolder(exclude);
   if (!(await readFile(exclude, 'utf8').catch(() => '')).split('\n').includes(`/${WORKTREES}/`)) {
     await mkdir(join(root, '.git', 'info'), { recursive: true });
     await appendFile(exclude, `\n/${WORKTREES}/\n`);

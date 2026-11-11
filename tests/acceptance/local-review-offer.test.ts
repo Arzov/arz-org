@@ -67,8 +67,11 @@ describe('local review offered in the chat', () => {
     const view = (await call('GET', `/api/chat/sessions/${sessionId}/local-review`)).json();
     expect(view.launcher).toMatchObject({ version: expect.stringMatching(/^[a-f0-9]{12}$/) });
     const url = `${origin}/api/local-review/runner.mjs?v=${view.launcher.version}`;
-    expect(view.launcher.posix).toBe(`curl -fsSL "${url}" -o "\${TMPDIR:-/tmp}/arz-runner.mjs" && node "\${TMPDIR:-/tmp}/arz-runner.mjs" --api "${origin}" --offer ${offerId}`);
-    expect(view.launcher.windows).toBe(`curl.exe -fsSL "${url}" -o "$env:TEMP\\arz-runner.mjs"; if ($LASTEXITCODE -eq 0) { node "$env:TEMP\\arz-runner.mjs" --api "${origin}" --offer ${offerId} }`);
+    expect(view.launcher).toMatchObject({ origin, offerId });
+    expect(view.launcher.posix).toContain(`curl -fsSL '${url}' -o "$zorg_root/.zorg-runner/runtime/runner.mjs"`);
+    expect(view.launcher.posix).toContain('--root "$zorg_root"');
+    expect(view.launcher.windows).toContain('"$zorgRoot\\.zorg-runner\\runtime\\runner.mjs"');
+    expect(view.launcher.windows).toMatch(/--root \$zorgRoot \} \}$/);
     expect(view.launcher.fallback).toContain('pnpm exec tsx apps/local-runner/src/cli.ts');
 
     const bundle = await app.inject({ method: 'GET', url: `/api/local-review/runner.mjs?v=${view.launcher.version}` });
