@@ -25,6 +25,7 @@ const messageInput = z.strictObject({
   attachmentIds: z.array(z.string().uuid()).max(8).optional(), clientMessageId: z.string().uuid().optional(),
 }).refine(input => !!input.body || !!input.attachmentIds?.length, 'A message requires text or attachments');
 const idInput = z.strictObject({ id: z.string().min(1).max(128) });
+const historyInput = z.strictObject({ before: z.string().regex(/^(run|message):[0-9a-f-]{36}$/i).optional(), limit: z.coerce.number().int().min(1).max(50).optional() });
 // Each person's runs use their own runtime login; the reference names the source, never a credential.
 const accountRef = (userId: string, harness: Harness) => `user-${userId}-${harness}-login`;
 
@@ -324,7 +325,7 @@ export async function registerChatRoutes(server: FastifyInstance, options: {
     controller.abort();
     return reply.code(202).send({ stopping: true });
   }));
-  server.get('/api/chat/sessions/:id', route((request, _reply, actor) => persistence.chat.thread(idInput.parse(request.params).id, actor)));
+  server.get('/api/chat/sessions/:id', route((request, _reply, actor) => persistence.chat.history(idInput.parse(request.params).id, actor, historyInput.parse(request.query))));
   server.post('/api/chat/sessions/:id/messages', route(async (request, reply, actor) => {
     const { id } = idInput.parse(request.params);
     const input = messageInput.parse(request.body);
@@ -343,7 +344,7 @@ export async function registerChatRoutes(server: FastifyInstance, options: {
       attachmentIds: input.attachmentIds, clientMessageId: input.clientMessageId,
     });
     if (!run.replayed) void execute(run, input.model, promptWithHistory(run.unseen, actor.email, input.body), actor, options.runner, project, input.repositories ?? session.repositories).catch(() => undefined);
-    return reply.code(202).send({ thread: await persistence.chat.thread(id, actor) });
+    return reply.code(202).send({ thread: await persistence.chat.history(id, actor) });
   }));
   return { continueLocalReview, stopLocalReview };
 }

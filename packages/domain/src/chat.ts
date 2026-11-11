@@ -65,4 +65,6 @@ export interface ChatThread {
   runs: AgentRun[];
   /** Recent tool-use lines (oldest first) for the live activity log. */
   activity: ChatActivity[];
+  /** A UI history page. Absence means all available turns fit; this never changes the runtime's conversation. */
+  history?: { hasMore: boolean; before: string | null };
 }
