@@ -802,10 +802,14 @@ textarea.mono, input.mono { font-family: var(--font-mono); font-size: var(--text
 .file-row.is-sensitive .file-name { color: var(--warning-text, #b45309); }
 .file-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .file-status { font-family: var(--font-mono, monospace); font-size: 11px; color: var(--muted); }
-.file-status.is-modified { color: #b45309; }
-.file-status.is-added, .file-status.is-untracked { color: #15803d; }
-.file-status.is-deleted { color: #b91c1c; }
-.file-status.is-ignored { opacity: .55; }
+.file-status.is-modified, .file-row.git-modified { color: var(--warning-text); }
+.file-status.is-added, .file-status.is-untracked, .file-row.git-added, .file-row.git-untracked { color: var(--success-text); }
+.file-status.is-deleted, .file-row.git-deleted { color: var(--error-text); }
+.file-status.is-renamed, .file-row.git-renamed { color: var(--link); }
+.file-status.is-ignored, .file-row.git-ignored { color: var(--faint); }
+.file-row.git-deleted .file-name { text-decoration: line-through; }
+.file-row > svg { flex-shrink: 0; }
+.file-git-reference { margin: 0; padding: 4px 8px; font-size: var(--text-xs); color: var(--muted); overflow-wrap: anywhere; }
 .file-loading { padding: 3px 8px; }
 
 /* Read-only file viewer replaces the conversation. */
@@ -823,6 +827,10 @@ textarea.mono, input.mono { font-family: var(--font-mono); font-size: var(--text
 .file-line:hover { background: var(--hover); }
 .file-line-number { flex: 0 0 56px; padding: 0 12px 0 8px; text-align: right; color: var(--muted); user-select: none; }
 .file-line-text { white-space: pre; }
+.file-diff .diff-added, .file-diff .diff-added:hover { background: var(--success-bg); color: var(--success-text); }
+.file-diff .diff-deleted, .file-diff .diff-deleted:hover { background: var(--error-bg); color: var(--error-text); }
+.file-diff .diff-meta { color: var(--muted); background: var(--hover); }
+.file-diff .file-line-number { flex-basis: 48px; border-right: 1px solid var(--line); }
 .file-image-preview { flex: 1; min-height: 0; overflow: auto; display: grid; place-items: center; padding: 24px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
 .file-image-preview img { display: block; max-width: 100%; max-height: 100%; object-fit: contain; }
 .artifacts-panel { display: flex; flex-direction: column; gap: 12px; min-width: 0; }

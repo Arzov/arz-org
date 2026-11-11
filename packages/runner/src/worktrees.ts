@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { join, resolve, sep } from 'node:path';
+import { devNull } from 'node:os';
 import { CloneError, type createClones } from './clones.ts';
 import type { CommandRunner } from './command.ts';
 
@@ -48,6 +49,17 @@ export function createWorktrees(options: {
     return { dirty: !!status?.stdout.trim(), unpushed: !!unpushed?.stdout.trim() };
   }
 
+  async function comparison(path: string) {
+    const target = resolve(path);
+    if (!owned(target)) throw new CloneError(400, 'That folder is not one of your worktrees.');
+    const git = (args: string[]) => run('git', ['-C', target, ...args]);
+    const reference = first((await git(['symbolic-ref', '--short', 'refs/remotes/origin/HEAD']))?.stdout)
+      || first((await git(['rev-parse', '--symbolic-full-name', '@{upstream}']))?.stdout) || 'HEAD';
+    const base = first((await git(['merge-base', 'HEAD', reference]))?.stdout);
+    if (!/^[a-f0-9]{40}$/i.test(base)) throw new CloneError(409, 'No common Git base is available for this branch.');
+    return { target, base, reference };
+  }
+
   return {
     /** Whether a worktree has work that is not saved on GitHub yet: uncommitted changes, or commits not pushed. */
     async state(path: string) {
@@ -77,10 +89,46 @@ export function createWorktrees(options: {
         const code = token.slice(0, 2);
         const file = token.slice(3);
         // A rename or copy carries the previous path in the next token.
-        if (code[0] === 'R' || code[0] === 'C') index++;
+        if (/[RC]/.test(code)) index++;
         states[file] = code === '??' ? 'untracked' : code === '!!' ? 'ignored' : code.includes('D') ? 'deleted' : code.includes('A') ? 'added' : code.includes('R') ? 'renamed' : 'modified';
       }
       return states;
+    },
+    /** Branch changes from the default branch's merge base, including staged and unstaged work. */
+    async browserChanges(path: string) {
+      const { target, base, reference } = await comparison(path);
+      const result = await run('git', ['-C', target, 'diff', '--no-ext-diff', '--no-textconv', '--name-status', '-z', '--no-renames', base, '--'], { until: output => output.length > 1024 * 1024 });
+      if (result?.code !== 0 || result.stdout.length > 1024 * 1024) throw new CloneError(409, 'Branch changes are too large or unavailable.');
+      const statuses: Record<string, string> = {};
+      const tokens = result.stdout.split('\0');
+      for (let index = 0; index + 1 < tokens.length; index += 2) {
+        if (tokens[index + 1]) statuses[tokens[index + 1]!] = tokens[index] === 'A' ? 'added' : tokens[index] === 'D' ? 'deleted' : 'modified';
+      }
+      const pending = await this.status(path);
+      for (const [file, status] of Object.entries(pending)) {
+        if (!statuses[file] || status === 'deleted' || status === 'renamed' || status === 'ignored' || status === 'untracked') statuses[file] = status;
+      }
+      return { base, reference, statuses };
+    },
+    async diff(path: string, relative: string) {
+      const { target, base, reference } = await comparison(path);
+      if (!relative || relative.startsWith('/') || relative.split(/[\\/]/).some(part => part === '..' || part === '.git') || relative.includes('\0')) throw new CloneError(400, 'Invalid file path.');
+      const limit = 512 * 1024;
+      const bounded = { until: (output: string) => output.length > limit };
+      // Literal pathspecs prevent names containing Git magic from selecting other files.
+      const result = await run('git', ['--literal-pathspecs', '-C', target, 'diff', '--no-ext-diff', '--no-textconv', '--no-color', '--no-renames', '--unified=3', base, '--', relative], bounded);
+      if (result && result.stdout.length > limit) return { path: relative, base, reference, patch: result.stdout.slice(0, limit), truncated: true };
+      if (result?.code !== 0) throw new CloneError(409, 'Unable to read the Git diff.');
+      let patch = result.stdout;
+      if (!patch) {
+        const untracked = await run('git', ['--literal-pathspecs', '-C', target, 'ls-files', '--others', '--exclude-standard', '-z', '--', relative]);
+        if (untracked?.stdout.split('\0').includes(relative)) {
+          const added = await run('git', ['-C', target, 'diff', '--no-index', '--no-ext-diff', '--no-textconv', '--no-color', '--', devNull, join(target, relative)], bounded);
+          if (!added || added.stdout.length <= limit && added.code !== 0 && added.code !== 1) throw new CloneError(409, 'Unable to read the new file diff.');
+          patch = added.stdout;
+        }
+      }
+      return { path: relative, base, reference, patch: patch.slice(0, limit), truncated: patch.length > limit };
     },
     /** Git's tracked plus nonignored untracked filenames; bounded before any file is read. */
     async files(path: string): Promise<string[]> {

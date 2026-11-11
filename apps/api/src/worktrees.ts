@@ -9,6 +9,7 @@ import { CloneError } from '../../../packages/runner/src/clones.ts';
 import type { UserConnections } from './connections.ts';
 import { captureWorktreeSnapshot } from './local-worktree-snapshot.ts';
 import { MAX_PREVIEW_BYTES, MAX_IMAGE_BYTES, imageExtension, SECRET_NAME, previewBytes } from './file-preview.ts';
+import { decorateGitTree, type GitTreeEntry } from '../../../packages/domain/src/file-changes.ts';
 
 type Persistence = Awaited<ReturnType<typeof openPersistence>>;
 export interface Conflict { kind: 'branch' | 'task'; person: string; message: string }
@@ -85,12 +86,16 @@ export function createWorktreeActions(options: {
     async tree(actor: TaskActor, id: string, relative = '') {
       const entry = await ownedEntry(actor, id);
       const target = inside(entry.path, relative);
-      const info = await lstat(target).catch(() => undefined);
-      if (!info || !info.isDirectory()) throw new TaskError(404, 'Folder not found');
-      const statuses: Record<string, string> = (await connections?.(actor.id).worktrees?.status(entry.path).catch(() => ({}))) ?? {};
+      const service = connections?.(actor.id).worktrees;
+      let changesError: string | null = null;
+      const changes = await service?.browserChanges?.(entry.path).catch(() => { changesError = 'Branch comparison unavailable. Showing pending Git changes only.'; return undefined; });
+      const statuses: Record<string, string> = changes?.statuses ?? await service?.status(entry.path) ?? {};
       const prefix = relative.replace(/^\/+|\/+$/g, '');
-      const dirents = await readdir(target, { withFileTypes: true });
-      const entries = [];
+      const info = await lstat(target).catch(() => undefined);
+      const removedFolder = !info && Object.entries(statuses).some(([path, state]) => state === 'deleted' && path.startsWith(prefix + '/'));
+      if ((!info || !info.isDirectory()) && !removedFolder) throw new TaskError(404, 'Folder not found');
+      const dirents = removedFolder ? [] : await readdir(target, { withFileTypes: true });
+      const entries: GitTreeEntry[] = [];
       for (const dirent of dirents) {
         if (dirent.name === '.git') continue;
         if (entries.length >= MAX_TREE_ENTRIES) break;
@@ -100,8 +105,23 @@ export function createWorktreeActions(options: {
         entries.push({ name: dirent.name, path: child, type, size: type === 'file' ? stats?.size ?? 0 : null,
           status: statuses[child] ?? null, sensitive: type === 'file' && SECRET_NAME.test(dirent.name) });
       }
-      entries.sort((left, right) => (left.type === 'dir' ? 0 : 1) - (right.type === 'dir' ? 0 : 1) || left.name.localeCompare(right.name));
-      return { path: prefix, entries, truncated: dirents.length > MAX_TREE_ENTRIES };
+      const decorated = decorateGitTree(entries, statuses, prefix).map(child => ({ ...child, sensitive: child.sensitive || SECRET_NAME.test(child.name) }));
+      return { path: prefix, entries: decorated.slice(0, MAX_TREE_ENTRIES), truncated: dirents.length > MAX_TREE_ENTRIES || decorated.length > MAX_TREE_ENTRIES,
+        comparison: changes ? { base: changes.base, reference: changes.reference } : null, changesError };
+    },
+    async diff(actor: TaskActor, id: string, relative: string) {
+      const entry = await ownedEntry(actor, id);
+      inside(entry.path, relative);
+      // No symlink traversal, including through a parent of a new/untracked file.
+      const parts = relative.split('/');
+      for (let index = 1; index <= parts.length; index++) {
+        const info = await lstat(inside(entry.path, parts.slice(0, index).join('/'))).catch(() => undefined);
+        if (info?.isSymbolicLink()) throw new TaskError(409, 'Symbolic links cannot be previewed');
+        if (index === parts.length && info && !info.isFile()) throw new TaskError(409, 'That path is not a file');
+      }
+      const service = connections?.(actor.id).worktrees;
+      if (!service?.diff) throw new CloneError(503, 'Git diffs are unavailable');
+      return { ...await service.diff(entry.path, relative), sensitive: SECRET_NAME.test(parts.at(-1) ?? '') };
     },
     /** Read owned text or bounded images; SVG is embedded only in the browser's inert image context. */
     async file(actor: TaskActor, id: string, relative: string) {
@@ -232,6 +252,11 @@ export function registerWorktreeRoutes(server: FastifyInstance, options: {
     const { id } = z.strictObject({ id: z.string().min(1).max(64) }).parse(request.params);
     const { path } = z.strictObject({ path: z.string().min(1).max(2048) }).parse(request.query);
     return options.actions.file(actor, id, path);
+  }));
+  server.get('/api/worktrees/:id/diff', route((request, _reply, actor) => {
+    const { id } = z.strictObject({ id: z.string().min(1).max(64) }).parse(request.params);
+    const { path } = z.strictObject({ path: z.string().min(1).max(2048) }).parse(request.query);
+    return options.actions.diff(actor, id, path);
   }));
   server.post('/api/worktrees', route(async (request, reply, actor) => reply.code(201).send({ worktree: await options.actions.create(actor, openInput.parse(request.body)) })));
   server.delete('/api/worktrees/:id', route((request, _reply, actor) => {
