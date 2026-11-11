@@ -433,7 +433,7 @@ async function executeGuided(input: ReturnType<typeof parseActionProposal>, sour
   });
 }
 
-export interface ForegroundInput { code?: string; offerId?: string }
+export interface ForegroundInput { code?: string; offerId?: string; deviceId?: string }
 
 /** Pair, inspect, and run approved jobs inside session-owned containers. */
 export async function runForeground(api: string, input: ForegroundInput, signal: AbortSignal): Promise<void> {
@@ -441,6 +441,7 @@ export async function runForeground(api: string, input: ForegroundInput, signal:
   if (!input.code && !input.offerId) throw new Error('Provide a pairing code or a local review offer');
   if (input.code && !/^[A-Za-z0-9_-]{32,128}$/.test(input.code)) throw new Error('Invalid pairing code');
   if (input.offerId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input.offerId)) throw new Error('Invalid local review offer');
+  if (input.deviceId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input.deviceId)) throw new Error('Invalid local computer');
   await initializeStorage();
   const os = platform();
   const cpu = arch();
@@ -485,8 +486,8 @@ export async function runForeground(api: string, input: ForegroundInput, signal:
   let claim: z.infer<typeof claimedSchema>;
   if (input.offerId) {
     const requested = z.object({ code: z.string().min(6), secret: z.string().min(32), expiresAt: z.string() })
-      .parse(await request('/api/local-review/pairings/request', { offerId: input.offerId, capabilities }).catch((error: unknown) => {
-        if (error instanceof RunnerApiError && (error.status === 410 || error.status === 404)) throw new Error('This connection command expired. Press Connect local again in the app and paste the new command.');
+      .parse(await request('/api/local-review/pairings/request', { offerId: input.offerId, capabilities, ...(input.deviceId ? { deviceId: input.deviceId } : {}) }).catch((error: unknown) => {
+        if (error instanceof RunnerApiError && (error.status === 410 || error.status === 404)) throw new Error('This connection command expired. Choose a computer again in Local Connect and paste the new command.');
         throw error;
       }));
     process.stderr.write(`Approve this computer in the app. Pairing code ${requested.code} (expires ${requested.expiresAt}).\n`);

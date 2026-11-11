@@ -18,7 +18,7 @@ type Persistence = Awaited<ReturnType<typeof openPersistence>>;
 
 const hash = (value: string) => createHash('sha256').update(value).digest('hex');
 const codeLifetimeMs = 5 * 60_000;
-/** How long the command from Connect local can pair a computer before the person must press it again. */
+/** How long a selected computer's command may start a pairing. */
 const connectWindowMs = 10 * 60_000;
 const tokenLifetimeMs = 12 * 60 * 60_000;
 const onlineLifetimeMs = 30_000;
@@ -28,11 +28,11 @@ export class LocalReviewError extends Error {
 }
 
 interface Pairing { actorId: string; organizationId: string; expiresAt: Date }
-interface Device { id: string; actorId: string; organizationId: string; autonomy?: 'repository-user'; tokenHash: string; capabilities: z.infer<typeof localRunnerCapabilitiesSchema>; expiresAt: Date; lastSeenAt: Date; revoked: boolean }
+interface Device { id: string; profileId?: string; actorId: string; organizationId: string; autonomy?: 'repository-user'; tokenHash: string; capabilities: z.infer<typeof localRunnerCapabilitiesSchema>; expiresAt: Date; lastSeenAt: Date; revoked: boolean }
 /** A review offered inside one chat thread: the person sees a button instead of a navigation instruction. */
 interface Offer { id: string; sessionId?: string; worktreeId: string; repository: string; branch: string; actorId: string; organizationId: string; createdAt: Date; autonomy?: 'repository-user'; connectionOnly?: boolean; connectBy?: Date }
 /** Pairing started by the runner itself, so no code is transcribed. The secret never leaves the runner. */
-interface PendingPairing { code: string; secretHash: string; offerId: string; capabilities: z.infer<typeof localRunnerCapabilitiesSchema>; actorId?: string; organizationId?: string; authorized: boolean; expiresAt: Date }
+interface PendingPairing { code: string; secretHash: string; offerId: string; capabilities: z.infer<typeof localRunnerCapabilitiesSchema>; deviceId?: string; actorId?: string; organizationId?: string; authorized: boolean; expiresAt: Date }
 type JobStatus = 'awaiting_source_approval' | 'queued' | 'inspecting' | 'plan_ready' | 'installing' | 'awaiting_start' | 'starting' | 'ready' | 'failed' | 'stop_requested' | 'stopped';
 type Snapshot = Awaited<ReturnType<WorktreeActions['capture']>>['snapshot'];
 interface LocalReviewJob {
@@ -72,6 +72,8 @@ export function createLocalReviewRuntime(options: {
   worktrees?: Pick<WorktreeActions, 'mine' | 'capture'>;
   resolveBranch?: (actor: TaskActor, repository: string, branch: string) => Promise<string>;
   assertRepositoryAccess?: (actor: TaskActor, repository: string) => Promise<void>;
+  /** Remembers the computers a person connected, so they can pick one again. */
+  localDevices?: Persistence['localDevices'];
   now: () => Date;
   resolveActor: (actor: { id: string; organizationId: string }) => Promise<TaskActor | undefined>;
   onLocalEvent?: (event: { actor: TaskActor; sessionId: string; jobId: string; kind: LocalEventKind; eventRef: string; summary: string }) => Promise<void>;
@@ -80,6 +82,7 @@ export function createLocalReviewRuntime(options: {
   const pairings = new Map<string, Pairing>();
   const devices = new Map<string, Device>();
   const tokens = new Map<string, string>();
+  const connectionVersions = new Map<string, number>();
   const jobs = new Map<string, LocalReviewJob>();
   const outputs = new Map<string, { text: string; truncated: boolean }>();
   const services = new Map<string, LocalService & { deviceId: string; digest: string }>();
@@ -177,21 +180,27 @@ export function createLocalReviewRuntime(options: {
     device.lastSeenAt = options.now();
     return { actor, device };
   }
+  /** The connection is only a tunnel: its device keeps no services, output or activity after it goes away. */
   function revokeDevice(device: Device) {
     device.revoked = true;
     tokens.delete(device.tokenHash);
-    for (const service of services.values()) if (service.deviceId === device.id && activeLocalService(service)) service.status = 'stop_requested';
-    for (const job of jobs.values()) if (job.deviceId === device.id) { outputs.delete(job.id); activity.delete(job.id); }
-    for (const job of jobs.values()) if (job.deviceId === device.id && !['failed', 'stopped'].includes(job.status)) {
-      requestServiceStops(job);
-      job.status = job.status === 'queued' || job.status === 'awaiting_source_approval' || job.status === 'plan_ready' || job.status === 'awaiting_start' ? 'stopped' : 'stop_requested';
-      job.updatedAt = options.now();
-      job.snapshot = undefined;
-      if (job.mode) guided.stop({ id: job.actorId, organizationId: job.organizationId }, job.id);
+    for (const [id, service] of services) if (service.deviceId === device.id) services.delete(id);
+    for (const job of jobs.values()) if (job.deviceId === device.id) {
+      outputs.delete(job.id);
+      activity.delete(job.id);
+      if (!['failed', 'stopped'].includes(job.status)) {
+        job.status = job.status === 'queued' || job.status === 'awaiting_source_approval' || job.status === 'plan_ready' || job.status === 'awaiting_start' ? 'stopped' : 'stop_requested';
+        job.updatedAt = options.now();
+        job.snapshot = undefined;
+        if (job.mode) guided.stop({ id: job.actorId, organizationId: job.organizationId }, job.id);
+      }
     }
   }
   function retireOffer(offer: Offer, preserveServices = false) {
-    for (const job of jobs.values()) if (job.offerId === offer.id) { outputs.delete(job.id); activity.delete(job.id); }
+    for (const job of jobs.values()) if (job.offerId === offer.id) {
+      outputs.delete(job.id);
+      activity.delete(job.id);
+    }
     for (const [key, pending] of pendingPairings) if (pending.offerId === offer.id) pendingPairings.delete(key);
     for (const job of jobs.values()) if (job.offerId === offer.id && !['failed', 'stopped'].includes(job.status)) {
       job.preserveServices = preserveServices;
@@ -202,18 +211,25 @@ export function createLocalReviewRuntime(options: {
     offers.delete(offer.id);
   }
   /** Creates the paired device for an authorized actor; the token is returned once and only its hash is kept. */
-  function issueDevice(actor: TaskActor, capabilities: z.infer<typeof localRunnerCapabilitiesSchema>, offerId?: string) {
+  async function issueDevice(actor: TaskActor, capabilities: z.infer<typeof localRunnerCapabilitiesSchema>, offerId?: string, deviceId?: string) {
     // The computer belongs to the person in this organization, independently of any chat or review.
     // Re-pairing replaces their previous runner so jobs never target an abandoned device.
+    const key = personKey(actor);
+    const version = (connectionVersions.get(key) ?? 0) + 1;
+    connectionVersions.set(key, version);
+    const offer = offerId ? ownedOffer(actor, offerId) : undefined;
+    const now = options.now();
+    const remembered = options.localDevices ? await options.localDevices.register({ organizationId: actor.organizationId, userId: actor.id, ...(deviceId ? { id: deviceId } : {}), capabilities, now }) : undefined;
+    if (connectionVersions.get(key) !== version || offer && offers.get(offer.id) !== offer) throw new LocalReviewError(401, 'Pairing authorization expired');
     for (const previous of devices.values()) {
       if (previous.actorId === actor.id && previous.organizationId === actor.organizationId && !previous.revoked) revokeDevice(previous);
     }
+    // A remembered profile is not a live execution identity: old jobs must never resume on a new tunnel.
     const id = randomUUID();
     const token = randomBytes(32).toString('base64url');
     const tokenHash = hash(token);
-    const now = options.now();
     const autonomy = offerId ? offers.get(offerId)?.autonomy : undefined;
-    devices.set(id, { id, actorId: actor.id, organizationId: actor.organizationId, autonomy, tokenHash, capabilities, expiresAt: new Date(now.getTime() + tokenLifetimeMs), lastSeenAt: now, revoked: false });
+    devices.set(id, { id, profileId: remembered?.id, actorId: actor.id, organizationId: actor.organizationId, autonomy, tokenHash, capabilities, expiresAt: new Date(now.getTime() + tokenLifetimeMs), lastSeenAt: now, revoked: false });
     if (![...offers.values()].some(offer => offer.connectionOnly && offer.actorId === actor.id && offer.organizationId === actor.organizationId)) {
       const connection: Offer = { id: randomUUID(), worktreeId: '', repository: '', branch: '', actorId: actor.id, organizationId: actor.organizationId, createdAt: now, connectionOnly: true };
       offers.set(connection.id, connection);
@@ -223,7 +239,7 @@ export function createLocalReviewRuntime(options: {
     // Paired: the command's connection window has served its purpose.
     if (offerId) { const offer = offers.get(offerId); if (offer) delete offer.connectBy; }
     notifyConnected(actor, id);
-    return { device: { id }, token };
+    return { device: { id, ...(remembered ? { profileId: remembered.id } : {}) }, token };
   }
   function ownedOffer(actor: TaskActor, id: string): Offer {
     const offer = offers.get(id);
@@ -233,6 +249,26 @@ export function createLocalReviewRuntime(options: {
   const devicesFor = async (actor: TaskActor) => [...devices.values()]
     .filter(device => device.actorId === actor.id && device.organizationId === actor.organizationId && !device.revoked && device.expiresAt > options.now())
     .map(device => ({ id: device.id, capabilities: device.capabilities, connected: options.now().getTime() - device.lastSeenAt.getTime() <= onlineLifetimeMs }));
+  /** The connection panel lists remembered computers, with live status from the in-memory tunnel. */
+  const knownDevicesFor = async (actor: TaskActor) => {
+    const active = await devicesFor(actor);
+    const remembered = options.localDevices ? await options.localDevices.list(actor.organizationId, actor.id) : [];
+    const activeById = new Map(active.map(device => [devices.get(device.id)?.profileId ?? device.id, device]));
+    const listed = remembered.map(device => ({
+      id: device.id,
+      capabilities: device.capabilities,
+      worktreesRoot: device.worktreesRoot ?? device.capabilities.worktreesRoot,
+      lastConnectedAt: device.lastConnectedAt,
+      connected: activeById.get(device.id)?.connected ?? false,
+      tunnelId: activeById.get(device.id)?.id,
+    }));
+    const seen = new Set(listed.map(device => device.id));
+    for (const device of active) {
+      const id = devices.get(device.id)?.profileId ?? device.id;
+      if (!seen.has(id)) listed.push({ ...device, id, tunnelId: device.id, worktreesRoot: device.capabilities.worktreesRoot, lastConnectedAt: options.now().toISOString() });
+    }
+    return listed.sort((left, right) => Number(right.connected) - Number(left.connected) || right.lastConnectedAt.localeCompare(left.lastConnectedAt));
+  };
   const awaitingApproval = (actor: TaskActor, id: string) => { try { return guided.get(actor, id).state === 'awaiting_approval'; } catch { return false; } };
   /** The card shows the job that needs the person first (an approval), then one still working, then the newest. */
   function visibleJob(actor: TaskActor, offerId: string): LocalReviewJob | undefined {
@@ -341,7 +377,7 @@ export function createLocalReviewRuntime(options: {
         if (!current || current.organizationId !== pending.organizationId) throw new LocalReviewError(401, 'Pairing authorization expired');
         const offer = offers.get(pending.offerId);
         if (!offer || offer.actorId !== current.id || offer.organizationId !== current.organizationId) throw new LocalReviewError(401, 'Pairing authorization expired');
-        return { ...issueDevice(current, capabilities.data, pending.offerId), mode: 'requested' as const };
+        return { ...(await issueDevice(current, capabilities.data, pending.offerId, pending.deviceId)), mode: 'requested' as const };
       }
       const pairing = pairings.get(key);
       if (!pairing || pairing.expiresAt <= options.now()) { pairings.delete(key); throw new LocalReviewError(401, 'Pairing code is invalid or expired'); }
@@ -352,7 +388,7 @@ export function createLocalReviewRuntime(options: {
       pairings.delete(key);
       const current = await options.resolveActor({ id: pairing.actorId, organizationId: pairing.organizationId }).catch(() => undefined);
       if (!current || current.organizationId !== pairing.organizationId) throw new LocalReviewError(401, 'Pairing authorization expired');
-      return { ...issueDevice(current, capabilities.data), mode: 'transcribed' as const };
+      return { ...(await issueDevice(current, capabilities.data)), mode: 'transcribed' as const };
     },
     /** The agent offers a local review in the chat; the person uses a button instead of a navigation instruction. */
     async createOffer(actor: TaskActor & { sessionId?: string }, worktreeId: string) {
@@ -388,9 +424,11 @@ export function createLocalReviewRuntime(options: {
       // Each press opens a bounded window for its command to pair a computer.
       const connectBy = new Date(now.getTime() + connectWindowMs);
       if (mine) {
-        const paired = (await devicesFor(actor)).length > 0;
-        if (!paired) mine.connectBy = connectBy;
-        return { id: mine.id, repository: mine.repository, branch: mine.branch, connectionOnly: !!mine.connectionOnly, ...(paired ? {} : { connectExpiresAt: connectBy.toISOString() }) };
+        const key = personKey(actor);
+        connectionVersions.set(key, (connectionVersions.get(key) ?? 0) + 1);
+        for (const [id, pending] of pendingPairings) if (pending.offerId === mine.id) pendingPairings.delete(id);
+        mine.connectBy = connectBy;
+        return { id: mine.id, repository: mine.repository, branch: mine.branch, connectionOnly: !!mine.connectionOnly, connectExpiresAt: connectBy.toISOString() };
       }
       const offer: Offer = { id: randomUUID(), worktreeId: '', repository: '', branch: '',
         actorId: actor.id, organizationId: actor.organizationId, createdAt: now, connectionOnly: true, connectBy };
@@ -440,7 +478,7 @@ export function createLocalReviewRuntime(options: {
       requests.set(actor.sessionId, options.now().getTime());
       connectionRequests.set(personKey(actor), requests);
       return { connected: false,
-        next: 'Local Connect is opening with the runner command. Tell the person to paste it in a terminal and allow the computer there. This connection is shared by their chats in this organization. End your turn: you resume automatically when it connects.' };
+        next: 'Local Connect is opening with the computer selector. Tell the person to choose a remembered computer or connect a new one, paste its runner command in a terminal, then approve it there. This connection is shared by their chats in this organization. End your turn: you resume automatically when it connects.' };
     },
     /** The connection panel belongs to the person's Chats screen, not a particular conversation. */
     async connectionView(actor: TaskActor) {
@@ -452,10 +490,19 @@ export function createLocalReviewRuntime(options: {
         offer: mine ? { id: mine.id, worktreeId: mine.worktreeId, repository: mine.repository, branch: mine.branch, createdAt: mine.createdAt.toISOString(),
           connectionOnly: true, ...(mine.autonomy ? { autonomy: mine.autonomy } : {}) } : null,
         pendingPairing: pending ? { code: pending.code, capabilities: pending.capabilities, expiresAt: pending.expiresAt.toISOString(), authorized: pending.authorized } : null,
-        devices: await devicesFor(actor), automationPaused: false,
-        services: servicesFor(actor),
+        devices: await knownDevicesFor(actor), automationPaused: false,
         automationError: null, job: null,
       };
+    },
+    /** Cancel only the pending replacement; the active computer and its work keep running. */
+    cancelConnection(actor: TaskActor) {
+      const key = personKey(actor);
+      connectionVersions.set(key, (connectionVersions.get(key) ?? 0) + 1);
+      for (const offer of offers.values()) if (offer.connectionOnly && offer.actorId === actor.id && offer.organizationId === actor.organizationId) {
+        offer.connectBy = options.now();
+        for (const [id, pending] of pendingPairings) if (pending.offerId === offer.id) pendingPairings.delete(id);
+      }
+      return { cancelled: true };
     },
     /** Ends only this chat's reviews; the user's computer stays connected for other work. */
     async disconnectSession(actor: TaskActor, sessionId: string) {
@@ -472,30 +519,39 @@ export function createLocalReviewRuntime(options: {
       return { disconnected: true };
     },
     disconnectConnection(actor: TaskActor) {
+      const key = personKey(actor);
+      connectionVersions.set(key, (connectionVersions.get(key) ?? 0) + 1);
       const mine = [...offers.values()].filter(offer => offer.actorId === actor.id && offer.organizationId === actor.organizationId);
       const computers = [...devices.values()].filter(device => device.actorId === actor.id && device.organizationId === actor.organizationId && !device.revoked);
       if (!mine.length && !computers.length) throw new LocalReviewError(404, 'Local connection not found');
       const sessions = new Set(mine.map(offer => offer.sessionId).filter(Boolean) as string[]);
       for (const device of computers) revokeDevice(device);
-      for (const job of jobs.values()) if (job.actorId === actor.id && job.organizationId === actor.organizationId) requestServiceStops(job);
-      for (const offer of mine) retireOffer(offer);
+      for (const offer of mine) {
+        // Keep the shared connection offer so the panel can list remembered computers and offer a new command.
+        if (offer.connectionOnly) {
+          offer.connectBy = options.now();
+          delete offer.autonomy;
+          for (const [key, pending] of pendingPairings) if (pending.offerId === offer.id) pendingPairings.delete(key);
+        } else retireOffer(offer);
+      }
       connectionRequests.delete(personKey(actor));
       for (const sessionId of sessions) options.onDisconnect?.(sessionId);
       return { disconnected: true };
     },
     /** The runner asks for a code; the person approves their shared computer in Local Connect. */
-    requestPairing(rawOfferId: string, rawCapabilities: unknown) {
+    requestPairing(rawOfferId: string, rawCapabilities: unknown, rawDeviceId?: unknown) {
       const offerId = z.strictObject({ offerId: z.string().uuid() }).parse({ offerId: rawOfferId }).offerId;
       const offer = offers.get(offerId);
       if (!offer) throw new LocalReviewError(404, 'Local review offer not found');
-      if (offer.connectBy && offer.connectBy <= options.now()) throw new LocalReviewError(410, 'This connection command expired. Press Connect local again in the app and paste the new command.');
+      if (offer.connectBy && offer.connectBy <= options.now()) throw new LocalReviewError(410, 'This connection command expired. Choose a computer again in Local Connect and paste the new command.');
       const capabilities = localRunnerCapabilitiesSchema.safeParse(rawCapabilities);
       if (!capabilities.success) throw new LocalReviewError(400, 'Invalid local computer capabilities');
+      const deviceId = rawDeviceId === undefined ? undefined : z.string().uuid().parse(rawDeviceId);
       for (const [key, entry] of pendingPairings) if (entry.offerId === offerId) pendingPairings.delete(key);
       const code = randomBytes(5).toString('base64url');
       const secret = randomBytes(32).toString('base64url');
       const expiresAt = new Date(options.now().getTime() + codeLifetimeMs);
-      pendingPairings.set(hash(code), { code, secretHash: hash(secret), offerId, capabilities: capabilities.data, authorized: false, expiresAt });
+      pendingPairings.set(hash(code), { code, secretHash: hash(secret), offerId, capabilities: capabilities.data, ...(deviceId ? { deviceId } : {}), authorized: false, expiresAt });
       return { code, secret, expiresAt: expiresAt.toISOString() };
     },
     authorizePairing(actor: TaskActor, rawCode: string, scope?: 'repository-user') {
@@ -855,9 +911,9 @@ export function registerLocalReviewRoutes(server: FastifyInstance, options: {
     return options.runtime.createPairing(actor);
   }, true));
   server.post('/api/local-review/pairings/request', { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (request, reply) => {
-    const parsed = z.strictObject({ offerId: z.string().uuid(), capabilities: localRunnerCapabilitiesSchema }).safeParse(request.body);
+    const parsed = z.strictObject({ offerId: z.string().uuid(), capabilities: localRunnerCapabilitiesSchema, deviceId: z.string().uuid().optional() }).safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: 'Invalid request' });
-    try { return reply.code(201).send(options.runtime.requestPairing(parsed.data.offerId, parsed.data.capabilities)); }
+    try { return reply.code(201).send(options.runtime.requestPairing(parsed.data.offerId, parsed.data.capabilities, parsed.data.deviceId)); }
     catch (error) {
       if (error instanceof LocalReviewError) return reply.code(error.statusCode).send({ error: error.message });
       if (error instanceof z.ZodError) return reply.code(400).send({ error: 'Invalid request' });
@@ -885,6 +941,10 @@ export function registerLocalReviewRoutes(server: FastifyInstance, options: {
     z.strictObject({}).parse(request.body ?? {});
     return { offer: await options.runtime.createConnection(actor) };
   }, true));
+  server.post('/api/local-review/connections/cancel', route((request, actor) => {
+    z.strictObject({}).parse(request.body ?? {});
+    return options.runtime.cancelConnection(actor);
+  }));
   server.post('/api/chat/sessions/:id/local-review-offers', route(async (request, actor) => {
     const { id } = z.strictObject({ id: z.string().min(1).max(128) }).parse(request.params);
     const { worktreeId } = z.strictObject({ worktreeId: z.union([z.string().regex(/^[a-f0-9]{8}$/i), z.string().uuid()]) }).parse(request.body);
