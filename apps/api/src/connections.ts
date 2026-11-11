@@ -12,6 +12,7 @@ import { IdentityError, type createGitIdentity } from '../../../packages/runner/
 import { previewBytes, SECRET_NAME } from './file-preview.ts';
 import { TaskError } from '../../../packages/domain/src/tasks.ts';
 import type { createRepositoryAccess } from '../../../packages/runner/src/repository-access.ts';
+import { decorateGitTree } from '../../../packages/domain/src/file-changes.ts';
 
 /** One person's runtime and connector services; each one is optional so tests and minimal installs can omit it. */
 export interface Connections {
@@ -28,7 +29,7 @@ export interface Connections {
   clones?: ReturnType<typeof createClones>;
   worktrees?: ReturnType<typeof createWorktrees>;
   opencode?: Pick<ReturnType<typeof createOpenCodeCredentials>, 'list' | 'getApiKey' | 'getUnifiedStatus' | 'setUnifiedApiKey' | 'removeUnifiedApiKey'>;
-  repositories?: Pick<ReturnType<typeof createGitHub>, 'repositories' | 'repository'> & Partial<Pick<ReturnType<typeof createGitHub>, 'branches' | 'contents' | 'linkedPullRequests' | 'validationAccess' | 'validationBranch' | 'validationIdentity' | 'assertValidationIdentity' | 'readRevisionFile'>>;
+  repositories?: Pick<ReturnType<typeof createGitHub>, 'repositories' | 'repository'> & Partial<Pick<ReturnType<typeof createGitHub>, 'branches' | 'contents' | 'branchChanges' | 'linkedPullRequests' | 'validationAccess' | 'validationBranch' | 'validationIdentity' | 'assertValidationIdentity' | 'readRevisionFile'>>;
   usage?: { usage(refresh?: boolean, harness?: Harness): Promise<RuntimeUsage[]> };
 }
 /** Connections are personal: every signed-in user connects and uses their own subscriptions and GitHub. */
@@ -158,9 +159,28 @@ export function registerConnectionRoutes(server: FastifyInstance, options: {
     const { owner, name } = repositoryParams.parse(request.params);
     const { ref, path } = browseQuery.parse(request.query);
     if (!github.contents) throw new GitHubError(503, 'GitHub contents are unavailable');
-    const result = await github.contents(`${owner}/${name}`, ref, path);
+    let changesError: string | null = null;
+    const changes = await github.branchChanges?.(`${owner}/${name}`, ref).catch(() => { changesError = 'Branch comparison unavailable. Git decorations could not be loaded.'; return undefined; });
+    const statuses = Object.fromEntries(changes?.files.flatMap(file => [[file.path, file.status], ...(file.previousPath ? [[file.previousPath, 'deleted']] : [])]) ?? []);
+    const result = await github.contents(`${owner}/${name}`, ref, path).catch(error => {
+      if (error instanceof GitHubError && error.statusCode === 404 && Object.entries(statuses).some(([file, state]) => state === 'deleted' && file.startsWith(path + '/'))) return { type: 'dir' as const, entries: [] };
+      throw error;
+    });
     if (result.type !== 'dir') throw new GitHubError(409, 'Not a folder');
-    return { entries: result.entries.map(entry => ({ ...entry, status: null, sensitive: SECRET_NAME.test(entry.name) })), truncated: false };
+    return { entries: decorateGitTree(result.entries.map(entry => ({ ...entry, sensitive: SECRET_NAME.test(entry.name) })), statuses, path).map(entry => ({ ...entry, sensitive: SECRET_NAME.test(entry.name) })),
+      truncated: false, changesTruncated: changes?.truncated ?? false, comparison: changes ? { base: changes.base, reference: changes.reference } : null, changesError };
+  }));
+  server.get('/api/repositories/:owner/:name/diff', route('repositories', async (github, request) => {
+    const { owner, name } = repositoryParams.parse(request.params);
+    const { ref, path } = browseQuery.parse(request.query);
+    if (!path || path.split('/').some(part => !part || part === '.' || part === '..' || part === '.git') || /[\p{Cc}\p{Cf}]/u.test(path)) throw new GitHubError(400, 'Invalid path');
+    if (!github.branchChanges) throw new GitHubError(503, 'GitHub diffs are unavailable');
+    const changes = await github.branchChanges(`${owner}/${name}`, ref);
+    const file = changes.files.find(file => file.path === path || file.previousPath === path);
+    if (!file && changes.truncated) throw new GitHubError(409, 'GitHub limits this comparison to 300 files; use a worktree to see this file diff.');
+    const patch = file?.patch ?? '';
+    return { path, base: changes.base, reference: changes.reference, patch: patch.slice(0, 512 * 1024), truncated: patch.length > 512 * 1024,
+      omitted: !!file && file.patch === undefined, sensitive: SECRET_NAME.test(path.split('/').at(-1) ?? '') };
   }));
   server.get('/api/repositories/:owner/:name/file', route('repositories', async (github, request) => {
     const { owner, name } = repositoryParams.parse(request.params);

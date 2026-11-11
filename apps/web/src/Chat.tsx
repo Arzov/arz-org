@@ -84,7 +84,7 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, rechec
   const [disconnectingLocal, setDisconnectingLocal] = useState(false);
   const [connectHint, setConnectHint] = useState('');
   const [localReviewVersion, setLocalReviewVersion] = useState(0);
-  const [viewer, setViewer] = useState<{ kind: 'file'; source: FileSource; label: string; path: string } | { kind: 'artifact'; id: string; name: string } | { kind: 'drive'; file: DriveFile } | null>(null);
+  const [viewer, setViewer] = useState<{ kind: 'file'; source: FileSource; label: string; path: string; initialDiff?: boolean } | { kind: 'artifact'; id: string; name: string } | { kind: 'drive'; file: DriveFile } | null>(null);
   const [artifactFocus, setArtifactFocus] = useState<{ id: string; version: number } | null>(null);
   const artifactFocusVersion = useRef(0);
   const seenDrafts = useRef(new Set<string>());
@@ -173,7 +173,7 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, rechec
   }, [connectUntil, localConnection]);
 
   async function openLocal() {
-    if (connectingLocal) return;
+    if (connectingLocal || disconnectingLocal) return;
     setConnectHint(''); setConnectRequested(true); show('local');
     // Already connected: nothing to wait for. Otherwise every press opens a fresh window for the command.
     if (localConnection !== 'none') return;
@@ -190,7 +190,11 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, rechec
 
   async function disconnectLocal() {
     setDisconnectingLocal(true); setConnectHint('');
-    try { await request('/api/local-review/disconnect', {}); setLocalConnection('none'); setLocalReviewVersion(version => version + 1); }
+    try {
+      await request('/api/local-review/disconnect', {});
+      setConnectUntil(null); setConnectingLocal(false); setConnectRequested(false);
+      setLocalConnection('none'); setLocalOffer(false); setLocalReviewVersion(version => version + 1);
+    }
     catch (caught) { if (caught instanceof ApiError && caught.status === 401) onSessionExpired(); else setConnectHint(failureMessage(caught, 'Unable to disconnect the local computer.')); }
     finally { setDisconnectingLocal(false); }
   }
@@ -265,9 +269,9 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, rechec
         </div>
         <div {...panelProps('local')}>
           <p className="form-note">Connect your computer so the agent can clone repositories and run local checks. Nothing runs until you approve an action.</p>
-          <div className="local-panel-bar">{localConnection === 'none'
-            ? <button type="button" className="primary" disabled={connectingLocal} aria-busy={connectingLocal} onClick={() => void openLocal()}>{connectingLocal ? <LoaderCircle size={14} className="spinner" aria-hidden="true" /> : <Plug size={14} aria-hidden="true" />} {connectingLocal ? connectUntil ? 'Waiting for your computer…' : 'Connecting…' : 'Connect local'}</button>
-            : <button type="button" className="local-disconnect" disabled={disconnectingLocal} onClick={() => void disconnectLocal()}><Square size={14} aria-hidden="true" /> Disconnect</button>}</div>
+          <div className="local-panel-bar">{localConnection === 'none' &&
+            <button type="button" className="primary" disabled={connectingLocal || disconnectingLocal} aria-busy={connectingLocal} onClick={() => void openLocal()}>{connectingLocal ? <LoaderCircle size={14} className="spinner" aria-hidden="true" /> : <Plug size={14} aria-hidden="true" />} {connectingLocal ? connectUntil ? 'Waiting for your computer…' : 'Connecting…' : 'Connect local'}</button>}
+            {(localConnection !== 'none' || localOffer || connectUntil !== null) && <button type="button" className="local-disconnect" disabled={disconnectingLocal || connectingLocal && connectUntil === null} onClick={() => void disconnectLocal()}><Square size={14} aria-hidden="true" /> {connectingLocal ? 'Cancel connection' : 'Disconnect'}</button>}</div>
           {localCard}
           {connectHint && <section className="local-review-card" aria-label="Local connection"><p className="notice is-warning" role="status">{connectHint}</p></section>}
         </div>
@@ -298,7 +302,7 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, rechec
         {!mobile && resizer('preview', preview, 'left')}
         {viewer.kind === 'artifact' ? <ArtifactViewer key={viewer.id} artifactId={viewer.id} name={viewer.name} onBack={() => setViewer(null)} onSessionExpired={onSessionExpired} />
           : viewer.kind === 'drive' ? <DriveViewer key={viewer.file.id} file={viewer.file} onBack={() => setViewer(null)} onSessionExpired={onSessionExpired} />
-          : <FileViewer source={viewer.source} label={viewer.label} path={viewer.path} onBack={() => setViewer(null)} onSessionExpired={onSessionExpired} />}
+          : <FileViewer source={viewer.source} label={viewer.label} path={viewer.path} initialDiff={viewer.initialDiff} onBack={() => setViewer(null)} onSessionExpired={onSessionExpired} />}
       </div>}
     </div>;
 }

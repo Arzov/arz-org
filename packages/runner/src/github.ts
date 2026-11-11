@@ -9,6 +9,7 @@ type Json = Record<string, unknown>;
 type ManualPullRequest = { repository: string; number: number };
 type RepositoryScope = { repository: string; fullName: string; key: string };
 type CacheEntry<T> = { at: number; value: Promise<T> };
+interface BranchComparison { base: string; reference: string; files: { path: string; status: string; patch?: string; previousPath?: string }[]; truncated: boolean }
 const MAX_REPOSITORIES = 100;
 const MAX_IDENTIFIERS = 100;
 const MAX_MANUAL_REFS = 20;
@@ -53,6 +54,7 @@ export function createGitHub(options: { run: CommandRunner; ttlMs?: number; iden
   const ttlMs = options.ttlMs ?? 60_000;
   const recent = new Map<string, CacheEntry<Json[]>>();
   const explicit = new Map<string, CacheEntry<Json>>();
+  const comparisons = new Map<string, CacheEntry<BranchComparison>>();
   let account: string | null = null;
   let generation = 0;
   let identityChecks = Promise.resolve();
@@ -60,6 +62,7 @@ export function createGitHub(options: { run: CommandRunner; ttlMs?: number; iden
   function clearCaches(nextAccount: string | null) {
     recent.clear();
     explicit.clear();
+    comparisons.clear();
     account = nextAccount;
     generation++;
   }
@@ -272,6 +275,25 @@ export function createGitHub(options: { run: CommandRunner; ttlMs?: number; iden
       const pages = await api(['--paginate', '--slurp', `/repos/${name}/branches?per_page=100`], name);
       if (!Array.isArray(pages)) throw unreadable();
       return pages.flat().flatMap((branch: unknown) => isObject(branch) && typeof branch.name === 'string' ? [branch.name] : []);
+    },
+    /** GitHub's branch diff against the repository's default branch; the API caps its changed-file list at 300. */
+    async branchChanges(fullName: string, ref: string): Promise<BranchComparison> {
+      const { fullName: name } = scope(fullName);
+      if (!validValidationBranch(ref)) throw new GitHubError(400, 'Invalid branch');
+      const expected = await checkIdentity();
+      return cached(comparisons, `${name}:${ref}`, expected, async () => {
+        const repository = await api([`/repos/${name}`], name);
+        if (!isObject(repository) || typeof repository.default_branch !== 'string') throw unreadable();
+        const reference = repository.default_branch;
+        const result = await api([`/repos/${name}/compare/${encodeURIComponent(reference)}...${encodeURIComponent(ref)}?per_page=1`], name);
+        if (!isObject(result) || !Array.isArray(result.files) || !isObject(result.merge_base_commit) || typeof result.merge_base_commit.sha !== 'string') throw unreadable();
+        const files = result.files.flatMap((file: unknown) => {
+          if (!isObject(file) || typeof file.filename !== 'string' || typeof file.status !== 'string') return [];
+          return [{ path: file.filename, status: file.status === 'removed' ? 'deleted' : file.status === 'added' ? 'added' : file.status === 'renamed' ? 'renamed' : 'modified',
+            ...(typeof file.patch === 'string' ? { patch: file.patch } : {}), ...(typeof file.previous_filename === 'string' ? { previousPath: file.previous_filename } : {}) }];
+        });
+        return { base: result.merge_base_commit.sha, reference, files, truncated: result.files.length >= 300 };
+      });
     },
     /** One folder (folders first) or one file's bytes at a branch; read-only, through the person's own login. */
     async contents(fullName: string, ref: string, path: string): Promise<{ type: 'dir'; entries: { name: string; path: string; type: 'dir' | 'file' | 'symlink' | 'other'; size: number | null }[] } | { type: 'file'; bytes: Buffer }> {
