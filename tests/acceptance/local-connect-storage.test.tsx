@@ -11,10 +11,11 @@ it.each([false, true])('uses the selected Work folder in every displayed launche
   vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(windows ? 'Windows' : 'Linux');
   const launcher = localLauncherCommands('https://zorg.example', 'offer', 'version');
   vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
-    offer: { id: 'offer', worktreeId: '', repository: '', branch: '', connectionOnly: true },
+    offer: { id: 'offer', worktreeId: '', repository: '', branch: '', connectionOnly: true, connectExpiresAt: new Date(Date.now() + 600_000).toISOString() },
     launcher, pendingPairing: null, devices: [], job: null,
   }), { headers: { 'content-type': 'application/json' } })));
   const { container } = render(<LocalReviewCard onSessionExpired={vi.fn()} />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Connect my first computer' }));
   const root = windows ? "C:\\My work\\Ada's" : "/tmp/My work/Ada's";
   await userEvent.type(await screen.findByLabelText('Work folder'), root);
   await userEvent.click(screen.getByRole('checkbox', { name: /Copy tools from the old/ }));

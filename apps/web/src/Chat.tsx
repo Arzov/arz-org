@@ -1,4 +1,4 @@
-import { CircleAlert, LoaderCircle, MessagesSquare, PencilLine, Plug, Square, SquarePen } from 'lucide-react';
+import { CircleAlert, MessagesSquare, PencilLine, Plug, SquarePen } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ChatSession } from '../../../packages/domain/src/chat';
 import { HARNESS_NAMES, type RuntimeOption } from '../../../packages/domain/src/runtimes';
@@ -76,14 +76,6 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, rechec
   const referenceOptions = (myRepositories.repositories ?? []).map(entry => entry.fullName);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
-  const [localConnection, setLocalConnection] = useState<'none' | 'online' | 'offline'>('none');
-  const [localOffer, setLocalOffer] = useState(false);
-  const [connectRequested, setConnectRequested] = useState(false);
-  const [connectingLocal, setConnectingLocal] = useState(false);
-  const [connectUntil, setConnectUntil] = useState<number | null>(null);
-  const [disconnectingLocal, setDisconnectingLocal] = useState(false);
-  const [connectHint, setConnectHint] = useState('');
-  const [localReviewVersion, setLocalReviewVersion] = useState(0);
   const [viewer, setViewer] = useState<{ kind: 'file'; source: FileSource; label: string; path: string; initialDiff?: boolean } | { kind: 'artifact'; id: string; name: string } | { kind: 'drive'; file: DriveFile } | null>(null);
   const [artifactFocus, setArtifactFocus] = useState<{ id: string; version: number } | null>(null);
   const artifactFocusVersion = useRef(0);
@@ -161,44 +153,6 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, rechec
   /** Previews go to the right panel; on a phone the sheet gives way to it. */
   function openPreview(next: NonNullable<typeof viewer>) { setViewer(next); setSheetOpen(false); }
 
-  // Connected, or the command's window ran out: the button is usable again.
-  useEffect(() => {
-    if (connectUntil === null) return;
-    if (localConnection !== 'none') { setConnectUntil(null); setConnectingLocal(false); return; }
-    const timer = setTimeout(() => {
-      setConnectUntil(null); setConnectingLocal(false);
-      setConnectHint('The connection command expired before a computer connected. Press Connect local again for a new one.');
-    }, Math.max(0, connectUntil - Date.now()));
-    return () => clearTimeout(timer);
-  }, [connectUntil, localConnection]);
-
-  async function openLocal() {
-    if (connectingLocal || disconnectingLocal) return;
-    setConnectHint(''); setConnectRequested(true); show('local');
-    // Already connected: nothing to wait for. Otherwise every press opens a fresh window for the command.
-    if (localConnection !== 'none') return;
-    setConnectingLocal(true);
-    try {
-      const data = await (await request('/api/local-review/connections', {})).json() as { offer?: { connectExpiresAt?: string } };
-      // Stay busy until the computer connects or the pasted command can no longer pair it.
-      const until = Date.parse(data.offer?.connectExpiresAt ?? '');
-      if (Number.isFinite(until) && until > Date.now()) { setConnectUntil(until); return; }
-    }
-    catch (caught) { if (caught instanceof ApiError && caught.status === 401) onSessionExpired(); else setConnectHint(failureMessage(caught, 'Unable to open the local connection.')); }
-    setConnectingLocal(false);
-  }
-
-  async function disconnectLocal() {
-    setDisconnectingLocal(true); setConnectHint('');
-    try {
-      await request('/api/local-review/disconnect', {});
-      setConnectUntil(null); setConnectingLocal(false); setConnectRequested(false);
-      setLocalConnection('none'); setLocalOffer(false); setLocalReviewVersion(version => version + 1);
-    }
-    catch (caught) { if (caught instanceof ApiError && caught.status === 401) onSessionExpired(); else setConnectHint(failureMessage(caught, 'Unable to disconnect the local computer.')); }
-    finally { setDisconnectingLocal(false); }
-  }
-
   /** A new chat starts with its first message: create the session, then send. */
   async function start() {
     if (pending || attachmentDraft.busy) return;
@@ -238,7 +192,7 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, rechec
           <span className="session-meta">{session.projectKey ? `${projects.find(entry => entry.key === session.projectKey)?.name ?? session.projectKey} · ` : ''}{catalog.agents.find(entry => entry.key === session.agentKey)?.name ?? session.agentKey} · {HARNESS_NAMES[session.harness]} · {session.model}{session.effort ? ` · ${session.effort}` : ''} · {ago(session.updatedAt)}</span>
         </button></li>)}</ul>
         : <p className="chat-sessions-empty">No chats yet.</p>);
-  const localCard = <LocalReviewCard key={localReviewVersion} background={section !== 'local'} onSessionExpired={onSessionExpired} onConnectionChange={setLocalConnection} onOfferChange={setLocalOffer} mode="connection" launcherVisible={connectRequested || localConnection !== 'none'} />;
+  const localCard = <LocalReviewCard background={section !== 'local'} onSessionExpired={onSessionExpired} mode="connection" />;
   const collapsed = mobile ? !sheetOpen : chats.collapsed;
   const resizer = (label: string, panel: typeof chats, side: 'left' | 'right') => <PanelResizer label={label} side={side} width={panel.width} initialWidth={panel.initialWidth} min={panel.min} max={panel.max}
     onChange={panel.setWidth} onStart={panel.beginResize} onEnd={panel.endResize} />;
@@ -269,11 +223,7 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, rechec
         </div>
         <div {...panelProps('local')}>
           <p className="form-note">Connect your computer so the agent can clone repositories and run local checks. Nothing runs until you approve an action.</p>
-          <div className="local-panel-bar">{localConnection === 'none' &&
-            <button type="button" className="primary" disabled={connectingLocal || disconnectingLocal} aria-busy={connectingLocal} onClick={() => void openLocal()}>{connectingLocal ? <LoaderCircle size={14} className="spinner" aria-hidden="true" /> : <Plug size={14} aria-hidden="true" />} {connectingLocal ? connectUntil ? 'Waiting for your computer…' : 'Connecting…' : 'Connect local'}</button>}
-            {(localConnection !== 'none' || localOffer || connectUntil !== null) && <button type="button" className="local-disconnect" disabled={disconnectingLocal || connectingLocal && connectUntil === null} onClick={() => void disconnectLocal()}><Square size={14} aria-hidden="true" /> {connectingLocal ? 'Cancel connection' : 'Disconnect'}</button>}</div>
           {localCard}
-          {connectHint && <section className="local-review-card" aria-label="Local connection"><p className="notice is-warning" role="status">{connectHint}</p></section>}
         </div>
       </>}
     </aside>
@@ -282,7 +232,7 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, rechec
       {offeredDraft && <div className="confirmation-panel" role="region" aria-label="Task draft handoff"><p>Use the task draft in a new chat? Your current composer or selected chat will be replaced.</p>
         <div className="form-actions"><button type="button" disabled={pending} onClick={() => applyTaskDraft(offeredDraft)}>Use task draft</button>
           <button type="button" onClick={() => { setOfferedDraft(null); onTaskDraftConsumed?.(); }}>Keep current draft</button></div></div>}
-        {selected ? <ChatThread key={selected} sessionId={selected} agents={catalog.agents} projects={projects} referenceOptions={referenceOptions} referenceError={myRepositories.error} runtimes={runtimes} pollMs={pollMs} onArtifact={openLinkedArtifact} onLocalConnect={() => void openLocal()} onSessionExpired={onSessionExpired} onUpdated={refresh} onBack={() => mobile ? show('chats') : select(null)}
+        {selected ? <ChatThread key={selected} sessionId={selected} agents={catalog.agents} projects={projects} referenceOptions={referenceOptions} referenceError={myRepositories.error} runtimes={runtimes} pollMs={pollMs} onArtifact={openLinkedArtifact} onLocalConnect={() => show('local')} onSessionExpired={onSessionExpired} onUpdated={refresh} onBack={() => mobile ? show('chats') : select(null)}
         onDeleted={() => { select(null); void refresh(); }} />
         : <section className="chat-thread" aria-label="New chat">
           <div className="chat-empty"><h2>What should we work on?</h2><p>The CEO reads the repositories, plans with tasks and delegates to its Worker.</p></div>
