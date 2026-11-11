@@ -1,5 +1,5 @@
-export type RunnerAction = 'inspect' | 'install' | 'start' | 'stop' | 'execute';
-export type RunnerJob = { id: string; action: RunnerAction; actionId?: string };
+export type RunnerAction = 'inspect' | 'install' | 'start' | 'stop' | 'stop-service' | 'execute';
+export type RunnerJob = { id: string; action: RunnerAction; actionId?: string; serviceId?: string; preserveServices?: boolean };
 
 /** Session-local deduplication and ownership; callbacks must cancel their own in-flight work on stop. */
 export function createRunnerSession<T extends RunnerJob>(handlers: {
@@ -7,15 +7,19 @@ export function createRunnerSession<T extends RunnerJob>(handlers: {
   install: (job: T) => Promise<void>;
   start: (job: T) => Promise<void>;
   execute?: (job: T) => Promise<void>;
-  stop: (id: string) => Promise<void>;
+  stop: (id: string, options?: { preserveServices?: boolean }) => Promise<void>;
+  stopService?: (job: T) => Promise<void>;
 }) {
-  const jobs = new Map<string, { actions: Set<string>; completed: Set<RunnerAction>; stopped: boolean; stop?: Promise<void> }>();
+  const jobs = new Map<string, { actions: Set<string>; completed: Set<RunnerAction>; stopped: boolean; stop?: Promise<void>; preserved?: boolean }>();
   let closed = false;
   let closing: Promise<void> | undefined;
 
-  function stop(id: string, state: { stopped: boolean; stop?: Promise<void> }): Promise<void> {
+  function stop(id: string, state: { stopped: boolean; stop?: Promise<void>; preserved?: boolean }, preserveServices = false): Promise<void> {
     state.stopped = true;
-    return state.stop ??= Promise.resolve().then(() => handlers.stop(id));
+    if (state.stop && (!state.preserved || preserveServices)) return state.stop;
+    const previous = state.stop;
+    state.preserved = preserveServices;
+    return state.stop = Promise.resolve(previous).then(() => handlers.stop(id, { preserveServices }));
   }
 
   return {
@@ -28,7 +32,12 @@ export function createRunnerSession<T extends RunnerJob>(handlers: {
         throw new Error('Job is not owned by this session');
       }
       if (!state) throw new Error('Job is not owned by this session');
-      if (job.action === 'stop') { await stop(job.id, state); return; }
+      if (job.action === 'stop') { await stop(job.id, state, job.preserveServices); return; }
+      if (job.action === 'stop-service') {
+        if (!job.serviceId || !handlers.stopService) throw new Error('A service ID and stop handler are required');
+        // Unlike a job stop, this remains available on an older, refreshed revision.
+        await handlers.stopService(job); return;
+      }
       const key = job.action === 'execute' ? `execute:${job.actionId ?? ''}` : job.action;
       if (state.stopped || state.actions.has(key)) return;
       if (job.action === 'install' && !state.completed.has('inspect')) throw new Error('Inspection required');

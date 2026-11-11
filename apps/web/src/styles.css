@@ -647,6 +647,17 @@ textarea.mono, input.mono { font-family: var(--font-mono); font-size: var(--text
 .diff-context, .diff-more { color: var(--muted, inherit); }
 .local-approval p, .local-approval ul { margin: 0; }
 .local-approval .work-output { margin: 0; max-height: 160px; overflow: auto; padding: 6px 8px; border-radius: var(--radius-sm, 6px); background: var(--surface-2, var(--bg)); font-size: var(--text-xs); white-space: pre-wrap; overflow-wrap: anywhere; }
+.local-services { display: grid; gap: 8px; min-width: 0; }
+.local-services > p { margin: 0; }
+.local-service-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.local-service { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 10px; display: grid; gap: 6px; min-width: 0; }
+.local-service p { margin: 0; }
+.local-service-header { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: var(--text-sm); }
+.local-service-command { overflow-wrap: anywhere; font-size: var(--text-xs); }
+.local-service details { font-size: var(--text-xs); }
+.local-service summary { cursor: pointer; color: var(--muted); }
+.local-service .work-output { max-height: 200px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.local-service .form-actions button { display: inline-flex; align-items: center; gap: 4px; }
 .work-local { margin: 8px 0 0 26px; display: grid; gap: 8px; font-size: var(--text-sm); }
 .work-local .local-turn { display: grid; gap: 8px; }
 .work-local .local-turn section > p:first-child { margin: 0 0 4px; color: var(--muted); font-size: var(--text-xs); }
