@@ -10,7 +10,7 @@ import { validateLocalReviewPlan } from '../../../packages/domain/src/local-revi
 import { detectWebStack } from './stack.ts';
 import { createRunnerSession, type RunnerJob } from './session.ts';
 import { createDockerLifecycle } from './lifecycle.ts';
-import { createGuidedExecutor, describeActionFailure } from './guided-executor.ts';
+import { createGuidedExecutor, describeActionFailure, type ServiceProcess } from './guided-executor.ts';
 import { asInvokingPerson, elevatedUser, isElevated, ownForUser } from './elevation.ts';
 import { actionDigest, parseActionProposal } from '../../../packages/domain/src/local-action-proposal.ts';
 import { desktopSession } from './desktop-session.ts';
@@ -43,11 +43,12 @@ export function runnerStopHint(error: unknown): string {
   return 'Local runner stopped. Verify the connection, GitHub access, Docker, and the selected project.';
 }
 const jobSchema = z.object({
-  id: z.string().uuid(), taskId: z.string().uuid().optional(), worktreeId: z.string().min(1).max(64).optional(), sourceKind: z.enum(['published-commit', 'worktree-snapshot']).optional(), sourceDigest: z.string().regex(/^[a-f0-9]{64}$/).optional(), action: z.enum(['inspect', 'install', 'start', 'stop', 'execute']),
+  id: z.string().uuid(), taskId: z.string().uuid().optional(), worktreeId: z.string().min(1).max(64).optional(), sourceKind: z.enum(['published-commit', 'worktree-snapshot']).optional(), sourceDigest: z.string().regex(/^[a-f0-9]{64}$/).optional(), action: z.enum(['inspect', 'install', 'start', 'stop', 'stop-service', 'execute']),
   repository: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9_.-]{1,100}$/),
   branch: z.string().min(1).max(200), commitSha: z.string().regex(/^[a-f0-9]{40}$/i),
   plan: z.unknown().optional(), planHash: z.string().regex(/^[a-f0-9]{64}$/).optional(), mode: z.literal('guided').optional(),
   proposal: z.unknown().optional(), digest: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+  serviceId: z.string().uuid().optional(), preserveServices: z.boolean().optional(),
 }).passthrough();
 type Job = z.infer<typeof jobSchema> & RunnerJob;
 
@@ -200,7 +201,7 @@ async function inspect(job: Job, signal: AbortSignal) {
 }
 
 /** Metadata-only discovery; no stack gate and no repository-supplied command is executed. */
-async function inspectGuided(job: Job, signal: AbortSignal, dockerUsable: boolean, report: (message: string) => void = progress) {
+async function inspectGuided(job: Pick<Job, 'repository' | 'commitSha'> & { branch?: string }, signal: AbortSignal, dockerUsable: boolean, report: (message: string) => void = progress) {
   const root = `repos/${job.repository}`;
   const commit = z.object({ sha: gitSha, tree: z.object({ sha: gitSha }) }).parse(await github(`${root}/git/commits/${job.commitSha}`, signal));
   if (commit.sha.toLowerCase() !== job.commitSha.toLowerCase()) throw new Error('Source mismatch');
@@ -338,21 +339,25 @@ async function executeGuided(input: ReturnType<typeof parseActionProposal>, sour
       catch { /* A process can exit before cleanup. */ }
     };
     let closed = false;
+    let stopping = false;
+    const finished = new Promise<{ exitCode: number | null; stopped: boolean }>(resolve => {
+      child.once('close', code => { closed = true; resolve({ exitCode: code, stopped: stopping || signal.aborted }); });
+    });
     const exited = new Promise<never>((_resolve, reject) => {
       child.once('error', reject);
       child.once('close', () => { closed = true; reject(new Error(device ? 'Device app exited before it was ready' : 'Local service exited before readiness')); });
     });
-    let lifetime: ReturnType<typeof setTimeout> | undefined;
     let closing: Promise<void> | undefined;
     const stop = () => closing ??= (async () => {
-      if (lifetime) clearTimeout(lifetime);
+      stopping = true;
       signal.removeEventListener('abort', onAbort);
-      if (closed) return;
-      kill('SIGTERM');
-      await Promise.race([new Promise<void>(resolve => child.once('close', () => { closed = true; resolve(); })), delay(2000)]);
+      if (!closed) {
+        kill('SIGTERM');
+        await Promise.race([finished, delay(2000)]);
+      }
       if (!closed) {
         kill('SIGKILL');
-        await Promise.race([new Promise<void>(resolve => child.once('close', () => { closed = true; resolve(); })), delay(2000)]);
+        await Promise.race([finished, delay(2000)]);
       }
       // Killing the docker client does not always stop its container; remove it by its session name.
       if (containerName) await command('docker', ['rm', '-f', containerName], undefined, 30_000).catch(() => undefined);
@@ -372,8 +377,8 @@ async function executeGuided(input: ReturnType<typeof parseActionProposal>, sour
         }
         throw new Error('Local service did not open the approved loopback port');
       })()]);
-      lifetime = setTimeout(() => { void stop().catch(() => undefined); }, 60 * 60_000);
-      return { stop, summary: device ? 'Device app started; its output streams here. Stop it when you are done.' : `Service started${containerName ? ' in Docker' : ''} on http://127.0.0.1:${port}; verify its protocol and health yourself.` };
+      // A persistent process belongs to its own service handle, not to the next action or an arbitrary one-hour timer.
+      return { stop, finished, summary: device ? 'Device app started; its output streams here. Stop it when you are done.' : `Service started${containerName ? ' in Docker' : ''} on http://127.0.0.1:${port}; verify its protocol and health yourself.` };
     } catch (error) { await stop(); throw error; }
   }
   await new Promise<void>((done, reject) => {
@@ -487,6 +492,8 @@ export async function runForeground(api: string, input: ForegroundInput, signal:
   const snapshots = new Map<string, { worktreeId: string; commitSha: string; digest: string; files: unknown[]; base?: string; deleted?: string[] }>();
   const outputs = new Map<string, ReturnType<typeof createOutputPublisher>>();
   const reports = new Map<string, (message: string) => void>();
+  const serviceProcesses = new Map<string, ServiceProcess>();
+  const serviceMonitors = new Map<string, () => Promise<void>>();
   const guided = createGuidedExecutor({ prepare: async (repository, sha, jobSignal, binding, asIs) => {
        if (!binding.sourceDigest) {
          if (!binding.branch) throw new Error('A user-selected branch is required for local work');
@@ -510,7 +517,8 @@ export async function runForeground(api: string, input: ForegroundInput, signal:
         snapshots.delete(binding.id);
         return source;
       } catch (error) { await rm(directory, { recursive: true, force: true }); throw error; }
-    }, execute: (proposal, source, jobSignal) => executeGuided(proposal, source, jobSignal,
+    }, onService: (_binding, proposal, service) => { serviceProcesses.set(proposal.actionId, service); },
+    execute: (proposal, source, jobSignal) => executeGuided(proposal, source, jobSignal,
       (stream, chunk) => outputs.get(actionDigest(proposal))?.write(stream, chunk), { docker: dockerUsable, report: message => (reports.get(actionDigest(proposal)) ?? progress)(message) }),
     // Only a frozen snapshot is temporary; the person's clone and worktrees persist after the session.
     cleanup: async source => {
@@ -550,7 +558,7 @@ export async function runForeground(api: string, input: ForegroundInput, signal:
             const review = 'Review exact command effects before approving host execution.';
             if (change.base) {
               // The repository is read at the published commit the change builds on; the change itself is listed apart.
-              const published = await inspectGuided({ ...job, commitSha: change.base, branch: undefined } as Job, AbortSignal.any([signal, controller.signal]), dockerUsable, report);
+              const published = await inspectGuided({ ...job, commitSha: change.base, branch: undefined }, AbortSignal.any([signal, controller.signal]), dockerUsable, report);
               evidence = { paths: published.paths, notes: boundNotes([...published.notes, `${frozen} It is the published commit ${change.base.slice(0, 12)} with ${change.files.length} changed or new file(s) and ${change.deleted.length} removed file(s) applied: changed ${change.files.slice(0, 20).map(file => file.path).join(', ') || 'none'}${change.deleted.length ? `; removed ${change.deleted.slice(0, 20).join(', ')}` : ''}.`, review]) };
             } else evidence = { paths: boundPaths(change.files.map(file => file.path)), notes: [`Local ${platform()}/${arch()}`, frozen, review] };
           } else evidence = await inspectGuided(job, AbortSignal.any([signal, controller.signal]), dockerUsable, report);
@@ -612,8 +620,36 @@ export async function runForeground(api: string, input: ForegroundInput, signal:
       reports.set(job.digest, report);
       report(`Running approved action on ${proposal.target}: ${proposal.executable} ${proposal.args.join(' ')}`.slice(0, 300));
       const outputTimer = setInterval(() => { void publisher.flush(); }, 2000);
+      let persistent = false;
       try {
         const summary = await guided.run({ id: job.id, ...(job.taskId ? { taskId: job.taskId } : { worktreeId: job.worktreeId, ...(job.sourceDigest ? { sourceDigest: job.sourceDigest } : {}) }), deviceId: claim.device.id, repository: job.repository, branch: job.branch, commitSha: job.commitSha, elevated }, proposal, job.digest);
+        const service = serviceProcesses.get(proposal.actionId);
+        if (service) {
+          persistent = true;
+          const path = `/api/local-review/runner/jobs/${job.id}/services/${proposal.actionId}`;
+          const heartbeat = setInterval(() => { void request(path, { digest: job.digest, status: 'running' }, token).catch(() => undefined); }, 15_000);
+          let closing: Promise<void> | undefined;
+          const finish = (result: { exitCode: number | null; stopped: boolean }) => closing ??= (async () => {
+            clearInterval(heartbeat); clearInterval(outputTimer);
+            await publisher.flush().catch(() => undefined);
+            try {
+              await guided.stopService(job.id, proposal.actionId);
+              await request(path, { digest: job.digest, status: result.stopped ? 'stopped' : result.exitCode === 0 ? 'exited' : 'failed', exitCode: result.exitCode }, token);
+              report(`Service ${proposal.actionId.slice(0, 8)} ${result.stopped ? 'stopped' : 'exited'} (exit code ${result.exitCode ?? 'unknown'}). Other services keep running.`);
+            } catch {
+              // A process that already ended is still reported; a failed stop remains requested so the runner can retry it.
+              if (!result.stopped) await request(path, { digest: job.digest, status: result.exitCode === 0 ? 'exited' : 'failed', exitCode: result.exitCode }, token).catch(() => undefined);
+              report(`Service ${proposal.actionId.slice(0, 8)} ended; its final state could not be confirmed with the app.`);
+            }
+            finally {
+              outputs.delete(job.digest!); reports.delete(job.digest!); publisher.close();
+              serviceProcesses.delete(proposal.actionId); serviceMonitors.delete(proposal.actionId);
+            }
+          })();
+          serviceMonitors.set(proposal.actionId, async () => { await finish({ exitCode: null, stopped: true }); });
+          void service.finished?.then(finish).catch(() => { void finish({ exitCode: null, stopped: false }); });
+          await request(path, { digest: job.digest, status: 'running' }, token);
+        }
         await publisher.flush();
         report(`Action finished: ${summary ?? 'completed'}`.slice(0, 300));
         await request(`/api/local-review/runner/jobs/${job.id}/result`, { digest: job.digest, outcome: 'completed', summary: summary ?? 'Action completed; verify the local application or device yourself.' }, token);
@@ -622,11 +658,20 @@ export async function runForeground(api: string, input: ForegroundInput, signal:
         if (guided.isStopped(job.id) || signal.aborted) return;
         const failure = describeActionFailure(error, proposal.executable);
         report(`Action ${failure.outcome}: ${failure.summary}`.slice(0, 300));
+        if ((proposal.mode === 'service' || proposal.mode === 'device') && !persistent) {
+          await request(`/api/local-review/runner/jobs/${job.id}/services/${proposal.actionId}`, { digest: job.digest, status: 'failed' }, token).catch(() => undefined);
+        }
         if (!signal.aborted) await request(`/api/local-review/runner/jobs/${job.id}/result`, { digest: job.digest, outcome: failure.outcome, summary: failure.summary }, token);
         // A recorded per-action failure is not a session failure; the person may ask for a corrected proposal.
-      } finally { clearInterval(outputTimer); outputs.delete(job.digest); reports.delete(job.digest); publisher.close(); }
+      } finally { if (!persistent) { clearInterval(outputTimer); outputs.delete(job.digest); reports.delete(job.digest); publisher.close(); } }
     },
-    async stop(id) { controllers.get(id)?.abort(); inspected.delete(id); snapshots.delete(id); await guided.stop(id); await lifecycle.stop(id); },
+    async stop(id, options) { controllers.get(id)?.abort(); inspected.delete(id); snapshots.delete(id); await guided.stop(id, options); await lifecycle.stop(id); },
+    async stopService(job) {
+      if (!job.serviceId) throw new Error('Service ID is required');
+      await guided.stopService(job.id, job.serviceId);
+      await serviceMonitors.get(job.serviceId)?.();
+      await request(`/api/local-review/runner/jobs/${job.id}/services/${job.serviceId}`, { digest: job.digest, status: 'stopped' }, token);
+    },
   });
   const inFlight = new Set<Promise<void>>();
   const acknowledgedStops = new Set<string>();
@@ -636,11 +681,12 @@ export async function runForeground(api: string, input: ForegroundInput, signal:
       const result = z.object({ job: jobSchema.nullable() }).parse(await request('/api/local-review/runner/next', {}, token));
       if (result.job) {
         const job = result.job;
-        if (job.action === 'stop' && acknowledgedStops.has(job.id)) {
+        const stopKey = `${job.id}:${job.preserveServices ? 'preserve' : 'all'}`;
+        if (job.action === 'stop' && acknowledgedStops.has(stopKey)) {
           await delay(3_000, undefined, { signal });
           continue;
         }
-        if (job.action === 'stop') acknowledgedStops.add(job.id);
+        if (job.action === 'stop') acknowledgedStops.add(stopKey);
         const actionId = job.action === 'execute' ? parseActionProposal(job.proposal).actionId : undefined;
         const action = session.dispatch({ ...job, actionId }).then(async () => {
           if (job.action === 'stop') await state(job.id, { state: 'stopped' });
@@ -657,6 +703,7 @@ export async function runForeground(api: string, input: ForegroundInput, signal:
     }
   } finally {
     await session.close();
+    await Promise.allSettled([...serviceMonitors.values()].map(close => close()));
     await Promise.allSettled(inFlight);
   }
 }

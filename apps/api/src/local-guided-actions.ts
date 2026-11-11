@@ -113,7 +113,8 @@ export function createGuidedActions(now: () => Date) {
       return view(entry);
     },
     next(device: string) {
-      const entry = [...jobs.values()].find(candidate => candidate.deviceId === device && ['approved', 'running'].includes(candidate.state));
+      const candidates = [...jobs.values()].filter(candidate => candidate.deviceId === device);
+      const entry = candidates.find(candidate => candidate.state === 'approved') ?? candidates.find(candidate => candidate.state === 'running');
       if (!entry || !entry.proposal || !entry.digest) return null;
       if (entry.state === 'approved' && Date.parse(entry.proposal.expiresAt) <= now().getTime()) { entry.state = 'awaiting_proposal'; entry.proposal = undefined; entry.digest = undefined; return null; }
       entry.state = 'running';

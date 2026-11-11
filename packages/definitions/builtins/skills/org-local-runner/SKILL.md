@@ -24,7 +24,7 @@ The job's analysis notes describe the person's computer: OS, Docker, host tools 
 | Edit only on the server | Code changes happen in the server worktree. The local checkout is a read-only mirror: an edit made there is never a fix. |
 | Hand-off is git | Commit with the person's identity and push the branch they selected (or the feature branch the work already uses). Asking to see the work locally authorizes that push. Never force-push, never push the default or a protected branch unless asked, never invent or switch a branch. |
 | Cannot push | No access, protected branch or the person declines → `offer_local_review` on the worktree freezes a snapshot for the person to approve. Never test an older SHA silently. |
-| Edits while a review is open (any stack) | The review holds the files approved earlier, so it cannot see new edits. Call `refresh_local_review` with the job: the card asks the person whether to update with the latest changes, the computer stays connected, and after the new approval you propose the build/run steps again. Never ask them to restart the runner. |
+| Edits while a review is open (any stack) | Call `refresh_local_review` with the job to approve the new source. Existing services and emulators keep running; they are marked as started on an earlier review. Reuse unaffected dependencies. After approval, stop only an affected service with `stop_local_service`, wait for its stopped state, and start its replacement on the new job. Never restart the runner or the entire environment just to update one component. |
 | Each new change | Commit, push, call `offer_local_review` again for the same worktree: the runner fast-forwards the clean checkout to the new SHA. Do not ask the person to pull. |
 | Local conflict | See "The local checkout". |
 
@@ -44,7 +44,7 @@ The job's analysis notes describe the person's computer: OS, Docker, host tools 
 |---|---|
 | Declares compose or devcontainer | Docker, as the repository declares it: propose `docker compose up` (`mode=service`) from its file. If the runner refuses it, fall back to the detected stack in a container and say so. |
 | Web, API, database, tests, lint, build | `container` when Docker is usable, even if the tool is on the host. Services use `mode=service`, a port, listening on `0.0.0.0` inside. |
-| Mobile or desktop app on an emulator, simulator or device (Flutter, React Native, native Android/iOS) | `host` toolchain and `device` target (`mode=device`, detached). A container cannot reliably reach host ADB or Xcode; iOS needs macOS; Android build tools do not run in Linux ARM containers. |
+| Mobile or desktop app on an emulator, simulator or device (Flutter, React Native, native Android/iOS) | `host` toolchain and `device` target. Long-running emulator/app processes use `mode=device`; a finite command such as booting an already managed simulator uses `mode=command`. A container cannot reliably reach host ADB or Xcode; iOS needs macOS; Android build tools do not run in Linux ARM containers. |
 | Mixed repository | Split it: backend, web and tests in Docker, the app on the host, bridged (`adb reverse`, `10.0.2.2`, Metro port). One plan, stated once. |
 | Nothing declared | Detected stack in a container; Ubuntu image as the fallback. |
 | GUI browser, Xcode, hardware | `host` |
@@ -57,14 +57,23 @@ Resolve these yourself before asking anything:
 
 - **Environment files:** copy `.env.example` (or equivalent) into the checkout with development defaults. Never invent real secrets; mark placeholders and say what works without them.
 - **Ports:** choose free ones and map them; report the final URL.
-- **Order:** dependencies → migrations/seed (per README) → services → app/emulator. Verify each with `read_local_review_output` before the next.
+- **Order:** dependencies → migrations/seed (per README) → services → app/emulator. Verify each with `read_local_review_output` before the next; for a persistent process, pass its `serviceId` and `jobId` from `list_local_services`.
 - **Failures:** diagnose and retry (missing dependency, bootstrap action, install proposal) before bothering the person.
 - **Stop and report one reason** only when the fix needs administrator rights, real credentials, a licence, or an incompatible OS/hardware.
 - **Finish** with what is running, the URL or emulator, and 2–3 things to check visually.
 
 ## Approvals
 
-Describe the whole plan once, then propose actions back to back; do not wait for chat replies between them and do not ask in chat what the card will ask. Each action still needs its own click; persistent host installs need typed confirmation; elevated actions are not supported. Stop what you started when the person finishes or disconnects.
+Describe the whole plan once, then propose actions back to back; do not wait for chat replies between them and do not ask in chat what the card will ask. Each action still needs its own click; persistent host installs need typed confirmation; elevated actions are not supported. Completing a startup action or a chat turn does not mean the person finished testing. Stop services individually when the person asks or has finished testing; a global disconnect stops everything.
+
+## Multiple persistent processes
+
+- A connected runner can keep several independent processes alive: for example a backend, another service and an emulator. No background shell, thread tool, extra runner, or separate chat is needed.
+- Start every long-running server with `mode=service`, its own free port and the appropriate target. Use `mode=device` for a long-running emulator/app. `mode=command` is only for commands that finish, and has a ten-minute timeout.
+- Startup completion means the process was launched, not that it exited or that the application is healthy. Use `list_local_services` to check each service ID, state, port and source revision before proposing more actions or claiming the environment works. A failed/stopped process must not be described as running.
+- Logs remain available per process through `read_local_review_output` with `jobId` and `serviceId`, even after another action starts. Diagnose the particular process, not just the latest action.
+- Reuse an existing API while starting an emulator. Stop/restart only a component that actually needs it, using `stop_local_service`; wait for `stopped`, `exited` or `failed` before reusing its port. Do not stop a shared dependency merely because you are moving to the next step.
+- After a source refresh, existing processes are not automatically restarted with the new code. Explain which components need replacement, preserve unaffected processes, and verify the final states of all required components.
 
 ## Installing what is missing
 
