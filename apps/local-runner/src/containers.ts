@@ -105,7 +105,7 @@ export function serviceFor(image: string): string {
   return technologies.find(technology => technology.image === image)?.id ?? 'toolchain';
 }
 
-/** Writable paths the person's uid needs inside an image; named volumes start root-owned, and Docker seeds an empty one from the image. */
+/** Writable image paths backed by managed folders. SDK contents are seeded from the image before the first run. */
 export function toolVolumes(image: string, hash: string): Array<{ volume: string; path: string }> {
   if (image.startsWith('node')) return [{ volume: `node-modules-${hash}`, path: '/workspace/node_modules' }];
   if (image.startsWith('python')) return [{ volume: `venv-${hash}`, path: '/workspace/.venv' }];
@@ -118,6 +118,7 @@ export interface ComposeInput {
   project: string;
   image: string;
   root: string;
+  storageRoot: string;
   hash: string;
   uid: number;
   gid: number;
@@ -126,12 +127,12 @@ export interface ComposeInput {
 
 /**
  * The runner writes this definition itself (JSON is valid Compose YAML); nothing comes from the repository.
- * Only the worktree and named volumes are mounted; ports are published per run, on loopback only.
+ * All writable mounts are folders in the selected work folder; ports are published per run, on loopback only.
  */
 export function composeDefinition(input: ComposeInput) {
   const service = serviceFor(input.image);
   const tools = toolVolumes(input.image, input.hash);
-  const volumes = ['cache', ...tools.map(entry => entry.volume)];
+  const bind = (source: string, target: string) => ({ type: 'bind' as const, source, target, bind: { create_host_path: false } });
   return {
     name: input.project,
     services: {
@@ -149,10 +150,9 @@ export function composeDefinition(input: ComposeInput) {
           PIP_CACHE_DIR: '/cache/pip', GOCACHE: '/cache/go-build', CARGO_HOME: '/cache/cargo',
           // The SDK checkout is owned by the person's uid only after the chown step; Git must still trust it.
           GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'safe.directory', GIT_CONFIG_VALUE_0: '*' },
-        volumes: [`${input.root}:/workspace`, 'cache:/cache', ...tools.map(entry => `${entry.volume}:${entry.path}`)],
+        volumes: [bind(input.root, '/workspace'), bind(join(input.storageRoot, 'cache'), '/cache'), ...tools.map(entry => bind(join(input.storageRoot, entry.volume), entry.path))],
       },
     },
-    volumes: Object.fromEntries(volumes.map(name => [name, {}])),
   };
 }
 

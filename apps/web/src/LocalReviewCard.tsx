@@ -3,6 +3,9 @@ import { startPolling } from './polling';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ApiError, failureMessage, request } from './api';
+import { activeLocalService, type LocalService } from '../../../packages/domain/src/local-services';
+import { LocalServices } from './LocalServices';
+import { localLauncherCommands } from '../../../packages/domain/src/local-launcher';
 
 interface Capabilities { platform: string; arch: string; elevated?: boolean; git: { available: boolean }; githubCli: { available: boolean; authenticated?: boolean }; docker: { available: boolean; usable?: boolean }; worktreesRoot?: string; deviceProviders?: { id: string; available: boolean }[] }
 interface Device { id: string; capabilities: Capabilities; connected: boolean }
@@ -21,11 +24,12 @@ interface View {
   offer: { id: string; worktreeId: string; repository: string; branch: string; autonomy?: 'repository-user'; connectionOnly?: boolean; worktree?: { changes?: { uncommitted: boolean; unpushed: boolean } } } | null;
   pendingPairing: { code: string; capabilities: Capabilities; expiresAt: string; authorized: boolean } | null;
   devices: Device[];
+  services?: LocalService[];
   job: Job | null;
   automationPaused?: boolean;
   automationError?: string | null;
   connectionRequested?: boolean;
-  launcher?: { version: string; posix: string; posixElevated?: string; windows: string; fallback: string } | null;
+  launcher?: { version: string; origin?: string; offerId?: string; posix: string; posixElevated?: string; windows: string; fallback: string } | null;
 }
 
 const failureHelp: Record<string, string> = {
@@ -76,6 +80,7 @@ export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpir
   const [copied, setCopied] = useState(false);
   // The folder the person typed is a browser convenience: shown again next time, the runner still validates it.
   const [workRoot, setWorkRoot] = useState(() => { try { return localStorage.getItem(WORK_ROOT_KEY) ?? ''; } catch { return ''; } });
+  const [migrateLegacy, setMigrateLegacy] = useState(false);
   const changeWorkRoot = (value: string) => {
     setWorkRoot(value);
     try { if (value.trim()) localStorage.setItem(WORK_ROOT_KEY, value); else localStorage.removeItem(WORK_ROOT_KEY); } catch { /* storage unavailable */ }
@@ -97,7 +102,7 @@ export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpir
       const data = await (await request(path, undefined, signal)).json() as View;
       if (mounted.current && !signal?.aborted && version === loadVersion.current) {
         setView(data);
-        hasOffer.current = !!data.offer;
+        hasOffer.current = !!data.offer || !!data.services?.some(activeLocalService);
         onOfferChange?.(!!data.offer);
         onConnectionRequested?.(!!data.connectionRequested);
         onConnectionChange?.(!data.devices.length ? 'none' : data.devices.some(device => device.connected) ? 'online' : 'offline');
@@ -230,13 +235,15 @@ export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpir
 
   if (!view?.offer) return null;
   if (mode === 'work' && !work) return null;
-  const { offer, job, pendingPairing, devices, launcher, automationPaused, automationError } = view;
+  const { offer, job, pendingPairing, devices, automationPaused, automationError } = view;
+  const launcher = view.launcher?.origin && view.launcher.offerId
+    ? localLauncherCommands(view.launcher.origin, view.launcher.offerId, view.launcher.version, workRoot.trim() || devices[0]?.capabilities.worktreesRoot || '~/Zorg', migrateLegacy)
+    : view.launcher;
   const dirty = !!offer.worktree?.changes?.uncommitted || !!offer.worktree?.changes?.unpushed;
   const windows = /Windows/i.test(navigator.userAgent);
   // One command: the administrator session, which drops to the person's account for repository access.
   const baseCommand = launcher ? (windows ? launcher.windows : launcher.posixElevated ?? launcher.posix) : '';
-  const quoteRoot = (value: string) => `'${windows ? value.replace(/'/g, "''") : value.replace(/'/g, "'\\''")}'`;
-  const command = workRoot.trim() ? `${baseCommand} --root ${quoteRoot(workRoot.trim())}` : baseCommand;
+  const command = baseCommand;
   const capabilities = pendingPairing?.capabilities ?? devices[0]?.capabilities;
   const elevatedSession = pendingPairing?.capabilities.elevated === true || devices.some(device => device.capabilities.elevated === true);
   const live = job && !['stopped', 'failed'].includes(job.status) ? job : null;
@@ -274,11 +281,15 @@ export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpir
     {mode === 'work' && automationPaused && <p className="notice is-warning">Automatic follow-ups are paused for this session. Send a message to continue, or disconnect.</p>}
     {mode === 'work' && !!job?.activity?.length && <section aria-label="Local runner activity"><p>Activity</p><pre className="work-output">{job.activity.map(entry => `${new Date(entry.at).toLocaleTimeString()}  ${entry.text}`).join('\n')}</pre></section>}
     {mode === 'work' && job?.output && <section aria-label="Local process output"><p>Local command output</p><pre className="work-output" aria-label="Local command output">{job.output.text}</pre>{job.output.truncated && <p className="notice is-warning">Output truncated.</p>}
-      <p className="form-note">Output may contain sensitive information and is sent to this server. For long-running services, only startup output is shown.</p></section>}
+      <p className="form-note">Output may contain sensitive information and is sent to this server. Persistent processes keep their own continuously updated output below.</p></section>}
+    <LocalServices services={view.services ?? []} pending={pending} onStop={service => { void act(async () => {
+      await request(`/api/local-review/services/${encodeURIComponent(service.id)}/stop`, { confirmation: 'stop' });
+    }, 'Unable to stop this local service.'); }} />
     {mode === 'connection' && launcherVisible && !elevatedSession && <div className="local-review-card-step">
       <p>{devices.length ? 'Your computer is connected without administrator rights. To install tools, disconnect it and start an administrator session with this command:' : 'Paste this in any folder on your computer and leave it open:'}</p>
       <label className="form-note">Work folder<input aria-label="Work folder" placeholder="~/Zorg" value={workRoot} onChange={event => changeWorkRoot(event.target.value)} /></label>
-      <p className="form-note">Clones will be stored in <code>{`${(workRoot.trim() || devices[0]?.capabilities.worktreesRoot || '~/Zorg').replace(/\/+$/, '')}/<repo>`}</code>, with each branch as a worktree in <code>{'<repo>/.worktrees/<branch>'}</code>. They stay on your computer after you disconnect. The runner validates and saves the folder; the server never chooses it.</p>
+      <p className="form-note">Clones stay in <code>{`${(workRoot.trim() || devices[0]?.capabilities.worktreesRoot || '~/Zorg').replace(/\/+$/, '')}/<repo>`}</code>, with branches in <code>{'<repo>/.worktrees/<branch>'}</code>. The runner, portable tools, caches and temporary files are stored in <code>{'<Work folder>/.zorg-runner'}</code>. They stay in this folder after disconnecting. Existing sign-ins and Docker/system storage remain managed by those applications.</p>
+      <label className="form-note"><input type="checkbox" checked={migrateLegacy} onChange={event => setMigrateLegacy(event.target.checked)} />Copy tools from the old ~/.zorg-runner into this Work folder (keeps originals; does not overwrite existing tools).</label>
       {command
         ? <div className="device-code"><code className="device-code-value">{command}</code>
           <button type="button" className="ghost" onClick={() => void copy(command)}>
@@ -330,7 +341,7 @@ export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpir
       {live.guided?.proposal && <section aria-label="Agent-guided action">
         <p>Command: <code>{[live.guided.proposal.executable, ...live.guided.proposal.args].join(' ')}</code></p>
         <p className="form-note">target {live.guided.proposal.target} · mode {live.guided.proposal.mode ?? 'command'} · privilege {live.guided.proposal.privilege} · network {live.guided.proposal.network}</p>
-        <p className="form-note">{live.guided.state === 'awaiting_approval' ? 'Pending your approval in the chat.' : 'Executing under the consent for this repository session; you can disconnect at any time.'}</p>
+        <p className="form-note">{live.guided.state === 'awaiting_approval' ? 'Pending your approval in the chat.' : live.guided.state === 'result' ? 'Action reported. Persistent processes keep their own state and controls above.' : 'Executing the approved action; other local services keep running.'}</p>
       </section>}
       {!live.guided?.proposal && <p className="form-note">The agent analyzes this job and proposes one exact action; nothing runs before you approve it.</p>}
       {live.guided?.result && <p className={live.guided.result.outcome === 'completed' ? 'notice' : 'notice is-warning'}>{live.guided.result.summary}</p>}
@@ -372,6 +383,7 @@ export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpir
 /** The step the agent's work block shows for the runner, from the job the card is showing. */
 function localWork(view: View, busy: boolean): LocalWork | null {
   const { offer, job, devices } = view;
+  const services = (view.services ?? []).filter(activeLocalService);
   if (!offer || (offer.connectionOnly && !job)) return null;
   const online = devices.some(device => device.connected);
   const live = job && !['stopped', 'failed'].includes(job.status) ? job : null;
@@ -385,13 +397,14 @@ function localWork(view: View, busy: boolean): LocalWork | null {
   const base = { waiting, attention: false, ...(detail ? { detail } : {}) };
   if (job?.status === 'failed') return { ...base, active: false, attention: true, step: `Local inspection failed${job.failure ? ` (${job.failure})` : ''}` };
   if (view.automationError) return { ...base, active: false, attention: true, step: view.automationError };
-  if (!devices.length) return busy ? { ...base, active: true, step: 'Waiting for your computer to connect' } : null;
+  if (!devices.length) return services.length ? { ...base, active: false, attention: true, step: 'Local processes: runner offline, state unconfirmed' } : busy ? { ...base, active: true, step: 'Waiting for your computer to connect' } : null;
   if (!online && live) return { ...base, active: false, attention: true, step: 'Your computer is offline: start the runner again to continue' };
   if (waiting) return { ...base, active: true, step: live!.status === 'awaiting_source_approval' ? 'Pending your approval in the chat to transfer the files' : `Pending your approval in the chat: ${shown}` };
   if (state === 'running' || state === 'approved') return { ...base, active: true, step: `Running ${where}: ${shown}` };
   if (state === 'awaiting_proposal') return { ...base, active: true, step: 'Preparing the next local action' };
   if (live && (state === 'awaiting_analysis' || ['queued', 'inspecting', 'installing', 'starting'].includes(live.status))) return { ...base, active: true, step: 'Local runner: inspecting the repository' };
   if (busy) return { ...base, active: true, step: 'Starting the local review' };
+  if (services.length) return { ...base, active: online, attention: !online, step: online ? `${services.length} local process${services.length === 1 ? '' : 'es'} active` : 'Local processes: runner offline, state unconfirmed' };
   const result = job?.guided?.result;
   if (result) return { ...base, active: false, step: `Local result: ${result.summary}` };
   return job ? { ...base, active: false, step: `Local job ${job.status.replace(/_/g, ' ')}` } : { ...base, active: false, step: 'Local review ready on your computer' };

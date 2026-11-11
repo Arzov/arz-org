@@ -1,7 +1,7 @@
 import { runForeground, runnerStopHint } from './foreground.ts';
-import { saveRoot } from './config.ts';
+import { initializeStorage, legacyStorageExists, migrateLegacyStorage, saveRoot } from './config.ts';
 
-const usage = 'Usage: runner --api <origin> (--offer <id> | --pair <code>) [--root <folder>]';
+const usage = 'Usage: runner --api <origin> (--offer <id> | --pair <code>) [--root <folder>] [--migrate-legacy]';
 
 async function readStdin(): Promise<string> {
   let code = '';
@@ -26,12 +26,14 @@ async function main(): Promise<void> {
   let offerId: string | undefined;
   let code: string | undefined;
   let root: string | undefined;
+  let migrate = false;
   for (let index = 0; index < args.length; index++) {
     const value = args[index]!;
     if (value === '--api') api = args[++index] ?? '';
     else if (value === '--offer') offerId = args[++index];
     else if (value === '--pair') code = args[++index];
     else if (value === '--root') root = args[++index];
+    else if (value === '--migrate-legacy') migrate = true;
     else if (!api && !value.startsWith('--')) api = value;
     else throw new Error(usage);
   }
@@ -43,6 +45,13 @@ async function main(): Promise<void> {
   if (root !== undefined) {
     await saveRoot(root);
   }
+  await initializeStorage();
+  if (migrate) {
+    try { await migrateLegacyStorage(); }
+    catch { console.error('Legacy migration could not finish (an existing destination, external symlink or unreadable file). Original files were retained. Uncheck migration to connect without copying legacy tools.'); throw new Error('Legacy storage migration failed'); }
+    console.error('Legacy runner tools copied into the work folder. Original files were retained.');
+  }
+  else if (await legacyStorageExists()) console.error('Legacy ~/.zorg-runner data was left untouched. Select migration in Local Connect to copy its tools into the work folder.');
   const controller = new AbortController();
   const stop = () => controller.abort();
   process.once('SIGINT', stop);
