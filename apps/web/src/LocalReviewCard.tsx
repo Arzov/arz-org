@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { ApiError, failureMessage, request } from './api';
 import { activeLocalService, type LocalService } from '../../../packages/domain/src/local-services';
 import { LocalServices } from './LocalServices';
+import { localLauncherCommands } from '../../../packages/domain/src/local-launcher';
 
 interface Capabilities { platform: string; arch: string; elevated?: boolean; git: { available: boolean }; githubCli: { available: boolean; authenticated?: boolean }; docker: { available: boolean; usable?: boolean }; worktreesRoot?: string; deviceProviders?: { id: string; available: boolean }[] }
 interface Device { id: string; capabilities: Capabilities; connected: boolean }
@@ -28,7 +29,7 @@ interface View {
   automationPaused?: boolean;
   automationError?: string | null;
   connectionRequested?: boolean;
-  launcher?: { version: string; posix: string; posixElevated?: string; windows: string; fallback: string } | null;
+  launcher?: { version: string; origin?: string; offerId?: string; posix: string; posixElevated?: string; windows: string; fallback: string } | null;
 }
 
 const failureHelp: Record<string, string> = {
@@ -79,6 +80,7 @@ export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpir
   const [copied, setCopied] = useState(false);
   // The folder the person typed is a browser convenience: shown again next time, the runner still validates it.
   const [workRoot, setWorkRoot] = useState(() => { try { return localStorage.getItem(WORK_ROOT_KEY) ?? ''; } catch { return ''; } });
+  const [migrateLegacy, setMigrateLegacy] = useState(false);
   const changeWorkRoot = (value: string) => {
     setWorkRoot(value);
     try { if (value.trim()) localStorage.setItem(WORK_ROOT_KEY, value); else localStorage.removeItem(WORK_ROOT_KEY); } catch { /* storage unavailable */ }
@@ -233,13 +235,15 @@ export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpir
 
   if (!view?.offer) return null;
   if (mode === 'work' && !work) return null;
-  const { offer, job, pendingPairing, devices, launcher, automationPaused, automationError } = view;
+  const { offer, job, pendingPairing, devices, automationPaused, automationError } = view;
+  const launcher = view.launcher?.origin && view.launcher.offerId
+    ? localLauncherCommands(view.launcher.origin, view.launcher.offerId, view.launcher.version, workRoot.trim() || devices[0]?.capabilities.worktreesRoot || '~/Zorg', migrateLegacy)
+    : view.launcher;
   const dirty = !!offer.worktree?.changes?.uncommitted || !!offer.worktree?.changes?.unpushed;
   const windows = /Windows/i.test(navigator.userAgent);
   // One command: the administrator session, which drops to the person's account for repository access.
   const baseCommand = launcher ? (windows ? launcher.windows : launcher.posixElevated ?? launcher.posix) : '';
-  const quoteRoot = (value: string) => `'${windows ? value.replace(/'/g, "''") : value.replace(/'/g, "'\\''")}'`;
-  const command = workRoot.trim() ? `${baseCommand} --root ${quoteRoot(workRoot.trim())}` : baseCommand;
+  const command = baseCommand;
   const capabilities = pendingPairing?.capabilities ?? devices[0]?.capabilities;
   const elevatedSession = pendingPairing?.capabilities.elevated === true || devices.some(device => device.capabilities.elevated === true);
   const live = job && !['stopped', 'failed'].includes(job.status) ? job : null;
@@ -284,7 +288,8 @@ export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpir
     {mode === 'connection' && launcherVisible && !elevatedSession && <div className="local-review-card-step">
       <p>{devices.length ? 'Your computer is connected without administrator rights. To install tools, disconnect it and start an administrator session with this command:' : 'Paste this in any folder on your computer and leave it open:'}</p>
       <label className="form-note">Work folder<input aria-label="Work folder" placeholder="~/Zorg" value={workRoot} onChange={event => changeWorkRoot(event.target.value)} /></label>
-      <p className="form-note">Clones will be stored in <code>{`${(workRoot.trim() || devices[0]?.capabilities.worktreesRoot || '~/Zorg').replace(/\/+$/, '')}/<repo>`}</code>, with each branch as a worktree in <code>{'<repo>/.worktrees/<branch>'}</code>. They stay on your computer after you disconnect. The runner validates and saves the folder; the server never chooses it.</p>
+      <p className="form-note">Clones stay in <code>{`${(workRoot.trim() || devices[0]?.capabilities.worktreesRoot || '~/Zorg').replace(/\/+$/, '')}/<repo>`}</code>, with branches in <code>{'<repo>/.worktrees/<branch>'}</code>. The runner, portable tools, caches and temporary files are stored in <code>{'<Work folder>/.zorg-runner'}</code>. They stay in this folder after disconnecting. Existing sign-ins and Docker/system storage remain managed by those applications.</p>
+      <label className="form-note"><input type="checkbox" checked={migrateLegacy} onChange={event => setMigrateLegacy(event.target.checked)} />Copy tools from the old ~/.zorg-runner into this Work folder (keeps originals; does not overwrite existing tools).</label>
       {command
         ? <div className="device-code"><code className="device-code-value">{command}</code>
           <button type="button" className="ghost" onClick={() => void copy(command)}>

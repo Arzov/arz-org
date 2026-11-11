@@ -48,15 +48,18 @@ describe('local runner Docker-first stack', () => {
     expect(composeProject('demo')).toBe('zorg-demo');
   });
 
-  it('generates a hardened compose service with only the worktree and named volumes', () => {
-    const definition = composeDefinition({ project: 'zorg-flutter-demo', image: 'ghcr.io/cirruslabs/flutter:stable', root: '/work/demo', hash: 'abc123', uid: 501, gid: 20, repository: 'arzov/flutter-demo' });
+  it('keeps Docker caches and writable SDKs in managed bind folders instead of named volumes', () => {
+    const definition = composeDefinition({ project: 'zorg-flutter-demo', image: 'ghcr.io/cirruslabs/flutter:stable', root: '/work/demo', storageRoot: '/work/.zorg-runner/docker/stack', hash: 'abc123', uid: 501, gid: 20, repository: 'arzov/flutter-demo' });
     const service = definition.services.flutter;
     expect(definition.name).toBe('zorg-flutter-demo');
     expect(service).toMatchObject({ image: 'ghcr.io/cirruslabs/flutter:stable', user: '501:20', init: true, cap_drop: ['ALL'], security_opt: ['no-new-privileges:true'] });
-    expect(service.volumes).toEqual(['/work/demo:/workspace', 'cache:/cache', 'flutter-sdk:/sdks/flutter']);
-    expect(Object.keys(definition.volumes)).toEqual(['cache', 'flutter-sdk']);
+    expect(service.volumes).toEqual([
+      { type: 'bind', source: '/work/demo', target: '/workspace', bind: { create_host_path: false } },
+      { type: 'bind', source: '/work/.zorg-runner/docker/stack/cache', target: '/cache', bind: { create_host_path: false } },
+      { type: 'bind', source: '/work/.zorg-runner/docker/stack/flutter-sdk', target: '/sdks/flutter', bind: { create_host_path: false } },
+    ]);
     expect(JSON.stringify(definition)).not.toMatch(/privileged|network_mode|docker\.sock|ports/);
-    expect(composeDefinition({ project: 'p', image: 'node:24-bookworm', root: '/w', hash: 'h1', uid: 1, gid: 1, repository: 'r' }).services.node.volumes).toContain('node-modules-h1:/workspace/node_modules');
+    expect(composeDefinition({ project: 'p', image: 'node:24-bookworm', root: '/w', storageRoot: '/w/.zorg-runner/docker/p', hash: 'h1', uid: 1, gid: 1, repository: 'r' }).services.node.volumes).toContainEqual(expect.objectContaining({ source: '/w/.zorg-runner/docker/p/node-modules-h1', target: '/workspace/node_modules' }));
   });
 
   it('runs a command through compose and publishes a service port on loopback only', () => {

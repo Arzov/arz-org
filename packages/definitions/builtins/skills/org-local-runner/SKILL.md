@@ -49,7 +49,7 @@ The job's analysis notes describe the person's computer: OS, Docker, host tools 
 | Nothing declared | Detected stack in a container; Ubuntu image as the fallback. |
 | GUI browser, Xcode, hardware | `host` |
 
-3. **Docker missing or stopped:** propose installing or starting it as its own decision; run on the host only if that is refused or impossible.
+3. **Docker missing or stopped:** explain that Docker is an external prerequisite; never install it through a global package manager. Starting an existing runtime is separate from installing it. If unavailable, propose portable host tools inside the selected Work folder.
 
 ## Zero-config start
 
@@ -79,8 +79,20 @@ Describe the whole plan once, then propose actions back to back; do not wait for
 
 - Propose it as an installation action: official source, exact version, `network=required`, no sudo.
 - Install into its own subfolder of the user-space tools folder (for example `<tools>/flutter`); every `<tool>/bin` there is on PATH for later host actions.
+- The tools folder is `<Work folder>/.zorg-runner/tools`. Use portable distributions and local prefixes; never global package managers, administrator installs, shell profile edits, or a new folder in the person's home. The runner rejects system installers and explicit installation destinations outside the Work folder.
 - Pick the version from repository evidence (`.metadata`, `.fvmrc`, `pubspec.yaml`, `package.json` engines, `.nvmrc`), else latest stable; say which. Never ask the person to choose a version.
 - Prefer user-space Docker runtimes over ones that need administrator rights.
+
+## Local storage
+
+- The selected Work folder is the root of all Zorg-managed files. Repositories retain their existing `<Work folder>/<repo>` layout; runner downloads, configuration, toolchains, caches, Compose files and temporary snapshots live in `<Work folder>/.zorg-runner/`.
+- Host actions use a managed HOME, temporary directories and tool cache/prefix variables, even when the runner was launched with sudo. Do not override these with paths outside the Work folder. These environment settings are not an OS sandbox for arbitrary executables.
+- Docker caches and writable tool/dependency data are bind-mounted from this folder. Docker images, engine metadata and system-managed simulators remain external resources; never claim they moved into the Work folder.
+- Existing GitHub/Docker sign-ins may be referenced in place by preparation tools. Do not copy credentials, relocate the person's existing tools, or clean up their personal files.
+- Migration requires explicit intent: a request in chat to migrate the old runner folder is authorization, just as selecting migration in Local Connect is. Connecting alone does not authorize migration. Do not ask for the same authorization again or require an unrelated repository review.
+- Use the runner's dedicated migration mechanism when available. The runner resolves the original user's folder and the selected Work folder; a managed HOME is not a reason to treat an authorized migration as forbidden. Never substitute a generic copy/move command or guess the original home path.
+- Migration is additive: copy compatible managed tools and Compose files into `<Work folder>/.zorg-runner`, report conflicts without overwriting them, preserve originals and active services, and never copy sign-ins or personal files. Deleting the old folder is a separate operation requiring its own explicit request.
+- If no migration tool is exposed to the agent, state that specific capability gap briefly and give the supported Local Connect migration path. Do not claim migration ran, invent a tool, or describe the person's authorized request as prohibited. A source refresh is not a migration request.
 
 ## Safety
 
