@@ -13,6 +13,7 @@ import type { WorktreeActions } from './worktrees.ts';
 import { launcherFor, requestOrigin, runnerBundle } from './launcher.ts';
 import { redactOutput } from '../../../packages/domain/src/redaction.ts';
 import { activeLocalService, type LocalService } from '../../../packages/domain/src/local-services.ts';
+import { localFileActionPaths } from '../../../packages/domain/src/local-file-actions.ts';
 
 type Persistence = Awaited<ReturnType<typeof openPersistence>>;
 
@@ -700,6 +701,8 @@ export function createLocalReviewRuntime(options: {
         if (fields.port && active.some(service => service.port === fields.port)) throw new LocalReviewError(409, 'A local service already owns this port. Reuse it or stop that service explicitly.');
       }
       try {
+        const device = devices.get(job.deviceId);
+        localFileActionPaths(fields, { root: device?.capabilities.worktreesRoot, platform: device?.capabilities.platform ?? '' });
         const proposal = guided.propose(actor, id, fields);
         outputs.delete(id);
         const command = [fields.executable, ...fields.args].join(' ').slice(0, 160);
