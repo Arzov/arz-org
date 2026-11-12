@@ -64,6 +64,8 @@ export function createChatStore(transactions: Transactions) {
   }
 
   return {
+    /** Ownership checks for controls such as Stop do not need to load the conversation. */
+    async assertAccess(id: string, owner: Owner): Promise<void> { await owned(id, owner); },
     async create(input: { agentKey: string; harness: Harness; model: ChatModel; effort: ChatEffort | null; projectKey?: string | null; repositories?: string[]; taskId?: string; owner: Owner; now: Date }): Promise<ChatSession> {
       return transaction(async () => {
       let projectKey = input.projectKey ?? null;
@@ -260,7 +262,7 @@ export function createChatStore(transactions: Transactions) {
     /** Ends the run; a started runtime session has now seen every message of the chat session. */
     finish(run: BegunRun, error: string | null, errorKind: RunErrorKind | null, now: Date, stopped = false) {
       return transaction(async () => {
-        await db().update(schema.chatRun).set({ status: 'failed', error: 'Delegation did not finish before the CEO run ended', finishedAt: now })
+        await db().update(schema.chatRun).set({ status: 'failed', error: stopped ? 'Stopped by the user' : 'Delegation did not finish before the CEO run ended', stopped, finishedAt: now })
           .where(and(eq(schema.chatRun.parentRunId, run.runId), eq(schema.chatRun.status, 'running')));
         await db().update(schema.chatRun).set({ status: error ? 'failed' : 'succeeded', error, errorKind: error ? errorKind : null, stopped, finishedAt: now })
           .where(eq(schema.chatRun.id, run.runId));

@@ -66,22 +66,32 @@ function apiOrigin(value: string): URL {
 /** Collect only bounded stdout and stderr; the stderr tail explains failures without logging the environment. */
 function command(file: string, args: string[], signal?: AbortSignal, timeout = 10_000): Promise<string> {
   return new Promise((resolve, reject) => {
+    if (signal?.aborted) { reject(signal.reason); return; }
     // Preparation (gh, git) keeps the invoking person's credentials even when the runner itself is elevated.
     const person = asInvokingPerson(commandEnv());
-    const child = spawn(file, args, { shell: false, stdio: ['ignore', 'pipe', 'pipe'], signal, ...person, cwd: process.env.ZORG_WORKTREES_DIR, env: { ...person.env, ...runnerEnvironment() } });
-    const timer = setTimeout(() => child.kill('SIGKILL'), timeout);
+    const child = spawn(file, args, { shell: false, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32', ...person, cwd: process.env.ZORG_WORKTREES_DIR, env: { ...person.env, ...runnerEnvironment() } });
+    const kill = (kind: NodeJS.Signals) => {
+      try { if (child.pid && process.platform !== 'win32') process.kill(-child.pid, kind); else child.kill(kind); }
+      catch { /* The process group has already exited. */ }
+    };
+    let escalation: ReturnType<typeof setTimeout> | undefined;
+    const abort = () => { kill('SIGTERM'); escalation ??= setTimeout(() => kill('SIGKILL'), 2000); };
+    signal?.addEventListener('abort', abort, { once: true });
+    const timer = setTimeout(() => kill('SIGKILL'), timeout);
+    const cleanup = () => { clearTimeout(timer); clearTimeout(escalation); signal?.removeEventListener('abort', abort); };
     let bytes = 0;
     let stderr = '';
     const chunks: Buffer[] = [];
     child.stdout.on('data', (chunk: Buffer) => {
       bytes += chunk.length;
-      if (bytes > maxResponse) child.kill('SIGKILL');
+      if (bytes > maxResponse) kill('SIGKILL');
       else chunks.push(chunk);
     });
     child.stderr.on('data', (chunk: Buffer) => { stderr = (stderr + chunk.toString('utf8')).slice(-4000); });
-    child.on('error', error => { clearTimeout(timer); reject(Object.assign(error, { command: file })); });
+    child.on('error', error => { cleanup(); reject(Object.assign(error, { command: file })); });
     child.on('close', code => {
-      clearTimeout(timer);
+      cleanup();
+      if (signal?.aborted) { kill('SIGKILL'); reject(signal.reason); return; }
       if (code !== 0 || bytes > maxResponse) reject(Object.assign(new Error('Local command failed'), { code: 'EXIT', exitCode: code, stderr, stdout: '', command: file }));
       else resolve(Buffer.concat(chunks).toString('utf8'));
     });
@@ -95,6 +105,15 @@ function commandEnv(): NodeJS.ProcessEnv {
   if (isElevated()) env.PATH = `${env.PATH ?? '/usr/bin:/bin'}:/opt/homebrew/bin:/usr/local/bin`;
   env.PATH = [...toolPaths(), env.PATH ?? '/usr/bin:/bin'].join(delimiter);
   return { ...env, ...credentialDirectories(), ...runnerEnvironment(), GH_PROMPT_DISABLED: '1', GIT_TERMINAL_PROMPT: '0', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: process.platform === 'win32' ? 'NUL' : '/dev/null', GIT_LFS_SKIP_SMUDGE: '1' };
+}
+
+/** Only acknowledge Docker cleanup once the owned container is removed or confirmed absent. */
+async function removeOwnedContainer(name: string): Promise<void> {
+  try { await command('docker', ['rm', '-f', name], undefined, 30_000); }
+  catch (error) {
+    const present = await command('docker', ['ps', '-aq', '--filter', `name=^/${name}$`], undefined, 10_000);
+    if (present.trim()) throw error;
+  }
 }
 
 async function allocatePort(): Promise<number> {
@@ -256,7 +275,7 @@ async function prepareGuided(repository: string, branch: string, sha: string, si
 const gitResolution = new Set(['status', 'diff', 'log', 'show', 'stash', 'restore', 'clean', 'reset']);
 
 /** Execute the exact approved argv without shell or inherited provider credentials; not an OS filesystem sandbox. */
-async function executeGuided(input: ReturnType<typeof parseActionProposal>, source: string, signal: AbortSignal, output?: (stream: 'stdout' | 'stderr', chunk: Buffer) => void, options?: { docker?: boolean; report?: (message: string) => void }) {
+async function executeGuided(input: ReturnType<typeof parseActionProposal>, source: string, signal: AbortSignal, output?: (stream: 'stdout' | 'stderr', chunk: Buffer) => void, options?: { docker?: boolean; report?: (message: string) => void; onContainer?: (name: string) => void }) {
   const root = await realpath(source);
   await assertWithinWorkFolder(root);
   const cwd = await realpath(resolve(root, input.cwd));
@@ -319,6 +338,7 @@ async function executeGuided(input: ReturnType<typeof parseActionProposal>, sour
     await command('docker', ['compose', '-p', project, '-f', file, 'run', '--rm', '-T', '--user', '0', '--cap-add', 'CHOWN', '--cap-add', 'FOWNER', '--cap-add', 'DAC_OVERRIDE', '--entrypoint', 'chown', service, '-R', `${uid}:${gid}`, ...owned], signal, 10 * 60_000)
       .catch(() => note('Could not hand the Docker volumes to your user; the command may fail with permission errors.'));
     containerName = `${project}-${service}-${randomUUID().slice(0, 8)}`;
+    options?.onContainer?.(containerName);
     note(`Docker image ${image} ready; running ${input.executable} in Compose project ${project} (container ${containerName}).`);
     // Reuse the person's Docker context through DOCKER_CONFIG, keeping HOME inside the work folder.
     const { env: dockerEnv, ...dockerUser } = asInvokingPerson({ PATH: process.env.PATH ?? '/usr/bin:/bin', LANG: 'C.UTF-8', ...credentialDirectories(), ...process.env.DOCKER_HOST ? { DOCKER_HOST: process.env.DOCKER_HOST } : {} });
@@ -384,9 +404,9 @@ async function executeGuided(input: ReturnType<typeof parseActionProposal>, sour
         await Promise.race([finished, delay(2000)]);
       }
       // Killing the docker client does not always stop its container; remove it by its session name.
-      if (containerName) await command('docker', ['rm', '-f', containerName], undefined, 30_000).catch(() => undefined);
+      if (containerName) await removeOwnedContainer(containerName);
       if (!closed) throw new Error('Local service cleanup could not be verified');
-    })();
+    })().catch(error => { closing = undefined; throw error; });
     const onAbort = () => { void stop().catch(() => undefined); };
     signal.addEventListener('abort', onAbort, { once: true });
     try {
@@ -405,6 +425,7 @@ async function executeGuided(input: ReturnType<typeof parseActionProposal>, sour
       return { stop, finished, summary: device ? 'Device app started; its output streams here. Stop it when you are done.' : `Service started${containerName ? ' in Docker' : ''} on http://127.0.0.1:${port}; verify its protocol and health yourself.` };
     } catch (error) { await stop(); throw error; }
   }
+  let interrupted = false;
   await new Promise<void>((done, reject) => {
     if (signal.aborted) { reject(new Error('Local action cancelled')); return; }
     const child = spawn(executable, args, { cwd: spawnCwd, shell: false, env: spawnEnv, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32', ...spawnIdentity });
@@ -413,7 +434,6 @@ async function executeGuided(input: ReturnType<typeof parseActionProposal>, sour
     const keep = (current: string, chunk: Buffer) => (current + chunk.toString('utf8')).slice(-4000);
     child.stdout.on('data', (chunk: Buffer) => { stdout = keep(stdout, chunk); output?.('stdout', chunk); });
     child.stderr.on('data', (chunk: Buffer) => { stderr = keep(stderr, chunk); output?.('stderr', chunk); });
-    let interrupted = false;
     let escalation: ReturnType<typeof setTimeout> | undefined;
     const kill = (kind: NodeJS.Signals) => {
       try {
@@ -436,6 +456,9 @@ async function executeGuided(input: ReturnType<typeof parseActionProposal>, sour
     child.on('close', code => finish(code === 0 && !interrupted
       ? undefined
       : Object.assign(new Error('Local action exited without success'), { code: 'EXIT', exitCode: code, stderr, stdout })));
+  }).finally(async () => {
+    // A killed docker client does not imply its attached container stopped.
+    if (containerName && interrupted) await removeOwnedContainer(containerName);
   });
 }
 
@@ -520,6 +543,8 @@ export async function runForeground(api: string, input: ForegroundInput, signal:
   const reports = new Map<string, (message: string) => void>();
   const serviceProcesses = new Map<string, ServiceProcess>();
   const serviceMonitors = new Map<string, () => Promise<void>>();
+  const executionJobs = new Map<string, string>();
+  const ownedContainers = new Map<string, Set<string>>();
   const guided = createGuidedExecutor({ prepare: async (repository, sha, jobSignal, binding, asIs) => {
        if (!binding.sourceDigest) {
          if (!binding.branch) throw new Error('A user-selected branch is required for local work');
@@ -545,7 +570,11 @@ export async function runForeground(api: string, input: ForegroundInput, signal:
       } catch (error) { await rm(directory, { recursive: true, force: true }); throw error; }
     }, onService: (_binding, proposal, service) => { serviceProcesses.set(proposal.actionId, service); },
     execute: (proposal, source, jobSignal) => executeGuided(proposal, source, jobSignal,
-      (stream, chunk) => outputs.get(actionDigest(proposal))?.write(stream, chunk), { docker: dockerUsable, report: message => (reports.get(actionDigest(proposal)) ?? progress)(message) }),
+      (stream, chunk) => outputs.get(actionDigest(proposal))?.write(stream, chunk), { docker: dockerUsable, report: message => (reports.get(actionDigest(proposal)) ?? progress)(message), onContainer: name => {
+        const jobId = executionJobs.get(proposal.actionId)!;
+        const containers = ownedContainers.get(jobId) ?? new Set<string>();
+        containers.add(name); ownedContainers.set(jobId, containers);
+      } }),
     // Only a frozen snapshot is temporary; the person's clone and worktrees persist after the session.
     cleanup: async source => {
       const parent = resolve(source, '..');
@@ -639,6 +668,7 @@ export async function runForeground(api: string, input: ForegroundInput, signal:
       if (job.mode !== 'guided' || !job.proposal || !job.digest) throw new Error('Approved guided action required');
       const proposal = parseActionProposal(job.proposal);
       if (job.digest !== actionDigest(proposal)) throw new Error('Action proposal changed');
+      executionJobs.set(proposal.actionId, job.id);
       const publisher = createOutputPublisher({ maxBytes: 16 * 1024,
         send: async output => { await request(`/api/local-review/runner/jobs/${job.id}/output`, { digest: job.digest, ...output }, token); } });
       outputs.set(job.digest, publisher);
@@ -689,9 +719,18 @@ export async function runForeground(api: string, input: ForegroundInput, signal:
         }
         if (!signal.aborted) await request(`/api/local-review/runner/jobs/${job.id}/result`, { digest: job.digest, outcome: failure.outcome, summary: failure.summary }, token);
         // A recorded per-action failure is not a session failure; the person may ask for a corrected proposal.
-      } finally { if (!persistent) { clearInterval(outputTimer); outputs.delete(job.digest); reports.delete(job.digest); publisher.close(); } }
+      } finally { executionJobs.delete(proposal.actionId); if (!persistent) { clearInterval(outputTimer); outputs.delete(job.digest); reports.delete(job.digest); publisher.close(); } }
     },
-    async stop(id, options) { controllers.get(id)?.abort(); inspected.delete(id); snapshots.delete(id); await guided.stop(id, options); await lifecycle.stop(id); },
+    async stop(id, options) {
+      controllers.get(id)?.abort(); inspected.delete(id); snapshots.delete(id);
+      const removeContainers = async () => {
+        if (options?.preserveServices) return;
+        const names = ownedContainers.get(id);
+        await Promise.all([...(names ?? [])].map(async name => { await removeOwnedContainer(name); names?.delete(name); }));
+        if (!names?.size) ownedContainers.delete(id);
+      };
+      await Promise.all([guided.stop(id, options), lifecycle.stop(id), removeContainers()]);
+    },
     async stopService(job) {
       if (!job.serviceId) throw new Error('Service ID is required');
       await guided.stopService(job.id, job.serviceId);
@@ -701,31 +740,33 @@ export async function runForeground(api: string, input: ForegroundInput, signal:
   });
   const inFlight = new Set<Promise<void>>();
   const acknowledgedStops = new Set<string>();
+  const pendingStops = new Set<string>();
   let failed = false;
   try {
     while (!signal.aborted && !failed) {
-      const result = z.object({ job: jobSchema.nullable() }).parse(await request('/api/local-review/runner/next', {}, token));
-      if (result.job) {
-        const job = result.job;
+      const result = z.object({ job: jobSchema.nullable(), stops: z.array(jobSchema).max(128).optional() }).parse(await request('/api/local-review/runner/next', {}, token));
+      // Deliver every cancellation together, so one slow shutdown never delays another chat-owned process.
+      const deliveries = result.stops?.length ? result.stops : result.job ? [result.job] : [];
+      for (const job of deliveries) {
         const stopKey = `${job.id}:${job.preserveServices ? 'preserve' : 'all'}`;
-        if (job.action === 'stop' && acknowledgedStops.has(stopKey)) {
-          await delay(3_000, undefined, { signal });
-          continue;
-        }
-        if (job.action === 'stop') acknowledgedStops.add(stopKey);
+        if (job.action === 'stop' && (acknowledgedStops.has(stopKey) || pendingStops.has(stopKey))) continue;
+        if (job.action === 'stop') pendingStops.add(stopKey);
         const actionId = job.action === 'execute' ? parseActionProposal(job.proposal).actionId : undefined;
         const action = session.dispatch({ ...job, actionId }).then(async () => {
-          if (job.action === 'stop') await state(job.id, { state: 'stopped' });
+          if (job.action === 'stop') { await state(job.id, { state: 'stopped', preserveServices: !!job.preserveServices }); acknowledgedStops.add(stopKey); }
         }).catch((error: unknown) => {
+          // Retry a failed shutdown/report instead of remembering it as acknowledged or closing other chats.
+          if (job.action === 'stop') { progress('Local stop could not be confirmed; retrying.'); return; }
+          if (session.isStopped(job.id)) return;
           // A failed inspection is recorded on its card; only session-level failures end the runner.
           if (job.action === 'inspect' && typeof error === 'object' && error !== null && 'inspection' in error) return;
           progress(runnerStopHint(error));
           failed = true;
         });
         inFlight.add(action);
-        void action.finally(() => inFlight.delete(action));
+        void action.finally(() => { inFlight.delete(action); if (job.action === 'stop') pendingStops.delete(stopKey); });
       }
-      await delay(3_000, undefined, { signal });
+      await delay(1_000, undefined, { signal });
     }
   } finally {
     await session.close();
