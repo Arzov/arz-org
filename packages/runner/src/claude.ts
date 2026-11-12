@@ -27,6 +27,7 @@ export interface RunOutcome { exitCode: number | null; failure: string | null; s
 export interface AgentRunner { run(input: RunInput): Promise<RunOutcome> }
 
 interface ChildProcess {
+  pid?: number;
   stdout: Readable;
   stderr: Readable;
   stdin: Writable;
@@ -35,7 +36,7 @@ interface ChildProcess {
   kill(signal: NodeJS.Signals): unknown;
 }
 export type SpawnProcess = (command: string, args: string[], options: {
-  cwd: string; env: Record<string, string>; stdio: ['pipe', 'pipe', 'pipe'];
+  cwd: string; env: Record<string, string>; stdio: ['pipe', 'pipe', 'pipe']; detached?: boolean;
 }) => ChildProcess;
 
 const READ_ONLY_TOOLS = ['Read', 'Grep', 'Glob'];
@@ -154,15 +155,27 @@ export function createProcessRunner(options: { spawn?: SpawnProcess; env?: NodeJ
   const timeoutMs = options.timeoutMs ?? 15 * 60 * 1000;
   return {
     run({ invocation, prompt, onEvent, parse = parseClaudeLine, diagnose, signal }) {
-      return new Promise((resolve) => {
+      if (signal?.aborted) return Promise.resolve({ exitCode: null, failure: 'Stopped by the user', stopped: true });
+      return new Promise<RunOutcome>((resolve) => {
         let failure: string | null = null;
         let buffer = '';
-        const child = spawn(invocation.command, invocation.args, { cwd: invocation.cwd, env: { ...env, ...invocation.env }, stdio: ['pipe', 'pipe', 'pipe'] });
+        const child = spawn(invocation.command, invocation.args, { cwd: invocation.cwd, env: { ...env, ...invocation.env }, stdio: ['pipe', 'pipe', 'pipe'], detached: process.platform !== 'win32' });
         let stopped = false;
-        const timer = setTimeout(() => { failure = `${cliNames[invocation.command] ?? invocation.command} run timed out`; child.kill('SIGTERM'); }, timeoutMs);
-        const stop = () => { stopped = true; failure = 'Stopped by the user'; child.kill('SIGTERM'); };
+        let escalation: ReturnType<typeof setTimeout> | undefined;
+        const kill = (kind: NodeJS.Signals) => {
+          try {
+            if (child.pid && process.platform !== 'win32') process.kill(-child.pid, kind);
+            else child.kill(kind);
+          } catch { /* The process group may already have exited. */ }
+        };
+        const terminate = () => {
+          kill('SIGTERM');
+          escalation ??= setTimeout(() => kill('SIGKILL'), 2000);
+        };
+        const timer = setTimeout(() => { failure = `${cliNames[invocation.command] ?? invocation.command} run timed out`; terminate(); }, timeoutMs);
+        const stop = () => { stopped = true; failure = 'Stopped by the user'; terminate(); };
         if (signal?.aborted) stop(); else signal?.addEventListener('abort', stop, { once: true });
-        const flush = (text: string) => { for (const event of parse(text)) onEvent(event); };
+        const flush = (text: string) => { if (!stopped) for (const event of parse(text)) onEvent(event); };
         child.stdout.setEncoding('utf8');
         child.stdout.on('data', (chunk: string) => {
           buffer += chunk;
@@ -183,15 +196,20 @@ export function createProcessRunner(options: { spawn?: SpawnProcess; env?: NodeJ
           const lines = logged.split('\n');
           logged = lines.pop()!.slice(-4000);
           const message = failure ? undefined : lines.map(diagnose).find(Boolean);
-          if (message) { failure = `${cliNames[invocation.command] ?? invocation.command}: ${message}`; child.kill('SIGTERM'); }
+          if (message) { failure = `${cliNames[invocation.command] ?? invocation.command}: ${message}`; terminate(); }
         });
         child.on('error', (error) => {
           clearTimeout(timer);
+          clearTimeout(escalation);
+          signal?.removeEventListener('abort', stop);
           const name = cliNames[invocation.command] ?? invocation.command;
           resolve({ exitCode: null, failure: error.code === 'ENOENT' ? `${name} CLI is not installed in this runtime` : `${name} could not be started` });
         });
         child.on('close', (code) => {
           clearTimeout(timer);
+          clearTimeout(escalation);
+          // A CLI may exit on SIGTERM while a delegated child keeps the process group alive.
+          if (stopped && child.pid && process.platform !== 'win32') kill('SIGKILL');
           flush(buffer);
           // An abort or crash (exit 134, 137, 139…) says nothing in the chat; the operator can read why in the server log, never in stored data.
           if (code !== null && code > 128 && !stopped && !failure) console.error(`${cliNames[invocation.command] ?? invocation.command} ended abnormally (exit ${code}). Last stderr: ${tail.trim() || '(nothing)'}`);

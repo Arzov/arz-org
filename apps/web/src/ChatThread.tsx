@@ -79,17 +79,17 @@ function duration(run: AgentRun) {
 }
 
 /** The provider's work for one run: thinking, tools, delegation and Worker reports, collapsible. */
-function WorkBlock({ run, steps, reports, delegated, onArtifact, local, localSlot }: {
+function WorkBlock({ run, steps, reports, delegated, onArtifact, local, localSlot, stopping = false }: {
   run: AgentRun; steps: WorkStep[]; reports: ChatMessage[]; delegated: boolean; onArtifact?: (id: string) => void;
   /** The local runner work this turn started, which keeps the block working after the agent's own turn ends. */
-  local?: LocalWork | null; localSlot?: (element: HTMLDivElement | null) => void;
+  local?: LocalWork | null; localSlot?: (element: HTMLDivElement | null) => void; stopping?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const agentRunning = run.status === 'running';
   const running = agentRunning || !!local?.active;
   if (!running && !steps.length && !reports.length && !local) return null;
   const count = `${steps.length} ${steps.length === 1 ? 'step' : 'steps'}`;
-  const label = agentRunning ? 'Working' : local?.waiting ? 'Pending approval' : local?.active ? 'Working on your computer' : run.stopped ? 'Stopped' : `Worked for ${duration(run)}`;
+  const label = stopping ? 'Stopping…' : agentRunning ? 'Working' : local?.waiting ? 'Pending approval' : local?.active ? 'Working on your computer' : run.stopped ? 'Stopped' : `Worked for ${duration(run)}`;
   const spinning = agentRunning || (!!local?.active && !local.waiting);
   // Always collapsed by default: the person opens it when they want the detail.
   return <details className="work-block" onToggle={event => setOpen(event.currentTarget.open)}>
@@ -120,8 +120,8 @@ function WorkBlock({ run, steps, reports, delegated, onArtifact, local, localSlo
 }
 
 /** The shown history is independent of the draft: typing must not parse Markdown or rebuild old work logs. */
-const HistoryTurns = memo(function HistoryTurns({ thread, running, sending, localWork, onResend, onArtifact, onSessionExpired, localSlot, approvalSlot }: {
-  thread: Thread; running: boolean; sending: boolean; localWork: LocalWork | null | undefined;
+const HistoryTurns = memo(function HistoryTurns({ thread, running, sending, stopping, localWork, onResend, onArtifact, onSessionExpired, localSlot, approvalSlot }: {
+  thread: Thread; running: boolean; sending: boolean; stopping: boolean; localWork: LocalWork | null | undefined;
   onResend: (message: ChatMessage) => void; onArtifact?: (id: string) => void; onSessionExpired: () => void;
   localSlot: (element: HTMLDivElement | null) => void; approvalSlot: (element: HTMLDivElement | null) => void;
 }) {
@@ -158,7 +158,7 @@ const HistoryTurns = memo(function HistoryTurns({ thread, running, sending, loca
         <div className="turn-agent">
           <div className="turn-agent-label"><strong>CEO</strong><span>{HARNESS_NAMES[run.harness]} · {run.model}{run.effort ? ` · ${run.effort}` : ''}</span></div>
           {run.origin === 'local-event' && <p className="turn-origin">Continued after your computer reported back</p>}
-          <WorkBlock run={run} steps={steps} reports={group.filter(message => message.role === 'worker')} delegated={delegated.has(run.id)} onArtifact={onArtifact}
+          <WorkBlock run={run} steps={steps} reports={group.filter(message => message.role === 'worker')} delegated={delegated.has(run.id)} onArtifact={onArtifact} stopping={latest && stopping}
             {...latest && localWork ? { local: localWork, localSlot } : {}} />
           {final.map(answer)}
           {latest && <div ref={approvalSlot} className="turn-approval" />}
@@ -230,6 +230,8 @@ export function ChatThread({ sessionId, agents = [], projects, referenceOptions 
   const scroller = useRef<HTMLDivElement>(null);
   const path = `/api/chat/sessions/${encodeURIComponent(sessionId)}`;
   const running = !!thread?.runs.some(run => run.status === 'running' && run.parentRunId === null);
+  const working = running || !!localWork?.active;
+  useEffect(() => { if (!working) setStopping(false); }, [working]);
 
   const accept = useCallback((next: Thread) => {
     const previous = latestSnapshot.current;
@@ -293,7 +295,7 @@ export function ChatThread({ sessionId, agents = [], projects, referenceOptions 
   const localKey = localWork ? `${localWork.step}|${localWork.active}|${localWork.waiting}` : '';
   useEffect(() => { if (localKey) void load(); }, [localKey, load]);
   useEffect(() => {
-    if (wasRunning.current && !running) { onUpdated?.(); setStopping(false); }
+    if (wasRunning.current && !running) onUpdated?.();
     wasRunning.current = running;
     if (!running && !localAttached) return;
     const controller = new AbortController();
@@ -379,7 +381,7 @@ export function ChatThread({ sessionId, agents = [], projects, referenceOptions 
 
   /** Sends the composer's text, or `again` (a message of yours sent a second time, leaving the draft alone). */
   async function send(again?: string, originalAttachmentIds?: string[]) {
-    if (sending || running || attachmentDraft.busy) return;
+    if (sending || running || stopping || attachmentDraft.busy) return;
     setSending(true); setSendError(''); pinned.current = true;
     let finishAttachments: ((accepted: boolean) => void) | undefined;
     let accepted = false;
@@ -479,7 +481,7 @@ export function ChatThread({ sessionId, agents = [], projects, referenceOptions 
           {historyExpanded && <button type="button" className="ghost" onClick={showRecent}>Back to recent messages</button>}
           {historyNotice && <p className="form-note" role="status">{historyNotice}</p>}
         </div>}
-        <HistoryTurns thread={thread} running={running} sending={sending} localWork={localWork} onResend={resend} onArtifact={onArtifact ? openArtifact : undefined}
+        <HistoryTurns thread={thread} running={running} sending={sending} stopping={stopping} localWork={localWork} onResend={resend} onArtifact={onArtifact ? openArtifact : undefined}
           onSessionExpired={sessionExpired} localSlot={setLocalSlot} approvalSlot={setApprovalSlot} />
         <div className="chat-local-work" ref={setLocalFallback} />
         {createPortal(<LocalReviewCard sessionId={sessionId} mode="work" onSessionExpired={sessionExpired} onWork={setLocalWork} onConnectionRequested={connectionRequested} approvalTarget={approvalSlot?.isConnected ? approvalSlot : null} approvalReady={!running} />, localHost)}
@@ -491,7 +493,7 @@ export function ChatThread({ sessionId, agents = [], projects, referenceOptions 
         attachments={attachmentDraft.items} onAddFiles={attachmentDraft.add} onRemoveAttachment={attachmentDraft.remove} attachmentsBusy={attachmentDraft.busy} attachmentError={attachmentDraft.error} onRetryAttachments={() => { void attachmentDraft.upload().catch(() => {}); }}
         projects={projects} project={project} onProject={next => { chosen.current = true; setProject(next); remember({ projectKey: next || null }); }}
         references={references} onReferences={next => { chosen.current = true; setReferences(next); remember({ repositories: next }); }} referenceOptions={referenceOptions} referenceError={referenceError}
-        running={running} sending={sending} stopping={stopping} onSend={() => void send()} onStop={() => void stop()} placeholder="Ask for follow-up changes" />
+        running={running} localWorking={!!localWork?.active} sending={sending} stopping={stopping} onSend={() => void send()} onStop={() => void stop()} placeholder="Ask for follow-up changes" />
        <p className="composer-hint">Enter to send · Shift+Enter for a new line</p>
      </div>
      </div></div>

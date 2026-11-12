@@ -84,8 +84,10 @@ export function createGuidedExecutor(deps: {
       return;
     }
     if (!entry.closing) entry.closing = (async () => {
-      await Promise.allSettled([...entry.pending.values()].map(pending => pending.work));
-      const stoppedServices = await Promise.allSettled([...entry.services.keys()].map(serviceId => stopService(id, serviceId)));
+      const pending = Promise.allSettled([...entry.pending.values()].map(pending => pending.work));
+      const services = Promise.allSettled([...entry.services.keys()].map(serviceId => stopService(id, serviceId)));
+      await pending;
+      const stoppedServices = await services;
       if (stoppedServices.some(result => result.status === 'rejected')) throw new Error('Local service cleanup could not be verified');
       await cleanup(id);
     })();

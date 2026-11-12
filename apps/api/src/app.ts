@@ -337,7 +337,7 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
       },
       localValidation, environments: environmentActions, worktrees: worktreeActions, tasks: persistence.tasks, definitions: persistence.definitions, importFolder: (actor, folder) => importFromHome(persistence, actor, folder, options.environment?.(actor.id).env.HOME, now()), repositories: (userId) => options.connections?.(userId).repositories, identity: (userId) => options.connections?.(userId).gitIdentity, tokens: runTokens, now,
     });
-    localReviewBridge.chat = await registerChatRoutes(server, { persistence, runContext: mcpRunContext(runTokens, options.mcpUrl ?? `${base.origin}/api/mcp`), runner: options.agentRunner, workspace: async (run, actor) => {
+    localReviewBridge.chat = await registerChatRoutes(server, { persistence, stopLocalWork: (actor, id) => localReview.stopSession(actor, id), resumeLocalWork: (actor, id) => localReview.resumeSession(actor, id), runContext: mcpRunContext(runTokens, options.mcpUrl ?? `${base.origin}/api/mcp`), runner: options.agentRunner, workspace: async (run, actor) => {
       const definitions = persistence.definitions.in(actor.organizationId);
       const { session } = await persistence.chat.thread(run.sessionId, actor);
       const projectKey = session.projectKey;
