@@ -16,7 +16,7 @@ export function createDockerLifecycle(deps: {
   const cleanup = (id: string, entry: Entry) => entry.cleanup ??= (async () => {
     if (entry.created) await deps.run(['rm', '--force', entry.name]);
     entries.delete(id);
-  })();
+  })().catch(error => { entry.cleanup = undefined; throw error; });
   return {
     async install(job: Job): Promise<void> {
       if (!/^[a-f0-9-]{36}$/i.test(job.id) || !/^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9_.-]{1,100}$/.test(job.repository) || !/^[a-f0-9]{40}$/i.test(job.commitSha) || entries.has(job.id)) throw new Error('Invalid job');

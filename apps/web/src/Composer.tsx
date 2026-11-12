@@ -8,9 +8,9 @@ import { RuntimePicker, type RuntimeChoice } from './RuntimePicker';
 import { Select } from './ui/Select';
 
 /** Docked message composer: text, agent/runtime/model/effort pills, and Send that turns into Stop while a run is active. */
-export function Composer({ body, onBody, choice, onChoice, agents, runtimes, running, sending, stopping, locked = false, onSend, onStop, placeholder, projects, project = '', onProject, references = [], onReferences, referenceOptions = [], referenceError, attachments = [], onAddFiles, onRemoveAttachment, attachmentsBusy = false, attachmentError, onRetryAttachments }: {
+export function Composer({ body, onBody, choice, onChoice, agents, runtimes, running, localWorking = false, sending, stopping, locked = false, onSend, onStop, placeholder, projects, project = '', onProject, references = [], onReferences, referenceOptions = [], referenceError, attachments = [], onAddFiles, onRemoveAttachment, attachmentsBusy = false, attachmentError, onRetryAttachments }: {
   body: string; onBody: (value: string) => void; choice: RuntimeChoice; onChoice: (choice: RuntimeChoice) => void;
-  agents: CatalogData['agents']; runtimes: RuntimeOption[]; running: boolean; sending: boolean; stopping?: boolean;
+  agents: CatalogData['agents']; runtimes: RuntimeOption[]; running: boolean; localWorking?: boolean; sending: boolean; stopping?: boolean;
   /** Blocks typing and sending while a local runner step owns the conversation. */
   locked?: boolean;
   onSend: () => void; onStop?: () => void; placeholder: string;
@@ -30,7 +30,7 @@ export function Composer({ body, onBody, choice, onChoice, agents, runtimes, run
     element.style.height = 'auto';
     element.style.height = `${element.scrollHeight}px`;
   }, [body]);
-  const attachmentLocked = attachmentsBusy || sending || locked || running;
+  const attachmentLocked = attachmentsBusy || sending || locked || running || stopping;
   const available = runtimes.some(runtime => runtime.harness === choice.harness && runtime.installed && runtime.connected && runtime.models.some(model => model.id === choice.model));
   const ready = !attachmentLocked && attachments.every(item => item.status === 'ready') && (!!body.trim() || attachments.length > 0) && available;
   function submit(event: FormEvent) {
@@ -69,9 +69,8 @@ export function Composer({ body, onBody, choice, onChoice, agents, runtimes, run
         <Select id="chat-project" compact icon={Folder} value={project} onChange={onProject} options={[{ value: '', label: 'No project' }, ...projects.map(entry => ({ value: entry.key, label: entry.name }))]} /></>}
       {onReferences && <RepositoryPicker value={references} onChange={onReferences} repositories={referenceOptions} error={referenceError} />}
       <RuntimePicker agents={agents} runtimes={runtimes} value={choice} onChange={onChoice} idPrefix="chat" />
-      {running && onStop
-        ? <button type="button" className="primary composer-send" aria-label="Stop" disabled={stopping} onClick={onStop}><Square size={12} fill="currentColor" aria-hidden="true" /></button>
-        : <button type="submit" className="primary composer-send" aria-label="Send" disabled={!ready}><ArrowUp size={16} aria-hidden="true" /></button>}
+      {(running || localWorking) && onStop && <button type="button" className="primary composer-send" aria-label={stopping ? 'Stopping…' : 'Stop'} aria-busy={stopping || undefined} disabled={stopping} onClick={onStop}><Square size={12} fill="currentColor" aria-hidden="true" /></button>}
+      {(!running || !onStop) && <button type="submit" className="primary composer-send" aria-label="Send" disabled={!ready}><ArrowUp size={16} aria-hidden="true" /></button>}
     </div>
   </form>;
 }

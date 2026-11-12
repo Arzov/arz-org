@@ -125,9 +125,9 @@ export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpir
   }, [load]);
   useEffect(() => {
     const controller = new AbortController();
-    const stop = startPolling(() => { void load(controller.signal); }, () => background ? 20_000 : hasOffer.current ? 3_000 : 10_000);
+    const stop = startPolling(() => { void load(controller.signal); }, () => background ? 20_000 : hasOffer.current ? mode === 'work' ? 1_000 : 3_000 : 10_000);
     return () => { stop(); controller.abort(); };
-  }, [load, background]);
+  }, [load, background, mode]);
   // A remembered computer that was removed elsewhere stops being the selected one.
   useEffect(() => {
     if (view && selectedDeviceId && !view.devices.some(device => device.id === selectedDeviceId)) setSelectedDeviceId(null);
@@ -465,6 +465,8 @@ function localWork(view: View, busy: boolean): LocalWork | null {
   const detail = job?.activity?.at(-1)?.text;
   const waiting = !!live && (live.status === 'awaiting_source_approval' || live.status === 'awaiting_approval' || state === 'awaiting_approval');
   const base = { waiting, attention: false, ...(detail ? { detail } : {}) };
+  if (job?.status === 'stop_requested' || services.some(service => service.status === 'stop_requested')) return { ...base, waiting: false, active: online, attention: !online, step: online ? 'Stopping local actions and services…' : 'Local stop requested; runner offline, shutdown unconfirmed' };
+  if (job?.status === 'stopped' && !services.length) return { ...base, waiting: false, active: false, step: 'Local work stopped' };
   if (job?.status === 'failed') return { ...base, active: false, attention: true, step: `Local inspection failed${job.failure ? ` (${job.failure})` : ''}` };
   if (view.automationError) return { ...base, active: false, attention: true, step: view.automationError };
   if (!devices.length) return services.length ? { ...base, active: false, attention: true, step: 'Local processes: runner offline, state unconfirmed' } : busy ? { ...base, active: true, step: 'Waiting for your computer to connect' } : null;

@@ -116,7 +116,7 @@ describe('process runner', () => {
     child.stdout.end();
     child.emit('close', 0);
     await expect(done).resolves.toEqual({ exitCode: 0, failure: null });
-    expect(spawn).toHaveBeenCalledWith('claude', ['-p'], { cwd: '/app', env: { PATH: '/bin' }, stdio: ['pipe', 'pipe', 'pipe'] });
+    expect(spawn).toHaveBeenCalledWith('claude', ['-p'], { cwd: '/app', env: { PATH: '/bin' }, stdio: ['pipe', 'pipe', 'pipe'], detached: process.platform !== 'win32' });
     expect(prompt.join('')).toBe('Hello CEO');
     expect(events.map((event) => event.kind)).toEqual(['session', 'text', 'result']);
   });
@@ -171,8 +171,7 @@ describe('process runner', () => {
     already.abort();
     const early = fakeChild();
     const pending = createProcessRunner({ spawn: (() => early) as unknown as SpawnProcess, env: {} }).run({ invocation, prompt: 'x', onEvent: () => undefined, signal: already.signal });
-    expect(early.kill).toHaveBeenCalledWith('SIGTERM');
-    early.emit('close', null);
+    expect(early.kill).not.toHaveBeenCalled();
     expect((await pending).stopped).toBe(true);
   });
 
