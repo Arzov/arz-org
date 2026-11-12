@@ -84,6 +84,8 @@ export function createLocalReviewRuntime(options: {
   const devices = new Map<string, Device>();
   const tokens = new Map<string, string>();
   const connectionVersions = new Map<string, number>();
+  const pausedSessions = new Set<string>();
+  const sessionVersions = new Map<string, number>();
   const jobs = new Map<string, LocalReviewJob>();
   const outputs = new Map<string, { text: string; truncated: boolean }>();
   const services = new Map<string, LocalService & { deviceId: string; digest: string }>();
@@ -120,10 +122,25 @@ export function createLocalReviewRuntime(options: {
   /** Chats whose agent asked the person to connect a computer, by person, so the agent resumes once it connects. */
   const connectionRequests = new Map<string, Map<string, number>>();
   const personKey = (actor: { id: string; organizationId: string }) => `${actor.organizationId}:${actor.id}`;
+  const sessionKey = (actor: { id: string; organizationId: string }, id: string) => `${personKey(actor)}:${id}`;
+  function assertSessionActive(actor: TaskActor, id?: string) {
+    if (id && pausedSessions.has(sessionKey(actor, id))) throw new LocalReviewError(409, 'Local work was stopped. Send a new message to continue.');
+  }
+  function sessionGuard(actor: TaskActor, id?: string) {
+    assertSessionActive(actor, id);
+    const version = id ? sessionVersions.get(sessionKey(actor, id)) ?? 0 : 0;
+    return () => {
+      assertSessionActive(actor, id);
+      if (id && (sessionVersions.get(sessionKey(actor, id)) ?? 0) !== version) throw new LocalReviewError(409, 'Local work was stopped while the action was being prepared.');
+    };
+  }
 
   function deliver(actor: TaskActor, offer: Offer | undefined, event: { sessionId: string; jobId: string; kind: LocalEventKind; eventRef: string; summary: string }) {
+    const key = sessionKey(actor, event.sessionId);
+    const version = sessionVersions.get(key) ?? 0;
     void (async () => {
       for (let attempt = 0; attempt < 3 && (!offer || offers.get(offer.id) === offer); attempt++) {
+        if (pausedSessions.has(key) || (sessionVersions.get(key) ?? 0) !== version) return;
         try {
           await options.onLocalEvent!({ actor, ...event, summary: event.summary.slice(0, 600) });
           if (offer) eventFailures.delete(offer.id);
@@ -219,8 +236,10 @@ export function createLocalReviewRuntime(options: {
     const version = (connectionVersions.get(key) ?? 0) + 1;
     connectionVersions.set(key, version);
     const offer = offerId ? ownedOffer(actor, offerId) : undefined;
+    const checkSession = sessionGuard(actor, offer?.sessionId);
     const now = options.now();
     const remembered = options.localDevices ? await options.localDevices.register({ organizationId: actor.organizationId, userId: actor.id, ...(deviceId ? { id: deviceId } : {}), capabilities, now }) : undefined;
+    checkSession();
     if (connectionVersions.get(key) !== version || offer && offers.get(offer.id) !== offer) throw new LocalReviewError(401, 'Pairing authorization expired');
     for (const previous of devices.values()) {
       if (previous.actorId === actor.id && previous.organizationId === actor.organizationId && !previous.revoked) revokeDevice(previous);
@@ -292,10 +311,12 @@ export function createLocalReviewRuntime(options: {
 
   const starting = new Map<string, Promise<ReturnType<typeof jobDto>>>();
   async function startWorktreeJob(actor: TaskActor, worktreeId: string, deviceId: string, source: 'published' | 'snapshot' = 'published', offerId?: string) {
+    const checkSession = sessionGuard(actor, offerId ? ownedOffer(actor, offerId).sessionId : undefined);
     const device = devices.get(deviceId);
     if (!device || device.actorId !== actor.id || device.organizationId !== actor.organizationId || device.revoked || device.expiresAt <= options.now()) throw new LocalReviewError(404, 'Local computer not found');
     if (!options.worktrees || !options.resolveBranch) throw new LocalReviewError(503, 'Repository workspaces are unavailable');
     const worktree = (await options.worktrees.mine(actor)).find(entry => entry.id === worktreeId);
+    checkSession();
     if (!worktree) throw new LocalReviewError(404, 'Owned worktree not found');
     let autonomy: 'repository-user' | undefined;
     let sessionId: string | undefined;
@@ -318,6 +339,7 @@ export function createLocalReviewRuntime(options: {
       let frozen: Awaited<ReturnType<WorktreeActions['capture']>>;
       try { frozen = await options.worktrees.capture(actor, worktreeId); }
       catch { throw new LocalReviewError(409, 'Worktree snapshot contains unsupported, sensitive or changing files'); }
+      checkSession();
       if (frozen.repository !== worktree.repository || frozen.branch !== worktree.branch || frozen.headSha.toLowerCase() !== expected.toLowerCase()) throw new LocalReviewError(409, 'Worktree changed during snapshot capture');
       const now = options.now();
       const job: LocalReviewJob = { id: randomUUID(), worktreeId, sessionId, ...(offerId ? { offerId } : {}), repository: worktree.repository, branch: worktree.branch, commitSha: expected,
@@ -346,6 +368,7 @@ export function createLocalReviewRuntime(options: {
       throw new LocalReviewError(503, 'Published branch could not be verified');
     }
     if (!/^[a-f0-9]{40}$/i.test(published) || published.toLowerCase() !== expected.toLowerCase()) throw new LocalReviewError(409, 'Worktree HEAD differs from the published branch; publish or reconcile it before local testing');
+    checkSession();
     const now = options.now();
     const job: LocalReviewJob = { id: randomUUID(), worktreeId, sessionId, ...(offerId ? { offerId } : {}), sourceKind: 'published-commit', repository: worktree.repository, branch: worktree.branch, commitSha: published,
       actorId: actor.id, organizationId: actor.organizationId, deviceId, mode: 'guided', ...(autonomy ? { autonomy } : {}), status: 'queued', createdAt: now, updatedAt: now };
@@ -394,11 +417,13 @@ export function createLocalReviewRuntime(options: {
     /** The agent offers a local review in the chat; the person uses a button instead of a navigation instruction. */
     async createOffer(actor: TaskActor & { sessionId?: string }, worktreeId: string) {
       if (!actor.sessionId) throw new LocalReviewError(400, 'A chat session is required to offer a local review');
+      const checkSession = sessionGuard(actor, actor.sessionId);
       if (!options.chat || !options.worktrees) throw new LocalReviewError(503, 'Repository workspaces are unavailable');
       await options.chat.thread(actor.sessionId, actor).catch((error: unknown) => {
         throw error instanceof TaskError ? new LocalReviewError(404, 'Chat session not found') : new LocalReviewError(503, 'Chat session is unavailable');
       });
       const worktree = (await options.worktrees.mine(actor)).find(entry => entry.id === worktreeId);
+      checkSession();
       if (!worktree) throw new LocalReviewError(404, 'Owned worktree not found');
       const mine = [...offers.values()].find(offer => offer.sessionId === actor.sessionId && offer.actorId === actor.id && offer.organizationId === actor.organizationId);
       if (mine && mine.worktreeId === worktreeId && mine.branch === worktree.branch && mine.repository === worktree.repository) return { id: mine.id, worktreeId: mine.worktreeId, repository: mine.repository, branch: mine.branch };
@@ -448,15 +473,16 @@ export function createLocalReviewRuntime(options: {
       const pending = mine && [...pendingPairings.values()].filter(entry => entry.offerId === mine.id && entry.expiresAt > options.now())
         .sort((left, right) => right.expiresAt.getTime() - left.expiresAt.getTime())[0];
       const job = mine ? visibleJob(actor, mine.id) : undefined;
+      const paused = pausedSessions.has(sessionKey(actor, sessionId));
       return {
         offer: mine ? { id: mine.id, worktreeId: mine.worktreeId, repository: mine.repository, branch: mine.branch, createdAt: mine.createdAt.toISOString(),
           ...(mine.connectionOnly ? { connectionOnly: true } : {}),
-          ...(mine.autonomy ? { autonomy: mine.autonomy } : {}),
+          ...(mine.autonomy && !paused ? { autonomy: mine.autonomy } : {}),
           ...(worktree ? { worktree: { id: worktree.id, repository: worktree.repository, branch: worktree.branch, path: worktree.path, changes: worktree.changes } } : {}) } : null,
         pendingPairing: pending ? { code: pending.code, capabilities: pending.capabilities, expiresAt: pending.expiresAt.toISOString(), authorized: pending.authorized } : null,
         devices: await devicesFor(actor),
         services: servicesFor(actor, sessionId),
-        automationPaused: mine ? (eventCounts.get(mine.id) ?? 0) > AUTO_FOLLOW_UPS : false,
+        automationPaused: paused || (mine ? (eventCounts.get(mine.id) ?? 0) > AUTO_FOLLOW_UPS : false),
         automationError: mine ? eventFailures.get(mine.id) ?? null : null,
         // The agent asked for a computer in this chat and none is connected yet: the chat opens the connection panel.
         connectionRequested: !!connectionRequests.get(personKey(actor))?.has(sessionId)
@@ -467,7 +493,9 @@ export function createLocalReviewRuntime(options: {
     /** The agent needs the person's computer: reports a live connection, or asks the chat to open the connection panel. */
     async requestConnection(actor: TaskActor & { sessionId?: string }) {
       if (!actor.sessionId) throw new LocalReviewError(400, 'A chat session is required to request a local connection');
+      const checkSession = sessionGuard(actor, actor.sessionId);
       const live = (await devicesFor(actor)).filter(device => device.connected);
+      checkSession();
       if (live.length) {
         const requests = connectionRequests.get(personKey(actor));
         requests?.delete(actor.sessionId);
@@ -494,6 +522,30 @@ export function createLocalReviewRuntime(options: {
         devices: await knownDevicesFor(actor), automationPaused: false,
         automationError: null, job: null,
       };
+    },
+    /** Stop this chat's jobs and independent services without disconnecting the shared computer. */
+    stopSession(actor: TaskActor, sessionId: string): boolean {
+      const key = sessionKey(actor, sessionId);
+      pausedSessions.add(key);
+      sessionVersions.set(key, (sessionVersions.get(key) ?? 0) + 1);
+      connectionRequests.get(personKey(actor))?.delete(sessionId);
+      for (const offer of offers.values()) if (offer.actorId === actor.id && offer.organizationId === actor.organizationId && offer.sessionId === sessionId) {
+        offer.connectBy = options.now();
+        for (const [id, pending] of pendingPairings) if (pending.offerId === offer.id) pendingPairings.delete(id);
+      }
+      let stopping = false;
+      for (const job of jobs.values()) if (job.actorId === actor.id && job.organizationId === actor.organizationId && sessionOf(job) === sessionId) {
+        if (!['failed', 'stopped'].includes(job.status) || [...services.values()].some(service => service.jobId === job.id && activeLocalService(service))) {
+          this.stop(actor, job.id);
+          record(job.id, 'Stop requested by the person. Cancelling this chat’s local actions and services.');
+          stopping = true;
+        }
+      }
+      return stopping;
+    },
+    /** Only a new human message resumes local work after Stop. */
+    resumeSession(actor: TaskActor, sessionId: string) {
+      pausedSessions.delete(sessionKey(actor, sessionId));
     },
     /** Cancel only the pending replacement; the active computer and its work keep running. */
     cancelConnection(actor: TaskActor) {
@@ -683,7 +735,7 @@ export function createLocalReviewRuntime(options: {
       if (input.exitCode !== undefined) service.exitCode = input.exitCode;
       if (changed) record(job.id, `Service ${service.id.slice(0, 8)} (${service.executable}) ${input.status}${input.exitCode != null ? ` with exit code ${input.exitCode}` : ''}.`);
       const sessionId = sessionOf(job);
-      if (changed && ['exited', 'failed'].includes(input.status) && sessionId && job.autonomy && options.onLocalEvent) {
+      if (changed && ['exited', 'failed'].includes(input.status) && !['stop_requested', 'stopped'].includes(job.status) && sessionId && job.autonomy && options.onLocalEvent) {
         deliver(resolved.actor, undefined, { sessionId, jobId: job.id, kind: 'result', eventRef: `service:${service.id}:${input.status}`,
           summary: `Persistent ${service.mode} ${service.id} (${service.executable}, port ${service.port ?? 'none'}) ${input.status}, exit code ${input.exitCode ?? 'unknown'}. Other services were not stopped. Read this service's output and explain or diagnose the exit; do not assume the whole environment is still running.` });
       }
@@ -691,6 +743,7 @@ export function createLocalReviewRuntime(options: {
     },
     proposeGuided(actor: TaskActor, id: string, input: unknown) {
       const job = ownedJob(actor, id);
+      assertSessionActive(actor, sessionOf(job));
       if (!job.mode || job.status !== 'plan_ready') throw new LocalReviewError(409, 'Guided analysis is not ready');
       const fields = parseActionProposal({ ...input as object, actionId: 'pending', ...(job.taskId ? { taskId: job.taskId } : { worktreeId: job.worktreeId, sourceKind: job.sourceKind, ...(job.sourceDigest ? { sourceDigest: job.sourceDigest } : {}) }),
         deviceId: job.deviceId, actorId: job.actorId, organizationId: job.organizationId,
@@ -812,8 +865,8 @@ export function createLocalReviewRuntime(options: {
       if (!resolved) throw new LocalReviewError(401, 'Local runner authorization expired');
       const { device } = resolved;
       const candidates = [...jobs.values()].filter(job => job.deviceId === device.id && !['ready', 'failed', 'stopped'].includes(job.status)).sort((left, right) => left.createdAt.getTime() - right.createdAt.getTime());
-      const stop = candidates.find(job => job.status === 'stop_requested');
-      if (stop) return { job: runnerJob(stop, 'stop') };
+      const stops = candidates.filter(job => job.status === 'stop_requested').slice(0, 128);
+      if (stops.length) return { job: runnerJob(stops[0]!, 'stop'), stops: stops.map(job => runnerJob(job, 'stop')) };
       const stopService = [...services.values()].find(service => service.deviceId === device.id && service.status === 'stop_requested');
       if (stopService) return { job: { ...runnerJob(jobs.get(stopService.jobId)!, 'stop-service'), serviceId: stopService.id, digest: stopService.digest } };
       const action = guided.next(device.id);
@@ -855,10 +908,13 @@ export function createLocalReviewRuntime(options: {
       job.updatedAt = options.now();
       return jobDto(job);
     },
-    async updateState(token: string | undefined, id: string, input: { state: 'installed' | 'ready' | 'failed' | 'stopped'; previewUrl?: string; failure?: z.infer<typeof localReviewFailureSchema> }) {
+    async updateState(token: string | undefined, id: string, input: { state: 'installed' | 'ready' | 'failed' | 'stopped'; previewUrl?: string; failure?: z.infer<typeof localReviewFailureSchema>; preserveServices?: boolean }) {
       const resolved = await actorFor(token);
       if (!resolved) throw new LocalReviewError(401, 'Local runner authorization expired');
       const job = ownedRunnerJob(resolved.device, id);
+      if (input.state === 'stopped' && (job.status === 'stopped' || input.preserveServices === true && !job.preserveServices)) return jobDto(job);
+      // A late action failure must not replace the stop request before the runner receives it.
+      if (job.status === 'stop_requested' && input.state !== 'stopped') return jobDto(job);
       if (input.state === 'installed' && job.status === 'installing') job.status = 'awaiting_start';
       else if (input.state === 'ready' && job.status === 'starting') {
         if (!input.previewUrl || !isLoopbackPreviewUrl(input.previewUrl)) throw new LocalReviewError(409, 'Preview must bind to a loopback address');
@@ -872,7 +928,12 @@ export function createLocalReviewRuntime(options: {
         job.snapshot = undefined;
         // A failed inspection must reach the agent immediately, or the person only sees a silent card.
         notifyLocalEvent(resolved.actor, job, 'result', `The local inspection failed with ${job.failure}. Explain the cause and the exact fix the person must do on this computer; do not propose project commands until it is resolved.`);
-      } else if (input.state === 'stopped' && job.status === 'stop_requested') { outputs.delete(id); job.status = 'stopped'; }
+      } else if (input.state === 'stopped' && job.status === 'stop_requested') {
+        outputs.delete(id); job.status = 'stopped';
+        if (!job.preserveServices) for (const service of services.values()) if (service.jobId === id && activeLocalService(service)) {
+          service.status = 'stopped'; service.updatedAt = options.now().toISOString();
+        }
+      }
       else throw new LocalReviewError(409, 'Unexpected local review state');
       job.updatedAt = options.now();
       return jobDto(job);
@@ -1054,7 +1115,7 @@ export function registerLocalReviewRoutes(server: FastifyInstance, options: {
   }));
   server.post('/api/local-review/runner/jobs/:id/state', runnerRoute(request => {
     const id = idParam(request);
-    const input = z.strictObject({ state: z.enum(['installed', 'ready', 'failed', 'stopped']), previewUrl: z.string().max(2048).optional(), failure: localReviewFailureSchema.optional() }).parse(request.body);
+    const input = z.strictObject({ state: z.enum(['installed', 'ready', 'failed', 'stopped']), previewUrl: z.string().max(2048).optional(), failure: localReviewFailureSchema.optional(), preserveServices: z.boolean().optional() }).parse(request.body);
     return options.runtime.updateState(runnerToken(request), id, input).then(job => ({ job }));
   }));
 }

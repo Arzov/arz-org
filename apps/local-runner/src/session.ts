@@ -18,16 +18,23 @@ export function createRunnerSession<T extends RunnerJob>(handlers: {
     state.stopped = true;
     if (state.stop && (!state.preserved || preserveServices)) return state.stop;
     const previous = state.stop;
+    const upgrading = !!previous && state.preserved && !preserveServices;
     state.preserved = preserveServices;
-    return state.stop = Promise.resolve(previous).then(() => handlers.stop(id, { preserveServices }));
+    const work = Promise.resolve(upgrading ? undefined : previous).catch(() => undefined).then(() => handlers.stop(id, { preserveServices }));
+    state.stop = work;
+    void work.catch(() => { if (state.stop === work) state.stop = undefined; });
+    return work;
   }
 
   return {
+    isStopped: (id: string) => jobs.get(id)?.stopped ?? false,
     async dispatch(job: T): Promise<void> {
       if (closed) throw new Error('Runner session is closed');
       let state = jobs.get(job.id);
       if (job.action === 'inspect') {
         if (!state) { state = { actions: new Set(), completed: new Set(), stopped: false }; jobs.set(job.id, state); }
+      } else if (!state && job.action === 'stop') {
+        state = { actions: new Set(), completed: new Set(), stopped: false }; jobs.set(job.id, state);
       } else if (!state) {
         throw new Error('Job is not owned by this session');
       }

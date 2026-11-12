@@ -14,6 +14,7 @@ import type { AgentRunner } from '../../../packages/runner/src/claude.ts';
 import type { RepositoryAccess } from '../../../packages/runner/src/repository-access.ts';
 import type { PreparedRun } from './workspace.ts';
 import { DefinitionError } from '../../../packages/definitions/src/index.ts';
+import { setTimeout as delay } from 'node:timers/promises';
 
 const choice = { model: z.string().min(1).max(160), effort: z.string().min(1).max(16).nullable().default(null) };
 const project = { projectKey: z.string().min(1).max(16).nullable().optional() };
@@ -66,6 +67,9 @@ export async function registerChatRoutes(server: FastifyInstance, options: {
   persistence: Persistence;
   runner?: AgentRunner;
   beforeDelete?: (id: string, actor: ChatActor) => Promise<() => Promise<void>>;
+  /** Cancel this chat's local jobs/services; the shared runner remains connected. */
+  stopLocalWork?: (actor: ChatActor, sessionId: string) => boolean;
+  resumeLocalWork?: (actor: ChatActor, sessionId: string) => void;
   runContext?: RunContext;
   /** The run's private workspace and instructions, built from the organization's current agents and skills. */
   workspace: (run: BegunRun, actor: ChatActor) => Promise<PreparedRun>;
@@ -90,6 +94,13 @@ export async function registerChatRoutes(server: FastifyInstance, options: {
   const localRuns = new Map<string, string>();
   type LocalEvent = { sessionId: string; actor: ChatActor; eventRef: string; jobId: string; kind: 'analysis' | 'result' | 'connected'; summary: string };
   const localQueue = new Map<string, LocalEvent[]>();
+  const pausedLocal = new Set<string>();
+  const localVersions = new Map<string, number>();
+  function pauseLocal(sessionId: string) {
+    pausedLocal.add(sessionId);
+    localVersions.set(sessionId, (localVersions.get(sessionId) ?? 0) + 1);
+    localQueue.delete(sessionId);
+  }
   const route = (operation: (request: FastifyRequest, reply: FastifyReply, actor: ChatActor) => unknown) =>
     async (request: FastifyRequest, reply: FastifyReply) => {
       const actor = await options.authorize(request, reply);
@@ -171,11 +182,15 @@ export async function registerChatRoutes(server: FastifyInstance, options: {
     let context: ReturnType<RunContext> | undefined;
     const controller = new AbortController();
     active.set(run.sessionId, controller);
+    const revokeContext = () => context?.release();
+    controller.signal.addEventListener('abort', revokeContext, { once: true });
     try {
       context = options.runContext?.(run, actor, (text) => enqueue(() => chat.activity(run, 'ceo', text, now(), 'output')));
+      controller.signal.throwIfAborted();
       const personal = options.environment?.(actor.id);
       const project = [projectContext(found, found && await options.access?.(actor.id, found.repositories.map((repository) => repository.github))?.catch(() => undefined)), referenceContext(repositories)].filter(Boolean).join('\n\n');
       prepared = await options.workspace(run, actor);
+      controller.signal.throwIfAborted();
       const effectivePrompt = prepared.inputContext ? `${prompt}\n\n${prepared.inputContext}` : prompt;
       // Agents may run commands and change files wherever this host proves it can sandbox them; otherwise they stay read-only.
       const home = personal?.env.HOME;
@@ -203,7 +218,9 @@ export async function registerChatRoutes(server: FastifyInstance, options: {
       let tries = 0;
       let produced = false;
       const attempt = async () => {
+        controller.signal.throwIfAborted();
         const outcome = await runner.run({ invocation, prompt: effectivePrompt, parse: adapter.parse, diagnose: adapter.diagnose, signal: controller.signal, onEvent: (event) => {
+          if (controller.signal.aborted) return;
           if (event.kind !== 'session' && event.kind !== 'result') produced = true;
           enqueue(() => onEvent(event));
         } });
@@ -212,7 +229,7 @@ export async function registerChatRoutes(server: FastifyInstance, options: {
       };
       let outcome = await attempt();
       for (tries = 1; tries < MAX_TRIES && !outcome.stopped && !produced && isTransientRunError(resultError ?? outcome.failure) && !controller.signal.aborted; tries++) {
-        await new Promise((resolve) => setTimeout(resolve, (options.retryDelayMs ?? 1500) * tries));
+        await delay((options.retryDelayMs ?? 1500) * tries, undefined, { signal: controller.signal });
         resultError = null;
         outcome = await attempt();
       }
@@ -221,8 +238,9 @@ export async function registerChatRoutes(server: FastifyInstance, options: {
       if (!outcome.stopped && !produced && tries > 1 && isTransientRunError(runError)) runError = `${runError} Tried ${tries} times; the model service may be busy. Send the message again or choose another model.`;
       await drain();
     } catch (error) {
-      runError = error instanceof DefinitionError || error instanceof TaskError ? error.message : 'Agent run failed unexpectedly';
+      runError = controller.signal.aborted ? 'Stopped by the user' : error instanceof DefinitionError || error instanceof TaskError ? error.message : 'Agent run failed unexpectedly';
     } finally {
+      stopped ||= controller.signal.aborted;
       // Keep the run and its active guard installed through artifact retention and cleanup.
       await writes;
       try {
@@ -233,7 +251,7 @@ export async function registerChatRoutes(server: FastifyInstance, options: {
       try { await chat.finish(run, runError, stopped ? null : classifyRunError(runError), now(), stopped); }
       catch { /* Startup marks runs interrupted if persistence closed during shutdown. */ }
       finally {
-        active.delete(run.sessionId); context?.release();
+        active.delete(run.sessionId); controller.signal.removeEventListener('abort', revokeContext); context?.release();
         // A stopped turn drops what was waiting; otherwise the next runner event resumes the agent now.
         if (stopped) localQueue.delete(run.sessionId); else drainLocalEvents(run.sessionId);
       }
@@ -242,6 +260,7 @@ export async function registerChatRoutes(server: FastifyInstance, options: {
 
   /** A runner event that arrives while the agent works waits for that turn to end instead of being lost. */
   function queueLocalEvent(input: LocalEvent) {
+    if (pausedLocal.has(input.sessionId)) return;
     const queue = localQueue.get(input.sessionId) ?? [];
     if (queue.some(entry => entry.eventRef === input.eventRef)) return;
     queue.push(input);
@@ -255,21 +274,26 @@ export async function registerChatRoutes(server: FastifyInstance, options: {
   }
 
   async function continueLocalReview(input: LocalEvent) {
+    if (pausedLocal.has(input.sessionId)) return;
+    const version = localVersions.get(input.sessionId) ?? 0;
+    const cancelled = () => pausedLocal.has(input.sessionId) || (localVersions.get(input.sessionId) ?? 0) !== version;
     if (!options.runner) throw new TaskError(409, 'Agent runtime unavailable');
     if (active.has(input.sessionId)) { queueLocalEvent(input); return; }
     const { session } = await persistence.chat.thread(input.sessionId, input.actor);
     await primaryAgent(session.agentKey, input.actor);
     assertChoice(session.harness, session.model, session.effort);
     const found = await findProject(session.projectKey, input.actor);
+    if (cancelled()) return;
     let run: Awaited<ReturnType<typeof persistence.chat.beginLocalEvent>>;
     try {
       run = await persistence.chat.beginLocalEvent({ id: input.sessionId, actor: input.actor, eventRef: input.eventRef,
         presetSession: adapters[session.harness].presetSession, now: now() });
     } catch (error) {
       // A turn started between the check and the insert: the event runs once that turn ends.
-      if (error instanceof TaskError && error.statusCode === 409 && error.message === 'The agent is already working in this session') { queueLocalEvent(input); return; }
+      if (error instanceof TaskError && error.statusCode === 409 && error.message === 'The agent is already working in this session') { if (!cancelled()) queueLocalEvent(input); return; }
       throw error;
     }
+    if (cancelled()) { await persistence.chat.finish(run, 'Stopped by the user', null, now(), true); return; }
     const prompt = `Local runner event${input.jobId ? ` for job ${input.jobId}` : ''} (${input.kind}). This is not a new human message. ${input.summary.slice(0, 600)}\n` +
       'The user authorized project-local unprivileged actions for the selected repository and branch, and expects you to resolve failures yourself. ' +
       'Use list_local_review_jobs, read_local_review_output, and the pinned source read tools. ' +
@@ -290,7 +314,7 @@ export async function registerChatRoutes(server: FastifyInstance, options: {
   }
 
   function stopLocalReview(sessionId: string) {
-    localQueue.delete(sessionId);
+    pauseLocal(sessionId);
     if (localRuns.has(sessionId)) active.get(sessionId)?.abort();
   }
 
@@ -319,15 +343,18 @@ export async function registerChatRoutes(server: FastifyInstance, options: {
   }));
   server.post('/api/chat/sessions/:id/stop', route(async (request, reply, actor) => {
     const { id } = idInput.parse(request.params);
-    await persistence.chat.thread(id, actor);
+    await persistence.chat.assertAccess(id, actor);
+    pauseLocal(id);
     const controller = active.get(id);
-    if (!controller) throw new TaskError(409, 'No agent is running in this session');
-    controller.abort();
+    controller?.abort();
+    const localStopping = options.stopLocalWork?.(actor, id) ?? false;
+    if (!controller && !localStopping) throw new TaskError(409, 'No agent or local work is running in this session');
     return reply.code(202).send({ stopping: true });
   }));
   server.get('/api/chat/sessions/:id', route((request, _reply, actor) => persistence.chat.history(idInput.parse(request.params).id, actor, historyInput.parse(request.query))));
   server.post('/api/chat/sessions/:id/messages', route(async (request, reply, actor) => {
     const { id } = idInput.parse(request.params);
+    const version = localVersions.get(id) ?? 0;
     const input = messageInput.parse(request.body);
     const { session } = await persistence.chat.thread(id, actor);
     // Agent and runtime may change on any message; omitted values keep the session's last choice.
@@ -343,7 +370,16 @@ export async function registerChatRoutes(server: FastifyInstance, options: {
       actor, body: input.body, now: now(),
       attachmentIds: input.attachmentIds, clientMessageId: input.clientMessageId,
     });
-    if (!run.replayed) void execute(run, input.model, promptWithHistory(run.unseen, actor.email, input.body), actor, options.runner, project, input.repositories ?? session.repositories).catch(() => undefined);
+    if (!run.replayed) {
+      if ((localVersions.get(id) ?? 0) !== version) {
+        await persistence.chat.finish(run, 'Stopped by the user', null, now(), true);
+        return reply.code(202).send({ thread: await persistence.chat.history(id, actor) });
+      }
+      pausedLocal.delete(id);
+      localVersions.set(id, (localVersions.get(id) ?? 0) + 1);
+      options.resumeLocalWork?.(actor, id);
+      void execute(run, input.model, promptWithHistory(run.unseen, actor.email, input.body), actor, options.runner, project, input.repositories ?? session.repositories).catch(() => undefined);
+    }
     return reply.code(202).send({ thread: await persistence.chat.history(id, actor) });
   }));
   return { continueLocalReview, stopLocalReview };

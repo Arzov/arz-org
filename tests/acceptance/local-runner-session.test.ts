@@ -37,3 +37,17 @@ it('allows sequential approved actions but never replays the same action ID', as
   expect(execute).toHaveBeenCalledTimes(2);
   await session.close();
 });
+
+it('upgrades a source refresh to a full stop without waiting to start service cancellation', async () => {
+  let release!: () => void;
+  const preserved = new Promise<void>(resolve => { release = resolve; });
+  const stop = vi.fn(async (_id: string, options?: { preserveServices?: boolean }) => { if (options?.preserveServices) await preserved; });
+  const session = createRunnerSession({ inspect: async () => {}, install: async () => {}, start: async () => {}, stop });
+  await session.dispatch({ id: 'job', action: 'inspect' });
+  const refreshing = session.dispatch({ id: 'job', action: 'stop', preserveServices: true });
+  await vi.waitFor(() => expect(stop).toHaveBeenCalledTimes(1));
+  const stopping = session.dispatch({ id: 'job', action: 'stop' });
+  await vi.waitFor(() => expect(stop).toHaveBeenCalledWith('job', { preserveServices: false }));
+  release();
+  await Promise.all([refreshing, stopping]);
+});
