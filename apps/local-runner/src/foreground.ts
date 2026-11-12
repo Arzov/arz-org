@@ -3,7 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { access, mkdtemp, mkdir, realpath, rm } from 'node:fs/promises';
 import { connect, createServer } from 'node:net';
 import { platform, arch } from 'node:os';
-import { basename, delimiter, join, relative, resolve, sep } from 'node:path';
+import { basename, delimiter, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { z } from 'zod';
 import { validateLocalReviewPlan } from '../../../packages/domain/src/local-review.ts';
@@ -24,6 +24,7 @@ import { probeTechnologies, withDeviceToolchain } from './tools.ts';
 import { classifyInspectionFailure } from './diagnostics.ts';
 import { createOutputPublisher } from './output-publisher.ts';
 import { validatePortableInstallation } from './installation.ts';
+import { assertLocalFileAction } from './file-actions.ts';
 
 const maxResponse = 2 * 1024 * 1024;
 
@@ -225,7 +226,9 @@ async function inspectGuided(job: Pick<Job, 'repository' | 'commitSha'> & { bran
     deviceNotes = describeDevices(devices);
   } catch { deviceNotes = ['Device discovery was unavailable.']; }
   return { paths: boundPaths(paths),
-    notes: boundNotes([`Local ${platform()}/${arch()}`, ...checkoutNotes, `Docker ${dockerUsable ? 'available' : 'unavailable'}`,
+    notes: boundNotes([`Local ${platform()}/${arch()}`, `Work folder ${await loadRoot()}`,
+      'Keep generated files, copied artifacts, local service data and cleanup paths inside the Work folder. Published-commit checkouts are persistent: run built artifacts from their worktree instead of copying them into the personal home. Approval does not allow external writes or deletion.',
+      ...checkoutNotes, `Docker ${dockerUsable ? 'available' : 'unavailable'}`,
       `Detected technologies: ${stack.technologies.join(', ') || 'none'}`, `Suggested Docker images: ${stack.images.join(', ') || 'none'}`,
       ...stack.hostOnly.length ? [`Host-only technologies: ${stack.hostOnly.join(', ')}`] : [],
       ...stack.declared ? [`Repository declares ${stack.declared}; require approval before using it.`] : [],
@@ -258,7 +261,7 @@ async function executeGuided(input: ReturnType<typeof parseActionProposal>, sour
   await assertWithinWorkFolder(root);
   const cwd = await realpath(resolve(root, input.cwd));
   const within = relative(root, cwd);
-  if (within === '..' || within.startsWith(`..${sep}`)) throw new Error('Working directory escaped the review checkout');
+  if (isAbsolute(within) || within === '..' || within.startsWith(`..${sep}`)) throw new Error('Working directory escaped the review checkout');
   if (input.installation) {
     validatePortableInstallation(input, await loadRoot(), cwd);
     for (const argument of input.args) {
@@ -271,6 +274,9 @@ async function executeGuided(input: ReturnType<typeof parseActionProposal>, sour
   // Default the repository toolchain to Docker even if an older proposal says host; OS/GUI/device tools stay on the host.
   // The approved target is where the command runs: a host or device action is never moved into Docker behind the person's back.
   const container = executionTarget(input, !!options?.docker) === 'container';
+  // File copies such as install -D are filesystem actions even without installation=true.
+  // Validate before starting any command; a click never widens the allowed work folder.
+  if (!container) await assertLocalFileAction(input, cwd);
   if (container && (input.installation || input.privilege === 'elevated')) throw new Error('Tool installations run on the host; propose them with target=host');
   let executable = input.executable;
   let args = input.args;
