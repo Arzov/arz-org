@@ -16,7 +16,8 @@ import { actionDigest, parseActionProposal } from '../../../packages/domain/src/
 import { desktopSession } from './desktop-session.ts';
 import { applyChange, materializeSnapshot, validateChange } from './snapshot.ts';
 import { describeLocalCheckout, extractBase, openLocalRepository } from './repository-session.ts';
-import { assertWithinWorkFolder, credentialDirectories, initializeStorage, loadRoot, managedDirectory, runnerEnvironment, toolPaths, toolsDirectory, writeManagedFile } from './config.ts';
+import { assertWithinWorkFolder, credentialDirectories, initializeStorage, invokingHome, loadRoot, managedDirectory, runnerEnvironment, toolPaths, toolsDirectory, writeManagedFile } from './config.ts';
+import { redactOutput } from '../../../packages/domain/src/redaction.ts';
 import { composeDefinition, composeProject, composeRunArgs, detectFromPaths, executionTarget, imageFor, serviceFor, toolVolumes, worktreeHash } from './containers.ts';
 import { boundNotes, boundPaths, describeDevices, discoverDevices } from './devices.ts';
 import { describeCapabilities, progress } from './progress.ts';
@@ -63,15 +64,30 @@ function apiOrigin(value: string): URL {
   return url;
 }
 
+/** Tools that keep the person's sign-in: they must see the person's real HOME, never the managed runner home. */
+const credentialTools = new Set(['gh', 'git']);
+export const isCredentialTool = (file: string): boolean => credentialTools.has(basename(file).replace(/\.exe$/i, '').toLowerCase());
+
+/** The text a failed command printed, bounded and redacted, so the runner terminal can say why without leaking secrets. */
+export function commandFailureDetail(error: unknown): string | undefined {
+  const stderr = typeof error === 'object' && error !== null ? (error as { stderr?: unknown }).stderr : undefined;
+  const flat = typeof stderr === 'string' ? redactOutput(stderr).replace(/\s+/g, ' ').trim() : '';
+  if (!flat) return undefined;
+  return flat.length > 400 ? `…${flat.slice(-400)}` : flat;
+}
+
 /** Collect only bounded stdout and stderr; the stderr tail explains failures without logging the environment. */
 function command(file: string, args: string[], signal?: AbortSignal, timeout = 10_000): Promise<string> {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) { reject(signal.reason); return; }
     // Preparation (gh, git) keeps the invoking person's credentials even when the runner itself is elevated.
-    const person = asInvokingPerson(commandEnv());
-    const child = spawn(file, args, { shell: false, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32', ...person, cwd: process.env.ZORG_WORKTREES_DIR, env: { ...person.env, ...runnerEnvironment() } });
+    const credential = isCredentialTool(file);
+    const person = asInvokingPerson(commandEnv(credential));
+    // Credential tools stay in the caller's session: a detached process loses the person's keychain access on macOS.
+    const grouped = !credential && process.platform !== 'win32';
+    const child = spawn(file, args, { shell: false, stdio: ['ignore', 'pipe', 'pipe'], detached: grouped, ...person, cwd: process.env.ZORG_WORKTREES_DIR, env: credential ? person.env : { ...person.env, ...runnerEnvironment() } });
     const kill = (kind: NodeJS.Signals) => {
-      try { if (child.pid && process.platform !== 'win32') process.kill(-child.pid, kind); else child.kill(kind); }
+      try { if (grouped && child.pid) process.kill(-child.pid, kind); else child.kill(kind); }
       catch { /* The process group has already exited. */ }
     };
     let escalation: ReturnType<typeof setTimeout> | undefined;
@@ -98,13 +114,15 @@ function command(file: string, args: string[], signal?: AbortSignal, timeout = 1
   });
 }
 
-function commandEnv(): NodeJS.ProcessEnv {
+function commandEnv(credential = false): NodeJS.ProcessEnv {
   const env = { ...process.env };
   for (const key of Object.keys(env)) if (/^GIT_/i.test(key)) delete env[key];
   // sudo resets PATH; Homebrew and manual tool installs live in these prefixes.
   if (isElevated()) env.PATH = `${env.PATH ?? '/usr/bin:/bin'}:/opt/homebrew/bin:/usr/local/bin`;
   env.PATH = [...toolPaths(), env.PATH ?? '/usr/bin:/bin'].join(delimiter);
-  return { ...env, ...credentialDirectories(), ...runnerEnvironment(), GH_PROMPT_DISABLED: '1', GIT_TERMINAL_PROMPT: '0', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: process.platform === 'win32' ? 'NUL' : '/dev/null', GIT_LFS_SKIP_SMUDGE: '1' };
+  const base = { ...env, ...credentialDirectories(), ...runnerEnvironment(), GH_PROMPT_DISABLED: '1', GIT_TERMINAL_PROMPT: '0', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: process.platform === 'win32' ? 'NUL' : '/dev/null', GIT_LFS_SKIP_SMUDGE: '1' };
+  // Only sign-in tools get the real home: the managed HOME would hide the keychain that holds their token.
+  return credential ? { ...base, HOME: invokingHome(), ...(process.platform === 'win32' ? { USERPROFILE: invokingHome() } : {}) } : base;
 }
 
 /** Only acknowledge Docker cleanup once the owned container is removed or confirmed absent. */
@@ -180,8 +198,8 @@ async function github(path: string, signal: AbortSignal): Promise<unknown> {
 
 function commandWithDiagnostics(file: string, args: string[], signal: AbortSignal, timeout = 30_000): Promise<string> {
   return new Promise((resolve, reject) => {
-    // Same identity as the preparation commands: under sudo, root has no gh sign-in.
-    const child = spawn(file, args, { shell: false, stdio: ['ignore', 'pipe', 'pipe'], signal, ...asInvokingPerson(commandEnv()) });
+    // Same identity as the preparation commands: under sudo, root has no gh sign-in, and gh needs the person's real HOME.
+    const child = spawn(file, args, { shell: false, stdio: ['ignore', 'pipe', 'pipe'], signal, ...asInvokingPerson(commandEnv(isCredentialTool(file))) });
     let timedOut = false;
     const timer = setTimeout(() => { timedOut = true; child.kill('SIGKILL'); }, timeout);
     let bytes = 0;
@@ -484,7 +502,9 @@ export async function runForeground(api: string, input: ForegroundInput, signal:
   const [androidAdb, androidEmulator, iosXcrun] = await Promise.all([probe('adb'), probe('emulator'), platform() === 'darwin' ? probe('xcrun') : Promise.resolve({ available: false, version: null })]);
   const deviceProviders = [{ id: 'android', available: androidAdb.available || androidEmulator.available }, { id: 'ios', available: iosXcrun.available }];
   // "gh installed" is not "gh signed in": a person must not discover that only after a failed inspection.
-  const signedIn = githubCli.available ? (await command('gh', ['auth', 'status'], signal).then(() => true).catch(() => false)) : false;
+  let signInDetail: string | undefined;
+  const signedIn = githubCli.available ? (await command('gh', ['auth', 'status'], signal).then(() => true, error => { signInDetail = commandFailureDetail(error); return false; })) : false;
+  if (githubCli.available && !signedIn) progress(`GitHub CLI is installed but this runner cannot read your sign-in${signInDetail ? `: ${signInDetail}` : '.'}`);
   async function request(path: string, body?: object, token?: string, method: 'POST' | 'GET' = 'POST'): Promise<unknown> {
     const limit = method === 'GET' && path.endsWith('/snapshot') ? 24 * 1024 * 1024 : maxResponse;
     const response = await fetch(new URL(path, origin), {
@@ -629,7 +649,8 @@ export async function runForeground(api: string, input: ForegroundInput, signal:
       } catch (error) {
         const failure = job.mode === 'guided' ? classifyInspectionFailure(error) : 'unsupported-stack';
         if (!controller.signal.aborted && !signal.aborted) {
-          report(`Inspection failed (${failure})${error instanceof RunnerApiError ? `: the app answered HTTP ${error.status}` : ''}. This runner keeps waiting for a fresh card.`);
+          const detail = commandFailureDetail(error);
+          report(`Inspection failed (${failure})${error instanceof RunnerApiError ? `: the app answered HTTP ${error.status}` : ''}${detail ? `: ${detail}` : ''}. This runner keeps waiting for a fresh card.`);
           await state(job.id, { state: 'failed', failure }).catch(() => undefined);
         }
         throw Object.assign(new Error('Inspection failed'), { inspection: failure });
@@ -761,6 +782,8 @@ export async function runForeground(api: string, input: ForegroundInput, signal:
           // A failed inspection is recorded on its card; only session-level failures end the runner.
           if (job.action === 'inspect' && typeof error === 'object' && error !== null && 'inspection' in error) return;
           progress(runnerStopHint(error));
+          const detail = commandFailureDetail(error);
+          if (detail) progress(`Last command output: ${detail}`);
           failed = true;
         });
         inFlight.add(action);
