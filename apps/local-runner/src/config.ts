@@ -9,6 +9,8 @@ import { elevatedUser, isElevated, ownForUser } from './elevation.ts';
 function userHome(): string {
   return (isElevated() ? elevatedUser()?.home : undefined) ?? homedir();
 }
+/** The person's own home, where their sign-ins live (macOS finds the login keychain through HOME); never the managed runner home. */
+export const invokingHome = (): string => userHome();
 export const defaultRoot = join(userHome(), 'Zorg');
 let environment: NodeJS.ProcessEnv = {};
 /** This folder is read only for explicit migration; no new files are written to the person's home. */

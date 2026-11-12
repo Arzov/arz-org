@@ -687,7 +687,8 @@ textarea.mono, input.mono { font-family: var(--font-mono); font-size: var(--text
 .composer textarea { display: block; width: 100%; min-height: 52px; max-height: min(320px, 45vh); overflow-y: auto; resize: none; border: 0; box-shadow: none; background: transparent; padding: 14px 16px 6px; font-size: var(--text-base); }
 .composer textarea:focus-visible { box-shadow: none; outline: none; }
 .composer-bar { display: flex; align-items: center; gap: 2px; padding: 4px 8px 8px; flex-wrap: wrap; }
-.composer-bar .composer-send { margin-left: auto; width: 32px; min-width: 32px; height: 32px; padding: 0; border-radius: 50%; }
+.composer-actions { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
+.composer-bar .composer-send { width: 32px; min-width: 32px; height: 32px; padding: 0; border-radius: 50%; }
 .composer-attach { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; border: 0; background: transparent; color: var(--muted); }
 .chat-conversation { display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0; }
 .chat-conversation[hidden] { display: none; }

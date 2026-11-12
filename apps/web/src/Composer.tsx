@@ -69,8 +69,10 @@ export function Composer({ body, onBody, choice, onChoice, agents, runtimes, run
         <Select id="chat-project" compact icon={Folder} value={project} onChange={onProject} options={[{ value: '', label: 'No project' }, ...projects.map(entry => ({ value: entry.key, label: entry.name }))]} /></>}
       {onReferences && <RepositoryPicker value={references} onChange={onReferences} repositories={referenceOptions} error={referenceError} />}
       <RuntimePicker agents={agents} runtimes={runtimes} value={choice} onChange={onChoice} idPrefix="chat" />
-      {(running || localWorking) && onStop && <button type="button" className="primary composer-send" aria-label={stopping ? 'Stopping…' : 'Stop'} aria-busy={stopping || undefined} disabled={stopping} onClick={onStop}><Square size={12} fill="currentColor" aria-hidden="true" /></button>}
-      {(!running || !onStop) && <button type="submit" className="primary composer-send" aria-label="Send" disabled={!ready}><ArrowUp size={16} aria-hidden="true" /></button>}
+      <span className="composer-actions">
+        {(running || localWorking) && onStop && <button type="button" className="primary composer-send" aria-label={stopping ? 'Stopping…' : 'Stop'} aria-busy={stopping || undefined} disabled={stopping} onClick={onStop}><Square size={12} fill="currentColor" aria-hidden="true" /></button>}
+        {(!running || !onStop) && <button type="submit" className="primary composer-send" aria-label="Send" disabled={!ready}><ArrowUp size={16} aria-hidden="true" /></button>}
+      </span>
     </div>
   </form>;
 }
