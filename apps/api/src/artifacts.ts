@@ -87,7 +87,11 @@ export function createArtifactActions({ persistence, root, now }: { persistence:
     const thread = await authorize(owner, sessionId);
     return visible(owner, thread.session.projectKey);
   }
-  async function upload(owner: Owner, projectKey: string | null, value: { name: string; base64: string }, source: 'upload' | 'generated' = 'upload', origin?: { sessionId: string | null; runId: string }) {
+  /**
+   * A generated file saved again under the name of one this chat already made, in the same scope, becomes a new version of that
+   * artifact instead of a copy. `fresh` lists artifacts this save must not reuse (files of one turn that share a name).
+   */
+  async function upload(owner: Owner, projectKey: string | null, value: { name: string; base64: string }, source: 'upload' | 'generated' = 'upload', origin?: { sessionId: string | null; runId: string }, fresh?: Set<string>) {
     await project(owner, projectKey);
     if (source === 'generated' && (!origin || !origin.runId)) throw bad();
     if (source === 'upload' && origin) throw bad();
@@ -101,6 +105,14 @@ export function createArtifactActions({ persistence, root, now }: { persistence:
     if (base64.length > Math.ceil(LIMIT / 3) * 4 || base64.length % 4 !== 0 || /[^A-Za-z0-9+/=]/.test(base64)) throw bad();
     const bytes = Buffer.from(base64, 'base64');
     if (bytes.length > LIMIT || bytes.toString('base64') !== base64) throw bad();
+    if (source === 'generated' && origin!.sessionId) {
+      const existing = (await persistence.artifacts.list(owner, projectKey))
+        .find(row => row.source === 'generated' && row.name === name && row.originSessionId === origin!.sessionId && !fresh?.has(row.id));
+      if (existing) {
+        if (existing.sha256 === createHash('sha256').update(bytes).digest('hex')) return dto(existing);
+        return dto(await writeVersion(owner, existing.id, bytes, origin!.runId));
+      }
+    }
     const id = randomUUID();
     const row: ArtifactRow = { id, ownerId: owner.id, organizationId: owner.organizationId, projectKey, originSessionId: origin?.sessionId ?? null, name, size: bytes.length, mime: mime(name), sha256: createHash('sha256').update(bytes).digest('hex'), source, runId: origin?.runId ?? null, createdAt: now() };
     let written = false;
@@ -140,9 +152,10 @@ export function createArtifactActions({ persistence, root, now }: { persistence:
   const isText = (bytes: Buffer) => !bytes.subarray(0, 8192).includes(0);
   const versionPath = (id: string, n: number) => join(root, `${id}.v${n}`);
   /** Writes new content for an artifact and keeps the previous content as an older version, dropping the oldest beyond VERSIONS. */
-  async function writeVersion(owner: Owner, id: string, bytes: Buffer) {
+  async function writeVersion(owner: Owner, id: string, bytes: Buffer, runId?: string) {
     const temp = join(root, `${id}.${randomUUID()}.tmp`);
-    return persistence.artifacts.replace(owner, id, { size: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') }, async () => {
+    // A run that saves the file again becomes its run, so that turn links it.
+    return persistence.artifacts.replace(owner, id, { size: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex'), ...(runId ? { runId } : {}) }, async () => {
       try {
         const handle = await open(temp, 'wx', 0o600);
         try { await handle.writeFile(bytes); await handle.sync(); } finally { await handle.close(); }
@@ -298,7 +311,7 @@ export function createArtifactActions({ persistence, root, now }: { persistence:
               if (stat.size > LIMIT || totalBytes + stat.size > 100 * 1024 * 1024) { failures++; continue; }
               const bytes = await safeBytes(file);
               totalBytes += bytes.length;
-              saved.push(await upload(owner, projectKey, { name, base64: bytes.toString('base64') }, 'generated', origin));
+              saved.push(await upload(owner, projectKey, { name, base64: bytes.toString('base64') }, 'generated', origin, new Set(saved.map(entry => entry.id))));
             }
           } catch (error) { if (!unsafe(error)) failures++; }
         }

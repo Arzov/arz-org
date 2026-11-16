@@ -133,6 +133,45 @@ it.runIf(process.platform === 'linux')('materializes inputs and retains safe out
   } finally { await connection.close(); }
 });
 
+it.runIf(process.platform === 'linux')('saves a file the chat already made, under the same name, as a new version of that artifact', async () => {
+  const id = await session(); const other = await session();
+  const user = (await call('GET', '/api/session')).json().user;
+  const connection = await connectionFor(join(directory, 'app.db'));
+  try {
+    const persistence = await openPersistence(connection);
+    const actions = createArtifactActions({ persistence, root: join(directory, 'artifacts'), now: () => new Date() });
+    const owner = { id: user.id, organizationId: user.organization.id };
+    const run = async (sessionId: string, runId: string, files: Record<string, string>) => {
+      const cwd = join(directory, runId);
+      await actions.prepare(owner, null, cwd);
+      for (const [path, text] of Object.entries(files)) {
+        await mkdir(join(cwd, 'artifacts/output', path, '..'), { recursive: true });
+        await writeFile(join(cwd, 'artifacts/output', path), text);
+      }
+      await persistence.artifacts.recordRunContext(owner, { sessionId, runId, projectKey: null }, new Date());
+      return actions.collect(owner, null, cwd, { sessionId, runId });
+    };
+    const [first] = await run(id, 'run-1', { 'landing.html': '<h1>One</h1>' });
+    const [second] = await run(id, 'run-2', { 'landing.html': '<h1>Two</h1>' });
+    expect(second).toMatchObject({ id: first!.id, runId: 'run-2' });
+    expect((await actions.read(owner, first!.id)).bytes.toString()).toBe('<h1>Two</h1>');
+    expect(await actions.versions(owner, first!.id)).toHaveLength(1);
+    expect((await actions.readVersion(owner, first!.id, 1)).bytes.toString()).toBe('<h1>One</h1>');
+    // Saving the same content again adds no version.
+    await run(id, 'run-3', { 'landing.html': '<h1>Two</h1>' });
+    expect(await actions.versions(owner, first!.id)).toHaveLength(1);
+    // create_artifact goes through the same path.
+    await actions.upload(owner, null, { name: 'landing.html', base64: Buffer.from('<h1>Three</h1>').toString('base64') }, 'generated', { sessionId: id, runId: 'run-3' });
+    expect((await actions.read(owner, first!.id)).bytes.toString()).toBe('<h1>Three</h1>');
+    // Another chat's file of the same name, and two same-named files of one turn, stay separate artifacts.
+    const [foreign] = await run(other, 'run-4', { 'landing.html': '<h1>Other</h1>' });
+    expect(foreign!.id).not.toBe(first!.id);
+    expect(await run(id, 'run-5', { 'a/notes.md': 'A', 'b/notes.md': 'B' })).toHaveLength(2);
+    expect((await actions.list(owner, null)).filter(entry => entry.name === 'landing.html')).toHaveLength(2);
+    expect((await actions.list(owner, null)).filter(entry => entry.name === 'notes.md')).toHaveLength(2);
+  } finally { await connection.close(); }
+});
+
 it('enforces file-count quotas and rejects the same user in another organization', async () => {
   for (let index = 0; index < 50; index++) expect((await upload(`note-${index}.txt`, '')).statusCode).toBe(201);
   expect((await upload()).statusCode).toBe(400);
