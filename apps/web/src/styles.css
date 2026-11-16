@@ -689,6 +689,8 @@ textarea.mono, input.mono { font-family: var(--font-mono); font-size: var(--text
 .composer textarea { display: block; width: 100%; min-height: 52px; max-height: min(320px, 45vh); overflow-y: auto; resize: none; border: 0; box-shadow: none; background: transparent; padding: 14px 16px 6px; font-size: var(--text-base); }
 .composer textarea:focus-visible { box-shadow: none; outline: none; }
 .composer-bar { display: flex; align-items: center; gap: 2px; padding: 4px 8px 8px; flex-wrap: wrap; }
+.composer-options { display: contents; }
+.composer-options-toggle { display: none; }
 .composer-actions { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
 .composer-bar .composer-send { width: 32px; min-width: 32px; height: 32px; padding: 0; border-radius: 50%; }
 .composer-attach { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; border: 0; background: transparent; color: var(--muted); }
@@ -918,6 +920,12 @@ textarea.mono, input.mono { font-family: var(--font-mono); font-size: var(--text
   .chat-preview { inset: 0; width: 100%; box-shadow: none; }
   .usage-panel { position: fixed; left: 12px; right: 12px; top: 56px; width: auto; max-height: calc(100svh - 72px); }
   .composer-dock { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+  /* The pickers sit behind one button; opened, they take their own row above the send button. */
+  .composer-options-toggle { display: inline-flex; align-items: center; justify-content: center; width: 40px; min-width: 40px; height: 40px; padding: 0; border: 0; background: transparent; color: var(--muted); }
+  .composer-options-toggle.is-open { color: var(--text); }
+  .composer-options { display: none; order: 3; flex: 1 0 100%; flex-wrap: wrap; gap: 4px; padding-top: 4px; }
+  .composer-options.is-open { display: flex; }
+  .composer-actions { order: 2; }
   .chat-column { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
 }
 
