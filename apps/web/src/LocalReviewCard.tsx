@@ -84,7 +84,7 @@ export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpir
   const [choosingComputer, setChoosingComputer] = useState(false);
   const [connectUntil, setConnectUntil] = useState<number | null>(null);
   const previousTunnels = useRef(new Set<string>());
-  const [migrateLegacy, setMigrateLegacy] = useState(false);
+  const [removingId, setRemovingId] = useState<string | null>(null);
   const changeWorkRoot = (value: string) => {
     setWorkRoot(value);
     try { if (value.trim()) localStorage.setItem(WORK_ROOT_KEY, value); else localStorage.removeItem(WORK_ROOT_KEY); } catch { /* storage unavailable */ }
@@ -184,6 +184,13 @@ export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpir
       await request('/api/local-review/disconnect', {});
       setChoosingComputer(false); setConnectUntil(null); setConnecting(false); setSelectedDeviceId(null);
     }, 'Unable to disconnect the computer.');
+  }
+
+  async function removeComputer(id: string) {
+    await act(async () => {
+      await request(`/api/local-review/computers/${encodeURIComponent(id)}`, undefined, undefined, 'DELETE');
+      setRemovingId(null); setSelectedDeviceId(current => current === id ? null : current);
+    }, 'Unable to remove the computer.');
   }
 
   async function start(view: View) {
@@ -289,7 +296,7 @@ export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpir
   const displayDevice = selectedDevice ?? (choosingComputer ? null : connectedDevice ?? devices[0] ?? null);
   const root = workRoot.trim() || displayDevice?.worktreesRoot || displayDevice?.capabilities.worktreesRoot || '~/Zorg';
   const launcher = view.launcher?.origin && view.launcher.offerId
-    ? localLauncherCommands(view.launcher.origin, view.launcher.offerId, view.launcher.version, root, migrateLegacy, mode === 'connection' ? selectedDevice?.id : undefined)
+    ? localLauncherCommands(view.launcher.origin, view.launcher.offerId, view.launcher.version, root, false, mode === 'connection' ? selectedDevice?.id : undefined)
     : view.launcher;
   const dirty = !!offer.worktree?.changes?.uncommitted || !!offer.worktree?.changes?.unpushed;
   const windows = /Windows/i.test(navigator.userAgent);
@@ -334,7 +341,10 @@ export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpir
         </section>
         <div className="form-actions">{device.connected
           ? <button type="button" className="ghost" disabled={pending} onClick={() => { void disconnectComputer(); }}>Disconnect</button>
-          : <button type="button" disabled={pending} className={device.id === selectedDeviceId ? 'primary' : 'ghost'} aria-label={`Reconnect this computer (${device.capabilities.platform} · ${device.capabilities.arch})`} onClick={() => { void chooseComputer(device); }}>Reconnect</button>}</div>
+          : <button type="button" disabled={pending} className={device.id === selectedDeviceId ? 'primary' : 'ghost'} aria-label={`Reconnect this computer (${device.capabilities.platform} · ${device.capabilities.arch})`} onClick={() => { void chooseComputer(device); }}>Reconnect</button>}
+          {removingId === device.id
+            ? <><span className="form-note">Remove this computer from the list?</span><button type="button" className="danger" disabled={pending} onClick={() => { void removeComputer(device.id); }}>Remove</button><button type="button" className="ghost" disabled={pending} onClick={() => setRemovingId(null)}>Cancel</button></>
+            : <button type="button" className="ghost" disabled={pending} aria-label={`Remove this computer (${device.capabilities.platform} · ${device.capabilities.arch})`} onClick={() => setRemovingId(device.id)}>Remove</button>}</div>
       </li>)}</ul>
     </section>}
     {mode === 'connection' && <>
@@ -357,7 +367,6 @@ export function LocalReviewCard({ sessionId, mode = 'connection', onSessionExpir
       <p>Paste this command on the chosen computer and leave its terminal open:</p>
       <label className="form-note">Work folder<input aria-label="Work folder" placeholder={displayDevice?.worktreesRoot ?? '~/Zorg'} value={workRoot} onChange={event => changeWorkRoot(event.target.value)} /></label>
       <p className="form-note">Clones stay in <code>{`${root.replace(/\/+$/, '')}/<repo>`}</code>, with branches in <code>{'<repo>/.worktrees/<branch>'}</code>. The runner, portable tools, caches and temporary files are stored in <code>{'<Work folder>/.zorg-runner'}</code>. They stay in this folder after disconnecting. Existing sign-ins and Docker/system storage remain managed by those applications.</p>
-      <label className="form-note"><input type="checkbox" checked={migrateLegacy} onChange={event => setMigrateLegacy(event.target.checked)} />Copy tools from the old ~/.zorg-runner into this Work folder (keeps originals; does not overwrite existing tools).</label>
       {command && connectUntil !== null
         ? <div className="device-code"><code className="device-code-value">{command}</code>
           <button type="button" className="ghost" onClick={() => void copy(command)}>

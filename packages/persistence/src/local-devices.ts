@@ -32,6 +32,13 @@ export function createLocalDeviceStore(transactions: Transactions) {
         .orderBy(desc(schema.localDevice.lastConnectedAt)).limit(limit);
       return rows.map(profile);
     },
+    /** Forgets one computer of this person; returns whether it existed. */
+    async forget(organizationId: string, userId: string, id: string): Promise<boolean> {
+      const removed = await db().delete(schema.localDevice).where(and(
+        eq(schema.localDevice.id, id), eq(schema.localDevice.organizationId, organizationId), eq(schema.localDevice.userId, userId),
+      )).returning({ id: schema.localDevice.id });
+      return removed.length > 0;
+    },
     /** Reuses the id the runner offers when it belongs to this person; otherwise this is a new computer. */
     async register(input: { organizationId: string; userId: string; id?: string; capabilities: LocalRunnerCapabilities; now: Date }): Promise<LocalDeviceProfile> {
       const root = input.capabilities.worktreesRoot ?? null;
