@@ -880,6 +880,8 @@ textarea.mono, input.mono { font-family: var(--font-mono); font-size: var(--text
 .artifact-action { white-space: nowrap; }
 .artifact-viewer > .file-content, .artifact-viewer > .file-image-preview { flex: 1; }
 .artifact-error { color: var(--error); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.artifact-version-note { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; padding: 6px 12px; font-size: var(--text-sm); color: var(--muted); border-bottom: 1px solid var(--line); }
+.artifact-version-note span { flex: 1 1 auto; min-width: 0; }
 
 /* Inspector polish: stable chrome, contained commands, and explicit body scrolling. */
 .files-select { margin: 0; }

@@ -227,6 +227,15 @@ export function createArtifactActions({ persistence, root, now }: { persistence:
       const bytes = await safeBytes(versionPath(id, n)).catch(() => { throw new TaskError(404, 'Version not found'); });
       return { artifact, bytes };
     },
+    async previewVersion(owner: Owner, id: string, n: number) {
+      const { artifact, bytes } = await this.readVersion(owner, id, n);
+      return previewBytes(bytes, artifact.name);
+    },
+    async renderVersion(owner: Owner, id: string, n: number) {
+      const { artifact, bytes } = await this.readVersion(owner, id, n);
+      if (!/\.html?$/i.test(artifact.name)) throw new TaskError(409, 'Only HTML artifacts can be rendered');
+      return bytes.toString('utf8');
+    },
     /** Brings an older version back as the current content; what was current becomes the newest older version. */
     async restoreVersion(owner: Owner, id: string, n: number) {
       const { bytes } = await this.readVersion(owner, id, n);
@@ -417,6 +426,16 @@ export function registerArtifactRoutes(server: FastifyInstance, { actions, autho
   server.get('/api/artifacts/:id/versions/:n/download', route(async (request, reply, owner) => {
     const { artifact, bytes } = await actions.readVersion(owner, params(request).id, versionNumber(request));
     return reply.header('Content-Type', artifact.mime).header('Content-Disposition', `attachment; filename="download"; filename*=UTF-8''${encodeURIComponent(artifact.name).replace(/['()*]/g, char => `%${char.charCodeAt(0).toString(16)}`)}`).header('Cache-Control', 'private, no-store').header('X-Content-Type-Options', 'nosniff').send(bytes);
+  }));
+  // An older version opens in the same viewer as the current content, under the same policies, so the person can review a change.
+  server.get('/api/artifacts/:id/versions/:n/preview', route(async (request, reply, owner) => {
+    reply.header('Cache-Control', 'private, no-store').header('X-Content-Type-Options', 'nosniff');
+    return actions.previewVersion(owner, params(request).id, versionNumber(request));
+  }));
+  server.get('/api/artifacts/:id/versions/:n/render', { onRequest: organizationFromQuery }, route(async (request, reply, owner) => {
+    const query = z.strictObject({ scripts: z.literal('1').optional(), org: z.string().min(1).max(100).optional() }).safeParse(request.query);
+    if (!query.success) throw bad();
+    return sendSandboxedHtml(reply, await actions.renderVersion(owner, params(request).id, versionNumber(request)), query.data.scripts === '1');
   }));
   server.post('/api/artifacts/:id/versions/:n/restore', route(async (request, _reply, owner) => ({ artifact: await actions.restoreVersion(owner, params(request).id, versionNumber(request)) })));
   server.get('/api/chat/sessions/:id/artifact-changes', route(async (request, reply, owner) => {

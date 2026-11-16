@@ -157,6 +157,12 @@ it.runIf(process.platform === 'linux')('saves a file the chat already made, unde
     expect((await actions.read(owner, first!.id)).bytes.toString()).toBe('<h1>Two</h1>');
     expect(await actions.versions(owner, first!.id)).toHaveLength(1);
     expect((await actions.readVersion(owner, first!.id, 1)).bytes.toString()).toBe('<h1>One</h1>');
+    // The earlier version opens in the viewer, as source and as a sandboxed page.
+    expect((await call('GET', `/api/artifacts/${first!.id}/versions/1/preview`)).json()).toMatchObject({ kind: 'text', text: '<h1>One</h1>' });
+    const page = await call('GET', `/api/artifacts/${first!.id}/versions/1/render`);
+    expect(page.body).toBe('<h1>One</h1>');
+    expect(String(page.headers['content-security-policy'])).toContain("default-src 'none'");
+    expect((await call('GET', `/api/artifacts/${first!.id}/versions/2/preview`)).statusCode).toBe(404);
     // Saving the same content again adds no version.
     await run(id, 'run-3', { 'landing.html': '<h1>Two</h1>' });
     expect(await actions.versions(owner, first!.id)).toHaveLength(1);
