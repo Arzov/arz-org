@@ -56,7 +56,7 @@ export function createArtifactStore(transactions: Transactions) {
       });
     },
     /** Replaces an artifact's bytes in place. The row changes first and `write` second, so a failed write leaves the artifact as it was. */
-    replace(owner: Owner, id: string, next: { size: number; sha256: string }, write: () => Promise<void>) {
+    replace(owner: Owner, id: string, next: { size: number; sha256: string; runId?: string }, write: () => Promise<void>) {
       return transactions.transaction(async () => {
         const row = await get(owner, id);
         await transactions.use().update(chatArtifact).set(next).where(and(owned(owner), eq(chatArtifact.id, id)));

@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { activeOrganizationId, ApiError, request } from './api';
-import { Download, History, X } from 'lucide-react';
+import { Download, History, Undo2, X } from 'lucide-react';
 import { FilePreviewBody, isHtmlPath, PreviewBar, type FilePreview } from './FilePreviewBody';
 import { Menu, type MenuAction } from './ui/Menu';
-import { downloadArtifact } from './artifactDownload';
+import { Select } from './ui/Select';
+import { downloadArtifact, downloadFile } from './artifactDownload';
 import { useEscapeClose } from './ui/useEscapeClose';
 
 /** One file in the preview panel: where its preview and rendered page come from, how it is saved, and what else can be done with it. */
@@ -63,11 +64,18 @@ export function FilePane({ name, previewPath, renderPath, save: saveFile, action
 
 interface Version { n: number; size: number; savedAt: string }
 
+const when = (version: Version) => new Date(version.savedAt).toLocaleString();
+
+/**
+ * An artifact in the preview panel. Its earlier versions open from the overflow menu in the same viewer, so the person can review
+ * what a change replaced before going back to the current content or restoring that version.
+ */
 export function ArtifactViewer({ artifactId, name, onBack, onSessionExpired }: {
   artifactId: string; name: string; onBack: () => void; onSessionExpired: () => void;
 }) {
   const path = `/api/artifacts/${encodeURIComponent(artifactId)}`;
   const [versions, setVersions] = useState<Version[]>([]);
+  const [viewing, setViewing] = useState<Version | null>(null);
   const [reload, setReload] = useState(0);
   const [problem, setProblem] = useState('');
   useEffect(() => {
@@ -77,16 +85,30 @@ export function ArtifactViewer({ artifactId, name, onBack, onSessionExpired }: {
     return () => { live = false; };
   }, [path, reload, onSessionExpired]);
   async function restore(version: Version) {
-    if (!window.confirm(`Restore the version from ${new Date(version.savedAt).toLocaleString()}? The current content becomes the newest previous version.`)) return;
-    try { await request(`${path}/versions/${version.n}/restore`, {}); setProblem(''); setReload(count => count + 1); }
+    if (!window.confirm(`Restore the version from ${when(version)}? The current content becomes the newest previous version.`)) return;
+    try { await request(`${path}/versions/${version.n}/restore`, {}); setProblem(''); setViewing(null); setReload(count => count + 1); }
     catch (reason) {
       if (reason instanceof ApiError && reason.status === 401) onSessionExpired();
       else setProblem(reason instanceof ApiError ? reason.detail ?? reason.message : 'Unable to restore that version.');
     }
   }
-  const actions: MenuAction[] = versions.map(version => ({ label: `Restore version from ${new Date(version.savedAt).toLocaleString()}`, icon: History, onSelect: () => void restore(version) }));
+  const source = viewing ? `${path}/versions/${viewing.n}` : path;
+  const actions: MenuAction[] = [
+    ...(viewing ? [{ label: 'Back to current version', icon: Undo2, onSelect: () => setViewing(null) }, { label: 'Restore this version', icon: History, onSelect: () => void restore(viewing) }] : []),
+    ...versions.filter(version => version.n !== viewing?.n).map(version => ({ label: `View version from ${when(version)}`, icon: History, onSelect: () => { setProblem(''); setViewing(version); } })),
+  ];
   return <>
     {problem && <p role="alert" className="artifact-error">{problem}</p>}
-    <FilePane key={reload} name={name} label="artifact" previewPath={`${path}/preview`} renderPath={`${path}/render`} save={signal => downloadArtifact(artifactId, name, signal)} actions={actions} onBack={onBack} onSessionExpired={onSessionExpired} />
+    {versions.length > 0 && <div className="artifact-version-bar">
+      <Select id={`artifact-version-${artifactId}`} compact icon={History} ariaLabel="Version" value={String(viewing?.n ?? 0)}
+        onChange={value => { setProblem(''); setViewing(versions.find(version => String(version.n) === value) ?? null); }}
+        options={[{ value: '0', label: 'Current version' }, ...versions.map(version => ({ value: String(version.n), label: `Version from ${when(version)}` }))]} />
+      {viewing && <>
+        <span role="status" className="muted">Viewing a previous version</span>
+        <button type="button" className="ghost" onClick={() => void restore(viewing)}>Restore this version</button>
+      </>}
+    </div>}
+    <FilePane key={`${reload}:${viewing?.n ?? 0}`} name={name} label={viewing ? 'version' : 'artifact'} previewPath={`${source}/preview`} renderPath={`${source}/render`}
+      save={signal => viewing ? downloadFile(`${source}/download`, name, signal) : downloadArtifact(artifactId, name, signal)} actions={actions} onBack={onBack} onSessionExpired={onSessionExpired} />
   </>;
 }

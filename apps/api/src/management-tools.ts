@@ -179,7 +179,7 @@ export function createManagementTools(options: {
         const content = bytes.toString('utf8');
         return { artifact, text: content.slice(offset, offset + limit), truncated: offset + limit < content.length, untrusted: true };
       });
-    registry.create_artifact = tool('Save an independent text deliverable to this run project or Global when projectless, retaining optional chat provenance. For large/binary files use artifacts/output/. Saving is not public publication.',
+    registry.create_artifact = tool('Save an independent text deliverable to this run project or Global when projectless, retaining optional chat provenance. For large/binary files use artifacts/output/. Saving again under the name of a file this chat already made replaces its content and keeps the previous one as a version; use the same name to change it, never a new one. Saving is not public publication.',
       z.strictObject({ name: text(200), text: z.string().max(10_000_000) }), async ({ name, text: content }, actor) => {
         const id = session(actor);
         const context = actor.runId && await options.persistence.artifacts?.contextForRun(actor.runId);
@@ -187,7 +187,7 @@ export function createManagementTools(options: {
         const artifact = await options.artifacts!.upload(actor, context.projectKey, { name, base64: Buffer.from(content).toString('base64') }, 'generated', { sessionId: id, runId: context.runId });
         return { artifact: { ...artifact, href: `#artifact=${artifact.id}`, link: `[${artifact.name}](#artifact=${artifact.id})` }, next: 'Include this link in your message so the person can open the file.' };
       });
-    registry.update_artifact = tool('Propose replacing the whole content of an existing text artifact of this chat. The three latest versions are kept, so an approved change can be undone; nothing changes until the person approves: a card with the exact differences appears under your message. Read the artifact first and send the complete new content. Use this instead of creating a copy when the person wants an existing artifact changed. Explain the change in plain words, then end your turn.',
+    registry.update_artifact = tool('Propose replacing the whole content of an existing text artifact of this chat. The three latest versions are kept, so an approved change can be undone; nothing changes until the person approves: a card with the exact differences appears under your message. Read the artifact first and send the complete new content. Use this instead of creating a copy when the person wants an artifact this chat did not make changed (a file this chat made can simply be saved again under the same name). Explain the change in plain words, then end your turn.',
       z.strictObject({ artifactId: text(128), text: z.string().min(1) }), async ({ artifactId, text: content }, actor) => ({
         proposal: await options.artifacts!.proposeChange(actor, session(actor), artifactId, content),
         next: 'Nothing is changed yet. Say in the chat what you changed and why; the approval card appears under your message. End your turn and wait: do not claim the artifact is updated until the person approves.' }));
