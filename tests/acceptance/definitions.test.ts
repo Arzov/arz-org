@@ -309,23 +309,10 @@ describe('organization definitions in the database', () => {
     expect((await call('POST', '/api/tasks', member, { title: 'Bounded task', projectKey: 'ORG', description: 'x'.repeat(20_000) })).statusCode).toBe(400);
   });
 
-  it('lets admins create organizations that start with the default CEO and the ORG scope', async () => {
-    expect((await call('POST', '/api/organizations', member, { name: 'Acme', key: 'ACM' })).statusCode).toBe(403);
-    expect((await call('POST', '/api/organizations', admin, { name: 'Acme', key: 'Bad Key' })).statusCode).toBe(400);
-    const created = await call('POST', '/api/organizations', admin, { name: 'Acme', key: 'ACM' });
-    expect(created.statusCode).toBe(201);
-    expect((await call('POST', '/api/organizations', admin, { name: 'Acme again', key: 'ACM' })).statusCode).toBe(409);
-    const acme = created.json().organization.id;
-    const catalog = (await call('GET', '/api/catalog', admin, undefined, acme)).json();
-    expect(catalog.organization).toMatchObject({ key: 'ACM', name: 'Acme' });
-    expect(catalog.agents).toEqual([expect.objectContaining({ key: 'ceo', name: 'CEO', reportsTo: null, version: 1 })]);
-    expect(catalog.projects.map((project: { key: string }) => project.key)).toEqual(['ORG']);
-    expect(catalog.skills.every((skill: { scope: string }) => skill.scope === 'builtin')).toBe(true);
-    expect((await call('GET', '/api/tasks', admin, undefined, acme)).json().total).toBe(0);
-    expect((await call('GET', '/api/agents/ceo', admin, undefined, acme)).json().versions[0]).toMatchObject({ note: 'Default agent', task: null });
+  it('has no route to create another organization: an instance is one organization', async () => {
+    expect((await call('POST', '/api/organizations', admin, { name: 'Acme', key: 'ACM' })).statusCode).toBe(404);
+    expect((await call('POST', '/api/organizations', member, { name: 'Acme', key: 'ACM' })).statusCode).toBe(404);
   });
-
-
 
   it('deletes an empty project and refuses one that still has tasks', async () => {
     expect((await call('POST', '/api/projects', admin, { key: 'DEL', name: 'Deletable', prefix: 'DEL', description: '' })).statusCode).toBe(201);

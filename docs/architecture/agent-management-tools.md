@@ -9,8 +9,8 @@ Work: Arzov/arz-org#280. Source: `apps/api/src/management-tools.ts`, `mcp.ts`, `
 | Initiating identity | Short-lived run token identifies a person and fixed organization, never an admin supplied by model input |
 | Current authority | Every MCP request rechecks account existence, password-rotation requirement and current membership/role; missing/removed users fail closed; role changes take effect on the next call |
 | Role-based discovery | Admin-only definition/project/repository/label/member/organization tools are hidden from collaborators; direct calls still reject before dispatch. Tools supporting personal and organization resources remain visible for personal work and enforce scope/ownership at execution |
-| Admin writes | Label vocabulary, member roles/removal, organization creation/GitHub link and permanent task deletion require current admin |
-| Other organization | Listing/creating organizations never retargets the active run; a fresh organization selection/run is required |
+| Admin writes | Label vocabulary, member roles/removal, organization GitHub link and permanent task deletion require current admin |
+| Other organization | Listing organizations never retargets the active run (a person in several organizations, from an older instance, needs a fresh selection/run) |
 | Destruction | Typed confirmations plus explicit user intent; store last-admin, author, archive and version safeguards remain |
 | Credentials | No password, MFA secret, API key, provider authorization code or invitation bearer input/output in generic management tools |
 
@@ -22,7 +22,7 @@ Work: Arzov/arz-org#280. Source: `apps/api/src/management-tools.ts`, `mcp.ts`, `
 | Task CRUD | `create_task`, `get_task`, `list_tasks`, `update_task`, `archive_task`, `restore_task`, `delete_task` |
 | Task assignment/filtering | `assigneeId` plus existing self-claim/release; `list_members`; archived/offset/limit filtering; organization/member constraints enforced |
 | Task observations | `list_task_comments`, `add_task_comment`, `edit_task_comment`, `delete_task_comment`, `list_task_events`; authorship rules unchanged |
-| Organization | `organization_get`, `organization_list`, `organization_create`; creation requires admin and does not retarget current run |
+| Organization | `organization_get`, `organization_list`; an instance is one organization, so there is no creation tool |
 | Members | `list_members`, `member_set_role`, `member_remove`; authorizing admin cannot remove the last admin |
 | Linked GitHub organization | `organization_github_get`, `organization_github_link`, `organization_github_unlink`; link verifies initiating person's actual provider membership |
 | Agents/skills/projects/repositories | Existing catalog, definition create/update/remove, personal fork, publication review, project/repository tools preserved |

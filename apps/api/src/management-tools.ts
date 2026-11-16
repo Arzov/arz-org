@@ -94,10 +94,6 @@ export function createManagementTools(options: {
     }),
     organization_get: tool('Read the current organization.', z.strictObject({}), async (_input, actor) => ({ organization: await organizations.get(actor.organizationId) })),
     organization_list: tool('List the organizations the person belongs to.', z.strictObject({}), async (_input, actor) => ({ organizations: await organizations.of(actor.id) })),
-    organization_create: tool('Create an organization as an admin. The active agent run stays in its original organization; select a new organization explicitly in the interface.', z.strictObject({ key: z.string().regex(/^[A-Z]{3}$/), name: text(80), description: z.string().trim().max(1000).optional() }), async (input, actor) => {
-      admin(actor);
-      return { organization: await organizations.create({ ...input, createdBy: actor.id }, now(), { remember: false }), activeOrganizationId: actor.organizationId };
-    }),
     list_members: tool('List current organization members, marking the person you act for.', z.strictObject({}), async (_input, actor) => ({
       members: (await organizations.members(actor.organizationId)).map((member) => ({ ...member, you: member.userId === actor.id })),
     })),
@@ -224,7 +220,7 @@ export function createManagementTools(options: {
       return { connections: statuses };
     });
   }
-  for (const name of ['create_label', 'remove_label', 'delete_task', 'organization_create', 'member_set_role', 'member_remove']) {
+  for (const name of ['create_label', 'remove_label', 'delete_task', 'member_set_role', 'member_remove']) {
     if (registry[name]) registry[name].requiredRole = 'admin';
   }
   return registry;
