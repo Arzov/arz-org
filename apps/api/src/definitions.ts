@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { TaskError } from '../../../packages/domain/src/tasks.ts';
-import { DefinitionError, OrganizationError, ORGANIZATION_KEY, type openPersistence } from '../../../packages/persistence/src/index.ts';
+import { DefinitionError, OrganizationError, type openPersistence } from '../../../packages/persistence/src/index.ts';
 import type { Actor } from './organizations.ts';
 
 type Persistence = Awaited<ReturnType<typeof openPersistence>>;
@@ -38,7 +38,6 @@ export const repositoryInput = z.strictObject({ github: z.string().max(140), pur
 const keyParams = z.strictObject({ key: slug });
 const idParams = z.strictObject({ id: z.string().min(1).max(80) });
 const repositoryParams = z.strictObject({ key: slug, id: z.string().min(1).max(80) });
-const organizationInput = z.strictObject({ name: z.string().trim().min(1).max(80), key: z.string().regex(ORGANIZATION_KEY) });
 
 /** Agents, skills, projects and repositories of the active organization, and creating organizations. */
 export function registerDefinitionRoutes(server: FastifyInstance, options: {
@@ -133,12 +132,5 @@ export function registerDefinitionRoutes(server: FastifyInstance, options: {
     return { removed: true, task: task(result.task) };
   }));
 
-  // Admins of any organization (or the instance owner) create organizations; the creator administers the new one.
-  server.post('/api/organizations', route(async (request, reply, actor) => {
-    const input = organizationInput.parse(request.body);
-    const isAdminSomewhere = (await persistence.organizations.of(actor.id)).some((membership) => membership.role === 'admin');
-    if (!actor.instanceOwner && !isAdminSomewhere) throw new OrganizationError(403, 'Administrator required');
-    const organization = await persistence.organizations.create({ ...input, createdBy: actor.id }, now());
-    return reply.code(201).send({ organization: { id: organization.id, key: organization.key, name: organization.name } });
-  }));
+  // An instance is one organization: it is created at first-run setup and no other can be created here. Another organization means another instance.
 }

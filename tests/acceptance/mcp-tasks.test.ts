@@ -134,7 +134,7 @@ describe('Zorg MCP task tools for agent runs', () => {
     const person = (await store.findUser('admin@arzov.local'))!;
     const org = (await store.organizations.of(person.id))[0]!.id;
     await withRunToken(async token => {
-      const administrative = ['create_label', 'remove_label', 'delete_task', 'project_create', 'project_update', 'agent_create', 'agent_update', 'agent_remove', 'repository_add', 'repository_update', 'repository_remove', 'definitions_import', 'publication_decide', 'member_set_role', 'member_remove', 'organization_create'];
+      const administrative = ['create_label', 'remove_label', 'delete_task', 'project_create', 'project_update', 'agent_create', 'agent_update', 'agent_remove', 'repository_add', 'repository_update', 'repository_remove', 'definitions_import', 'publication_decide', 'member_set_role', 'member_remove'];
       const names = async () => (await rpc(token, { jsonrpc: '2.0', id: 12, method: 'tools/list' })).json().result.tools.map((tool: { name: string }) => tool.name);
       expect(await names()).toEqual(expect.arrayContaining(administrative));
       expect((await names()).some((name: string) => name.startsWith('organization_github_'))).toBe(false);
@@ -205,19 +205,12 @@ describe('Zorg MCP task tools for agent runs', () => {
     });
   });
 
-  it('creates an organization without changing the remembered selection or the fixed run scope', async () => {
-    const store = await openPersistence(await connectionFor(join(directory, 'app.db')));
-    const person = (await store.findUser('admin@arzov.local'))!;
-    const original = person.lastOrganizationId;
+  it('offers no tool to create an organization and keeps the run in its organization', async () => {
     await withRunToken(async token => {
       const created = await call(token, 'organization_create', { key: 'NEW', name: 'New organization' });
-      expect(created).toMatchObject({ isError: false, data: { organization: { key: 'NEW' }, activeOrganizationId: original } });
-      expect((await store.findUserById(person.id))!.lastOrganizationId).toBe(original);
-      expect((await call(token, 'organization_get')).data.organization.id).toBe(original);
-      expect((await call(token, 'list_labels')).data.labels).toEqual([]);
+      expect(created.isError).toBe(true);
+      expect((await call(token, 'organization_get')).data.organization.key).toBe('ARZ');
     });
-    const browser = await app.inject({ url: '/api/session', headers: headers() });
-    expect(browser.json().user.organization.id).toBe(original);
   });
 
   it('lets an agent open, list and remove worktrees for parallel work, passing on conflicts for the person to decide', async () => {
