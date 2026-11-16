@@ -105,3 +105,36 @@ it('keeps one toolbar: close and name on the left, Preview, Code and Open, then 
   await userEvent.click(screen.getByRole('button', { name: 'Close preview' }));
   expect(onBack).toHaveBeenCalled();
 });
+
+it('opens an earlier version from the menu or the preview selector to review a change, then goes back or restores it', async () => {
+  const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+    const path = String(input);
+    if (path.endsWith('/versions')) return json({ versions: [{ n: 1, size: 12, savedAt: '2026-11-15T10:00:00Z' }, { n: 2, size: 11, savedAt: '2026-11-14T10:00:00Z' }] });
+    if (path.endsWith('/restore')) return json({ artifact: { id: 'file' } });
+    if (path.includes('/versions/1/')) return json({ kind: 'text', path: 'notes.md', size: 12, text: 'Older text', sensitive: false });
+    return json({ kind: 'text', path: 'notes.md', size: 12, text: 'Current text', sensitive: false });
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  vi.stubGlobal('confirm', vi.fn(() => true));
+  render(<ArtifactViewer artifactId="file" name="notes.txt" onBack={vi.fn()} onSessionExpired={vi.fn()} />);
+  expect(await screen.findByText('Current text')).toBeInTheDocument();
+  const older = new Date('2026-11-15T10:00:00Z').toLocaleString();
+  await userEvent.click(screen.getByRole('button', { name: 'More actions' }));
+  expect(await screen.findAllByRole('menuitem', { name: /^View version from / })).toHaveLength(2);
+  await userEvent.click(screen.getByRole('menuitem', { name: `View version from ${older}` }));
+  expect(await screen.findByText('Older text')).toBeInTheDocument();
+  expect(screen.getByRole('combobox', { name: 'Version' })).toHaveTextContent(`Version from ${older}`);
+  expect(screen.getByText('Viewing a previous version')).toBeInTheDocument();
+  expect(fetchMock).toHaveBeenCalledWith('/api/artifacts/file/versions/1/preview', expect.anything());
+  // The selector in the preview goes back to the current content, or to any version.
+  await userEvent.click(screen.getByRole('combobox', { name: 'Version' }));
+  await userEvent.click(screen.getByRole('option', { name: 'Current version' }));
+  expect(await screen.findByText('Current text')).toBeInTheDocument();
+  expect(screen.queryByText('Viewing a previous version')).toBeNull();
+  await userEvent.click(screen.getByRole('combobox', { name: 'Version' }));
+  await userEvent.click(screen.getByRole('option', { name: `Version from ${older}` }));
+  expect(await screen.findByText('Older text')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Restore this version' }));
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/artifacts/file/versions/1/restore', expect.objectContaining({ method: 'POST' })));
+  expect(await screen.findByText('Current text')).toBeInTheDocument();
+});
