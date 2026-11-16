@@ -3,6 +3,7 @@ import { activeOrganizationId, ApiError, request } from './api';
 import { Download, History, Undo2, X } from 'lucide-react';
 import { FilePreviewBody, isHtmlPath, PreviewBar, type FilePreview } from './FilePreviewBody';
 import { Menu, type MenuAction } from './ui/Menu';
+import { Select } from './ui/Select';
 import { downloadArtifact, downloadFile } from './artifactDownload';
 import { useEscapeClose } from './ui/useEscapeClose';
 
@@ -98,11 +99,15 @@ export function ArtifactViewer({ artifactId, name, onBack, onSessionExpired }: {
   ];
   return <>
     {problem && <p role="alert" className="artifact-error">{problem}</p>}
-    {viewing && <p role="status" className="artifact-version-note">
-      <span>Previous version from {when(viewing)}</span>
-      <button type="button" className="ghost" onClick={() => setViewing(null)}>Back to current</button>
-      <button type="button" className="ghost" onClick={() => void restore(viewing)}>Restore this version</button>
-    </p>}
+    {versions.length > 0 && <div className="artifact-version-bar">
+      <Select id={`artifact-version-${artifactId}`} compact icon={History} ariaLabel="Version" value={String(viewing?.n ?? 0)}
+        onChange={value => { setProblem(''); setViewing(versions.find(version => String(version.n) === value) ?? null); }}
+        options={[{ value: '0', label: 'Current version' }, ...versions.map(version => ({ value: String(version.n), label: `Version from ${when(version)}` }))]} />
+      {viewing && <>
+        <span role="status" className="muted">Viewing a previous version</span>
+        <button type="button" className="ghost" onClick={() => void restore(viewing)}>Restore this version</button>
+      </>}
+    </div>}
     <FilePane key={`${reload}:${viewing?.n ?? 0}`} name={name} label={viewing ? 'version' : 'artifact'} previewPath={`${source}/preview`} renderPath={`${source}/render`}
       save={signal => viewing ? downloadFile(`${source}/download`, name, signal) : downloadArtifact(artifactId, name, signal)} actions={actions} onBack={onBack} onSessionExpired={onSessionExpired} />
   </>;
