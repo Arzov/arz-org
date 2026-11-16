@@ -87,7 +87,11 @@ export function createArtifactActions({ persistence, root, now }: { persistence:
     const thread = await authorize(owner, sessionId);
     return visible(owner, thread.session.projectKey);
   }
-  async function upload(owner: Owner, projectKey: string | null, value: { name: string; base64: string }, source: 'upload' | 'generated' = 'upload', origin?: { sessionId: string | null; runId: string }) {
+  /**
+   * A generated file saved again under the name of one this chat already made, in the same scope, becomes a new version of that
+   * artifact instead of a copy. `fresh` lists artifacts this save must not reuse (files of one turn that share a name).
+   */
+  async function upload(owner: Owner, projectKey: string | null, value: { name: string; base64: string }, source: 'upload' | 'generated' = 'upload', origin?: { sessionId: string | null; runId: string }, fresh?: Set<string>) {
     await project(owner, projectKey);
     if (source === 'generated' && (!origin || !origin.runId)) throw bad();
     if (source === 'upload' && origin) throw bad();
@@ -101,6 +105,14 @@ export function createArtifactActions({ persistence, root, now }: { persistence:
     if (base64.length > Math.ceil(LIMIT / 3) * 4 || base64.length % 4 !== 0 || /[^A-Za-z0-9+/=]/.test(base64)) throw bad();
     const bytes = Buffer.from(base64, 'base64');
     if (bytes.length > LIMIT || bytes.toString('base64') !== base64) throw bad();
+    if (source === 'generated' && origin!.sessionId) {
+      const existing = (await persistence.artifacts.list(owner, projectKey))
+        .find(row => row.source === 'generated' && row.name === name && row.originSessionId === origin!.sessionId && !fresh?.has(row.id));
+      if (existing) {
+        if (existing.sha256 === createHash('sha256').update(bytes).digest('hex')) return dto(existing);
+        return dto(await writeVersion(owner, existing.id, bytes, origin!.runId));
+      }
+    }
     const id = randomUUID();
     const row: ArtifactRow = { id, ownerId: owner.id, organizationId: owner.organizationId, projectKey, originSessionId: origin?.sessionId ?? null, name, size: bytes.length, mime: mime(name), sha256: createHash('sha256').update(bytes).digest('hex'), source, runId: origin?.runId ?? null, createdAt: now() };
     let written = false;
@@ -140,9 +152,10 @@ export function createArtifactActions({ persistence, root, now }: { persistence:
   const isText = (bytes: Buffer) => !bytes.subarray(0, 8192).includes(0);
   const versionPath = (id: string, n: number) => join(root, `${id}.v${n}`);
   /** Writes new content for an artifact and keeps the previous content as an older version, dropping the oldest beyond VERSIONS. */
-  async function writeVersion(owner: Owner, id: string, bytes: Buffer) {
+  async function writeVersion(owner: Owner, id: string, bytes: Buffer, runId?: string) {
     const temp = join(root, `${id}.${randomUUID()}.tmp`);
-    return persistence.artifacts.replace(owner, id, { size: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') }, async () => {
+    // A run that saves the file again becomes its run, so that turn links it.
+    return persistence.artifacts.replace(owner, id, { size: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex'), ...(runId ? { runId } : {}) }, async () => {
       try {
         const handle = await open(temp, 'wx', 0o600);
         try { await handle.writeFile(bytes); await handle.sync(); } finally { await handle.close(); }
@@ -213,6 +226,15 @@ export function createArtifactActions({ persistence, root, now }: { persistence:
       if (!Number.isInteger(n) || n < 1 || n >= VERSIONS) throw new TaskError(404, 'Version not found');
       const bytes = await safeBytes(versionPath(id, n)).catch(() => { throw new TaskError(404, 'Version not found'); });
       return { artifact, bytes };
+    },
+    async previewVersion(owner: Owner, id: string, n: number) {
+      const { artifact, bytes } = await this.readVersion(owner, id, n);
+      return previewBytes(bytes, artifact.name);
+    },
+    async renderVersion(owner: Owner, id: string, n: number) {
+      const { artifact, bytes } = await this.readVersion(owner, id, n);
+      if (!/\.html?$/i.test(artifact.name)) throw new TaskError(409, 'Only HTML artifacts can be rendered');
+      return bytes.toString('utf8');
     },
     /** Brings an older version back as the current content; what was current becomes the newest older version. */
     async restoreVersion(owner: Owner, id: string, n: number) {
@@ -298,7 +320,7 @@ export function createArtifactActions({ persistence, root, now }: { persistence:
               if (stat.size > LIMIT || totalBytes + stat.size > 100 * 1024 * 1024) { failures++; continue; }
               const bytes = await safeBytes(file);
               totalBytes += bytes.length;
-              saved.push(await upload(owner, projectKey, { name, base64: bytes.toString('base64') }, 'generated', origin));
+              saved.push(await upload(owner, projectKey, { name, base64: bytes.toString('base64') }, 'generated', origin, new Set(saved.map(entry => entry.id))));
             }
           } catch (error) { if (!unsafe(error)) failures++; }
         }
@@ -404,6 +426,16 @@ export function registerArtifactRoutes(server: FastifyInstance, { actions, autho
   server.get('/api/artifacts/:id/versions/:n/download', route(async (request, reply, owner) => {
     const { artifact, bytes } = await actions.readVersion(owner, params(request).id, versionNumber(request));
     return reply.header('Content-Type', artifact.mime).header('Content-Disposition', `attachment; filename="download"; filename*=UTF-8''${encodeURIComponent(artifact.name).replace(/['()*]/g, char => `%${char.charCodeAt(0).toString(16)}`)}`).header('Cache-Control', 'private, no-store').header('X-Content-Type-Options', 'nosniff').send(bytes);
+  }));
+  // An older version opens in the same viewer as the current content, under the same policies, so the person can review a change.
+  server.get('/api/artifacts/:id/versions/:n/preview', route(async (request, reply, owner) => {
+    reply.header('Cache-Control', 'private, no-store').header('X-Content-Type-Options', 'nosniff');
+    return actions.previewVersion(owner, params(request).id, versionNumber(request));
+  }));
+  server.get('/api/artifacts/:id/versions/:n/render', { onRequest: organizationFromQuery }, route(async (request, reply, owner) => {
+    const query = z.strictObject({ scripts: z.literal('1').optional(), org: z.string().min(1).max(100).optional() }).safeParse(request.query);
+    if (!query.success) throw bad();
+    return sendSandboxedHtml(reply, await actions.renderVersion(owner, params(request).id, versionNumber(request)), query.data.scripts === '1');
   }));
   server.post('/api/artifacts/:id/versions/:n/restore', route(async (request, _reply, owner) => ({ artifact: await actions.restoreVersion(owner, params(request).id, versionNumber(request)) })));
   server.get('/api/chat/sessions/:id/artifact-changes', route(async (request, reply, owner) => {
