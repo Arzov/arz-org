@@ -112,10 +112,8 @@ it('reports missing personal services without falling back to other accounts', a
   await expect(registry.runtime_usage!.execute({}, admin)).rejects.toMatchObject({ statusCode: 503 });
 });
 
-it('creates an organization as admin without silently retargeting the active run', async () => {
-  const result = await call('organization_create', { key: 'NEW', name: 'New organization' });
-  expect(organizations.create).toHaveBeenCalledWith({ key: 'NEW', name: 'New organization', createdBy: admin.id }, now(), { remember: false });
-  expect(result).toMatchObject({ organization: { id: 'new-org' }, activeOrganizationId: 'org-a' });
+it('offers no way to create an organization: an instance is one organization', () => {
+  expect('organization_create' in tools()).toBe(false);
 });
 
 it('does not expose tools for an organization-wide GitHub link', () => {

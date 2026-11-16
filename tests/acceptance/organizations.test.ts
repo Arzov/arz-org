@@ -158,6 +158,6 @@ describe('organizations: first-run setup, memberships, roles and isolation', () 
     const admin = await login('admin@arzov.local', (await readFile(join(directory, 'initial'), 'utf8')).trim());
     expect((await call('GET', '/api/session', admin)).json().user).toMatchObject({ instanceOwner: true, role: 'admin', mustChangePassword: true, organization: { key: 'ARZ' } });
     expect((await call('GET', '/api/tasks', admin)).statusCode).toBe(403);
-    expect((await call('POST', '/api/organizations', admin, {})).statusCode).toBe(403);
+    expect((await call('POST', '/api/organizations', admin, { key: 'OTH', name: 'Other' })).statusCode).toBe(404);
   });
 });
