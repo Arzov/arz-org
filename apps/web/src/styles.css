@@ -638,6 +638,8 @@ textarea.mono, input.mono { font-family: var(--font-mono); font-size: var(--text
 .work-step.is-local.is-attention > svg { color: var(--warning, #b7791f); }
 .work-local:empty { display: none; }
 .turn-approval:empty { display: none; }
+.turn-artifacts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 6px 0; font-size: 0.9em; }
+.turn-artifacts a { display: inline-flex; align-items: center; gap: 4px; }
 .turn-origin { margin: 0 0 4px; color: var(--faint); font-size: var(--text-xs); }
 .turn-approval { margin: 8px 0; }
 .local-approval { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--warning, #b7791f); border-radius: var(--radius, 8px); background: var(--surface, var(--bg)); font-size: var(--text-sm); }
