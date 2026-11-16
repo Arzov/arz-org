@@ -12,6 +12,7 @@ import { Markdown } from './Markdown';
 import { useChatAttachments } from './useChatAttachments';
 import { MessageAttachments } from './MessageAttachments';
 import { ArtifactChangeCards } from './ArtifactChangeCard';
+import { RunArtifactLinks } from './RunArtifactLinks';
 import { LocalReviewCard, type LocalWork } from './LocalReviewCard';
 import type { RuntimeChoice } from './RuntimePicker';
 import { MessageActions } from './MessageActions';
@@ -161,6 +162,7 @@ const HistoryTurns = memo(function HistoryTurns({ thread, running, sending, stop
           <WorkBlock run={run} steps={steps} reports={group.filter(message => message.role === 'worker')} delegated={delegated.has(run.id)} onArtifact={onArtifact} stopping={latest && stopping}
             {...latest && localWork ? { local: localWork, localSlot } : {}} />
           {final.map(answer)}
+          <RunArtifactLinks sessionId={thread.session.id} runIds={[run.id, ...thread.runs.filter(entry => entry.parentRunId === run.id).map(entry => entry.id)]} answer={final.map(message => message.body).join('\n')} ready={run.status !== 'running'} onArtifact={onArtifact} onSessionExpired={onSessionExpired} />
           {latest && <div ref={approvalSlot} className="turn-approval" />}
           {latest && <ArtifactChangeCards sessionId={thread.session.id} ready={!running} refresh={thread.messages.length} onSessionExpired={onSessionExpired} />}
           {latest && !running && localWork === null && steps.some(step => step.kind === 'tool' && step.text.includes('propose_local_action')) &&

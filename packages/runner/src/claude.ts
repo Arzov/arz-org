@@ -152,7 +152,8 @@ export function runnerEnvironment(env: NodeJS.ProcessEnv): Record<string, string
 export function createProcessRunner(options: { spawn?: SpawnProcess; env?: NodeJS.ProcessEnv; timeoutMs?: number } = {}): AgentRunner {
   const spawn = options.spawn ?? (nodeSpawn as unknown as SpawnProcess);
   const env = runnerEnvironment(options.env ?? process.env);
-  const timeoutMs = options.timeoutMs ?? 15 * 60 * 1000;
+  // No time limit of our own: a long job is the CLI's to end (its own limits, the person's Stop). A limit applies only when a caller asks for one.
+  const timeoutMs = options.timeoutMs;
   return {
     run({ invocation, prompt, onEvent, parse = parseClaudeLine, diagnose, signal }) {
       if (signal?.aborted) return Promise.resolve({ exitCode: null, failure: 'Stopped by the user', stopped: true });
@@ -172,7 +173,7 @@ export function createProcessRunner(options: { spawn?: SpawnProcess; env?: NodeJ
           kill('SIGTERM');
           escalation ??= setTimeout(() => kill('SIGKILL'), 2000);
         };
-        const timer = setTimeout(() => { failure = `${cliNames[invocation.command] ?? invocation.command} run timed out`; terminate(); }, timeoutMs);
+        const timer = timeoutMs === undefined ? undefined : setTimeout(() => { failure = `${cliNames[invocation.command] ?? invocation.command} run timed out`; terminate(); }, timeoutMs);
         const stop = () => { stopped = true; failure = 'Stopped by the user'; terminate(); };
         if (signal?.aborted) stop(); else signal?.addEventListener('abort', stop, { once: true });
         const flush = (text: string) => { if (!stopped) for (const event of parse(text)) onEvent(event); };
