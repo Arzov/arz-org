@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
-import { lstat, mkdir, open, opendir, readdir, rename, rm, type FileHandle } from 'node:fs/promises';
+import { copyFile, lstat, mkdir, open, opendir, readdir, rename, rm, utimes, type FileHandle } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -12,6 +12,8 @@ import { previewBytes } from './file-preview.ts';
 import { ORGANIZATION_HEADER } from './organizations.ts';
 
 const LIMIT = 10 * 1024 * 1024;
+/** Versions kept per artifact, the current one included: an edit pushes out the oldest. */
+const VERSIONS = 3;
 const validName = (name: string) => name.length > 0 && Buffer.byteLength(name) <= 200 && name !== '.' && name !== '..' && !/[\\/\x00-\x1f\x7f]/.test(name);
 const input = z.strictObject({ name: z.string().refine(validName), base64: z.string() });
 const dto = ({ ownerId: _owner, organizationId: _org, ...row }: ArtifactRow) => ({ ...row, createdAt: row.createdAt.toISOString() });
@@ -128,7 +130,7 @@ export function createArtifactActions({ persistence, root, now }: { persistence:
     return read(owner, id);
   }
   /**
-   * Artifacts keep no history, so a change to one the agent proposes is held here and applied only when the person approves it.
+   * An agent's change to an artifact is held here and applied only when the person approves it.
    * A proposal lives in memory for an hour and is dropped if the artifact changes in the meantime or the server restarts.
    */
   interface Change { id: string; ownerId: string; organizationId: string; sessionId: string; artifactId: string; baseSha256: string; proposed: string; createdAt: number }
@@ -136,6 +138,26 @@ export function createArtifactActions({ persistence, root, now }: { persistence:
   const CHANGE_TTL = 60 * 60 * 1000;
   const mine = (change: Change, owner: Owner) => change.ownerId === owner.id && change.organizationId === owner.organizationId;
   const isText = (bytes: Buffer) => !bytes.subarray(0, 8192).includes(0);
+  const versionPath = (id: string, n: number) => join(root, `${id}.v${n}`);
+  /** Writes new content for an artifact and keeps the previous content as an older version, dropping the oldest beyond VERSIONS. */
+  async function writeVersion(owner: Owner, id: string, bytes: Buffer) {
+    const temp = join(root, `${id}.${randomUUID()}.tmp`);
+    return persistence.artifacts.replace(owner, id, { size: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') }, async () => {
+      try {
+        const handle = await open(temp, 'wx', 0o600);
+        try { await handle.writeFile(bytes); await handle.sync(); } finally { await handle.close(); }
+        // Shift the older versions up one place (the last one is deleted for good), then keep the content being replaced.
+        await rm(versionPath(id, VERSIONS - 1), { force: true });
+        for (let n = VERSIONS - 2; n >= 1; n--) await rename(versionPath(id, n), versionPath(id, n + 1)).catch(error => { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; });
+        const kept = `${versionPath(id, 1)}.tmp`;
+        await copyFile(join(root, id), kept);
+        await rename(kept, versionPath(id, 1));
+        const replacedAt = now();
+        await utimes(versionPath(id, 1), replacedAt, replacedAt);
+        await rename(temp, join(root, id));
+      } finally { await rm(temp, { force: true }); await rm(`${versionPath(id, 1)}.tmp`, { force: true }); }
+    });
+  }
   async function pendingChange(owner: Owner, id: string) {
     const change = changes.get(id);
     if (!change || !mine(change, owner)) throw new TaskError(404, 'This change is no longer available');
@@ -151,7 +173,7 @@ export function createArtifactActions({ persistence, root, now }: { persistence:
       const { artifact, bytes } = await readInChat(owner, sessionId, artifactId);
       if (!isText(bytes)) throw new TaskError(400, 'Only text artifacts can be changed');
       const next = Buffer.from(text);
-      if (!next.length || next.length > LIMIT) throw bad();
+      if (!next.length || next.length > LIMIT) throw new TaskError(400, 'An artifact can hold up to 10 MB');
       if (next.equals(bytes)) throw new TaskError(400, 'The proposed content is identical to the artifact');
       for (const [key, change] of changes) if (change.sessionId === sessionId && change.artifactId === artifactId && mine(change, owner)) changes.delete(key);
       const change: Change = { id: randomUUID(), ownerId: owner.id, organizationId: owner.organizationId, sessionId, artifactId, baseSha256: artifact.sha256, proposed: text, createdAt: now().getTime() };
@@ -172,17 +194,30 @@ export function createArtifactActions({ persistence, root, now }: { persistence:
     },
     async approveChange(owner: Owner, id: string) {
       const { change, artifact } = await pendingChange(owner, id);
-      const bytes = Buffer.from(change.proposed);
-      const temp = join(root, `${artifact.id}.${randomUUID()}.tmp`);
-      const row = await persistence.artifacts.replace(owner, artifact.id, { size: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') }, async () => {
-        try {
-          const handle = await open(temp, 'wx', 0o600);
-          try { await handle.writeFile(bytes); await handle.sync(); } finally { await handle.close(); }
-          await rename(temp, join(root, artifact.id));
-        } finally { await rm(temp, { force: true }); }
-      });
+      const row = await writeVersion(owner, artifact.id, Buffer.from(change.proposed));
       changes.delete(id);
       return dto(row);
+    },
+    /** The older versions of an artifact, newest first. Number 1 is the one just before the current content. */
+    async versions(owner: Owner, id: string) {
+      await persistence.artifacts.get(owner, id);
+      const found = [];
+      for (let n = 1; n < VERSIONS; n++) {
+        const info = await lstat(versionPath(id, n)).catch(() => undefined);
+        if (info?.isFile()) found.push({ n, size: info.size, savedAt: info.mtime.toISOString() });
+      }
+      return found;
+    },
+    async readVersion(owner: Owner, id: string, n: number) {
+      const artifact = dto(await persistence.artifacts.get(owner, id));
+      if (!Number.isInteger(n) || n < 1 || n >= VERSIONS) throw new TaskError(404, 'Version not found');
+      const bytes = await safeBytes(versionPath(id, n)).catch(() => { throw new TaskError(404, 'Version not found'); });
+      return { artifact, bytes };
+    },
+    /** Brings an older version back as the current content; what was current becomes the newest older version. */
+    async restoreVersion(owner: Owner, id: string, n: number) {
+      const { bytes } = await this.readVersion(owner, id, n);
+      return dto(await writeVersion(owner, id, bytes));
     },
     async rejectChange(owner: Owner, id: string) {
       const change = changes.get(id);
@@ -195,6 +230,7 @@ export function createArtifactActions({ persistence, root, now }: { persistence:
       const artifact = await persistence.artifacts.remove(owner, id);
       // Unlink only after metadata commits; startup reconciliation retries an orphan on IO failure.
       await rm(join(root, artifact.id), { force: true }).catch(() => { console.error('Artifact byte cleanup deferred until startup reconciliation.'); });
+      for (let n = 1; n < VERSIONS; n++) await rm(versionPath(artifact.id, n), { force: true }).catch(() => undefined);
       return { removed: true };
     },
     readForChat: readInChat,
@@ -360,6 +396,16 @@ export function registerArtifactRoutes(server: FastifyInstance, { actions, autho
     if (!z.strictObject({ confirmation: z.literal('delete') }).safeParse(request.body).success) throw bad();
     return actions.remove(owner, params(request).id);
   }));
+  server.get('/api/artifacts/:id/versions', route(async (request, reply, owner) => {
+    reply.header('Cache-Control', 'private, no-store');
+    return { versions: await actions.versions(owner, params(request).id) };
+  }));
+  const versionNumber = (request: FastifyRequest) => z.coerce.number().int().min(1).max(VERSIONS - 1).parse((request.params as { n: string }).n);
+  server.get('/api/artifacts/:id/versions/:n/download', route(async (request, reply, owner) => {
+    const { artifact, bytes } = await actions.readVersion(owner, params(request).id, versionNumber(request));
+    return reply.header('Content-Type', artifact.mime).header('Content-Disposition', `attachment; filename="download"; filename*=UTF-8''${encodeURIComponent(artifact.name).replace(/['()*]/g, char => `%${char.charCodeAt(0).toString(16)}`)}`).header('Cache-Control', 'private, no-store').header('X-Content-Type-Options', 'nosniff').send(bytes);
+  }));
+  server.post('/api/artifacts/:id/versions/:n/restore', route(async (request, _reply, owner) => ({ artifact: await actions.restoreVersion(owner, params(request).id, versionNumber(request)) })));
   server.get('/api/chat/sessions/:id/artifact-changes', route(async (request, reply, owner) => {
     reply.header('Cache-Control', 'private, no-store');
     return { changes: await actions.pendingChanges(owner, params(request).id) };

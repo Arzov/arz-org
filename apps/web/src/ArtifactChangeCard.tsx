@@ -23,7 +23,7 @@ function Lines({ lines, sign }: { lines: string[]; sign: '-' | '+' }) {
 }
 
 /**
- * The agent's proposed change to an artifact. Artifacts keep no history, so nothing is replaced until the person approves here.
+ * The agent's proposed change to an artifact. Nothing is replaced until the person approves here; the two previous versions stay available.
  * Shown only once the agent has finished its turn, below what it said, so the message always comes first.
  */
 export function ArtifactChangeCards({ sessionId, ready, refresh, onSessionExpired, onApplied }: { sessionId: string; ready: boolean; refresh: unknown; onSessionExpired: () => void; onApplied?: () => void }) {
@@ -56,7 +56,7 @@ export function ArtifactChangeCards({ sessionId, ready, refresh, onSessionExpire
       const diff = diffLines(change.current, change.proposed);
       return <section key={change.id} className="local-approval artifact-change" aria-label={`Change to ${change.name}`}>
         <p><FilePen size={14} aria-hidden="true" /> <strong>Replace the content of {change.name}?</strong></p>
-        <p className="muted">Artifacts keep no previous versions: once approved, the current content is gone.</p>
+        <p className="muted">The current content stays available as a previous version (the latest 3 versions are kept; the oldest is deleted).</p>
         <pre className="work-output artifact-diff" aria-label="Differences">
           {diff.context.map((line, index) => <div key={`c${index}`} className="diff-context">  {line}</div>)}
           <Lines lines={diff.removed} sign="-" /><Lines lines={diff.added} sign="+" />

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { activeOrganizationId, ApiError, request } from './api';
-import { Download, X } from 'lucide-react';
+import { Download, History, X } from 'lucide-react';
 import { FilePreviewBody, isHtmlPath, PreviewBar, type FilePreview } from './FilePreviewBody';
 import { Menu, type MenuAction } from './ui/Menu';
 import { downloadArtifact } from './artifactDownload';
@@ -61,9 +61,32 @@ export function FilePane({ name, previewPath, renderPath, save: saveFile, action
   </section>;
 }
 
+interface Version { n: number; size: number; savedAt: string }
+
 export function ArtifactViewer({ artifactId, name, onBack, onSessionExpired }: {
   artifactId: string; name: string; onBack: () => void; onSessionExpired: () => void;
 }) {
   const path = `/api/artifacts/${encodeURIComponent(artifactId)}`;
-  return <FilePane name={name} label="artifact" previewPath={`${path}/preview`} renderPath={`${path}/render`} save={signal => downloadArtifact(artifactId, name, signal)} onBack={onBack} onSessionExpired={onSessionExpired} />;
+  const [versions, setVersions] = useState<Version[]>([]);
+  const [reload, setReload] = useState(0);
+  const [problem, setProblem] = useState('');
+  useEffect(() => {
+    let live = true;
+    void request(`${path}/versions`).then(async response => { const data = await response.json() as { versions?: Version[] }; if (live) setVersions(data.versions ?? []); })
+      .catch(reason => { if (reason instanceof ApiError && reason.status === 401) onSessionExpired(); });
+    return () => { live = false; };
+  }, [path, reload, onSessionExpired]);
+  async function restore(version: Version) {
+    if (!window.confirm(`Restore the version from ${new Date(version.savedAt).toLocaleString()}? The current content becomes the newest previous version.`)) return;
+    try { await request(`${path}/versions/${version.n}/restore`, {}); setProblem(''); setReload(count => count + 1); }
+    catch (reason) {
+      if (reason instanceof ApiError && reason.status === 401) onSessionExpired();
+      else setProblem(reason instanceof ApiError ? reason.detail ?? reason.message : 'Unable to restore that version.');
+    }
+  }
+  const actions: MenuAction[] = versions.map(version => ({ label: `Restore version from ${new Date(version.savedAt).toLocaleString()}`, icon: History, onSelect: () => void restore(version) }));
+  return <>
+    {problem && <p role="alert" className="artifact-error">{problem}</p>}
+    <FilePane key={reload} name={name} label="artifact" previewPath={`${path}/preview`} renderPath={`${path}/render`} save={signal => downloadArtifact(artifactId, name, signal)} actions={actions} onBack={onBack} onSessionExpired={onSessionExpired} />
+  </>;
 }

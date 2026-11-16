@@ -1,5 +1,5 @@
-import { ArrowUp, FileText, Folder, Paperclip, Square } from 'lucide-react';
-import { useLayoutEffect, useRef, type FormEvent, type KeyboardEvent } from 'react';
+import { ArrowUp, FileText, Folder, Paperclip, SlidersHorizontal, Square } from 'lucide-react';
+import { useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { safeAttachmentImage, type DraftChatAttachment } from './useChatAttachments';
 import type { RuntimeOption } from '../../../packages/domain/src/runtimes';
 import type { CatalogData } from './Catalog';
@@ -23,6 +23,8 @@ export function Composer({ body, onBody, choice, onChoice, agents, runtimes, run
 }) {
   const picker = useRef<HTMLInputElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
+  // On a phone the project, repository and model pickers hide behind a button so the message box gets the room.
+  const [optionsOpen, setOptionsOpen] = useState(false);
   // The box grows with what is typed (the CSS caps it, then it scrolls) and shrinks back once the message is sent.
   useLayoutEffect(() => {
     const element = field.current;
@@ -37,9 +39,10 @@ export function Composer({ body, onBody, choice, onChoice, agents, runtimes, run
     event.preventDefault();
     if (ready) onSend();
   }
-  // Enter sends, Shift+Enter adds a line, as in other chat tools.
+  // Enter sends and Shift+Enter adds a line, as in other chat tools. On a touch screen Enter adds the line (there is no Shift on the keyboard); the Send button sends.
   function keyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
-    if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+    const touch = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+    if (!touch && event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
       event.preventDefault();
       event.currentTarget.form?.requestSubmit();
     }
@@ -65,10 +68,13 @@ export function Composer({ body, onBody, choice, onChoice, agents, runtimes, run
       {onAddFiles && <><input ref={picker} type="file" className="sr-only" multiple aria-label="Attach files" disabled={attachmentLocked} onChange={event => {
         const files = Array.from(event.target.files ?? []); if (files.length) onAddFiles(files); event.target.value = '';
       }} /><button type="button" className="composer-attach" aria-label="Choose attachments" title="Attach files" disabled={attachmentLocked} onClick={() => picker.current?.click()}><Paperclip size={16} aria-hidden="true" /></button></>}
+      <button type="button" className={`composer-options-toggle${optionsOpen ? ' is-open' : ''}`} aria-label="Chat options" title="Project, repositories and model" aria-expanded={optionsOpen} aria-controls="composer-options" onClick={() => setOptionsOpen(open => !open)}><SlidersHorizontal size={16} aria-hidden="true" /></button>
+      <div id="composer-options" className={`composer-options${optionsOpen ? ' is-open' : ''}`}>
       {projects && onProject && <><label className="sr-only" htmlFor="chat-project">Project</label>
         <Select id="chat-project" compact icon={Folder} value={project} onChange={onProject} options={[{ value: '', label: 'No project' }, ...projects.map(entry => ({ value: entry.key, label: entry.name }))]} /></>}
       {onReferences && <RepositoryPicker value={references} onChange={onReferences} repositories={referenceOptions} error={referenceError} />}
       <RuntimePicker agents={agents} runtimes={runtimes} value={choice} onChange={onChoice} idPrefix="chat" />
+      </div>
       <span className="composer-actions">
         {(running || localWorking) && onStop && <button type="button" className="primary composer-send" aria-label={stopping ? 'Stopping…' : 'Stop'} aria-busy={stopping || undefined} disabled={stopping} onClick={onStop}><Square size={12} fill="currentColor" aria-hidden="true" /></button>}
         {(!running || !onStop) && <button type="submit" className="primary composer-send" aria-label="Send" disabled={!ready}><ArrowUp size={16} aria-hidden="true" /></button>}

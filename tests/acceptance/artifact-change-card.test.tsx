@@ -23,7 +23,7 @@ it('waits for the agent to finish, then asks before replacing and applies only o
   expect(fetchMock).not.toHaveBeenCalled();
   view.rerender(<ArtifactChangeCards sessionId="s1" ready refresh={1} onSessionExpired={vi.fn()} onApplied={applied} />);
   expect(await screen.findByText('Replace the content of plan.md?')).toBeInTheDocument();
-  expect(screen.getByText(/keep no previous versions/)).toBeInTheDocument();
+  expect(screen.getByText(/stays available as a previous version/)).toBeInTheDocument();
   expect(screen.getByLabelText('Differences')).toHaveTextContent('- two');
   expect(screen.getByLabelText('Differences')).toHaveTextContent('+ TWO');
   expect(fetchMock.mock.calls.some(([path]) => String(path).includes('/approve'))).toBe(false);

@@ -626,6 +626,15 @@ export function createLocalReviewRuntime(options: {
       if (!options.worktrees) return [];
       return (await options.worktrees.mine(actor)).map(entry => ({ id: entry.id, repository: entry.repository, branch: entry.branch }));
     },
+    /** Removes a remembered computer from the list; if it is connected right now, it is disconnected first. */
+    async forgetComputer(actor: TaskActor, profileId: string) {
+      for (const device of devices.values()) {
+        if (device.actorId === actor.id && device.organizationId === actor.organizationId && !device.revoked && (device.profileId ?? device.id) === profileId) revokeDevice(device);
+      }
+      const removed = options.localDevices ? await options.localDevices.forget(actor.organizationId, actor.id, profileId) : false;
+      if (!removed) throw new LocalReviewError(404, 'Local computer not found');
+      return { removed: true };
+    },
     revoke(actor: TaskActor, id: string) {
       const device = devices.get(id);
       if (!device || device.actorId !== actor.id || device.organizationId !== actor.organizationId || device.revoked) throw new LocalReviewError(404, 'Local computer not found');
@@ -1054,6 +1063,7 @@ export function registerLocalReviewRoutes(server: FastifyInstance, options: {
     z.strictObject({ confirmation: z.literal('stop') }).parse(request.body);
     return { service: options.runtime.stopService(actor, idParam(request)) };
   }));
+  server.delete('/api/local-review/computers/:id', route((request, actor) => options.runtime.forgetComputer(actor, idParam(request))));
   server.delete('/api/local-review/devices/:id', route((request, actor) => options.runtime.revoke(actor, idParam(request))));
   server.post('/api/tasks/:id/local-review/jobs', route(async (request, actor) => {
     const { id } = z.strictObject({ id: z.string().uuid() }).parse(request.params);
