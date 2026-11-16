@@ -4,7 +4,8 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createApp } from '../app-fixture.ts';
+import { connectionFor, createApp } from '../app-fixture.ts';
+import { openPersistence } from '../../packages/persistence/src/index.ts';
 import { DEFINITIONS } from '../definitions-fixture.ts';
 import type { AgentRunner, RunInput } from '../../packages/runner/src/claude.ts';
 import { GitHubError } from '../../packages/runner/src/github.ts';
@@ -135,7 +136,9 @@ describe('server Chat task feedback and published validation revisions', () => {
   it('refuses to attach a missing task or a task from another organization', async () => {
     const missing = await http('POST', '/api/chat/sessions', { agentKey: 'ceo', harness: 'claude', model: 'sonnet', taskId: 'missing-task' });
     expect(missing.statusCode).toBe(404);
-    const other = (await http('POST', '/api/organizations', { key: 'OTH', name: 'Other' })).json().organization;
+    const store = await openPersistence(await connectionFor(join(directory, 'app.db')));
+    const owner = (await store.findUser('owner@example.com'))!;
+    const other = await store.organizations.create({ key: 'OTH', name: 'Other', createdBy: owner.id }, new Date(), { remember: false });
     const wrongOrg = await app.inject({ method: 'POST', url: '/api/chat/sessions', headers: { ...headers(), 'x-zorg-organization': other.id }, payload: { agentKey: 'ceo', harness: 'claude', model: 'sonnet', taskId: task.id } });
     expect(wrongOrg.statusCode).toBe(404);
   });

@@ -27,7 +27,7 @@ CEO-authored contracts: `tests/acceptance/configuration.test.ts`, `access.test.t
 | `GET /api/catalog` | Authenticated, rotated user; approved active snapshot only |
 | `POST /api/invitations` | Rotated admin only; strict email/name payload; single-display secret, no-store |
 | `POST /api/invitations/accept` | Same-origin, expiring hashed token, one-use atomic consumption, collaborator only |
-| `POST /api/organizations` | Forbidden, including admin |
+| `POST /api/organizations` | Not available: an instance is one organization (404) |
 
 ## DAG and Validation
 

@@ -40,11 +40,11 @@ describe('first-slice authenticated application', () => {
     return login('admin@arzov.local', password);
   }
 
-  it('requires authentication, disables public registration and validates new organizations', async () => {
+  it('requires authentication, disables public registration and offers no way to create organizations', async () => {
     expect((await app.inject('/api/catalog')).statusCode).toBe(401);
     expect((await app.inject({ method: 'POST', url: '/api/auth/sign-up/email', headers: { origin }, payload: { name: 'Intruder', email: 'outsider@example.com', password } })).statusCode).toBe(403);
     const cookie = await activateAdmin();
-    expect((await app.inject({ method: 'POST', url: '/api/organizations', headers: { origin, cookie }, payload: { name: 'Other' } })).statusCode).toBe(400);
+    expect((await app.inject({ method: 'POST', url: '/api/organizations', headers: { origin, cookie }, payload: { name: 'Other', key: 'OTH' } })).statusCode).toBe(404);
   });
 
   it('uses a random initial password and gates every privileged resource until rotation', async () => {

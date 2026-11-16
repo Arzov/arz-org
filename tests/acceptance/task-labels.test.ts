@@ -2,7 +2,8 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createApp } from '../app-fixture.ts';
+import { connectionFor, createApp } from '../app-fixture.ts';
+import { openPersistence } from '../../packages/persistence/src/index.ts';
 import { DEFINITIONS } from '../definitions-fixture.ts';
 
 const origin = 'http://localhost:3000';
@@ -91,8 +92,10 @@ describe('organization labels: an admin-managed vocabulary that replaces task ty
 
   it('keeps each organization\'s labels to itself', async () => {
     const first = (await call(admin, 'GET', '/api/session')).json().user.organization.id as string;
-    const created = await call(admin, 'POST', '/api/organizations', { name: 'Beta', key: 'BET' });
-    const other = created.json().organization.id as string;
+    // An instance has one organization, so a second one (from an older instance) is made through the store.
+    const store = await openPersistence(await connectionFor(join(directory, 'app.db')));
+    const owner = (await store.findUser('admin@arzov.local'))!;
+    const other = (await store.organizations.create({ name: 'Beta', key: 'BET', createdBy: owner.id }, new Date(), { remember: false })).id;
     await call(admin, 'POST', '/api/labels', { name: 'bug' }, first);
     expect((await call(admin, 'GET', '/api/labels', undefined, other)).json().labels).toEqual([]);
     await call(admin, 'POST', '/api/labels', { name: 'beta-only' }, other);
