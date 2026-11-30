@@ -75,6 +75,8 @@ it('lets only the instance owner set the organization client, refuses what Googl
   expect(known.requests[0]!.values.get('client_id')).toBe(CLIENT);
   const status = await second.drive.status(second.admin);
   expect(status).toMatchObject({ configured: true, connected: false, admin: { source: 'organization', clientId: CLIENT, redirectUri: `${origin}/api/connections/google-drive/callback` } });
+  // The owner sees every redirect URI to register in Google Cloud, one per address this server answers on.
+  expect(status.admin!.redirectUris).toContain(`${origin}/api/connections/google-drive/callback`);
   expect(JSON.stringify(status)).not.toContain(SECRET);
   // A collaborator sees whether Drive is set up, never how.
   expect(await second.drive.status(second.person)).toEqual({ configured: true, connected: false, needsReconnect: false, account: null });

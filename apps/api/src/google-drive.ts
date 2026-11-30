@@ -73,7 +73,9 @@ export function createGoogleDrive(options: {
         connected: !!connection && !connection.needsReconnect,
         needsReconnect: !!connection?.needsReconnect,
         account: connection?.accountEmail ?? null,
-        ...actor.instanceOwner ? { admin: { source: client?.source ?? null, clientId: client?.clientId ?? null, updatedAt: client?.updatedAt?.toISOString() ?? null, redirectUri, scopes: SCOPES.filter((scope) => scope.startsWith('https://')) } } : {},
+        ...actor.instanceOwner ? { admin: { source: client?.source ?? null, clientId: client?.clientId ?? null, updatedAt: client?.updatedAt?.toISOString() ?? null, redirectUri,
+          // Every address this server answers on (local and published): Google only accepts a redirect it has registered, one per address.
+          redirectUris: [...new Set([baseOrigin, ...options.origins?.() ?? []])].map(redirectFor), scopes: SCOPES.filter((scope) => scope.startsWith('https://')) } } : {},
       };
     },
     /** Saves the organization's client after asking Google whether it recognizes it: a wrong ID or secret is refused, an unreachable Google is not. */

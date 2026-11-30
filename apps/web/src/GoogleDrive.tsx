@@ -8,7 +8,7 @@ import { ConnectorCard } from './ui/ConnectorCard';
 interface DriveStatus {
   configured: boolean; connected: boolean; needsReconnect: boolean; account: string | null;
   /** Only for an administrator: how the client is set up and what Google needs to be told. */
-  admin?: { source: 'organization' | 'instance' | null; clientId: string | null; updatedAt: string | null; redirectUri: string; scopes: string[] };
+  admin?: { source: 'organization' | 'instance' | null; clientId: string | null; updatedAt: string | null; redirectUri: string; redirectUris?: string[]; scopes: string[] };
 }
 const path = '/api/connections/google-drive';
 const OUTCOMES: Record<string, { tone: 'notice' | 'error'; text: string }> = {
@@ -95,6 +95,10 @@ export function GoogleDriveCard({ onSessionExpired, navigate = url => window.loc
       <button type="button" className="link-button" onClick={() => { setEditing(true); setError(''); setNote(''); }}>{admin.source === 'organization' ? 'Change' : 'Use your own'}</button>
       {admin.source === 'organization' && <>{' · '}<button type="button" className="link-button" disabled={pending === 'remove'} onClick={() => void removeClient()}>Remove</button></>}
     </p>}
+    {admin && status.configured && !editing && (admin.redirectUris ?? []).length > 0 && <div className="form-note drive-redirects">
+      <p>Google only signs in through redirect URIs registered on this client (Google Cloud → Credentials → the OAuth client → Authorized redirect URIs). Register every address people use, or Google answers <code>redirect_uri_mismatch</code>:</p>
+      <ul>{admin.redirectUris!.map(uri => <li key={uri}><span className="drive-redirect"><code>{uri}</code><Button icon={Copy} onClick={() => void copy(uri)}>Copy</Button></span></li>)}</ul>
+    </div>}
     {setup && <form className="identity-form drive-setup" onSubmit={saveClient} aria-label="Google OAuth client">
       <p><strong>Set up Google Drive for your organization</strong> (once, in Google Cloud):</p>
       <ol className="drive-steps">
