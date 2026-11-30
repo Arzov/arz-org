@@ -15,16 +15,16 @@ const stub = (status: object, extra: (path: string, init?: RequestInit) => Respo
   return fetchMock;
 };
 
-it('tells a person that an administrator has to set Google Drive up, and shows no setup to them', async () => {
+it('tells a person that the instance owner has to set Google Drive up, and shows no setup to them', async () => {
   stub({ configured: false, connected: false, needsReconnect: false, account: null });
   render(<GoogleDriveCard onSessionExpired={vi.fn()} />);
-  expect(await screen.findByText(/not set up for this organization yet/)).toBeInTheDocument();
+  expect(await screen.findByText(/not set up for this organization yet\. The owner of this instance/)).toBeInTheDocument();
   expect(screen.getByRole('status')).toHaveTextContent('Not set up');
   expect(screen.queryByLabelText('Client ID')).toBeNull();
   expect(screen.queryByRole('button', { name: /Connect Google Drive/ })).toBeNull();
 });
 
-it('lets an administrator add the organization client with the redirect address to copy, and never shows the secret again', async () => {
+it('lets the instance owner add the organization client with the redirect address to copy, and never shows the secret again', async () => {
   let configured = false;
   const fetchMock = stub({}, (path, init) => {
     if (path === '/api/connections/google-drive/client' && init?.method === 'PUT') { configured = true; return json({ validated: true }); }
@@ -66,6 +66,10 @@ it('connects by sending the person to Google, and disconnects', async () => {
   render(<GoogleDriveCard onSessionExpired={vi.fn()} navigate={navigate} />);
   expect(await screen.findByText('ada@company.example')).toBeInTheDocument();
   expect(screen.getByRole('status')).toHaveTextContent('Connected');
+  // Another account replaces this one through Google's account chooser, without disconnecting first.
+  navigate.mockClear();
+  await userEvent.click(screen.getByRole('button', { name: 'Change account' }));
+  await waitFor(() => expect(navigate).toHaveBeenCalledWith('https://accounts.google.com/o/oauth2/v2/auth?state=abc'));
   await userEvent.click(screen.getByRole('button', { name: 'Disconnect' }));
   expect(await screen.findByRole('button', { name: 'Connect Google Drive' })).toBeInTheDocument();
 });

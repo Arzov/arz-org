@@ -47,7 +47,11 @@ const failureText = (error: unknown, fallback: string) => error instanceof ApiEr
 const WORK_ROOT_KEY = 'zorg.local.workRoot';
 
 /** What the local runner is doing now, shown in the agent's work block. */
-export interface LocalWork { active: boolean; waiting: boolean; attention: boolean; step: string; detail?: string }
+export interface LocalWork {
+  active: boolean; waiting: boolean; attention: boolean; step: string; detail?: string;
+  /** The agent-guided action's state, so the chat can tell an approval on screen from one that never arrived. */
+  guided?: string;
+}
 
 /**
  * The Chats-level local connection: one card with the command to start the runner, an approval for that computer,
@@ -473,7 +477,7 @@ function localWork(view: View, busy: boolean): LocalWork | null {
   const where = proposal?.target === 'container' ? 'in a container' : proposal?.target === 'device' ? 'on a device' : 'on your computer';
   const detail = job?.activity?.at(-1)?.text;
   const waiting = !!live && (live.status === 'awaiting_source_approval' || live.status === 'awaiting_approval' || state === 'awaiting_approval');
-  const base = { waiting, attention: false, ...(detail ? { detail } : {}) };
+  const base = { waiting, attention: false, ...(detail ? { detail } : {}), ...(state ? { guided: state } : {}) };
   if (job?.status === 'stop_requested' || services.some(service => service.status === 'stop_requested')) return { ...base, waiting: false, active: online, attention: !online, step: online ? 'Stopping local actions and services…' : 'Local stop requested; runner offline, shutdown unconfirmed' };
   if (job?.status === 'stopped' && !services.length) return { ...base, waiting: false, active: false, step: 'Local work stopped' };
   if (job?.status === 'failed') return { ...base, active: false, attention: true, step: `Local inspection failed${job.failure ? ` (${job.failure})` : ''}` };

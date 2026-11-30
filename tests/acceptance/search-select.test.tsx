@@ -32,3 +32,14 @@ it('scrolls only when the keyboard moves the active option', async () => {
   fireEvent.keyDown(input, { key: 'ArrowDown' });
   await waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
 });
+
+it('keeps what is typed when the parent re-renders with a new options list', async () => {
+  const { rerender } = render(<SearchSelect id="model" value="model-15" onChange={vi.fn()} options={options} ariaLabel="Model" />);
+  await userEvent.click(screen.getByRole('button', { name: 'Model' }));
+  await userEvent.type(await screen.findByRole('combobox'), 'Model 7');
+  // A chat refresh rebuilds the same options as a new array, and may move the selection.
+  rerender(<SearchSelect id="model" value="model-3" onChange={vi.fn()} options={options.map(option => ({ ...option }))} ariaLabel="Model" />);
+  expect(screen.getByRole('combobox')).toHaveValue('Model 7');
+  expect(screen.getAllByRole('option')).toHaveLength(1);
+  expect(screen.getByRole('option')).toHaveTextContent('Model 7');
+});

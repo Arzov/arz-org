@@ -3,7 +3,9 @@
 Zorg ships no Google credentials. Each organization brings its own Google OAuth client, and every person then connects with their
 own Google account, so Google decides which drives and files each person (and their agents) can reach.
 
-## One-time setup (an organization administrator, about 10 minutes)
+## One-time setup (the instance owner, about 10 minutes)
+
+The Google OAuth client is a server-wide setting, like publishing: only the owner of the Zorg instance (shown as **Owner** in Members) sees and changes it. Organization admins do not.
 
 1. In [Google Cloud](https://console.cloud.google.com), create a project and enable the **Google Drive API**.
 2. **OAuth consent screen:** choose **Internal** (Google Workspace). Internal apps need no Google verification and their tokens do not
@@ -17,7 +19,7 @@ own Google account, so Google decides which drives and files each person (and th
 5. If your Workspace restricts third-party apps, a Workspace administrator must also mark the client as trusted
    (Admin console → Security → API controls).
 
-Then everyone in the organization sees **Connect Google Drive** and signs in with their own account.
+Then everyone in the organization sees **Connect Google Drive** and signs in with their own account. Google always asks which account to use; once connected, **Change account** connects another one in its place.
 
 ## Operator default (optional)
 

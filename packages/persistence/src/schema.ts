@@ -219,6 +219,8 @@ export const chatArtifact = pgTable('chat_artifact', {
   source: text('source').$type<'upload' | 'generated'>().notNull(),
   runId: text('run_id'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+  /** When the owner pinned it; null when not pinned. */
+  pinnedAt: timestamp('pinned_at', { withTimezone: true }),
 }, table => [index('chat_artifact_session_idx').on(table.originSessionId), foreignKey({ columns: [table.organizationId, table.projectKey], foreignColumns: [taskProject.organizationId, taskProject.key] }).onDelete('restrict'), check('chat_artifact_source_check', sql`${table.source} in ('upload', 'generated')`), check('chat_artifact_size_check', sql`${table.size} >= 0 AND ${table.size} <= 10485760`)]);
 
 export const artifactRunContext = pgTable('artifact_run_context', {

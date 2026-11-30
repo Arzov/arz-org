@@ -14,7 +14,13 @@ it('lets the agent read only its own pinned guided job and submit an inert propo
   expect(await tools.read_local_review_file!.execute({ jobId: id, path: 'README.md' }, actor)).toMatchObject({ content: 'Project setup instructions', revision: sha });
   expect(readRevisionFile).toHaveBeenCalledWith('Acme/demo', sha, 'README.md');
   const fields = { jobId: id, executable: 'python3', args: ['--version'], cwd: '.', shell: false, target: 'host', network: 'none', privilege: 'user', effects: ['Read version'] };
-  expect(await tools.propose_local_action!.execute(fields, actor)).toEqual({ proposal: { digest: 'd'.repeat(64) } });
+  // The agent learns whether the approval card is really on screen.
+  getJob.mockReturnValueOnce({ mode: 'guided', repository: 'Acme/demo', commitSha: sha, guided: { state: 'awaiting_approval' } } as never);
+  expect(await tools.propose_local_action!.execute(fields, actor)).toMatchObject({ proposal: { digest: 'd'.repeat(64) }, approvalCard: 'shown' });
+  getJob.mockReturnValueOnce({ mode: 'guided', repository: 'Acme/demo', commitSha: sha, guided: { state: 'awaiting_proposal' } } as never);
+  expect(await tools.propose_local_action!.execute(fields, actor)).toMatchObject({ approvalCard: 'not shown', next: expect.stringMatching(/Do not tell the person to approve/) });
+  proposeGuided.mockImplementationOnce(() => { throw new Error('Guided analysis is not ready'); });
+  await expect(tools.propose_local_action!.execute(fields, actor)).rejects.toThrow(/Guided analysis is not ready\. No approval card was shown/);
   expect(proposeGuided).toHaveBeenCalledWith(actor, id, expect.objectContaining({ executable: 'python3' }));
 });
 
