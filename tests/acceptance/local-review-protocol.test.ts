@@ -1,3 +1,4 @@
+import { eq } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -164,6 +165,8 @@ describe('local review protocol refusals', () => {
     await store.db.insert(schema.user).values({ id: randomUUID(), name: 'Backup Admin', email: 'backup-admin@example.com', role: 'collaborator', instanceOwner: false, emailVerified: false, mustChangePassword: false, createdAt: now, updatedAt: now });
     const backup = await store.findUser('backup-admin@example.com');
     await store.db.insert(schema.membership).values({ organizationId, userId: backup!.id, role: 'admin', createdAt: now });
+    // The instance owner is never removed; this person stands for any member who loses their place.
+    await store.db.update(schema.user).set({ instanceOwner: false }).where(eq(schema.user.id, owner!.id));
     await store.organizations.remove(organizationId, owner!.id);
     expect((await app.inject({ method: 'POST', url: '/api/local-review/pairings/claim', payload: { code: pairing.code, capabilities } })).statusCode).toBe(401);
   });

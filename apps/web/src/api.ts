@@ -62,6 +62,9 @@ export interface User {
 }
 
 export const roleLabels: Record<Role, string> = { admin: 'Admin', collaborator: 'Collaborator' };
+/** The person who owns the whole instance: an admin everywhere, and the only one who changes server-wide settings (publishing, the Google OAuth client). */
+export const OWNER_LABEL = 'Owner';
+export const userRoleLabel = (user: Pick<User, 'role' | 'instanceOwner'>) => user.instanceOwner ? OWNER_LABEL : roleLabels[user.role];
 
 /** Validates a session user and adopts its active organization for later requests. */
 export function acceptSession(data: { user?: User } | null): User {

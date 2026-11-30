@@ -98,7 +98,7 @@ describe('organizations: first-run setup, memberships, roles and isolation', () 
     expect((await call('GET', '/api/session', owner, undefined, 'missing')).json().user.organization).toMatchObject({ key: 'ACM' });
   });
 
-  it('invites as collaborator, manages roles, and always keeps one admin', async () => {
+  it('invites as collaborator, manages roles, and never demotes or removes the instance owner', async () => {
     const { owner } = await setUp();
     const token = await invite(owner, 'member@example.com');
     expect((await call('GET', `/api/invitations/${token}`)).json()).toEqual({ organization: { name: 'Arzov' }, email: 'member@example.com', existingAccount: false });
@@ -114,18 +114,22 @@ describe('organizations: first-run setup, memberships, roles and isolation', () 
     // Collaborators cannot invite or manage roles.
     expect((await call('POST', '/api/invitations', member, { email: 'x@example.com', name: 'X' })).statusCode).toBe(403);
     expect((await call('PATCH', `/api/organization/members/${ownerId}`, member, { role: 'collaborator' })).statusCode).toBe(403);
-    // The last admin cannot be demoted or removed; a second admin makes it possible.
-    expect((await call('PATCH', `/api/organization/members/${ownerId}`, owner, { role: 'collaborator' })).json()).toEqual({ error: 'An organization needs at least one admin.' });
+    // The instance owner is listed as such and always stays an admin of the organization: nobody, not even they, demotes or removes them.
+    expect(members[0]).toMatchObject({ instanceOwner: true });
+    expect(members[1]).toMatchObject({ instanceOwner: false });
+    expect((await call('PATCH', `/api/organization/members/${ownerId}`, owner, { role: 'collaborator' })).json()).toEqual({ error: 'The owner of this instance is always an admin.' });
     expect((await call('DELETE', `/api/organization/members/${ownerId}`, owner)).statusCode).toBe(409);
     expect((await call('PATCH', `/api/organization/members/${memberId}`, owner, { role: 'admin' })).json().member).toMatchObject({ role: 'admin', you: false });
-    expect((await call('PATCH', `/api/organization/members/${ownerId}`, owner, { role: 'collaborator' })).json().member).toMatchObject({ role: 'collaborator', you: true });
+    expect((await call('PATCH', `/api/organization/members/${ownerId}`, member, { role: 'collaborator' })).statusCode).toBe(409);
+    expect((await call('DELETE', `/api/organization/members/${ownerId}`, member)).json()).toEqual({ error: 'The owner of this instance cannot be removed.' });
     expect((await call('PATCH', `/api/organization/members/${ownerId}`, member, { role: 'owner' })).statusCode).toBe(400);
     expect((await call('PATCH', '/api/organization/members/missing', member, { role: 'admin' })).statusCode).toBe(404);
-    expect((await call('DELETE', `/api/organization/members/${ownerId}`, member)).json()).toEqual({ removed: true });
-    expect((await call('DELETE', '/api/organization/members/missing', member)).statusCode).toBe(404);
+    expect((await call('PATCH', `/api/organization/members/${memberId}`, owner, { role: 'collaborator' })).json().member).toMatchObject({ role: 'collaborator' });
+    expect((await call('DELETE', `/api/organization/members/${memberId}`, owner)).json()).toEqual({ removed: true });
+    expect((await call('DELETE', '/api/organization/members/missing', owner)).statusCode).toBe(404);
     // Without memberships the person is signed in but acts in no organization.
-    expect((await call('GET', '/api/session', owner)).json().user).toMatchObject({ organization: null, organizations: [] });
-    expect((await call('GET', '/api/tasks', owner)).statusCode).toBe(403);
+    expect((await call('GET', '/api/session', member)).json().user).toMatchObject({ organization: null, organizations: [] });
+    expect((await call('GET', '/api/tasks', member)).statusCode).toBe(403);
   });
 
   it('lets an existing account join another organization only when signed in as the invited email', async () => {

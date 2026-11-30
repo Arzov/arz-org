@@ -16,7 +16,7 @@ const LIMIT = 10 * 1024 * 1024;
 const VERSIONS = 3;
 const validName = (name: string) => name.length > 0 && Buffer.byteLength(name) <= 200 && name !== '.' && name !== '..' && !/[\\/\x00-\x1f\x7f]/.test(name);
 const input = z.strictObject({ name: z.string().refine(validName), base64: z.string() });
-const dto = ({ ownerId: _owner, organizationId: _org, ...row }: ArtifactRow) => ({ ...row, createdAt: row.createdAt.toISOString() });
+const dto = ({ ownerId: _owner, organizationId: _org, ...row }: ArtifactRow) => ({ ...row, createdAt: row.createdAt.toISOString(), pinnedAt: row.pinnedAt?.toISOString() ?? null });
 export type Artifact = ReturnType<typeof dto>;
 const bad = () => new TaskError(400, 'Invalid artifact');
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -114,7 +114,7 @@ export function createArtifactActions({ persistence, root, now }: { persistence:
       }
     }
     const id = randomUUID();
-    const row: ArtifactRow = { id, ownerId: owner.id, organizationId: owner.organizationId, projectKey, originSessionId: origin?.sessionId ?? null, name, size: bytes.length, mime: mime(name), sha256: createHash('sha256').update(bytes).digest('hex'), source, runId: origin?.runId ?? null, createdAt: now() };
+    const row: ArtifactRow = { id, ownerId: owner.id, organizationId: owner.organizationId, projectKey, originSessionId: origin?.sessionId ?? null, name, size: bytes.length, mime: mime(name), sha256: createHash('sha256').update(bytes).digest('hex'), source, runId: origin?.runId ?? null, createdAt: now(), pinnedAt: null };
     let written = false;
     try {
       return dto(await persistence.artifacts.save(row, async () => {
@@ -256,6 +256,7 @@ export function createArtifactActions({ persistence, root, now }: { persistence:
       return { removed: true };
     },
     readForChat: readInChat,
+    async pin(owner: Owner, id: string, pinned: boolean) { return dto(await persistence.artifacts.pin(owner, id, pinned ? now() : null)); },
     async move(owner: Owner, id: string, projectKey: string | null) {
       await persistence.artifacts.get(owner, id);
       await project(owner, projectKey);
@@ -413,6 +414,11 @@ export function registerArtifactRoutes(server: FastifyInstance, { actions, autho
     const parsed = z.strictObject({ projectKey }).safeParse(request.body);
     if (!parsed.success) throw bad();
     return { artifact: await actions.move(owner, params(request).id, parsed.data.projectKey) };
+  }));
+  server.put('/api/artifacts/:id/pin', route(async (request, _reply, owner) => {
+    const parsed = z.strictObject({ pinned: z.boolean() }).safeParse(request.body);
+    if (!parsed.success) throw bad();
+    return { artifact: await actions.pin(owner, params(request).id, parsed.data.pinned) };
   }));
   server.delete('/api/artifacts/:id', route(async (request, _reply, owner) => {
     if (!z.strictObject({ confirmation: z.literal('delete') }).safeParse(request.body).success) throw bad();
