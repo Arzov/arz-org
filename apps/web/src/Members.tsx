@@ -1,6 +1,6 @@
 import { Copy, MailX, UserMinus } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { ApiError, failureMessage, request, roleLabels, type Role, type User } from './api';
+import { ApiError, failureMessage, OWNER_LABEL, request, roleLabels, type Role, type User } from './api';
 import { Modal } from './Modal';
 import { Badge } from './ui/Badge';
 import { Button } from './ui/Button';
@@ -10,7 +10,7 @@ import { Notice } from './ui/Notice';
 import { PageHeader } from './ui/PageHeader';
 import { Select } from './ui/Select';
 
-interface Member { userId: string; name: string; email: string; role: Role; joinedAt: string; you: boolean }
+interface Member { userId: string; name: string; email: string; role: Role; joinedAt: string; you: boolean; instanceOwner?: boolean }
 interface PendingInvitation { email: string; name: string; role: Role; expiresAt: string; expired: boolean; invitationToken: string | null }
 const day = (value: string) => new Date(value).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
 const roleOptions = (Object.keys(roleLabels) as Role[]).map(value => ({ value, label: roleLabels[value] }));
@@ -188,10 +188,12 @@ export function MembersPage({ user, onSessionExpired, onRoleChange }: { user: Us
           <span className="member-email">{member.email}</span>
         </div>
         <span className="member-joined">Joined <time dateTime={member.joinedAt}>{new Date(member.joinedAt).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}</time></span>
-        {admin
+        {member.instanceOwner
+          ? <Badge tone="solid">{OWNER_LABEL}</Badge>
+          : admin
           ? <Select id={`member-role-${member.userId}`} compact ariaLabel={`Role for ${member.name}`} value={member.role} options={roleOptions} onChange={value => void changeRole(member, value as Role)} />
           : <Badge tone={member.role === 'admin' ? 'solid' : 'neutral'}>{roleLabels[member.role]}</Badge>}
-        {admin && !member.you ? <Menu label={`Actions for ${member.name}`} actions={[{ label: 'Remove from organization', icon: UserMinus, danger: true, onSelect: () => { setRemoveError(''); setRemoving(member); } }]} /> : <span />}
+        {admin && !member.you && !member.instanceOwner ? <Menu label={`Actions for ${member.name}`} actions={[{ label: 'Remove from organization', icon: UserMinus, danger: true, onSelect: () => { setRemoveError(''); setRemoving(member); } }]} /> : <span />}
       </li>)}
         {admin && invitations.map(invitation => <li className="member-row is-pending" key={`invitation-${invitation.email}`}>
           <span className="avatar" aria-hidden="true">{invitation.name.slice(0, 1).toUpperCase()}</span>

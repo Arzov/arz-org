@@ -18,7 +18,8 @@ export class GoogleDriveError extends Error {
   constructor(readonly statusCode: number, message: string) { super(message); }
 }
 
-export interface GoogleDriveActor { id: string; organizationId: string; role: string }
+/** `instanceOwner`: the owner of the whole instance, the only one who sets the Google OAuth client (a server-wide setting, like publishing). */
+export interface GoogleDriveActor { id: string; organizationId: string; role: string; instanceOwner?: boolean }
 
 /**
  * Each organization brings its own Google OAuth client, so Zorg ships no Google credentials and ties nobody to a Google project.
@@ -57,12 +58,12 @@ export function createGoogleDrive(options: {
     const response = await call(TOKEN, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: form(values) });
     return { ok: response.ok, body: await response.json().catch(() => ({})) as Record<string, unknown> };
   }
-  const needAdmin = (actor: GoogleDriveActor) => { if (actor.role !== 'admin') throw new GoogleDriveError(403, 'Administrator required'); };
+  const needOwner = (actor: GoogleDriveActor) => { if (!actor.instanceOwner) throw new GoogleDriveError(403, 'Only the owner of this instance can change the Google OAuth client'); };
 
   return {
     resolveOrigin,
     redirectFor,
-    /** What the person sees about Drive here; administrators also get what they need to set the client up. */
+    /** What the person sees about Drive here; the instance owner also gets what they need to set the client up. */
     async status(actor: GoogleDriveActor, origin?: string) {
       const redirectUri = redirectFor(resolveOrigin(origin));
       const client = await resolveClient(actor.organizationId);
@@ -72,12 +73,14 @@ export function createGoogleDrive(options: {
         connected: !!connection && !connection.needsReconnect,
         needsReconnect: !!connection?.needsReconnect,
         account: connection?.accountEmail ?? null,
-        ...actor.role === 'admin' ? { admin: { source: client?.source ?? null, clientId: client?.clientId ?? null, updatedAt: client?.updatedAt?.toISOString() ?? null, redirectUri, scopes: SCOPES.filter((scope) => scope.startsWith('https://')) } } : {},
+        ...actor.instanceOwner ? { admin: { source: client?.source ?? null, clientId: client?.clientId ?? null, updatedAt: client?.updatedAt?.toISOString() ?? null, redirectUri,
+          // Every address this server answers on (local and published): Google only accepts a redirect it has registered, one per address.
+          redirectUris: [...new Set([baseOrigin, ...options.origins?.() ?? []])].map(redirectFor), scopes: SCOPES.filter((scope) => scope.startsWith('https://')) } } : {},
       };
     },
     /** Saves the organization's client after asking Google whether it recognizes it: a wrong ID or secret is refused, an unreachable Google is not. */
     async saveClient(actor: GoogleDriveActor, input: { clientId: string; clientSecret: string }, origin?: string) {
-      needAdmin(actor);
+      needOwner(actor);
       const clientId = input.clientId.trim();
       const clientSecret = input.clientSecret.trim();
       if (!CLIENT_ID.test(clientId)) throw new GoogleDriveError(400, 'The client ID looks wrong: it ends with .apps.googleusercontent.com.');
@@ -98,7 +101,7 @@ export function createGoogleDrive(options: {
       return { validated };
     },
     async removeClient(actor: GoogleDriveActor) {
-      needAdmin(actor);
+      needOwner(actor);
       await store.removeClient(actor.organizationId);
       tokens.clear();
       return { removed: true };
@@ -107,7 +110,7 @@ export function createGoogleDrive(options: {
     async startConnect(actor: GoogleDriveActor, origin?: string) {
       const returnOrigin = resolveOrigin(origin);
       const client = await resolveClient(actor.organizationId);
-      if (!client) throw new GoogleDriveError(409, 'Google Drive is not set up for this organization. An administrator has to add its Google OAuth client first.');
+      if (!client) throw new GoogleDriveError(409, 'Google Drive is not set up for this organization. The owner of this instance has to add its Google OAuth client first.');
       const now = options.now().getTime();
       for (const [state, entry] of pending) if (entry.expires < now) pending.delete(state);
       if (pending.size > 1000) throw new GoogleDriveError(429, 'Too many pending sign-ins');
@@ -116,7 +119,7 @@ export function createGoogleDrive(options: {
       pending.set(state, { organizationId: actor.organizationId, userId: actor.id, verifier, origin: returnOrigin, expires: now + STATE_TTL });
       const url = new URL(AUTHORIZE);
       for (const [name, value] of Object.entries({
-        client_id: client.clientId, redirect_uri: redirectFor(returnOrigin), response_type: 'code', scope: SCOPES.join(' '), access_type: 'offline', prompt: 'consent',
+        client_id: client.clientId, redirect_uri: redirectFor(returnOrigin), response_type: 'code', scope: SCOPES.join(' '), access_type: 'offline', prompt: 'select_account consent',
         include_granted_scopes: 'true', state, code_challenge: createHash('sha256').update(verifier).digest('base64url'), code_challenge_method: 'S256',
       })) url.searchParams.set(name, value);
       return { url: url.toString() };
@@ -201,8 +204,8 @@ export function registerGoogleDriveRoutes(server: FastifyInstance, options: {
   };
   const clientInput = z.strictObject({ clientId: z.string().min(1).max(300), clientSecret: z.string().min(1).max(300) });
   server.get('/api/connections/google-drive', route(false, async (request, reply, actor) => { reply.header('Cache-Control', 'no-store'); return drive.status(actor, originOf(request)); }));
-  server.put('/api/connections/google-drive/client', route(true, async (request, _reply, actor) => drive.saveClient(actor, clientInput.parse(request.body), originOf(request))));
-  server.delete('/api/connections/google-drive/client', route(true, async (_request, _reply, actor) => drive.removeClient(actor)));
+  server.put('/api/connections/google-drive/client', route(false, async (request, _reply, actor) => drive.saveClient(actor, clientInput.parse(request.body), originOf(request))));
+  server.delete('/api/connections/google-drive/client', route(false, async (_request, _reply, actor) => drive.removeClient(actor)));
   server.post('/api/connections/google-drive/connect', route(false, async (request, _reply, actor) => drive.startConnect(actor, originOf(request))));
   server.post('/api/connections/google-drive/disconnect', route(false, async (_request, _reply, actor) => drive.disconnect(actor)));
   // Google sends the browser here: back to Connectors, with what happened in the address for the page to show once.

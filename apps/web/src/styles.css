@@ -656,7 +656,7 @@ textarea.mono, input.mono { font-family: var(--font-mono); font-size: var(--text
 .local-device-list > p { margin: 0; }
 .local-device-list > ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
 .local-device-list > ul > li { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 10px; display: grid; gap: 6px; min-width: 0; }
-.local-device-list > ul > li.is-selected { border-color: var(--accent, var(--text)); }
+.local-device-list > ul > li.is-selected { border-color: var(--text); }
 .local-device-header { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: var(--text-sm); }
 .local-device-list p { margin: 0; }
 .local-services { display: grid; gap: 8px; min-width: 0; }
@@ -862,6 +862,9 @@ textarea.mono, input.mono { font-family: var(--font-mono); font-size: var(--text
 .artifacts-panel { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .artifact-search { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .artifact-search input { flex: 1; min-width: 100px; width: 100%; }
+.artifact-pinned-filter { display: inline-flex; align-items: center; gap: 4px; font-size: var(--text-xs); color: var(--muted); border-radius: 999px; padding: 4px 10px; }
+.artifact-pinned-filter.is-active { background: var(--selected); color: var(--text); }
+.artifact-pin { flex: none; margin-right: 6px; vertical-align: -1px; color: var(--text); }
 .artifact-link-filter { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; font-size: var(--text-xs); color: var(--muted); }
 .artifact-upload { display: inline-flex; align-items: center; justify-content: center; gap: 6px; margin: 0; width: fit-content; max-width: 100%; position: relative; font-size: var(--text-sm); font-weight: 500; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 6px 10px; cursor: pointer; }
 .artifact-upload:hover { background: var(--surface-2, var(--surface)); }
@@ -985,6 +988,8 @@ textarea.mono, input.mono { font-family: var(--font-mono); font-size: var(--text
 .drive-steps { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: var(--text-sm); }
 .drive-redirect { display: flex; align-items: center; gap: 8px; margin-top: 4px; min-width: 0; }
 .drive-redirect code { min-width: 0; overflow-wrap: anywhere; }
+.drive-redirects p { margin: 0; }
+.drive-redirects ul { margin: 4px 0 0; padding: 0; list-style: none; }
 
 /* Google Cloud connector: the default project. */
 .gcloud-project { display: grid; gap: 6px; }

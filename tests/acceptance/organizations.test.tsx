@@ -391,6 +391,17 @@ describe('organization switcher', () => {
     await waitFor(() => expect(changed).toHaveBeenCalledWith(expect.objectContaining({ role: 'collaborator' })));
   });
 
+  it('shows the instance owner as Owner, with no role picker or removal for anyone', async () => {
+    server(url => url === '/api/organization/members' ? json({ members: [{ ...members[0], instanceOwner: true }, ...members.slice(1)] }) : undefined);
+    render(<Workspace user={{ ...admin, instanceOwner: true }} onSessionExpired={vi.fn()} />);
+    const list = await screen.findByRole('list', { name: 'Members' });
+    const owner = within(list).getByText('Ada Admin').closest('li')!;
+    expect(within(owner).getByText('Owner')).toBeTruthy();
+    expect(screen.queryByLabelText('Role for Ada Admin')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Actions for Ada Admin' })).toBeNull();
+    expect(await screen.findByLabelText('Role for Bob Builder')).toBeTruthy();
+  });
+
   it('reports load failures, expired sessions and invitation conflicts', async () => {
     let status = 503;
     const expired = vi.fn();

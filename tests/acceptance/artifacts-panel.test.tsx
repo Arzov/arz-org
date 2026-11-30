@@ -91,3 +91,24 @@ it('shows only an artifact selected from a chat link, with a way back to all fil
   await userEvent.click(screen.getByRole('button', { name: 'Show all artifacts' }));
   expect(screen.getByText('other.txt')).toBeInTheDocument();
 });
+
+it('pins an artifact from its menu, lists pinned ones first and filters to them', async () => {
+  const fetchMock = vi.fn(async (path: string, init?: RequestInit) => path.endsWith('/pin')
+    ? json({ artifact: artifact({ id: 'old', name: 'old.txt', createdAt: '2026-11-01T10:00:00Z', pinnedAt: JSON.parse(String(init?.body)).pinned ? '2026-11-29T10:00:00Z' : null }) })
+    : json({ artifacts: [artifact({ id: 'old', name: 'old.txt', createdAt: '2026-11-01T10:00:00Z' }), artifact({ id: 'new', name: 'new.txt', createdAt: '2026-11-03T10:00:00Z' })] }));
+  vi.stubGlobal('fetch', fetchMock);
+  render(<ArtifactsPanel projects={projects} onOpen={vi.fn()} onSessionExpired={vi.fn()} />);
+  await screen.findByText('new.txt');
+  const names = () => screen.getAllByRole('listitem').map(row => row.querySelector('.artifact-name')?.textContent);
+  expect(names()).toEqual(['new.txt', 'old.txt']);
+  await userEvent.click(screen.getByRole('button', { name: 'Actions for old.txt' }));
+  await userEvent.click(await screen.findByRole('menuitem', { name: 'Pin' }));
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/artifacts/old/pin', expect.objectContaining({ method: 'PUT', body: JSON.stringify({ pinned: true }) })));
+  await waitFor(() => expect(names()).toEqual(['old.txt', 'new.txt']));
+  expect(screen.getByRole('img', { name: 'Pinned' })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Pinned' }));
+  expect(names()).toEqual(['old.txt']);
+  await userEvent.click(screen.getByRole('button', { name: 'Actions for old.txt' }));
+  await userEvent.click(await screen.findByRole('menuitem', { name: 'Unpin' }));
+  expect(await screen.findByText(/No pinned artifacts yet/)).toBeInTheDocument();
+});
