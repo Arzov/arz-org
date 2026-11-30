@@ -49,15 +49,20 @@ async function world(fake: ReturnType<typeof google>, instanceClient?: { clientI
   const persistence = await openPersistence(await connectionFor(join(directory, 'app.db')));
   let clock = new Date('2026-11-08T12:00:00Z');
   const drive = createGoogleDrive({ persistence, authSecret: settings().authSecret, baseUrl: origin, now: () => clock, fetch: fake.fetchMock as never, instanceClient });
-  const admin = { id: user.id as string, organizationId: user.organization.id as string, role: 'admin' };
-  return { drive, persistence, admin, person: { ...admin, id: 'another-person', role: 'collaborator' }, advance: (ms: number) => { clock = new Date(clock.getTime() + ms); } };
+  // The bootstrap account owns the instance: the only one who sets the Google OAuth client.
+  const admin = { id: user.id as string, organizationId: user.organization.id as string, role: 'admin', instanceOwner: true };
+  return { drive, persistence, admin, person: { ...admin, id: 'another-person', role: 'collaborator', instanceOwner: false }, otherAdmin: { ...admin, id: 'another-admin', instanceOwner: false }, advance: (ms: number) => { clock = new Date(clock.getTime() + ms); } };
 }
 const stateOf = (url: string) => new URL(url).searchParams.get('state')!;
 
-it('lets only an administrator set the organization client, refuses what Google rejects, and keeps the secret sealed', async () => {
+it('lets only the instance owner set the organization client, refuses what Google rejects, and keeps the secret sealed', async () => {
   const bad = google(values => ({ status: 401, body: { error: 'invalid_client' } }));
-  const { drive, persistence, admin, person } = await world(bad);
+  const { drive, persistence, admin, person, otherAdmin } = await world(bad);
   await expect(drive.saveClient(person, { clientId: CLIENT, clientSecret: SECRET })).rejects.toMatchObject({ statusCode: 403 });
+  // An organization admin who does not own the instance can neither see nor change the client, like publishing.
+  await expect(drive.saveClient(otherAdmin, { clientId: CLIENT, clientSecret: SECRET })).rejects.toMatchObject({ statusCode: 403 });
+  await expect(drive.removeClient(otherAdmin)).rejects.toMatchObject({ statusCode: 403 });
+  expect(await drive.status(otherAdmin)).not.toHaveProperty('admin');
   await expect(drive.saveClient(admin, { clientId: 'nope', clientSecret: SECRET })).rejects.toMatchObject({ statusCode: 400 });
   await expect(drive.saveClient(admin, { clientId: CLIENT, clientSecret: 'short' })).rejects.toMatchObject({ statusCode: 400 });
   await expect(drive.saveClient(admin, { clientId: CLIENT, clientSecret: SECRET })).rejects.toThrow(/did not accept/);

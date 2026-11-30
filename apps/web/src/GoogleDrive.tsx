@@ -82,10 +82,12 @@ export function GoogleDriveCard({ onSessionExpired, navigate = url => window.loc
     {outcome && <p className={outcome.tone === 'error' ? 'error' : 'notice'} role="status">{outcome.text}</p>}
     {status.connected && <p><code>{status.account}</code></p>}
     {status.needsReconnect && <p className="notice is-warning" role="status">Google ended this connection (access was revoked or expired). Connect again to keep using Drive.</p>}
-    {!status.configured && !admin && <p className="form-note">Google Drive is not set up for this organization yet. An administrator has to add its Google OAuth client first.</p>}
+    {!status.configured && !admin && <p className="form-note">Google Drive is not set up for this organization yet. The owner of this instance has to add its Google OAuth client first.</p>}
     {status.configured && <div className="form-actions">
       {status.connected
-        ? <Button disabled={pending === 'disconnect'} onClick={() => void disconnect()}>Disconnect</Button>
+        // Google asks which account to use, so another one can replace this connection without disconnecting first.
+        ? <><Button disabled={pending === 'connect'} onClick={() => void connect()}>{pending === 'connect' ? 'Opening Google…' : 'Change account'}</Button>
+          <Button disabled={pending === 'disconnect'} onClick={() => void disconnect()}>Disconnect</Button></>
         : <Button variant="primary" disabled={pending === 'connect'} onClick={() => void connect()}>{pending === 'connect' ? 'Opening Google…' : status.needsReconnect ? 'Reconnect Google Drive' : 'Connect Google Drive'}</Button>}
     </div>}
     {admin && status.configured && !editing && <p className="form-note">

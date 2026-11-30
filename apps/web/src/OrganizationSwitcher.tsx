@@ -1,7 +1,7 @@
 import { Check, ChevronsUpDown } from 'lucide-react';
 import { DropdownMenu } from 'radix-ui';
 import { useState } from 'react';
-import { ApiError, acceptSession, failureMessage, request, roleLabels, type User } from './api';
+import { ApiError, acceptSession, failureMessage, request, roleLabels, userRoleLabel, type User } from './api';
 import { Badge } from './ui/Badge';
 import { Notice } from './ui/Notice';
 
@@ -14,7 +14,7 @@ export function OrganizationSwitcher({ user, onSessionChange, onSessionExpired }
   const summary = <>
     {active?.logo ? <img className="workspace-monogram is-photo" src={active.logo} alt="" />
       : <span className="workspace-monogram" aria-hidden="true">{name.slice(0, 1).toUpperCase()}</span>}
-    <span className="organization-summary"><strong>{name}</strong><span>{roleLabels[user.role]}</span></span>
+    <span className="organization-summary"><strong>{name}</strong><span>{userRoleLabel(user)}</span></span>
   </>;
 
   async function switchTo(organizationId: string) {

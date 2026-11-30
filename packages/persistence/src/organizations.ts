@@ -5,7 +5,8 @@ import * as schema from './schema.ts';
 
 export type OrganizationRole = 'admin' | 'collaborator';
 export interface Organization { id: string; key: string; name: string; description: string; logoUpdatedAt: string | null; createdAt: string }
-export interface Member { userId: string; name: string; email: string; role: OrganizationRole; joinedAt: string }
+/** `instanceOwner`: the person who owns the whole Zorg instance (shown as Owner); their role and membership cannot be changed by others. */
+export interface Member { userId: string; name: string; email: string; role: OrganizationRole; joinedAt: string; instanceOwner: boolean }
 
 export class OrganizationError extends Error {
   constructor(readonly statusCode: 400 | 403 | 404 | 409, message: string) { super(message); }
@@ -24,11 +25,12 @@ export function createOrganizationStore(transactions: Transactions, onCreated: (
   const { transaction } = transactions;
   const membership = async (organizationId: string, userId: string) => (await db().select().from(schema.membership)
     .where(and(eq(schema.membership.organizationId, organizationId), eq(schema.membership.userId, userId))))[0];
+  const owner = async (userId: string) => (await db().select({ instanceOwner: schema.user.instanceOwner }).from(schema.user).where(eq(schema.user.id, userId)))[0]?.instanceOwner ?? false;
   const admins = async (organizationId: string) => (await db().select({ total: count() }).from(schema.membership)
     .where(and(eq(schema.membership.organizationId, organizationId), eq(schema.membership.role, 'admin'))))[0]!.total;
 
   async function members(organizationId: string): Promise<Member[]> {
-    return (await db().select({ userId: schema.user.id, name: schema.user.name, email: schema.user.email, role: schema.membership.role, joinedAt: schema.membership.createdAt })
+    return (await db().select({ userId: schema.user.id, name: schema.user.name, email: schema.user.email, role: schema.membership.role, joinedAt: schema.membership.createdAt, instanceOwner: schema.user.instanceOwner })
       .from(schema.membership).innerJoin(schema.user, eq(schema.user.id, schema.membership.userId))
       .where(eq(schema.membership.organizationId, organizationId)).orderBy(asc(schema.membership.createdAt)))
       .map((row) => ({ ...row, joinedAt: row.joinedAt.toISOString() }));
@@ -104,6 +106,7 @@ export function createOrganizationStore(transactions: Transactions, onCreated: (
       return transaction(async () => {
         const current = await membership(organizationId, userId);
         if (!current) throw new OrganizationError(404, 'Member not found');
+        if (role !== 'admin' && await owner(userId)) throw new OrganizationError(409, 'The owner of this instance is always an admin.');
         if (current.role === 'admin' && role !== 'admin' && await admins(organizationId) === 1) throw new OrganizationError(409, 'An organization needs at least one admin.');
         await db().update(schema.membership).set({ role }).where(and(eq(schema.membership.organizationId, organizationId), eq(schema.membership.userId, userId)));
         return (await members(organizationId)).find((member) => member.userId === userId)!;
@@ -113,6 +116,7 @@ export function createOrganizationStore(transactions: Transactions, onCreated: (
       return transaction(async () => {
         const current = await membership(organizationId, userId);
         if (!current) throw new OrganizationError(404, 'Member not found');
+        if (await owner(userId)) throw new OrganizationError(409, 'The owner of this instance cannot be removed.');
         if (current.role === 'admin' && await admins(organizationId) === 1) throw new OrganizationError(409, 'An organization needs at least one admin.');
         await db().delete(schema.membership).where(and(eq(schema.membership.organizationId, organizationId), eq(schema.membership.userId, userId)));
         // Tasks they were responsible for here are free again.

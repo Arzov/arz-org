@@ -1,3 +1,4 @@
+import { eq } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -81,6 +82,8 @@ describe('paired local web review runner', () => {
     await store.db.insert(schema.user).values({ id: randomUUID(), name: 'Backup Admin', email: 'backup-admin@example.com', role: 'collaborator', instanceOwner: false, emailVerified: false, mustChangePassword: false, createdAt: now, updatedAt: now });
     const backup = await store.findUser('backup-admin@example.com');
     await store.db.insert(schema.membership).values({ organizationId, userId: backup!.id, role: 'admin', createdAt: now });
+    // The instance owner is never removed; this person stands for any member who loses their place.
+    await store.db.update(schema.user).set({ instanceOwner: false }).where(eq(schema.user.id, person!.id));
     await store.organizations.remove(organizationId, person!.id);
     const poll = await app.inject({ method: 'POST', url: '/api/local-review/runner/next', headers: { authorization: `Bearer ${local.token}` }, payload: {} });
     expect(poll.statusCode).toBe(401);
