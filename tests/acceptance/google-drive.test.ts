@@ -98,6 +98,8 @@ it('signs a person in with PKCE and a one-time state, and keeps only a sealed re
   expect(query.get('redirect_uri')).toBe(`${origin}/api/connections/google-drive/callback`);
   expect(query.get('scope')!.split(' ')).toEqual(['openid', 'email', DRIVE_SCOPE]);
   expect(query.get('access_type')).toBe('offline');
+  // Google shows the account chooser every time, so the person can connect another account.
+  expect(query.get('prompt')).toBe('select_account consent');
   expect(query.get('code_challenge_method')).toBe('S256');
 
   // Someone else cannot finish this sign-in, and a state works once.

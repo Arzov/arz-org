@@ -34,9 +34,12 @@ export function SearchSelect({ id, value, onChange, options, disabled, compact, 
     setActive(next);
   };
 
-  useEffect(() => {
-    if (open) { setQuery(''); setActive(Math.max(0, options.findIndex(option => option.value === value))); }
-  }, [open, options, value]);
+  // Opening starts a fresh search at the current choice. Only opening does: the parent rebuilds `options` on every render
+  // (a chat refreshes every few seconds), and resetting on that wiped what the person was typing.
+  function openChange(next: boolean) {
+    if (next) { setQuery(''); setActive(Math.max(0, options.findIndex(option => option.value === value))); }
+    setOpen(next);
+  }
 
   useEffect(() => {
     if (!open || !keyboardScroll.current) return;
@@ -57,7 +60,7 @@ export function SearchSelect({ id, value, onChange, options, disabled, compact, 
     else if (event.key === 'Escape') { event.preventDefault(); setOpen(false); }
   }
 
-  return <Popover.Root open={open} onOpenChange={setOpen}>
+  return <Popover.Root open={open} onOpenChange={openChange}>
     <Popover.Trigger asChild>
       <button type="button" id={id} className={`select-trigger${compact ? ' is-compact' : ''}`} aria-label={ariaLabel} disabled={disabled} aria-haspopup="listbox" aria-expanded={open}>
         {Icon && <Icon size={13} aria-hidden="true" />}

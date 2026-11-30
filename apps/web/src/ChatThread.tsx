@@ -165,8 +165,8 @@ const HistoryTurns = memo(function HistoryTurns({ thread, running, sending, stop
           <RunArtifactLinks sessionId={thread.session.id} runIds={[run.id, ...thread.runs.filter(entry => entry.parentRunId === run.id).map(entry => entry.id)]} answer={final.map(message => message.body).join('\n')} ready={run.status !== 'running'} onArtifact={onArtifact} onSessionExpired={onSessionExpired} />
           {latest && <div ref={approvalSlot} className="turn-approval" />}
           {latest && <ArtifactChangeCards sessionId={thread.session.id} ready={!running} refresh={thread.messages.length} onSessionExpired={onSessionExpired} />}
-          {latest && !running && localWork === null && steps.some(step => step.kind === 'tool' && step.text.includes('propose_local_action')) &&
-            <p className="notice is-warning">The local action the agent proposed is no longer available here; the server may have restarted or the proposal expired. Ask the agent to propose it again, and start the runner again if it stopped.</p>}
+          {latest && !running && localWork !== undefined && steps.some(step => step.kind === 'tool' && step.text.includes('propose_local_action')) && !localWork?.waiting && !['approved', 'running', 'result'].includes(localWork?.guided ?? '') &&
+            <p className="notice is-warning" role="status">There is no local action waiting for your approval: the agent's proposal did not go through, expired, or the server restarted. Ask the agent to propose it again, and start the runner again if it stopped.</p>}
           {run.status === 'failed' && run.error && (run.stopped
             ? <p className="notice">Stopped. Send a new message to continue.</p>
             : <p className="error"><CircleAlert size={16} aria-hidden="true" />{runFailure(run)}</p>)}

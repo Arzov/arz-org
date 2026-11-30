@@ -116,7 +116,7 @@ export function createGoogleDrive(options: {
       pending.set(state, { organizationId: actor.organizationId, userId: actor.id, verifier, origin: returnOrigin, expires: now + STATE_TTL });
       const url = new URL(AUTHORIZE);
       for (const [name, value] of Object.entries({
-        client_id: client.clientId, redirect_uri: redirectFor(returnOrigin), response_type: 'code', scope: SCOPES.join(' '), access_type: 'offline', prompt: 'consent',
+        client_id: client.clientId, redirect_uri: redirectFor(returnOrigin), response_type: 'code', scope: SCOPES.join(' '), access_type: 'offline', prompt: 'select_account consent',
         include_granted_scopes: 'true', state, code_challenge: createHash('sha256').update(verifier).digest('base64url'), code_challenge_method: 'S256',
       })) url.searchParams.set(name, value);
       return { url: url.toString() };

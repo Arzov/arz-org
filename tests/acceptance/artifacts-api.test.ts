@@ -91,6 +91,18 @@ it('renders only HTML artifacts, under a policy that allows no network, frames o
   expect(page.headers['x-frame-options']).toBe('DENY');
 });
 
+it('pins an artifact for its owner and lists pinned ones first', async () => {
+  const older = (await upload('older.txt')).json().artifact;
+  await upload('newer.txt');
+  expect(older.pinnedAt).toBeNull();
+  const pinned = await app.inject({ method: 'PUT', url: `/api/artifacts/${older.id}/pin`, headers: { origin, cookie }, payload: { pinned: true } });
+  expect(pinned.json().artifact.pinnedAt).toEqual(expect.any(String));
+  expect((await call('GET', '/api/artifacts')).json().artifacts.map((entry: { name: string }) => entry.name)).toEqual(['older.txt', 'newer.txt']);
+  const unpinned = await app.inject({ method: 'PUT', url: `/api/artifacts/${older.id}/pin`, headers: { origin, cookie }, payload: { pinned: false } });
+  expect(unpinned.json().artifact.pinnedAt).toBeNull();
+  expect((await app.inject({ method: 'PUT', url: `/api/artifacts/${older.id}/pin`, headers: { origin, cookie }, payload: { pinned: 'yes' } })).statusCode).toBe(400);
+});
+
 it('rejects unsafe names, forged generated attribution and invalid encodings', async () => {
   expect((await upload('../escape')).statusCode).toBe(400);
   expect((await call('POST', '/api/artifacts', { name: 'x', base64: 'not base64' })).statusCode).toBe(400);
