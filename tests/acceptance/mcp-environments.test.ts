@@ -18,19 +18,19 @@ describe('build and test environments through the agent tools', () => {
   const origin = 'http://localhost:3000';
   const password = 'Synthetic-Mcp-Password-2026!';
   let workspace: WorkspaceClient | undefined;
-  const settings = () => ({ workspace, workspacesRoot: join(directory, 'workspaces'),  databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-mcp-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, agentRunner: runner, mcpUrl: 'http://127.0.0.1:3000/api/mcp' });
+  const settings = () => ({ workspace, workspacesRoot: join(directory, 'workspaces'),  databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-mcp-key-not-real-credentials-only', bootstrapEmail: 'admin@aurora.local', bootstrapOrganization: { key: 'AUR', name: 'Aurora' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, agentRunner: runner, mcpUrl: 'http://127.0.0.1:3000/api/mcp' });
   let organization = '';
   const headers = () => ({ origin, cookie, ...organization ? { 'x-zorg-organization': organization } : {} });
 
   async function login(secret: string) {
-    const response = await app.inject({ method: 'POST', url: '/api/auth/sign-in/email', headers: { origin }, payload: { email: 'admin@arzov.local', password: secret } });
+    const response = await app.inject({ method: 'POST', url: '/api/auth/sign-in/email', headers: { origin }, payload: { email: 'admin@aurora.local', password: secret } });
     return response.cookies.map((entry) => `${entry.name}=${entry.value}`).join('; ');
   }
   beforeEach(async () => {
     duringRun = async () => undefined;
     organization = '';
     workspace = fake();
-    directory = await mkdtemp(join(tmpdir(), 'arz-mcp-test-'));
+    directory = await mkdtemp(join(tmpdir(), 'zorg-mcp-test-'));
     app = await createApp(settings());
     const initial = (await readFile(join(directory, 'initial'), 'utf8')).trim();
     cookie = await login(initial);
@@ -85,9 +85,9 @@ describe('build and test environments through the agent tools', () => {
     };
   }
   /** A worktree of the admin's in the organization's workspace folder, as worktree_create leaves it. */
-  async function worktree(id = 'abcd1234', path = join(directory, 'workspaces', 'ARZ', 'someone', 'acme', 'web', id)) {
+  async function worktree(id = 'abcd1234', path = join(directory, 'workspaces', 'AUR', 'someone', 'acme', 'web', id)) {
     const store = await openPersistence(await connectionFor(join(directory, 'app.db')));
-    const admin = (await store.findUser('admin@arzov.local'))!;
+    const admin = (await store.findUser('admin@aurora.local'))!;
     const organization = (await store.organizations.of(admin.id))[0]!;
     await mkdir(path, { recursive: true });
     await store.worktrees.in(organization.id).add({ id, userId: admin.id, repository: 'acme/web', branch: 'topic', taskId: null, path }, new Date());
@@ -99,14 +99,14 @@ describe('build and test environments through the agent tools', () => {
     await withRunToken(async (token) => {
       const spec = { packages: [{ name: 'nodejs', version: '22.*' }], services: [{ name: 'postgres', start: 'postgres -p "$PORT"' }], setup: ['npm ci'] };
       expect((await call(token, 'env_up', { worktree: 'abcd1234', spec })).data).toMatchObject({ id: 'abcd1234', services: [{ name: 'postgres', port: 30000 }] });
-      expect(workspace!.up).toHaveBeenCalledWith({ organization: 'ARZ', person: admin.id }, path, spec);
+      expect(workspace!.up).toHaveBeenCalledWith({ organization: 'AUR', person: admin.id }, path, spec);
       expect((await call(token, 'env_exec', { worktree: 'abcd1234', command: 'npm test', timeoutSeconds: 60 })).data).toMatchObject({ exitCode: 0, output: '12 passing' });
-      expect(workspace!.exec).toHaveBeenCalledWith({ organization: 'ARZ', person: admin.id }, path, 'npm test', 60_000, expect.any(Function));
+      expect(workspace!.exec).toHaveBeenCalledWith({ organization: 'AUR', person: admin.id }, path, 'npm test', 60_000, expect.any(Function));
       await call(token, 'env_exec', { worktree: 'abcd1234', command: 'npm test' });
       expect(workspace!.exec).toHaveBeenLastCalledWith(expect.anything(), path, 'npm test', undefined, expect.any(Function));
       expect((await call(token, 'env_status')).data).toEqual({ environments: [] });
       expect((await call(token, 'env_down', { worktree: 'abcd1234', remove: true })).data).toEqual({ stopped: true, removed: false });
-      expect(workspace!.down).toHaveBeenCalledWith({ organization: 'ARZ', person: admin.id }, path, true);
+      expect(workspace!.down).toHaveBeenCalledWith({ organization: 'AUR', person: admin.id }, path, true);
       await call(token, 'env_down', { worktree: 'abcd1234' });
       expect(workspace!.down).toHaveBeenLastCalledWith(expect.anything(), path, false);
     });
@@ -149,11 +149,11 @@ describe('build and test environments through the agent tools', () => {
       expect((await call(token, 'env_status')).data).toEqual({ error: 'The workspace is not running on this server.' });
     });
     const store = await openPersistence(await connectionFor(join(directory, 'app.db')));
-    const admin = (await store.findUser('admin@arzov.local'))!;
+    const admin = (await store.findUser('admin@aurora.local'))!;
     const actor = { id: admin.id, role: 'admin' as const, organizationId: (await store.organizations.of(admin.id))[0]!.id };
     const client = fake();
     await createEnvironmentActions({ persistence: store, workspace: client, workspacesRoot: join(directory, 'workspaces') }).forget(actor, path);
-    expect(client.down).toHaveBeenCalledWith({ organization: 'ARZ', person: admin.id }, path, true);
+    expect(client.down).toHaveBeenCalledWith({ organization: 'AUR', person: admin.id }, path, true);
     (client.down as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error('gone'));
     await expect(createEnvironmentActions({ persistence: store, workspace: client, workspacesRoot: join(directory, 'workspaces') }).forget(actor, path)).resolves.toBeUndefined();
     await expect(createEnvironmentActions({ persistence: store }).forget(actor, path)).resolves.toBeUndefined();
@@ -163,9 +163,9 @@ describe('build and test environments through the agent tools', () => {
     const { admin, path } = await worktree();
     (workspace!.list as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ environments: [{ id: 'abcd1234', services: [{ name: 'postgres', port: 30000, running: true }] }] });
     expect((await app.inject({ url: '/api/environments', headers: headers() })).json()).toEqual({ environments: [{ id: 'abcd1234', services: [{ name: 'postgres', port: 30000, running: true }] }] });
-    expect(workspace!.list).toHaveBeenCalledWith({ organization: 'ARZ', person: admin.id });
+    expect(workspace!.list).toHaveBeenCalledWith({ organization: 'AUR', person: admin.id });
     expect((await app.inject({ method: 'POST', url: '/api/environments/abcd1234/down', headers: headers(), payload: { remove: true } })).json()).toEqual({ stopped: true, removed: false });
-    expect(workspace!.down).toHaveBeenCalledWith({ organization: 'ARZ', person: admin.id }, path, true);
+    expect(workspace!.down).toHaveBeenCalledWith({ organization: 'AUR', person: admin.id }, path, true);
     await app.inject({ method: 'POST', url: '/api/environments/abcd1234/down', headers: headers() });
     expect(workspace!.down).toHaveBeenLastCalledWith(expect.anything(), path, false);
     expect((await app.inject({ method: 'POST', url: '/api/environments/missing1/down', headers: headers(), payload: {} })).statusCode).toBe(404);

@@ -15,7 +15,7 @@ const admin: User = {
   id: 'u-admin', email: 'admin@example.com', name: 'Ada Admin', mustChangePassword: false, instanceOwner: true,
   role: 'admin', organization: alpha, organizations: [{ ...alpha, role: 'admin' }, { ...beta, role: 'collaborator' }],
 };
-const catalog = { organization: { key: 'alpha', name: 'Alpha Labs' }, revision: 'synthetic', projects: [{ key: 'STG', name: 'Streeling' }], agents: [], skills: [] };
+const catalog = { organization: { key: 'alpha', name: 'Alpha Labs' }, revision: 'synthetic', projects: [{ key: 'STL', name: 'Stellar' }], agents: [], skills: [] };
 const members = [
   { userId: 'u-admin', name: 'Ada Admin', email: 'admin@example.com', role: 'admin', joinedAt: '2026-10-01T00:00:00Z', you: true },
   { userId: 'u-bob', name: 'Bob Builder', email: 'bob@example.com', role: 'collaborator', joinedAt: '2026-10-02T00:00:00Z', you: false },

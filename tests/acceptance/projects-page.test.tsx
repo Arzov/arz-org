@@ -11,17 +11,17 @@ import { choose, json, optionsOf, sent } from '../ui.ts';
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 const custom = { description: 'Signing branches.', branches: [{ pattern: 'main', purpose: 'Administrative' }, { pattern: '{project}-dev', purpose: 'DEV signing state', base: 'main' }], mergeStrategy: 'direct', neverDelete: ['main'] };
 const catalog: CatalogData = {
-  organization: { id: 'org-arzov', key: 'ARZ', name: 'Arzov' }, revision: 'r', agents: [], skills: [],
+  organization: { id: 'org-aurora', key: 'AUR', name: 'Aurora' }, revision: 'r', agents: [], skills: [],
   projects: [
     { key: 'ORG', name: 'Organization', acronym: 'ORG', description: 'Organization changes', system: true, repositories: [] },
-    { key: 'ARZ', name: 'Arzov', acronym: 'ARZ', description: 'Company configuration.', system: false, repositories: [
-      { id: 'r1', github: 'Arzov/arz-org', purpose: 'Agents and skills.' },
-      { id: 'r2', github: 'Arzov/arz-credentials', purpose: 'Match.', branchModel: custom },
+    { key: 'AUR', name: 'Aurora', acronym: 'AUR', description: 'Company configuration.', system: false, repositories: [
+      { id: 'r1', github: 'Aurora/aur-org', purpose: 'Agents and skills.' },
+      { id: 'r2', github: 'Aurora/aur-credentials', purpose: 'Match.', branchModel: custom },
     ] },
     { key: 'empty', name: 'Empty', acronym: 'EMP', system: false, repositories: [] },
   ],
 };
-const admin = { id: 'u1', email: 'admin@arzov.local', role: 'admin' as const, mustChangePassword: false, name: 'Synthetic Person', instanceOwner: false, organization: { id: 'org-arzov', key: 'ARZ', name: 'Arzov' }, organizations: [{ id: 'org-arzov', key: 'ARZ', name: 'Arzov', role: 'admin' as const }] };
+const admin = { id: 'u1', email: 'admin@aurora.local', role: 'admin' as const, mustChangePassword: false, name: 'Synthetic Person', instanceOwner: false, organization: { id: 'org-aurora', key: 'AUR', name: 'Aurora' }, organizations: [{ id: 'org-aurora', key: 'AUR', name: 'Aurora', role: 'admin' as const }] };
 type Route = (path: string, init?: RequestInit) => Response | undefined;
 function server(route: Route = () => undefined) {
   const fetchMock = vi.fn(async (path: string, init?: RequestInit) => route(path, init) ?? json({ error: 'Not found' }, 404));
@@ -37,9 +37,9 @@ describe('projects page', () => {
   it('shows projects, repositories and the reserved ORG scope read-only to collaborators', () => {
     server();
     render(<ProjectsPage data={catalog} user={{ ...admin, role: 'collaborator' }} onSessionExpired={vi.fn()} onChanged={vi.fn()} />);
-    expect(screen.getByRole('heading', { name: 'Arzov' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Aurora' })).toBeInTheDocument();
     expect(screen.getByText('Company configuration.')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'arz-org' })).toHaveAttribute('href', 'https://github.com/Arzov/arz-org');
+    expect(screen.getByRole('link', { name: 'aur-org' })).toHaveAttribute('href', 'https://github.com/Aurora/aur-org');
     expect(screen.getByText('No description yet.')).toBeInTheDocument();
     expect(screen.getByText('No repositories registered.')).toBeInTheDocument();
     // The ORG system scope is implicit and never listed.
@@ -51,24 +51,24 @@ describe('projects page', () => {
   });
 
   it('names GitHub as the authority and tells a person what to do when a referenced repo is inaccessible', async () => {
-    server(path => path === '/api/projects/access' ? json({ access: { 'Arzov/arz-org': 'none', 'Arzov/arz-credentials': 'read' } }) : undefined);
+    server(path => path === '/api/projects/access' ? json({ access: { 'Aurora/aur-org': 'none', 'Aurora/aur-credentials': 'read' } }) : undefined);
     render(<ProjectsPage data={catalog} user={{ ...admin, role: 'collaborator' }} onSessionExpired={vi.fn()} onChanged={vi.fn()} />);
-    expect(await screen.findByText(/Your GitHub account cannot access Arzov\/arz-org/)).toBeInTheDocument();
+    expect(await screen.findByText(/Your GitHub account cannot access Aurora\/aur-org/)).toBeInTheDocument();
     expect(screen.getByText(/Ask the repository owner or GitHub organization admin to grant access/)).toBeInTheDocument();
     expect(screen.getByText('No access')).toBeInTheDocument();
   });
 
   it('lets an admin create a project with a live identifier preview', async () => {
-    const fetchMock = server(() => json({ project: { key: 'STG' }, task: { identifier: 'ORG-21' } }, 201));
+    const fetchMock = server(() => json({ project: { key: 'STL' }, task: { identifier: 'ORG-21' } }, 201));
     const changed = vi.fn();
     render(<ProjectsPage data={catalog} user={admin} onSessionExpired={vi.fn()} onChanged={changed} />);
     await userEvent.click(screen.getByRole('button', { name: 'New project' }));
     const dialog = screen.getByRole('dialog', { name: 'New project' });
-    await userEvent.type(within(dialog).getByLabelText('Name'), 'Streeling App');
+    await userEvent.type(within(dialog).getByLabelText('Name'), 'Stellar App');
     // One three-letter key, derived from the name and forced to uppercase letters; it is also the first prefix.
-    expect(within(dialog).getByLabelText('Key')).toHaveValue('STR');
+    expect(within(dialog).getByLabelText('Key')).toHaveValue('STE');
     expect(within(dialog).queryByLabelText('Task prefix')).toBeNull();
-    expect(within(dialog).getByText('STR-1')).toBeInTheDocument();
+    expect(within(dialog).getByText('STE-1')).toBeInTheDocument();
     await userEvent.clear(within(dialog).getByLabelText('Key'));
     await userEvent.type(within(dialog).getByLabelText('Key'), 'org');
     expect(within(dialog).getByLabelText('Key')).toHaveValue('ORG');
@@ -78,14 +78,14 @@ describe('projects page', () => {
     await userEvent.type(within(dialog).getByLabelText('Key'), 's-1');
     expect(within(dialog).getByLabelText('Key')).toHaveValue('S');
     expect(within(dialog).getByText(/3 uppercase letters/)).toBeInTheDocument();
-    await userEvent.type(within(dialog).getByLabelText('Key'), 'tgx');
-    expect(within(dialog).getByLabelText('Key')).toHaveValue('STG');
-    expect(within(dialog).getByText('STG-1')).toBeInTheDocument();
+    await userEvent.type(within(dialog).getByLabelText('Key'), 'tlx');
+    expect(within(dialog).getByLabelText('Key')).toHaveValue('STL');
+    expect(within(dialog).getByText('STL-1')).toBeInTheDocument();
     await userEvent.type(within(dialog).getByLabelText('Name'), '!');
-    expect(within(dialog).getByLabelText('Key')).toHaveValue('STG');
-    await userEvent.type(within(dialog).getByLabelText('Description'), 'Football social network.');
+    expect(within(dialog).getByLabelText('Key')).toHaveValue('STL');
+    await userEvent.type(within(dialog).getByLabelText('Description'), 'Synthetic mobile product.');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save project' }));
-    expect(sent(fetchMock, '/api/projects')).toEqual([{ key: 'STG', name: 'Streeling App!', prefix: 'STG', description: 'Football social network.' }]);
+    expect(sent(fetchMock, '/api/projects')).toEqual([{ key: 'STL', name: 'Stellar App!', prefix: 'STL', description: 'Synthetic mobile product.' }]);
     expect(await screen.findByRole('status')).toHaveTextContent('Saved. Recorded as ORG-21.');
     expect(changed).toHaveBeenCalledTimes(1);
   });
@@ -98,8 +98,8 @@ describe('projects page', () => {
     await userEvent.click(screen.getByRole('button', { name: 'New project' }));
     await userEvent.click(within(screen.getByRole('dialog', { name: 'New project' })).getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('dialog')).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: 'Edit Arzov' }));
-    const dialog = screen.getByRole('dialog', { name: 'Edit Arzov' });
+    await userEvent.click(screen.getByRole('button', { name: 'Edit Aurora' }));
+    const dialog = screen.getByRole('dialog', { name: 'Edit Aurora' });
     expect(within(dialog).queryByLabelText('Key')).toBeNull();
     expect(within(dialog).getByText(/issued identifiers never change/)).toBeInTheDocument();
     await userEvent.clear(within(dialog).getByLabelText('Task prefix'));
@@ -116,13 +116,13 @@ describe('projects page', () => {
     await waitFor(() => expect(expire).toHaveBeenCalledTimes(1));
     status = 200;
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save project' }));
-    expect(sent(fetchMock, '/api/projects/ARZ', 'PUT')[3]).toEqual({ name: 'Arzov', prefix: 'AZR', description: 'Company configuration.' });
+    expect(sent(fetchMock, '/api/projects/AUR', 'PUT')[3]).toEqual({ name: 'Aurora', prefix: 'AZR', description: 'Company configuration.' });
     expect(await screen.findByRole('status')).toHaveTextContent('Saved. Recorded as ORG-22.');
   });
 
   it('adds a repository picked from the person’s own GitHub repositories, with only its purpose', async () => {
     const fetchMock = server(path => path === '/api/repositories'
-      ? json({ repositories: [{ fullName: 'Arzov/arz-web', private: true }, { fullName: 'Arzov/arz-org', private: true }] })
+      ? json({ repositories: [{ fullName: 'Aurora/aur-web', private: true }, { fullName: 'Aurora/aur-org', private: true }] })
       : json({ repository: {}, task: { identifier: 'ORG-23' } }, 201));
     render(<ProjectsPage data={catalog} user={admin} onSessionExpired={vi.fn()} onChanged={vi.fn()} />);
     await userEvent.click(screen.getByRole('button', { name: 'Add repository to Empty' }));
@@ -133,12 +133,12 @@ describe('projects page', () => {
     const picker = await within(dialog).findByRole('button', { name: 'Repository' });
     // Already registered repositories are listed but cannot be picked twice.
     const { labels, disabled } = await optionsOf(userEvent, picker);
-    expect(labels).toEqual(['Arzov/arz-web', 'Arzov/arz-org · already registered']);
-    expect(disabled).toEqual(['Arzov/arz-org · already registered']);
-    await choose(userEvent, picker, 'Arzov/arz-web');
+    expect(labels).toEqual(['Aurora/aur-web', 'Aurora/aur-org · already registered']);
+    expect(disabled).toEqual(['Aurora/aur-org · already registered']);
+    await choose(userEvent, picker, 'Aurora/aur-web');
     await userEvent.type(within(dialog).getByLabelText('Purpose'), 'Marketing site.');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save repository' }));
-    expect(sent(fetchMock, '/api/projects/empty/repositories')).toEqual([{ github: 'Arzov/arz-web', purpose: 'Marketing site.' }]);
+    expect(sent(fetchMock, '/api/projects/empty/repositories')).toEqual([{ github: 'Aurora/aur-web', purpose: 'Marketing site.' }]);
     expect(await screen.findByRole('status')).toHaveTextContent('Saved. Recorded as ORG-23.');
   });
 
@@ -155,36 +155,36 @@ describe('projects page', () => {
     let refuse = true;
     const fetchMock = server((path, init) => {
       if (path.startsWith('/api/projects/access')) return json({ access: {} });
-      if (path === '/api/repositories') return json({ repositories: [{ fullName: 'Arzov/arz-credentials' }, { fullName: 'Arzov/arz-signing' }] });
+      if (path === '/api/repositories') return json({ repositories: [{ fullName: 'Aurora/aur-credentials' }, { fullName: 'Aurora/aur-signing' }] });
       if (refuse) { refuse = false; return json({ error: init?.method === 'DELETE' ? 'Tasks still reference it.' : 'Repository already registered.' }, 409); }
       return init?.method === 'DELETE' ? json({ removed: true, task: { identifier: 'ORG-25' } }) : json({ repository: {}, task: { identifier: 'ORG-24' } });
     });
     const changed = vi.fn();
     render(<ProjectsPage data={catalog} user={admin} onSessionExpired={vi.fn()} onChanged={changed} />);
-    await act('Actions for Arzov/arz-credentials', 'Edit repository');
-    const dialog = screen.getByRole('dialog', { name: 'Edit Arzov/arz-credentials' });
-    expect(await within(dialog).findByRole('button', { name: 'Repository' })).toHaveTextContent('Arzov/arz-credentials');
+    await act('Actions for Aurora/aur-credentials', 'Edit repository');
+    const dialog = screen.getByRole('dialog', { name: 'Edit Aurora/aur-credentials' });
+    expect(await within(dialog).findByRole('button', { name: 'Repository' })).toHaveTextContent('Aurora/aur-credentials');
     expect(within(dialog).getByLabelText('Purpose')).toHaveValue('Match.');
     await userEvent.clear(within(dialog).getByLabelText('Purpose'));
     await userEvent.type(within(dialog).getByLabelText('Purpose'), 'Match certificates.');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save repository' }));
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('Repository already registered.');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save repository' }));
-    expect(sent(fetchMock, '/api/projects/ARZ/repositories/r2', 'PUT')[1]).toEqual({ github: 'Arzov/arz-credentials', purpose: 'Match certificates.' });
+    expect(sent(fetchMock, '/api/projects/AUR/repositories/r2', 'PUT')[1]).toEqual({ github: 'Aurora/aur-credentials', purpose: 'Match certificates.' });
     expect(await screen.findByRole('status')).toHaveTextContent('Saved. Recorded as ORG-24.');
-    await act('Actions for Arzov/arz-org', 'Edit repository');
-    await userEvent.click(within(screen.getByRole('dialog', { name: 'Edit Arzov/arz-org' })).getByRole('button', { name: 'Cancel' }));
+    await act('Actions for Aurora/aur-org', 'Edit repository');
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'Edit Aurora/aur-org' })).getByRole('button', { name: 'Cancel' }));
     refuse = true;
-    await act('Actions for Arzov/arz-org', 'Remove repository');
-    const confirm = screen.getByRole('dialog', { name: 'Remove Arzov/arz-org?' });
+    await act('Actions for Aurora/aur-org', 'Remove repository');
+    const confirm = screen.getByRole('dialog', { name: 'Remove Aurora/aur-org?' });
     await userEvent.click(within(confirm).getByRole('button', { name: 'Remove repository' }));
     expect(await within(confirm).findByRole('alert')).toHaveTextContent('Tasks still reference it.');
     await userEvent.click(within(confirm).getByRole('button', { name: 'Cancel' }));
-    await act('Actions for Arzov/arz-org', 'Remove repository');
-    expect(within(screen.getByRole('dialog', { name: 'Remove Arzov/arz-org?' })).queryByRole('alert')).toBeNull();
-    await userEvent.click(within(screen.getByRole('dialog', { name: 'Remove Arzov/arz-org?' })).getByRole('button', { name: 'Remove repository' }));
-    expect(await screen.findByRole('status')).toHaveTextContent('Arzov/arz-org was removed. Recorded as ORG-25.');
-    expect(sent(fetchMock, '/api/projects/ARZ/repositories/r1', 'DELETE')).toEqual([undefined, undefined]);
+    await act('Actions for Aurora/aur-org', 'Remove repository');
+    expect(within(screen.getByRole('dialog', { name: 'Remove Aurora/aur-org?' })).queryByRole('alert')).toBeNull();
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'Remove Aurora/aur-org?' })).getByRole('button', { name: 'Remove repository' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('Aurora/aur-org was removed. Recorded as ORG-25.');
+    expect(sent(fetchMock, '/api/projects/AUR/repositories/r1', 'DELETE')).toEqual([undefined, undefined]);
     expect(changed).toHaveBeenCalledTimes(2);
   });
 
@@ -198,13 +198,13 @@ describe('projects page', () => {
 
 describe('what the person may do in each repository', () => {
   it('marks each repository with the person\'s own GitHub access, never hiding a project, and checks again on request', async () => {
-    let access: Record<string, string> = { 'Arzov/arz-org': 'write', 'Arzov/arz-credentials': 'none' };
+    let access: Record<string, string> = { 'Aurora/aur-org': 'write', 'Aurora/aur-credentials': 'none' };
     const fetchMock = server(path => path.startsWith('/api/projects/access') ? json({ access }) : undefined);
     render(<ProjectsPage data={catalog} user={{ ...admin, role: 'collaborator' }} onSessionExpired={vi.fn()} onChanged={vi.fn()} />);
-    const list = screen.getByRole('list', { name: 'Arzov repositories' });
+    const list = screen.getByRole('list', { name: 'Aurora repositories' });
     await waitFor(() => expect(within(list).getAllByRole('listitem')[0]).toHaveTextContent('You can push'));
     expect(within(list).getAllByRole('listitem')[1]).toHaveTextContent('No access');
-    access = { 'Arzov/arz-org': 'read', 'Arzov/arz-credentials': 'disconnected' };
+    access = { 'Aurora/aur-org': 'read', 'Aurora/aur-credentials': 'disconnected' };
     await userEvent.click(screen.getByRole('button', { name: 'Check my access' }));
     await waitFor(() => expect(within(list).getAllByRole('listitem')[0]).toHaveTextContent('Read only'));
     expect(within(list).getAllByRole('listitem')[1]).toHaveTextContent('Connect GitHub');

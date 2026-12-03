@@ -2,28 +2,28 @@ schemaVersion: 1
 sources:
   organization: organization/organization.yaml
   projects:
-    - projects/arzov/project.yaml
-    - projects/streeling/project.yaml
+    - projects/aurora/project.yaml
+    - projects/stellar/project.yaml
   agents:
     - agents/ceo/agent.yaml
     - agents/worker/agent.yaml
   registry: projects/registry.yaml
   skills:
-    - skills/arzov/arz-dsn-impeccable/SKILL.md
-    - skills/arzov/arz-grw-content-planning/SKILL.md
-    - skills/arzov/arz-grw-growth/SKILL.md
-    - skills/arzov/arz-grw-social-acquisition/SKILL.md
-    - skills/arzov/arz-str-ceo-playbook/SKILL.md
-    - skills/arzov/arz-str-core/SKILL.md
-    - skills/arzov/arz-str-sdd/SKILL.md
-    - skills/arzov/arz-str-work-management/SKILL.md
-    - skills/arzov/arz-str-worker/SKILL.md
-    - skills/arzov/arz-tch-commit/SKILL.md
-    - skills/arzov/arz-tch-engineering-quality/SKILL.md
-    - skills/arzov/arz-tch-github-operations/SKILL.md
-    - skills/arzov/arz-tch-project-context/SKILL.md
-    - skills/arzov/arz-tch-repository-provisioning/SKILL.md
-    - skills/arzov/arz-tch-structure-lint/SKILL.md
-    - skills/arzov/arz-tch-technology/SKILL.md
-    - skills/arzov/stg-tch-deployment/SKILL.md
-    - skills/arzov/stg-tch-mongo-data-modeling/SKILL.md
+    - skills/aurora/aur-dsn-impeccable/SKILL.md
+    - skills/aurora/aur-grw-content-planning/SKILL.md
+    - skills/aurora/aur-grw-growth/SKILL.md
+    - skills/aurora/aur-grw-social-acquisition/SKILL.md
+    - skills/aurora/aur-str-ceo-playbook/SKILL.md
+    - skills/aurora/aur-str-core/SKILL.md
+    - skills/aurora/aur-str-sdd/SKILL.md
+    - skills/aurora/aur-str-work-management/SKILL.md
+    - skills/aurora/aur-str-worker/SKILL.md
+    - skills/aurora/aur-tch-commit/SKILL.md
+    - skills/aurora/aur-tch-engineering-quality/SKILL.md
+    - skills/aurora/aur-tch-github-operations/SKILL.md
+    - skills/aurora/aur-tch-project-context/SKILL.md
+    - skills/aurora/aur-tch-repository-provisioning/SKILL.md
+    - skills/aurora/aur-tch-structure-lint/SKILL.md
+    - skills/aurora/aur-tch-technology/SKILL.md
+    - skills/aurora/stl-tch-deployment/SKILL.md
+    - skills/aurora/stl-tch-mongo-data-modeling/SKILL.md

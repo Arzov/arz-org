@@ -28,17 +28,17 @@ describe('paired local web review runner', () => {
   const headers = () => ({ origin, cookie, 'x-zorg-organization': organizationId });
   const call = (method: 'GET' | 'POST' | 'DELETE', path: string, body?: object, extra?: Record<string, string>) => app.inject({ method, url: path, headers: { ...headers(), ...extra }, ...body ? { payload: body } : {} });
   const validationPath = () => `/api/tasks/${task.id}/local-validation`;
-  const revisionInput = () => ({ requestId: randomUUID(), repository: 'Arzov/stg-app', branch: 'feat/local-pilot', instructions: 'Review the exact published web revision.' });
+  const revisionInput = () => ({ requestId: randomUUID(), repository: 'Aurora/stl-app', branch: 'feat/local-pilot', instructions: 'Review the exact published web revision.' });
   const publish = async () => (await call('POST', `${validationPath()}/revisions`, revisionInput())).json().revision;
 
   beforeEach(async () => {
-    directory = await mkdtemp(join(tmpdir(), 'arz-local-review-'));
+    directory = await mkdtemp(join(tmpdir(), 'aur-local-review-'));
     now = new Date('2026-10-31T12:00:00Z');
     branch.mockReset().mockImplementation(async (repository, name) => ({ repository, branch: name, commitSha: sha }));
     sourceState.mockReset().mockImplementation(async () => ({ dirty: false, unpushed: false, headSha: sha }));
     sourceRevision.mockReset().mockImplementation(async () => sha);
     sourceFiles.mockReset().mockImplementation(async () => ['pubspec.yaml']);
-    app = await createApp({ databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-local-review-auth-secret-only', bootstrapEmail: 'owner@example.com', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, now: () => now,
+    app = await createApp({ databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-local-review-auth-secret-only', bootstrapEmail: 'owner@example.com', bootstrapOrganization: { key: 'AUR', name: 'Aurora' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, now: () => now,
       connections: (() => ({ github: { status: async () => ({ connected: true }) }, repositories: { repositories: vi.fn(), repository: vi.fn(), validationAccess: vi.fn(async () => undefined), validationBranch: branch, validationIdentity: async () => 0, assertValidationIdentity: async () => undefined }, worktrees: { state: sourceState, revision: sourceRevision, files: sourceFiles } })) as never,
     });
     const login = async (secret: string) => (await app.inject({ method: 'POST', url: '/api/auth/sign-in/email', headers: { origin }, payload: { email: 'owner@example.com', password: secret } })).cookies.map((entry) => `${entry.name}=${entry.value}`).join('; ');
@@ -46,7 +46,7 @@ describe('paired local web review runner', () => {
     await app.inject({ method: 'POST', url: '/api/account/password', headers: { origin, cookie }, payload: { currentPassword: (await readFile(join(directory, 'initial'), 'utf8')).trim(), newPassword: password } });
     cookie = await login(password);
     organizationId = (await app.inject({ url: '/api/session', headers: { cookie } })).json().user.organization.id;
-    task = (await call('POST', '/api/tasks', { title: 'Review local web preview', projectKey: 'STG', repositories: ['Arzov/stg-app'] })).json().task;
+    task = (await call('POST', '/api/tasks', { title: 'Review local web preview', projectKey: 'STL', repositories: ['Aurora/stl-app'] })).json().task;
   });
   afterEach(async () => { await app?.close(); await rm(directory, { recursive: true, force: true }); });
 
@@ -94,12 +94,12 @@ describe('paired local web review runner', () => {
     const local = await paired();
     const created = await call('POST', `/api/tasks/${task.id}/local-review/jobs`, { deviceId: local.device.id, revisionId: revision.id });
     expect(created.statusCode).toBe(201);
-    expect(created.json().job).toMatchObject({ taskId: task.id, revisionId: revision.id, repository: 'Arzov/stg-app', commitSha: sha, status: 'queued' });
+    expect(created.json().job).toMatchObject({ taskId: task.id, revisionId: revision.id, repository: 'Aurora/stl-app', commitSha: sha, status: 'queued' });
     expect(created.body).not.toContain('instructions');
 
     const next = () => app.inject({ method: 'POST', url: '/api/local-review/runner/next', headers: { authorization: `Bearer ${local.token}` }, payload: {} });
     const inspection = await next();
-    expect(inspection.json()).toMatchObject({ job: { id: created.json().job.id, action: 'inspect', repository: 'Arzov/stg-app', commitSha: sha } });
+    expect(inspection.json()).toMatchObject({ job: { id: created.json().job.id, action: 'inspect', repository: 'Aurora/stl-app', commitSha: sha } });
     const plan = {
       profile: 'node-pnpm-vite', sourceSha: sha, nodeVersion: '24.11.1', packageManagerVersion: '10.14.0',
       installArgs: ['corepack', 'pnpm@10.14.0', 'install', '--frozen-lockfile', '--ignore-scripts'],

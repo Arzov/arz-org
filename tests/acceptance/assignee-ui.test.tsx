@@ -13,8 +13,8 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 const organization = { id: 'org-test', key: 'ACM', name: 'Acme' };
 const user = (role: 'admin' | 'collaborator', id = 'ada') => ({ id, email: `${id}@example.com`, name: id, role, instanceOwner: false, mustChangePassword: false, organization, organizations: [{ ...organization, role }] });
 const members = [{ id: 'ada', name: 'Ada Lovelace' }, { id: 'grace', name: 'Grace Hopper' }];
-const catalog = { organization, revision: 'r', agents: [], skills: [], labels: [], members, projects: [{ key: 'STG', name: 'Streeling', acronym: 'STG', repositories: [] }] };
-const task = (extra: Partial<Task> = {}): Task => ({ id: 't1', identifier: 'STG-1', title: 'Shared work', description: '', projectKey: 'STG', priority: 'medium', assigneeId: null, assignee: null, targetDate: null, repositories: [], labels: [], pullRequests: [], resolution: null, archivedAt: null, status: 'todo', version: 1, createdBy: 'ada', createdAt: '2026-10-28T00:00:00Z', updatedAt: '2026-10-28T00:00:00Z', ...extra });
+const catalog = { organization, revision: 'r', agents: [], skills: [], labels: [], members, projects: [{ key: 'STL', name: 'Stellar', acronym: 'STL', repositories: [] }] };
+const task = (extra: Partial<Task> = {}): Task => ({ id: 't1', identifier: 'STL-1', title: 'Shared work', description: '', projectKey: 'STL', priority: 'medium', assigneeId: null, assignee: null, targetDate: null, repositories: [], labels: [], pullRequests: [], resolution: null, archivedAt: null, status: 'todo', version: 1, createdBy: 'ada', createdAt: '2026-10-28T00:00:00Z', updatedAt: '2026-10-28T00:00:00Z', ...extra });
 const details = (current: Task, role: 'admin' | 'collaborator', id = 'ada') => {
   const fetchMock = vi.fn(async (path: string, init?: RequestInit) => path.includes('pull-requests') ? json({ pullRequests: {}, inaccessible: [] }) : path.endsWith('/events') ? json({ events: [] }) : init?.method === 'PATCH' ? json({ task: { ...current, version: 2 } }) : json({ task: current }));
   vi.stubGlobal('fetch', fetchMock);
@@ -73,7 +73,7 @@ it('shows the responsible person on the board and filters by me, unassigned or a
   const fetchMock = vi.fn(async (path: string) => path.includes('pull-requests') ? json({ pullRequests: {}, inaccessible: [] }) : json({ tasks: [mine], total: 1 }));
   vi.stubGlobal('fetch', fetchMock);
   render(<TaskBoard catalog={catalog} user={user('collaborator')} onSessionExpired={vi.fn()} />);
-  const card = await screen.findByRole('button', { name: 'STG-1 Shared work' });
+  const card = await screen.findByRole('button', { name: 'STL-1 Shared work' });
   expect(within(card).getByLabelText('Responsible: Ada Lovelace')).toBeInTheDocument();
   await choose(userEvent, 'Filter by responsible', 'Me');
   await waitFor(() => expect(fetchMock.mock.calls.some(([path]) => String(path).includes('assigneeId=ada'))).toBe(true));

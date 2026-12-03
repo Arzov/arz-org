@@ -15,11 +15,11 @@ describe('first-slice authenticated application', () => {
   let temporaryPassword: string;
 
   beforeEach(async () => {
-    directory = await mkdtemp(join(tmpdir(), 'arz-test-'));
+    directory = await mkdtemp(join(tmpdir(), 'aur-test-'));
     app = await createApp({
       databasePath: ':memory:', baseUrl: origin,
-      authSecret, bootstrapEmail: 'admin@arzov.local',
-      bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapPasswordFile: join(directory, 'initial-password'), bootstrapImport: DEFINITIONS,
+      authSecret, bootstrapEmail: 'admin@aurora.local',
+      bootstrapOrganization: { key: 'AUR', name: 'Aurora' }, bootstrapPasswordFile: join(directory, 'initial-password'), bootstrapImport: DEFINITIONS,
     });
     await app.ready();
     temporaryPassword = (await readFile(join(directory, 'initial-password'), 'utf8')).trim();
@@ -34,10 +34,10 @@ describe('first-slice authenticated application', () => {
   }
 
   async function activateAdmin() {
-    const cookie = await login('admin@arzov.local', temporaryPassword);
+    const cookie = await login('admin@aurora.local', temporaryPassword);
     const response = await app.inject({ method: 'POST', url: '/api/account/password', headers: { origin, cookie }, payload: { currentPassword: temporaryPassword, newPassword: password } });
     expect(response.statusCode).toBe(200);
-    return login('admin@arzov.local', password);
+    return login('admin@aurora.local', password);
   }
 
   it('requires authentication, disables public registration and offers no way to create organizations', async () => {
@@ -50,19 +50,19 @@ describe('first-slice authenticated application', () => {
   it('uses a random initial password and gates every privileged resource until rotation', async () => {
     expect(temporaryPassword.length).toBeGreaterThanOrEqual(24);
     expect(temporaryPassword).not.toBe('admin');
-    const cookie = await login('admin@arzov.local', temporaryPassword);
+    const cookie = await login('admin@aurora.local', temporaryPassword);
     expect((await app.inject({ url: '/api/session', headers: { cookie } })).json().user).toMatchObject({ role: 'admin', mustChangePassword: true });
     expect((await app.inject({ url: '/api/catalog', headers: { cookie } })).statusCode).toBe(403);
     expect((await app.inject({ method: 'POST', url: '/api/invitations', headers: { origin, cookie }, payload: { email: 'friend@example.com', name: 'Friend' } })).statusCode).toBe(403);
     const activeCookie = await activateAdmin();
     const catalog = await app.inject({ url: '/api/catalog', headers: { cookie: activeCookie } });
     expect(catalog.statusCode).toBe(200);
-    expect(catalog.json().organization.key).toBe('ARZ');
+    expect(catalog.json().organization.key).toBe('AUR');
     // The two projects plus the reserved ORG scope; built-in skills plus the 18 imported ones.
-    expect(catalog.json().projects.map((project: { key: string }) => project.key)).toEqual(['ARZ', 'STG', 'ORG']);
+    expect(catalog.json().projects.map((project: { key: string }) => project.key)).toEqual(['AUR', 'STL', 'ORG']);
     expect(catalog.json().agents).toHaveLength(2);
     expect(catalog.json().skills.filter((skill: { scope: string }) => skill.scope === 'organization')).toHaveLength(18);
-    const oldLogin = await app.inject({ method: 'POST', url: '/api/auth/sign-in/email', headers: { origin }, payload: { email: 'admin@arzov.local', password: temporaryPassword } });
+    const oldLogin = await app.inject({ method: 'POST', url: '/api/auth/sign-in/email', headers: { origin }, payload: { email: 'admin@aurora.local', password: temporaryPassword } });
     expect(oldLogin.statusCode).toBe(401);
   });
 
@@ -123,7 +123,7 @@ describe('first-slice authenticated application', () => {
   it('expires invitation links after 24 hours', async () => {
     await app.close();
     let time = Date.now();
-    app = await createApp({ databasePath: ':memory:', baseUrl: origin, authSecret, bootstrapEmail: 'admin@arzov.local', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapPasswordFile: join(directory, 'expiry-password'), now: () => new Date(time) });
+    app = await createApp({ databasePath: ':memory:', baseUrl: origin, authSecret, bootstrapEmail: 'admin@aurora.local', bootstrapOrganization: { key: 'AUR', name: 'Aurora' }, bootstrapPasswordFile: join(directory, 'expiry-password'), now: () => new Date(time) });
     await app.ready();
     temporaryPassword = (await readFile(join(directory, 'expiry-password'), 'utf8')).trim();
     const cookie = await activateAdmin();
@@ -133,7 +133,7 @@ describe('first-slice authenticated application', () => {
   });
 
   it('uses revocable HttpOnly same-site sessions and does not leak credentials from API responses', async () => {
-    const response = await app.inject({ method: 'POST', url: '/api/auth/sign-in/email', headers: { origin }, payload: { email: 'admin@arzov.local', password: temporaryPassword } });
+    const response = await app.inject({ method: 'POST', url: '/api/auth/sign-in/email', headers: { origin }, payload: { email: 'admin@aurora.local', password: temporaryPassword } });
     expect(response.cookies.some((cookie) => cookie.httpOnly && String(cookie.sameSite).toLowerCase() === 'lax')).toBe(true);
     const cookie = response.cookies.map((item) => `${item.name}=${item.value}`).join('; ');
     const session = await app.inject({ url: '/api/session', headers: { cookie } });
@@ -145,7 +145,7 @@ describe('first-slice authenticated application', () => {
 
   it('restarts without recreating the admin password or losing the initialized catalog', async () => {
     await app.close();
-    const settings = { databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret, bootstrapEmail: 'admin@arzov.local', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapPasswordFile: join(directory, 'persistent-password'), bootstrapImport: DEFINITIONS };
+    const settings = { databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret, bootstrapEmail: 'admin@aurora.local', bootstrapOrganization: { key: 'AUR', name: 'Aurora' }, bootstrapPasswordFile: join(directory, 'persistent-password'), bootstrapImport: DEFINITIONS };
     app = await createApp(settings);
     await app.ready();
     temporaryPassword = (await readFile(settings.bootstrapPasswordFile, 'utf8')).trim();
@@ -155,14 +155,14 @@ describe('first-slice authenticated application', () => {
     app = await createApp(settings);
     await app.ready();
     await expect(readFile(settings.bootstrapPasswordFile)).rejects.toMatchObject({ code: 'ENOENT' });
-    const cookie = await login('admin@arzov.local', password);
+    const cookie = await login('admin@aurora.local', password);
     const catalog = await app.inject({ url: '/api/catalog', headers: { cookie } });
     expect(catalog.json().projects).toHaveLength(3);
     expect((await app.inject({ url: '/api/session', headers: { cookie } })).json().user.mustChangePassword).toBe(false);
   });
 
   it('rejects normalization-equivalent replacements for the initial credential', async () => {
-    const cookie = await login('admin@arzov.local', temporaryPassword);
+    const cookie = await login('admin@aurora.local', temporaryPassword);
     const equivalent = Array.from(temporaryPassword, (character) => String.fromCharCode(character.charCodeAt(0) + 0xfee0)).join('');
     expect(equivalent.normalize('NFKC')).toBe(temporaryPassword);
     const rotate = await app.inject({ method: 'POST', url: '/api/account/password', headers: { origin, cookie }, payload: { currentPassword: temporaryPassword, newPassword: equivalent } });
@@ -172,9 +172,9 @@ describe('first-slice authenticated application', () => {
   });
 
   it('revokes previously issued sessions and any overlapping login with an old credential', async () => {
-    const cookie = await login('admin@arzov.local', temporaryPassword);
+    const cookie = await login('admin@aurora.local', temporaryPassword);
     const [overlapping, rotated] = await Promise.all([
-      app.inject({ method: 'POST', url: '/api/auth/sign-in/email', headers: { origin }, payload: { email: 'ADMIN@ARZOV.LOCAL', password: temporaryPassword } }),
+      app.inject({ method: 'POST', url: '/api/auth/sign-in/email', headers: { origin }, payload: { email: 'ADMIN@AURORA.LOCAL', password: temporaryPassword } }),
       app.inject({ method: 'POST', url: '/api/account/password', headers: { origin, cookie }, payload: { currentPassword: temporaryPassword, newPassword: password } }),
     ]);
     expect(rotated.statusCode).toBe(200);

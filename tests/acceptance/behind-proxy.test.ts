@@ -7,7 +7,7 @@ import { createApp } from '../app-fixture.ts';
 let directory: string;
 let app: Awaited<ReturnType<typeof createApp>>;
 beforeEach(async () => {
-  directory = await mkdtemp(join(tmpdir(), 'arz-proxy-'));
+  directory = await mkdtemp(join(tmpdir(), 'aur-proxy-'));
   app = await createApp({ databasePath: join(directory, 'app.db'), baseUrl: 'http://localhost:3000', authSecret: 'synthetic-proxy-key-not-real-credentials-only', setupTokenFile: join(directory, 'setup-token'), proxied: true });
 });
 afterEach(async () => { await app?.close(); await rm(directory, { recursive: true, force: true }); });

@@ -17,7 +17,7 @@ describe('web first access', () => {
     expect(screen.queryByText(/sign up/i)).toBeNull();
     // The product is Zorg; no trace of its former name remains in the shell.
     expect(document.querySelector('.brand')?.textContent).toBe('ZZorg');
-    expect(document.body.textContent).not.toMatch(/Arzov\s*Control/);
+    expect(document.body.textContent).not.toMatch(/Aurora\s*Control/);
   });
 
   it('never opens a workspace without an organization: it explains how to join and lets the person sign out', async () => {
@@ -33,7 +33,7 @@ describe('web first access', () => {
   });
 
   it('requires initial rotation before showing the catalog', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ user: { email: 'admin@arzov.local', role: 'admin', mustChangePassword: true, name: 'Admin', instanceOwner: true, organization: { id: 'org-arzov', key: 'ARZ', name: 'Arzov' }, organizations: [{ id: 'org-arzov', key: 'ARZ', name: 'Arzov', role: 'admin' }] } }), { status: 200 })));
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ user: { email: 'admin@aurora.local', role: 'admin', mustChangePassword: true, name: 'Admin', instanceOwner: true, organization: { id: 'org-aurora', key: 'AUR', name: 'Aurora' }, organizations: [{ id: 'org-aurora', key: 'AUR', name: 'Aurora', role: 'admin' }] } }), { status: 200 })));
     render(<App />);
     expect(await screen.findByRole('heading', { name: /change.*password/i })).toBeTruthy();
     expect(screen.queryByRole('heading', { name: /^projects$/i })).toBeNull();
@@ -41,13 +41,13 @@ describe('web first access', () => {
 
   it('renders projects with what they are about and the purpose of each repository', async () => {
     vi.stubGlobal('fetch', vi.fn().mockImplementation((url: string) => Promise.resolve(new Response(JSON.stringify(url === '/api/session'
-      ? { user: { email: 'admin@arzov.local', role: 'admin', mustChangePassword: false, name: 'Admin', instanceOwner: true, organization: { id: 'org-arzov', key: 'ARZ', name: 'Arzov' }, organizations: [{ id: 'org-arzov', key: 'ARZ', name: 'Arzov', role: 'admin' }] } }
-      : { organization: { key: 'ARZ', name: 'Arzov' }, projects: [{ key: 'STG', name: 'Streeling', acronym: 'STG', description: 'Football social network.', repositories: [{ github: 'Arzov/stg-api', purpose: 'Ktor REST API.' }] }, { key: 'ARZ', name: 'Arzov' }], agents: [{ key: 'ceo', name: 'CEO', role: 'ceo' }], skills: [{ key: 'arzov/arz-str-core', name: 'arz-str-core' }], revision: 'abc' }), { status: 200 }))));
+      ? { user: { email: 'admin@aurora.local', role: 'admin', mustChangePassword: false, name: 'Admin', instanceOwner: true, organization: { id: 'org-aurora', key: 'AUR', name: 'Aurora' }, organizations: [{ id: 'org-aurora', key: 'AUR', name: 'Aurora', role: 'admin' }] } }
+      : { organization: { key: 'AUR', name: 'Aurora' }, projects: [{ key: 'STL', name: 'Stellar', acronym: 'STL', description: 'Synthetic mobile product.', repositories: [{ github: 'Aurora/stl-api', purpose: 'Backend API.' }] }, { key: 'AUR', name: 'Aurora' }], agents: [{ key: 'ceo', name: 'CEO', role: 'ceo' }], skills: [{ key: 'aurora/aur-str-core', name: 'aur-str-core' }], revision: 'abc' }), { status: 200 }))));
     render(<App />);
-    expect(await screen.findByText('Streeling')).toBeTruthy();
-    expect(screen.getByText('Football social network.')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'stg-api' })).toHaveProperty('href', 'https://github.com/Arzov/stg-api');
-    expect(screen.getByText('Ktor REST API.')).toBeTruthy();
+    expect(await screen.findByText('Stellar')).toBeTruthy();
+    expect(screen.getByText('Synthetic mobile product.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'stl-api' })).toHaveProperty('href', 'https://github.com/Aurora/stl-api');
+    expect(screen.getByText('Backend API.')).toBeTruthy();
     expect(screen.getByText('Backend API')).toBeTruthy();
     expect(screen.getByText('No repositories registered.')).toBeTruthy();
     expect(screen.getByText('No description yet.')).toBeTruthy();
@@ -63,7 +63,7 @@ describe('web first access', () => {
     vi.stubGlobal('fetch', fetchMock);
     render(<App />);
     await screen.findByRole('button', { name: /sign in/i });
-    await userEvent.type(screen.getByLabelText(/^email$/i), 'admin@arzov.local');
+    await userEvent.type(screen.getByLabelText(/^email$/i), 'admin@aurora.local');
     await userEvent.type(screen.getByLabelText(/^password$/i), 'synthetic-password');
     await userEvent.click(screen.getByRole('button', { name: /sign in/i }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/auth/sign-in/email', expect.objectContaining({ method: 'POST' })));

@@ -25,7 +25,7 @@ describe('local review protocol refusals', () => {
   const branch = vi.fn(async (repository: string, name: string) => ({ repository, branch: name, commitSha: sha }));
   const headers = () => ({ origin, cookie, 'x-zorg-organization': organizationId });
   const call = (method: 'GET' | 'POST' | 'DELETE', path: string, body?: object) => app.inject({ method, url: path, headers: headers(), ...body ? { payload: body } : {} });
-  const publish = async () => (await call('POST', `/api/tasks/${task.id}/local-validation/revisions`, { requestId: randomUUID(), repository: 'Arzov/stg-app', branch: 'feat/local-pilot', instructions: 'Review the exact published web revision.' })).json().revision;
+  const publish = async () => (await call('POST', `/api/tasks/${task.id}/local-validation/revisions`, { requestId: randomUUID(), repository: 'Aurora/stl-app', branch: 'feat/local-pilot', instructions: 'Review the exact published web revision.' })).json().revision;
   const pairedToken = async () => {
     const pairing = (await call('POST', '/api/local-review/pairings')).json();
     return (await app.inject({ method: 'POST', url: '/api/local-review/pairings/claim', payload: { code: pairing.code, capabilities } })).json() as { device: { id: string }; token: string };
@@ -33,11 +33,11 @@ describe('local review protocol refusals', () => {
   const runner = (token: string, path: string, body: object = {}) => app.inject({ method: 'POST', url: path, headers: { authorization: `Bearer ${token}` }, payload: body });
 
   beforeEach(async () => {
-    directory = await mkdtemp(join(tmpdir(), 'arz-local-review-protocol-'));
+    directory = await mkdtemp(join(tmpdir(), 'aur-local-review-protocol-'));
     now = new Date('2026-10-31T12:00:00Z');
     githubConnected = true;
     branch.mockReset().mockImplementation(async (repository, name) => ({ repository, branch: name, commitSha: sha }));
-    app = await createApp({ databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-local-review-auth-secret-only', bootstrapEmail: 'owner@example.com', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, now: () => now,
+    app = await createApp({ databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-local-review-auth-secret-only', bootstrapEmail: 'owner@example.com', bootstrapOrganization: { key: 'AUR', name: 'Aurora' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, now: () => now,
       connections: (() => ({ github: { status: async () => ({ connected: githubConnected }) }, repositories: { repositories: vi.fn(), repository: vi.fn(), validationAccess: vi.fn(async () => undefined), validationBranch: branch, validationIdentity: async () => 0, assertValidationIdentity: async () => undefined } })) as never,
     });
     const login = async (secret: string) => (await app.inject({ method: 'POST', url: '/api/auth/sign-in/email', headers: { origin }, payload: { email: 'owner@example.com', password: secret } })).cookies.map((entry) => `${entry.name}=${entry.value}`).join('; ');
@@ -45,7 +45,7 @@ describe('local review protocol refusals', () => {
     await app.inject({ method: 'POST', url: '/api/account/password', headers: { origin, cookie }, payload: { currentPassword: (await readFile(join(directory, 'initial'), 'utf8')).trim(), newPassword: password } });
     cookie = await login(password);
     organizationId = (await app.inject({ url: '/api/session', headers: { cookie } })).json().user.organization.id;
-    task = (await call('POST', '/api/tasks', { title: 'Review local web preview', projectKey: 'STG', repositories: ['Arzov/stg-app'] })).json().task;
+    task = (await call('POST', '/api/tasks', { title: 'Review local web preview', projectKey: 'STL', repositories: ['Aurora/stl-app'] })).json().task;
   });
   afterEach(async () => { await app?.close(); await rm(directory, { recursive: true, force: true }); });
 

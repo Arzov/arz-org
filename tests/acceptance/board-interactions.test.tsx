@@ -8,9 +8,9 @@ import { TaskBoard } from '../../apps/web/src/TaskBoard.tsx';
 import { Workspace } from '../../apps/web/src/Workspace.tsx';
 import type { Task } from '../../packages/domain/src/tasks.ts';
 
-const catalog = { organization: { key: 'ARZ', name: 'Arzov' }, revision: 'test', projects: [{ key: 'ARZ', name: 'Arzov' }], agents: [{ key: 'ceo', name: 'CEO', role: 'ceo' }], skills: [] };
-const task: Task = { id: 'task', identifier: 'ARZ-1', title: 'Synthetic task', description: '', projectKey: 'ARZ', priority: 'medium', assigneeId: null, assignee: null, targetDate: null, repositories: [], resolution: null, archivedAt: null, status: 'todo', version: 1, createdBy: 'admin', createdAt: '2026-10-26T00:00:00Z', updatedAt: '2026-10-26T00:00:00Z' };
-const user = { id: 'admin', email: 'admin@example.com', role: 'admin' as const, mustChangePassword: false, name: 'Synthetic Person', instanceOwner: false, organization: { id: 'org-arzov', key: 'ARZ', name: 'Arzov' }, organizations: [{ id: 'org-arzov', key: 'ARZ', name: 'Arzov', role: 'admin' as const }] };
+const catalog = { organization: { key: 'AUR', name: 'Aurora' }, revision: 'test', projects: [{ key: 'AUR', name: 'Aurora' }], agents: [{ key: 'ceo', name: 'CEO', role: 'ceo' }], skills: [] };
+const task: Task = { id: 'task', identifier: 'AUR-1', title: 'Synthetic task', description: '', projectKey: 'AUR', priority: 'medium', assigneeId: null, assignee: null, targetDate: null, repositories: [], resolution: null, archivedAt: null, status: 'todo', version: 1, createdBy: 'admin', createdAt: '2026-10-26T00:00:00Z', updatedAt: '2026-10-26T00:00:00Z' };
+const user = { id: 'admin', email: 'admin@example.com', role: 'admin' as const, mustChangePassword: false, name: 'Synthetic Person', instanceOwner: false, organization: { id: 'org-aurora', key: 'AUR', name: 'Aurora' }, organizations: [{ id: 'org-aurora', key: 'AUR', name: 'Aurora', role: 'admin' as const }] };
 const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); localStorage.clear(); window.history.replaceState({}, '', '/'); });
 
@@ -28,7 +28,7 @@ describe('board interaction and failure boundaries', () => {
     const fetchMock = mockBoard(task, status);
     const expired = vi.fn();
     render(<TaskBoard catalog={catalog} user={user} onSessionExpired={expired} />);
-    await screen.findByRole('button', { name: /ARZ-1/ });
+    await screen.findByRole('button', { name: /AUR-1/ });
     const dataTransfer = transfer();
     fireEvent.drop(screen.getByRole('region', { name: 'In progress' }), { dataTransfer });
     if (status === 401) await waitFor(() => expect(expired).toHaveBeenCalled());
@@ -41,7 +41,7 @@ describe('board interaction and failure boundaries', () => {
   it('ignores unknown/unchanged drops and requires separate confirmation for terminal lanes', async () => {
     const fetchMock = mockBoard();
     render(<TaskBoard catalog={catalog} user={user} onSessionExpired={vi.fn()} />);
-    await screen.findByRole('button', { name: /ARZ-1/ });
+    await screen.findByRole('button', { name: /AUR-1/ });
     fireEvent.drop(screen.getByRole('region', { name: 'Todo' }), { dataTransfer: transfer('unknown') });
     fireEvent.drop(screen.getByRole('region', { name: 'Todo' }), { dataTransfer: transfer() });
     fireEvent.drop(screen.getByRole('region', { name: 'In review' }), { dataTransfer: transfer() });
@@ -61,7 +61,7 @@ describe('board interaction and failure boundaries', () => {
     const fetchMock = vi.fn((_url: string, init?: RequestInit) => init?.method === 'PATCH' ? pending : Promise.resolve(json({ tasks: [task], total: 1 })));
     vi.stubGlobal('fetch', fetchMock);
     render(<TaskBoard catalog={catalog} user={user} onSessionExpired={vi.fn()} />);
-    const card = await screen.findByRole('button', { name: /ARZ-1/ });
+    const card = await screen.findByRole('button', { name: /AUR-1/ });
     const broken = transfer(); broken.setData.mockImplementation(() => { throw new Error('Synthetic transfer failure'); });
     fireEvent.dragStart(card, { dataTransfer: broken });
     fireEvent.drop(screen.getByRole('region', { name: 'In progress' }), { dataTransfer: transfer() });
@@ -77,14 +77,14 @@ describe('board interaction and failure boundaries', () => {
   it('rejects an unconfirmed successful move and aborts pending movement on unmount', async () => {
     vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => init?.method === 'PATCH' ? json({ task }) : json({ tasks: [task], total: 1 })));
     const view = render(<TaskBoard catalog={catalog} user={user} onSessionExpired={vi.fn()} />);
-    await screen.findByRole('button', { name: /ARZ-1/ });
+    await screen.findByRole('button', { name: /AUR-1/ });
     fireEvent.drop(screen.getByRole('region', { name: 'In progress' }), { dataTransfer: transfer() });
     expect(await screen.findByRole('alert')).toHaveTextContent('not been moved');
     view.unmount();
     let release!: (value: Response) => void;
     vi.stubGlobal('fetch', vi.fn((_url: string, init?: RequestInit) => init?.method === 'PATCH' ? new Promise<Response>((resolve) => { release = resolve; }) : Promise.resolve(json({ tasks: [task], total: 1 }))));
     const late = render(<TaskBoard catalog={catalog} user={user} onSessionExpired={vi.fn()} />);
-    await screen.findByRole('button', { name: /ARZ-1/ });
+    await screen.findByRole('button', { name: /AUR-1/ });
     fireEvent.drop(screen.getByRole('region', { name: 'In progress' }), { dataTransfer: transfer() });
     await screen.findByText(/Saving task move/);
     late.unmount();
@@ -113,10 +113,10 @@ describe('board interaction and failure boundaries', () => {
     const current = { ...task, projectKey: 'retired-project' };
     vi.stubGlobal('fetch', vi.fn(async (url: string) => url.includes('/events') ? json({ events: [] }) : url.includes('/api/tasks/task') ? json({ task: current }) : json({ tasks: [current], total: 1 })));
     render(<TaskBoard catalog={catalog} user={user} onSessionExpired={vi.fn()} />);
-    await screen.findByRole('button', { name: /ARZ-1/ });
+    await screen.findByRole('button', { name: /AUR-1/ });
     expect(screen.getByText('retired-project')).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'List' }));
-    await userEvent.click(screen.getByRole('button', { name: /ARZ-1/ }));
+    await userEvent.click(screen.getByRole('button', { name: /AUR-1/ }));
     expect(await screen.findByRole('dialog', { name: 'Task details' })).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Close Task details' }));
   });

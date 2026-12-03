@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 
 export type Theme = 'light' | 'dark';
 
-const storageKey = 'arz-theme';
+const storageKey = 'zorg-theme';
 
 function initialTheme(): Theme {
   try { return localStorage.getItem(storageKey) === 'dark' ? 'dark' : 'light'; }

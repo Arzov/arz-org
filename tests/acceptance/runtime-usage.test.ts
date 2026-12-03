@@ -143,7 +143,7 @@ describe('subscription usage on the Connectors page', () => {
     const { mkdtemp, rm } = await import('node:fs/promises');
     const { tmpdir } = await import('node:os');
     const { join } = await import('node:path');
-    const cacheDir = await mkdtemp(join(tmpdir(), 'arz-usage-cache-'));
+    const cacheDir = await mkdtemp(join(tmpdir(), 'aur-usage-cache-'));
     try {
       const first = runner({ claude: JSON.stringify({ result: 'Current session: 5% used' }), opencode: stats, codex: '{"id":2,"result":{"rateLimits":null}}' });
       await createUsageReader({ run: first, cacheDir }).usage(true, 'claude');

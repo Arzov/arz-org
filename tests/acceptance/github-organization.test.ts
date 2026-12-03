@@ -30,11 +30,11 @@ describe('personal GitHub authorization', () => {
   let admin: string;
   let member: string;
   beforeEach(async () => {
-    directory = await mkdtemp(join(tmpdir(), 'arz-github-organization-'));
+    directory = await mkdtemp(join(tmpdir(), 'aur-github-organization-'));
     listed.mockClear();
     app = await createApp(settings());
     const token = (await readFile(join(directory, 'setup-token'), 'utf8')).trim();
-    await app.inject({ method: 'POST', url: '/api/setup', headers: { origin }, payload: { token, name: 'Owner', email: 'owner@example.com', password, organization: { name: 'Arzov', key: 'ARZ' } } });
+    await app.inject({ method: 'POST', url: '/api/setup', headers: { origin }, payload: { token, name: 'Owner', email: 'owner@example.com', password, organization: { name: 'Aurora', key: 'AUR' } } });
     admin = await login('owner@example.com');
     const invitation = (await call('POST', '/api/invitations', admin, { email: 'dev@example.com', name: 'Dev' })).json().invitationToken;
     await app.inject({ method: 'POST', url: '/api/invitations/accept', headers: { origin }, payload: { token: invitation, password } });
@@ -51,7 +51,7 @@ describe('personal GitHub authorization', () => {
 
   it('removes organization GitHub endpoints while every member keeps their personal connection', async () => {
     expect((await call('GET', '/api/organization/github', admin)).statusCode).toBe(404);
-    expect((await call('PUT', '/api/organization/github', admin, { login: 'Arzov' })).statusCode).toBe(404);
+    expect((await call('PUT', '/api/organization/github', admin, { login: 'Aurora' })).statusCode).toBe(404);
     expect((await call('DELETE', '/api/organization/github', admin)).statusCode).toBe(404);
     expect((await call('POST', '/api/runtime/github/login', member, {})).json()).toEqual({ url: 'https://github.com/login/device', code: 'AB12-CD34' });
     expect((await call('POST', '/api/runtime/github/login', admin, {})).statusCode).toBe(200);

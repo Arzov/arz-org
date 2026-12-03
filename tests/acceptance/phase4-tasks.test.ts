@@ -14,16 +14,16 @@ describe('phase 4 task labels and explicit attachments', () => {
   let app: Awaited<ReturnType<typeof createApp>>;
   let cookie: string;
   const headers = () => ({ origin, cookie });
-  const settings = () => ({ databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-phase-four-not-real-credentials', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS });
+  const settings = () => ({ databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-phase-four-not-real-credentials', bootstrapOrganization: { key: 'AUR', name: 'Aurora' }, bootstrapEmail: 'admin@aurora.local', bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS });
   const call = (method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: string, payload?: object) => app.inject({ method, url, headers: headers(), ...payload ? { payload } : {} });
   /** Tasks only carry labels an admin has added to the organization's vocabulary. */
   const defineLabels = async (...names: string[]) => { for (const name of names) expect((await call('POST', '/api/labels', { name })).statusCode).toBeLessThan(300); };
-  const create = (extra: object = {}) => call('POST', '/api/tasks', { title: 'Phase four', projectKey: 'STG', ...extra });
-  const register = (github: string, project = 'STG') => call('POST', `/api/projects/${project}/repositories`, { github, purpose: 'Synthetic reference.' });
+  const create = (extra: object = {}) => call('POST', '/api/tasks', { title: 'Phase four', projectKey: 'STL', ...extra });
+  const register = (github: string, project = 'STL') => call('POST', `/api/projects/${project}/repositories`, { github, purpose: 'Synthetic reference.' });
   beforeEach(async () => {
-    directory = await mkdtemp(join(tmpdir(), 'arz-phase-four-'));
+    directory = await mkdtemp(join(tmpdir(), 'aur-phase-four-'));
     app = await createApp(settings());
-    const login = async (secret: string) => (await app.inject({ method: 'POST', url: '/api/auth/sign-in/email', headers: { origin }, payload: { email: 'admin@arzov.local', password: secret } })).cookies.map(entry => `${entry.name}=${entry.value}`).join('; ');
+    const login = async (secret: string) => (await app.inject({ method: 'POST', url: '/api/auth/sign-in/email', headers: { origin }, payload: { email: 'admin@aurora.local', password: secret } })).cookies.map(entry => `${entry.name}=${entry.value}`).join('; ');
     const initial = (await readFile(join(directory, 'initial'), 'utf8')).trim();
     cookie = await login(initial);
     await call('POST', '/api/account/password', { currentPassword: initial, newPassword: password });
@@ -56,42 +56,42 @@ describe('phase 4 task labels and explicit attachments', () => {
   });
 
   it('keeps full repository identity and rejects ambiguous legacy names', async () => {
-    await register('OtherOrg/stg-api');
-    expect((await create({ repositories: ['stg-api'] })).statusCode).toBe(400);
-    const response = await create({ repositories: ['arzov/stg-api', 'Arzov/stg-api', 'OtherOrg/stg-api'] });
+    await register('OtherOrg/stl-api');
+    expect((await create({ repositories: ['stl-api'] })).statusCode).toBe(400);
+    const response = await create({ repositories: ['aurora/stl-api', 'Aurora/stl-api', 'OtherOrg/stl-api'] });
     expect(response.statusCode).toBe(201);
-    expect(response.json().task.repositories).toEqual(['Arzov/stg-api', 'OtherOrg/stg-api']);
-    expect((await create({ repositories: ['stg-app'] })).json().task.repositories).toEqual(['Arzov/stg-app']);
-    expect((await create({ repositories: ['Arzov/arz-org'] })).statusCode).toBe(400);
-    expect((await create({ repositories: ['Arzov/..'] })).statusCode).toBe(400);
+    expect(response.json().task.repositories).toEqual(['Aurora/stl-api', 'OtherOrg/stl-api']);
+    expect((await create({ repositories: ['stl-app'] })).json().task.repositories).toEqual(['Aurora/stl-app']);
+    expect((await create({ repositories: ['Aurora/aur-org'] })).statusCode).toBe(400);
+    expect((await create({ repositories: ['Aurora/..'] })).statusCode).toBe(400);
   });
 
   it('lets ORG tasks attach organization repositories and register their own without changing the reserved prefix', async () => {
-    expect((await register('Arzov/org-tools', 'ORG')).statusCode).toBe(201);
-    const response = await create({ projectKey: 'ORG', repositories: ['Arzov/org-tools', 'Arzov/stg-api'] });
+    expect((await register('Aurora/org-tools', 'ORG')).statusCode).toBe(201);
+    const response = await create({ projectKey: 'ORG', repositories: ['Aurora/org-tools', 'Aurora/stl-api'] });
     expect(response.statusCode).toBe(201);
-    expect(response.json().task).toMatchObject({ identifier: expect.stringMatching(/^ORG-/), repositories: ['Arzov/org-tools', 'Arzov/stg-api'] });
-    expect((await create({ repositories: ['Arzov/org-tools'] })).statusCode).toBe(400);
+    expect(response.json().task).toMatchObject({ identifier: expect.stringMatching(/^ORG-/), repositories: ['Aurora/org-tools', 'Aurora/stl-api'] });
+    expect((await create({ repositories: ['Aurora/org-tools'] })).statusCode).toBe(400);
   });
 
   it('saves explicit PR references offline and enforces the effective repository/PR pair atomically', async () => {
-    const response = await create({ repositories: ['Arzov/stg-api'], pullRequests: [{ repository: 'arzov/stg-api', number: 1001 }, { repository: 'Arzov/stg-api', number: 1001 }] });
+    const response = await create({ repositories: ['Aurora/stl-api'], pullRequests: [{ repository: 'aurora/stl-api', number: 1001 }, { repository: 'Aurora/stl-api', number: 1001 }] });
     expect(response.statusCode).toBe(201);
     const task = response.json().task;
-    expect(task.pullRequests).toEqual([{ repository: 'Arzov/stg-api', number: 1001 }]);
+    expect(task.pullRequests).toEqual([{ repository: 'Aurora/stl-api', number: 1001 }]);
     expect((await call('GET', `/api/tasks/pull-requests?ids=${task.id}`)).statusCode).toBe(503);
     expect((await call('PATCH', `/api/tasks/${task.id}`, { version: 1, repositories: [] })).statusCode).toBe(400);
     expect((await call('GET', `/api/tasks/${task.id}`)).json().task).toMatchObject({ version: 1, pullRequests: task.pullRequests });
     expect((await call('PATCH', `/api/tasks/${task.id}`, { version: 1, repositories: [], pullRequests: [] })).json().task).toMatchObject({ version: 2, repositories: [], pullRequests: [] });
-    for (const pullRequests of [[{ repository: 'Arzov/stg-app', number: 1 }], [{ repository: 'Arzov/stg-api', number: 0 }], [{ repository: 'Arzov/stg-api', number: Number.MAX_SAFE_INTEGER + 1 }], Array.from({ length: 21 }, (_, i) => ({ repository: 'Arzov/stg-api', number: i + 1 }))]) {
-      expect((await create({ repositories: ['Arzov/stg-api'], pullRequests })).statusCode).toBe(400);
+    for (const pullRequests of [[{ repository: 'Aurora/stl-app', number: 1 }], [{ repository: 'Aurora/stl-api', number: 0 }], [{ repository: 'Aurora/stl-api', number: Number.MAX_SAFE_INTEGER + 1 }], Array.from({ length: 21 }, (_, i) => ({ repository: 'Aurora/stl-api', number: i + 1 }))]) {
+      expect((await create({ repositories: ['Aurora/stl-api'], pullRequests })).statusCode).toBe(400);
     }
   });
 
   it('preserves historical attachments after registry removal without blocking unrelated edits', async () => {
     const repository = (await register('OtherOrg/historical')).json().repository;
     const task = (await create({ repositories: ['OtherOrg/historical'], pullRequests: [{ repository: 'OtherOrg/historical', number: 7 }] })).json().task;
-    await call('DELETE', `/api/projects/STG/repositories/${repository.id}`);
+    await call('DELETE', `/api/projects/STL/repositories/${repository.id}`);
     expect((await call('PATCH', `/api/tasks/${task.id}`, { version: 1, title: 'Keep historical links' })).json().task).toMatchObject({ repositories: ['OtherOrg/historical'], pullRequests: [{ repository: 'OtherOrg/historical', number: 7 }] });
     expect((await create({ repositories: ['OtherOrg/historical'] })).statusCode).toBe(400);
     expect((await call('PATCH', `/api/tasks/${task.id}`, { version: 2, repositories: [], pullRequests: [] })).statusCode).toBe(200);
@@ -101,9 +101,9 @@ describe('phase 4 task labels and explicit attachments', () => {
     const task = (await create()).json().task;
     const database = await connectionFor(join(directory, 'app.db'));
     await database.db.execute(sql`UPDATE task SET repositories = ${JSON.stringify(['retired-repo'])} WHERE id = ${task.id}`);
-    const response = await call('PATCH', `/api/tasks/${task.id}`, { version: 1, repositories: ['retired-repo', 'Arzov/stg-api'] });
+    const response = await call('PATCH', `/api/tasks/${task.id}`, { version: 1, repositories: ['retired-repo', 'Aurora/stl-api'] });
     expect(response.statusCode).toBe(200);
-    expect(response.json().task.repositories).toEqual(['retired-repo', 'Arzov/stg-api']);
+    expect(response.json().task.repositories).toEqual(['retired-repo', 'Aurora/stl-api']);
     expect((await create({ repositories: ['retired-repo'] })).statusCode).toBe(400);
   });
 
@@ -140,14 +140,14 @@ describe('phase 4 task labels and explicit attachments', () => {
 
   it('caps manual PR lookup work across tasks and reports omitted references', async () => {
     const database = await connectionFor(join(directory, 'app.db'));
-    const organizationId = (await database.db.select().from(schema.taskProject).where(eq(schema.taskProject.key, 'STG')).limit(1))[0]!.organizationId;
-    const actor = (await database.db.select().from(schema.user).where(eq(schema.user.email, 'admin@arzov.local')))[0]!;
+    const organizationId = (await database.db.select().from(schema.taskProject).where(eq(schema.taskProject.key, 'STL')).limit(1))[0]!.organizationId;
+    const actor = (await database.db.select().from(schema.user).where(eq(schema.user.email, 'admin@aurora.local')))[0]!;
     const persistence = await import('../../packages/persistence/src/index.ts');
     const store = await persistence.openPersistence(database);
     const tasks = [];
     for (let index = 0; index < 6; index++) tasks.push(await store.tasks.in(organizationId).create({
-      title: `Budget ${index}`, projectKey: 'STG', repositories: ['Arzov/stg-api'],
-      pullRequests: Array.from({ length: 20 }, (_unused, ref) => ({ repository: 'Arzov/stg-api', number: index * 20 + ref + 1 })),
+      title: `Budget ${index}`, projectKey: 'STL', repositories: ['Aurora/stl-api'],
+      pullRequests: Array.from({ length: 20 }, (_unused, ref) => ({ repository: 'Aurora/stl-api', number: index * 20 + ref + 1 })),
     }, { id: actor.id, role: 'admin', organizationId }, new Date()));
     await app.close();
     const linkedPullRequests = vi.fn(async (names: string[], identifiers: string[], refs?: Record<string, { repository: string; number: number }[]>) => ({ linked: Object.fromEntries(identifiers.map(identifier => [identifier, refs?.[identifier] ?? []])), inaccessible: [] }));

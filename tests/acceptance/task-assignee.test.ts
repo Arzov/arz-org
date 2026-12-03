@@ -15,7 +15,7 @@ describe('a task has at most one person responsible, so work is not duplicated',
   let ada: string;
   let grace: string;
   let ids: Record<string, string>;
-  const settings = () => ({ databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-assignee-not-real-credentials', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS });
+  const settings = () => ({ databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-assignee-not-real-credentials', bootstrapOrganization: { key: 'AUR', name: 'Aurora' }, bootstrapEmail: 'admin@aurora.local', bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS });
   const call = (cookie: string, method: 'GET' | 'POST' | 'PATCH', url: string, payload?: object) => app.inject({ method, url, headers: { origin, cookie }, ...payload ? { payload } : {} });
   const login = async (email: string, secret: string) => (await app.inject({ method: 'POST', url: '/api/auth/sign-in/email', headers: { origin }, payload: { email, password: secret } })).cookies.map((entry) => `${entry.name}=${entry.value}`).join('; ');
   const join_ = async (email: string, name: string) => {
@@ -24,15 +24,15 @@ describe('a task has at most one person responsible, so work is not duplicated',
     return login(email, password);
   };
   const me = async (cookie: string) => (await call(cookie, 'GET', '/api/session')).json().user.id as string;
-  const task = async (cookie: string, extra: object = {}) => (await call(cookie, 'POST', '/api/tasks', { title: 'Shared work', projectKey: 'STG', ...extra })).json().task;
+  const task = async (cookie: string, extra: object = {}) => (await call(cookie, 'POST', '/api/tasks', { title: 'Shared work', projectKey: 'STL', ...extra })).json().task;
 
   beforeEach(async () => {
-    directory = await mkdtemp(join(tmpdir(), 'arz-assignee-'));
+    directory = await mkdtemp(join(tmpdir(), 'aur-assignee-'));
     app = await createApp(settings());
     const initial = (await readFile(join(directory, 'initial'), 'utf8')).trim();
-    admin = await login('admin@arzov.local', initial);
+    admin = await login('admin@aurora.local', initial);
     await call(admin, 'POST', '/api/account/password', { currentPassword: initial, newPassword: password });
-    admin = await login('admin@arzov.local', password);
+    admin = await login('admin@aurora.local', password);
     ada = await join_('ada@example.com', 'Ada Lovelace');
     grace = await join_('grace@example.com', 'Grace Hopper');
     ids = { admin: await me(admin), ada: await me(ada), grace: await me(grace) };
@@ -78,7 +78,7 @@ describe('a task has at most one person responsible, so work is not duplicated',
   });
 
   it('refuses to create a task already assigned to someone else for a collaborator, and filters tasks by who is responsible', async () => {
-    const refused = await call(ada, 'POST', '/api/tasks', { title: 'For Grace', projectKey: 'STG', assigneeId: ids.grace });
+    const refused = await call(ada, 'POST', '/api/tasks', { title: 'For Grace', projectKey: 'STL', assigneeId: ids.grace });
     expect(refused.statusCode).toBe(403);
     const mine = await task(ada, { title: 'Mine', assigneeId: ids.ada });
     const hers = await task(admin, { title: 'Hers', assigneeId: ids.grace });

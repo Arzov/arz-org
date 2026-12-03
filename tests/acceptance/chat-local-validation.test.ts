@@ -31,13 +31,13 @@ describe('server Chat task feedback and published validation revisions', () => {
     return { isError: !!response.result.isError, data: JSON.parse(response.result.content[0].text) };
   };
   beforeEach(async () => {
-    directory = await mkdtemp(join(tmpdir(), 'arz-chat-validation-'));
+    directory = await mkdtemp(join(tmpdir(), 'aur-chat-validation-'));
     connected = true;
     access.mockReset().mockResolvedValue(undefined);
     resolveBranch.mockReset().mockImplementation(async (repository, branch) => ({ repository, branch, commitSha: 'a'.repeat(40) }));
     duringRun = async () => undefined;
     const runner: AgentRunner = { run: async input => { await duringRun(input); return { exitCode: 0, failure: null }; } };
-    app = await createApp({ databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-chat-validation-auth-secret-only', bootstrapEmail: 'owner@example.com', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, agentRunner: runner,
+    app = await createApp({ databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-chat-validation-auth-secret-only', bootstrapEmail: 'owner@example.com', bootstrapOrganization: { key: 'AUR', name: 'Aurora' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, agentRunner: runner,
       connections: (() => ({ github: { status: async () => ({ connected }) }, repositories: { repositories: vi.fn(), repository: vi.fn(), validationAccess: access, validationBranch: resolveBranch, validationIdentity: async () => 0, assertValidationIdentity: async () => undefined } })) as never,
     });
     const login = async (value: string) => (await app.inject({ method: 'POST', url: '/api/auth/sign-in/email', headers: { origin }, payload: { email: 'owner@example.com', password: value } })).cookies.map(value => `${value.name}=${value.value}`).join('; ');
@@ -45,8 +45,8 @@ describe('server Chat task feedback and published validation revisions', () => {
     cookie = await login(initial);
     await http('POST', '/api/account/password', { currentPassword: initial, newPassword: password });
     cookie = await login(password);
-    task = (await http('POST', '/api/tasks', { title: 'Work on this task in Chat', projectKey: 'STG', repositories: ['Arzov/stg-app'] })).json().task;
-    seedRevision = (await http('POST', `/api/tasks/${task.id}/local-validation/revisions`, { requestId: randomUUID(), repository: 'Arzov/stg-app', branch: 'feat/pilot', instructions: 'Inspect this revision locally.' })).json().revision;
+    task = (await http('POST', '/api/tasks', { title: 'Work on this task in Chat', projectKey: 'STL', repositories: ['Aurora/stl-app'] })).json().task;
+    seedRevision = (await http('POST', `/api/tasks/${task.id}/local-validation/revisions`, { requestId: randomUUID(), repository: 'Aurora/stl-app', branch: 'feat/pilot', instructions: 'Inspect this revision locally.' })).json().revision;
     await http('POST', `/api/tasks/${task.id}/local-validation/revisions/${seedRevision.id}/reports`, { requestId: randomUUID(), outcome: 'changes_requested', feedback: 'Synthetic manual finding: the button overlaps the footer.', environment: 'Human-reported synthetic macOS browser check' });
   });
   afterEach(async () => { await app?.close(); await rm(directory, { recursive: true, force: true }); });
@@ -75,8 +75,8 @@ describe('server Chat task feedback and published validation revisions', () => {
       const history = await tool(token, 'list_task_validations', { identifier: task.identifier });
       expect(history.isError).toBe(false);
       expect(history.data.revisions[0].reports[0]).toMatchObject({ outcome: 'changes_requested', feedback: expect.stringContaining('overlaps the footer') });
-      resolveBranch.mockResolvedValue({ repository: 'Arzov/stg-app', branch: 'feat/pilot', commitSha: 'b'.repeat(40) });
-      const input = { identifier: task.identifier, requestId: randomUUID(), repository: 'Arzov/stg-app', branch: 'feat/pilot', expectedCommit: 'b'.repeat(40), instructions: 'Check the corrected footer on this new revision.' };
+      resolveBranch.mockResolvedValue({ repository: 'Aurora/stl-app', branch: 'feat/pilot', commitSha: 'b'.repeat(40) });
+      const input = { identifier: task.identifier, requestId: randomUUID(), repository: 'Aurora/stl-app', branch: 'feat/pilot', expectedCommit: 'b'.repeat(40), instructions: 'Check the corrected footer on this new revision.' };
       const published = await tool(token, 'publish_task_validation', input);
       expect(published).toMatchObject({ isError: false, data: { revision: { commitSha: 'b'.repeat(40), reports: [] } } });
       expect((await tool(token, 'publish_task_validation', input)).data.revision.id).toBe(published.data.revision.id);
@@ -91,12 +91,12 @@ describe('server Chat task feedback and published validation revisions', () => {
 
   it('rejects stale unpublished commits, invalid arguments and nonexistent tasks without inventing evidence', async () => {
     await withRun(async token => {
-      const input = { identifier: task.identifier, requestId: randomUUID(), repository: 'Arzov/stg-app', branch: 'feat/pilot', expectedCommit: 'b'.repeat(40), instructions: 'Guard this exact server commit.' };
+      const input = { identifier: task.identifier, requestId: randomUUID(), repository: 'Aurora/stl-app', branch: 'feat/pilot', expectedCommit: 'b'.repeat(40), instructions: 'Guard this exact server commit.' };
       expect(await tool(token, 'publish_task_validation', input)).toMatchObject({ isError: true, data: { statusCode: 409 } });
       expect((await tool(token, 'publish_task_validation', { ...input, expectedCommit: 'main' })).isError).toBe(true);
       expect((await tool(token, 'publish_task_validation', { ...input, commitSha: 'a'.repeat(40) })).isError).toBe(true);
       access.mockClear(); resolveBranch.mockClear();
-      expect((await tool(token, 'list_task_validations', { identifier: 'STG-99999' })).isError).toBe(true);
+      expect((await tool(token, 'list_task_validations', { identifier: 'STL-99999' })).isError).toBe(true);
       expect(access).not.toHaveBeenCalled();
       expect(resolveBranch).not.toHaveBeenCalled();
     });
@@ -110,16 +110,16 @@ describe('server Chat task feedback and published validation revisions', () => {
       connected = true;
       access.mockRejectedValue(new GitHubError(403, 'Denied repository'));
       expect(await tool(token, 'list_task_validations', { identifier: task.identifier })).toMatchObject({ isError: false, data: { revisions: [], restricted: true } });
-      expect(await tool(token, 'publish_task_validation', { identifier: task.identifier, requestId: randomUUID(), repository: 'Arzov/stg-app', branch: 'feat/pilot', expectedCommit: 'a'.repeat(40), instructions: 'No provider access means no publication record.' })).toMatchObject({ isError: true, data: { statusCode: 403 } });
+      expect(await tool(token, 'publish_task_validation', { identifier: task.identifier, requestId: randomUUID(), repository: 'Aurora/stl-app', branch: 'feat/pilot', expectedCommit: 'a'.repeat(40), instructions: 'No provider access means no publication record.' })).toMatchObject({ isError: true, data: { statusCode: 403 } });
       access.mockResolvedValue(undefined);
       await http('POST', `/api/tasks/${task.id}/archive`, { version: 1 });
-      expect(await tool(token, 'publish_task_validation', { identifier: task.identifier, requestId: randomUUID(), repository: 'Arzov/stg-app', branch: 'feat/pilot', expectedCommit: 'a'.repeat(40), instructions: 'Archived tasks stay read only.' })).toMatchObject({ isError: true, data: { statusCode: 409 } });
+      expect(await tool(token, 'publish_task_validation', { identifier: task.identifier, requestId: randomUUID(), repository: 'Aurora/stl-app', branch: 'feat/pilot', expectedCommit: 'a'.repeat(40), instructions: 'Archived tasks stay read only.' })).toMatchObject({ isError: true, data: { statusCode: 409 } });
       expect((await tool(token, 'list_task_validations', { identifier: task.identifier })).data.revisions).toHaveLength(1);
     });
   });
 
   it('persists the task association when a linked chat is reopened, without starting a run', async () => {
-    const wrongProject = await http('POST', '/api/chat/sessions', { agentKey: 'ceo', harness: 'claude', model: 'sonnet', projectKey: 'ARZ', taskId: task.id });
+    const wrongProject = await http('POST', '/api/chat/sessions', { agentKey: 'ceo', harness: 'claude', model: 'sonnet', projectKey: 'AUR', taskId: task.id });
     expect(wrongProject.statusCode).toBe(400);
     const created = await http('POST', '/api/chat/sessions', { agentKey: 'ceo', harness: 'claude', model: 'sonnet', taskId: task.id });
     expect(created.statusCode).toBe(201);

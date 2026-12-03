@@ -20,7 +20,7 @@ const environments = {
   sweep: vi.fn(() => []),
 } as unknown as Environments;
 beforeEach(async () => {
-  directory = await mkdtemp(join(tmpdir(), 'arz-socket-'));
+  directory = await mkdtemp(join(tmpdir(), 'aur-socket-'));
   socket = join(directory, 'workspace.sock');
   server = createWorkspaceServer(environments, 'secret-token');
   await new Promise<void>((done) => server.listen(socket, done));

@@ -31,10 +31,10 @@ describe('local review offered in the chat', () => {
 
   beforeEach(async () => {
     localEvents.mockClear();
-    directory = await mkdtemp(join(tmpdir(), 'arz-local-offer-'));
+    directory = await mkdtemp(join(tmpdir(), 'aur-local-offer-'));
     await writeFile(join(directory, 'runner.mjs'), '#!/usr/bin/env node\nconsole.log("runner fixture");\n');
     process.env.ZORG_RUNNER_BUNDLE = join(directory, 'runner.mjs');
-    app = await createApp({ databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-local-offer-auth-secret-only', bootstrapEmail: 'owner@example.com', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, now: () => now,
+    app = await createApp({ databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-local-offer-auth-secret-only', bootstrapEmail: 'owner@example.com', bootstrapOrganization: { key: 'AUR', name: 'Aurora' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, now: () => now,
       agentRunner: { run: localEvents },
       connections: (() => ({ github: { status: async () => ({ connected: true }) }, repositories: { repositories: vi.fn(), repository: vi.fn(), validationAccess: vi.fn(async () => undefined), validationBranch: async (repository: string, branch: string) => ({ repository, branch, commitSha: sha }), validationIdentity: async () => 0, assertValidationIdentity: async () => undefined }, worktrees: { state: sourceState, revision: sourceRevision, files: sourceFiles } })) as never,
     });

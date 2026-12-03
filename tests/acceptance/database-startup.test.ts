@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it } from 'vitest';
 import { databaseUrl, loadAuthSecret } from '../../apps/api/src/database-startup.ts';
 
 let directory: string;
-beforeEach(async () => { directory = await mkdtemp(join(tmpdir(), 'arz-startup-')); });
+beforeEach(async () => { directory = await mkdtemp(join(tmpdir(), 'aur-startup-')); });
 afterEach(async () => { await rm(directory, { recursive: true, force: true }); });
 
 it('requires an explicit PostgreSQL URL and rejects anything that is not PostgreSQL', () => {

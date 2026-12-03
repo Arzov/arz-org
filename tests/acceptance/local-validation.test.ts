@@ -25,16 +25,16 @@ describe('web local validation, published code and human-reported evidence', () 
   const headers = () => ({ origin, cookie, 'x-zorg-organization': organizationId });
   const call = (method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: string, body?: object, extra?: Record<string, string>) => app.inject({ method, url: path, headers: { ...headers(), ...extra }, ...body ? { payload: body } : {} });
   const path = () => `/api/tasks/${task.id}/local-validation`;
-  const revisionInput = (): LocalValidationRevisionInput => ({ requestId: randomUUID(), repository: 'Arzov/stg-app', branch: 'feat/local-pilot', instructions: 'Run the tests, then inspect the screen on your local device.' });
+  const revisionInput = (): LocalValidationRevisionInput => ({ requestId: randomUUID(), repository: 'Aurora/stl-app', branch: 'feat/local-pilot', instructions: 'Run the tests, then inspect the screen on your local device.' });
   const publish = (input = revisionInput()) => call('POST', `${path()}/revisions`, input);
   const reportInput = () => ({ requestId: randomUUID(), outcome: 'passed', feedback: 'The expected screen works on my computer.', environment: 'macOS; manual local validation; synthetic evidence' });
   beforeEach(async () => {
-    directory = await mkdtemp(join(tmpdir(), 'arz-local-validation-'));
+    directory = await mkdtemp(join(tmpdir(), 'aur-local-validation-'));
     connected = true;
     capabilities = true;
     access.mockReset().mockResolvedValue(undefined);
     branch.mockReset().mockImplementation(async (repository, name) => ({ repository, branch: name, commitSha: sha }));
-    app = await createApp({ databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-local-validation-auth-secret-only', bootstrapEmail: 'owner@example.com', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS,
+    app = await createApp({ databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-local-validation-auth-secret-only', bootstrapEmail: 'owner@example.com', bootstrapOrganization: { key: 'AUR', name: 'Aurora' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS,
       // Production constructs repository services even before GitHub login; capability presence is not authentication.
       connections: (() => ({ github: { status: async () => ({ connected }) }, repositories: capabilities ? { repositories: vi.fn(), repository: vi.fn(), validationAccess: access, validationBranch: branch, validationIdentity: async () => 0, assertValidationIdentity: async () => undefined } : { repositories: vi.fn(), repository: vi.fn() } })) as never,
     });
@@ -43,7 +43,7 @@ describe('web local validation, published code and human-reported evidence', () 
     await app.inject({ method: 'POST', url: '/api/account/password', headers: { origin, cookie }, payload: { currentPassword: (await readFile(join(directory, 'initial'), 'utf8')).trim(), newPassword: password } });
     cookie = await login(password);
     organizationId = (await app.inject({ url: '/api/session', headers: { cookie } })).json().user.organization.id;
-    task = (await call('POST', '/api/tasks', { title: 'Validate locally', projectKey: 'STG', repositories: ['Arzov/stg-app'] })).json().task;
+    task = (await call('POST', '/api/tasks', { title: 'Validate locally', projectKey: 'STL', repositories: ['Aurora/stl-app'] })).json().task;
   });
   afterEach(async () => { await app?.close(); await rm(directory, { recursive: true, force: true }); });
 
@@ -52,9 +52,9 @@ describe('web local validation, published code and human-reported evidence', () 
     const response = await publish();
     expect(response.statusCode).toBe(201);
     const first = response.json().revision;
-    expect(first).toMatchObject({ taskId: task.id, repository: 'Arzov/stg-app', branch: 'feat/local-pilot', commitSha: sha, reports: [] });
-    expect(branch).toHaveBeenCalledWith('Arzov/stg-app', 'feat/local-pilot');
-    branch.mockResolvedValue({ repository: 'Arzov/stg-app', branch: 'feat/local-pilot', commitSha: 'b'.repeat(40) });
+    expect(first).toMatchObject({ taskId: task.id, repository: 'Aurora/stl-app', branch: 'feat/local-pilot', commitSha: sha, reports: [] });
+    expect(branch).toHaveBeenCalledWith('Aurora/stl-app', 'feat/local-pilot');
+    branch.mockResolvedValue({ repository: 'Aurora/stl-app', branch: 'feat/local-pilot', commitSha: 'b'.repeat(40) });
     const second = (await publish()).json().revision;
     expect(second.id).not.toBe(first.id);
     expect(second.commitSha).toBe('b'.repeat(40));
@@ -89,7 +89,7 @@ describe('web local validation, published code and human-reported evidence', () 
   });
 
   it('rejects unregistered or unattached repositories, forged SHAs and malformed inputs before provider lookup', async () => {
-    for (const extra of [{ repository: 'Other/private' }, { repository: 'Arzov/stg-api' }, { commitSha: 'b'.repeat(40) }, { createdBy: 'forged' }, { branch: '../main' }, { branch: 'bad\nbranch' }, { instructions: ' ' }, { requestId: 'not-uuid' }]) {
+    for (const extra of [{ repository: 'Other/private' }, { repository: 'Aurora/stl-api' }, { commitSha: 'b'.repeat(40) }, { createdBy: 'forged' }, { branch: '../main' }, { branch: 'bad\nbranch' }, { instructions: ' ' }, { requestId: 'not-uuid' }]) {
       expect((await publish({ ...revisionInput(), ...extra })).statusCode).toBe(400);
     }
     expect(branch).not.toHaveBeenCalled();
@@ -125,7 +125,7 @@ describe('web local validation, published code and human-reported evidence', () 
 
   it('rejects cross-task and cross-organization substitutions without reading the provider', async () => {
     const revision = (await publish()).json().revision;
-    const otherTask = (await call('POST', '/api/tasks', { title: 'Other task', projectKey: 'STG' })).json().task;
+    const otherTask = (await call('POST', '/api/tasks', { title: 'Other task', projectKey: 'STL' })).json().task;
     access.mockClear(); branch.mockClear();
     expect((await call('POST', `/api/tasks/${otherTask.id}/local-validation/revisions/${revision.id}/reports`, reportInput())).statusCode).toBe(404);
     const store = await openPersistence(await connectionFor(join(directory, 'app.db')));
@@ -177,9 +177,9 @@ describe('web local validation, published code and human-reported evidence', () 
   });
 
   it('refuses inconsistent branch resolutions and sanitizes unexpected provider failures when reading history', async () => {
-    branch.mockResolvedValueOnce({ repository: 'Arzov/stg-app', branch: 'a-different-branch', commitSha: sha });
+    branch.mockResolvedValueOnce({ repository: 'Aurora/stl-app', branch: 'a-different-branch', commitSha: sha });
     expect((await publish()).statusCode).toBe(503);
-    branch.mockResolvedValueOnce({ repository: 'Arzov/stg-app', branch: 'feat/local-pilot', commitSha: 'not-a-sha' });
+    branch.mockResolvedValueOnce({ repository: 'Aurora/stl-app', branch: 'feat/local-pilot', commitSha: 'not-a-sha' });
     expect((await publish()).statusCode).toBe(503);
     expect((await call('GET', path())).json().revisions).toEqual([]);
     expect((await publish()).statusCode).toBe(201);

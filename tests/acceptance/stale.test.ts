@@ -43,7 +43,7 @@ describe('the last answer survives a restart', () => {
     const { tmpdir } = await import('node:os');
     const { join } = await import('node:path');
     const { fileStore } = await import('../../packages/runner/src/stale.ts');
-    const directory = await mkdtemp(join(tmpdir(), 'arz-stale-'));
+    const directory = await mkdtemp(join(tmpdir(), 'aur-stale-'));
     try {
       const store = fileStore<number>(join(directory, 'cache', 'answer.json'));
       expect(store.load()).toBeUndefined();

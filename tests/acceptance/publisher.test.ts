@@ -7,7 +7,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createPublisher } from '../../packages/runner/src/publisher.ts';
 
 let directory: string;
-beforeEach(async () => { directory = await mkdtemp(join(tmpdir(), 'arz-publisher-')); });
+beforeEach(async () => { directory = await mkdtemp(join(tmpdir(), 'aur-publisher-')); });
 afterEach(async () => { await rm(directory, { recursive: true, force: true }); });
 
 const child = () => Object.assign(new EventEmitter(), { stdout: new PassThrough(), stderr: new PassThrough(), stdin: new PassThrough(), kill: vi.fn() });

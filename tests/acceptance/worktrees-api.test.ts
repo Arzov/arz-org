@@ -37,7 +37,7 @@ describe('parallel work: who works where, and a warning instead of a collision',
       remove: vi.fn(async (path: string, options?: { force?: boolean }) => { if (failRemove) throw failRemove; removed.push({ path, force: options?.force }); await rm(path, { recursive: true, force: true }); }),
     } as never,
   });
-  const settings = () => ({ databasePath: join(directory, 'app.db'), baseUrl: origin, connections, authSecret: 'synthetic-worktrees-not-real-credentials', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS });
+  const settings = () => ({ databasePath: join(directory, 'app.db'), baseUrl: origin, connections, authSecret: 'synthetic-worktrees-not-real-credentials', bootstrapOrganization: { key: 'AUR', name: 'Aurora' }, bootstrapEmail: 'admin@aurora.local', bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS });
   const call = (cookie: string, method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: string, payload?: object) => app.inject({ method, url, headers: { origin, cookie }, ...payload ? { payload } : {} });
   const login = async (email: string, secret: string) => (await app.inject({ method: 'POST', url: '/api/auth/sign-in/email', headers: { origin }, payload: { email, password: secret } })).cookies.map((entry) => `${entry.name}=${entry.value}`).join('; ');
   const member = async (email: string, name: string) => {
@@ -46,16 +46,16 @@ describe('parallel work: who works where, and a warning instead of a collision',
     const cookie = await login(email, password);
     return { cookie, id: (await call(cookie, 'GET', '/api/session')).json().user.id as string };
   };
-  const open = (cookie: string, payload: object) => call(cookie, 'POST', '/api/worktrees', { repository: 'Arzov/stg-api', ...payload });
+  const open = (cookie: string, payload: object) => call(cookie, 'POST', '/api/worktrees', { repository: 'Aurora/stl-api', ...payload });
 
   beforeEach(async () => {
     added.length = 0; removed.length = 0; failRemove = undefined; states = {}; counter = 0;
-    directory = await mkdtemp(join(tmpdir(), 'arz-worktrees-api-'));
+    directory = await mkdtemp(join(tmpdir(), 'aur-worktrees-api-'));
     app = await createApp(settings());
     const initial = (await readFile(join(directory, 'initial'), 'utf8')).trim();
-    admin = await login('admin@arzov.local', initial);
+    admin = await login('admin@aurora.local', initial);
     await call(admin, 'POST', '/api/account/password', { currentPassword: initial, newPassword: password });
-    admin = await login('admin@arzov.local', password);
+    admin = await login('admin@aurora.local', password);
     ({ cookie: ada, id: adaId } = await member('ada@example.com', 'Ada Lovelace'));
     ({ cookie: grace, id: graceId } = await member('grace@example.com', 'Grace Hopper'));
   });
@@ -65,8 +65,8 @@ describe('parallel work: who works where, and a warning instead of a collision',
     const response = await open(ada, { branch: 'topic-a' });
     expect(response.statusCode).toBe(201);
     // Worktrees go to the organization's workspace folder: the service is told which organization.
-    expect(added[0]).toMatchObject({ user: adaId, input: { organization: expect.stringMatching(/^[A-Z]+$/), repository: 'Arzov/stg-api', branch: 'topic-a' } });
-    expect(response.json().worktree).toMatchObject({ repository: 'Arzov/stg-api', branch: 'topic-a', path: expect.stringMatching(/\/work\/Arzov\/stg-api\/wt1$/), person: { id: adaId, name: 'Ada Lovelace' }, mine: true, task: null });
+    expect(added[0]).toMatchObject({ user: adaId, input: { organization: expect.stringMatching(/^[A-Z]+$/), repository: 'Aurora/stl-api', branch: 'topic-a' } });
+    expect(response.json().worktree).toMatchObject({ repository: 'Aurora/stl-api', branch: 'topic-a', path: expect.stringMatching(/\/work\/Aurora\/stl-api\/wt1$/), person: { id: adaId, name: 'Ada Lovelace' }, mine: true, task: null });
     // Everyone sees who works on what; only the owner sees the folder.
     const seen = (await call(grace, 'GET', '/api/worktrees')).json().worktrees;
     expect(seen).toHaveLength(1);
@@ -77,7 +77,7 @@ describe('parallel work: who works where, and a warning instead of a collision',
     expect(unregistered.statusCode).toBe(201);
     expect(unregistered.json().worktree).toMatchObject({ repository: 'Somebody/else' });
     expect((await open(ada, { branch: '' })).statusCode).toBe(400);
-    expect((await call(ada, 'POST', '/api/worktrees', { repository: 'Arzov/stg-api' })).statusCode).toBe(400);
+    expect((await call(ada, 'POST', '/api/worktrees', { repository: 'Aurora/stl-api' })).statusCode).toBe(400);
   });
 
   it('warns instead of colliding when someone else already works on the branch, and goes ahead only when told to', async () => {
@@ -85,7 +85,7 @@ describe('parallel work: who works where, and a warning instead of a collision',
     const blocked = await open(grace, { branch: 'shared-branch' });
     expect(blocked.statusCode).toBe(409);
     expect(blocked.json().conflicts).toEqual([expect.objectContaining({ kind: 'branch', person: 'Ada Lovelace' })]);
-    expect(blocked.json().error).toMatch(/Ada Lovelace already has a worktree on branch shared-branch of Arzov\/stg-api.*Tell the person.*force/s);
+    expect(blocked.json().error).toMatch(/Ada Lovelace already has a worktree on branch shared-branch of Aurora\/stl-api.*Tell the person.*force/s);
     expect(added).toHaveLength(1);
     // The branch name is compared the way git does: case-sensitively; another branch is no conflict.
     expect((await open(grace, { branch: 'Shared-Branch' })).statusCode).toBe(201);
@@ -99,19 +99,19 @@ describe('parallel work: who works where, and a warning instead of a collision',
   });
 
   it('warns when the task belongs to someone else or someone else already works on it, and links worktrees to tasks', async () => {
-    const task = (await call(ada, 'POST', '/api/tasks', { title: 'Held by Ada', projectKey: 'STG', assigneeId: adaId })).json().task;
+    const task = (await call(ada, 'POST', '/api/tasks', { title: 'Held by Ada', projectKey: 'STL', assigneeId: adaId })).json().task;
     const blocked = await open(grace, { branch: 'graces-try', task: task.identifier });
     expect(blocked.statusCode).toBe(409);
     expect(blocked.json().conflicts).toEqual([expect.objectContaining({ kind: 'task', person: 'Ada Lovelace' })]);
     expect(blocked.json().error).toMatch(new RegExp(`${task.identifier} is assigned to Ada Lovelace`));
     const linked = await open(ada, { branch: 'adas-work', task: task.identifier });
     expect(linked.json().worktree.task).toBe(task.identifier);
-    const free = (await call(ada, 'POST', '/api/tasks', { title: 'Free', projectKey: 'STG' })).json().task;
+    const free = (await call(ada, 'POST', '/api/tasks', { title: 'Free', projectKey: 'STL' })).json().task;
     await open(ada, { branch: 'on-free-task', task: free.identifier });
     const other = await open(grace, { branch: 'also-on-free-task', task: free.identifier });
     expect(other.statusCode).toBe(409);
     expect(other.json().conflicts).toEqual([expect.objectContaining({ kind: 'task', person: 'Ada Lovelace' })]);
-    expect((await open(grace, { branch: 'x', task: 'STG-999' })).statusCode).toBe(404);
+    expect((await open(grace, { branch: 'x', task: 'STL-999' })).statusCode).toBe(404);
   });
 
   it('removes only your own worktree, passing on why git refuses, and lets an admin release a stale entry', async () => {
@@ -135,7 +135,7 @@ describe('parallel work: who works where, and a warning instead of a collision',
 
   it('forgets entries whose folder is gone, so a stale entry never blocks anyone', async () => {
     const worktree = (await open(ada, { branch: 'vanished' })).json().worktree;
-    const path = join(directory, 'users', adaId, 'work', 'Arzov/stg-api', worktree.id);
+    const path = join(directory, 'users', adaId, 'work', 'Aurora/stl-api', worktree.id);
     await rm(path, { recursive: true, force: true });
     expect((await call(grace, 'GET', '/api/worktrees')).json().worktrees).toEqual([]);
     expect((await open(grace, { branch: 'vanished' })).statusCode).toBe(201);
@@ -160,7 +160,7 @@ describe('parallel work: who works where, and a warning instead of a collision',
 
   it('browses and reads only the owner\'s worktree files, including ignored secrets, and refuses escapes and binaries', async () => {
     const id = (await open(ada, { branch: 'explore' })).json().worktree.id as string;
-    const root = join(directory, 'users', adaId, 'work', 'Arzov/stg-api', id);
+    const root = join(directory, 'users', adaId, 'work', 'Aurora/stl-api', id);
     await mkdir(join(root, 'src')); await mkdir(join(root, '.git'));
     await writeFile(join(root, 'README.md'), '# Hello\n');
     await writeFile(join(root, '.env'), 'TOKEN=secret\n');

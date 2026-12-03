@@ -51,7 +51,7 @@ export function mcpRunContext(tokens: RunTokens, url: string): RunContext {
     // Agents act with exactly the authority of the person they work for: an admin's agent manages what an admin manages in the app.
     const { token, revoke } = tokens.issue({ id: actor.id, role: actor.role, organizationId: actor.organizationId, agentKey: run.agentKey, progress, sessionId: run.sessionId, runId: run.runId });
     // Claude Code reads MCP servers from a file; Codex and OpenCode receive the token through their run environment.
-    const path = run.harness === 'claude' ? join(tmpdir(), `arz-mcp-${run.runId}.json`) : undefined;
+    const path = run.harness === 'claude' ? join(tmpdir(), `zorg-mcp-${run.runId}.json`) : undefined;
     if (path) writeFileSync(path, JSON.stringify({ mcpServers: { [MCP_SERVER]: { type: 'http', url, headers: { Authorization: `Bearer ${token}` } } } }), { mode: 0o600, flag: 'wx' });
     return { mcp: { url, token, claudeConfigPath: path }, release: () => { revoke(); if (path) rmSync(path, { force: true }); } };
   };

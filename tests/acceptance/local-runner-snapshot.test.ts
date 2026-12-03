@@ -15,7 +15,7 @@ const fixture = (path: string, text: string) => {
 };
 
 it('verifies a frozen snapshot before writing its files to an isolated local directory', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'arz-local-source-')); roots.push(root);
+  const root = await mkdtemp(join(tmpdir(), 'aur-local-source-')); roots.push(root);
   const source = join(root, 'source'); await mkdir(source);
   const snapshot = fixture('lib/main.dart', 'void main() {}\n');
   expect(validateSnapshot(snapshot, snapshot.digest).map(file => file.path)).toEqual(['lib/main.dart']);
@@ -24,7 +24,7 @@ it('verifies a frozen snapshot before writing its files to an isolated local dir
 });
 
 it('rejects changed digest, content, traversal and secret-like paths before writing', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'arz-local-source-')); roots.push(root);
+  const root = await mkdtemp(join(tmpdir(), 'aur-local-source-')); roots.push(root);
   const source = join(root, 'source'); await mkdir(source);
   const snapshot = fixture('pubspec.yaml', 'name: demo\n');
   await expect(materializeSnapshot(snapshot, 'f'.repeat(64), source)).rejects.toThrow();
@@ -35,7 +35,7 @@ it('rejects changed digest, content, traversal and secret-like paths before writ
 });
 
 it('preserves an approved executable source bit in the local copy', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'arz-local-source-')); roots.push(root);
+  const root = await mkdtemp(join(tmpdir(), 'aur-local-source-')); roots.push(root);
   const source = join(root, 'source'); await mkdir(source);
   const file = fixture('gradlew', '#!/bin/sh\nexit 0\n').files[0]!;
   const executable = { ...file, mode: 0o755 };
@@ -53,7 +53,7 @@ const change = (files: Array<[string, string]>, deleted: string[], base = BASE) 
 };
 
 it('applies only the approved changes and removals on top of the published commit', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'arz-local-source-')); roots.push(root);
+  const root = await mkdtemp(join(tmpdir(), 'aur-local-source-')); roots.push(root);
   await mkdir(join(root, 'src'), { recursive: true });
   await writeFile(join(root, 'src/a.kt'), 'old'); await writeFile(join(root, 'src/gone.kt'), 'bye'); await writeFile(join(root, 'keep.txt'), 'same');
   const approved = change([['assets/new.png', 'png'], ['src/a.kt', 'new']], ['src/gone.kt']);
@@ -66,15 +66,15 @@ it('applies only the approved changes and removals on top of the published commi
 });
 
 it('binds the base commit and the removals into the approved digest', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'arz-local-source-')); roots.push(root);
+  const root = await mkdtemp(join(tmpdir(), 'aur-local-source-')); roots.push(root);
   const approved = change([['a.txt', 'x']], ['b.txt']);
   await expect(applyChange({ ...approved, base: 'b'.repeat(40) }, approved.digest, root)).rejects.toThrow();
   await expect(applyChange({ ...approved, deleted: ['c.txt'] }, approved.digest, root)).rejects.toThrow();
 });
 
 it('never writes through a link or into .git when applying changes', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'arz-local-source-')); roots.push(root);
-  const outside = await mkdtemp(join(tmpdir(), 'arz-local-outside-')); roots.push(outside);
+  const root = await mkdtemp(join(tmpdir(), 'aur-local-source-')); roots.push(root);
+  const outside = await mkdtemp(join(tmpdir(), 'aur-local-outside-')); roots.push(outside);
   await symlink(outside, join(root, 'link'));
   const through = change([['link/x.txt', 'x']], []);
   await expect(applyChange(through, through.digest, root)).rejects.toThrow();

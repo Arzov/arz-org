@@ -5,7 +5,7 @@ it('installs and starts only when separately dispatched, and stops only its own 
   const run = vi.fn(async (_args: string[]) => '');
   const copySource = vi.fn(async (_repository: string, _sha: string, _name: string) => undefined);
   const lifecycle = createDockerLifecycle({ run, copySource, allocatePort: async () => 49152 });
-  const job = { id: '01234567-89ab-4cde-8fab-0123456789ab', repository: 'Arzov/stg-app', commitSha: 'a'.repeat(40) };
+  const job = { id: '01234567-89ab-4cde-8fab-0123456789ab', repository: 'Aurora/stl-app', commitSha: 'a'.repeat(40) };
   await lifecycle.install(job);
   expect(copySource).toHaveBeenCalledOnce();
   expect(run.mock.calls.some(([args]) => args.includes('install'))).toBe(true);
@@ -21,6 +21,6 @@ it('installs and starts only when separately dispatched, and stops only its own 
 it('rejects starting a job that was not installed in this session', async () => {
   const run = vi.fn(async (_args: string[]) => '');
   const lifecycle = createDockerLifecycle({ run, copySource: vi.fn(async () => undefined), allocatePort: async () => 49152 });
-  await expect(lifecycle.start({ id: '01234567-89ab-4cde-8fab-0123456789ab', repository: 'Arzov/stg-app', commitSha: 'a'.repeat(40) })).rejects.toThrow();
+  await expect(lifecycle.start({ id: '01234567-89ab-4cde-8fab-0123456789ab', repository: 'Aurora/stl-app', commitSha: 'a'.repeat(40) })).rejects.toThrow();
   expect(run).not.toHaveBeenCalled();
 });

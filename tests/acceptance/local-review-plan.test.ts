@@ -10,7 +10,7 @@ const packageJson = (extra: object = {}) => JSON.stringify({
   dependencies: { vite: '^8.0.0' }, scripts: { dev: 'vite' }, ...extra,
 });
 
-afterEach(async () => { await rm(join(tmpdir(), 'arz-local-stack-test'), { recursive: true, force: true }); });
+afterEach(async () => { await rm(join(tmpdir(), 'aur-local-stack-test'), { recursive: true, force: true }); });
 
 it('detects only a pinned pnpm/Vite profile and returns fixed argv, never the repository dev script', () => {
   const result = detectWebStack({ packageJson: packageJson({ scripts: { dev: 'node -e "steal-home"' } }), pnpmLock: 'lockfileVersion: 9.0' });
@@ -30,7 +30,7 @@ it('refuses unlocked, unsupported, monorepo and invalid project metadata', () =>
 });
 
 it('reads only regular metadata files and rejects symlinked project manifests', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'arz-local-stack-test-'));
+  const root = await mkdtemp(join(tmpdir(), 'aur-local-stack-test-'));
   const outside = join(root, 'outside.json');
   const project = join(root, 'project');
   await writeFile(outside, packageJson());

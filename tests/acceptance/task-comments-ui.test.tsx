@@ -9,7 +9,7 @@ import type { TaskComment } from '../../packages/domain/src/tasks.ts';
 import { json, sent } from '../ui.ts';
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
-const organization = { id: 'org', key: 'ARZ', name: 'Arzov' };
+const organization = { id: 'org', key: 'AUR', name: 'Aurora' };
 const user = { id: 'me', email: 'me@example.com', name: 'Me', role: 'collaborator' as const, instanceOwner: false, mustChangePassword: false, organization, organizations: [{ ...organization, role: 'collaborator' as const }] };
 const comment = (id: string, authorId: string, body: string, extra: Partial<TaskComment> = {}): TaskComment => ({ id, taskId: 't1', author: { id: authorId, name: authorId === 'me' ? 'Me' : 'Ada' }, agentKey: null, body, createdAt: '2026-10-28T10:00:00Z', editedAt: null, ...extra });
 

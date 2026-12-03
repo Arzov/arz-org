@@ -26,7 +26,7 @@ describe('chat sessions with a primary agent through Claude Code', () => {
   const origin = 'http://localhost:3000';
   const password = 'Synthetic-Chat-Password-2026!';
   let sandboxAvailable = false;
-  const settings = (agentRunner?: AgentRunner) => ({ sandbox: async () => ({ available: sandboxAvailable, detail: 'test' }), databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-chat-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, agentRunner,
+  const settings = (agentRunner?: AgentRunner) => ({ sandbox: async () => ({ available: sandboxAvailable, detail: 'test' }), databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-chat-key-not-real-credentials-only', bootstrapEmail: 'admin@aurora.local', bootstrapOrganization: { key: 'AUR', name: 'Aurora' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, agentRunner,
     workspacesRoot: join(directory, 'workspaces'), environment: (userId: string) => ({ env: { HOME: `/homes/${userId}`, PATH: '/bin' }, deniedPaths: ['/homes'] }), runRetryDelayMs: 1 });
   const headers = () => ({ origin, cookie });
 
@@ -38,12 +38,12 @@ describe('chat sessions with a primary agent through Claude Code', () => {
     calls.length = 0;
     sandboxAvailable = false;
     script = scripted([]);
-    directory = await mkdtemp(join(tmpdir(), 'arz-chat-test-'));
+    directory = await mkdtemp(join(tmpdir(), 'aur-chat-test-'));
     app = await createApp(settings(runner));
     const initial = (await readFile(join(directory, 'initial'), 'utf8')).trim();
-    cookie = await login('admin@arzov.local', initial);
+    cookie = await login('admin@aurora.local', initial);
     await app.inject({ method: 'POST', url: '/api/account/password', headers: headers(), payload: { currentPassword: initial, newPassword: password } });
-    cookie = await login('admin@arzov.local', password);
+    cookie = await login('admin@aurora.local', password);
   });
   afterEach(async () => { await app?.close(); await rm(directory, { recursive: true, force: true }); });
 
@@ -122,10 +122,10 @@ describe('chat sessions with a primary agent through Claude Code', () => {
     const patch = (payload: object) => app.inject({ method: 'PATCH', url: `/api/chat/sessions/${id}`, headers: headers(), payload });
     expect((await patch({ projectKey: 'NOPE' })).statusCode).toBe(400);
     expect((await patch({})).statusCode).toBe(400);
-    expect((await patch({ projectKey: 'STG', repositories: ['acme/web', 'acme/web', 'acme/api'] })).json().session).toMatchObject({ projectKey: 'STG', repositories: ['acme/web', 'acme/api'] });
-    expect((await thread(id)).session).toMatchObject({ projectKey: 'STG', repositories: ['acme/web', 'acme/api'] });
+    expect((await patch({ projectKey: 'STL', repositories: ['acme/web', 'acme/web', 'acme/api'] })).json().session).toMatchObject({ projectKey: 'STL', repositories: ['acme/web', 'acme/api'] });
+    expect((await thread(id)).session).toMatchObject({ projectKey: 'STL', repositories: ['acme/web', 'acme/api'] });
     // Each part changes alone; the title stays.
-    expect((await patch({ repositories: [] })).json().session).toMatchObject({ projectKey: 'STG', repositories: [], title: 'New session' });
+    expect((await patch({ repositories: [] })).json().session).toMatchObject({ projectKey: 'STL', repositories: [], title: 'New session' });
     expect((await patch({ projectKey: null })).json().session.projectKey).toBeNull();
     expect((await thread(id)).session).toMatchObject({ projectKey: null, repositories: [] });
   });
@@ -136,19 +136,19 @@ describe('chat sessions with a primary agent through Claude Code', () => {
     // The reserved organization scope is not a project to work on.
     expect((await open({ agentKey: 'ceo', harness: 'claude', model: 'sonnet', projectKey: 'ORG' })).statusCode).toBe(400);
     expect((await open()).json().session.projectKey).toBeNull();
-    const created = await open({ agentKey: 'ceo', harness: 'claude', model: 'sonnet', projectKey: 'STG' });
+    const created = await open({ agentKey: 'ceo', harness: 'claude', model: 'sonnet', projectKey: 'STL' });
     expect(created.statusCode).toBe(201);
     const { id } = created.json().session;
-    expect(created.json().session.projectKey).toBe('STG');
+    expect(created.json().session.projectKey).toBe('STL');
     await send(id, { body: 'Plan the next release', model: 'sonnet', effort: null });
     await settled(id);
-    expect(promptOf()).toMatch(/This chat works on the project .* \(STG\)/);
-    expect(promptOf()).toContain('projectKey "STG"');
+    expect(promptOf()).toMatch(/This chat works on the project .* \(STL\)/);
+    expect(promptOf()).toContain('projectKey "STL"');
     // Omitted keeps the project; another key switches it; null works without one.
-    await send(id, { body: 'Switch', model: 'sonnet', effort: null, projectKey: 'ARZ' });
+    await send(id, { body: 'Switch', model: 'sonnet', effort: null, projectKey: 'AUR' });
     await settled(id);
-    expect((await thread(id)).session.projectKey).toBe('ARZ');
-    expect(promptOf()).toMatch(/\(ARZ\)/);
+    expect((await thread(id)).session.projectKey).toBe('AUR');
+    expect(promptOf()).toMatch(/\(AUR\)/);
     await send(id, { body: 'No project now', model: 'sonnet', effort: null, projectKey: null });
     await settled(id);
     expect((await thread(id)).session.projectKey).toBeNull();
@@ -156,12 +156,12 @@ describe('chat sessions with a primary agent through Claude Code', () => {
     expect((await send(id, { body: 'Bad', model: 'sonnet', effort: null, projectKey: 'ORG' })).statusCode).toBe(400);
     // Bare projects are described without empty parts.
     await app.inject({ method: 'POST', url: '/api/projects', headers: headers(), payload: { key: 'WEB', name: 'Website', description: '' } });
-    expect((await app.inject({ method: 'POST', url: '/api/projects/WEB/repositories', headers: headers(), payload: { github: 'Arzov/web', purpose: 'Site' } })).json()).toMatchObject({ repository: { github: 'Arzov/web' } });
+    expect((await app.inject({ method: 'POST', url: '/api/projects/WEB/repositories', headers: headers(), payload: { github: 'Aurora/web', purpose: 'Site' } })).json()).toMatchObject({ repository: { github: 'Aurora/web' } });
     await app.inject({ method: 'POST', url: '/api/projects', headers: headers(), payload: { key: 'EMP', name: 'Empty', description: 'Nothing yet.' } });
     await send(id, { body: 'Web', model: 'sonnet', effort: null, projectKey: 'WEB' });
     await settled(id);
     expect(promptOf()).toContain('This chat works on the project Website (WEB).\n');
-    expect(promptOf()).toContain('- Arzov/web: Site\n');
+    expect(promptOf()).toContain('- Aurora/web: Site\n');
     await send(id, { body: 'Empty', model: 'sonnet', effort: null, projectKey: 'EMP' });
     await settled(id);
     expect(promptOf()).toContain('It has no registered repositories yet.');
@@ -186,7 +186,7 @@ describe('chat sessions with a primary agent through Claude Code', () => {
     const [ceo, worker] = result.runs;
     expect(ceo).toMatchObject({ agentKey: 'ceo', origin: 'selected', model: 'sonnet', status: 'succeeded', parentRunId: null });
     expect(worker).toMatchObject({ agentKey: 'worker', origin: 'inherited', model: 'sonnet', status: 'succeeded', parentRunId: ceo.id });
-    expect(calls[0]!.prompt).toBe('Message from admin@arzov.local:\nHow many skills do we have?');
+    expect(calls[0]!.prompt).toBe('Message from admin@aurora.local:\nHow many skills do we have?');
     expect(calls[0]!.invocation.args).toContain('--session-id');
     expect(calls[0]!.invocation.args).not.toContain('--effort');
     // The run uses the sender's own home and logins, and cannot read other people's homes.
@@ -206,7 +206,7 @@ describe('chat sessions with a primary agent through Claude Code', () => {
     expect(calls[1]!.prompt).toContain('Conversation so far');
     expect(calls[1]!.prompt).toContain('[User] Draft a plan');
     expect(calls[1]!.prompt).toContain('[CEO] Plan: ship the landing page.');
-    expect(calls[1]!.prompt.endsWith('Message from admin@arzov.local:\nReview it')).toBe(true);
+    expect(calls[1]!.prompt.endsWith('Message from admin@aurora.local:\nReview it')).toBe(true);
     expect(current.session).toMatchObject({ harness: 'opencode', model: 'opencode/big-pickle' });
     expect(current.runs.map((run: { harness: string }) => run.harness)).toEqual(['claude', 'opencode']);
     script = scripted([{ kind: 'text', agent: 'ceo', text: 'Back on Claude.' }]);
@@ -513,7 +513,7 @@ describe('chat sessions with a primary agent through Claude Code', () => {
     await vi.waitFor(() => expect(calls.length).toBe(started + 1));
     await app.close();
     app = await createApp(settings());
-    cookie = await login('admin@arzov.local', password);
+    cookie = await login('admin@aurora.local', password);
     expect((await send(id, { body: 'x', model: 'opus' })).statusCode).toBe(503);
     expect((await thread(id)).runs[0]).toMatchObject({ status: 'failed', error: 'Interrupted by an application restart' });
   });

@@ -1,0 +1,1 @@
+Synthetic license placeholder for tests.
