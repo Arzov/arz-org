@@ -1,6 +1,6 @@
 # Zorg Web
 
-Local React workspace with persisted tasks and approved configuration metadata. Contracts: [authentication/catalog](../../docs/architecture/first-slice.md) and [tasks](../../docs/architecture/tasks-slice.md).
+Local React workspace with persisted tasks and approved configuration metadata.
 
 ## Run from the repository root
 
@@ -25,7 +25,7 @@ Start the API separately using the repository’s API instructions. Use the exac
 | Tasks | Board/List share the server collection; project/status filters, search, 100-task pages and explicit Load more; lane counts describe loaded tasks only |
 | Task editing | Create in Backlog; details edit title, description, agent definition, priority and allowed status; versioned PATCH, audit activity and explicit stale-conflict reload |
 | Terminal actions | Admin-only accept/cancel/reopen require typing the exact confirmation before saving; closing requires a resolution comment |
-| Theme | Light/dark preference under harmless `arz-theme` localStorage key; no authentication data in storage |
+| Theme | Light/dark preference under harmless `zorg-theme` localStorage key; no authentication data in storage |
 | Invitation | Rotated administrator creates a private single-use link; token carried in `#invite=…`, never a query parameter |
 | Acceptance | Fragment captured in memory and removed from browser history before API requests; collaborator chooses a password |
 | Sign out | Native sign-out endpoint; clears the displayed workspace after success |

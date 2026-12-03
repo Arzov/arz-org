@@ -26,7 +26,7 @@
 | Web interface | Docker `app` | No artifact volume or credentials mounted; proxies authorized API calls. |
 | Build/test environments | Docker `workspace` | No access to durable artifact storage. |
 
-- The actual local volume is `arzov-org_app-data-postgres-20261029`, mounted at `/data`. Recreating the API preserves bytes; deleting the volume destroys them.
+- The API data volume (`app-data` in Compose) is mounted at `/data`. Recreating the API preserves bytes; deleting the volume destroys them.
 - Back up PostgreSQL and the API data volume together while no runs or uploads are active. A database-only backup cannot restore files.
 - Existing `0004_chat_artifacts` data is preserved by `0005`: bytes/IDs remain unchanged; project scope is backfilled from the originating chat; `origin_session_id` becomes nullable with `ON DELETE SET NULL`.
 
