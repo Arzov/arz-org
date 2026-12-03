@@ -13,20 +13,20 @@ let cookie: string;
 const origin = 'http://localhost:3000';
 const password = 'Synthetic-Message-Attachment-2026!';
 let runner: AgentRunner;
-const settings = () => ({ databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-message-attachment-auth-not-real', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, agentRunner: runner });
+const settings = () => ({ databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-message-attachment-auth-not-real', bootstrapOrganization: { key: 'AUR', name: 'Aurora' }, bootstrapEmail: 'admin@aurora.local', bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, agentRunner: runner });
 const call = (method: 'GET' | 'POST' | 'DELETE', url: string, payload?: object, auth = cookie) => app.inject({ method, url, headers: { origin, cookie: auth }, ...(payload ? { payload } : {}) });
 const login = async (email: string, secret: string) => (await app.inject({ method: 'POST', url: '/api/auth/sign-in/email', headers: { origin }, payload: { email, password: secret } })).cookies.map(entry => `${entry.name}=${entry.value}`).join('; ');
 const chat = async () => (await call('POST', '/api/chat/sessions', { agentKey: 'ceo', harness: 'claude', model: 'sonnet' })).json().session.id as string;
 const upload = (name = 'notes.txt', bytes = Buffer.from('Supporting facts')) => call('POST', '/api/chat/attachments', { name, base64: bytes.toString('base64') });
 const settled = (id: string) => vi.waitFor(async () => expect((await call('GET', `/api/chat/sessions/${id}`)).json().runs.some((run: { status: string }) => run.status === 'running')).toBe(false));
 beforeEach(async () => {
-  directory = await mkdtemp(join(tmpdir(), 'arz-message-attachments-'));
+  directory = await mkdtemp(join(tmpdir(), 'aur-message-attachments-'));
   runner = { run: vi.fn(async () => ({ exitCode: 0, failure: null })) };
   app = await createApp(settings());
   const initial = (await readFile(join(directory, 'initial'), 'utf8')).trim();
-  cookie = await login('admin@arzov.local', initial);
+  cookie = await login('admin@aurora.local', initial);
   await call('POST', '/api/account/password', { currentPassword: initial, newPassword: password });
-  cookie = await login('admin@arzov.local', password);
+  cookie = await login('admin@aurora.local', password);
 });
 afterEach(async () => { await app?.close(); await rm(directory, { recursive: true, force: true }); });
 
@@ -100,7 +100,7 @@ it('delivers text as bounded untrusted context and deletes bound bytes with the 
 });
 
 it('distinguishes omitted project from an explicit project clear for idempotency', async () => {
-  const id = (await call('POST', '/api/chat/sessions', { agentKey: 'ceo', harness: 'claude', model: 'sonnet', projectKey: 'STG' })).json().session.id;
+  const id = (await call('POST', '/api/chat/sessions', { agentKey: 'ceo', harness: 'claude', model: 'sonnet', projectKey: 'STL' })).json().session.id;
   const clientMessageId = randomUUID();
   const input = { body: 'Keep current project', model: 'sonnet', clientMessageId };
   expect((await call('POST', `/api/chat/sessions/${id}/messages`, input)).statusCode).toBe(202); await settled(id);

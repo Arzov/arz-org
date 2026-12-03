@@ -18,18 +18,18 @@ let app: Awaited<ReturnType<typeof createApp>>;
 let cookie: string;
 const origin = 'http://localhost:3000';
 const password = 'Synthetic-Artifacts-Password-2026!';
-const settings = () => ({ databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-artifacts-auth-not-real-credentials', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS });
+const settings = () => ({ databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-artifacts-auth-not-real-credentials', bootstrapOrganization: { key: 'AUR', name: 'Aurora' }, bootstrapEmail: 'admin@aurora.local', bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS });
 const call = (method: 'GET' | 'POST' | 'DELETE', url: string, payload?: object, auth = cookie) => app.inject({ method, url, headers: { origin, cookie: auth }, ...(payload ? { payload } : {}) });
 const login = async (email: string, secret: string) => (await app.inject({ method: 'POST', url: '/api/auth/sign-in/email', headers: { origin }, payload: { email, password: secret } })).cookies.map(entry => `${entry.name}=${entry.value}`).join('; ');
 const session = async () => (await call('POST', '/api/chat/sessions', { agentKey: 'ceo', harness: 'claude', model: 'sonnet' })).json().session.id as string;
 const upload = (name = 'notes.txt', text = 'Supporting facts') => call('POST', '/api/artifacts', { name, base64: Buffer.from(text).toString('base64') });
 beforeEach(async () => {
-  directory = await mkdtemp(join(tmpdir(), 'arz-artifacts-'));
+  directory = await mkdtemp(join(tmpdir(), 'aur-artifacts-'));
   app = await createApp(settings());
   const initial = (await readFile(join(directory, 'initial'), 'utf8')).trim();
-  cookie = await login('admin@arzov.local', initial);
+  cookie = await login('admin@aurora.local', initial);
   await call('POST', '/api/account/password', { currentPassword: initial, newPassword: password });
-  cookie = await login('admin@arzov.local', password);
+  cookie = await login('admin@aurora.local', password);
 });
 afterEach(async () => { vi.restoreAllMocks(); await app?.close(); await rm(directory, { recursive: true, force: true }); });
 

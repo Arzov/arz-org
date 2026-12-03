@@ -11,7 +11,7 @@ describe('task comments', () => {
   let cookie: string;
   const origin = 'http://localhost:3000';
   const password = 'Synthetic-Board-Password-2026!';
-  const settings = () => ({ databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-board-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS });
+  const settings = () => ({ databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-board-key-not-real-credentials-only', bootstrapEmail: 'admin@aurora.local', bootstrapOrganization: { key: 'AUR', name: 'Aurora' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS });
   const headers = () => ({ origin, cookie });
 
   async function login(email: string, secret: string) {
@@ -20,16 +20,16 @@ describe('task comments', () => {
     return response.cookies.map((entry) => `${entry.name}=${entry.value}`).join('; ');
   }
   beforeEach(async () => {
-    directory = await mkdtemp(join(tmpdir(), 'arz-comment-test-'));
+    directory = await mkdtemp(join(tmpdir(), 'aur-comment-test-'));
     app = await createApp(settings());
     const initial = (await readFile(join(directory, 'initial'), 'utf8')).trim();
-    cookie = await login('admin@arzov.local', initial);
+    cookie = await login('admin@aurora.local', initial);
     expect((await app.inject({ method: 'POST', url: '/api/account/password', headers: headers(), payload: { currentPassword: initial, newPassword: password } })).statusCode).toBe(200);
-    cookie = await login('admin@arzov.local', password);
+    cookie = await login('admin@aurora.local', password);
   });
   afterEach(async () => { await app?.close(); await rm(directory, { recursive: true, force: true }); });
 
-  async function create(title = 'Implement match filters', projectKey = 'STG') {
+  async function create(title = 'Implement match filters', projectKey = 'STL') {
     const response = await app.inject({ method: 'POST', url: '/api/tasks', headers: headers(), payload: { title, projectKey, description: 'Synthetic task description' } });
     expect(response.statusCode).toBe(201);
     return response.json().task;

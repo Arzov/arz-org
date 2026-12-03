@@ -155,8 +155,8 @@ describe('OpenCode adapter', () => {
 
 describe('Claude adapter through the shared interface', () => {
   it('pre-assigns its session id and keeps the prompt on stdin', () => {
-    const invocation = adapters.claude.invocation({ ...base, model: 'opus', effort: 'max', sessionRef: 'uuid-1', resume: false, mcp: { ...base.mcp, claudeConfigPath: '/tmp/arz-mcp.json' } });
-    expect(invocation.args).toEqual(expect.arrayContaining(['--session-id', 'uuid-1', '--effort', 'max', '--mcp-config', '/tmp/arz-mcp.json']));
+    const invocation = adapters.claude.invocation({ ...base, model: 'opus', effort: 'max', sessionRef: 'uuid-1', resume: false, mcp: { ...base.mcp, claudeConfigPath: '/tmp/aur-mcp.json' } });
+    expect(invocation.args).toEqual(expect.arrayContaining(['--session-id', 'uuid-1', '--effort', 'max', '--mcp-config', '/tmp/aur-mcp.json']));
     expect(invocation.stdin).toBe(base.prompt);
     expect(invocation.env).toEqual({});
     expect(adapters.claude.presetSession).toBe(true);
@@ -196,14 +196,14 @@ describe('activity and failure classification', () => {
       { type: 'item.started', item: { id: 'i2', type: 'mcp_tool_call', server: 'zorg', tool: 'list_tasks', status: 'in_progress' } },
       { type: 'item.started', item: { id: 'i3', type: 'collab_tool_call', tool: 'wait', receiver_thread_ids: [], status: 'in_progress' } },
       { type: 'item.completed', item: { id: 'i3', type: 'collab_tool_call', tool: 'wait', receiver_thread_ids: [], status: 'completed' } },
-      { type: 'item.started', item: { id: 'i4', type: 'web_search', query: 'arzov' } },
+      { type: 'item.started', item: { id: 'i4', type: 'web_search', query: 'aurora' } },
     ].flatMap((event) => adapters.codex.parse(JSON.stringify(event)));
     expect(codex).toEqual([
       { kind: 'activity', agent: 'ceo', text: "Run bash -lc 'cat projects/registry.yaml'" },
       { kind: 'activity', agent: 'ceo', text: 'zorg · list_tasks' },
       { kind: 'delegation-started', ref: 'i3', agentType: '', description: 'Subagent' },
       { kind: 'delegation-finished', ref: 'i3', succeeded: true, summary: '' },
-      { kind: 'activity', agent: 'ceo', text: 'Search arzov' },
+      { kind: 'activity', agent: 'ceo', text: 'Search aurora' },
     ]);
     const opencode = adapters.opencode.parse(JSON.stringify({ type: 'tool_use', sessionID: 's', part: { type: 'tool', tool: 'read', callID: 'c', state: { status: 'completed', input: { filePath: '/app/README.md' } } } }));
     expect(opencode).toEqual([{ kind: 'activity', agent: 'ceo', text: 'read /app/README.md' }]);

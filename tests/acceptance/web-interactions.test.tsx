@@ -7,15 +7,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../apps/web/src/App.tsx';
 import { ApiError, failureMessage, readSession } from '../../apps/web/src/api.ts';
 
-const user = { id: 'synthetic-admin', email: 'admin@arzov.local', role: 'admin', mustChangePassword: false, name: 'Synthetic Person', instanceOwner: false, organization: { id: 'org-arzov', key: 'ARZ', name: 'Arzov' }, organizations: [{ id: 'org-arzov', key: 'ARZ', name: 'Arzov', role: 'admin' as const }] };
+const user = { id: 'synthetic-admin', email: 'admin@aurora.local', role: 'admin', mustChangePassword: false, name: 'Synthetic Person', instanceOwner: false, organization: { id: 'org-aurora', key: 'AUR', name: 'Aurora' }, organizations: [{ id: 'org-aurora', key: 'AUR', name: 'Aurora', role: 'admin' as const }] };
 const catalog = {
-  organization: { key: 'ARZ', name: 'Arzov' }, revision: 'synthetic-revision',
-  projects: [{ key: 'STG', name: 'Streeling', acronym: 'stg' }],
-  agents: [{ key: 'worker-codex', name: 'Worker-Codex', reportsTo: 'ceo', profiles: ['codex'], skills: ['arz-str-worker'], version: 1, description: 'Runs bounded packages.' }],
-  skills: [{ id: 's-worker', key: 'arz-str-worker', name: 'arz-str-worker', scope: 'organization', description: 'Bounded execution', version: 1 }],
+  organization: { key: 'AUR', name: 'Aurora' }, revision: 'synthetic-revision',
+  projects: [{ key: 'STL', name: 'Stellar', acronym: 'stg' }],
+  agents: [{ key: 'worker-codex', name: 'Worker-Codex', reportsTo: 'ceo', profiles: ['codex'], skills: ['aur-str-worker'], version: 1, description: 'Runs bounded packages.' }],
+  skills: [{ id: 's-worker', key: 'aur-str-worker', name: 'aur-str-worker', scope: 'organization', description: 'Bounded execution', version: 1 }],
 };
 function json(value: unknown, status = 200) { return new Response(JSON.stringify(value), { status }); }
-const newAccountInvitation = { organization: { name: 'Arzov' }, email: 'friend@example.com', existingAccount: false };
+const newAccountInvitation = { organization: { name: 'Aurora' }, email: 'friend@example.com', existingAccount: false };
 beforeEach(() => { window.history.replaceState({}, '', '/#projects'); });
 afterEach(() => { cleanup(); window.history.replaceState({}, '', '/'); localStorage.clear(); vi.unstubAllGlobals(); });
 
@@ -27,7 +27,7 @@ describe('complete first-slice browser flows with mocked HTTP boundary', () => {
     await screen.findByRole('button', { name: 'Sign in' });
     await userEvent.click(screen.getByRole('button', { name: 'Theme: Light' }));
     expect(document.documentElement.dataset.theme).toBe('dark');
-    expect(localStorage.getItem('arz-theme')).toBe('dark');
+    expect(localStorage.getItem('zorg-theme')).toBe('dark');
     first.unmount();
     setup = true;
     render(<App />);
@@ -60,7 +60,7 @@ describe('complete first-slice browser flows with mocked HTTP boundary', () => {
     await userEvent.type(screen.getByLabelText('Email'), user.email);
     await userEvent.type(screen.getByLabelText('Password'), 'synthetic-password');
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
-    expect(await screen.findByText('Streeling')).toBeTruthy();
+    expect(await screen.findByText('Stellar')).toBeTruthy();
     await userEvent.click(screen.getByRole('link', { name: 'Agents' }));
     expect(await screen.findByText('Runs bounded packages.')).toBeTruthy();
     expect(screen.getByText('Reports to ceo')).toBeTruthy();
@@ -85,7 +85,7 @@ describe('complete first-slice browser flows with mocked HTTP boundary', () => {
     await userEvent.type(screen.getByLabelText('Current password'), 'initial-synthetic');
     await userEvent.type(screen.getByLabelText('New password'), 'new-synthetic-password');
     await userEvent.click(screen.getByRole('button', { name: 'Change password' }));
-    expect(await screen.findByText('Streeling')).toBeTruthy();
+    expect(await screen.findByText('Stellar')).toBeTruthy();
     expect(reauthenticated).toBe(true);
     expect(fetchMock).toHaveBeenCalledWith('/api/account/password', expect.objectContaining({ body: JSON.stringify({ currentPassword: 'initial-synthetic', newPassword: 'new-synthetic-password' }) }));
   });
@@ -175,7 +175,7 @@ describe('complete first-slice browser flows with mocked HTTP boundary', () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string) => url === '/api/session' ? json({ user: { ...user, role: 'collaborator' } }) : json(catalog)));
     window.history.replaceState({}, '', '/#projects');
     render(<App />);
-    await screen.findByText('Streeling');
+    await screen.findByText('Stellar');
     expect(screen.queryByRole('button', { name: 'Create invitation' })).toBeNull();
   });
 
@@ -205,7 +205,7 @@ describe('complete first-slice browser flows with mocked HTTP boundary', () => {
     cleanup();
     vi.stubGlobal('fetch', vi.fn(async (url: string) => url === '/api/session' ? json({ user }) : url === '/api/catalog' ? json(catalog) : json({}, 503)));
     render(<App />);
-    await screen.findByText('Streeling');
+    await screen.findByText('Stellar');
     await userEvent.click(screen.getByRole('button', { name: 'Sign out' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('temporarily unavailable');
     vi.stubGlobal('fetch', vi.fn(async () => json({}, 401)));

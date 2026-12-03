@@ -7,7 +7,7 @@ import { openPersistence } from '../../packages/persistence/src/index.ts';
 import { testConnection } from '../postgres-fixture.ts';
 
 it('starts a transferred installation with its original secret and no external integration implementations', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'arz-smoke-'));
+  const directory = await mkdtemp(join(tmpdir(), 'aur-smoke-'));
   const database = await testConnection();
   try {
     const store = await openPersistence(database);

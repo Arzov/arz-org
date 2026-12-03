@@ -10,7 +10,7 @@ import type { SpawnProcess } from '../../packages/runner/src/claude.ts';
 import { createUserHomes } from '../../packages/runner/src/homes.ts';
 
 let directory: string;
-beforeEach(async () => { directory = await mkdtemp(join(tmpdir(), 'arz-personal-')); });
+beforeEach(async () => { directory = await mkdtemp(join(tmpdir(), 'aur-personal-')); });
 afterEach(async () => { await rm(directory, { recursive: true, force: true }); });
 
 describe('one private runtime home per person', () => {
@@ -80,10 +80,10 @@ describe('local copies per person', () => {
     const { mkdir } = await import('node:fs/promises');
     const homes = createUserHomes(join(directory, 'users'), { PATH: '/bin' });
     const workspacesRoot = join(directory, 'workspaces');
-    for (const folder of ['ARZ/ada', 'ARZ/grace', 'ACM/grace', 'ACM/ada']) await mkdir(join(workspacesRoot, folder), { recursive: true });
+    for (const folder of ['AUR/ada', 'AUR/grace', 'ACM/grace', 'ACM/ada']) await mkdir(join(workspacesRoot, folder), { recursive: true });
     const personal = createPersonalServices({ homes, reposRoot: join(directory, 'repos'), workspacesRoot });
     const denied = personal.environment('ada').deniedPaths;
-    expect(denied).toEqual(expect.arrayContaining([join(workspacesRoot, 'ACM', 'grace'), join(workspacesRoot, 'ARZ', 'grace')]));
+    expect(denied).toEqual(expect.arrayContaining([join(workspacesRoot, 'ACM', 'grace'), join(workspacesRoot, 'AUR', 'grace')]));
     expect(denied.some((path) => path.endsWith('/ada'))).toBe(false);
     // Without any worktrees yet, there is nothing to deny there.
     expect(createPersonalServices({ homes, workspacesRoot: join(directory, 'none') }).environment('ada').deniedPaths.some((path) => path.includes('none'))).toBe(false);

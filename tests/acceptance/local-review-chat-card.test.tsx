@@ -10,7 +10,7 @@ import { json } from '../ui.ts';
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); localStorage.clear(); });
 
 const capabilities = { platform: 'darwin', arch: 'arm64', git: { available: true }, githubCli: { available: true }, docker: { available: true } };
-const launcher = { version: '0123456789ab', posix: 'curl -fsSL http://localhost:3000/api/local-review/runner.mjs?v=0123456789ab -o "${TMPDIR:-/tmp}/arz-runner.mjs" && node "${TMPDIR:-/tmp}/arz-runner.mjs" --offer 11111111-1111-4111-8111-111111111111', windows: 'curl.exe -fsSL http://localhost:3000/api/local-review/runner.mjs?v=0123456789ab -o "$env:TEMP\\arz-runner.mjs"; node "$env:TEMP\\arz-runner.mjs" --offer 11111111-1111-4111-8111-111111111111', fallback: 'pnpm exec tsx apps/local-runner/src/cli.ts --api http://localhost:3000 --offer 11111111-1111-4111-8111-111111111111' };
+const launcher = { version: '0123456789ab', posix: 'curl -fsSL http://localhost:3000/api/local-review/runner.mjs?v=0123456789ab -o "${TMPDIR:-/tmp}/aur-runner.mjs" && node "${TMPDIR:-/tmp}/aur-runner.mjs" --offer 11111111-1111-4111-8111-111111111111', windows: 'curl.exe -fsSL http://localhost:3000/api/local-review/runner.mjs?v=0123456789ab -o "$env:TEMP\\aur-runner.mjs"; node "$env:TEMP\\aur-runner.mjs" --offer 11111111-1111-4111-8111-111111111111', fallback: 'pnpm exec tsx apps/local-runner/src/cli.ts --api http://localhost:3000 --offer 11111111-1111-4111-8111-111111111111' };
 const offer = { id: '11111111-1111-4111-8111-111111111111', worktreeId: 'aaaabbbb', repository: 'Acme/flutter-demo', branch: 'main', worktree: { changes: { uncommitted: false, unpushed: false } } };
 
 it('shows the exact command to start the runner and contacts nothing by itself', async () => {
@@ -162,7 +162,7 @@ it('marks an administrator session and still requires a click for each elevated 
 });
 
 it('always gives the administrator command, without a normal-session choice', async () => {
-  const elevatedCommand = 'curl -fsSL "http://localhost:3000/api/local-review/runner.mjs?v=0123456789ab" -o "${TMPDIR:-/tmp}/arz-runner.mjs" && sudo env "PATH=$PATH" node "${TMPDIR:-/tmp}/arz-runner.mjs" --offer 11111111-1111-4111-8111-111111111111';
+  const elevatedCommand = 'curl -fsSL "http://localhost:3000/api/local-review/runner.mjs?v=0123456789ab" -o "${TMPDIR:-/tmp}/aur-runner.mjs" && sudo env "PATH=$PATH" node "${TMPDIR:-/tmp}/aur-runner.mjs" --offer 11111111-1111-4111-8111-111111111111';
   vi.stubGlobal('fetch', vi.fn(async () => json({ offer, launcher: { ...launcher, posixElevated: elevatedCommand }, pendingPairing: null, devices: [], job: null })));
   render(<LocalReviewCard sessionId='session-1' onSessionExpired={vi.fn()} />);
   await screen.findByText(/Paste this in any folder/);
@@ -173,7 +173,7 @@ it('always gives the administrator command, without a normal-session choice', as
 });
 
 it('keeps offering the administrator command while a normal session is already connected', async () => {
-  const elevatedCommand = 'sudo env "PATH=$PATH" node "${TMPDIR:-/tmp}/arz-runner.mjs" --offer 11111111-1111-4111-8111-111111111111';
+  const elevatedCommand = 'sudo env "PATH=$PATH" node "${TMPDIR:-/tmp}/aur-runner.mjs" --offer 11111111-1111-4111-8111-111111111111';
   vi.stubGlobal('fetch', vi.fn(async () => json({ offer, launcher: { ...launcher, posixElevated: elevatedCommand }, pendingPairing: null,
     devices: [{ id: 'device-1', capabilities, connected: true }], job: null })));
   render(<LocalReviewCard sessionId='session-1' onSessionExpired={vi.fn()} />);

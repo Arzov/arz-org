@@ -37,19 +37,19 @@ describe('local runner Docker-first stack', () => {
   afterEach(async () => { if (root) await rm(root, { recursive: true, force: true }); });
 
   it('selects the Flutter image for a Flutter-only repository', async () => {
-    root = await mkdtemp(join(tmpdir(), 'arz-stack-'));
+    root = await mkdtemp(join(tmpdir(), 'aur-stack-'));
     await writeFile(join(root, 'pubspec.yaml'), 'name: demo\n');
     expect(await imageFor(root)).toBe('ghcr.io/cirruslabs/flutter:stable');
   });
 
   it('names every stack zorg-<repository> so Docker Desktop shows it recognisably', () => {
-    expect(composeProject('Arzov/flutter-demo')).toBe('zorg-flutter-demo');
+    expect(composeProject('Aurora/flutter-demo')).toBe('zorg-flutter-demo');
     expect(composeProject('Acme/My_App.Web')).toBe('zorg-my-app-web');
     expect(composeProject('demo')).toBe('zorg-demo');
   });
 
   it('keeps Docker caches and writable SDKs in managed bind folders instead of named volumes', () => {
-    const definition = composeDefinition({ project: 'zorg-flutter-demo', image: 'ghcr.io/cirruslabs/flutter:stable', root: '/work/demo', storageRoot: '/work/.zorg-runner/docker/stack', hash: 'abc123', uid: 501, gid: 20, repository: 'arzov/flutter-demo' });
+    const definition = composeDefinition({ project: 'zorg-flutter-demo', image: 'ghcr.io/cirruslabs/flutter:stable', root: '/work/demo', storageRoot: '/work/.zorg-runner/docker/stack', hash: 'abc123', uid: 501, gid: 20, repository: 'aurora/flutter-demo' });
     const service = definition.services.flutter;
     expect(definition.name).toBe('zorg-flutter-demo');
     expect(service).toMatchObject({ image: 'ghcr.io/cirruslabs/flutter:stable', user: '501:20', init: true, cap_drop: ['ALL'], security_opt: ['no-new-privileges:true'] });

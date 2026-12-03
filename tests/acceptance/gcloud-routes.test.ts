@@ -28,11 +28,11 @@ const login = async (email: string, secret: string) => (await app.inject({ metho
 beforeEach(async () => {
   vi.clearAllMocks();
   directory = await mkdtemp(join(tmpdir(), 'zorg-gcloud-'));
-  app = await createApp({ databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-gcloud-key-not-real-credentials-0001', bootstrapEmail: 'admin@arzov.local', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, connections: () => ({ gcloud }) });
+  app = await createApp({ databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-gcloud-key-not-real-credentials-0001', bootstrapEmail: 'admin@aurora.local', bootstrapOrganization: { key: 'AUR', name: 'Aurora' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, connections: () => ({ gcloud }) });
   const initial = (await readFile(join(directory, 'initial'), 'utf8')).trim();
-  cookie = await login('admin@arzov.local', initial);
+  cookie = await login('admin@aurora.local', initial);
   await call('POST', '/api/account/password', { currentPassword: initial, newPassword: password });
-  cookie = await login('admin@arzov.local', password);
+  cookie = await login('admin@aurora.local', password);
 });
 afterEach(async () => { await app?.close(); await rm(directory, { recursive: true, force: true }); });
 

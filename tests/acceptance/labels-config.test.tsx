@@ -11,7 +11,7 @@ import { json, sent } from '../ui.ts';
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 const organization = { id: 'org-test', key: 'ACM', name: 'Acme' };
 const user = (role: 'admin' | 'collaborator') => ({ id: 'u', email: 'u@example.com', name: 'U', role, instanceOwner: false, mustChangePassword: false, organization, organizations: [{ ...organization, role }] });
-const catalog = (labels: string[] = []) => ({ organization, revision: 'r', agents: [], skills: [], labels, projects: [{ key: 'STG', name: 'Streeling', acronym: 'STG', repositories: [] }] });
+const catalog = (labels: string[] = []) => ({ organization, revision: 'r', agents: [], skills: [], labels, projects: [{ key: 'STL', name: 'Stellar', acronym: 'STL', repositories: [] }] });
 
 it('opens the label configuration from the board: admins add and remove labels, and the catalog is reloaded after each change', async () => {
   let labels = ['bug'];

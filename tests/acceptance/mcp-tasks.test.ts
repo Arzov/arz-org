@@ -20,12 +20,12 @@ describe('Zorg MCP task tools for agent runs', () => {
   const password = 'Synthetic-Mcp-Password-2026!';
   let repositories: Connections['repositories'];
   let worktrees: Connections['worktrees'];
-  const settings = () => ({ connections: repositories || worktrees ? () => ({ repositories, worktrees }) : undefined,  databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-mcp-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, agentRunner: runner, mcpUrl: 'http://127.0.0.1:3000/api/mcp' });
+  const settings = () => ({ connections: repositories || worktrees ? () => ({ repositories, worktrees }) : undefined,  databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-mcp-key-not-real-credentials-only', bootstrapEmail: 'admin@aurora.local', bootstrapOrganization: { key: 'AUR', name: 'Aurora' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, agentRunner: runner, mcpUrl: 'http://127.0.0.1:3000/api/mcp' });
   let organization = '';
   const headers = () => ({ origin, cookie, ...organization ? { 'x-zorg-organization': organization } : {} });
 
   async function login(secret: string) {
-    const response = await app.inject({ method: 'POST', url: '/api/auth/sign-in/email', headers: { origin }, payload: { email: 'admin@arzov.local', password: secret } });
+    const response = await app.inject({ method: 'POST', url: '/api/auth/sign-in/email', headers: { origin }, payload: { email: 'admin@aurora.local', password: secret } });
     return response.cookies.map((entry) => `${entry.name}=${entry.value}`).join('; ');
   }
   beforeEach(async () => {
@@ -33,7 +33,7 @@ describe('Zorg MCP task tools for agent runs', () => {
     organization = '';
     repositories = undefined;
     worktrees = undefined;
-    directory = await mkdtemp(join(tmpdir(), 'arz-mcp-test-'));
+    directory = await mkdtemp(join(tmpdir(), 'zorg-mcp-test-'));
     app = await createApp(settings());
     const initial = (await readFile(join(directory, 'initial'), 'utf8')).trim();
     cookie = await login(initial);
@@ -104,11 +104,11 @@ describe('Zorg MCP task tools for agent runs', () => {
     await defineLabels('ux', 'ready');
     await withRunToken(async token => {
       expect((await call(token, 'list_labels')).data).toEqual({ labels: ['ready', 'ux'] });
-      const invented = await call(token, 'create_task', { title: 'Nope', projectKey: 'STG', labels: ['invented'] });
+      const invented = await call(token, 'create_task', { title: 'Nope', projectKey: 'STL', labels: ['invented'] });
       expect(invented.isError).toBe(true);
       expect(invented.data.error).toMatch(/not an organization label.*Available: ready, ux/s);
-      const created = await call(token, 'create_task', { title: 'Linked work', projectKey: 'STG', labels: [' UX ', 'ux'], repositories: ['Arzov/stg-api'], pullRequests: [{ repository: 'Arzov/stg-api', number: 1001 }] });
-      expect(created).toMatchObject({ isError: false, data: { labels: ['ux'], repositories: ['Arzov/stg-api'], pullRequests: [{ repository: 'Arzov/stg-api', number: 1001 }] } });
+      const created = await call(token, 'create_task', { title: 'Linked work', projectKey: 'STL', labels: [' UX ', 'ux'], repositories: ['Aurora/stl-api'], pullRequests: [{ repository: 'Aurora/stl-api', number: 1001 }] });
+      expect(created).toMatchObject({ isError: false, data: { labels: ['ux'], repositories: ['Aurora/stl-api'], pullRequests: [{ repository: 'Aurora/stl-api', number: 1001 }] } });
       expect((await call(token, 'list_tasks', { label: 'UX' })).data.total).toBe(1);
       expect((await call(token, 'update_task', { identifier: created.data.identifier, version: 1, labels: ['ready'] })).data).toMatchObject({ version: 2, labels: ['ready'] });
       expect((await call(token, 'update_task', { identifier: created.data.identifier, version: 1, labels: ['stale'] })).isError).toBe(true);
@@ -121,7 +121,7 @@ describe('Zorg MCP task tools for agent runs', () => {
     await withRunToken(async token => {
       expect((await call(token, 'create_label', { name: ' TYPE:Feature ' })).data.labels).toEqual(['type:feature']);
       expect((await call(token, 'create_label', { name: 'type:feature' })).data.labels).toEqual(['type:feature']);
-      const created = await call(token, 'create_task', { title: 'Existing repository work', projectKey: 'STG', labels: ['type:feature'], repositories: ['Arzov/stg-api'], pullRequests: [{ repository: 'Arzov/stg-api', number: 47 }] });
+      const created = await call(token, 'create_task', { title: 'Existing repository work', projectKey: 'STL', labels: ['type:feature'], repositories: ['Aurora/stl-api'], pullRequests: [{ repository: 'Aurora/stl-api', number: 47 }] });
       expect(created).toMatchObject({ isError: false, data: { labels: ['type:feature'], pullRequests: [{ number: 47 }] } });
       expect((await call(token, 'remove_label', { name: 'type:feature' })).isError).toBe(true);
       expect((await call(token, 'remove_label', { name: 'type:feature', confirmation: 'remove' })).data.labels).toEqual([]);
@@ -131,7 +131,7 @@ describe('Zorg MCP task tools for agent runs', () => {
 
   it('rechecks role and membership on every call instead of retaining the run-token admin snapshot', async () => {
     const store = await openPersistence(await connectionFor(join(directory, 'app.db')));
-    const person = (await store.findUser('admin@arzov.local'))!;
+    const person = (await store.findUser('admin@aurora.local'))!;
     const org = (await store.organizations.of(person.id))[0]!.id;
     await withRunToken(async token => {
       const administrative = ['create_label', 'remove_label', 'delete_task', 'project_create', 'project_update', 'agent_create', 'agent_update', 'agent_remove', 'repository_add', 'repository_update', 'repository_remove', 'definitions_import', 'publication_decide', 'member_set_role', 'member_remove'];
@@ -156,7 +156,7 @@ describe('Zorg MCP task tools for agent runs', () => {
 
   it('does not advertise another organization admin authority in a collaborator-scoped run', async () => {
     const store = await openPersistence(await connectionFor(join(directory, 'app.db')));
-    const person = (await store.findUser('admin@arzov.local'))!;
+    const person = (await store.findUser('admin@aurora.local'))!;
     const home = (await store.organizations.of(person.id))[0]!.id;
     const other = await store.organizations.create({ key: 'OTH', name: 'Other organization', createdBy: person.id }, new Date());
     await store.db.execute(sql`UPDATE membership SET role = 'collaborator' WHERE user_id = ${person.id} AND organization_id = ${other.id}`);
@@ -180,7 +180,7 @@ describe('Zorg MCP task tools for agent runs', () => {
       expect(me.userId).toEqual(expect.any(String));
       expect((await call(token, 'member_set_role', { userId: me.userId, role: 'collaborator', confirmation: 'change-role' })).isError).toBe(true);
       expect((await call(token, 'member_remove', { userId: me.userId, confirmation: 'remove' })).isError).toBe(true);
-      const created = await call(token, 'create_task', { title: 'Manage from Chat', projectKey: 'STG', assigneeId: me.userId });
+      const created = await call(token, 'create_task', { title: 'Manage from Chat', projectKey: 'STL', assigneeId: me.userId });
       expect(created.data.assigneeId).toBe(me.userId);
       const note = await call(token, 'add_task_comment', { identifier: created.data.identifier, body: 'Original note' });
       expect((await call(token, 'edit_task_comment', { identifier: created.data.identifier, commentId: note.data.id, body: 'Updated note' })).data.body).toBe('Updated note');
@@ -197,7 +197,7 @@ describe('Zorg MCP task tools for agent runs', () => {
 
   it('denies tools when password rotation becomes mandatory during an existing run', async () => {
     const store = await openPersistence(await connectionFor(join(directory, 'app.db')));
-    const person = (await store.findUser('admin@arzov.local'))!;
+    const person = (await store.findUser('admin@aurora.local'))!;
     await withRunToken(async token => {
       await store.db.execute(sql`UPDATE "user" SET must_change_password = true WHERE id = ${person.id}`);
       expect((await rpc(token, { jsonrpc: '2.0', id: 11, method: 'tools/list' })).statusCode).toBe(401);
@@ -209,7 +209,7 @@ describe('Zorg MCP task tools for agent runs', () => {
     await withRunToken(async token => {
       const created = await call(token, 'organization_create', { key: 'NEW', name: 'New organization' });
       expect(created.isError).toBe(true);
-      expect((await call(token, 'organization_get')).data.organization.key).toBe('ARZ');
+      expect((await call(token, 'organization_get')).data.organization.key).toBe('AUR');
     });
   });
 
@@ -223,11 +223,11 @@ describe('Zorg MCP task tools for agent runs', () => {
     app = await createApp(settings());
     cookie = await login(password);
     await withRunToken(async token => {
-      const opened = await call(token, 'worktree_create', { repository: 'arzov/STG-api', branch: 'whatever/name-the-agent-picks' });
+      const opened = await call(token, 'worktree_create', { repository: 'aurora/STL-api', branch: 'whatever/name-the-agent-picks' });
       expect(opened.isError).toBe(false);
-      expect(opened.data).toMatchObject({ repository: 'Arzov/stg-api', branch: 'whatever/name-the-agent-picks', path: join(directory, 'wt'), mine: true, base: 'origin/main' });
+      expect(opened.data).toMatchObject({ repository: 'Aurora/stl-api', branch: 'whatever/name-the-agent-picks', path: join(directory, 'wt'), mine: true, base: 'origin/main' });
       expect((await call(token, 'worktree_list')).data.worktrees).toHaveLength(1);
-      const twice = await call(token, 'worktree_create', { repository: 'Arzov/stg-api', branch: 'whatever/name-the-agent-picks' });
+      const twice = await call(token, 'worktree_create', { repository: 'Aurora/stl-api', branch: 'whatever/name-the-agent-picks' });
       expect(twice).toMatchObject({ isError: true, data: { error: expect.stringMatching(/already have a worktree/) } });
       expect((await call(token, 'worktree_remove', { id: 'wt1' })).data).toEqual({ removed: true });
       expect((await call(token, 'worktree_list')).data.worktrees).toEqual([]);
@@ -237,7 +237,7 @@ describe('Zorg MCP task tools for agent runs', () => {
 
   it('lets an agent take a task for the person it acts for, release it, and list what is theirs or free', async () => {
     await withRunToken(async token => {
-      const created = await call(token, 'create_task', { title: 'Claimed by the agent', projectKey: 'STG', assignee: 'me' });
+      const created = await call(token, 'create_task', { title: 'Claimed by the agent', projectKey: 'STL', assignee: 'me' });
       expect(created.data).toMatchObject({ assignee: { name: expect.any(String) } });
       const mine = created.data.assignee;
       expect((await call(token, 'list_tasks', { assignee: 'me' })).data.tasks.map((task: { title: string }) => task.title)).toEqual(['Claimed by the agent']);
@@ -253,29 +253,29 @@ describe('Zorg MCP task tools for agent runs', () => {
   it('lets the CEO create, read, list and update tasks as a collaborator acting for the human', async () => {
     await defineLabels('growth');
     await withRunToken(async (token) => {
-      const created = await call(token, 'create_task', { title: 'Write launch plan', projectKey: 'ARZ', labels: ['growth'], description: '## Objective\nLaunch\n\n## Tasks\n- [ ] Plan' });
-      expect(created).toMatchObject({ isError: false, data: { identifier: 'ARZ-1', labels: ['growth'], status: 'backlog' } });
-      expect((await call(token, 'get_task', { identifier: 'ARZ-1' })).data.description).toContain('- [ ] Plan');
-      expect((await call(token, 'list_tasks', { label: 'growth' })).data).toMatchObject({ total: 1, tasks: [{ identifier: 'ARZ-1', title: 'Write launch plan' }] });
+      const created = await call(token, 'create_task', { title: 'Write launch plan', projectKey: 'AUR', labels: ['growth'], description: '## Objective\nLaunch\n\n## Tasks\n- [ ] Plan' });
+      expect(created).toMatchObject({ isError: false, data: { identifier: 'AUR-1', labels: ['growth'], status: 'backlog' } });
+      expect((await call(token, 'get_task', { identifier: 'AUR-1' })).data.description).toContain('- [ ] Plan');
+      expect((await call(token, 'list_tasks', { label: 'growth' })).data).toMatchObject({ total: 1, tasks: [{ identifier: 'AUR-1', title: 'Write launch plan' }] });
       let version = created.data.version;
       for (const status of ['todo', 'in_progress', 'in_review']) {
-        const updated = await call(token, 'update_task', { identifier: 'ARZ-1', version, status });
+        const updated = await call(token, 'update_task', { identifier: 'AUR-1', version, status });
         expect(updated.isError).toBe(false);
         version = updated.data.version;
       }
-      const checklist = await call(token, 'update_task', { identifier: 'ARZ-1', version, description: '## Tasks\n- [x] Plan' });
+      const checklist = await call(token, 'update_task', { identifier: 'AUR-1', version, description: '## Tasks\n- [x] Plan' });
       expect(checklist.data.description).toBe('## Tasks\n- [x] Plan');
       // An agent acts with the permissions of the person: closing needs the confirmation and a resolution, like anyone.
-      const unconfirmed = await call(token, 'update_task', { identifier: 'ARZ-1', version: checklist.data.version, status: 'done', resolution: 'Done by agent' });
+      const unconfirmed = await call(token, 'update_task', { identifier: 'AUR-1', version: checklist.data.version, status: 'done', resolution: 'Done by agent' });
       expect(unconfirmed).toMatchObject({ isError: true, data: { error: 'Explicit confirmation required' } });
-      const closing = await call(token, 'update_task', { identifier: 'ARZ-1', version: checklist.data.version, status: 'done', confirmation: 'accept', resolution: 'Done by agent' });
+      const closing = await call(token, 'update_task', { identifier: 'AUR-1', version: checklist.data.version, status: 'done', confirmation: 'accept', resolution: 'Done by agent' });
       expect(closing).toMatchObject({ isError: false, data: { status: 'done', resolution: 'Done by agent' } });
       // Observations are written as the person, marked with the agent that wrote them.
-      const note = await call(token, 'add_task_comment', { identifier: 'ARZ-1', body: 'Checked the plan with the team.' });
+      const note = await call(token, 'add_task_comment', { identifier: 'AUR-1', body: 'Checked the plan with the team.' });
       expect(note).toMatchObject({ isError: false, data: { body: 'Checked the plan with the team.', agentKey: 'ceo' } });
-      expect((await call(token, 'list_task_comments', { identifier: 'ARZ-1' })).data.comments).toHaveLength(1);
-      expect((await call(token, 'add_task_comment', { identifier: 'ARZ-1', body: '' })).data).toEqual({ error: 'Invalid arguments' });
-      expect((await call(token, 'get_task', { identifier: 'ARZ-404' })).data).toEqual({ error: 'Task not found' });
+      expect((await call(token, 'list_task_comments', { identifier: 'AUR-1' })).data.comments).toHaveLength(1);
+      expect((await call(token, 'add_task_comment', { identifier: 'AUR-1', body: '' })).data).toEqual({ error: 'Invalid arguments' });
+      expect((await call(token, 'get_task', { identifier: 'AUR-404' })).data).toEqual({ error: 'Task not found' });
       expect((await call(token, 'create_task', { title: '' })).data).toEqual({ error: 'Invalid arguments' });
       const listed = (await app.inject({ url: '/api/tasks?search=launch', headers: headers() })).json().tasks;
       const history = (await app.inject({ url: `/api/tasks/${listed[0].id}/events`, headers: headers() })).json().events;
@@ -283,7 +283,7 @@ describe('Zorg MCP task tools for agent runs', () => {
       expect(new Set(history.map((event: { actorId: string }) => event.actorId)).size).toBe(1);
       const database = await connectionFor(join(directory, 'app.db'));
       await database.db.execute(sql`DROP TABLE task_event`);
-      const broken = await rpc(token, { jsonrpc: '2.0', id: 10, method: 'tools/call', params: { name: 'create_task', arguments: { title: 'x', projectKey: 'ARZ' } } });
+      const broken = await rpc(token, { jsonrpc: '2.0', id: 10, method: 'tools/call', params: { name: 'create_task', arguments: { title: 'x', projectKey: 'AUR' } } });
       expect(broken.statusCode).toBe(500);
       expect(broken.body).not.toContain('task_event');
     });
@@ -292,16 +292,16 @@ describe('Zorg MCP task tools for agent runs', () => {
 
   it('scopes agent task tools to the organization the chat runs in', async () => {
     const store = await openPersistence(await connectionFor(join(directory, 'app.db')));
-    const admin = (await store.findUser('admin@arzov.local'))!;
+    const admin = (await store.findUser('admin@aurora.local'))!;
     const home = (await store.organizations.of(admin.id))[0]!.id;
     const acme = await store.organizations.create({ key: 'ACM', name: 'Acme', createdBy: admin.id }, new Date());
     organization = home;
-    await app.inject({ method: 'POST', url: '/api/tasks', headers: headers(), payload: { title: 'Home work', projectKey: 'ARZ' } });
+    await app.inject({ method: 'POST', url: '/api/tasks', headers: headers(), payload: { title: 'Home work', projectKey: 'AUR' } });
     organization = acme.id;
     await withRunToken(async (token) => {
       expect((await call(token, 'list_tasks')).data).toEqual({ total: 0, tasks: [] });
       expect((await call(token, 'create_task', { title: 'Acme work', projectKey: 'ORG' })).data).toMatchObject({ identifier: 'ORG-1' });
-      expect((await call(token, 'get_task', { identifier: 'ARZ-1' })).isError).toBe(true);
+      expect((await call(token, 'get_task', { identifier: 'AUR-1' })).isError).toBe(true);
     });
     expect((await app.inject({ url: '/api/tasks', headers: headers() })).json().tasks.map((task: { title: string }) => task.title)).toEqual(['Acme work']);
     organization = home;

@@ -10,7 +10,7 @@ import { choose, optionsOf } from '../ui.ts';
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 const catalog = {
-  organization: { key: 'ARZ', name: 'Arzov' }, revision: 'test', projects: [], skills: [],
+  organization: { key: 'AUR', name: 'Aurora' }, revision: 'test', projects: [], skills: [],
   agents: [{ key: 'ceo', name: 'CEO', role: 'ceo', profiles: ['claude', 'codex', 'opencode'] }, { key: 'worker', name: 'Worker', role: 'general', reportsTo: 'ceo' }],
 };
 const at = '2026-10-26T00:00:00Z';
@@ -41,7 +41,7 @@ describe('chat screen', () => {
     fireEvent.pointerDown(resizer, { pointerId: 1, clientX: 288 });
     fireEvent.pointerMove(resizer, { pointerId: 1, clientX: 248 });
     fireEvent.pointerUp(resizer, { pointerId: 1 });
-    expect(JSON.parse(localStorage.getItem('arz-panel-chats')!)).toMatchObject({ width: 248 });
+    expect(JSON.parse(localStorage.getItem('zorg-panel-chats')!)).toMatchObject({ width: 248 });
     await userEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
     expect(screen.getByLabelText('Message')).toBeInTheDocument();
     // Collapsed, the sidebar is a rail with one icon per section; any of them opens it again.
@@ -90,8 +90,8 @@ describe('chat screen', () => {
   });
 
   it('works on an optional project: chosen for a new chat, shown in the list, and changed or cleared on a later message', async () => {
-    const withProjects = { ...catalog, projects: [{ key: 'STG', name: 'Streeling', acronym: 'STG', repositories: [] }, { key: 'ORG', name: 'Organization', acronym: 'ORG', system: true, repositories: [] }] };
-    const created = session('s1', 'Plan', { projectKey: 'STG' });
+    const withProjects = { ...catalog, projects: [{ key: 'STL', name: 'Stellar', acronym: 'STL', repositories: [] }, { key: 'ORG', name: 'Organization', acronym: 'ORG', system: true, repositories: [] }] };
+    const created = session('s1', 'Plan', { projectKey: 'STL' });
     let current = created;
     const fetchMock = stubFetch(async (path, init) => {
       if (path === '/api/chat/sessions' && init?.method === 'POST') return json({ session: created }, 201);
@@ -107,15 +107,15 @@ describe('chat screen', () => {
     await waitFor(() => expect(screen.getByLabelText('Model')).toHaveTextContent('Opus'));
     expect(screen.getByLabelText('Project')).toHaveTextContent('No project');
     // The reserved organization scope is not offered as a project.
-    expect((await optionsOf(userEvent, 'Project')).labels).toEqual(['No project', 'Streeling']);
-    await choose(userEvent, 'Project', 'Streeling');
+    expect((await optionsOf(userEvent, 'Project')).labels).toEqual(['No project', 'Stellar']);
+    await choose(userEvent, 'Project', 'Stellar');
     await userEvent.type(screen.getByLabelText('Message'), 'Plan');
     await userEvent.click(screen.getByRole('button', { name: 'Send' }));
-    expect(bodyOf(fetchMock, '/api/chat/sessions')[0]).toMatchObject({ projectKey: 'STG' });
+    expect(bodyOf(fetchMock, '/api/chat/sessions')[0]).toMatchObject({ projectKey: 'STL' });
     // The session already has it: the first message does not repeat it.
     expect(bodyOf(fetchMock, '/api/chat/sessions/s1/messages')[0]).not.toHaveProperty('projectKey');
-    expect(await screen.findByText(/Streeling ·/)).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByLabelText('Project')).toHaveTextContent('Streeling'));
+    expect(await screen.findByText(/Stellar ·/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText('Project')).toHaveTextContent('Stellar'));
     await choose(userEvent, 'Project', 'No project');
     await userEvent.type(screen.getByLabelText('Message'), 'Without it');
     await userEvent.click(screen.getByRole('button', { name: 'Send' }));
@@ -161,10 +161,10 @@ describe('chat screen', () => {
   });
 
   it('names each project without counting its repositories', async () => {
-    const withRepos = { ...catalog, projects: [{ key: 'STG', name: 'Streeling', acronym: 'STG', repositories: [{ id: 'a', github: 'Arzov/stg-api' }, { id: 'b', github: 'Arzov/stg-app' }, { id: 'c', github: 'Arzov/stg-infra' }] }, { key: 'WEB', name: 'Website', acronym: 'WEB', repositories: [{ id: 'd', github: 'Arzov/web' }] }] };
+    const withRepos = { ...catalog, projects: [{ key: 'STL', name: 'Stellar', acronym: 'STL', repositories: [{ id: 'a', github: 'Aurora/stl-api' }, { id: 'b', github: 'Aurora/stl-app' }, { id: 'c', github: 'Aurora/stl-infra' }] }, { key: 'WEB', name: 'Website', acronym: 'WEB', repositories: [{ id: 'd', github: 'Aurora/web' }] }] };
     const fetchMock = stubFetch(async (path) => path === '/api/chat/sessions' ? json({ sessions: [] }) : json({}));
     render(<Chat catalog={withRepos as never} onSessionExpired={vi.fn()} />);
-    await waitFor(async () => expect((await optionsOf(userEvent, 'Project')).labels).toEqual(['No project', 'Streeling', 'Website']));
+    await waitFor(async () => expect((await optionsOf(userEvent, 'Project')).labels).toEqual(['No project', 'Stellar', 'Website']));
     expect(fetchMock.mock.calls.some(([path]) => String(path).startsWith('/api/projects/access'))).toBe(false);
   });
 
@@ -584,7 +584,7 @@ it('opens the Artifacts panel filtered by the file linked in an answer', async (
     if (path === '/api/chat/sessions') return json({ sessions: [current] });
     if (path === '/api/chat/sessions/linked-chat') return json({ session: current, messages: [message('ceo', '[Open report](/api/artifacts/report-id/download)')], runs: [], activity: [] });
     if (path === '/api/artifacts?all=true') return json({ artifacts: [
-      { id: 'report-id', name: 'report.html', projectKey: 'STG', source: 'generated', size: 12 },
+      { id: 'report-id', name: 'report.html', projectKey: 'STL', source: 'generated', size: 12 },
       { id: 'other-id', name: 'other.txt', projectKey: null, source: 'upload', size: 12 },
     ] });
     return json({});

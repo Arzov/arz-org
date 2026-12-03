@@ -42,13 +42,13 @@ describe('publication: owner-only settings, mandatory two-step verification, tru
   let owner: string;
   let member: string;
   beforeEach(async () => {
-    directory = await mkdtemp(join(tmpdir(), 'arz-publication-'));
+    directory = await mkdtemp(join(tmpdir(), 'aur-publication-'));
     status = { state: 'stopped', url: null, error: null };
     secrets.clear();
     publisher.apply.mockClear(); publisher.saveSecret.mockClear();
     app = await createApp(settings());
     const token = (await readFile(join(directory, 'setup-token'), 'utf8')).trim();
-    await app.inject({ method: 'POST', url: '/api/setup', headers: { origin }, payload: { token, name: 'Owner', email: 'owner@example.com', password, organization: { name: 'Arzov', key: 'ARZ' } } });
+    await app.inject({ method: 'POST', url: '/api/setup', headers: { origin }, payload: { token, name: 'Owner', email: 'owner@example.com', password, organization: { name: 'Aurora', key: 'AUR' } } });
     owner = cookieOf(await signIn('owner@example.com'));
     const invitation = (await call('POST', '/api/invitations', owner, { email: 'dev@example.com', name: 'Dev' })).json().invitationToken;
     await app.inject({ method: 'POST', url: '/api/invitations/accept', headers: { origin }, payload: { token: invitation, password } });

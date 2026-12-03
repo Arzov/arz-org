@@ -12,17 +12,17 @@ describe('task model: markdown description, target date and a closing resolution
   let cookie: string;
   const origin = 'http://localhost:3000';
   const password = 'Synthetic-Model-Password-2026!';
-  const settings = () => ({ databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-model-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS });
+  const settings = () => ({ databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-model-key-not-real-credentials-only', bootstrapEmail: 'admin@aurora.local', bootstrapOrganization: { key: 'AUR', name: 'Aurora' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS });
   const headers = () => ({ origin, cookie });
-  const create = (payload: object) => app.inject({ method: 'POST', url: '/api/tasks', headers: headers(), payload: { title: 'Launch website', projectKey: 'ARZ', ...payload } });
+  const create = (payload: object) => app.inject({ method: 'POST', url: '/api/tasks', headers: headers(), payload: { title: 'Launch website', projectKey: 'AUR', ...payload } });
   const patch = (id: string, payload: object) => app.inject({ method: 'PATCH', url: `/api/tasks/${id}`, headers: headers(), payload });
 
   async function login(secret: string) {
-    const response = await app.inject({ method: 'POST', url: '/api/auth/sign-in/email', headers: { origin }, payload: { email: 'admin@arzov.local', password: secret } });
+    const response = await app.inject({ method: 'POST', url: '/api/auth/sign-in/email', headers: { origin }, payload: { email: 'admin@aurora.local', password: secret } });
     return response.cookies.map((entry) => `${entry.name}=${entry.value}`).join('; ');
   }
   beforeEach(async () => {
-    directory = await mkdtemp(join(tmpdir(), 'arz-model-test-'));
+    directory = await mkdtemp(join(tmpdir(), 'aur-model-test-'));
     app = await createApp(settings());
     const initial = (await readFile(join(directory, 'initial'), 'utf8')).trim();
     cookie = await login(initial);
@@ -35,7 +35,7 @@ describe('task model: markdown description, target date and a closing resolution
     const description = '## Objective\nShip the site\n\n## Tasks\n- [ ] Draft copy\n- [x] Pick domain';
     const created = await create({ targetDate: '2026-11-30', description });
     expect(created.statusCode).toBe(201);
-    expect(created.json().task).toMatchObject({ identifier: 'ARZ-1', targetDate: '2026-11-30', description, resolution: null, labels: [] });
+    expect(created.json().task).toMatchObject({ identifier: 'AUR-1', targetDate: '2026-11-30', description, resolution: null, labels: [] });
     expect((await create({})).json().task).toMatchObject({ targetDate: null });
     for (const invalid of [{ targetDate: '30-11-2026' }, { targetDate: '2026-02-30' }]) {
       expect((await create(invalid)).statusCode).toBe(400);
@@ -56,14 +56,14 @@ describe('task model: markdown description, target date and a closing resolution
     expect(missing.json().error).toBe('A resolution comment is required to close or cancel a task');
     expect((await patch(task.id, { version: task.version, status: 'done', confirmation: 'accept', resolution: '   ' })).statusCode).toBe(400);
     expect((await patch(task.id, { version: task.version, title: 'x', resolution: 'Not closing' })).statusCode).toBe(400);
-    const done = await patch(task.id, { version: task.version, status: 'done', confirmation: 'accept', resolution: 'Site live at arzov.com; checklist complete.' });
-    expect(done.json().task).toMatchObject({ status: 'done', resolution: 'Site live at arzov.com; checklist complete.' });
+    const done = await patch(task.id, { version: task.version, status: 'done', confirmation: 'accept', resolution: 'Site live at aurora.example; checklist complete.' });
+    expect(done.json().task).toMatchObject({ status: 'done', resolution: 'Site live at aurora.example; checklist complete.' });
     const events = (await app.inject({ url: `/api/tasks/${task.id}/events`, headers: headers() })).json().events;
-    expect(events.at(-1)).toMatchObject({ toStatus: 'done', note: 'Site live at arzov.com; checklist complete.', agentKey: null });
+    expect(events.at(-1)).toMatchObject({ toStatus: 'done', note: 'Site live at aurora.example; checklist complete.', agentKey: null });
     const reopened = await patch(task.id, { version: done.json().task.version, status: 'todo', confirmation: 'reopen' });
     expect(reopened.json().task.resolution).toBeNull();
-    const cancelled = await patch(task.id, { version: reopened.json().task.version, status: 'cancelled', confirmation: 'cancel', resolution: 'Superseded by ARZ-9.' });
-    expect(cancelled.json().task).toMatchObject({ status: 'cancelled', resolution: 'Superseded by ARZ-9.' });
+    const cancelled = await patch(task.id, { version: reopened.json().task.version, status: 'cancelled', confirmation: 'cancel', resolution: 'Superseded by AUR-9.' });
+    expect(cancelled.json().task).toMatchObject({ status: 'cancelled', resolution: 'Superseded by AUR-9.' });
   });
 
   it('lets anyone move a task through any status, closing included, and only asks for an explicit confirmation and a resolution', () => {
@@ -123,6 +123,6 @@ describe('task model: markdown description, target date and a closing resolution
     expect((await app.inject({ url: `/api/tasks/${task.id}`, headers: headers() })).statusCode).toBe(404);
     expect((await app.inject({ url: `/api/tasks/${task.id}/events`, headers: headers() })).statusCode).toBe(404);
     expect((await remove({ confirmation: 'delete' })).statusCode).toBe(404);
-    expect((await create({ title: 'Next' })).json().task.identifier).toBe('ARZ-2');
+    expect((await create({ title: 'Next' })).json().task.identifier).toBe('AUR-2');
   });
 });

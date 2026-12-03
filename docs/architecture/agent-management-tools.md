@@ -1,6 +1,6 @@
 # Interface Management Through Agent Tools
 
-Work: Arzov/arz-org#280. Source: `apps/api/src/management-tools.ts`, `mcp.ts`, `app.ts`. Buttons remain available; tools use the same organization-scoped stores and existing actor/version constraints.
+Source: `apps/api/src/management-tools.ts`, `mcp.ts`, `app.ts`. Buttons remain available; tools use the same organization-scoped stores and existing actor/version constraints.
 
 ## Authority
 

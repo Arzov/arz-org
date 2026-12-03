@@ -2,6 +2,11 @@
   "name": "zorg",
   "version": "0.1.0",
   "private": true,
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Arzov/arz-org.git"
+  },
   "type": "module",
   "packageManager": "pnpm@10.14.0",
   "engines": {

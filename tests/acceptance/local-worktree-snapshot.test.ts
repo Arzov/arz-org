@@ -9,7 +9,7 @@ const roots: string[] = [];
 afterEach(async () => { await Promise.all(roots.splice(0).map(root => rm(root, { recursive: true, force: true }))); });
 
 it('freezes tracked and untracked regular files at one stable content digest without running them', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'arz-snapshot-test-')); roots.push(root);
+  const root = await mkdtemp(join(tmpdir(), 'aur-snapshot-test-')); roots.push(root);
   await mkdir(join(root, 'lib'));
   await writeFile(join(root, 'pubspec.yaml'), 'name: demo\n');
   await writeFile(join(root, 'lib', 'main.dart'), 'void main() {}\n');
@@ -25,7 +25,7 @@ it('freezes tracked and untracked regular files at one stable content digest wit
 });
 
 it('binds executable source mode to the frozen snapshot digest', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'arz-snapshot-test-')); roots.push(root);
+  const root = await mkdtemp(join(tmpdir(), 'aur-snapshot-test-')); roots.push(root);
   await writeFile(join(root, 'gradlew'), '#!/bin/sh\nexit 0\n');
   const ordinary = await captureWorktreeSnapshot(root, ['gradlew']);
   await chmod(join(root, 'gradlew'), 0o755);
@@ -35,7 +35,7 @@ it('binds executable source mode to the frozen snapshot digest', async () => {
 });
 
 it('refuses traversal, symlinks, secret filenames and oversized source', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'arz-snapshot-test-')); roots.push(root);
+  const root = await mkdtemp(join(tmpdir(), 'aur-snapshot-test-')); roots.push(root);
   await writeFile(join(root, 'pubspec.yaml'), 'name: demo\n');
   await writeFile(join(root, '.env'), 'not-a-real-secret');
   await symlink(join(root, 'pubspec.yaml'), join(root, 'linked'));

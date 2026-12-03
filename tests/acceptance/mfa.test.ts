@@ -26,10 +26,10 @@ describe('two-step verification: enrollment, sign-in with a code, backup codes',
   let owner: string;
   beforeEach(async () => {
     clock = new Date('2026-10-27T12:00:00Z');
-    directory = await mkdtemp(join(tmpdir(), 'arz-mfa-'));
+    directory = await mkdtemp(join(tmpdir(), 'aur-mfa-'));
     app = await createApp({ databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-mfa-key-not-real-credentials-0001', setupTokenFile: join(directory, 'setup-token'), now: () => clock });
     const token = (await readFile(join(directory, 'setup-token'), 'utf8')).trim();
-    await call('POST', '/api/setup', undefined, { token, name: 'Owner', email: 'owner@example.com', password, organization: { name: 'Arzov', key: 'ARZ' } });
+    await call('POST', '/api/setup', undefined, { token, name: 'Owner', email: 'owner@example.com', password, organization: { name: 'Aurora', key: 'AUR' } });
     owner = cookieOf(await signIn({ email: 'owner@example.com', password }));
   });
   afterEach(async () => { await app?.close(); await rm(directory, { recursive: true, force: true }); });

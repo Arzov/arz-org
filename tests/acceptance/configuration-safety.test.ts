@@ -8,7 +8,7 @@ import { DEFINITIONS } from '../definitions-fixture.ts';
 
 describe('configuration source boundary', () => {
   let root: string;
-  beforeEach(async () => { root = await mkdtemp(join(tmpdir(), 'arz-source-test-')); });
+  beforeEach(async () => { root = await mkdtemp(join(tmpdir(), 'aur-source-test-')); });
   afterEach(async () => { await rm(root, { recursive: true, force: true }); });
 
   async function fixture() {
@@ -42,14 +42,14 @@ describe('configuration source boundary', () => {
   it('includes nested reference changes and rejects unexpected executable bundle entries', async () => {
     await fixture();
     const before = await loadConfiguration(root);
-    const reference = join(root, 'skills/arzov/arz-str-core/references/standards.md');
+    const reference = join(root, 'skills/aurora/aur-str-core/references/standards.md');
     await writeFile(reference, `${await readFile(reference, 'utf8')}\nSynthetic revision change.\n`);
     expect((await loadConfiguration(root)).revision).not.toBe(before.revision);
-    await mkdir(join(root, 'skills/arzov/arz-str-core/references/nested'));
-    await writeFile(join(root, 'skills/arzov/arz-str-core/references/nested/detail.md'), 'Synthetic nested reference');
+    await mkdir(join(root, 'skills/aurora/aur-str-core/references/nested'));
+    await writeFile(join(root, 'skills/aurora/aur-str-core/references/nested/detail.md'), 'Synthetic nested reference');
     const nested = await loadConfiguration(root);
-    expect(nested.skills.find((skill) => skill.name === 'arz-str-core')?.contentHash).not.toBe(before.skills.find((skill) => skill.name === 'arz-str-core')?.contentHash);
-    await writeFile(join(root, 'skills/arzov/arz-str-core/unauthorized.sh'), 'synthetic');
+    expect(nested.skills.find((skill) => skill.name === 'aur-str-core')?.contentHash).not.toBe(before.skills.find((skill) => skill.name === 'aur-str-core')?.contentHash);
+    await writeFile(join(root, 'skills/aurora/aur-str-core/unauthorized.sh'), 'synthetic');
     await expect(loadConfiguration(root)).rejects.toThrow('Unexpected skill bundle entry');
   });
 
@@ -62,15 +62,15 @@ describe('configuration source boundary', () => {
   it('rejects duplicate project definitions instead of silently merging them', async () => {
     await fixture();
     const path = join(root, 'config/instance.yaml');
-    await writeFile(path, (await readFile(path, 'utf8')).replace('projects/streeling/project.yaml', 'projects/arzov/project.yaml'));
+    await writeFile(path, (await readFile(path, 'utf8')).replace('projects/stellar/project.yaml', 'projects/aurora/project.yaml'));
     await expect(loadConfiguration(root)).rejects.toThrow();
   });
 
   it('rejects mismatched skill identity and agent instructions', async () => {
     await fixture();
-    const skill = join(root, 'skills/arzov/arz-str-worker/SKILL.md');
+    const skill = join(root, 'skills/aurora/aur-str-worker/SKILL.md');
     const originalSkill = await readFile(skill, 'utf8');
-    await writeFile(skill, originalSkill.replace('name: arz-str-worker', 'name: arz-str-wrong'));
+    await writeFile(skill, originalSkill.replace('name: aur-str-worker', 'name: aur-str-wrong'));
     await expect(loadConfiguration(root)).rejects.toThrow('skill name/folder mismatch');
     await writeFile(skill, originalSkill);
     const instructions = join(root, 'agents/worker/AGENTS.md');

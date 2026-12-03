@@ -11,7 +11,7 @@ let directory: string;
 let mirrorRoot: string;
 let home: string;
 beforeEach(async () => {
-  directory = await mkdtemp(join(tmpdir(), 'arz-clones-'));
+  directory = await mkdtemp(join(tmpdir(), 'aur-clones-'));
   mirrorRoot = join(directory, 'repos');
   home = join(directory, 'home');
   await mkdir(home, { recursive: true });
@@ -52,7 +52,7 @@ function fakes(options: { permissions?: string; gh?: 'ok' | 'logged-out' | 'no-a
     if (args.includes('symbolic-ref')) return options.noBranch ? { code: 1, stdout: '' } : { code: 0, stdout: args.includes('refs/remotes/origin/HEAD') ? 'origin/main\n' : 'refs/heads/main\n' };
     if (options.quiet && (args.includes('for-each-ref') || args.includes('list'))) return null;
     if (args.includes('for-each-ref')) return { code: 0, stdout: 'refs/heads/main\nrefs/heads/old-feature\n' };
-    if (args.includes('worktree') && args.includes('list')) return { code: 0, stdout: options.worktrees ? 'worktree /x\nbare\n\nworktree /workspaces/ARZ/u1/Arzov/stg-api/abcd\n' : 'worktree /x\nbare\n' };
+    if (args.includes('worktree') && args.includes('list')) return { code: 0, stdout: options.worktrees ? 'worktree /x\nbare\n\nworktree /workspaces/AUR/u1/Aurora/stl-api/abcd\n' : 'worktree /x\nbare\n' };
     if (args.includes('status')) return { code: 0, stdout: options.dirty ? ' M file.txt\n' : '' };
     if (args.includes('log')) return { code: 0, stdout: options.unpushed ? 'abc123 wip\n' : '' };
     return { code: 0, stdout: '' };
@@ -64,23 +64,23 @@ function fakes(options: { permissions?: string; gh?: 'ok' | 'logged-out' | 'no-a
 describe('shared mirrors and personal clones', () => {
   it('mirrors the repository once for everyone, clones it into the person\'s own folder, and sets up git with their GitHub login', async () => {
     const { clones, commands } = fakes();
-    const info = await clones.ensure('Arzov/stg-api');
-    expect(info).toMatchObject({ repository: 'Arzov/stg-api', branch: 'main', permissions: { pull: true, push: true, admin: false } });
+    const info = await clones.ensure('Aurora/stl-api');
+    expect(info).toMatchObject({ repository: 'Aurora/stl-api', branch: 'main', permissions: { pull: true, push: true, admin: false } });
     // A bare copy: only history, so the only way to change files is a worktree.
-    expect(info.path).toBe(join(home, 'repos', 'Arzov', 'stg-api.git'));
-    expect(existsSync(join(mirrorRoot, 'Arzov', 'stg-api.git'))).toBe(true);
+    expect(info.path).toBe(join(home, 'repos', 'Aurora', 'stl-api.git'));
+    expect(existsSync(join(mirrorRoot, 'Aurora', 'stl-api.git'))).toBe(true);
     expect(commands).toContain('gh auth setup-git');
     // The person's own GitHub identity, without the product's name in it.
     expect(commands).toContain('git config --global user.name Ada Lovelace');
     expect(commands).toContain('git config --global user.email 42+octo-dev@users.noreply.github.com');
     const mirror = commands.find((line) => line.startsWith('git clone --mirror'))!;
-    expect(mirror).toContain('https://github.com/Arzov/stg-api.git');
+    expect(mirror).toContain('https://github.com/Aurora/stl-api.git');
     const local = commands.find((line) => line.startsWith('git clone ') && !line.includes('--mirror'))!;
-    expect(local).toBe(`git clone --bare ${join(mirrorRoot, 'Arzov', 'stg-api.git')} ${info.path}`);
+    expect(local).toBe(`git clone --bare ${join(mirrorRoot, 'Aurora', 'stl-api.git')} ${info.path}`);
     // The mirror's branches are not the person's: only GitHub's, as remote-tracking branches.
     expect(commands).toContain(`git -C ${info.path} update-ref -d refs/heads/main`);
     expect(commands).toContain(`git -C ${info.path} update-ref -d refs/heads/old-feature`);
-    expect(commands).toContain(`git -C ${info.path} remote set-url origin https://github.com/Arzov/stg-api.git`);
+    expect(commands).toContain(`git -C ${info.path} remote set-url origin https://github.com/Aurora/stl-api.git`);
     expect(commands).toContain(`git -C ${info.path} config remote.origin.fetch +refs/heads/*:refs/remotes/origin/*`);
     expect(commands).toContain(`git -C ${info.path} fetch origin --prune`);
     expect(commands).toContain(`git -C ${info.path} symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main`);
@@ -88,80 +88,80 @@ describe('shared mirrors and personal clones', () => {
 
   it('updates instead of cloning again, and never clones the same mirror twice when asked at once', async () => {
     const { clones, commands } = fakes();
-    await Promise.all([clones.ensure('Arzov/stg-api'), clones.ensure('Arzov/stg-api')]);
+    await Promise.all([clones.ensure('Aurora/stl-api'), clones.ensure('Aurora/stl-api')]);
     expect(commands.filter((line) => line.startsWith('git clone --mirror'))).toHaveLength(1);
     expect(commands.filter((line) => line.startsWith('git clone ') && !line.includes('--mirror'))).toHaveLength(1);
     commands.length = 0;
-    await clones.ensure('Arzov/stg-api');
+    await clones.ensure('Aurora/stl-api');
     expect(commands.some((line) => line.startsWith('git clone'))).toBe(false);
     expect(commands.some((line) => line.includes('remote update --prune'))).toBe(true);
     expect(commands.some((line) => line.includes('fetch origin --prune'))).toBe(true);
   });
 
   it('refuses names that are not owner/name, people without access, and a GitHub that is not connected', async () => {
-    for (const name of ['stg-api', '../etc/passwd', 'a/b/c', 'Arzov/..', 'Arzov/a b', '']) {
+    for (const name of ['stl-api', '../etc/passwd', 'a/b/c', 'Aurora/..', 'Aurora/a b', '']) {
       await expect(fakes().clones.ensure(name)).rejects.toMatchObject({ statusCode: 400 });
     }
-    await expect(fakes({ gh: 'no-access' }).clones.ensure('Arzov/private')).rejects.toMatchObject({ statusCode: 403, message: expect.stringMatching(/access to Arzov\/private/) });
-    await expect(fakes({ gh: 'logged-out' }).clones.ensure('Arzov/stg-api')).rejects.toMatchObject({ statusCode: 503, message: expect.stringMatching(/Connect GitHub in Connectors/) });
+    await expect(fakes({ gh: 'no-access' }).clones.ensure('Aurora/private')).rejects.toMatchObject({ statusCode: 403, message: expect.stringMatching(/access to Aurora\/private/) });
+    await expect(fakes({ gh: 'logged-out' }).clones.ensure('Aurora/stl-api')).rejects.toMatchObject({ statusCode: 503, message: expect.stringMatching(/Connect GitHub in Connectors/) });
     // Someone who can only read gets a clone, with their permission reported.
-    expect((await fakes({ permissions: 'true false false' }).clones.ensure('Arzov/stg-api')).permissions).toEqual({ pull: true, push: false, admin: false });
+    expect((await fakes({ permissions: 'true false false' }).clones.ensure('Aurora/stl-api')).permissions).toEqual({ pull: true, push: false, admin: false });
     // Without even read access nothing is mirrored.
     const { clones, commands } = fakes({ permissions: 'false false false' });
-    await expect(clones.ensure('Arzov/stg-api')).rejects.toBeInstanceOf(CloneError);
+    await expect(clones.ensure('Aurora/stl-api')).rejects.toBeInstanceOf(CloneError);
     expect(commands.some((line) => line.startsWith('git clone'))).toBe(false);
   });
 
   it('leaves no half-made mirror behind when cloning fails, and says why', async () => {
     const { clones } = fakes({ mirrorFails: true });
-    await expect(clones.ensure('Arzov/stg-api')).rejects.toMatchObject({ statusCode: 503, message: expect.stringMatching(/Could not copy Arzov\/stg-api/) });
-    expect(existsSync(join(mirrorRoot, 'Arzov', 'stg-api.git'))).toBe(false);
+    await expect(clones.ensure('Aurora/stl-api')).rejects.toMatchObject({ statusCode: 503, message: expect.stringMatching(/Could not copy Aurora\/stl-api/) });
+    expect(existsSync(join(mirrorRoot, 'Aurora', 'stl-api.git'))).toBe(false);
   });
 
   it('lists only the person\'s own clones, and removes one only when nothing would be lost', async () => {
     const { clones } = fakes();
     expect(await clones.list()).toEqual([]);
-    await clones.ensure('Arzov/stg-api');
-    await mkdir(join(home, 'repos', 'Arzov', 'not-a-clone'), { recursive: true });
+    await clones.ensure('Aurora/stl-api');
+    await mkdir(join(home, 'repos', 'Aurora', 'not-a-clone'), { recursive: true });
     // A copy made before copies became bare still shows (its worktrees keep working) and can be removed the old way.
-    await mkdir(join(home, 'repos', 'Arzov', 'legacy', '.git'), { recursive: true });
-    expect((await clones.list()).map((entry) => entry.repository).sort()).toEqual(['Arzov/legacy', 'Arzov/stg-api']);
-    await expect(fakes({ worktrees: true }).clones.remove('Arzov/stg-api')).rejects.toMatchObject({ statusCode: 409, message: expect.stringMatching(/worktrees/) });
-    await expect(fakes({ unpushed: true }).clones.remove('Arzov/stg-api')).rejects.toMatchObject({ statusCode: 409, message: expect.stringMatching(/commits that are not pushed/) });
-    await expect(fakes({ dirty: true }).clones.remove('Arzov/legacy')).rejects.toMatchObject({ statusCode: 409, message: expect.stringMatching(/uncommitted changes/) });
-    await clones.remove('Arzov/legacy');
-    expect(existsSync(join(home, 'repos', 'Arzov', 'legacy'))).toBe(false);
-    expect(existsSync(join(home, 'repos', 'Arzov', 'stg-api.git'))).toBe(true);
-    await clones.remove('Arzov/stg-api');
-    expect(existsSync(join(home, 'repos', 'Arzov', 'stg-api.git'))).toBe(false);
+    await mkdir(join(home, 'repos', 'Aurora', 'legacy', '.git'), { recursive: true });
+    expect((await clones.list()).map((entry) => entry.repository).sort()).toEqual(['Aurora/legacy', 'Aurora/stl-api']);
+    await expect(fakes({ worktrees: true }).clones.remove('Aurora/stl-api')).rejects.toMatchObject({ statusCode: 409, message: expect.stringMatching(/worktrees/) });
+    await expect(fakes({ unpushed: true }).clones.remove('Aurora/stl-api')).rejects.toMatchObject({ statusCode: 409, message: expect.stringMatching(/commits that are not pushed/) });
+    await expect(fakes({ dirty: true }).clones.remove('Aurora/legacy')).rejects.toMatchObject({ statusCode: 409, message: expect.stringMatching(/uncommitted changes/) });
+    await clones.remove('Aurora/legacy');
+    expect(existsSync(join(home, 'repos', 'Aurora', 'legacy'))).toBe(false);
+    expect(existsSync(join(home, 'repos', 'Aurora', 'stl-api.git'))).toBe(true);
+    await clones.remove('Aurora/stl-api');
+    expect(existsSync(join(home, 'repos', 'Aurora', 'stl-api.git'))).toBe(false);
     // A git that says nothing about branches or worktrees still yields a usable copy that can be removed.
     const quiet = fakes({ quiet: true });
-    await quiet.clones.ensure('Arzov/stg-api');
+    await quiet.clones.ensure('Aurora/stl-api');
     expect(quiet.commands.some((line) => line.includes('update-ref -d'))).toBe(false);
-    await quiet.clones.remove('Arzov/stg-api');
+    await quiet.clones.remove('Aurora/stl-api');
     // The shared mirror stays for everyone else.
-    expect(existsSync(join(mirrorRoot, 'Arzov', 'stg-api.git'))).toBe(true);
-    await expect(clones.remove('Arzov/stg-api')).rejects.toMatchObject({ statusCode: 404 });
+    expect(existsSync(join(mirrorRoot, 'Aurora', 'stl-api.git'))).toBe(true);
+    await expect(clones.remove('Aurora/stl-api')).rejects.toMatchObject({ statusCode: 404 });
     await expect(clones.remove('nope')).rejects.toMatchObject({ statusCode: 400 });
   });
 });
 
 describe('what goes wrong while copying', () => {
   it('names the failing step: GitHub missing or unreachable, git login setup, the mirror update, the local copy and the fetch', async () => {
-    await expect(fakes({ gh: 'missing' }).clones.ensure('Arzov/stg-api')).rejects.toMatchObject({ statusCode: 503, message: 'GitHub CLI is not installed' });
-    await expect(fakes({ gh: 'broken' }).clones.ensure('Arzov/stg-api')).rejects.toMatchObject({ statusCode: 503, message: expect.stringMatching(/could not be reached/) });
-    await expect(fakes({ setupFails: true }).clones.ensure('Arzov/stg-api')).rejects.toMatchObject({ message: expect.stringMatching(/set up git with your GitHub login/) });
-    await expect(fakes({ userFails: true }).clones.ensure('Arzov/stg-api')).rejects.toMatchObject({ message: expect.stringMatching(/read your GitHub account/) });
-    await expect(fakes({ localCloneFails: true }).clones.ensure('Arzov/stg-api')).rejects.toMatchObject({ message: expect.stringMatching(/into your folder/) });
-    expect(existsSync(join(home, 'repos', 'Arzov', 'stg-api.git'))).toBe(false);
-    await expect(fakes({ fetchFails: true }).clones.ensure('Arzov/stg-api')).rejects.toMatchObject({ message: expect.stringMatching(/Could not fetch/) });
+    await expect(fakes({ gh: 'missing' }).clones.ensure('Aurora/stl-api')).rejects.toMatchObject({ statusCode: 503, message: 'GitHub CLI is not installed' });
+    await expect(fakes({ gh: 'broken' }).clones.ensure('Aurora/stl-api')).rejects.toMatchObject({ statusCode: 503, message: expect.stringMatching(/could not be reached/) });
+    await expect(fakes({ setupFails: true }).clones.ensure('Aurora/stl-api')).rejects.toMatchObject({ message: expect.stringMatching(/set up git with your GitHub login/) });
+    await expect(fakes({ userFails: true }).clones.ensure('Aurora/stl-api')).rejects.toMatchObject({ message: expect.stringMatching(/read your GitHub account/) });
+    await expect(fakes({ localCloneFails: true }).clones.ensure('Aurora/stl-api')).rejects.toMatchObject({ message: expect.stringMatching(/into your folder/) });
+    expect(existsSync(join(home, 'repos', 'Aurora', 'stl-api.git'))).toBe(false);
+    await expect(fakes({ fetchFails: true }).clones.ensure('Aurora/stl-api')).rejects.toMatchObject({ message: expect.stringMatching(/Could not fetch/) });
   });
 
   it('reports a failed mirror update, signs commits with the login when the GitHub profile has no name, and tolerates an unreadable branch', async () => {
-    await fakes().clones.ensure('Arzov/stg-api');
-    await expect(fakes({ updateFails: true }).clones.ensure('Arzov/stg-api')).rejects.toMatchObject({ message: expect.stringMatching(/Could not update the shared copy/) });
+    await fakes().clones.ensure('Aurora/stl-api');
+    await expect(fakes({ updateFails: true }).clones.ensure('Aurora/stl-api')).rejects.toMatchObject({ message: expect.stringMatching(/Could not update the shared copy/) });
     const { clones, commands } = fakes({ noBranch: true, noName: true });
-    const info = await clones.ensure('Arzov/stg-api');
+    const info = await clones.ensure('Aurora/stl-api');
     expect(commands).toContain('git config --global user.name octo-dev');
     expect(info.branch).toBe('unknown');
   });
@@ -225,16 +225,16 @@ describe('the sandbox around an agent run', () => {
   });
 
   it('gives the run back only the single files it was handed, read-only, after the hidden places were emptied', () => {
-    const wrapped = sandboxed({ command: 'claude', args: [], cwd: '/x', env: {} }, { ...plan, share: ['/tmp/arz-mcp-run.json'] });
+    const wrapped = sandboxed({ command: 'claude', args: [], cwd: '/x', env: {} }, { ...plan, share: ['/tmp/zorg-mcp-run.json'] });
     const args = wrapped.args;
     expect(args.indexOf('--ro-bind', args.indexOf('--tmpfs'))).toBeGreaterThan(args.lastIndexOf('--tmpfs'));
-    const at = args.findIndex((_, i) => args[i] === '--ro-bind' && args[i + 1] === '/tmp/arz-mcp-run.json' && args[i + 2] === '/tmp/arz-mcp-run.json');
+    const at = args.findIndex((_, i) => args[i] === '--ro-bind' && args[i + 1] === '/tmp/zorg-mcp-run.json' && args[i + 2] === '/tmp/zorg-mcp-run.json');
     expect(at).toBeGreaterThan(args.indexOf('/tmp'));
     expect(() => sandboxed({ command: 'claude', args: [], cwd: '/x', env: {} }, { ...plan, share: ['relative.json'] })).toThrow(/Unsafe sandbox folder/);
   });
 
   it('gives back, writable, the person\'s own workspace folder after hiding everyone\'s', () => {
-    const own = '/workspaces/ARZ/ada';
+    const own = '/workspaces/AUR/ada';
     const args = sandboxed({ command: 'claude', args: [], cwd: '/x', env: {} }, { ...plan, hide: [...plan.hide, '/workspaces'], writable: [own] }).args;
     const at = (...parts: string[]) => args.findIndex((_, i) => parts.every((part, j) => args[i + j] === part));
     expect(at('--bind', own, own)).toBeGreaterThan(at('--tmpfs', '/workspaces'));

@@ -24,7 +24,7 @@ describe('each person\'s access to the repositories of a project', () => {
   const origin = 'http://localhost:3000';
   const password = 'Synthetic-Chat-Password-2026!';
   let sandboxAvailable = false;
-  const settings = (agentRunner?: AgentRunner) => ({ connections: () => ({ access }), sandbox: async () => ({ available: sandboxAvailable, detail: 'test' }), databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-chat-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, agentRunner,
+  const settings = (agentRunner?: AgentRunner) => ({ connections: () => ({ access }), sandbox: async () => ({ available: sandboxAvailable, detail: 'test' }), databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-chat-key-not-real-credentials-only', bootstrapEmail: 'admin@aurora.local', bootstrapOrganization: { key: 'AUR', name: 'Aurora' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, agentRunner,
     environment: (userId: string) => ({ env: { HOME: `/homes/${userId}`, PATH: '/bin' }, deniedPaths: ['/homes'] }), runRetryDelayMs: 1 });
   const headers = () => ({ origin, cookie });
 
@@ -36,12 +36,12 @@ describe('each person\'s access to the repositories of a project', () => {
     calls.length = 0;
     sandboxAvailable = false;
     script = scripted([]);
-    directory = await mkdtemp(join(tmpdir(), 'arz-access-test-'));
+    directory = await mkdtemp(join(tmpdir(), 'aur-access-test-'));
     app = await createApp(settings(runner));
     const initial = (await readFile(join(directory, 'initial'), 'utf8')).trim();
-    cookie = await login('admin@arzov.local', initial);
+    cookie = await login('admin@aurora.local', initial);
     await app.inject({ method: 'POST', url: '/api/account/password', headers: headers(), payload: { currentPassword: initial, newPassword: password } });
-    cookie = await login('admin@arzov.local', password);
+    cookie = await login('admin@aurora.local', password);
   });
   afterEach(async () => { await app?.close(); await rm(directory, { recursive: true, force: true }); });
 
@@ -66,7 +66,7 @@ describe('each person\'s access to the repositories of a project', () => {
   const repositoriesOf = async (key: string) => (await app.inject({ url: '/api/catalog', headers: headers() })).json().projects.find((project: { key: string }) => project.key === key).repositories.map((repository: { github: string }) => repository.github) as string[];
 
   it('reports what the person may do in every registered repository, refreshing on request', async () => {
-    const [first, second] = await repositoriesOf('STG');
+    const [first, second] = await repositoriesOf('STL');
     permissions = { [first!]: 'true true', [second!]: 'none' };
     const response = await app.inject({ url: '/api/projects/access', headers: headers() });
     expect(response.statusCode).toBe(200);
@@ -77,9 +77,9 @@ describe('each person\'s access to the repositories of a project', () => {
   });
 
   it('tells the agent which project repositories the person can push to, only read, or cannot reach', async () => {
-    const [first, second] = await repositoriesOf('STG');
+    const [first, second] = await repositoriesOf('STL');
     permissions = { [first!]: 'true true', [second!]: 'none' };
-    const { id } = (await app.inject({ method: 'POST', url: '/api/chat/sessions', headers: headers(), payload: { agentKey: 'ceo', harness: 'claude', model: 'sonnet', projectKey: 'STG' } })).json().session;
+    const { id } = (await app.inject({ method: 'POST', url: '/api/chat/sessions', headers: headers(), payload: { agentKey: 'ceo', harness: 'claude', model: 'sonnet', projectKey: 'STL' } })).json().session;
     script = scripted([]);
     await app.inject({ method: 'POST', url: `/api/chat/sessions/${id}/messages`, headers: headers(), payload: { body: 'Go', model: 'sonnet', effort: null } });
     await vi.waitFor(() => expect(calls).toHaveLength(1));

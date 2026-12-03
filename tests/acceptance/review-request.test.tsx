@@ -9,9 +9,9 @@ import type { Task } from '../../packages/domain/src/tasks.ts';
 import { choose, sent } from '../ui.ts';
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
-const task: Task = { id: 'task', identifier: 'STG-1', title: 'Change by collaborator', description: '', projectKey: 'STG', priority: 'medium', assigneeId: null, assignee: null, targetDate: null, repositories: [], resolution: null, archivedAt: null, status: 'in_progress', version: 3, createdBy: 'contributor', createdAt: '2026-10-26T00:00:00Z', updatedAt: '2026-10-26T00:00:00Z' };
-const user = (role: 'admin' | 'collaborator') => ({ id: 'contributor', email: 'contributor@example.com', role, mustChangePassword: false, name: 'Synthetic Person', instanceOwner: false, organization: { id: 'org-arzov', key: 'ARZ', name: 'Arzov' }, organizations: [{ id: 'org-arzov', key: 'ARZ', name: 'Arzov', role }] });
-const catalog = { organization: { key: 'ARZ', name: 'Arzov' }, revision: 'test', projects: [{ key: 'STG', name: 'Streeling' }], agents: [{ key: 'worker', name: 'Worker', role: 'general' }], skills: [] };
+const task: Task = { id: 'task', identifier: 'STL-1', title: 'Change by collaborator', description: '', projectKey: 'STL', priority: 'medium', assigneeId: null, assignee: null, targetDate: null, repositories: [], resolution: null, archivedAt: null, status: 'in_progress', version: 3, createdBy: 'contributor', createdAt: '2026-10-26T00:00:00Z', updatedAt: '2026-10-26T00:00:00Z' };
+const user = (role: 'admin' | 'collaborator') => ({ id: 'contributor', email: 'contributor@example.com', role, mustChangePassword: false, name: 'Synthetic Person', instanceOwner: false, organization: { id: 'org-aurora', key: 'AUR', name: 'Aurora' }, organizations: [{ id: 'org-aurora', key: 'AUR', name: 'Aurora', role }] });
+const catalog = { organization: { key: 'AUR', name: 'Aurora' }, revision: 'test', projects: [{ key: 'STL', name: 'Stellar' }], agents: [{ key: 'worker', name: 'Worker', role: 'general' }], skills: [] };
 const open = (current: Task, role: 'admin' | 'collaborator') => {
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => url.endsWith('/events') ? new Response('{"events":[]}', { status: 200 }) : new Response(JSON.stringify({ task: init?.method === 'PATCH' ? { ...current, version: current.version + 1 } : current }), { status: 200 }));
   vi.stubGlobal('fetch', fetchMock);

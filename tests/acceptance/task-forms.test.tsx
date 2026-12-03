@@ -8,9 +8,9 @@ import { NewTask, TaskDetails } from '../../apps/web/src/TaskForms.tsx';
 import { choose } from '../ui.ts';
 import type { Task } from '../../packages/domain/src/tasks.ts';
 
-const catalog = { organization: { key: 'ARZ', name: 'Arzov' }, revision: 'test', projects: [{ key: 'ARZ', name: 'Arzov' }], agents: [{ key: 'ceo', name: 'CEO', role: 'ceo' }], skills: [], labels: ['bug'] };
-const base: Task = { id: 'task', identifier: 'ARZ-1', title: 'Synthetic task', description: 'Description', projectKey: 'ARZ', priority: 'medium', assigneeId: null, assignee: null, targetDate: null, repositories: [], resolution: null, archivedAt: null, status: 'backlog', version: 1, createdBy: 'admin', createdAt: '2026-10-26T00:00:00Z', updatedAt: '2026-10-26T00:00:00Z' };
-const user = { id: 'admin', email: 'admin@example.com', role: 'admin' as const, mustChangePassword: false, name: 'Synthetic Person', instanceOwner: false, organization: { id: 'org-arzov', key: 'ARZ', name: 'Arzov' }, organizations: [{ id: 'org-arzov', key: 'ARZ', name: 'Arzov', role: 'admin' as const }] };
+const catalog = { organization: { key: 'AUR', name: 'Aurora' }, revision: 'test', projects: [{ key: 'AUR', name: 'Aurora' }], agents: [{ key: 'ceo', name: 'CEO', role: 'ceo' }], skills: [], labels: ['bug'] };
+const base: Task = { id: 'task', identifier: 'AUR-1', title: 'Synthetic task', description: 'Description', projectKey: 'AUR', priority: 'medium', assigneeId: null, assignee: null, targetDate: null, repositories: [], resolution: null, archivedAt: null, status: 'backlog', version: 1, createdBy: 'admin', createdAt: '2026-10-26T00:00:00Z', updatedAt: '2026-10-26T00:00:00Z' };
+const user = { id: 'admin', email: 'admin@example.com', role: 'admin' as const, mustChangePassword: false, name: 'Synthetic Person', instanceOwner: false, organization: { id: 'org-aurora', key: 'AUR', name: 'Aurora' }, organizations: [{ id: 'org-aurora', key: 'AUR', name: 'Aurora', role: 'admin' as const }] };
 const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status });
 const emptyTestingHistory = { revisions: [], restricted: false, truncated: false };
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
@@ -113,7 +113,7 @@ describe('new task and details forms', () => {
     expect(screen.getAllByRole('checkbox').filter((box) => !box.id.startsWith('task-label-')).map((box) => box.getAttribute('aria-checked'))).toEqual(['false', 'true']);
     await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
     expect(screen.getByLabelText('Project')).toBeDisabled();
-    expect(screen.getByLabelText('Project')).toHaveTextContent('Arzov');
+    expect(screen.getByLabelText('Project')).toHaveTextContent('Aurora');
     // Type and department no longer exist: only the vocabulary's labels, picked from a list.
     expect(screen.queryByLabelText('Type')).toBeNull();
     expect(screen.queryByLabelText('Department')).toBeNull();
@@ -135,7 +135,7 @@ describe('new task and details forms', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Create task' }));
     await waitFor(() => expect(props.onCreated).toHaveBeenCalled());
     const body = JSON.parse(String((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body));
-    expect(body).toMatchObject({ title: 'New feature', targetDate: null, projectKey: 'ARZ' });
+    expect(body).toMatchObject({ title: 'New feature', targetDate: null, projectKey: 'AUR' });
     expect(body).not.toHaveProperty('type');
     expect(body).not.toHaveProperty('department');
     cleanup();

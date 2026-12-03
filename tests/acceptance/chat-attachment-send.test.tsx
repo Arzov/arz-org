@@ -29,7 +29,7 @@ it('retains screenshot and text after first-send failure and retries the same ch
     return json({});
   });
   vi.stubGlobal('fetch', fetchMock);
-  render(<Chat catalog={{ organization: { key: 'ARZ', name: 'Arzov' }, revision: 'test', projects: [], skills: [], agents: [{ key: 'ceo', name: 'CEO', profiles: ['claude'] }] }} onSessionExpired={vi.fn()} />);
+  render(<Chat catalog={{ organization: { key: 'AUR', name: 'Aurora' }, revision: 'test', projects: [], skills: [], agents: [{ key: 'ceo', name: 'CEO', profiles: ['claude'] }] }} onSessionExpired={vi.fn()} />);
   await waitFor(() => expect(screen.getByLabelText('Model')).toHaveTextContent('Sonnet'));
   await userEvent.type(screen.getByLabelText('Message'), 'Look at this');
   await userEvent.upload(screen.getByLabelText('Attach files'), new File(['image'], 'shot.png', { type: 'image/png' }));

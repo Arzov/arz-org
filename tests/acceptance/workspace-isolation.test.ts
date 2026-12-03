@@ -13,7 +13,7 @@ import { memoryBelow, serveSupervisor } from '../../packages/workspace/src/super
 
 let directory: string;
 const servers: Server[] = [];
-beforeEach(async () => { directory = await mkdtemp(join(tmpdir(), 'arz-iso-')); });
+beforeEach(async () => { directory = await mkdtemp(join(tmpdir(), 'aur-iso-')); });
 afterEach(async () => {
   for (const server of servers.splice(0)) await new Promise((done) => server.close(done));
   await rm(directory, { recursive: true, force: true });

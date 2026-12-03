@@ -22,7 +22,7 @@ export function createDockerLifecycle(deps: {
       if (!/^[a-f0-9-]{36}$/i.test(job.id) || !/^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9_.-]{1,100}$/.test(job.repository) || !/^[a-f0-9]{40}$/i.test(job.commitSha) || entries.has(job.id)) throw new Error('Invalid job');
       const manager = job.packageManagerVersion ?? '10.14.0';
       if (!/^\d+\.\d+\.\d+$/.test(manager)) throw new Error('Invalid package manager');
-      const entry: Entry = { name: `arz-review-${randomUUID()}`, port: 0, repository: job.repository, sha: job.commitSha.toLowerCase(), manager, controller: new AbortController(), created: false, stopped: false, installed: false };
+      const entry: Entry = { name: `zorg-review-${randomUUID()}`, port: 0, repository: job.repository, sha: job.commitSha.toLowerCase(), manager, controller: new AbortController(), created: false, stopped: false, installed: false };
       entries.set(job.id, entry);
       const work = (async () => {
         const port = await deps.allocatePort();

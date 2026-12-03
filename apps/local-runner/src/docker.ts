@@ -1,7 +1,7 @@
 /** Fixed container options only; callers must not append API-provided arguments. */
 export function previewDockerArgs(name: string, image: string, port: number): string[] {
-  if (!/^arz-review-[a-z0-9][a-z0-9-]{0,51}$/.test(name)) throw new Error('Invalid review container name');
-  if (!/^arz-review-[a-z0-9][a-z0-9-]{0,51}$/.test(image)) throw new Error('Invalid review image name');
+  if (!/^zorg-review-[a-z0-9][a-z0-9-]{0,51}$/.test(name)) throw new Error('Invalid review container name');
+  if (!/^zorg-review-[a-z0-9][a-z0-9-]{0,51}$/.test(image)) throw new Error('Invalid review image name');
   if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error('Invalid preview port');
 
   return [

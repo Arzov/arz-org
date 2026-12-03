@@ -129,11 +129,11 @@ const call = (method: 'GET' | 'POST' | 'PATCH', url: string, payload?: object, a
 const login = async (email: string, secret: string) => (await app.inject({ method: 'POST', url: '/api/auth/sign-in/email', headers: { origin }, payload: { email, password: secret } })).cookies.map(entry => `${entry.name}=${entry.value}`).join('; ');
 beforeEach(async () => {
   directory = await mkdtemp(join(tmpdir(), 'zorg-drivefiles-'));
-  app = await createApp({ databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-drivefiles-auth-not-real-credentials-1', bootstrapEmail: 'admin@arzov.local', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS });
+  app = await createApp({ databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-drivefiles-auth-not-real-credentials-1', bootstrapEmail: 'admin@aurora.local', bootstrapOrganization: { key: 'AUR', name: 'Aurora' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS });
   const initial = (await readFile(join(directory, 'initial'), 'utf8')).trim();
-  cookie = await login('admin@arzov.local', initial);
+  cookie = await login('admin@aurora.local', initial);
   await call('POST', '/api/account/password', { currentPassword: initial, newPassword: password });
-  cookie = await login('admin@arzov.local', password);
+  cookie = await login('admin@aurora.local', password);
 });
 afterEach(async () => { await app?.close(); await rm(directory, { recursive: true, force: true }); });
 

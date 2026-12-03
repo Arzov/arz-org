@@ -60,7 +60,7 @@ The server owner opens **Publishing** and picks how the app is reachable; the ap
 | Worktrees are mandatory: every change happens in one (`worktree_create`/`worktree_list`/`worktree_remove` tools and `/api/worktrees`), in the `workspaces` volume at `/workspaces/<ORG>/<person>/<owner>/<repo>/<id>` (`ZORG_WORKSPACES_DIR`), apart from the homes that keep logins. Copies are bare, so there is nothing to edit outside a worktree; a run's sandbox shows only the person's own folder in that organization. Each worktree has a branch the agent names; nothing prescribes branch names or a workflow. A registry warns, instead of colliding, when another person works on the same branch or holds the task, and forces nothing without the person's say-so | |
 | One responsible person per task (collaborators take free tasks or release their own; admins assign; agents act as the person: `assignee: "me"`), shown on cards, filterable | |
 
-Profiles are metadata, not authenticated or running providers. Opening the catalog starts no agent or external connection. Phase 4 code (free labels, full repository identities and manual PR references) is built into the current local container; browser acceptance of these Phase 4 controls remains pending. Phases 5–7 remain deferred: per-organization GitHub binding, definitions backup, secure exposure. None authorizes public access.
+Profiles are metadata, not authenticated or running providers. Opening the catalog starts no agent or external connection.
 
 ## Ownership and Sources
 
@@ -73,8 +73,8 @@ Profiles are metadata, not authenticated or running providers. Opening the catal
 | Definitions, import validation and PostgreSQL adapters | `packages/definitions/`, `packages/configuration/`, `packages/persistence/` |
 | Operational data | Private PostgreSQL volume: accounts, sessions, invitation digests, tasks and organization definitions; separate application/auth-secret and CLI-login volumes |
 | Persistence contract | [Ownership](docs/architecture/persistence-ownership.md); Git is not a bidirectional sync target |
-| Acceptance and evidence | `tests/acceptance/`; [first-slice contract](docs/architecture/first-slice.md) and [validation](docs/architecture/validation.md) are historical slice records, not current verification |
-| Task workflow | [Task contract](packages/definitions/builtins/skills/org-tasks/references/task-policy.md); [workspace contract](docs/architecture/tasks-slice.md) and [validation](docs/architecture/tasks-validation.md) retain historical evidence |
+| Acceptance tests | `tests/acceptance/` |
+| Task workflow | [Task contract](packages/definitions/builtins/skills/org-tasks/references/task-policy.md) |
 
 ## Organization Definitions
 
@@ -97,13 +97,12 @@ Definition import is not database migration; there is no reset or automatic snap
 
 ### Web Local Validation
 
-Task details offers **Work in Chat**, opening an unsent task reference; only explicit Send creates a task-linked session and starts an agent. Tasks and Chat contain no automatic Testing panels, revision cards or feedback forms. After implementation, the agent offers conversational visual review only for changes needing human visual inspection and a verified LOC preview. User acceptance precedes preview preparation; localhost or Docker alone does not establish LOC. Existing validation records/APIs remain preserved but are not prerequisites for this flow. No automatic local commands, publication, installation or task closure. See the [current workflow and historical evidence](docs/architecture/local-validation.md).
+Task details offers **Work in Chat**, opening an unsent task reference; only explicit Send creates a task-linked session and starts an agent. Tasks and Chat contain no automatic Testing panels, revision cards or feedback forms. After implementation, the agent offers conversational visual review only for changes needing human visual inspection and a verified LOC preview. User acceptance precedes preview preparation; localhost or Docker alone does not establish LOC. Existing validation records/APIs remain preserved but are not prerequisites for this flow. No automatic local commands, publication, installation or task closure.
 
-After human visual acceptance, the real `http://localhost:3000` installation was updated to code checkpoint `00169dd` with retained data and logins; use the [current local operator receipt](docs/architecture/postgres-cutover.md#accepted-chat-update--00169dd) for its image/volume overrides. Live-model behavior remains to be checked by the user. Local helper, managed emulator/device execution, Rust and desktop packaging remain deferred.
 
 ### Checks
 
-Agent management tools now cover admin label vocabulary, task archive/restore/deletion, comment editing/deletion/history, members/roles, organization creation and GitHub association, personal runtime diagnostics and own-worktree state alongside existing definition tools. Each MCP request rechecks current account/membership authority; creating an organization from Chat does not change the user's selected organization. Typed destructive confirmations remain. Password/MFA/OAuth secrets, invitations, public server publishing, binary logo upload and other remaining UI-only operations are explicitly inventoried in [agent management tool coverage](docs/architecture/agent-management-tools.md); this is not full UI parity. These source changes require an authorized installation update before they appear in existing Chat runtimes.
+Agent management tools now cover admin label vocabulary, task archive/restore/deletion, comment editing/deletion/history, members/roles, organization creation and GitHub association, personal runtime diagnostics and own-worktree state alongside existing definition tools. Each MCP request rechecks current account/membership authority; creating an organization from Chat does not change the user's selected organization. Typed destructive confirmations remain. Password/MFA/OAuth secrets, invitations, public server publishing, binary logo upload and other remaining UI-only operations are explicitly inventoried in [agent management tool coverage](docs/architecture/agent-management-tools.md); this is not full UI parity.
 
 Requirements: Node 24.11–24.x, pnpm 10.14.0 and an operator-provided PostgreSQL database. Before starting the native API, privately export `DATABASE_URL` with a `postgres://` or `postgresql://` URL for that database (use its reachable host, not Compose-only `db`). The API requires it. Keep `ZORG_DATA_DIR` for auth-secret, setup tokens and private runtime files.
 
@@ -123,7 +122,7 @@ Coverage thresholds: 95% configured statements, branches, functions and lines. E
 
 - Preserve unrelated work; commits/pushes require explicit authorization. No automatic skill candidates or incidental source updates.
 - Skill names are lowercase slugs; `org-*` is reserved for system skills. How an organization names its own skills is up to it.
-- Secrets and runtime identities never enter Git. Existing signing-repository, production, irreversible-action and provider-authorization gates remain applicable.
+- Secrets and runtime identities never enter Git.
 
 ## Task Board Rules
 
@@ -150,4 +149,12 @@ Coverage thresholds: 95% configured statements, branches, functions and lines. E
 - Design system: [apps/web/DESIGN.md](apps/web/DESIGN.md) (palette, semantic light/dark tokens, typography, spacing, components); values live only in `apps/web/src/design/tokens.css`.
 - service/platform privileges never convert the initiating human into an application admin.
 - Commits are the person's own (their Git identity, their GitHub login). The product imposes no email domain, branch names or pull request flow: each organization defines those in its skills.
-- Platform tool centralization does not authorize pooled AI subscriptions, branch-protection bypass, automatic merges, deployments, or production changes. [Managed-execution contract](docs/architecture/managed-execution.md) · [historical validation](docs/architecture/managed-execution-validation.md). Phase 2/3 browser success is human-reported; this Phase 4 documentation supplies no agent browser/live-provider checks, deployment, or commit/push commitment. CEO validates final implementation.
+- Platform tool centralization does not authorize pooled AI subscriptions, branch-protection bypass, automatic merges, deployments, or production changes. [Managed-execution contract](docs/architecture/managed-execution.md).
+
+## Contributing
+
+Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening one, report security problems privately as described in [SECURITY.md](SECURITY.md), and follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+## License
+
+Zorg is licensed under the [Apache License 2.0](LICENSE). Copyright 2026 Arzov.

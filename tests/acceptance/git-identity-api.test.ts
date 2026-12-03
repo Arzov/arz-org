@@ -20,12 +20,12 @@ describe('the person\'s Git identity in Connectors and through their agent', () 
   const password = 'Synthetic-Mcp-Password-2026!';
   let config: Record<string, string>;
   let connected: boolean;
-  const settings = () => ({ connections: () => ({ gitIdentity: createGitIdentity({ run: fakeRun }), github: { status: async () => ({ installed: true, connected, account: connected ? 'octo-dev' : null, loginPending: false }), start: vi.fn(), cancel: vi.fn(), logout: vi.fn() } }),  databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-mcp-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, agentRunner: runner, mcpUrl: 'http://127.0.0.1:3000/api/mcp' });
+  const settings = () => ({ connections: () => ({ gitIdentity: createGitIdentity({ run: fakeRun }), github: { status: async () => ({ installed: true, connected, account: connected ? 'octo-dev' : null, loginPending: false }), start: vi.fn(), cancel: vi.fn(), logout: vi.fn() } }),  databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-mcp-key-not-real-credentials-only', bootstrapEmail: 'admin@aurora.local', bootstrapOrganization: { key: 'AUR', name: 'Aurora' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, agentRunner: runner, mcpUrl: 'http://127.0.0.1:3000/api/mcp' });
   let organization = '';
   const headers = () => ({ origin, cookie, ...organization ? { 'x-zorg-organization': organization } : {} });
 
   async function login(secret: string) {
-    const response = await app.inject({ method: 'POST', url: '/api/auth/sign-in/email', headers: { origin }, payload: { email: 'admin@arzov.local', password: secret } });
+    const response = await app.inject({ method: 'POST', url: '/api/auth/sign-in/email', headers: { origin }, payload: { email: 'admin@aurora.local', password: secret } });
     return response.cookies.map((entry) => `${entry.name}=${entry.value}`).join('; ');
   }
   beforeEach(async () => {
@@ -33,7 +33,7 @@ describe('the person\'s Git identity in Connectors and through their agent', () 
     organization = '';
     config = {};
     connected = true;
-    directory = await mkdtemp(join(tmpdir(), 'arz-mcp-test-'));
+    directory = await mkdtemp(join(tmpdir(), 'zorg-mcp-test-'));
     app = await createApp(settings());
     const initial = (await readFile(join(directory, 'initial'), 'utf8')).trim();
     cookie = await login(initial);
@@ -109,8 +109,8 @@ describe('the person\'s Git identity in Connectors and through their agent', () 
   it('lets the agent read and change the identity in the person\'s own environment when asked', async () => {
     await withRunToken(async (token) => {
       expect((await call(token, 'git_identity_get')).data).toEqual({ identity: { name: 'Ada Lovelace', email: 'ada@company.example', from: 'github' } });
-      expect((await call(token, 'git_identity_set', { name: 'Ada Lovelace', email: 'ada@arzov.example' })).data).toEqual({ identity: { name: 'Ada Lovelace', email: 'ada@arzov.example', from: 'custom' } });
-      expect(config['user.email']).toBe('ada@arzov.example');
+      expect((await call(token, 'git_identity_set', { name: 'Ada Lovelace', email: 'ada@aurora.example' })).data).toEqual({ identity: { name: 'Ada Lovelace', email: 'ada@aurora.example', from: 'custom' } });
+      expect(config['user.email']).toBe('ada@aurora.example');
       expect((await call(token, 'git_identity_set', { name: 'Ada', email: 'bad' })).isError).toBe(true);
     });
   });

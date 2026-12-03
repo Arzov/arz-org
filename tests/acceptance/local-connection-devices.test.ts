@@ -16,7 +16,7 @@ describe('remembered local computers', () => {
   let cookie: string;
   const headers = () => ({ origin, cookie, host: 'localhost:3000' });
   const call = (method: 'GET' | 'POST' | 'DELETE', path: string, body?: object) => app.inject({ method, url: path, headers: headers(), ...body ? { payload: body } : {} });
-  const options = () => ({ databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-local-devices-auth-secret-only', bootstrapEmail: 'owner@example.com', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, now: () => new Date('2026-11-01T12:00:00Z') });
+  const options = () => ({ databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-local-devices-auth-secret-only', bootstrapEmail: 'owner@example.com', bootstrapOrganization: { key: 'AUR', name: 'Aurora' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, now: () => new Date('2026-11-01T12:00:00Z') });
   const login = async (secret: string) => (await app.inject({ method: 'POST', url: '/api/auth/sign-in/email', headers: { origin }, payload: { email: 'owner@example.com', password: secret } })).cookies.map(entry => `${entry.name}=${entry.value}`).join('; ');
   const pair = async (offerId: string, computer: ReturnType<typeof capabilities>, deviceId?: string) => {
     const requested = await app.inject({ method: 'POST', url: '/api/local-review/pairings/request', payload: { offerId, capabilities: computer, ...(deviceId ? { deviceId } : {}) } });
@@ -30,7 +30,7 @@ describe('remembered local computers', () => {
   const offerId = async () => (await call('POST', '/api/local-review/connections', {})).json().offer.id as string;
 
   beforeEach(async () => {
-    directory = await mkdtemp(join(tmpdir(), 'arz-local-devices-'));
+    directory = await mkdtemp(join(tmpdir(), 'aur-local-devices-'));
     app = await createApp(options());
     cookie = await login((await readFile(join(directory, 'initial'), 'utf8')).trim());
     await app.inject({ method: 'POST', url: '/api/account/password', headers: { origin, cookie }, payload: { currentPassword: (await readFile(join(directory, 'initial'), 'utf8')).trim(), newPassword: password } });
