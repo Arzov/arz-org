@@ -6,7 +6,7 @@ import type { SpawnProcess } from '../../packages/runner/src/claude.ts';
 
 // Shapes observed from `claude auth status --json` and `claude auth login` in the container (2.1.296).
 const loggedOut = { loggedIn: false, authMethod: 'none', apiProvider: 'firstParty', configDirectory: '/home/node/.claude' };
-const loggedIn = { loggedIn: true, authMethod: 'claude.ai', apiProvider: 'firstParty', email: 'owner@arzov.com', orgName: 'Arzov', subscriptionType: 'pro', orgId: 'private' };
+const loggedIn = { loggedIn: true, authMethod: 'claude.ai', apiProvider: 'firstParty', email: 'owner@aurora.example', orgName: 'Aurora', subscriptionType: 'pro', orgId: 'private' };
 const url = 'https://claude.com/cai/oauth/authorize?code=true&client_id=synthetic&state=synthetic';
 
 function child() {
@@ -33,7 +33,7 @@ describe('Claude Code login management', () => {
     const auth = createClaudeAuth({ spawn, env: { PATH: '/bin', ZORG_AUTH_SECRET: 'x' } });
     expect(await auth.status()).toEqual({ available: true, loggedIn: false, authMethod: 'none', email: null, subscriptionType: null, loginPending: false });
     state = loggedIn;
-    expect(await auth.status()).toEqual({ available: true, loggedIn: true, authMethod: 'claude.ai', email: 'owner@arzov.com', subscriptionType: 'pro', loginPending: false });
+    expect(await auth.status()).toEqual({ available: true, loggedIn: true, authMethod: 'claude.ai', email: 'owner@aurora.example', subscriptionType: 'pro', loginPending: false });
     expect(spawned[0]!.args).toEqual(['auth', 'status', '--json']);
     expect(spawn).toHaveBeenCalledWith('claude', ['auth', 'status', '--json'], expect.objectContaining({ env: { PATH: '/bin' } }));
   });

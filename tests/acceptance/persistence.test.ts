@@ -12,7 +12,7 @@ import { DEFINITIONS } from '../definitions-fixture.ts';
 
 describe('local PostgreSQL adapter with synthetic in-memory identities', () => {
   let directory: string;
-  beforeEach(async () => { directory = await mkdtemp(join(tmpdir(), 'arz-db-test-')); });
+  beforeEach(async () => { directory = await mkdtemp(join(tmpdir(), 'aur-db-test-')); });
   afterEach(async () => { await rm(directory, { recursive: true, force: true }); });
 
   it('bootstraps one admin owning the first organization and never overwrites the setup credential', async () => {
@@ -30,7 +30,7 @@ describe('local PostgreSQL adapter with synthetic in-memory identities', () => {
       expect(await db.findUser('unknown@example.com')).toBeUndefined();
       const owner = (await db.findUser('admin@example.com'))!;
       expect(owner.instanceOwner).toBe(true);
-      expect(await db.organizations.of(owner.id)).toEqual([expect.objectContaining({ key: 'ARZ', role: 'admin' })]);
+      expect(await db.organizations.of(owner.id)).toEqual([expect.objectContaining({ key: 'AUR', role: 'admin' })]);
       expect(() => writePrivateFile(file, 'cannot-replace')).toThrow('exclusively create');
     } finally { await connection.close(); }
   });
@@ -76,7 +76,7 @@ describe('local PostgreSQL adapter with synthetic in-memory identities', () => {
       expect(await db.joinInvitation('join-hash', { id: admin.id, email: 'admin@example.com' }, timestamp)).toBe('mismatch');
       expect(await db.joinInvitation('join-hash', { id: member.id, email: 'NEW@example.com' }, timestamp)).toBe('joined');
       expect(await db.joinInvitation('join-hash', { id: member.id, email: 'new@example.com' }, timestamp)).toBe('invalid');
-      expect((await db.organizations.of(member.id)).map((entry) => [entry.key, entry.role])).toEqual([['ARZ', 'collaborator'], ['ACM', 'collaborator']]);
+      expect((await db.organizations.of(member.id)).map((entry) => [entry.key, entry.role])).toEqual([['AUR', 'collaborator'], ['ACM', 'collaborator']]);
     } finally { await connection.close(); }
   });
 

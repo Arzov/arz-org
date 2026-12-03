@@ -18,7 +18,7 @@ export async function editYaml(root: string, path: string, edit: (value: Record<
 }
 
 export async function addAgent(root: string, agent: { key: string; name: string; reportsTo?: string; role?: string; runtimePolicy?: string; skills?: string[] }): Promise<void> {
-  const skills = agent.skills ?? ['arzov/arz-str-worker'];
+  const skills = agent.skills ?? ['aurora/aur-str-worker'];
   const role = agent.role ?? 'general';
   const runtimePolicy = agent.runtimePolicy ?? (agent.reportsTo ? 'inherit_parent' : 'selected');
   await mkdir(join(root, 'agents', agent.key), { recursive: true });
@@ -44,9 +44,9 @@ export async function addProject(root: string, project: { key: string; name: str
 }
 
 export async function addSkill(root: string, name: string): Promise<void> {
-  await mkdir(join(root, 'skills/arzov', name), { recursive: true });
-  await writeFile(join(root, 'skills/arzov', name, 'SKILL.md'), `---\nname: ${name}\nkey: arzov/${name}\ndescription: Synthetic ${name} capability.\n---\n\n# ${name}\n`);
-  await editYaml(root, 'config/instance.yaml', (instance) => { instance.sources.skills.push(`skills/arzov/${name}/SKILL.md`); });
+  await mkdir(join(root, 'skills/aurora', name), { recursive: true });
+  await writeFile(join(root, 'skills/aurora', name, 'SKILL.md'), `---\nname: ${name}\nkey: aurora/${name}\ndescription: Synthetic ${name} capability.\n---\n\n# ${name}\n`);
+  await editYaml(root, 'config/instance.yaml', (instance) => { instance.sources.skills.push(`skills/aurora/${name}/SKILL.md`); });
 }
 
 const identity = ['-c', 'user.name=Synthetic', '-c', 'user.email=synthetic@example.com', '-c', 'commit.gpgsign=false'];

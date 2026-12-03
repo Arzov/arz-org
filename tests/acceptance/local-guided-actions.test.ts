@@ -3,7 +3,7 @@ import { createGuidedActions } from '../../apps/api/src/local-guided-actions.ts'
 
 const sha = 'a'.repeat(40);
 const actor = { id: 'person-1', organizationId: 'org-1' };
-const job = { id: 'job-1', taskId: 'task-1', deviceId: 'device-1', actorId: actor.id, organizationId: actor.organizationId, repository: 'Arzov/demo', commitSha: sha };
+const job = { id: 'job-1', taskId: 'task-1', deviceId: 'device-1', actorId: actor.id, organizationId: actor.organizationId, repository: 'Aurora/demo', commitSha: sha };
 const action = { executable: 'python3', args: ['-m', 'venv', '.venv'], cwd: '.', shell: false as const, target: 'host' as const, network: 'none' as const, privilege: 'user' as const, effects: ['Create .venv inside the disposable checkout'] };
 
 it('does not dispatch a proposed command until its exact action is approved', () => {

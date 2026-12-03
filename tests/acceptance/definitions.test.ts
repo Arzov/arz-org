@@ -23,12 +23,12 @@ describe('organization definitions in the database', () => {
   }
 
   beforeEach(async () => {
-    directory = await mkdtemp(join(tmpdir(), 'arz-definitions-'));
-    app = await createApp({ databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-definitions-key-not-real-credentials', bootstrapEmail: 'admin@arzov.local', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS });
+    directory = await mkdtemp(join(tmpdir(), 'aur-definitions-'));
+    app = await createApp({ databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-definitions-key-not-real-credentials', bootstrapEmail: 'admin@aurora.local', bootstrapOrganization: { key: 'AUR', name: 'Aurora' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS });
     const initial = (await readFile(join(directory, 'initial'), 'utf8')).trim();
-    admin = await login('admin@arzov.local', initial);
+    admin = await login('admin@aurora.local', initial);
     await call('POST', '/api/account/password', admin, { currentPassword: initial, newPassword: password });
-    admin = await login('admin@arzov.local');
+    admin = await login('admin@aurora.local');
     const token = (await call('POST', '/api/invitations', admin, { email: 'member@example.com', name: 'Member' })).json().invitationToken;
     await app.inject({ method: 'POST', url: '/api/invitations/accept', headers: { origin }, payload: { token, password } });
     member = await login('member@example.com');
@@ -37,9 +37,9 @@ describe('organization definitions in the database', () => {
 
   it('serves the catalog: projects with the ORG scope, agents, built-in, organization and own personal skills', async () => {
     const catalog = (await call('GET', '/api/catalog', member)).json();
-    expect(catalog.organization).toMatchObject({ key: 'ARZ', name: 'Arzov' });
-    expect(catalog.projects.map((project: { key: string; acronym: string; system: boolean }) => [project.key, project.acronym, project.system])).toEqual([['ARZ', 'ARZ', false], ['STG', 'STG', false], ['ORG', 'ORG', true]]);
-    expect(catalog.projects[1].repositories.map((repository: { github: string }) => repository.github)).toEqual(['Arzov/stg-api', 'Arzov/stg-app', 'Arzov/stg-infra']);
+    expect(catalog.organization).toMatchObject({ key: 'AUR', name: 'Aurora' });
+    expect(catalog.projects.map((project: { key: string; acronym: string; system: boolean }) => [project.key, project.acronym, project.system])).toEqual([['AUR', 'AUR', false], ['STL', 'STL', false], ['ORG', 'ORG', true]]);
+    expect(catalog.projects[1].repositories.map((repository: { github: string }) => repository.github)).toEqual(['Aurora/stl-api', 'Aurora/stl-app', 'Aurora/stl-infra']);
     expect(catalog.agents.map((agent: { key: string; reportsTo: string | null }) => [agent.key, agent.reportsTo])).toEqual([['ceo', null], ['worker', 'ceo']]);
     expect(catalog.skills.filter((skill: { scope: string }) => skill.scope === 'builtin').map((skill: { name: string }) => skill.name)).toEqual(['org-definitions', 'org-delegation', 'org-gcloud', 'org-google-drive', 'org-local-runner', 'org-tasks']);
     expect(catalog.skills.filter((skill: { scope: string }) => skill.scope === 'organization')).toHaveLength(18);
@@ -51,16 +51,16 @@ describe('organization definitions in the database', () => {
 
   it('lets only admins manage agents, records each change as a closed ORG task, and keeps the organization staffed', async () => {
     expect((await call('POST', '/api/agents', member, { key: 'designer', ...agentBody() })).statusCode).toBe(403);
-    const created = await call('POST', '/api/agents', admin, { key: 'designer', ...agentBody({ skills: ['arz-dsn-impeccable'], note: 'UI reviews' }) });
+    const created = await call('POST', '/api/agents', admin, { key: 'designer', ...agentBody({ skills: ['aur-dsn-impeccable'], note: 'UI reviews' }) });
     expect(created.statusCode).toBe(201);
-    expect(created.json()).toMatchObject({ agent: { key: 'designer', reportsTo: 'ceo', skills: ['arz-dsn-impeccable'], version: 1 }, task: { identifier: 'ORG-1' } });
+    expect(created.json()).toMatchObject({ agent: { key: 'designer', reportsTo: 'ceo', skills: ['aur-dsn-impeccable'], version: 1 }, task: { identifier: 'ORG-1' } });
     const task = (await call('GET', '/api/tasks?projectKey=ORG', admin)).json().tasks[0];
     expect(task).toMatchObject({ identifier: 'ORG-1', status: 'done', resolution: 'Applied directly by an administrator.', title: 'Create agent Designer' });
     expect((await call('POST', '/api/agents', admin, { key: 'designer', ...agentBody() })).statusCode).toBe(409);
     expect((await call('POST', '/api/agents', admin, { key: 'Bad Key', ...agentBody() })).statusCode).toBe(400);
     expect((await call('POST', '/api/agents', admin, { key: 'ghost', ...agentBody({ reportsTo: 'nobody' }) })).json().error).toBe('Unknown manager: nobody');
     expect((await call('POST', '/api/agents', admin, { key: 'other', ...agentBody({ skills: ['unknown-skill'] }) })).statusCode).toBe(400);
-    expect((await call('POST', '/api/agents', admin, { key: 'other', ...agentBody({ skills: ['arz-str-sdd', 'arz-str-sdd'] }) })).statusCode).toBe(400);
+    expect((await call('POST', '/api/agents', admin, { key: 'other', ...agentBody({ skills: ['aur-str-sdd', 'aur-str-sdd'] }) })).statusCode).toBe(400);
     expect((await call('POST', '/api/agents', admin, { key: 'other', ...agentBody({ name: ' ' }) })).statusCode).toBe(400);
     // Cycles: ceo → designer → ceo.
     const ceoVersion = (await call('GET', '/api/agents/ceo', admin)).json().agent.version;
@@ -134,10 +134,10 @@ describe('organization definitions in the database', () => {
   });
 
   it('forks organization skills to propose changes, validates files and names, and protects skills agents use', async () => {
-    const organization = (await call('GET', '/api/catalog', member)).json().skills.find((entry: { name: string }) => entry.name === 'arz-dsn-impeccable');
+    const organization = (await call('GET', '/api/catalog', member)).json().skills.find((entry: { name: string }) => entry.name === 'aur-dsn-impeccable');
     const fork = await call('POST', `/api/skills/${organization.id}/fork`, member);
     expect(fork.statusCode).toBe(201);
-    expect(fork.json().skill).toMatchObject({ name: 'arz-dsn-impeccable', scope: 'personal', publishedTo: organization.id });
+    expect(fork.json().skill).toMatchObject({ name: 'aur-dsn-impeccable', scope: 'personal', publishedTo: organization.id });
     expect((await call('POST', `/api/skills/${organization.id}/fork`, member)).statusCode).toBe(409);
     expect((await call('POST', `/api/skills/${fork.json().skill.id}/fork`, member)).statusCode).toBe(400);
     expect((await call('GET', `/api/skills/${fork.json().skill.id}`, member)).json().versions[0].note).toMatch(/^Forked from version 1/);
@@ -154,7 +154,7 @@ describe('organization definitions in the database', () => {
     expect(shared.json()).toMatchObject({ skill: { scope: 'organization' }, task: { identifier: expect.stringMatching(/^ORG-/) } });
     expect((await call('PUT', `/api/skills/${shared.json().skill.id}`, member, { description: 'x', files: skillFiles() })).statusCode).toBe(403);
     expect((await call('PUT', `/api/skills/${shared.json().skill.id}`, admin, { description: 'Shared v2.', files: skillFiles() })).json().task).toBeDefined();
-    const used = (await call('GET', '/api/catalog', admin)).json().skills.find((entry: { name: string }) => entry.name === 'arz-str-sdd');
+    const used = (await call('GET', '/api/catalog', admin)).json().skills.find((entry: { name: string }) => entry.name === 'aur-str-sdd');
     expect((await call('DELETE', `/api/skills/${used.id}`, admin)).json().error).toBe('Remove it from agents first.');
     expect((await call('DELETE', `/api/skills/${shared.json().skill.id}`, member)).statusCode).toBe(403);
     expect((await call('DELETE', `/api/skills/${shared.json().skill.id}`, admin)).json()).toMatchObject({ removed: true, task: { identifier: expect.any(String) } });
@@ -171,7 +171,7 @@ describe('organization definitions in the database', () => {
       [{ key: 'OPS', name: 'Ops', prefix: 'OPS2', description: '' }, 400],
       [{ key: 'OPS', name: 'Ops', prefix: 'WEB', description: '' }, 409],
       [{ key: 'OPS', name: 'Ops', prefix: 'ORG', description: '' }, 400],
-      [{ key: 'OPS', name: 'Ops', prefix: 'ARZ', description: '' }, 409],
+      [{ key: 'OPS', name: 'Ops', prefix: 'AUR', description: '' }, 409],
       [{ key: 'Ops', name: 'Ops', prefix: 'OPS', description: '' }, 400],
       [{ key: 'OPS', name: ' ', prefix: 'OPS', description: '' }, 400],
     ] as const) expect((await call('POST', '/api/projects', admin, body)).statusCode).toBe(status);
@@ -184,26 +184,26 @@ describe('organization definitions in the database', () => {
     expect((await call('PUT', '/api/projects/missing', admin, { name: 'X', prefix: 'XX', description: '' })).statusCode).toBe(404);
     // Repositories.
     const model = { description: 'Trunk only.', branches: [{ pattern: 'main', purpose: 'Everything' }], mergeStrategy: 'squash', neverDelete: ['main'] };
-    const repository = await call('POST', '/api/projects/WEB/repositories', admin, { github: 'Arzov/arz-web', purpose: 'Marketing site.', branchModel: model });
-    expect(repository.json()).toMatchObject({ repository: { github: 'Arzov/arz-web', branchModel: model }, task: { identifier: expect.any(String) } });
+    const repository = await call('POST', '/api/projects/WEB/repositories', admin, { github: 'Aurora/aur-web', purpose: 'Marketing site.', branchModel: model });
+    expect(repository.json()).toMatchObject({ repository: { github: 'Aurora/aur-web', branchModel: model }, task: { identifier: expect.any(String) } });
     const id = repository.json().repository.id;
     for (const [body, status] of [
       [{ github: 'no-owner', purpose: 'x' }, 400],
-      [{ github: 'Arzov/stg-api', purpose: 'x' }, 409],
-      [{ github: 'Arzov/other', purpose: 'x', branchModel: { ...model, description: ' ' } }, 400],
+      [{ github: 'Aurora/stl-api', purpose: 'x' }, 409],
+      [{ github: 'Aurora/other', purpose: 'x', branchModel: { ...model, description: ' ' } }, 400],
     ] as const) expect((await call('POST', '/api/projects/WEB/repositories', admin, body)).statusCode).toBe(status);
-    expect((await call('POST', '/api/projects/ORG/repositories', admin, { github: 'Arzov/x', purpose: 'x' })).statusCode).toBe(201);
+    expect((await call('POST', '/api/projects/ORG/repositories', admin, { github: 'Aurora/x', purpose: 'x' })).statusCode).toBe(201);
     // The add form asks only for the repository and its purpose; an edit without a branch model keeps the one it had.
-    const plain = await call('POST', '/api/projects/WEB/repositories', admin, { github: 'Arzov/arz-docs', purpose: 'Documentation.' });
+    const plain = await call('POST', '/api/projects/WEB/repositories', admin, { github: 'Aurora/aur-docs', purpose: 'Documentation.' });
     expect(plain.statusCode, plain.body).toBe(201);
-    expect(plain.json().repository).toEqual({ id: expect.any(String), github: 'Arzov/arz-docs', purpose: 'Documentation.' });
-    const modelled = (await call('PUT', `/api/projects/WEB/repositories/${plain.json().repository.id}`, admin, { github: 'Arzov/arz-docs', purpose: 'Docs.', branchModel: model })).json().repository;
-    expect((await call('PUT', `/api/projects/WEB/repositories/${modelled.id}`, admin, { github: 'Arzov/arz-docs', purpose: 'Docs and guides.' })).json().repository).toMatchObject({ purpose: 'Docs and guides.', branchModel: model });
+    expect(plain.json().repository).toEqual({ id: expect.any(String), github: 'Aurora/aur-docs', purpose: 'Documentation.' });
+    const modelled = (await call('PUT', `/api/projects/WEB/repositories/${plain.json().repository.id}`, admin, { github: 'Aurora/aur-docs', purpose: 'Docs.', branchModel: model })).json().repository;
+    expect((await call('PUT', `/api/projects/WEB/repositories/${modelled.id}`, admin, { github: 'Aurora/aur-docs', purpose: 'Docs and guides.' })).json().repository).toMatchObject({ purpose: 'Docs and guides.', branchModel: model });
     await call('DELETE', `/api/projects/WEB/repositories/${modelled.id}`, admin);
-    expect((await call('POST', '/api/projects/WEB/repositories', member, { github: 'Arzov/y', purpose: 'x' })).statusCode).toBe(403);
-    expect((await call('PUT', `/api/projects/WEB/repositories/${id}`, admin, { github: 'Arzov/arz-web', purpose: 'Site and blog.', branchModel: null })).json().repository).toEqual({ id, github: 'Arzov/arz-web', purpose: 'Site and blog.' });
-    expect((await call('PUT', `/api/projects/ARZ/repositories/${id}`, admin, { github: 'Arzov/arz-web', purpose: 'x' })).statusCode).toBe(404);
-    expect((await app.inject({ method: 'POST', url: '/api/tasks', headers: { origin, cookie: member }, payload: { title: 'Tagged', projectKey: 'WEB', repositories: ['arz-web'] } })).json().task.repositories).toEqual(['Arzov/arz-web']);
+    expect((await call('POST', '/api/projects/WEB/repositories', member, { github: 'Aurora/y', purpose: 'x' })).statusCode).toBe(403);
+    expect((await call('PUT', `/api/projects/WEB/repositories/${id}`, admin, { github: 'Aurora/aur-web', purpose: 'Site and blog.', branchModel: null })).json().repository).toEqual({ id, github: 'Aurora/aur-web', purpose: 'Site and blog.' });
+    expect((await call('PUT', `/api/projects/AUR/repositories/${id}`, admin, { github: 'Aurora/aur-web', purpose: 'x' })).statusCode).toBe(404);
+    expect((await app.inject({ method: 'POST', url: '/api/tasks', headers: { origin, cookie: member }, payload: { title: 'Tagged', projectKey: 'WEB', repositories: ['aur-web'] } })).json().task.repositories).toEqual(['Aurora/aur-web']);
     expect((await call('DELETE', `/api/projects/WEB/repositories/${id}`, admin)).json()).toMatchObject({ removed: true });
     expect((await call('GET', '/api/catalog', admin)).json().projects.find((project: { key: string }) => project.key === 'WEB').repositories).toEqual([]);
   });
@@ -319,7 +319,7 @@ describe('organization definitions in the database', () => {
     expect((await call('DELETE', '/api/projects/ORG', admin)).statusCode).toBe(400);
     expect((await call('DELETE', '/api/projects/missing', admin)).statusCode).toBe(404);
     expect((await call('DELETE', '/api/projects/DEL', member)).statusCode).toBe(403);
-    await call('POST', '/api/projects/DEL/repositories', admin, { github: 'Arzov/arz-del', purpose: 'Deletion fixture.' });
+    await call('POST', '/api/projects/DEL/repositories', admin, { github: 'Aurora/aur-del', purpose: 'Deletion fixture.' });
     const deleted = await call('DELETE', '/api/projects/DEL', admin);
     expect(deleted.json()).toMatchObject({ deleted: true, task: { identifier: expect.stringMatching(/^ORG-/) } });
     expect((await call('GET', '/api/catalog', admin)).json().projects.some((project: { key: string }) => project.key === 'DEL')).toBe(false);

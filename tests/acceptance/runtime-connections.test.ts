@@ -83,10 +83,10 @@ describe('device-code logins (Codex, GitHub)', () => {
     expect((await github.status()).connected).toBe(false);
     expect(await github.start()).toEqual({ url: 'https://github.com/login/device', code: 'AB12-CD34' });
     expect(spawned.find((entry) => entry.args[1] === 'login')!.args).toEqual(['auth', 'login', '--hostname', 'github.com', '--git-protocol', 'https', '--web', '--skip-ssh-key', '--scopes', 'user:email,workflow,project']);
-    login = 'arzov-admin';
+    login = 'aurora-admin';
     github.cancel();
     expect(spawned.find((entry) => entry.args[1] === 'login')!.process.kill).toHaveBeenCalledWith('SIGTERM');
-    expect(await github.status()).toEqual({ installed: true, connected: true, account: 'arzov-admin', loginPending: false });
+    expect(await github.status()).toEqual({ installed: true, connected: true, account: 'aurora-admin', loginPending: false });
     expect((await github.logout()).connected).toBe(false);
     expect(spawned.find((entry) => entry.args[1] === 'logout')!.args).toEqual(['auth', 'logout', '--hostname', 'github.com']);
   });
@@ -128,7 +128,7 @@ describe('device-code logins (Codex, GitHub)', () => {
 
 describe('OpenCode credentials', () => {
   let home: string;
-  beforeEach(async () => { home = await mkdtemp(join(tmpdir(), 'arz-opencode-')); });
+  beforeEach(async () => { home = await mkdtemp(join(tmpdir(), 'aur-opencode-')); });
   afterEach(async () => { await rm(home, { recursive: true, force: true }); });
 
   it('stores API keys privately in auth.json, lists providers without secrets, and removes them', async () => {
@@ -203,7 +203,7 @@ describe('runtime catalog', () => {
 
   it('keeps the runtime list on disk, so a restarted server offers the models at once', async () => {
     const { mkdtemp, rm } = await import('node:fs/promises');
-    const cacheDir = await mkdtemp(join(tmpdir(), 'arz-catalog-cache-'));
+    const cacheDir = await mkdtemp(join(tmpdir(), 'aur-catalog-cache-'));
     try {
       const listed: CommandRunner = vi.fn(async (command: string, args: string[]) => command === 'opencode' ? { code: 0, stdout: 'opencode/big-pickle\n' } : command === 'codex' && args[0] === 'debug' ? { code: 0, stdout: '{"models":[]}' } : { code: 0, stdout: '{"loggedIn":true}' });
       await createRuntimeCatalog({ run: listed, cacheDir }).options();
@@ -215,7 +215,7 @@ describe('runtime catalog', () => {
 
   it('keeps the last definite answer when a runtime cannot be read, and never saves the unreadable answer', async () => {
     const { mkdtemp, readFile, rm } = await import('node:fs/promises');
-    const cacheDir = await mkdtemp(join(tmpdir(), 'arz-catalog-uncertain-'));
+    const cacheDir = await mkdtemp(join(tmpdir(), 'aur-catalog-uncertain-'));
     try {
       let healthy = true;
       const run: CommandRunner = vi.fn(async (command: string, args: string[]) => {
@@ -254,7 +254,7 @@ describe('runtime catalog', () => {
 });
 
 describe('GitHub read-only repository access', () => {
-  const repo = { name: 'arz-org', description: 'Org config', private: true, default_branch: 'main', updated_at: '2026-10-26T00:00:00Z', html_url: 'https://github.com/Arzov/arz-org', language: 'TypeScript', archived: false, extra: 'ignored' };
+  const repo = { name: 'aur-org', description: 'Org config', private: true, default_branch: 'main', updated_at: '2026-10-26T00:00:00Z', html_url: 'https://github.com/Aurora/aur-org', language: 'TypeScript', archived: false, extra: 'ignored' };
   function gh(responses: Record<string, { code: number; stdout: string; stderr?: string } | null>) {
     return vi.fn(async (_command: string, args: string[]) => responses[args.join(' ')] ?? { code: 1, stdout: '' }) as unknown as CommandRunner & ReturnType<typeof vi.fn>;
   }
@@ -262,37 +262,37 @@ describe('GitHub read-only repository access', () => {
   it('lists only repositories the person reaches and reads one by owner/name', async () => {
     const run = gh({
       'api --paginate --slurp /user/repos?per_page=100&sort=updated&affiliation=owner,collaborator,organization_member': { code: 0, stdout: JSON.stringify([[{ ...repo, name: 'own', full_name: 'someone/own' }]]) },
-      'api /repos/Arzov/arz-org': { code: 0, stdout: JSON.stringify(repo) },
-      'api /repos/Arzov/arz-org/readme -H Accept: application/vnd.github.raw': { code: 0, stdout: '# Arzov org' },
-      'api /repos/Arzov/arz-org/branches?per_page=50': { code: 0, stdout: JSON.stringify([{ name: 'main', protected: true }, { name: 'dev', protected: false }]) },
-      'api /repos/Arzov/arz-org/pulls?state=open&per_page=20': { code: 0, stdout: JSON.stringify([{ number: 281, title: 'Port', user: { login: 'franco' }, html_url: 'u', draft: false, head: { ref: 'feat' }, updated_at: '2026-10-26T00:00:00Z' }]) },
+      'api /repos/Aurora/aur-org': { code: 0, stdout: JSON.stringify(repo) },
+      'api /repos/Aurora/aur-org/readme -H Accept: application/vnd.github.raw': { code: 0, stdout: '# Aurora org' },
+      'api /repos/Aurora/aur-org/branches?per_page=50': { code: 0, stdout: JSON.stringify([{ name: 'main', protected: true }, { name: 'dev', protected: false }]) },
+      'api /repos/Aurora/aur-org/pulls?state=open&per_page=20': { code: 0, stdout: JSON.stringify([{ number: 281, title: 'Port', user: { login: 'ada' }, html_url: 'u', draft: false, head: { ref: 'feat' }, updated_at: '2026-10-26T00:00:00Z' }]) },
     });
     const github = createGitHub({ run });
     expect((await github.repositories()).map((entry) => entry.fullName)).toEqual(['someone/own']);
-    expect(run.mock.calls.some(([, args]) => args.includes('/orgs/Arzov/repos?per_page=100&sort=updated'))).toBe(false);
-    expect(await github.repository('Arzov/arz-org')).toMatchObject({
-      repository: { name: 'arz-org' }, readme: '# Arzov org',
+    expect(run.mock.calls.some(([, args]) => args.includes('/orgs/Aurora/repos?per_page=100&sort=updated'))).toBe(false);
+    expect(await github.repository('Aurora/aur-org')).toMatchObject({
+      repository: { name: 'aur-org' }, readme: '# Aurora org',
       branches: [{ name: 'main', protected: true }, { name: 'dev', protected: false }],
-      pullRequests: [{ number: 281, title: 'Port', author: 'franco', url: 'u', draft: false, branch: 'feat', updatedAt: '2026-10-26T00:00:00Z' }],
+      pullRequests: [{ number: 281, title: 'Port', author: 'ada', url: 'u', draft: false, branch: 'feat', updatedAt: '2026-10-26T00:00:00Z' }],
     });
     for (const call of run.mock.calls) expect(call[1]).not.toContain('-X');
   });
 
   it('rejects unsafe names, names what the person cannot access, asks to connect GitHub, and tolerates a missing README', async () => {
     const github = createGitHub({ run: gh({
-      'api /repos/Arzov/empty': { code: 0, stdout: JSON.stringify({ ...repo, name: 'empty' }) },
-      'api /repos/Arzov/empty/readme -H Accept: application/vnd.github.raw': { code: 1, stdout: '' },
-      'api /repos/Arzov/empty/branches?per_page=50': { code: 0, stdout: '[]' },
-      'api /repos/Arzov/empty/pulls?state=open&per_page=20': { code: 0, stdout: '[]' },
-      'api /repos/Arzov/secret': { code: 1, stdout: '', stderr: 'gh: Not Found (HTTP 404)' },
-      'api /repos/Arzov/locked': { code: 1, stdout: '', stderr: 'gh: Resource not accessible by integration (HTTP 403)' },
+      'api /repos/Aurora/empty': { code: 0, stdout: JSON.stringify({ ...repo, name: 'empty' }) },
+      'api /repos/Aurora/empty/readme -H Accept: application/vnd.github.raw': { code: 1, stdout: '' },
+      'api /repos/Aurora/empty/branches?per_page=50': { code: 0, stdout: '[]' },
+      'api /repos/Aurora/empty/pulls?state=open&per_page=20': { code: 0, stdout: '[]' },
+      'api /repos/Aurora/secret': { code: 1, stdout: '', stderr: 'gh: Not Found (HTTP 404)' },
+      'api /repos/Aurora/locked': { code: 1, stdout: '', stderr: 'gh: Resource not accessible by integration (HTTP 403)' },
     }) });
-    expect((await github.repository('Arzov/empty')).readme).toBeNull();
+    expect((await github.repository('Aurora/empty')).readme).toBeNull();
     await expect(github.repository('../etc')).rejects.toThrow(GitHubError);
     await expect(github.repository('empty')).rejects.toMatchObject({ statusCode: 400 });
-    await expect(github.repository('Arzov/secret')).rejects.toMatchObject({ statusCode: 403, message: "You don't have access to Arzov/secret on GitHub." });
-    await expect(github.repository('Arzov/locked')).rejects.toMatchObject({ statusCode: 403 });
-    await expect(github.repository('Arzov/missing')).rejects.toMatchObject({ statusCode: 503, message: 'GitHub could not be reached. Try again later.' });
+    await expect(github.repository('Aurora/secret')).rejects.toMatchObject({ statusCode: 403, message: "You don't have access to Aurora/secret on GitHub." });
+    await expect(github.repository('Aurora/locked')).rejects.toMatchObject({ statusCode: 403 });
+    await expect(github.repository('Aurora/missing')).rejects.toMatchObject({ statusCode: 503, message: 'GitHub could not be reached. Try again later.' });
     const offline = createGitHub({ run: vi.fn(async () => null) as unknown as CommandRunner });
     await expect(offline.repositories()).rejects.toMatchObject({ statusCode: 503, message: 'GitHub CLI is not installed' });
     const unauthenticated = createGitHub({ run: gh({ 'api --paginate --slurp /user/repos?per_page=100&sort=updated&affiliation=owner,collaborator,organization_member': { code: 4, stdout: '', stderr: 'To get started with GitHub CLI, please run:  gh auth login' } }) });
@@ -304,7 +304,7 @@ describe('GitHub read-only repository access', () => {
 
 describe('edge cases of runtime services', () => {
   it('uses default process wiring and reports a missing CLI', async () => {
-    expect(await createCommandRunner()('arz-definitely-missing-cli', [])).toBeNull();
+    expect(await createCommandRunner()('aur-definitely-missing-cli', [])).toBeNull();
     expect(typeof codexLogin().status).toBe('function');
     expect(typeof githubLogin().status).toBe('function');
   });
@@ -314,14 +314,14 @@ describe('edge cases of runtime services', () => {
     expect(await codex.status()).toMatchObject({ connected: true, account: null });
     const github = githubLogin({ env: {}, spawn: fakeSpawn((_command, _args, process) => finish(process, '\n', 0)).spawn });
     expect(await github.status()).toMatchObject({ installed: true, connected: false, account: null });
-    const home = await mkdtemp(join(tmpdir(), 'arz-opencode-dir-'));
+    const home = await mkdtemp(join(tmpdir(), 'aur-opencode-dir-'));
     try {
       const { mkdir } = await import('node:fs/promises');
       await mkdir(join(home, '.local/share/opencode/auth.json'), { recursive: true });
       await expect(createOpenCodeCredentials(home).list()).rejects.toThrow();
       await writeFile(join(home, 'ok'), '');
     } finally { await rm(home, { recursive: true, force: true }); }
-    const arrayHome = await mkdtemp(join(tmpdir(), 'arz-opencode-arr-'));
+    const arrayHome = await mkdtemp(join(tmpdir(), 'aur-opencode-arr-'));
     try {
       const { mkdir } = await import('node:fs/promises');
       await mkdir(join(arrayHome, '.local/share/opencode'), { recursive: true });

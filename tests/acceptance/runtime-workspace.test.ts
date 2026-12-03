@@ -14,7 +14,7 @@ import { adminActor, initialize } from '../persistence-fixture.ts';
 import { DEFINITIONS } from '../definitions-fixture.ts';
 
 let directory: string;
-beforeEach(async () => { directory = await mkdtemp(join(tmpdir(), 'arz-workspace-')); });
+beforeEach(async () => { directory = await mkdtemp(join(tmpdir(), 'aur-workspace-')); });
 afterEach(async () => { await rm(directory, { recursive: true, force: true }); });
 
 const agent = (key: string, reportsTo: string | null, skills: string[] = []) => ({ key, name: key.toUpperCase(), description: `${key} work`, reportsTo, skills, instructions: `# ${key}\n\nRules.` });
@@ -150,7 +150,7 @@ describe('importing a definitions folder', () => {
     const connection = await connectionFor(join(directory, 'app.db'));
     const store = await openPersistence(connection);
     try {
-      await initialize(store, { organization: { key: 'ARZ', name: 'Arzov' } } as never, 'admin@example.com', 'hash', join(directory, 'initial'), 'pw');
+      await initialize(store, { organization: { key: 'AUR', name: 'Aurora' } } as never, 'admin@example.com', 'hash', join(directory, 'initial'), 'pw');
       const actor = await adminActor(store, 'admin@example.com');
       const first = await importDefinitions(store, { root: DEFINITIONS, organizationId: actor.organizationId, actorId: actor.id, now: new Date() });
       expect(first).toMatchObject({ projects: 2, agents: 2, skills: 18, task: { identifier: 'ORG-1', status: 'done' } });
@@ -159,18 +159,18 @@ describe('importing a definitions folder', () => {
       expect((await definitions.agents())[0]!.instructions).toMatch(/^# CEO[\s\S]*# Soul|SOUL/);
       await importDefinitions(store, { root: DEFINITIONS, organizationId: actor.organizationId, actorId: actor.id, now: new Date() });
       expect((await definitions.agents()).map((entry) => entry.version)).toEqual([3, 2]);
-      expect((await definitions.projects()).find((project) => project.key === 'STG')!.repositories).toHaveLength(3);
+      expect((await definitions.projects()).find((project) => project.key === 'STL')!.repositories).toHaveLength(3);
     } finally { await connection.close(); }
   });
 
   it('runs as an operator command against the data directory', async () => {
     const connection = await connectionFor(join(directory, 'app.db'));
     const store = await openPersistence(connection);
-    await initialize(store, { organization: { key: 'ARZ', name: 'Arzov' } } as never, 'admin@example.com', 'hash', join(directory, 'initial'), 'pw');
+    await initialize(store, { organization: { key: 'AUR', name: 'Aurora' } } as never, 'admin@example.com', 'hash', join(directory, 'initial'), 'pw');
     await connection.close();
     // The operator core uses an isolated connection; the executable still validates its argument boundary in a subprocess.
     const cli = async (...args: string[]) => importForOperator(args, await connectionFor(join(directory, 'app.db')));
-    expect(await cli(DEFINITIONS, 'ARZ', 'ADMIN@example.com')).toMatch(/^Imported 2 projects, 2 agents and 18 skills into Arzov \(recorded as ORG-1\)\./);
+    expect(await cli(DEFINITIONS, 'AUR', 'ADMIN@example.com')).toMatch(/^Imported 2 projects, 2 agents and 18 skills into Aurora \(recorded as ORG-1\)\./);
     await expect(cli(DEFINITIONS, 'other', 'admin@example.com')).rejects.toThrow(/not an admin of that organization/);
     expect(() => execFileSync(process.execPath, ['--import', 'tsx', 'apps/api/src/import-cli.ts'], { env: { ...process.env, ZORG_DATA_DIR: directory }, encoding: 'utf8', stdio: 'pipe' })).toThrow(/Usage: import-cli/);
   });

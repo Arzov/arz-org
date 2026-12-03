@@ -8,7 +8,7 @@ import { ArtifactsPanel } from '../../apps/web/src/ArtifactsPanel.tsx';
 import { json } from '../ui.ts';
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
-const projects = [{ key: 'STG', name: 'Streeling' }];
+const projects = [{ key: 'STL', name: 'Stellar' }];
 const artifact = (extra: object = {}) => ({ id: 'file-a', projectKey: null, originSessionId: null, name: 'brief.txt', source: 'upload', size: 12, mime: 'text/plain', sha256: 'a'.repeat(64), runId: null, createdAt: new Date().toISOString(), ...extra });
 
 it('orders artifacts newest first even when the response is oldest first', async () => {
@@ -42,7 +42,7 @@ it('uploads globally without creating a chat and checks file size before reading
 });
 
 it('searches name, project and extension below uploads without a separate project filter', async () => {
-  const fetchMock = vi.fn(async () => json({ artifacts: [artifact(), artifact({ id: 'stg-file', name: 'mockup.html', projectKey: 'STG' })] }));
+  const fetchMock = vi.fn(async () => json({ artifacts: [artifact(), artifact({ id: 'stl-file', name: 'mockup.html', projectKey: 'STL' })] }));
   vi.stubGlobal('fetch', fetchMock);
   render(<ArtifactsPanel projects={projects} onOpen={vi.fn()} onSessionExpired={vi.fn()} />);
   expect(await screen.findByText('brief.txt')).toBeInTheDocument();
@@ -50,7 +50,7 @@ it('searches name, project and extension below uploads without a separate projec
   await userEvent.type(screen.getByRole('searchbox', { name: 'Search artifacts' }), 'mockup');
   expect(screen.queryByText('brief.txt')).toBeNull();
   await userEvent.clear(screen.getByRole('searchbox', { name: 'Search artifacts' }));
-  await userEvent.type(screen.getByRole('searchbox', { name: 'Search artifacts' }), 'Streeling html');
+  await userEvent.type(screen.getByRole('searchbox', { name: 'Search artifacts' }), 'Stellar html');
   expect(screen.queryByText('brief.txt')).toBeNull();
   expect(screen.getByText('mockup.html')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Filter projects' })).toBeNull();
@@ -71,7 +71,7 @@ it('requires confirmation before deleting an artifact and removes it from the li
 });
 
 it('reassigns scope explicitly and opens visible content in the main viewer', async () => {
-  const fetchMock = vi.fn(async (_path: string, init?: RequestInit) => init?.method === 'PATCH' ? json({ artifact: artifact({ projectKey: 'STG' }) }) : json({ artifacts: [artifact()] }));
+  const fetchMock = vi.fn(async (_path: string, init?: RequestInit) => init?.method === 'PATCH' ? json({ artifact: artifact({ projectKey: 'STL' }) }) : json({ artifacts: [artifact()] }));
   vi.stubGlobal('fetch', fetchMock);
   const onOpen = vi.fn();
   render(<ArtifactsPanel projects={projects} onOpen={onOpen} onSessionExpired={vi.fn()} />);
@@ -79,12 +79,12 @@ it('reassigns scope explicitly and opens visible content in the main viewer', as
   expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ id: 'file-a', name: 'brief.txt' }));
   await userEvent.click(screen.getByRole('button', { name: 'Change project for brief.txt' }));
   await userEvent.click(screen.getByRole('combobox', { name: 'Project for brief.txt' }));
-  await userEvent.click(screen.getByRole('option', { name: 'Streeling' }));
-  await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/artifacts/file-a', expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ projectKey: 'STG' }) })));
+  await userEvent.click(screen.getByRole('option', { name: 'Stellar' }));
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/artifacts/file-a', expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ projectKey: 'STL' }) })));
 });
 
 it('shows only an artifact selected from a chat link, with a way back to all files', async () => {
-  vi.stubGlobal('fetch', vi.fn(async () => json({ artifacts: [artifact(), artifact({ id: 'other', name: 'other.txt', projectKey: 'STG' })] })));
+  vi.stubGlobal('fetch', vi.fn(async () => json({ artifacts: [artifact(), artifact({ id: 'other', name: 'other.txt', projectKey: 'STL' })] })));
   render(<ArtifactsPanel projects={projects} focusArtifact={{ id: 'file-a', version: 1 }} onOpen={vi.fn()} onSessionExpired={vi.fn()} />);
   expect(await screen.findByText('brief.txt')).toBeInTheDocument();
   expect(screen.queryByText('other.txt')).toBeNull();

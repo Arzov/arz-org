@@ -43,4 +43,4 @@ Startup does not import or reconcile Git definitions. Definition-folder import i
 | Additional backend replica | Unsupported: credential locks and rate limits remain process-local |
 | Public access | Separate from local installation; no deployment or exposure authorization here |
 
-Human browser acceptance and live-provider checks remain separate. Actual local backup, native database comparison and cutover evidence are in the [operator record](../architecture/postgres-cutover.md); full archive-restore rehearsal is not claimed.
+Human browser acceptance and live-provider checks remain separate from the automated suite.

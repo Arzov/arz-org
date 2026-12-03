@@ -6,7 +6,7 @@ function clamp(value: number, min: number, max: number) { return Math.min(max, M
 
 function stored(name: string, initialWidth: number, min: number, max: number, defaultCollapsed: boolean): PanelState {
   try {
-    const value = JSON.parse(localStorage.getItem(`arz-panel-${name}`) ?? 'null');
+    const value = JSON.parse(localStorage.getItem(`zorg-panel-${name}`) ?? 'null');
     return {
       width: typeof value?.width === 'number' && Number.isFinite(value.width) ? clamp(value.width, min, max) : initialWidth,
       collapsed: typeof value?.collapsed === 'boolean' ? value.collapsed : defaultCollapsed,
@@ -24,7 +24,7 @@ export function usePanelSettings(name: string, initialWidth: number, min: number
     const next = { ...latest.current, ...patch };
     latest.current = next;
     setSettings(next);
-    try { localStorage.setItem(`arz-panel-${name}`, JSON.stringify(next)); } catch { /* Storage is optional. */ }
+    try { localStorage.setItem(`zorg-panel-${name}`, JSON.stringify(next)); } catch { /* Storage is optional. */ }
   }
   return {
     ...settings, resizing, initialWidth, min, max,

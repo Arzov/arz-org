@@ -29,7 +29,7 @@ describe('runtime connections, options and GitHub repositories over HTTP', () =>
   let github: ReturnType<typeof device>;
   let connections: Connections;
   const people: string[] = [];
-  const settings = (extra: Partial<AppOptions> = {}): AppOptions => ({ databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-runtime-api-key-not-real-only', bootstrapEmail: 'admin@arzov.local', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, connections: (userId) => { people.push(userId); return userId === people[0] ? connections : { catalog: connections.catalog, github: device('https://github.com/login/device') }; }, ...extra });
+  const settings = (extra: Partial<AppOptions> = {}): AppOptions => ({ databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-runtime-api-key-not-real-only', bootstrapEmail: 'admin@aurora.local', bootstrapOrganization: { key: 'AUR', name: 'Aurora' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS, connections: (userId) => { people.push(userId); return userId === people[0] ? connections : { catalog: connections.catalog, github: device('https://github.com/login/device') }; }, ...extra });
   const headers = () => ({ origin, cookie });
   const call = (method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, payload?: object) => app.inject({ method, url, headers: headers(), ...(payload ? { payload } : {}) });
 
@@ -57,16 +57,16 @@ describe('runtime connections, options and GitHub repositories over HTTP', () =>
         repositories: vi.fn(async () => [repo]),
         repository: vi.fn(async (name: string) => {
           if (name === 'missing') throw new GitHubError(404, 'Repository not found');
-          return { repository: repo, readme: '# Arzov', branches: [{ name: 'main', protected: true }], pullRequests: [] };
+          return { repository: repo, readme: '# Aurora', branches: [{ name: 'main', protected: true }], pullRequests: [] };
         }),
       },
     };
-    directory = await mkdtemp(join(tmpdir(), 'arz-runtime-api-'));
+    directory = await mkdtemp(join(tmpdir(), 'aur-runtime-api-'));
     app = await createApp(settings());
     const initial = (await readFile(join(directory, 'initial'), 'utf8')).trim();
-    cookie = await login('admin@arzov.local', initial);
+    cookie = await login('admin@aurora.local', initial);
     await call('POST', '/api/account/password', { currentPassword: initial, newPassword: password });
-    cookie = await login('admin@arzov.local', password);
+    cookie = await login('admin@aurora.local', password);
   });
   afterEach(async () => { await app?.close(); await rm(directory, { recursive: true, force: true }); });
 

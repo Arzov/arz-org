@@ -23,7 +23,7 @@ describe('git identity: the person\'s own GitHub account, changeable afterwards'
     const { identity, config } = fakes();
     expect(await identity.adopt()).toEqual({ name: 'Ada Lovelace', email: 'ada@company.example', from: 'github' });
     expect(config).toMatchObject({ 'user.name': 'Ada Lovelace', 'user.email': 'ada@company.example', 'zorg.github-login': 'octo-dev' });
-    expect(config['user.name']).not.toMatch(/Arzov Org/);
+    expect(config['user.name']).not.toMatch(/Aurora Org/);
   });
 
   it('falls back to the public email, then to the private noreply address, and to the login as the name', async () => {
@@ -35,9 +35,9 @@ describe('git identity: the person\'s own GitHub account, changeable afterwards'
   it('never overwrites an identity the person changed, but follows a different GitHub account and replaces the old product default', async () => {
     const { identity, config, writes } = fakes();
     await identity.adopt();
-    await identity.set({ name: 'Ada L.', email: 'ada@arzov.example' });
+    await identity.set({ name: 'Ada L.', email: 'ada@aurora.example' });
     writes.length = 0;
-    expect(await identity.adopt()).toEqual({ name: 'Ada L.', email: 'ada@arzov.example', from: 'custom' });
+    expect(await identity.adopt()).toEqual({ name: 'Ada L.', email: 'ada@aurora.example', from: 'custom' });
     expect(writes).toEqual([]);
     // Connecting another GitHub account takes that account's identity.
     const other = fakes({ login: 'grace', id: 7, name: 'Grace Hopper', primary: 'grace@navy.example' }, config);

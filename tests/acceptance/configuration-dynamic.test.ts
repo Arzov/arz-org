@@ -7,7 +7,7 @@ import { addAgent, addProject, addSkill, copyConfiguration, editYaml } from '../
 
 describe('dynamic organization definitions', () => {
   let root: string;
-  beforeEach(async () => { root = await mkdtemp(join(tmpdir(), 'arz-dynamic-test-')); await copyConfiguration(root); });
+  beforeEach(async () => { root = await mkdtemp(join(tmpdir(), 'aur-dynamic-test-')); await copyConfiguration(root); });
   afterEach(async () => { await rm(root, { recursive: true, force: true }); });
 
   it('loads any number of agents in any reporting hierarchy', async () => {
@@ -45,15 +45,15 @@ describe('dynamic organization definitions', () => {
   });
 
   it('loads additional projects with their own acronym, repositories and skill prefix', async () => {
-    await addProject(root, { key: 'website', name: 'Website', acronym: 'WEB', repositories: [{ github: 'Arzov/web-site', purpose: 'Public site.' }] });
+    await addProject(root, { key: 'website', name: 'Website', acronym: 'WEB', repositories: [{ github: 'Aurora/web-site', purpose: 'Public site.' }] });
     await addSkill(root, 'web-tch-publishing');
     const config = await loadConfiguration(root);
-    expect(config.projects.map((project) => project.key)).toEqual(['arzov', 'streeling', 'website']);
+    expect(config.projects.map((project) => project.key)).toEqual(['aurora', 'stellar', 'website']);
     expect(config.projects.find((project) => project.key === 'website')).toMatchObject({
-      acronym: 'WEB', description: 'Website is a synthetic project.', repositories: [{ github: 'Arzov/web-site', purpose: 'Public site.' }],
+      acronym: 'WEB', description: 'Website is a synthetic project.', repositories: [{ github: 'Aurora/web-site', purpose: 'Public site.' }],
     });
-    expect(config.skills.find((skill) => skill.name === 'web-tch-publishing')).toMatchObject({ project: 'website', key: 'arzov/web-tch-publishing' });
-    expect(config.skills.find((skill) => skill.name === 'stg-tch-deployment')?.project).toBe('streeling');
+    expect(config.skills.find((skill) => skill.name === 'web-tch-publishing')).toMatchObject({ project: 'website', key: 'aurora/web-tch-publishing' });
+    expect(config.skills.find((skill) => skill.name === 'stl-tch-deployment')?.project).toBe('stellar');
   });
 
   it('lists a project without registry repositories as having none', async () => {
@@ -67,7 +67,7 @@ describe('dynamic organization definitions', () => {
   });
 
   it('rejects duplicate acronyms and skills whose prefix is not a project acronym', async () => {
-    await addProject(root, { key: 'other', name: 'Other', acronym: 'STG' });
+    await addProject(root, { key: 'other', name: 'Other', acronym: 'STL' });
     await expect(loadConfiguration(root)).rejects.toThrow('duplicate project acronym');
     await rm(root, { recursive: true, force: true });
     await copyConfiguration(root);
@@ -75,25 +75,25 @@ describe('dynamic organization definitions', () => {
     await expect(loadConfiguration(root)).rejects.toThrow('unknown skill project');
   });
 
-  it('projects the arz-credentials branch model and leaves other repositories without one', async () => {
+  it('projects the aur-credentials branch model and leaves other repositories without one', async () => {
     const config = await loadConfiguration(root);
-    const arzov = config.projects.find((project) => project.key === 'arzov')!;
-    const credentials = arzov.repositories!.find((repository) => repository.github === 'Arzov/arz-credentials')!;
+    const aurora = config.projects.find((project) => project.key === 'aurora')!;
+    const credentials = aurora.repositories!.find((repository) => repository.github === 'Aurora/aur-credentials')!;
     expect(credentials.branchModel).toMatchObject({
       description: expect.stringMatching(/Fastlane Match/),
       neverDelete: ['main', '{project}-dev', '{project}-prd'],
       branches: expect.arrayContaining([expect.objectContaining({ pattern: '{project}-dev' }), expect.objectContaining({ pattern: '{project}-prd' })]),
     });
-    const api = config.projects.find((project) => project.key === 'streeling')!.repositories![0]!;
+    const api = config.projects.find((project) => project.key === 'stellar')!.repositories![0]!;
     expect(api.branchModel).toBeUndefined();
   });
 
   it('requires a description for a custom branch model and rejects unknown fields', async () => {
-    await editYaml(root, 'projects/registry.yaml', (registry) => { delete registry.projects.arzov.repositories[0].branch_model.description; });
+    await editYaml(root, 'projects/registry.yaml', (registry) => { delete registry.projects.aurora.repositories[0].branch_model.description; });
     await expect(loadConfiguration(root)).rejects.toThrow();
     await rm(root, { recursive: true, force: true });
     await copyConfiguration(root);
-    await editYaml(root, 'projects/registry.yaml', (registry) => { registry.projects.streeling.repositories[0].branch_model = { description: 'Trunk', surprise: true }; });
+    await editYaml(root, 'projects/registry.yaml', (registry) => { registry.projects.stellar.repositories[0].branch_model = { description: 'Trunk', surprise: true }; });
     await expect(loadConfiguration(root)).rejects.toThrow();
   });
 

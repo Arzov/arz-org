@@ -14,7 +14,7 @@ let root: string;
 const owner = { organization: 'ACM', person: 'ada' };
 const worktree = () => join(root, 'ACM', 'ada', 'acme', 'web', 'abcd1234');
 beforeEach(async () => {
-  directory = await mkdtemp(join(tmpdir(), 'arz-env-'));
+  directory = await mkdtemp(join(tmpdir(), 'aur-env-'));
   root = join(directory, 'workspaces');
   await mkdir(worktree(), { recursive: true });
 });

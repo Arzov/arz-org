@@ -14,13 +14,13 @@ import { choose, json, sent } from '../ui.ts';
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 const organization = { id: 'org-test', key: 'test', name: 'Test' };
 const user = { id: 'admin', email: 'admin@example.com', name: 'Synthetic Admin', role: 'admin' as const, instanceOwner: false, mustChangePassword: false, organization, organizations: [{ ...organization, role: 'admin' as const }] };
-const repository = { id: 'repo', github: 'Arzov/stg-api', purpose: 'Backend' };
-const catalog = { organization, revision: 'r', agents: [], skills: [], labels: ['release ready', 'ux'], projects: [{ key: 'STG', name: 'Streeling', acronym: 'STG', repositories: [repository] }, { key: 'ORG', name: 'Organization', acronym: 'ORG', system: true, repositories: [] }] };
-const task: Task = { id: 'task', identifier: 'STG-1', title: 'Attachment task', description: '', projectKey: 'STG', priority: 'medium', assigneeId: null, assignee: null, targetDate: null, repositories: ['Arzov/stg-api'], labels: ['ux'], pullRequests: [{ repository: 'Arzov/stg-api', number: 1001 }], resolution: null, archivedAt: null, status: 'todo', version: 1, createdBy: 'admin', createdAt: '2026-10-27T00:00:00Z', updatedAt: '2026-10-27T00:00:00Z' };
+const repository = { id: 'repo', github: 'Aurora/stl-api', purpose: 'Backend' };
+const catalog = { organization, revision: 'r', agents: [], skills: [], labels: ['release ready', 'ux'], projects: [{ key: 'STL', name: 'Stellar', acronym: 'STL', repositories: [repository] }, { key: 'ORG', name: 'Organization', acronym: 'ORG', system: true, repositories: [] }] };
+const task: Task = { id: 'task', identifier: 'STL-1', title: 'Attachment task', description: '', projectKey: 'STL', priority: 'medium', assigneeId: null, assignee: null, targetDate: null, repositories: ['Aurora/stl-api'], labels: ['ux'], pullRequests: [{ repository: 'Aurora/stl-api', number: 1001 }], resolution: null, archivedAt: null, status: 'todo', version: 1, createdBy: 'admin', createdAt: '2026-10-27T00:00:00Z', updatedAt: '2026-10-27T00:00:00Z' };
 
 it('resolves eligible ORG repositories as a deduplicated organization union and preserves historical pairs', () => {
-  const union = { ...catalog, projects: [...catalog.projects, { key: 'ARZ', name: 'Arzov', repositories: [{ ...repository, id: 'other' }, { ...repository, github: 'OtherOrg/api', id: 'other-owner' }] }] };
-  expect(eligibleRepositories(union, 'ORG')).toEqual(['Arzov/stg-api', 'OtherOrg/api']);
+  const union = { ...catalog, projects: [...catalog.projects, { key: 'AUR', name: 'Aurora', repositories: [{ ...repository, id: 'other' }, { ...repository, github: 'OtherOrg/api', id: 'other-owner' }] }] };
+  expect(eligibleRepositories(union, 'ORG')).toEqual(['Aurora/stl-api', 'OtherOrg/api']);
   expect(eligibleRepositories(union, 'missing')).toEqual([]);
   expect(attachmentProblem({ labels: [], repositories: ['retired/repo'], pullRequests: [{ repository: 'retired/repo', number: 9 }] }, [], { repositories: ['retired/repo'], pullRequests: [{ repository: 'retired/repo', number: 9 }] })).toBe('');
   expect(attachmentProblem({ labels: [], repositories: [], pullRequests: [{ repository: 'retired/repo', number: 9 }] }, [], { repositories: ['retired/repo'], pullRequests: [{ repository: 'retired/repo', number: 9 }] })).toMatch(/before detaching/);
@@ -38,14 +38,14 @@ it('shows attachment errors and recovers after choosing an eligible repository o
   await userEvent.click(screen.getByRole('button', { name: 'Attach pull request' }));
   expect(screen.getByRole('alert')).toHaveTextContent(/GitHub pull request URL/);
   await userEvent.clear(screen.getByLabelText('Pull request URL'));
-  await userEvent.type(screen.getByLabelText('Pull request URL'), 'https://github.com/Arzov/stg-api/pull/9');
-  await userEvent.click(screen.getByRole('checkbox', { name: 'Arzov/stg-api' }));
+  await userEvent.type(screen.getByLabelText('Pull request URL'), 'https://github.com/Aurora/stl-api/pull/9');
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Aurora/stl-api' }));
   await userEvent.click(screen.getByRole('button', { name: 'Attach pull request' }));
   await userEvent.click(screen.getByRole('button', { name: 'Attach pull request' }));
-  expect(screen.getAllByRole('button', { name: 'Remove Arzov/stg-api#9' })).toHaveLength(1);
-  await userEvent.click(screen.getByRole('checkbox', { name: 'Arzov/stg-api' }));
+  expect(screen.getAllByRole('button', { name: 'Remove Aurora/stl-api#9' })).toHaveLength(1);
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Aurora/stl-api' }));
   expect(screen.getAllByRole('alert').some(alert => /before detaching/.test(alert.textContent ?? ''))).toBe(true);
-  await userEvent.click(screen.getByRole('button', { name: 'Remove Arzov/stg-api#9' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Remove Aurora/stl-api#9' }));
   expect(screen.queryByRole('alert')).toBeNull();
 });
 
@@ -54,7 +54,7 @@ it('does not discard pending PR input on parent submission', async () => {
   vi.stubGlobal('fetch', fetchMock);
   render(<NewTask catalog={catalog} onClose={vi.fn()} onCreated={vi.fn()} onSessionExpired={vi.fn()} />);
   await userEvent.type(screen.getByLabelText('Title'), 'Pending input');
-  await userEvent.type(screen.getByLabelText('Pull request URL'), 'https://github.com/Arzov/stg-api/pull/5');
+  await userEvent.type(screen.getByLabelText('Pull request URL'), 'https://github.com/Aurora/stl-api/pull/5');
   expect(screen.getByRole('button', { name: 'Create task' })).toBeDisabled();
   fireEvent.submit(screen.getByRole('button', { name: 'Create task' }).closest('form')!);
   expect(fetchMock).not.toHaveBeenCalled();
@@ -77,20 +77,20 @@ it('creates a task with organization labels, full repositories and manually atta
   render(<NewTask catalog={catalog} onClose={vi.fn()} onCreated={created} onSessionExpired={vi.fn()} />);
   await userEvent.type(screen.getByLabelText('Title'), 'Attachment task');
   await userEvent.click(screen.getByRole('checkbox', { name: 'ux' }));
-  await userEvent.click(screen.getByRole('checkbox', { name: 'Arzov/stg-api' }));
-  await userEvent.type(screen.getByLabelText('Pull request URL'), 'https://github.com/Arzov/stg-api/pull/1001');
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Aurora/stl-api' }));
+  await userEvent.type(screen.getByLabelText('Pull request URL'), 'https://github.com/Aurora/stl-api/pull/1001');
   await userEvent.click(screen.getByRole('button', { name: 'Attach pull request' }));
-  expect(screen.getByRole('button', { name: 'Remove Arzov/stg-api#1001' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Remove Aurora/stl-api#1001' })).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Create task' }));
   await waitFor(() => expect(created).toHaveBeenCalledTimes(1));
-  expect(sent(fetchMock, '/api/tasks')[0]).toMatchObject({ labels: ['ux'], repositories: ['Arzov/stg-api'], pullRequests: [{ repository: 'Arzov/stg-api', number: 1001 }] });
+  expect(sent(fetchMock, '/api/tasks')[0]).toMatchObject({ labels: ['ux'], repositories: ['Aurora/stl-api'], pullRequests: [{ repository: 'Aurora/stl-api', number: 1001 }] });
   expect(fetchMock).toHaveBeenCalledTimes(1);
 });
 
 it('keeps explicit references visible on lookup failure, retries, and never reports failure as None found', async () => {
   let unavailable = true;
   const fetchMock = vi.fn(async (path: string, init?: RequestInit) => path.includes('pull-requests')
-    ? unavailable ? json({ error: 'Connect GitHub in Connectors.' }, 503) : json({ pullRequests: { task: [] }, limited: ['Arzov/stg-api'], unavailable: ['Arzov/stg-api#1001'], inaccessible: [] })
+    ? unavailable ? json({ error: 'Connect GitHub in Connectors.' }, 503) : json({ pullRequests: { task: [] }, limited: ['Aurora/stl-api'], unavailable: ['Aurora/stl-api#1001'], inaccessible: [] })
     : path.endsWith('/events') ? json({ events: [] })
       : init?.method === 'PATCH' ? json({ task: { ...task, ...JSON.parse(String(init.body)), version: 2 } }) : json({ task }));
   vi.stubGlobal('fetch', fetchMock);
@@ -98,11 +98,11 @@ it('keeps explicit references visible on lookup failure, retries, and never repo
   const pulls = await screen.findByRole('region', { name: 'Pull requests' });
   await waitFor(() => expect(within(pulls).getByText(/Unable to load pull requests/i)).toBeInTheDocument());
   expect(within(pulls).queryByText(/None found/)).toBeNull();
-  expect(screen.getByRole('link', { name: 'Arzov/stg-api#1001' })).toHaveAttribute('href', 'https://github.com/Arzov/stg-api/pull/1001');
+  expect(screen.getByRole('link', { name: 'Aurora/stl-api#1001' })).toHaveAttribute('href', 'https://github.com/Aurora/stl-api/pull/1001');
   unavailable = false;
   await userEvent.click(within(pulls).getByRole('button', { name: 'Retry pull requests' }));
   expect(await within(pulls).findByText(/100|recent/i)).toBeInTheDocument();
-  await userEvent.click(screen.getByRole('button', { name: 'Remove Arzov/stg-api#1001' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Remove Aurora/stl-api#1001' }));
   await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
   await waitFor(() => expect(sent(fetchMock, '/api/tasks/task', 'PATCH')[0]).toMatchObject({ version: 1, pullRequests: [] }));
   await waitFor(() => expect(fetchMock.mock.calls.filter(([path]) => path.includes('pull-requests')).length).toBeGreaterThanOrEqual(3));
@@ -112,7 +112,7 @@ it('renders label chips and filters the board by an organization label', async (
   const fetchMock = vi.fn(async (path: string) => path.includes('pull-requests') ? json({ pullRequests: {}, inaccessible: [] }) : json({ tasks: [task], total: 1 }));
   vi.stubGlobal('fetch', fetchMock);
   render(<TaskBoard catalog={catalog} user={user} onSessionExpired={vi.fn()} />);
-  const card = await screen.findByRole('button', { name: 'STG-1 Attachment task' });
+  const card = await screen.findByRole('button', { name: 'STL-1 Attachment task' });
   expect(within(card).getByText('ux')).toBeInTheDocument();
   // There is no type chip any more: just the task's own labels.
   expect(within(card).queryByText(/^type:/)).toBeNull();
@@ -129,5 +129,5 @@ it('hides the implicit ORG scope from Projects and from the new-task project cho
   render(<NewTask catalog={catalog} onClose={vi.fn()} onCreated={vi.fn()} onSessionExpired={vi.fn()} />);
   await userEvent.click(screen.getByLabelText('Project'));
   expect(screen.queryByRole('option', { name: 'Organization' })).toBeNull();
-  expect(screen.getByRole('option', { name: 'Streeling' })).toBeInTheDocument();
+  expect(screen.getByRole('option', { name: 'Stellar' })).toBeInTheDocument();
 });

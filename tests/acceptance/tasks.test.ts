@@ -12,7 +12,7 @@ describe('persisted task board HTTP contract', () => {
   let cookie: string;
   const origin = 'http://localhost:3000';
   const password = 'Synthetic-Board-Password-2026!';
-  const settings = () => ({ databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-board-key-not-real-credentials-only', bootstrapEmail: 'admin@arzov.local', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS });
+  const settings = () => ({ databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-board-key-not-real-credentials-only', bootstrapEmail: 'admin@aurora.local', bootstrapOrganization: { key: 'AUR', name: 'Aurora' }, bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS });
   const headers = () => ({ origin, cookie });
 
   async function login(email: string, secret: string) {
@@ -21,16 +21,16 @@ describe('persisted task board HTTP contract', () => {
     return response.cookies.map((entry) => `${entry.name}=${entry.value}`).join('; ');
   }
   beforeEach(async () => {
-    directory = await mkdtemp(join(tmpdir(), 'arz-task-test-'));
+    directory = await mkdtemp(join(tmpdir(), 'aur-task-test-'));
     app = await createApp(settings());
     const initial = (await readFile(join(directory, 'initial'), 'utf8')).trim();
-    cookie = await login('admin@arzov.local', initial);
+    cookie = await login('admin@aurora.local', initial);
     expect((await app.inject({ method: 'POST', url: '/api/account/password', headers: headers(), payload: { currentPassword: initial, newPassword: password } })).statusCode).toBe(200);
-    cookie = await login('admin@arzov.local', password);
+    cookie = await login('admin@aurora.local', password);
   });
   afterEach(async () => { await app?.close(); await rm(directory, { recursive: true, force: true }); });
 
-  async function create(title = 'Implement match filters', projectKey = 'STG') {
+  async function create(title = 'Implement match filters', projectKey = 'STL') {
     const response = await app.inject({ method: 'POST', url: '/api/tasks', headers: headers(), payload: { title, projectKey, description: 'Synthetic task description' } });
     expect(response.statusCode).toBe(201);
     return response.json().task;
@@ -44,7 +44,7 @@ describe('persisted task board HTTP contract', () => {
     expect(empty.statusCode).toBe(200);
     expect(empty.json()).toEqual({ tasks: [], total: 0 });
     const task = await create();
-    expect(task).toMatchObject({ identifier: 'STG-1', title: 'Implement match filters', projectKey: 'STG', status: 'backlog', priority: 'medium', version: 1 });
+    expect(task).toMatchObject({ identifier: 'STL-1', title: 'Implement match filters', projectKey: 'STL', status: 'backlog', priority: 'medium', version: 1 });
     expect(task).not.toHaveProperty('assigneeAgentKey');
     expect(task.id).toBeTruthy();
     expect(task.createdBy).toBeTruthy();
@@ -59,12 +59,12 @@ describe('persisted task board HTTP contract', () => {
   it('filters, searches and paginates one collection without mixing project sequences', async () => {
     const first = await create('Match filters');
     const second = await create('Team invitation');
-    const org = await create('Write governance documentation', 'ARZ');
-    expect(second.identifier).toBe('STG-2');
-    expect(org.identifier).toBe('ARZ-1');
-    const selected = await app.inject({ url: '/api/tasks?projectKey=STG&search=match&status=backlog', headers: headers() });
+    const org = await create('Write governance documentation', 'AUR');
+    expect(second.identifier).toBe('STL-2');
+    expect(org.identifier).toBe('AUR-1');
+    const selected = await app.inject({ url: '/api/tasks?projectKey=STL&search=match&status=backlog', headers: headers() });
     expect(selected.json()).toMatchObject({ total: 1, tasks: [{ id: first.id }] });
-    const page = await app.inject({ url: '/api/tasks?projectKey=STG&limit=1&offset=0', headers: headers() });
+    const page = await app.inject({ url: '/api/tasks?projectKey=STL&limit=1&offset=0', headers: headers() });
     expect(page.json().total).toBe(2);
     expect(page.json().tasks).toHaveLength(1);
     expect((await app.inject({ url: '/api/tasks?search=%25', headers: headers() })).json().total).toBe(0);
@@ -105,12 +105,12 @@ describe('persisted task board HTTP contract', () => {
 
   it('validates references, prevents forced fields and enforces same-origin authentication', async () => {
     expect((await app.inject('/api/tasks')).statusCode).toBe(401);
-    expect((await app.inject({ method: 'POST', url: '/api/tasks', headers: { cookie }, payload: { title: 'No origin', projectKey: 'ARZ' } })).statusCode).toBe(403);
+    expect((await app.inject({ method: 'POST', url: '/api/tasks', headers: { cookie }, payload: { title: 'No origin', projectKey: 'AUR' } })).statusCode).toBe(403);
     for (const extra of [{ projectKey: 'unknown' }, { assigneeAgentKey: 'unknown' }, { status: 'done' }, { createdBy: 'another' }, { title: '' }]) {
-      expect((await app.inject({ method: 'POST', url: '/api/tasks', headers: headers(), payload: { title: 'Invalid', projectKey: 'ARZ', ...extra } })).statusCode).toBe(400);
+      expect((await app.inject({ method: 'POST', url: '/api/tasks', headers: headers(), payload: { title: 'Invalid', projectKey: 'AUR', ...extra } })).statusCode).toBe(400);
     }
     const task = await create();
-    expect((await patch(task.id, { version: 1, projectKey: 'ARZ' })).statusCode).toBe(400);
+    expect((await patch(task.id, { version: 1, projectKey: 'AUR' })).statusCode).toBe(400);
     expect((await patch(task.id, { version: 1, assigneeAgentKey: 'unknown' })).statusCode).toBe(400);
     expect((await app.inject({ url: '/api/tasks?status=unknown', headers: headers() })).statusCode).toBe(400);
     expect((await app.inject({ url: '/api/tasks?limit=1000', headers: headers() })).statusCode).toBe(400);
@@ -166,7 +166,7 @@ describe('persisted task board HTTP contract', () => {
   });
 
   it('applies optional defaults, validates filter references and requires confirmation to accompany a transition', async () => {
-    const created = await app.inject({ method: 'POST', url: '/api/tasks', headers: headers(), payload: { title: 'Minimal', projectKey: 'ARZ' } });
+    const created = await app.inject({ method: 'POST', url: '/api/tasks', headers: headers(), payload: { title: 'Minimal', projectKey: 'AUR' } });
     expect(created.statusCode).toBe(201);
     const task = created.json().task;
     expect(task).toMatchObject({ description: '', priority: 'medium' });

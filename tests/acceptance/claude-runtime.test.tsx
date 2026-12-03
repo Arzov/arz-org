@@ -8,7 +8,7 @@ import { ClaudeRuntime } from '../../apps/web/src/ClaudeRuntime.tsx';
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 const loggedOut = { available: true, loggedIn: false, authMethod: 'none', email: null, subscriptionType: null, loginPending: false };
-const loggedIn = { ...loggedOut, loggedIn: true, authMethod: 'claude.ai', email: 'owner@arzov.com', subscriptionType: 'pro' };
+const loggedIn = { ...loggedOut, loggedIn: true, authMethod: 'claude.ai', email: 'owner@aurora.example', subscriptionType: 'pro' };
 const url = 'https://claude.com/cai/oauth/authorize?state=synthetic';
 const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status });
 
@@ -31,7 +31,7 @@ describe('Claude Code runtime connection page', () => {
     await userEvent.type(screen.getByLabelText('Authorization code'), 'synthetic#state');
     await userEvent.click(screen.getByRole('button', { name: 'Complete sign-in' }));
     expect(fetchMock).toHaveBeenCalledWith('/api/runtime/claude/login/code', expect.objectContaining({ body: JSON.stringify({ code: 'synthetic#state' }) }));
-    expect(await screen.findByText(/Connected as owner@arzov.com/)).toBeInTheDocument();
+    expect(await screen.findByText(/Connected as owner@aurora.example/)).toBeInTheDocument();
     expect(screen.queryByLabelText('Authorization code')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Disconnect' }));
     expect(await screen.findByText('Not connected')).toBeInTheDocument();

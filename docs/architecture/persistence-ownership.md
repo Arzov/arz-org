@@ -14,6 +14,6 @@ Git folders are [explicit import inputs](../installation/local.md#explicit-defin
 
 The runtime uses an asynchronous persistence `Connection` and requires a `postgres://` or `postgresql://` `DATABASE_URL`. Compose's db is healthchecked, unpublished and reachable only on the private internal api/db network, never from front or workspace. Its role password is operator-provided through ignored `.env`; no checked-in default credential.
 
-Existing installations must back up their PostgreSQL database, matching auth secret and all private volumes before any upgrade. There is no SQLite storage or transfer path; [historical records](postgres-cutover.md) describe the completed cutover.
+Existing installations must back up their PostgreSQL database, matching auth secret and all private volumes before any upgrade. There is no SQLite storage or transfer path.
 
 HTTP/MCP always return `labels`/`pullRequests`; omitted legacy fields mean `[]`. Saved PR references are offline, unverified records, not proof of existence/access. GitHub metadata is read-only through the viewer's own connection/cache, never persisted here. [Attachment consistency and historical-reference policy](../../packages/definitions/builtins/skills/org-tasks/references/task-policy.md#task-record). Phase 4 is included in the current local Docker image; browser acceptance, deployed-data migration/backup/restore and live-provider checks are not evidenced by this documentation.

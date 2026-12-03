@@ -10,7 +10,7 @@ import { choose, json, sent } from '../ui.ts';
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 const catalog: CatalogData = {
-  organization: { id: 'org-arzov', key: 'ARZ', name: 'Arzov' }, revision: 'r', projects: [],
+  organization: { id: 'org-aurora', key: 'AUR', name: 'Aurora' }, revision: 'r', projects: [],
   skills: [
     { id: 'builtin:org-tasks', key: 'org-tasks', name: 'org-tasks', description: 'Task tools', scope: 'builtin', version: 1 },
     { id: 's-sdd', key: 'sdd', name: 'sdd', description: 'Specification-driven delivery', scope: 'organization', version: 2 },
@@ -22,7 +22,7 @@ const catalog: CatalogData = {
     { key: 'worker', name: 'Worker', reportsTo: 'ceo', skills: [], version: 1 },
   ],
 };
-const admin = { id: 'u1', email: 'admin@arzov.local', role: 'admin' as const, mustChangePassword: false, name: 'Synthetic Person', instanceOwner: false, organization: { id: 'org-arzov', key: 'ARZ', name: 'Arzov' }, organizations: [{ id: 'org-arzov', key: 'ARZ', name: 'Arzov', role: 'admin' as const }] };
+const admin = { id: 'u1', email: 'admin@aurora.local', role: 'admin' as const, mustChangePassword: false, name: 'Synthetic Person', instanceOwner: false, organization: { id: 'org-aurora', key: 'AUR', name: 'Aurora' }, organizations: [{ id: 'org-aurora', key: 'AUR', name: 'Aurora', role: 'admin' as const }] };
 const versions = [{ number: 3, authorName: 'Ada Admin', note: 'Clearer brief', createdAt: '2026-10-20T10:00:00Z', task: 'ORG-4' }, { number: 1, authorName: 'Zorg', note: '', createdAt: '2026-10-01T10:00:00Z', task: null }];
 
 describe('agents page', () => {

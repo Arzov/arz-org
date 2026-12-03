@@ -17,7 +17,7 @@ describe('device-code connections (Codex, GitHub)', () => {
     const fetchMock = vi.fn(async (path: string, init?: RequestInit) => {
       if (path.endsWith('/login')) { state = { ...off, loginPending: true }; return json({ url: 'https://github.com/login/device', code: 'AB12-CD34' }); }
       if (path.endsWith('/logout')) { state = off; return json({ status: off }); }
-      if (init?.method === 'GET' && state.loginPending) { state = { installed: true, connected: true, account: 'arzov-admin', loginPending: false }; return json({ status: { ...off, loginPending: true } }); }
+      if (init?.method === 'GET' && state.loginPending) { state = { installed: true, connected: true, account: 'aurora-admin', loginPending: false }; return json({ status: { ...off, loginPending: true } }); }
       return json({ status: state });
     });
     vi.stubGlobal('fetch', fetchMock);
@@ -27,7 +27,7 @@ describe('device-code connections (Codex, GitHub)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Connect GitHub' }));
     expect(await screen.findByText('AB12-CD34')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Open sign-in page/ })).toHaveAttribute('href', 'https://github.com/login/device');
-    expect(await screen.findByText(/Connected as arzov-admin/, undefined, { timeout: 5000 })).toBeInTheDocument();
+    expect(await screen.findByText(/Connected as aurora-admin/, undefined, { timeout: 5000 })).toBeInTheDocument();
     expect(screen.queryByText('AB12-CD34')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Disconnect' }));
     expect(await screen.findByText('Not connected')).toBeInTheDocument();

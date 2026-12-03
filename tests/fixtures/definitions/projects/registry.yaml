@@ -1,21 +1,21 @@
 schema_version: 1
 workspace:
-  # Resolve against the primary arz-org checkout, never a task worktree.
+  # Resolve against the primary aur-org checkout, never a task worktree.
   clone_root: ..
   # Machine-specific paths belong in the task envelope, not this registry.
 # Schema-v1 configuration origin only; never a mandatory task route/worktree.
 central_repository:
-  github: Arzov/arz-org
-  directory: arz-org
+  github: Aurora/aur-org
+  directory: aur-org
   layer: Company configuration
   purpose: Canonical agents, skills, policies, project registry and Zorg itself.
 projects:
-  arzov:
-    scope: ARZ
-    context: projects/arzov/README.md
+  aurora:
+    scope: AUR
+    context: projects/aurora/README.md
     repositories:
-      - github: Arzov/arz-credentials
-        directory: arz-credentials
+      - github: Aurora/aur-credentials
+        directory: aur-credentials
         role: signing
         layer: iOS signing
         purpose: Private Fastlane Match certificates and profiles; one signing branch per project and environment.
@@ -27,30 +27,30 @@ projects:
             - pattern: main
               purpose: Permanent administrative and default branch
             - pattern: "{project}-dev"
-              purpose: Permanent DEV signing state (current streeling-dev)
+              purpose: Permanent DEV signing state (current stellar-dev)
             - pattern: "{project}-prd"
-              purpose: Permanent PRD signing state (current streeling-prd)
+              purpose: Permanent PRD signing state (current stellar-prd)
           merge_strategy: direct
           never_delete:
             - main
             - "{project}-dev"
             - "{project}-prd"
-  streeling:
-    scope: STG
-    context: projects/streeling/README.md
+  stellar:
+    scope: STL
+    context: projects/stellar/README.md
     repositories:
-      - github: Arzov/stg-api
-        directory: stg-api
+      - github: Aurora/stl-api
+        directory: stl-api
         role: backend
         layer: Backend API
-        purpose: Ktor REST API for auth, users, teams and matches.
-      - github: Arzov/stg-app
-        directory: stg-app
+        purpose: Backend API.
+      - github: Aurora/stl-app
+        directory: stl-app
         role: mobile
         layer: Mobile app
-        purpose: Kotlin Multiplatform app for Android and iOS.
-      - github: Arzov/stg-infra
-        directory: stg-infra
+        purpose: Mobile app.
+      - github: Aurora/stl-infra
+        directory: stl-infra
         role: infrastructure
         layer: Infrastructure
-        purpose: Terraform for the DEV and PRD environments.
+        purpose: Infrastructure as code.

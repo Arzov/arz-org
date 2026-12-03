@@ -14,7 +14,7 @@ let app: Awaited<ReturnType<typeof createApp>>;
 let cookie: string;
 const origin = 'http://localhost:3000';
 const password = 'Synthetic-Drive-Password-2026!';
-const settings = () => ({ databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-drive-auth-not-real-credentials-01', bootstrapOrganization: { key: 'ARZ', name: 'Arzov' }, bootstrapEmail: 'admin@arzov.local', bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS });
+const settings = () => ({ databasePath: join(directory, 'app.db'), baseUrl: origin, authSecret: 'synthetic-drive-auth-not-real-credentials-01', bootstrapOrganization: { key: 'AUR', name: 'Aurora' }, bootstrapEmail: 'admin@aurora.local', bootstrapPasswordFile: join(directory, 'initial'), bootstrapImport: DEFINITIONS });
 const call = (method: 'GET' | 'PUT' | 'POST' | 'DELETE', url: string, payload?: object, auth = cookie) => app.inject({ method, url, headers: { origin, cookie: auth }, ...(payload ? { payload } : {}) });
 const login = async (email: string, secret: string) => (await app.inject({ method: 'POST', url: '/api/auth/sign-in/email', headers: { origin }, payload: { email, password: secret } })).cookies.map(entry => `${entry.name}=${entry.value}`).join('; ');
 const CLIENT = '123456789012-abcdefghijklmnop.apps.googleusercontent.com';
@@ -24,9 +24,9 @@ beforeEach(async () => {
   directory = await mkdtemp(join(tmpdir(), 'zorg-drive-'));
   app = await createApp(settings());
   const initial = (await readFile(join(directory, 'initial'), 'utf8')).trim();
-  cookie = await login('admin@arzov.local', initial);
+  cookie = await login('admin@aurora.local', initial);
   await call('POST', '/api/account/password', { currentPassword: initial, newPassword: password });
-  cookie = await login('admin@arzov.local', password);
+  cookie = await login('admin@aurora.local', password);
 });
 afterEach(async () => { vi.unstubAllGlobals(); await app?.close(); await rm(directory, { recursive: true, force: true }); });
 

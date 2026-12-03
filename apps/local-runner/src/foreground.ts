@@ -151,7 +151,7 @@ async function allocatePort(): Promise<number> {
 
 /** Stream tracked Git objects into the container; the temporary Git repository never enters it. */
 async function copySource(repository: string, sha: string, name: string, signal?: AbortSignal): Promise<void> {
-  const directory = await mkdtemp(join(await managedDirectory('tmp'), 'arz-review-'));
+  const directory = await mkdtemp(join(await managedDirectory('tmp'), 'zorg-review-'));
   ownForUser(directory, isElevated() ? elevatedUser() : null);
   const source = join(directory, 'source');
   try {
@@ -572,7 +572,7 @@ export async function runForeground(api: string, input: ForegroundInput, signal:
        }
       const saved = snapshots.get(binding.id);
       if (!saved || saved.worktreeId !== binding.worktreeId || saved.commitSha.toLowerCase() !== sha.toLowerCase() || saved.digest !== binding.sourceDigest) throw new Error('Approved snapshot is unavailable or changed');
-      const directory = await mkdtemp(join(await managedDirectory('tmp'), 'arz-guided-snapshot-'));
+      const directory = await mkdtemp(join(await managedDirectory('tmp'), 'zorg-guided-snapshot-'));
       ownForUser(directory, isElevated() ? elevatedUser() : null);
       const source = join(directory, 'source');
       try {
@@ -598,7 +598,7 @@ export async function runForeground(api: string, input: ForegroundInput, signal:
     // Only a frozen snapshot is temporary; the person's clone and worktrees persist after the session.
     cleanup: async source => {
       const parent = resolve(source, '..');
-      if (basename(parent).startsWith('arz-guided-snapshot-') && resolve(parent, '..') === resolve(await managedDirectory('tmp'))) await rm(parent, { recursive: true, force: true });
+      if (basename(parent).startsWith('zorg-guided-snapshot-') && resolve(parent, '..') === resolve(await managedDirectory('tmp'))) await rm(parent, { recursive: true, force: true });
     }, now: () => new Date() });
   const lifecycle = createDockerLifecycle({
     run: (args, jobSignal) => command('docker', args[0] === 'run'

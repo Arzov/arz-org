@@ -9,7 +9,7 @@ import { openPersistence, schema } from '../../packages/persistence/src/index.ts
 import { testConnection } from '../postgres-fixture.ts';
 
 it('upgrades baseline PostgreSQL in place, retains task history and serializes concurrent request replays', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'arz-validation-upgrade-'));
+  const directory = await mkdtemp(join(tmpdir(), 'aur-validation-upgrade-'));
   const connection = await testConnection();
   try {
     await mkdir(join(directory, 'meta'));

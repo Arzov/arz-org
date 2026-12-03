@@ -111,7 +111,7 @@ describe('PostgreSQL API connection lifecycle', () => {
     let closes = 0;
     const app = await createApp({
       database: { ...connection, close: async () => { closes++; await connection.close(); } },
-      dataDirectory: '/tmp/arz-postgres-contract',
+      dataDirectory: '/tmp/aur-postgres-contract',
       baseUrl: 'http://localhost:3000', authSecret: 'synthetic-postgres-auth-secret-never-used-in-production',
     });
     try { expect((await app.inject('/api/health')).statusCode).toBe(200); }
@@ -124,7 +124,7 @@ describe('PostgreSQL API connection lifecycle', () => {
     let closes = 0;
     await expect(createApp({
       database: { ...connection, migrate: async () => { throw new Error('synthetic migration failure'); }, close: async () => { closes++; await connection.close(); } },
-      dataDirectory: '/tmp/arz-postgres-contract',
+      dataDirectory: '/tmp/aur-postgres-contract',
       baseUrl: 'http://localhost:3000', authSecret: 'synthetic-postgres-auth-secret-never-used-in-production',
     })).rejects.toThrow();
     expect(closes).toBe(1);
@@ -132,7 +132,7 @@ describe('PostgreSQL API connection lifecycle', () => {
 
   it('registers embedding plugins before readiness and closes the connection when a plugin fails', async () => {
     const connection = await connect();
-    const options = { dataDirectory: '/tmp/arz-postgres-contract', baseUrl: 'http://localhost:3000', authSecret: 'synthetic-postgres-auth-secret-never-used-in-production' };
+    const options = { dataDirectory: '/tmp/aur-postgres-contract', baseUrl: 'http://localhost:3000', authSecret: 'synthetic-postgres-auth-secret-never-used-in-production' };
     const app = await createApp({ ...options, database: connection, beforeReady: async (server) => { server.get('/embedded', async () => ({ embedded: true })); } });
     try { expect((await app.inject('/embedded')).json()).toEqual({ embedded: true }); }
     finally { await app.close(); }

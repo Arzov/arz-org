@@ -4,7 +4,7 @@ import { createGuidedExecutor, classifyLocalFailure, describeActionFailure } fro
 import { asInvokingPerson, elevatedUser, isElevated } from '../../apps/local-runner/src/elevation.ts';
 
 const revision = 'a'.repeat(40);
-const proposal = parseActionProposal({ actionId: 'action-1', taskId: 'task-1', actorId: 'user-1', organizationId: 'org-1', deviceId: 'device-1', repository: 'Arzov/demo', revision,
+const proposal = parseActionProposal({ actionId: 'action-1', taskId: 'task-1', actorId: 'user-1', organizationId: 'org-1', deviceId: 'device-1', repository: 'Aurora/demo', revision,
   expiresAt: '2026-11-01T12:10:00Z', executable: 'python3', args: ['--version'], cwd: '.', shell: false, target: 'host', network: 'none', privilege: 'user', effects: ['Read installed Python version'] });
 
 it('runs only a matching, unexpired approved action and cleans its owned workspace', async () => {
@@ -12,7 +12,7 @@ it('runs only a matching, unexpired approved action and cleans its owned workspa
   const execute = vi.fn(async () => undefined);
   const cleanup = vi.fn(async () => undefined);
   const executor = createGuidedExecutor({ prepare, execute, cleanup, now: () => new Date('2026-11-01T12:00:00Z') });
-  const binding = { id: 'job-1', taskId: 'task-1', deviceId: 'device-1', repository: 'Arzov/demo', commitSha: revision };
+  const binding = { id: 'job-1', taskId: 'task-1', deviceId: 'device-1', repository: 'Aurora/demo', commitSha: revision };
   await executor.run(binding, proposal, actionDigest(proposal));
   expect(execute).toHaveBeenCalledWith(proposal, '/tmp/owned-workspace', expect.any(AbortSignal));
   await executor.stop(binding.id);
@@ -22,7 +22,7 @@ it('runs only a matching, unexpired approved action and cleans its owned workspa
 it('does not prepare source for a changed digest, foreign device or expired approval', async () => {
   const prepare = vi.fn(async () => '/tmp/owned-workspace');
   const executor = createGuidedExecutor({ prepare, execute: vi.fn(async () => undefined), cleanup: vi.fn(async () => undefined), now: () => new Date('2026-11-01T12:11:00Z') });
-  const binding = { id: 'job-1', taskId: 'task-1', deviceId: 'device-1', repository: 'Arzov/demo', commitSha: revision };
+  const binding = { id: 'job-1', taskId: 'task-1', deviceId: 'device-1', repository: 'Aurora/demo', commitSha: revision };
   await expect(executor.run(binding, proposal, 'f'.repeat(64))).rejects.toThrow();
   await expect(executor.run({ ...binding, deviceId: 'other' }, proposal, actionDigest(proposal))).rejects.toThrow();
   await expect(executor.run(binding, proposal, actionDigest(proposal))).rejects.toThrow(/expired/i);
@@ -39,7 +39,7 @@ it('keeps an approved long-running service owned until stop', async () => {
   const stopService = vi.fn(async () => undefined);
   const cleanup = vi.fn(async () => undefined);
   const executor = createGuidedExecutor({ prepare: vi.fn(async () => '/tmp/owned-workspace'), execute: vi.fn(async () => ({ stop: stopService, summary: 'Service listening on loopback' })), cleanup, now: () => new Date('2026-11-01T12:00:00Z') });
-  const binding = { id: 'job-1', taskId: 'task-1', deviceId: 'device-1', repository: 'Arzov/demo', commitSha: revision };
+  const binding = { id: 'job-1', taskId: 'task-1', deviceId: 'device-1', repository: 'Aurora/demo', commitSha: revision };
   const service = parseActionProposal({ ...proposal, mode: 'service', port: 4321, network: 'required' });
   expect(await executor.run(binding, service, actionDigest(service))).toBe('Service listening on loopback');
   expect(stopService).not.toHaveBeenCalled();
@@ -54,7 +54,7 @@ it('stops every service started by sequential approved actions on the same job',
   const cleanup = vi.fn(async () => undefined);
   const execute = vi.fn().mockResolvedValueOnce({ stop: firstStop, summary: 'First service started' }).mockResolvedValueOnce({ stop: secondStop, summary: 'Second service started' });
   const executor = createGuidedExecutor({ prepare: vi.fn(async () => '/tmp/owned-workspace'), execute, cleanup, now: () => new Date('2026-11-01T12:00:00Z') });
-  const binding = { id: 'job-1', taskId: 'task-1', deviceId: 'device-1', repository: 'Arzov/demo', commitSha: revision };
+  const binding = { id: 'job-1', taskId: 'task-1', deviceId: 'device-1', repository: 'Aurora/demo', commitSha: revision };
   const first = parseActionProposal({ ...proposal, mode: 'service', port: 4321, network: 'required' });
   const second = parseActionProposal({ ...first, actionId: 'action-2', port: 4322 });
   await executor.run(binding, first, actionDigest(first));
@@ -71,7 +71,7 @@ it('tries every owned service and reports unverified cleanup rather than deletin
   const cleanup = vi.fn(async () => undefined);
   const execute = vi.fn().mockResolvedValueOnce({ stop: failingStop, summary: 'First' }).mockResolvedValueOnce({ stop: otherStop, summary: 'Second' });
   const executor = createGuidedExecutor({ prepare: vi.fn(async () => '/tmp/owned-workspace'), execute, cleanup, now: () => new Date('2026-11-01T12:00:00Z') });
-  const binding = { id: 'job-1', taskId: 'task-1', deviceId: 'device-1', repository: 'Arzov/demo', commitSha: revision };
+  const binding = { id: 'job-1', taskId: 'task-1', deviceId: 'device-1', repository: 'Aurora/demo', commitSha: revision };
   const first = parseActionProposal({ ...proposal, mode: 'service', port: 4321, network: 'required' });
   const second = parseActionProposal({ ...first, actionId: 'action-2', port: 4322 });
   await executor.run(binding, first, actionDigest(first));
@@ -88,11 +88,11 @@ it('executes a taskless published worktree revision without accepting another wo
   const executor = createGuidedExecutor({ prepare, execute, cleanup: vi.fn(async () => undefined), now: () => new Date('2026-11-01T12:00:00Z') });
   const { taskId: _taskId, ...rest } = proposal;
   const worktreeAction = parseActionProposal({ ...rest, worktreeId: 'worktree-1', sourceKind: 'published-commit' });
-  const binding = { id: 'job-1', worktreeId: 'worktree-1', deviceId: 'device-1', repository: 'Arzov/demo', commitSha: revision };
+  const binding = { id: 'job-1', worktreeId: 'worktree-1', deviceId: 'device-1', repository: 'Aurora/demo', commitSha: revision };
   await expect(executor.run({ ...binding, worktreeId: 'other' }, worktreeAction, actionDigest(worktreeAction))).rejects.toThrow();
   expect(prepare).not.toHaveBeenCalled();
   await executor.run(binding, worktreeAction, actionDigest(worktreeAction));
-  expect(prepare).toHaveBeenCalledWith('Arzov/demo', revision, expect.any(AbortSignal), binding);
+  expect(prepare).toHaveBeenCalledWith('Aurora/demo', revision, expect.any(AbortSignal), binding);
   await executor.close();
 });
 
@@ -102,7 +102,7 @@ it('never executes a frozen worktree snapshot when its approved digest changes',
   const executor = createGuidedExecutor({ prepare, execute, cleanup: vi.fn(async () => undefined), now: () => new Date('2026-11-01T12:00:00Z') });
   const { taskId: _taskId, ...rest } = proposal;
   const snapshotAction = parseActionProposal({ ...rest, worktreeId: 'worktree-1', sourceKind: 'worktree-snapshot', sourceDigest: 'b'.repeat(64) });
-  const binding = { id: 'job-1', worktreeId: 'worktree-1', sourceDigest: 'b'.repeat(64), deviceId: 'device-1', repository: 'Arzov/demo', commitSha: revision };
+  const binding = { id: 'job-1', worktreeId: 'worktree-1', sourceDigest: 'b'.repeat(64), deviceId: 'device-1', repository: 'Aurora/demo', commitSha: revision };
   await expect(executor.run({ ...binding, sourceDigest: 'c'.repeat(64) }, snapshotAction, actionDigest(snapshotAction))).rejects.toThrow();
   expect(prepare).not.toHaveBeenCalled();
   await executor.run(binding, snapshotAction, actionDigest(snapshotAction));
@@ -134,7 +134,7 @@ it('runs an elevated action only inside an administrator session', async () => {
   const execute = vi.fn(async () => undefined);
   const executor = createGuidedExecutor({ prepare: vi.fn(async () => '/tmp/owned-workspace'), execute, cleanup: vi.fn(async () => undefined), now: () => new Date('2026-11-01T12:00:00Z') });
   const elevated = parseActionProposal({ ...proposal, privilege: 'elevated' });
-  const binding = { id: 'job-1', taskId: 'task-1', deviceId: 'device-1', repository: 'Arzov/demo', commitSha: revision };
+  const binding = { id: 'job-1', taskId: 'task-1', deviceId: 'device-1', repository: 'Aurora/demo', commitSha: revision };
   await expect(executor.run(binding, elevated, actionDigest(elevated))).rejects.toThrow(/incompatible/i);
   await executor.run({ ...binding, elevated: true }, elevated, actionDigest(elevated));
   expect(execute).toHaveBeenCalledOnce();
@@ -154,7 +154,7 @@ it('names the preparation step that failed instead of the approved command', () 
 });
 
 it('prepares the checkout as the person who invoked sudo, not as root', () => {
-  expect(elevatedUser({ SUDO_UID: '501', SUDO_GID: '20', SUDO_USER: 'franco' }, 'darwin')).toEqual({ uid: 501, gid: 20, home: '/Users/franco' });
+  expect(elevatedUser({ SUDO_UID: '501', SUDO_GID: '20', SUDO_USER: 'ada' }, 'darwin')).toEqual({ uid: 501, gid: 20, home: '/Users/ada' });
   expect(elevatedUser({ SUDO_UID: '1000', SUDO_GID: '1000', SUDO_USER: 'ana' }, 'linux')).toEqual({ uid: 1000, gid: 1000, home: '/home/ana' });
   expect(elevatedUser({}, 'darwin')).toBeNull();
   expect(elevatedUser({ SUDO_UID: '0', SUDO_GID: '0' }, 'darwin')).toBeNull();

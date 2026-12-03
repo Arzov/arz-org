@@ -24,5 +24,5 @@ it.each([false, true])('uses the selected Work folder in every displayed launche
   expect(commands[0]).toBe(windows ? expected.windows : expected.posixElevated);
   expect(commands).toContain(expected.windows);
   expect(commands).toContain(expected.posix);
-  expect(commands.every(command => !command.includes('arz-runner.mjs'))).toBe(true);
+  expect(commands.every(command => !command.includes('aur-runner.mjs'))).toBe(true);
 });
