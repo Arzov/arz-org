@@ -14,7 +14,7 @@ export default defineConfig({
       // Process entry points run in child processes (startup, operator commands); their behavior is tested end to end.
       // The agent office's WebGL renderer and interior cannot run without a GPU context (jsdom has none); its states, layout, paths and view
       // are tested, and the drawing is checked visually.
-      exclude: ['**/main.ts', '**/main.tsx', '**/import-cli.ts', '**/database-cli.ts', 'apps/web/src/office/scene.ts', 'apps/web/src/office/interior.ts'],
+      exclude: ['**/main.ts', '**/main.tsx', '**/import-cli.ts', '**/database-cli.ts', 'apps/web/src/office/scene.ts', 'apps/web/src/office/interior.ts', 'apps/web/src/office/figure.ts'],
       reporter: ['text', 'json', 'json-summary'],
       thresholds: { statements: 95, branches: 95, functions: 95, lines: 95 },
     },
