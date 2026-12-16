@@ -139,12 +139,17 @@ const codex: HarnessAdapter = {
   },
 };
 
-const READ_ONLY = { write: false, edit: false, bash: false, patch: false, webfetch: false };
-/** Every permission that could otherwise pause a run for a human decision is denied. */
-const NON_INTERACTIVE = { edit: 'deny', bash: 'deny', webfetch: 'deny', question: 'deny', external_directory: 'deny', doom_loop: 'deny' };
-/** Inside a sandbox: edits, commands and folders outside the run's own are allowed; questions and web fetches still are not. */
-const SANDBOXED = { ...NON_INTERACTIVE, edit: 'allow', bash: 'allow', external_directory: 'allow' };
-const NO_WEB = { webfetch: false };
+/**
+ * OpenCode 2 permissions are rules applied in order, the last match winning, on top of a built-in "allow everything". Zorg denies
+ * everything first and allows only what a run needs, so a tool OpenCode adds later is denied until Zorg chooses to allow it.
+ * Denied tools are not even offered to the model. Nothing is ever "ask": a non-interactive run has nobody to answer.
+ * The run's own MCP server (Zorg's tools) is allowed by its tool prefix; OpenCode reaches MCP tools through its `execute` code
+ * runner, which exposes only allowed tools and no filesystem.
+ */
+const READ = { read: 'allow', glob: 'allow', grep: 'allow', list: 'allow', [`${MCP_SERVER}_*`]: 'allow' } as const;
+const READ_ONLY = { '*': 'deny', ...READ } as const;
+/** Inside a sandbox: edits, commands and folders outside the run's own are allowed; questions, the web and the browser still are not. */
+const SANDBOXED = { ...READ_ONLY, edit: 'allow', shell: 'allow', external_directory: 'allow' } as const;
 /**
  * `opencode run --format json` (OpenCode 2) with CEO and Worker agents supplied through `OPENCODE_CONFIG_CONTENT`. `--standalone` gives
  * each run its own private server instead of the shared background service, so runs never cross people or sandboxes.
@@ -169,10 +174,11 @@ const opencode: HarnessAdapter = {
       env: {
         TMPDIR: `${input.cwd}/tmp`,
         OPENCODE_CONFIG_CONTENT: JSON.stringify({
-          $schema: 'https://opencode.ai/config.json', autoupdate: false, share: 'disabled', permission: input.write ? SANDBOXED : NON_INTERACTIVE,
+          $schema: 'https://opencode.ai/config.json', autoupdate: false, share: 'disabled', permission: input.write ? SANDBOXED : READ_ONLY,
           agent: {
-            [primary]: { mode: 'primary', description: 'Zorg primary agent', prompt: input.systemPrompt, tools: input.write ? NO_WEB : READ_ONLY },
-            ...Object.fromEntries(input.subagents.map((agent) => [agent.key, { mode: 'subagent', description: agent.description, prompt: agent.prompt, tools: { ...input.write ? NO_WEB : READ_ONLY, task: false } }])),
+            // The primary may delegate to its direct subagents; they may not delegate further.
+            [primary]: { mode: 'primary', description: 'Zorg primary agent', prompt: input.systemPrompt, permission: { subagent: 'allow' } },
+            ...Object.fromEntries(input.subagents.map((agent) => [agent.key, { mode: 'subagent', description: agent.description, prompt: agent.prompt, permission: { subagent: 'deny' } }])),
           },
           mcp: input.mcp ? { [MCP_SERVER]: { type: 'remote', url: input.mcp.url, enabled: true, headers: { Authorization: `Bearer ${input.mcp.token}` } } } : {},
           ...input.providerKeys && Object.keys(input.providerKeys).length ? { provider: Object.fromEntries(Object.entries(input.providerKeys).map(([id, apiKey]) => [id, { options: { apiKey } }])) } : {},
