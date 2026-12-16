@@ -45,7 +45,10 @@ export function createPersonalServices(options: { homes: ReturnType<typeof creat
       const openCodeCredentials = createOpenCodeCredentials(env.HOME!);
       const github = githubLogin({ env, spawn: options.spawn });
       mine = {
-        claude: createClaudeAuth({ env, spawn: options.spawn }), catalog: createRuntimeCatalog({ run: statusRun, cacheDir }),
+        claude: createClaudeAuth({ env, spawn: options.spawn }), catalog: createRuntimeCatalog({ run: statusRun, cacheDir, openCodeConfig: async () => {
+          const provider = await openCodeCredentials.providers();
+          return Object.keys(provider).length ? JSON.stringify({ provider }) : undefined;
+        } }),
         codex: codexLogin({ env, spawn: options.spawn }), github, gcloud: createGcloudAuth({ env, spawn: options.spawn }), gitIdentity: createGitIdentity({ run }), access: createRepositoryAccess({ run }),
         opencode: openCodeCredentials, repositories: createGitHub({ run, identity: async () => {
           const status = await github.status();

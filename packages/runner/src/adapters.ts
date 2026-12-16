@@ -24,6 +24,8 @@ export interface HarnessRunInput {
   prompt: string;
   attachments?: PreparedInputAttachment[];
   mcp?: { url: string; token: string; claudeConfigPath?: string };
+  /** OpenCode provider keys (provider id → API key), injected into its configuration. */
+  providerKeys?: Record<string, string>;
   /** Directories the agent's file tools must not read, such as other people's runtime homes. */
   deniedPaths?: string[];
   /** The run happens inside a sandbox: the agent may change files and run commands. */
@@ -143,7 +145,10 @@ const NON_INTERACTIVE = { edit: 'deny', bash: 'deny', webfetch: 'deny', question
 /** Inside a sandbox: edits, commands and folders outside the run's own are allowed; questions and web fetches still are not. */
 const SANDBOXED = { ...NON_INTERACTIVE, edit: 'allow', bash: 'allow', external_directory: 'allow' };
 const NO_WEB = { webfetch: false };
-/** `opencode run --format json` with CEO and Worker agents supplied through `OPENCODE_CONFIG_CONTENT`. */
+/**
+ * `opencode run --format json` (OpenCode 2) with CEO and Worker agents supplied through `OPENCODE_CONFIG_CONTENT`. `--standalone` gives
+ * each run its own private server instead of the shared background service, so runs never cross people or sandboxes.
+ */
 const opencode: HarnessAdapter = {
   harness: 'opencode',
   presetSession: false,
@@ -155,8 +160,8 @@ const opencode: HarnessAdapter = {
       command: 'opencode',
       cwd: input.cwd,
       args: [
-        'run', '--format', 'json', '--print-logs', '--log-level', 'ERROR', '--thinking', '--agent', primary, '-m', input.model,
-        ...(input.effort ? ['--variant', input.effort] : []),
+        // The effort is the model's variant, written after `#`.
+        'run', '--standalone', '--format', 'json', '--print-logs', '--log-level', 'error', '--thinking', '--agent', primary, '-m', input.effort ? `${input.model}#${input.effort}` : input.model,
         ...(input.resume && input.sessionRef ? ['--session', input.sessionRef] : []),
         ...(input.attachments ?? []).filter((attachment) => nativeImage(attachment) || (attachment.kind === 'file' && attachment.mime === 'application/pdf')).flatMap((attachment) => ['--file', attachment.path]),
         '--', input.prompt,
@@ -170,6 +175,7 @@ const opencode: HarnessAdapter = {
             ...Object.fromEntries(input.subagents.map((agent) => [agent.key, { mode: 'subagent', description: agent.description, prompt: agent.prompt, tools: { ...input.write ? NO_WEB : READ_ONLY, task: false } }])),
           },
           mcp: input.mcp ? { [MCP_SERVER]: { type: 'remote', url: input.mcp.url, enabled: true, headers: { Authorization: `Bearer ${input.mcp.token}` } } } : {},
+          ...input.providerKeys && Object.keys(input.providerKeys).length ? { provider: Object.fromEntries(Object.entries(input.providerKeys).map(([id, apiKey]) => [id, { options: { apiKey } }])) } : {},
         }),
       },
       stdin: '',
@@ -185,7 +191,8 @@ const opencode: HarnessAdapter = {
     if (!data) return [];
     if (data.type === 'error') {
       const error = record(data.error);
-      return [failure(text(record(error?.data)?.message) ?? text(error?.name) ?? 'OpenCode run failed')];
+      // OpenCode 1 nests the message in `data`; OpenCode 2 puts it on the error itself, with a `type`.
+      return [failure(text(record(error?.data)?.message) ?? text(error?.message) ?? text(error?.name) ?? text(error?.type) ?? 'OpenCode run failed')];
     }
     if (data.type === 'step_start') return text(data.sessionID) ? [{ kind: 'session', sessionId: data.sessionID as string }] : [];
     const part = record(data.part);

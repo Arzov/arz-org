@@ -25,7 +25,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
 ARG TARGETARCH
 ARG GH_VERSION=2.102.0
 ENV DISABLE_AUTOUPDATER=1 OPENCODE_DISABLE_AUTOUPDATE=1 GH_NO_UPDATE_NOTIFIER=1
-RUN npm install -g @anthropic-ai/claude-code@2.1.348 @openai/codex@0.162.1 opencode-ai@1.19.6 && npm cache clean --force
+RUN npm install -g @anthropic-ai/claude-code@2.1.348 @openai/codex@0.162.1 @opencode/cli@2.5.1 && npm cache clean --force
 # GitHub CLI from the official release, verified against its published checksums.
 RUN arch="${TARGETARCH:-$(dpkg --print-architecture)}" && cd /tmp \
   && curl -fsSLO "https://github.com/cli/cli/releases/download/v${GH_VERSION}/gh_${GH_VERSION}_linux_${arch}.tar.gz" \
