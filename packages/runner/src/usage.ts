@@ -16,7 +16,8 @@ async function claude(run: CommandRunner): Promise<RuntimeUsage | undefined> {
   if (commandCrashed(result) || !result.stdout.trim()) return undefined;
   const text = (parse(result.stdout) as { result?: unknown } | undefined)?.result;
   if (typeof text !== 'string') return unavailable('claude', 'Connect Claude Code to see its usage.');
-  const windows = [...text.matchAll(/^(.+?): (\d+)% used(?: · resets (.+))?$/gm)]
+  // Since 2.1.348 a window may carry elapsed time before the reset: `80% used · 3h 54m of 5h · resets …`.
+  const windows = [...text.matchAll(/^(.+?): (\d+)% used(?: · .*?)??(?: · resets (.+))?$/gm)]
     .map(([, label, used, resets]): UsageWindow => ({ label: label!.trim(), usedPercent: Number(used), resetsAt: resets?.trim() ?? null }));
   if (!windows.length) return unavailable('claude', 'Claude Code reported no subscription limits (API key or not connected).');
   return { harness: 'claude', available: true, plan: /subscription/i.test(text) ? 'Subscription' : null, windows, spend: null, note: null };
