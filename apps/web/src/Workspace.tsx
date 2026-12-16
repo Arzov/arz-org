@@ -55,6 +55,13 @@ export function Workspace({ user, onSessionExpired, onSessionChange, onSessionRe
     window.location.hash = '#chat';
     setRoute('chat'); setSidebarOpen(false);
   }
+  // A chat picked elsewhere (the agent office) opens in Chat.
+  const [chatFocus, setChatFocus] = useState<{ scope: string; id: string; nonce: string } | null>(null);
+  function openChat(sessionId: string) {
+    setChatFocus({ scope, id: sessionId, nonce: crypto.randomUUID() });
+    window.location.hash = '#chat';
+    setRoute('chat'); setSidebarOpen(false);
+  }
   const sidebar = useFocusScope(sidebarOpen, () => setSidebarOpen(false));
   const { data, error, retry } = useCatalog(onSessionExpired);
   useEffect(() => {
@@ -93,13 +100,13 @@ export function Workspace({ user, onSessionExpired, onSessionChange, onSessionRe
         {error ? <section className="auth-panel"><h1>Catalog unavailable</h1><p role="alert" className="error">{error}</p><button type="button" onClick={retry}>Retry catalog</button></section>
           : !data ? <p role="status" className="loading">Loading the organization catalog…</p>
           : route === 'tasks' ? <TaskBoard key={scope} catalog={data} user={user} onSessionExpired={onSessionExpired} onCatalogChanged={retry} onWorkInChat={workInChat} />
-          : route === 'chat' ? <Chat key={scope} catalog={data} onSessionExpired={onSessionExpired} taskDraft={handoff?.scope === scope ? handoff.draft : undefined} onTaskDraftConsumed={() => setHandoff(null)} />
+          : route === 'chat' ? <Chat key={scope} catalog={data} onSessionExpired={onSessionExpired} taskDraft={handoff?.scope === scope ? handoff.draft : undefined} onTaskDraftConsumed={() => setHandoff(null)} openSession={chatFocus?.scope === scope ? chatFocus : undefined} />
            : route === 'connectors' ? <RuntimePage onSessionExpired={onSessionExpired} />
           : route === 'security' ? <SecurityPage user={user} onChanged={() => onSessionReload?.()} onSessionExpired={onSessionExpired} />
           : route === 'publishing' && user.instanceOwner ? <PublishingPage onSessionExpired={onSessionExpired} />
           : route === 'overview' ? <OverviewPage user={user} onSessionExpired={onSessionExpired} onChanged={() => onSessionReload?.()} />
           : route === 'members' ? <MembersPage user={user} onSessionExpired={onSessionExpired} onRoleChange={changeOwnRole} />
-          : route === 'agents' ? <AgentsPage data={data} user={user} onSessionExpired={onSessionExpired} onChanged={retry} />
+          : route === 'agents' ? <AgentsPage data={data} user={user} onSessionExpired={onSessionExpired} onChanged={retry} onOpenChat={openChat} />
           : route === 'projects' ? <ProjectsPage data={data} user={user} onSessionExpired={onSessionExpired} onChanged={retry} />
           : <SkillsPage data={data} user={user} onSessionExpired={onSessionExpired} onChanged={retry} />}
       </main>
