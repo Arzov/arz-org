@@ -188,6 +188,7 @@ describe('runtime catalog', () => {
     expect(options).toEqual([
       { harness: 'claude', name: 'Claude Code', installed: true, connected: true, models: [
         { id: 'opus', label: 'opus', efforts: ['low', 'medium', 'high', 'xhigh', 'max'] },
+        { id: 'fable', label: 'fable', efforts: ['low', 'medium', 'high', 'xhigh', 'max'] },
         { id: 'sonnet', label: 'sonnet', efforts: ['low', 'medium', 'high', 'xhigh', 'max'] },
         { id: 'haiku', label: 'haiku', efforts: ['low', 'medium', 'high', 'xhigh', 'max'] }] },
       { harness: 'codex', name: 'Codex', installed: true, connected: false, models: [
