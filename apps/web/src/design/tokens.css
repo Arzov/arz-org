@@ -141,6 +141,31 @@
   --shadow-sm: 0 1px 2px oklch(0.2 0.01 265 / 0.06);
   --shadow: 0 4px 16px -4px oklch(0.2 0.01 265 / 0.12), 0 1px 3px oklch(0.2 0.01 265 / 0.06);
   --shadow-lg: 0 16px 48px -12px oklch(0.2 0.01 265 / 0.24);
+
+  /* Agent office (Agents → Office): the pixel-art floor, furniture and agents. The canvas reads these and shades them itself. */
+  --office-backdrop: var(--gray-50);
+  --office-floor: var(--gray-150);
+  --office-floor-alt: var(--gray-100);
+  --office-wall: var(--gray-200);
+  --office-trim: var(--gray-300);
+  --office-window: var(--blue-100);
+  --office-desk: var(--gray-0);
+  --office-wood: oklch(0.78 0.06 70);
+  --office-screen: var(--gray-700);
+  --office-glow: var(--blue-400);
+  --office-plant: var(--green-500);
+  --office-fabric: var(--blue-300);
+  --office-ink: var(--gray-900);
+  --office-face: var(--gray-0);
+  --office-alert: var(--red-500);
+  --office-warn: var(--amber-500);
+  --office-ok: var(--green-500);
+  --office-agent-1: var(--blue-500);
+  --office-agent-2: var(--green-500);
+  --office-agent-3: var(--amber-500);
+  --office-agent-4: var(--violet-500);
+  --office-agent-5: var(--orange-500);
+  --office-agent-6: var(--blue-300);
 }
 
 /* Dark theme: same names, values chosen for contrast on graphite, not inverted. */
@@ -187,4 +212,28 @@
   --shadow-sm: 0 1px 2px oklch(0 0 0 / 0.4);
   --shadow: 0 6px 20px -6px oklch(0 0 0 / 0.6), 0 1px 3px oklch(0 0 0 / 0.4);
   --shadow-lg: 0 20px 56px -12px oklch(0 0 0 / 0.75);
+
+  --office-backdrop: var(--gray-975);
+  --office-floor: var(--gray-850);
+  --office-floor-alt: var(--gray-900);
+  --office-wall: var(--gray-800);
+  --office-trim: var(--gray-700);
+  --office-window: var(--blue-900);
+  --office-desk: var(--gray-700);
+  --office-wood: oklch(0.45 0.05 60);
+  --office-screen: var(--gray-975);
+  --office-glow: var(--blue-300);
+  --office-plant: var(--green-600);
+  --office-fabric: var(--blue-700);
+  --office-ink: var(--gray-975);
+  --office-face: var(--gray-100);
+  --office-alert: var(--red-500);
+  --office-warn: var(--amber-500);
+  --office-ok: var(--green-500);
+  --office-agent-1: var(--blue-400);
+  --office-agent-2: var(--green-500);
+  --office-agent-3: var(--amber-500);
+  --office-agent-4: var(--violet-400);
+  --office-agent-5: var(--orange-500);
+  --office-agent-6: var(--blue-300);
 }

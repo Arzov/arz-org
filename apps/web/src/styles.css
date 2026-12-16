@@ -1020,3 +1020,24 @@ textarea.mono, input.mono { font-family: var(--font-mono); font-size: var(--text
 .file-markdown img { max-width: 100%; height: auto; }
 .file-markdown pre { overflow: auto; }
 .file-markdown table { display: block; overflow: auto; max-width: 100%; }
+
+/* Agent office (Agents → Office): a pixel-art canvas with a details panel over it. */
+.office { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.office-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.office-toolbar .form-note { margin: 0; flex: 1 1 260px; }
+.office-legend { display: flex; flex-wrap: wrap; gap: 6px; }
+.office-stage { position: relative; height: clamp(360px, 64vh, 760px); border: 1px solid var(--line); border-radius: var(--radius-lg, var(--radius)); background: var(--office-backdrop); overflow: hidden; }
+.office-canvas { display: block; width: 100%; height: 100%; touch-action: none; image-rendering: pixelated; cursor: grab; font-family: var(--font-sans, inherit); }
+.office-panel { position: absolute; top: var(--space-3); right: var(--space-3); width: min(320px, calc(100% - 2 * var(--space-3))); max-height: calc(100% - 2 * var(--space-3)); overflow: auto; display: flex; flex-direction: column; gap: var(--space-2); box-shadow: var(--shadow); }
+.office-panel .card-title { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.office-panel .card-title h2 { margin: 0; }
+.office-panel .badge { align-self: flex-start; }
+.office-sessions { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.office-sessions li { display: flex; flex-direction: column; gap: 4px; padding-top: var(--space-2); border-top: 1px solid var(--line); font-size: var(--text-sm); }
+.office-sessions li .muted { overflow-wrap: anywhere; }
+.office-sessions li button { align-self: flex-start; }
+.office-list { margin: 0; padding-left: var(--space-4); font-size: var(--text-sm); }
+@media (max-width: 720px) {
+  .office-stage { height: clamp(320px, 58vh, 560px); }
+  .office-panel { top: auto; bottom: var(--space-2); right: var(--space-2); left: var(--space-2); width: auto; max-height: 55%; }
+}

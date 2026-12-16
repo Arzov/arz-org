@@ -461,6 +461,16 @@ export function createLocalReviewRuntime(options: {
       offers.set(offer.id, offer);
       return { id: offer.id, repository: '', branch: '', connectionOnly: true, connectExpiresAt: connectBy.toISOString() };
     },
+    /** The chats of this person where a local step waits for their click (an action or a file transfer to approve). */
+    awaitingSessions(actor: TaskActor): string[] {
+      const waiting = new Set<string>();
+      for (const offer of offers.values()) {
+        if (!offer.sessionId || offer.actorId !== actor.id || offer.organizationId !== actor.organizationId) continue;
+        const job = visibleJob(actor, offer.id);
+        if (job && (job.status === 'awaiting_source_approval' || (job.mode && awaitingApproval(actor, job.id)))) waiting.add(offer.sessionId);
+      }
+      return [...waiting];
+    },
     /** Everything the chat card needs; ownership is the chat session's own rule. */
     async sessionView(actor: TaskActor, sessionId: string) {
       if (!options.chat) throw new LocalReviewError(503, 'Chat sessions are unavailable');

@@ -84,6 +84,30 @@ export function createChatStore(transactions: Transactions) {
       return { ...sessionDTO(row!), taskId: input.taskId ?? null };
       });
     },
+    /**
+     * What the agent office shows for one person: their chats in this organization, the runs still going or finished since
+     * `since`, and the latest step of each running turn (per agent side, so a subagent shows its own step).
+     */
+    async office(owner: Owner, since: Date) {
+      const sessions = await db().select({ id: schema.chatSession.id, title: schema.chatSession.title, agentKey: schema.chatSession.agentKey, projectKey: schema.chatSession.projectKey, updatedAt: schema.chatSession.updatedAt })
+        .from(schema.chatSession).where(and(eq(schema.chatSession.createdBy, owner.id), eq(schema.chatSession.organizationId, owner.organizationId)));
+      const ids = sessions.map(session => session.id);
+      if (!ids.length) return { sessions: [], runs: [], steps: [] };
+      const runs = await db().select({ id: schema.chatRun.id, sessionId: schema.chatRun.sessionId, parentRunId: schema.chatRun.parentRunId, agentKey: schema.chatRun.agentKey, status: schema.chatRun.status,
+        stopped: schema.chatRun.stopped, errorKind: schema.chatRun.errorKind, startedAt: schema.chatRun.startedAt, finishedAt: schema.chatRun.finishedAt })
+        .from(schema.chatRun).where(and(inArray(schema.chatRun.sessionId, ids), or(eq(schema.chatRun.status, 'running'), gt(schema.chatRun.finishedAt, since))))
+        .orderBy(asc(schema.chatRun.startedAt), asc(schema.chatRun.position));
+      const running = [...new Set(runs.filter(run => run.status === 'running').map(run => run.parentRunId ?? run.id))];
+      const steps = running.length ? await db().select({ runId: schema.chatActivity.runId, agent: schema.chatActivity.agent, kind: schema.chatActivity.kind, text: schema.chatActivity.text, createdAt: schema.chatActivity.createdAt })
+        .from(schema.chatActivity).where(and(inArray(schema.chatActivity.runId, running), inArray(schema.chatActivity.kind, ['tool', 'delegation'])))
+        .orderBy(desc(schema.chatActivity.seq)).limit(running.length * 40) : [];
+      return {
+        sessions: sessions.map(session => ({ ...session, updatedAt: session.updatedAt.toISOString() })),
+        runs: runs.map(run => ({ ...run, startedAt: run.startedAt.toISOString(), finishedAt: iso(run.finishedAt) })),
+        // Newest first: the first match per (run, side) is that side's current step.
+        steps: steps.map(step => ({ ...step, createdAt: step.createdAt.toISOString() })),
+      };
+    },
     async list(owner: Owner): Promise<ChatSession[]> {
       const sessions = await db().select().from(schema.chatSession).where(and(eq(schema.chatSession.createdBy, owner.id), eq(schema.chatSession.organizationId, owner.organizationId)))
         .orderBy(desc(schema.chatSession.updatedAt), desc(schema.chatSession.position));

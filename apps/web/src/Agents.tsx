@@ -12,6 +12,7 @@ import { Menu } from './ui/Menu';
 import { Notice } from './ui/Notice';
 import { PageHeader } from './ui/PageHeader';
 import { Select } from './ui/Select';
+import { OfficeView } from './office/OfficeView';
 
 interface Draft { key: string; name: string; description: string; reportsTo: string; skills: string[]; instructions: string; note: string }
 
@@ -101,8 +102,15 @@ function AgentEditor({ agent, data, onClose, onSaved, onSessionExpired }: {
 }
 
 /** Agents as an organization chart. Admins create, edit and delete them; everyone else reads. */
-export function AgentsPage({ data, user, onSessionExpired, onChanged }: { data: CatalogData; user: User; onSessionExpired: () => void; onChanged: () => void }) {
+type AgentsTab = 'organization' | 'office';
+const TAB_KEY = 'zorg.agents-tab';
+const savedTab = (): AgentsTab => { try { return sessionStorage.getItem(TAB_KEY) === 'office' ? 'office' : 'organization'; } catch { return 'organization'; } };
+
+export function AgentsPage({ data, user, onSessionExpired, onChanged, onOpenChat }: { data: CatalogData; user: User; onSessionExpired: () => void; onChanged: () => void; onOpenChat?: (sessionId: string) => void }) {
   const admin = user.role === 'admin';
+  // The organization chart or the office; remembered for this tab only.
+  const [tab, setTab] = useState<AgentsTab>(savedTab);
+  const choose = (next: AgentsTab) => { setTab(next); try { sessionStorage.setItem(TAB_KEY, next); } catch { /* Remembering the tab is a convenience. */ } };
   const [editing, setEditing] = useState<{ agent?: Agent } | null>(null);
   const [deleting, setDeleting] = useState<Agent | null>(null);
   const [notice, setNotice] = useState('');
@@ -136,9 +144,17 @@ export function AgentsPage({ data, user, onSessionExpired, onChanged }: { data: 
     <PageHeader title="Agents" description={admin ? 'Primary agents work in Chat; subagents are reached by delegation.' : 'Primary agents work in Chat; subagents are reached by delegation. Only admins change agents.'}
       actions={admin && <Button variant="primary" icon={Plus} onClick={() => { setNotice(''); setEditing({}); }}>New agent</Button>} />
     {notice && <Notice tone="success">{notice}</Notice>}
-    {/* Organization chart: primary agents on top, each subagent under the agent it reports to. */}
-    <div className="org-chart">{!!roots.length && <ul className="org-level" aria-label="Organization chart">{roots.map(node)}</ul>}</div>
-    {!data.agents.length && <p className="muted">No agents yet.</p>}
+    <div className="tabs" role="tablist" aria-label="Agent views">{([['organization', 'Organization'], ['office', 'Office']] as const).map(([key, label]) => <button key={key} type="button" role="tab" id={`agents-tab-${key}`} aria-controls="agents-panel" aria-selected={tab === key}
+      className={tab === key ? 'is-active' : undefined} onClick={() => choose(key)}>{label}</button>)}</div>
+    <div id="agents-panel" role="tabpanel" aria-labelledby={`agents-tab-${tab}`}>
+      {tab === 'office'
+        ? data.agents.length ? <OfficeView agents={data.agents} onOpenChat={onOpenChat} onSessionExpired={onSessionExpired} /> : <p className="muted">No agents yet.</p>
+        : <>
+          {/* Organization chart: primary agents on top, each subagent under the agent it reports to. */}
+          <div className="org-chart">{!!roots.length && <ul className="org-level" aria-label="Organization chart">{roots.map(node)}</ul>}</div>
+          {!data.agents.length && <p className="muted">No agents yet.</p>}
+        </>}
+    </div>
     {editing && <AgentEditor agent={editing.agent} data={data} onSessionExpired={onSessionExpired} onClose={() => setEditing(null)} onSaved={saved} />}
     {deleting && <Confirm title={`Delete ${deleting.name}?`} action="Delete agent" pending={removal.pending} error={removal.error} onClose={() => setDeleting(null)} onConfirm={() => void remove(deleting)}>
       <p>{deleting.name} stops working in Chat and delegation immediately. The change is recorded as an ORG task.</p>

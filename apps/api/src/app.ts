@@ -19,6 +19,7 @@ import { registerConnectionRoutes, type UserConnections } from './connections.ts
 import { registerTaskRoutes } from './tasks.ts';
 import { createLocalValidationActions, registerLocalValidationRoutes } from './local-validation.ts';
 import { createLocalReviewRuntime, LocalReviewError, registerLocalReviewRoutes } from './local-review.ts';
+import { registerOfficeRoutes } from './office.ts';
 import { localConnectionOrigin, publishedOrigin } from './launcher.ts';
 import { createArtifactActions, registerArtifactRoutes } from './artifacts.ts';
 import { createGoogleDrive, registerGoogleDriveRoutes } from './google-drive.ts';
@@ -317,6 +318,11 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
         return role ? { id, organizationId, role } : undefined;
       },
     });
+    // The agent office: each agent's state from this person's own chats only.
+    registerOfficeRoutes(server, { authorize: (request, reply) => authorize(request, reply, true), now,
+      agentKeys: async organizationId => (await persistence.definitions.in(organizationId).agents()).map(agent => agent.key),
+      source: (owner, since) => persistence.chat.office(owner, since),
+      waiting: owner => [...localReview.awaitingSessions({ ...owner, role: 'collaborator' }), ...artifacts.pendingSessions(owner)] });
     registerLocalReviewRoutes(server, { runtime: localReview, authorize: (request, reply) => authorize(request, reply, true),
       launcherOrigin: async () => localConnectionOrigin(options.baseUrl, await persistence.security.publication.get(), options.publisher?.status().url),
     });
