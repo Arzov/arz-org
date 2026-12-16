@@ -264,7 +264,7 @@ export async function registerChatRoutes(server: FastifyInstance, options: {
         await persistence.artifacts.forgetRunContext(run.runId);
       }
       catch { runError = 'Generated artifacts could not be saved completely; remaining output retained for recovery'; }
-      try { await chat.finish(run, runError, stopped ? null : classifyRunError(runError), now(), stopped); }
+      try { await chat.finish(run, runError, stopped ? null : classifyRunError(runError), now(), stopped, run.harness === 'opencode'); }
       catch { /* Startup marks runs interrupted if persistence closed during shutdown. */ }
       finally {
         active.delete(run.sessionId); controller.signal.removeEventListener('abort', revokeContext); context?.release();

@@ -259,11 +259,15 @@ export function createChatStore(transactions: Transactions) {
       return (await db().update(schema.chatRun).set({ status: succeeded ? 'succeeded' : 'failed', error: succeeded ? null : 'Delegation failed', finishedAt: now })
         .where(and(eq(schema.chatRun.parentRunId, parentRunId), eq(schema.chatRun.externalRef, ref), eq(schema.chatRun.status, 'running'))).returning({ id: schema.chatRun.id })).length > 0;
     },
-    /** Ends the run; a started runtime session has now seen every message of the chat session. */
-    finish(run: BegunRun, error: string | null, errorKind: RunErrorKind | null, now: Date, stopped = false) {
+    /**
+     * Ends the run; a started runtime session has now seen every message of the chat session. Delegations still open fail, unless
+     * `delegationsDone`: a runtime whose subagents report back to the primary in the background (OpenCode 2) only ends once they have.
+     */
+    finish(run: BegunRun, error: string | null, errorKind: RunErrorKind | null, now: Date, stopped = false, delegationsDone = false) {
       return transaction(async () => {
-        await db().update(schema.chatRun).set({ status: 'failed', error: stopped ? 'Stopped by the user' : 'Delegation did not finish before the CEO run ended', stopped, finishedAt: now })
-          .where(and(eq(schema.chatRun.parentRunId, run.runId), eq(schema.chatRun.status, 'running')));
+        const open = and(eq(schema.chatRun.parentRunId, run.runId), eq(schema.chatRun.status, 'running'));
+        if (delegationsDone && !error && !stopped) await db().update(schema.chatRun).set({ status: 'succeeded', finishedAt: now }).where(open);
+        else await db().update(schema.chatRun).set({ status: 'failed', error: stopped ? 'Stopped by the user' : 'Delegation did not finish before the CEO run ended', stopped, finishedAt: now }).where(open);
         await db().update(schema.chatRun).set({ status: error ? 'failed' : 'succeeded', error, errorKind: error ? errorKind : null, stopped, finishedAt: now })
           .where(eq(schema.chatRun.id, run.runId));
         await db().update(schema.chatRuntimeSession).set({ syncedSeq: await lastSeq(run.sessionId) })

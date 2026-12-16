@@ -148,6 +148,8 @@ const codex: HarnessAdapter = {
  */
 const READ = { read: 'allow', glob: 'allow', grep: 'allow', list: 'allow', [`${MCP_SERVER}_*`]: 'allow' } as const;
 const READ_ONLY = { '*': 'deny', ...READ } as const;
+/** OpenCode's built-in agents (primaries and subagents) that a Zorg run never uses. */
+const BUILT_IN_AGENTS = ['build', 'plan', 'general', 'explore'];
 /** Inside a sandbox: edits, commands and folders outside the run's own are allowed; questions, the web and the browser still are not. */
 const SANDBOXED = { ...READ_ONLY, edit: 'allow', shell: 'allow', external_directory: 'allow' } as const;
 /**
@@ -176,8 +178,10 @@ const opencode: HarnessAdapter = {
         OPENCODE_CONFIG_CONTENT: JSON.stringify({
           $schema: 'https://opencode.ai/config.json', autoupdate: false, share: 'disabled', permission: input.write ? SANDBOXED : READ_ONLY,
           agent: {
-            // The primary may delegate to its direct subagents; they may not delegate further.
-            [primary]: { mode: 'primary', description: 'Zorg primary agent', prompt: input.systemPrompt, permission: { subagent: 'allow' } },
+            // OpenCode's own agents are switched off, so delegation can only reach the organization's agents.
+            ...Object.fromEntries(BUILT_IN_AGENTS.filter((key) => key !== primary && !keys.has(key)).map((key) => [key, { disable: true }])),
+            // The primary may delegate only to its direct subagents, by name; they may not delegate further.
+            [primary]: { mode: 'primary', description: 'Zorg primary agent', prompt: input.systemPrompt, permission: { subagent: { '*': 'deny', ...Object.fromEntries([...keys].map((key) => [key, 'allow'])) } } },
             ...Object.fromEntries(input.subagents.map((agent) => [agent.key, { mode: 'subagent', description: agent.description, prompt: agent.prompt, permission: { subagent: 'deny' } }])),
           },
           mcp: input.mcp ? { [MCP_SERVER]: { type: 'remote', url: input.mcp.url, enabled: true, headers: { Authorization: `Bearer ${input.mcp.token}` } } } : {},
@@ -204,8 +208,18 @@ const opencode: HarnessAdapter = {
     const part = record(data.part);
     if (data.type === 'text') return text(part?.text)?.trim() ? [{ kind: 'text', agent: 'ceo', text: part!.text as string }] : [];
     if (data.type === 'reasoning') return text(part?.text)?.trim() ? [{ kind: 'thinking', agent: 'ceo', text: part!.text as string }] : [];
-    if (data.type !== 'tool_use' || !text(part?.tool) || !text(part!.callID)) return [];
+    if (data.type !== 'tool_use' || !text(part?.tool)) return [];
     const state = record(part!.state);
+    // OpenCode 2 delegates with the `subagent` tool: the subagent works in the background and reports to the primary, which then
+    // answers; the delegation closes when the run ends (see chat finish).
+    if (part!.tool === 'subagent') {
+      const input = record(state?.input);
+      const ref = text(part!.id) ?? text(part!.callID) ?? text(part!.partID);
+      if (!ref) return [];
+      if (state?.status === 'error') return [];
+      return [{ kind: 'delegation-started', ref, agentType: text(input?.agent) ?? '', description: text(input?.description) ?? '' }];
+    }
+    if (!text(part!.callID)) return [];
     if (part!.tool !== 'task') return [{ kind: 'activity', agent: 'ceo', text: describeTool(part!.tool as string, record(state?.input)) }];
     const input = record(state?.input);
     const ref = part!.callID as string;
