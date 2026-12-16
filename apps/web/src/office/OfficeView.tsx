@@ -1,11 +1,11 @@
-import { Maximize2, Minus, MessageSquare, Plus, X } from 'lucide-react';
+import { Maximize2, Minus, MessageSquare, Plus, RotateCcw, RotateCw, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError, request } from '../api';
 import type { Agent } from '../Catalog';
 import { Badge, type BadgeTone } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { describe, type OfficeAgent, type OfficeState } from './behavior';
-import { OfficeEngine } from './engine';
+import { OfficeScene } from './scene';
 import { buildLayout, deskOrder } from './layout';
 import { agentColor, readPalette } from './palette';
 
@@ -15,12 +15,13 @@ const TONES: Record<OfficeState, BadgeTone> = { working: 'brand', waiting: 'dang
 const reducedMotion = () => typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /**
- * The agent office: every agent of the organization at its desk in a small isometric pixel office, moving as it works in your
+ * The agent office: every agent of the organization at its desk in a small 3D office, as a friendly robot, moving as it works in your
  * chats. Only your own chats are read. Pick an agent to see what it is doing and open that chat.
  */
 export function OfficeView({ agents, onOpenChat, onSessionExpired }: { agents: Agent[]; onOpenChat?: (sessionId: string) => void; onSessionExpired: () => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const engine = useRef<OfficeEngine | null>(null);
+  const overlay = useRef<HTMLDivElement>(null);
+  const engine = useRef<OfficeScene | null>(null);
   const [states, setStates] = useState<OfficeAgent[] | null>(null);
   const [error, setError] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
@@ -33,9 +34,9 @@ export function OfficeView({ agents, onOpenChat, onSessionExpired }: { agents: A
 
   // One engine per canvas; the theme and size are followed live.
   useEffect(() => {
-    const element = canvas.current;
-    if (!element) return;
-    const office = new OfficeEngine(element, readPalette(), { onSelect: setSelected, reducedMotion });
+    const element = canvas.current, tags = overlay.current;
+    if (!element || !tags) return;
+    const office = new OfficeScene(element, tags, readPalette(), { onSelect: setSelected, reducedMotion });
     engine.current = office;
     setDrawable(office.drawable);
     if (!office.drawable) return () => { office.destroy(); engine.current = null; };
@@ -90,12 +91,15 @@ export function OfficeView({ agents, onOpenChat, onSessionExpired }: { agents: A
         <Button icon={Minus} iconOnly aria-label="Zoom out" onClick={() => engine.current?.zoom(-1)} />
         <Button icon={Maximize2} iconOnly aria-label="Fit the office" onClick={() => engine.current?.fit()} />
         <Button icon={Plus} iconOnly aria-label="Zoom in" onClick={() => engine.current?.zoom(1)} />
+        <Button icon={RotateCcw} iconOnly aria-label="Turn the room left" onClick={() => engine.current?.rotate(-1)} />
+        <Button icon={RotateCw} iconOnly aria-label="Turn the room right" onClick={() => engine.current?.rotate(1)} />
       </div>}
     </div>
     {error && <p className="error" role="alert">{error}</p>}
     <div className={`office-stage${chosen ? ' has-panel' : ''}`}>
-      <canvas ref={canvas} className="office-canvas" role="img" aria-label="Isometric office with your agents" hidden={!drawable} />
-      {!drawable && <p className="muted">This browser cannot draw the office. The list below shows what each agent is doing.</p>}
+      <canvas ref={canvas} className="office-canvas" role="img" aria-label="3D office with your agents" hidden={!drawable} />
+      <div ref={overlay} className="office-tags" aria-hidden="true" hidden={!drawable} />
+      {!drawable && <p className="muted office-fallback">This browser cannot draw the office in 3D. The list below shows what each agent is doing.</p>}
       {chosen && <aside className="office-panel card" aria-label={`${chosen.name} in the office`}>
         <div className="card-title"><h2>{chosen.name}</h2>
           <Button icon={X} iconOnly aria-label="Close agent details" onClick={() => setSelected(null)} /></div>

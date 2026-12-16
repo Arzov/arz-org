@@ -1,22 +1,4 @@
-/**
- * Isometric math for the agent office: 2:1 diamond tiles. Tile (x, y) has its top corner at
- * (originX + (x - y) * TILE_W / 2, originY + (x + y) * TILE_H / 2); x grows to the lower right, y to the lower left,
- * and draw order (depth) grows with x + y.
- */
-export const TILE_W = 32;
-export const TILE_H = 16;
-
-export interface Point { x: number; y: number }
-
-export function toScreen(x: number, y: number, origin: Point): Point {
-  return { x: origin.x + (x - y) * TILE_W / 2, y: origin.y + (x + y) * TILE_H / 2 };
-}
-
-export function toTile(sx: number, sy: number, origin: Point): Point {
-  const a = (sx - origin.x) / (TILE_W / 2), b = (sy - origin.y) / (TILE_H / 2);
-  return { x: (a + b) / 2, y: (b - a) / 2 };
-}
-
+/** Walking paths on the office floor grid. */
 /**
  * Grid A*: eight directions, never cutting a blocked corner. Returns the tiles to walk (without the start), or null when the
  * goal cannot be reached. The goal itself may be blocked (a seat at a desk is reached from beside it).

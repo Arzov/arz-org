@@ -37,13 +37,14 @@ export function buildLayout(agents: { key: string; reportsTo?: string | null }[]
   const perRow = Math.min(5, Math.max(2, Math.ceil(Math.sqrt(Math.max(1, order.length) * 1.5))));
   const deskRows = Math.max(1, Math.ceil(order.length / perRow));
   const cols = 1 + perRow * CELL_W + LOUNGE;
-  const rows = Math.max(11, TOP + deskRows * CELL_D + 2);
+  const rows = Math.max(10, TOP + deskRows * CELL_D + 2);
   const objects: OfficeObject[] = [];
   const desks = new Map<string, Desk>();
   order.forEach((entry, index) => {
     const x = 1 + (index % perRow) * CELL_W, y = TOP + Math.floor(index / perRow) * CELL_D;
     objects.push({ kind: 'desk', x, y, w: 2, d: 1, owner: entry.key, lead: entry.lead });
-    desks.set(entry.key, { key: entry.key, lead: entry.lead, desk: [x, y], seat: [x, y + 1] });
+    // The seat is behind the desk, so the agent faces the room (and the camera) over its laptop.
+    desks.set(entry.key, { key: entry.key, lead: entry.lead, desk: [x, y], seat: [x, y - 1] });
   });
   const lounge = cols - LOUNGE + 1;
   // The approvals board hangs on the back wall; waiting agents line up in front of it.

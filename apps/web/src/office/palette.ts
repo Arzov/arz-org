@@ -38,15 +38,7 @@ export function readPalette(element: Element = document.documentElement): Palett
   return palette;
 }
 
-export const css = ([r, g, b]: RGB, alpha = 1) => alpha >= 1 ? `rgb(${r} ${g} ${b})` : `rgb(${r} ${g} ${b} / ${alpha})`;
-/** Darker (factor < 1) or lighter (factor > 1) by scaling toward black or white. */
-export function shade([r, g, b]: RGB, factor: number): RGB {
-  if (factor <= 1) return [Math.round(r * factor), Math.round(g * factor), Math.round(b * factor)];
-  const t = Math.min(1, factor - 1);
-  return [Math.round(r + (255 - r) * t), Math.round(g + (255 - g) * t), Math.round(b + (255 - b) * t)];
-}
-export const mix = (a: RGB, b: RGB, t: number): RGB => [Math.round(a[0] + (b[0] - a[0]) * t), Math.round(a[1] + (b[1] - a[1]) * t), Math.round(a[2] + (b[2] - a[2]) * t)];
-/** Perceived lightness 0..1, so dark themes can lift shadows instead of crushing them. */
+/** Perceived lightness 0..1, so the dark theme lights the room differently. */
 export const lightness = ([r, g, b]: RGB) => (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
 
 /** A stable color per agent: the first primary agent gets the brand hue, the rest follow the palette by order. */

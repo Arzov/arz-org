@@ -5,7 +5,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import { describe as describeAgent, intentFor } from '../../apps/web/src/office/behavior.ts';
-import { findPath } from '../../apps/web/src/office/iso.ts';
+import { findPath } from '../../apps/web/src/office/path.ts';
 import { buildLayout, deskOrder, walkable } from '../../apps/web/src/office/layout.ts';
 import { OfficeView } from '../../apps/web/src/office/OfficeView.tsx';
 import { json } from '../ui.ts';

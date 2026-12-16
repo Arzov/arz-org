@@ -1,5 +1,5 @@
 import { Pencil, Plus, Trash2 } from 'lucide-react';
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { ApiError, request, type User } from './api';
 import type { Agent, CatalogData } from './Catalog';
 import { Confirm, expired, keyFrom, MarkdownField, recorded, send, typedKey, useWrite, VersionHistory, writeFailure, type RecordedTask, type Version } from './Definitions';
@@ -12,7 +12,6 @@ import { Menu } from './ui/Menu';
 import { Notice } from './ui/Notice';
 import { PageHeader } from './ui/PageHeader';
 import { Select } from './ui/Select';
-import { OfficeView } from './office/OfficeView';
 
 interface Draft { key: string; name: string; description: string; reportsTo: string; skills: string[]; instructions: string; note: string }
 
@@ -102,6 +101,8 @@ function AgentEditor({ agent, data, onClose, onSaved, onSessionExpired }: {
 }
 
 /** Agents as an organization chart. Admins create, edit and delete them; everyone else reads. */
+// The office brings in three.js; it loads only when its tab is opened.
+const OfficeView = lazy(() => import('./office/OfficeView').then(module => ({ default: module.OfficeView })));
 type AgentsTab = 'organization' | 'office';
 const TAB_KEY = 'zorg.agents-tab';
 const savedTab = (): AgentsTab => { try { return sessionStorage.getItem(TAB_KEY) === 'office' ? 'office' : 'organization'; } catch { return 'organization'; } };
@@ -148,7 +149,7 @@ export function AgentsPage({ data, user, onSessionExpired, onChanged, onOpenChat
       className={tab === key ? 'is-active' : undefined} onClick={() => choose(key)}>{label}</button>)}</div>
     <div id="agents-panel" role="tabpanel" aria-labelledby={`agents-tab-${tab}`}>
       {tab === 'office'
-        ? data.agents.length ? <OfficeView agents={data.agents} onOpenChat={onOpenChat} onSessionExpired={onSessionExpired} /> : <p className="muted">No agents yet.</p>
+        ? data.agents.length ? <Suspense fallback={<p className="muted" role="status">Loading the office…</p>}><OfficeView agents={data.agents} onOpenChat={onOpenChat} onSessionExpired={onSessionExpired} /></Suspense> : <p className="muted">No agents yet.</p>
         : <>
           {/* Organization chart: primary agents on top, each subagent under the agent it reports to. */}
           <div className="org-chart">{!!roots.length && <ul className="org-level" aria-label="Organization chart">{roots.map(node)}</ul>}</div>
