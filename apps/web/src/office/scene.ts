@@ -1,10 +1,15 @@
 /**
- * The agent office in 3D (three.js): a soft low-poly room seen through an isometric orthographic camera, with friendly robots
+ * The agent office in 3D (three.js), drawn as pixel art: the scene renders at a fraction of the canvas resolution with depth and
+ * normal outlines (RenderPixelatedPass) and is scaled up without smoothing; the camera snaps to that pixel grid so nothing shimmers.
+ * A soft low-poly interior seen through an isometric orthographic camera, with friendly robots
  * that walk A* paths between their desk, the approvals board and the lounge as their state changes. Name tags are HTML laid
  * over the canvas, so they use the app's own styles and theme.
  */
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { RenderPixelatedPass } from 'three/examples/jsm/postprocessing/RenderPixelatedPass.js';
 import { intentFor, type Effect, type OfficeAgent, type OfficeState, type Pose } from './behavior';
 import { walkable, type Layout, type OfficeObject } from './layout';
 import { findPath } from './path';
@@ -34,6 +39,12 @@ interface Robot {
 
 export class OfficeScene {
   private renderer: THREE.WebGLRenderer | null = null;
+  private composer: EffectComposer | null = null;
+  private pixelPass: RenderPixelatedPass | null = null;
+  /** Canvas pixels per art pixel. */
+  private pixel = 3;
+  /** Lamp shades and their lights: lit in the dark theme. */
+  private lamps: { shade: THREE.MeshStandardMaterial; light?: THREE.PointLight }[] = [];
   private scene = new THREE.Scene();
   private camera = new THREE.OrthographicCamera(-5, 5, 5, -5, 0.1, 200);
   private room = new THREE.Group();
@@ -62,10 +73,14 @@ export class OfficeScene {
 
   constructor(private canvas: HTMLCanvasElement, private overlay: HTMLElement, private palette: Palette, private options: { onSelect: (key: string | null) => void; reducedMotion: () => boolean }) {
     try {
-      this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'low-power' });
+      this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'low-power' });
     } catch { this.renderer = null; }
     if (!this.renderer) return;
-    this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    this.renderer.setPixelRatio(1);
+    this.composer = new EffectComposer(this.renderer);
+    this.pixelPass = new RenderPixelatedPass(this.pixel, this.scene, this.camera, { normalEdgeStrength: 0.3, depthEdgeStrength: 0.35 });
+    this.composer.addPass(this.pixelPass);
+    this.composer.addPass(new OutputPass());
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -130,6 +145,10 @@ export class OfficeScene {
     if (!this.renderer || !this.layout) return;
     const width = this.canvas.clientWidth || 640, height = this.canvas.clientHeight || 420;
     this.renderer.setSize(width, height, false);
+    // Smaller screens get smaller pixels, so the office stays legible on a phone.
+    this.pixel = width < 640 ? 2 : 3;
+    this.pixelPass?.setPixelSize(this.pixel);
+    this.composer?.setSize(width, height);
     this.target.set(this.layout.cols / 2, 0.4, this.layout.rows / 2);
     this.camera.zoom = 1;
     this.placeCamera();
@@ -151,7 +170,7 @@ export class OfficeScene {
     this.placeCamera();
   }
 
-  zoom(direction: 1 | -1) { this.camera.zoom = Math.min(4, Math.max(0.6, this.camera.zoom * (direction > 0 ? 1.2 : 1 / 1.2))); this.camera.updateProjectionMatrix(); }
+  zoom(direction: 1 | -1) { this.camera.zoom = Math.min(4, Math.max(0.6, this.camera.zoom * (direction > 0 ? 1.25 : 1 / 1.25))); this.camera.updateProjectionMatrix(); this.placeCamera(); }
 
   /** Turns the room a quarter, so what a wall hides can be seen. */
   rotate(direction: 1 | -1) {
@@ -169,7 +188,7 @@ export class OfficeScene {
       if (document.visibilityState === 'hidden') return;
       this.time += dt;
       this.update(dt);
-      this.renderer!.render(this.scene, this.camera);
+      this.composer!.render(dt);
       this.placeTags();
     };
     this.frame = requestAnimationFrame(loop);
@@ -186,6 +205,7 @@ export class OfficeScene {
       const material = mesh.material as THREE.Material | THREE.Material[] | undefined;
       if (Array.isArray(material)) material.forEach(entry => entry.dispose()); else material?.dispose();
     });
+    this.composer?.dispose();
     this.renderer?.dispose();
   }
 
@@ -196,6 +216,15 @@ export class OfficeScene {
     this.camera.position.set(this.target.x + Math.sin(this.azimuth) * distance, this.target.y + distance * elevation, this.target.z + Math.cos(this.azimuth) * distance);
     this.camera.lookAt(this.target);
     this.camera.updateMatrixWorld();
+    // Move the camera only by whole art pixels across the view, so edges do not crawl while panning.
+    const width = this.canvas.clientWidth || 640;
+    const texel = (this.camera.right - this.camera.left) / this.camera.zoom / Math.max(1, width / this.pixel);
+    if (texel > 0 && Number.isFinite(texel)) {
+      const right = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0), up = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 1);
+      const r = this.camera.position.dot(right), u = this.camera.position.dot(up);
+      this.camera.position.addScaledVector(right, Math.round(r / texel) * texel - r).addScaledVector(up, Math.round(u / texel) * texel - u);
+      this.camera.updateMatrixWorld();
+    }
     // Only the walls on the far side stay up, so nothing stands between the camera and the room.
     const toCamera = new THREE.Vector3(Math.sin(this.azimuth), 0, Math.cos(this.azimuth));
     for (const wall of this.walls) wall.group.visible = wall.normal.dot(toCamera) < -0.01;
@@ -211,7 +240,7 @@ export class OfficeScene {
   // ——— Room ———
 
   private material(rgb: RGB, extra: THREE.MeshStandardMaterialParameters = {}) {
-    return new THREE.MeshStandardMaterial({ color: color(rgb), roughness: 0.78, metalness: 0, ...extra });
+    return new THREE.MeshStandardMaterial({ color: color(rgb), roughness: 0.85, metalness: 0, flatShading: true, ...extra });
   }
 
   private mesh(geometry: THREE.BufferGeometry, material: THREE.Material, position: [number, number, number], parent: THREE.Object3D = this.room, shadow = true) {
@@ -230,56 +259,99 @@ export class OfficeScene {
     // Replace everything static; robots keep their own meshes.
     this.room.traverse(object => { const mesh = object as THREE.Mesh; mesh.geometry?.dispose(); (mesh.material as THREE.Material | undefined)?.dispose?.(); });
     this.room.clear();
-    this.walls = []; this.screens.clear(); this.boardNotes = [];
+    this.walls = []; this.screens.clear(); this.boardNotes = []; this.lamps = [];
     this.scene.background = color(p.backdrop);
-    this.hemi.color = color(dark ? p.window : [255, 255, 255]);
+    // Day: bright sky light through the windows. Night: a cool moon, low fill, and the lamps do the rest.
+    this.hemi.color = color(dark ? p.window : [255, 250, 240]);
     this.hemi.groundColor = color(p.floor);
-    // The dark room is lit like an office in the evening: cool fill light, a dimmer sun, glowing windows and screens.
-    this.hemi.intensity = dark ? 2.6 : 1.55;
-    this.sun.intensity = dark ? 1.5 : 1.45;
-    this.sun.color = new THREE.Color(dark ? 0xc9d6ff : 0xfff1dc);
+    this.hemi.intensity = dark ? 1.25 : 1.5;
+    this.sun.intensity = dark ? 0.55 : 1.6;
+    this.sun.color = new THREE.Color(dark ? 0xb8c8ff : 0xfff0d8);
 
     const { cols, rows } = layout;
     this.mesh(this.rounded(cols + 0.3, 0.3, rows + 0.3, 0.12), this.material(p.trim), [cols / 2, -0.17, rows / 2]);
-    this.mesh(new THREE.BoxGeometry(cols, 0.02, rows), this.material(shade(p.floor, 0.93)), [cols / 2, -0.02, rows / 2], this.room, false);
-    // Floor tiles in two tones, slightly inset so the seams read.
-    const tileA = this.material(p.floor), tileB = this.material(p['floor-alt']);
-    const tile = this.rounded(0.985, 0.04, 0.985, 0.015);
-    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) this.mesh(tile, (x + y) % 2 ? tileB : tileA, [x + 0.5, 0.0, y + 0.5], this.room, false);
-    // A rug under the lounge.
+    this.planks(cols, rows);
     const lounge = cols - 5;
-    this.mesh(new THREE.CylinderGeometry(1.45, 1.45, 0.02, 48), this.material(mix(p.fabric, p.floor, 0.55), { roughness: 1 }), [lounge + 1.5, 0.035, rows - 2.1], this.room, false).scale.set(1, 1, 0.8);
+    this.mesh(this.rounded(3.4, 0.02, 2.6, 0.01), this.material(mix(p.fabric, p.floor, 0.45), { roughness: 1 }), [lounge + 1.5, 0.03, rows - 2], this.room, false);
+    this.mesh(this.rounded(3.0, 0.025, 2.2, 0.01), this.material(mix(p.fabric, p.face, 0.35), { roughness: 1 }), [lounge + 1.5, 0.04, rows - 2], this.room, false);
 
-    // Four walls; only the two on the far side are shown at a time.
-    const wallMaterial = this.material(p.wall, { roughness: 0.92 }), trim = this.material(p.trim);
-    const glass = this.material(p.window, { roughness: 0.15, emissive: color(p.window), emissiveIntensity: dark ? 0.7 : 0.6 });
+    // Four walls (only the two on the far side show at a time): wainscot, chair rail, windows, art.
+    const wallMaterial = this.material(p.wall, { roughness: 0.95 }), trim = this.material(p.trim), panel = this.material(mix(p.wall, p.trim, 0.55));
+    const glass = this.material(p.window, { roughness: 0.15, emissive: color(p.window), emissiveIntensity: dark ? 0.85 : 0.55 });
     const wall = (normal: THREE.Vector3, build: (group: THREE.Group) => void) => { const group = new THREE.Group(); build(group); this.room.add(group); this.walls.push({ group, normal }); };
-    const windows = (group: THREE.Group, length: number, place: (offset: number) => [number, number, number], rotate: number, skipEnd = 0, inward: [number, number, number] = [0, 0, 0]) => {
-      const ahead = (offset: number, by: number): [number, number, number] => { const [a, b, c] = place(offset); return [a + inward[0] * by, b, c + inward[2] * by]; };
+    const dressing = (group: THREE.Group, length: number, along: 'x' | 'z', at0: number, inward: number, skipEnd = 0) => {
+      const place = (offset: number, height: number, out = 0): [number, number, number] => along === 'x' ? [offset, height, at0 + inward * out] : [at0 + inward * out, height, offset];
+      const span = (w: number, h: number, d: number) => along === 'x' ? this.rounded(w, h, d, 0.02) : this.rounded(d, h, w, 0.02);
+      this.mesh(span(length, 0.8, 0.04), panel, place(length / 2, 0.4, 0.02), group, false);
+      this.mesh(span(length, 0.06, 0.07), trim, place(length / 2, 0.82, 0.035), group, false);
+      this.mesh(span(length, 0.1, 0.06), trim, place(length / 2, 0.05, 0.03), group, false);
       for (let offset = 1.5; offset + 1.5 <= length - skipEnd; offset += 3.5) {
-        const frame = this.mesh(this.rounded(2.1, 1.25, 0.08, 0.03), trim, place(offset), group, false); frame.rotation.y = rotate;
-        const pane = this.mesh(new THREE.BoxGeometry(1.9, 1.05, 0.02), glass, ahead(offset, 0.05), group, false); pane.rotation.y = rotate;
-        const bar = this.mesh(new THREE.BoxGeometry(0.05, 1.05, 0.03), trim, ahead(offset, 0.065), group, false); bar.rotation.y = rotate;
+        this.mesh(span(2.1, 1.15, 0.08), trim, place(offset + 0.5, 1.5, 0.02), group, false);
+        this.mesh(span(1.9, 0.95, 0.02), glass, place(offset + 0.5, 1.5, 0.06), group, false);
+        this.mesh(span(0.05, 0.95, 0.03), trim, place(offset + 0.5, 1.5, 0.075), group, false);
+        // Framed art between windows.
+        const art = offset + 2.35;
+        if (art + 0.5 < length - skipEnd) {
+          this.mesh(span(0.62, 0.78, 0.05), this.material(p.wood), place(art, 1.55, 0.03), group, false);
+          this.mesh(span(0.5, 0.66, 0.02), this.material(p.face), place(art, 1.55, 0.06), group, false);
+          this.mesh(span(0.3, 0.24, 0.02), this.material(p.art), place(art - 0.05, 1.62, 0.075), group, false);
+          this.mesh(span(0.18, 0.18, 0.02), this.material(p.agents[0]!), place(art + 0.1, 1.42, 0.08), group, false);
+        }
       }
     };
     wall(new THREE.Vector3(0, 0, -1), group => {
       this.mesh(this.rounded(cols + 0.3, WALL_H, 0.16, 0.04), wallMaterial, [cols / 2, WALL_H / 2, -0.08], group);
-      this.mesh(new THREE.BoxGeometry(cols, 0.12, 0.05), trim, [cols / 2, 0.06, 0.02], group, false);
-      windows(group, cols, offset => [offset + 0.5, 1.35, 0.02], 0, 6, [0, 0, 1]);
+      dressing(group, cols, 'x', 0, 1, 6);
       this.board(group, lounge);
     });
     wall(new THREE.Vector3(-1, 0, 0), group => {
       this.mesh(this.rounded(0.16, WALL_H, rows + 0.3, 0.04), wallMaterial, [-0.08, WALL_H / 2, rows / 2], group);
-      this.mesh(new THREE.BoxGeometry(0.05, 0.12, rows), trim, [0.02, 0.06, rows / 2], group, false);
-      windows(group, rows - 4, offset => [0.02, 1.35, offset + 0.5], Math.PI / 2, 0, [1, 0, 0]);
+      dressing(group, rows - 5, 'z', 0, 1);
+      // A wall clock above the bookshelf.
+      this.mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.05, 20), this.material(p.face), [0.04, 2.0, rows - 3], group, false).rotation.z = Math.PI / 2;
+      const hand = this.mesh(new THREE.BoxGeometry(0.02, 0.14, 0.02), this.material(p.ink), [0.08, 2.04, rows - 3], group, false); hand.rotation.x = 0.6;
     });
-    wall(new THREE.Vector3(0, 0, 1), group => { this.mesh(this.rounded(cols + 0.3, WALL_H, 0.16, 0.04), wallMaterial, [cols / 2, WALL_H / 2, rows + 0.08], group); windows(group, cols, offset => [offset + 0.5, 1.35, rows - 0.02], 0, 0, [0, 0, -1]); });
-    wall(new THREE.Vector3(1, 0, 0), group => { this.mesh(this.rounded(0.16, WALL_H, rows + 0.3, 0.04), wallMaterial, [cols + 0.08, WALL_H / 2, rows / 2], group); windows(group, rows, offset => [cols - 0.02, 1.35, offset + 0.5], Math.PI / 2, 0, [-1, 0, 0]); });
+    wall(new THREE.Vector3(0, 0, 1), group => { this.mesh(this.rounded(cols + 0.3, WALL_H, 0.16, 0.04), wallMaterial, [cols / 2, WALL_H / 2, rows + 0.08], group); dressing(group, cols, 'x', rows, -1); });
+    wall(new THREE.Vector3(1, 0, 0), group => { this.mesh(this.rounded(0.16, WALL_H, rows + 0.3, 0.04), wallMaterial, [cols + 0.08, WALL_H / 2, rows / 2], group); dressing(group, rows, 'z', cols, -1); });
 
     for (const object of layout.objects) this.furniture(object);
+    this.lightLamps(dark);
     this.placeCamera();
     this.paintScreens();
     this.paintBoard();
+  }
+
+  /** A wood plank floor: staggered boards in two tones with a little variation, as one instanced mesh. */
+  private planks(cols: number, rows: number) {
+    const p = this.palette, width = 0.5, gap = 0.02;
+    const boards: { x: number; z: number; length: number }[] = [];
+    for (let line = 0; line < rows / width; line++) {
+      let x = -((line * 1.3) % 2.6);
+      while (x < cols) {
+        const from = Math.max(0, x), to = Math.min(cols, x + 2.6);
+        if (to - from > 0.05) boards.push({ x: (from + to) / 2, z: line * width + width / 2, length: to - from - gap });
+        x += 2.6;
+      }
+    }
+    const geometry = new THREE.BoxGeometry(1, 0.04, width - gap);
+    const instanced = new THREE.InstancedMesh(geometry, this.material([255, 255, 255], { roughness: 0.75 }), boards.length);
+    const matrix = new THREE.Matrix4(), tint = new THREE.Color();
+    boards.forEach((board, index) => {
+      matrix.makeScale(board.length, 1, 1).setPosition(board.x, 0, board.z);
+      instanced.setMatrixAt(index, matrix);
+      const n = Math.abs(Math.sin(index * 12.9898) * 43758.5453) % 1;
+      instanced.setColorAt(index, tint.copy(color(mix(p.floor, p['floor-alt'], n * 0.7))));
+    });
+    instanced.receiveShadow = true;
+    this.room.add(instanced);
+  }
+
+  /** Lamps glow at night: shades light up and the lights warm the room around them. */
+  private lightLamps(dark: boolean) {
+    for (const lamp of this.lamps) {
+      lamp.shade.emissiveIntensity = dark ? 1.6 : 0.15;
+      if (lamp.light) lamp.light.intensity = dark ? 2.4 : 0;
+    }
   }
 
   /** The approvals board on the back wall: notes in three columns; red ones stand for clicks the person owes. */
@@ -323,8 +395,21 @@ export class OfficeScene {
         const glow = this.mesh(new THREE.BoxGeometry(0.44, 0.27, 0.005), screen, [x + 0.5, 0.92, y + 0.615], this.room, false);
         glow.rotation.x = 0.28;
         if (object.owner) this.screens.set(object.owner, screen);
-        this.mesh(new THREE.CylinderGeometry(0.05, 0.045, 0.1, 12), this.material(owner ?? p.face), [x + 1.55, 0.8, y + 0.4]);
-        this.mesh(this.rounded(0.34, 0.03, 0.26, 0.01), this.material(p.face), [x + 1.15, 0.77, y + 0.4], this.room, false).rotation.y = 0.2;
+        this.mesh(new THREE.CylinderGeometry(0.05, 0.045, 0.1, 12), this.material(owner ?? p.face), [x + 1.2, 0.8, y + 0.65]);
+        this.mesh(this.rounded(0.34, 0.03, 0.26, 0.01), this.material(p.face), [x + 1.05, 0.77, y + 0.35], this.room, false).rotation.y = 0.2;
+        // A small succulent and a desk lamp at the far end; the lamp only lights at night (the first desks also cast light).
+        this.mesh(this.rounded(0.12, 0.1, 0.12, 0.02), this.material(p.pot), [x + 1.45, 0.8, y + 0.7]);
+        this.mesh(new THREE.IcosahedronGeometry(0.08, 0), this.material(p.leaf), [x + 1.45, 0.9, y + 0.7]);
+        const metal = this.material(p.ink, { roughness: 0.45 });
+        this.mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.025, 12), metal, [x + 1.75, 0.77, y + 0.3]);
+        const arm = this.mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.42, 5), metal, [x + 1.72, 0.97, y + 0.38]); arm.rotation.x = 0.35;
+        const head = this.mesh(new THREE.ConeGeometry(0.09, 0.13, 12, 1, true), this.material(p.ink, { side: THREE.DoubleSide }), [x + 1.68, 1.15, y + 0.48], this.room, false); head.rotation.x = -0.6;
+        const bulb = this.material(p.lamp, { emissive: color(p.lamp), emissiveIntensity: 0 });
+        this.mesh(new THREE.SphereGeometry(0.035, 8, 6), bulb, [x + 1.67, 1.11, y + 0.51], this.room, false);
+        const lit = [...this.layout!.desks.keys()].indexOf(object.owner ?? '') < 4;
+        const light = lit ? new THREE.PointLight(color(p.lamp), 0, 2.2, 1.8) : undefined;
+        if (light) { light.position.set(x + 1.6, 1.0, y + 0.55); this.room.add(light); }
+        this.lamps.push({ shade: bulb, light });
         // Chair behind the desk, its back to the wall.
         const chair = this.material(shade(p.trim, 0.8), { roughness: 0.7 });
         this.mesh(this.rounded(0.46, 0.08, 0.44, 0.04), chair, [x + 0.5, 0.42, y - 0.5]);
@@ -338,6 +423,8 @@ export class OfficeScene {
         this.mesh(this.rounded(0.42, 0.45, 0.4, 0.05), this.material(p.ink, { roughness: 0.35 }), [x + 0.5, 1.12, y + 0.5]);
         this.mesh(new THREE.SphereGeometry(0.035, 12, 8), this.material(p.alert, { emissive: color(p.alert), emissiveIntensity: 0.8 }), [x + 0.28, 1.2, y + 0.5], this.room, false);
         for (const offset of [1.1, 1.35]) this.mesh(new THREE.CylinderGeometry(0.05, 0.045, 0.1, 12), this.material(p.face), [x + 0.5, 0.95, y + offset]);
+        this.mesh(this.rounded(0.16, 0.14, 0.16, 0.03), this.material(p.pot), [x + 0.5, 0.97, y + 1.75]);
+        for (const [dy, r] of [[1.1, 0.11], [1.2, 0.08]] as const) this.mesh(new THREE.IcosahedronGeometry(r, 0), this.material(p.leaf), [x + 0.5, dy, y + 1.75]);
         break;
       }
       case 'sofa': {
@@ -346,12 +433,23 @@ export class OfficeScene {
         this.mesh(this.rounded(w - 0.1, 0.55, 0.22, 0.1), fabric, [x + w / 2, 0.45, y + 0.12]);
         for (const side of [0.12, w - 0.12]) this.mesh(this.rounded(0.22, 0.45, 0.8, 0.1), fabric, [x + side, 0.3, y + 0.55]);
         for (let seat = 0; seat < w; seat++) this.mesh(this.rounded(0.86, 0.1, 0.62, 0.05), this.material(shade(p.fabric, 1.08), { roughness: 1 }), [x + seat + 0.5, 0.4, y + 0.6]);
+        for (const [cx, tint] of [[0.45, p.art], [w - 0.45, p.lamp]] as const) this.mesh(this.rounded(0.32, 0.3, 0.12, 0.06), this.material(tint, { roughness: 1 }), [x + cx, 0.6, y + 0.3]).rotation.z = cx < 1 ? 0.2 : -0.2;
         break;
       }
       case 'table':
         this.mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.05, 32), this.material(p.wood, { roughness: 0.6 }), [x + 0.5, 0.42, y + 0.5]);
         this.mesh(new THREE.CylinderGeometry(0.04, 0.06, 0.4, 10), this.material(p.trim), [x + 0.5, 0.2, y + 0.5]);
-        this.mesh(new THREE.CylinderGeometry(0.05, 0.045, 0.1, 12), this.material(p.face), [x + 0.42, 0.5, y + 0.45]);
+        this.mesh(new THREE.CylinderGeometry(0.05, 0.045, 0.1, 12), this.material(p.face), [x + 0.3, 0.5, y + 0.4]);
+        {
+          // A small table lamp, lit at night.
+          this.mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.16, 10), this.material(p.pot), [x + 0.62, 0.53, y + 0.6]);
+          const glow = this.material(p.lamp, { emissive: color(p.lamp), emissiveIntensity: 0, side: THREE.DoubleSide, roughness: 1 });
+          this.mesh(new THREE.CylinderGeometry(0.1, 0.15, 0.16, 12, 1, true), glow, [x + 0.62, 0.7, y + 0.6], this.room, false);
+          const light = new THREE.PointLight(color(p.lamp), 0, 3, 1.6);
+          light.position.set(x + 0.62, 0.7, y + 0.6);
+          this.room.add(light);
+          this.lamps.push({ shade: glow, light });
+        }
         break;
       case 'shelf': {
         const wood = this.material(p.wood, { roughness: 0.7 });
@@ -360,13 +458,57 @@ export class OfficeScene {
           const book = this.mesh(this.rounded(0.24, 0.3 + ((i * 7 + level * 3) % 4) * 0.03, 0.12, 0.015), this.material(p.agents[(i + level) % p.agents.length]!, { roughness: 0.8 }), [x + 0.42, 0.32 + level * 0.42, y + 0.25 + i * 0.3], this.room, false);
           book.rotation.x = ((i + level) % 3 - 1) * 0.06;
         }
+        // A trailing plant on top, its vines hanging over the front.
+        this.mesh(this.rounded(0.2, 0.16, 0.2, 0.03), this.material(p.pot), [x + 0.25, 1.88, y + 0.5]);
+        const vine = this.material(p.leaf);
+        for (let i = 0; i < 4; i++) {
+          const length = 0.35 + i * 0.12, z = y + 0.35 + i * 0.12;
+          this.mesh(new THREE.BoxGeometry(0.02, length, 0.02), this.material(shade(p.plant, 0.85)), [x + 0.47, 1.9 - length / 2, z], this.room, false);
+          for (let k = 0; k < 3; k++) this.mesh(new THREE.IcosahedronGeometry(0.045, 0), vine, [x + 0.48, 1.85 - k * length / 3, z + (k % 2 ? 0.03 : -0.03)], this.room, false);
+        }
         break;
       }
       case 'plant': {
-        this.mesh(new THREE.CylinderGeometry(0.2, 0.15, 0.36, 16), this.material(p.trim, { roughness: 0.6 }), [x + 0.5, 0.18, y + 0.5]);
-        const leaves = this.material(p.plant, { roughness: 0.85, flatShading: true });
-        for (const [dx, dy, dz, r] of [[0, 0.62, 0, 0.28], [0.12, 0.85, 0.06, 0.2], [-0.12, 0.78, -0.05, 0.2], [0.03, 1.02, -0.02, 0.15]] as const)
-          this.mesh(new THREE.IcosahedronGeometry(r, 0), leaves, [x + 0.5 + dx, dy, y + 0.5 + dz]).rotation.set(dx * 4, dy * 3, dz * 5);
+        this.mesh(new THREE.CylinderGeometry(0.2, 0.15, 0.36, 10), this.material(p.pot, { roughness: 0.7 }), [x + 0.5, 0.18, y + 0.5]);
+        const leaves = this.material(p.plant), light = this.material(p.leaf);
+        for (const [dx, dy, dz, r, tone] of [[0, 0.58, 0, 0.27, 0], [0.13, 0.78, 0.06, 0.2, 1], [-0.12, 0.74, -0.05, 0.2, 0], [0.02, 0.95, -0.02, 0.15, 1]] as const)
+          this.mesh(new THREE.IcosahedronGeometry(r, 0), tone ? light : leaves, [x + 0.5 + dx, dy, y + 0.5 + dz]).rotation.set(dx * 4, dy * 3, dz * 5);
+        break;
+      }
+      case 'monstera': {
+        // A big floor plant: a wide pot and broad split leaves on stems, fanned out.
+        this.mesh(new THREE.CylinderGeometry(0.28, 0.22, 0.42, 12), this.material(p.pot, { roughness: 0.7 }), [x + 0.5, 0.21, y + 0.5]);
+        this.mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.03, 12), this.material(p.wood), [x + 0.5, 0.42, y + 0.5], this.room, false);
+        const leaf = this.material(p.plant, { side: THREE.DoubleSide }), young = this.material(p.leaf, { side: THREE.DoubleSide }), stem = this.material(shade(p.plant, 0.8));
+        for (let i = 0; i < 7; i++) {
+          const angle = i / 7 * Math.PI * 2, tilt = 0.5 + (i % 3) * 0.18, height = 0.85 + (i % 4) * 0.2;
+          const pivot = new THREE.Group(); pivot.position.set(x + 0.5, 0.42, y + 0.5); pivot.rotation.set(0, angle, 0); this.room.add(pivot);
+          const stalk = this.mesh(new THREE.CylinderGeometry(0.012, 0.016, height, 4), stem, [0, height / 2, 0.12], pivot); stalk.rotation.x = tilt * 0.5;
+          const blade = this.mesh(new THREE.CircleGeometry(0.24, 7), i % 2 ? young : leaf, [0, height, 0.32 + tilt * 0.2], pivot); blade.rotation.set(-Math.PI / 2 + tilt, 0, i);
+        }
+        break;
+      }
+      case 'snake': {
+        this.mesh(this.rounded(0.34, 0.36, 0.34, 0.04), this.material(p.face, { roughness: 0.6 }), [x + 0.5, 0.18, y + 0.5]);
+        const blade = this.material(p.plant), edge = this.material(p.leaf);
+        for (let i = 0; i < 6; i++) {
+          const h = 0.6 + (i * 37 % 5) * 0.09, a = i * 1.1;
+          const part = this.mesh(new THREE.ConeGeometry(0.05, h, 4), i % 2 ? edge : blade, [x + 0.5 + Math.cos(a) * 0.08, 0.36 + h / 2, y + 0.5 + Math.sin(a) * 0.08]);
+          part.rotation.set(Math.sin(a) * 0.15, a, Math.cos(a) * 0.15); part.scale.set(1, 1, 0.35);
+        }
+        break;
+      }
+      case 'lamp': {
+        // A floor lamp: base, pole and a fabric shade with a bulb; lit at night.
+        const metal = this.material(p.ink, { roughness: 0.4 });
+        this.mesh(new THREE.CylinderGeometry(0.17, 0.19, 0.04, 16), metal, [x + 0.5, 0.02, y + 0.5]);
+        this.mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.36, 6), metal, [x + 0.5, 0.7, y + 0.5]);
+        const shadeMaterial = this.material(p.lamp, { emissive: color(p.lamp), emissiveIntensity: 0, side: THREE.DoubleSide, roughness: 1 });
+        this.mesh(new THREE.CylinderGeometry(0.16, 0.24, 0.3, 14, 1, true), shadeMaterial, [x + 0.5, 1.48, y + 0.5], this.room, false);
+        const light = new THREE.PointLight(color(p.lamp), 0, 5, 1.5);
+        light.position.set(x + 0.5, 1.35, y + 0.5);
+        this.room.add(light);
+        this.lamps.push({ shade: shadeMaterial, light });
         break;
       }
       case 'board': break; // Built with its wall.

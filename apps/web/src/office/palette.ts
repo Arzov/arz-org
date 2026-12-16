@@ -1,7 +1,7 @@
 /** The office colors, read from the `--office-*` design tokens of the current theme and turned into RGB the canvas can shade. */
 export type RGB = [number, number, number];
 
-const NAMES = ['backdrop', 'floor', 'floor-alt', 'wall', 'trim', 'window', 'desk', 'wood', 'screen', 'glow', 'plant', 'fabric', 'ink', 'face', 'alert', 'warn', 'ok'] as const;
+const NAMES = ['backdrop', 'floor', 'floor-alt', 'wall', 'trim', 'window', 'desk', 'wood', 'screen', 'glow', 'plant', 'fabric', 'ink', 'face', 'alert', 'warn', 'ok', 'lamp', 'leaf', 'pot', 'art'] as const;
 export type PaletteName = typeof NAMES[number];
 export type Palette = Record<PaletteName, RGB> & { agents: RGB[] };
 
@@ -10,6 +10,7 @@ const FALLBACK: Palette = {
   backdrop: [248, 249, 251], floor: [238, 239, 242], 'floor-alt': [243, 244, 246], wall: [229, 231, 235], trim: [209, 213, 219], window: [219, 234, 254],
   desk: [255, 255, 255], wood: [205, 175, 140], screen: [31, 33, 38], glow: [96, 150, 250], plant: [52, 160, 100], fabric: [147, 180, 245],
   ink: [31, 33, 38], face: [255, 255, 255], alert: [225, 72, 72], warn: [230, 170, 40], ok: [52, 160, 100],
+  lamp: [250, 225, 160], leaf: [70, 150, 100], pot: [200, 150, 120], art: [210, 120, 110],
   agents: [[59, 110, 240], [52, 160, 100], [230, 170, 40], [139, 92, 246], [234, 120, 50], [147, 180, 245]],
 };
 

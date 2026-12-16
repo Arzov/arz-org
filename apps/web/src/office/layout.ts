@@ -1,6 +1,7 @@
 /** The office floor plan, built from the organization chart so every agent has a desk, whatever the team size. */
 
-export type ObjectKind = 'desk' | 'coffee' | 'sofa' | 'plant' | 'board' | 'shelf' | 'table';
+/** `lamp`: a floor lamp (lit in the dark theme); `monstera` and `snake`: big floor plants; `plant`: a potted plant. */
+export type ObjectKind = 'desk' | 'coffee' | 'sofa' | 'plant' | 'monstera' | 'snake' | 'lamp' | 'board' | 'shelf' | 'table';
 export interface OfficeObject { kind: ObjectKind; x: number; y: number; w: number; d: number; owner?: string; lead?: boolean }
 export interface Desk { key: string; lead: boolean; desk: [number, number]; seat: [number, number] }
 export interface Layout {
@@ -54,7 +55,11 @@ export function buildLayout(agents: { key: string; reportsTo?: string | null }[]
   objects.push({ kind: 'sofa', x: lounge, y: rows - 1, w: 3, d: 1 });
   objects.push({ kind: 'table', x: lounge + 1, y: rows - 3, w: 1, d: 1 });
   objects.push({ kind: 'shelf', x: 0, y: rows - 4, w: 1, d: 2 });
-  for (const [x, y] of [[cols - 1, rows - 1], [0, 0], [cols - 1, 1], [0, rows - 1]] as const) objects.push({ kind: 'plant', x, y, w: 1, d: 1 });
+  for (const [x, y] of [[cols - 1, 1], [0, rows - 1]] as const) objects.push({ kind: 'plant', x, y, w: 1, d: 1 });
+  // Interior: big plants in the corners, a snake plant by the shelf, floor lamps beside the sofa and in the work area.
+  objects.push({ kind: 'monstera', x: 0, y: 0, w: 1, d: 1 }, { kind: 'monstera', x: cols - 1, y: rows - 1, w: 1, d: 1 });
+  objects.push({ kind: 'snake', x: 0, y: rows - 5, w: 1, d: 1 });
+  objects.push({ kind: 'lamp', x: lounge - 1, y: rows - 1, w: 1, d: 1 }, { kind: 'lamp', x: cols - 1, y: rows - 3, w: 1, d: 1 });
   const idle: Layout['idle'] = [
     { at: [cols - 2, 4] }, { at: [cols - 2, 5] },
     { at: [lounge, rows - 1], sit: true }, { at: [lounge + 1, rows - 1], sit: true }, { at: [lounge + 2, rows - 1], sit: true },
