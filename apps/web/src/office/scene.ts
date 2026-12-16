@@ -1,13 +1,21 @@
 /**
- * The agent office in 3D (three.js): a warm diorama-style interior seen through an isometric orthographic camera, rendered smooth
- * with filmic tone mapping and soft shadows, with friendly robots that walk A* paths between their desk, the approvals board and
- * the lounge as their state changes. The interior itself is built in `interior.ts`. Name tags are HTML laid over the canvas, so
- * they use the app's own styles and theme.
+ * The agent office in 3D (three.js): a warm corner-studio diorama seen through an isometric orthographic camera, rendered with
+ * filmic tone mapping, soft shadows, ambient occlusion and a soft environment light (and a gentle bloom on lamps at night),
+ * with chibi figures that walk A* paths between their desk, the approvals board and the lounge as their state changes. The
+ * interior is built in `interior.ts`, the figures in `figure.ts`. Name tags are HTML laid over the canvas, so they use the
+ * app's own styles and theme.
  */
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { intentFor, type Effect, type OfficeAgent, type OfficeState, type Pose } from './behavior';
-import { buildInterior, color, WALL_H, type Interior } from './interior';
+import { makeFigure, SEAT_LIFT, SIGN_Y, TAG_Y, type Figure } from './figure';
+import { buildInterior, color, SIT_IN, WALL_H, type Interior } from './interior';
 import { walkable, type Layout } from './layout';
 import { findPath } from './path';
 import { lightness, type Palette, type RGB } from './palette';
@@ -15,9 +23,8 @@ import { lightness, type Palette, type RGB } from './palette';
 export interface SceneAgent { key: string; name: string; color: RGB }
 
 const SPEED = 2.2; // tiles per second
-/** Robots are a bit larger than life next to the furniture, so faces and poses read from afar. */
-const ROBOT_SCALE = 1.4;
-const SEAT_LIFT = 0.07;
+/** Figures are a bit larger than life next to the furniture, so faces and poses read from afar. */
+const ROBOT_SCALE = 1.35;
 const at = (x: number, y: number) => new THREE.Vector3(x + 0.5, 0, y + 0.5);
 
 interface Robot {
@@ -25,7 +32,7 @@ interface Robot {
   group: THREE.Group; body: THREE.Group; head: THREE.Group;
   armL: THREE.Group; armR: THREE.Group; legL: THREE.Group; legR: THREE.Group;
   eyes: THREE.Mesh[]; bang: THREE.Group; dots: THREE.Group; swirl: THREE.Mesh;
-  materials: { body: THREE.MeshStandardMaterial; light: THREE.MeshStandardMaterial; shell: THREE.MeshStandardMaterial; eye: THREE.MeshStandardMaterial };
+  figure: Figure;
   tag: HTMLElement;
   x: number; y: number; path: [number, number][]; arrive?: () => void;
   heading: number; pose: Pose; effect: Effect; state: OfficeState;
@@ -34,6 +41,9 @@ interface Robot {
 
 export class OfficeScene {
   private renderer: THREE.WebGLRenderer | null = null;
+  private composer: EffectComposer | null = null;
+  private ao: GTAOPass | null = null;
+  private bloom: UnrealBloomPass | null = null;
   private interior: Interior | null = null;
   private scene = new THREE.Scene();
   private camera = new THREE.OrthographicCamera(-5, 5, 5, -5, 0.1, 200);
@@ -63,7 +73,7 @@ export class OfficeScene {
       this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'low-power' });
     } catch { this.renderer = null; }
     if (!this.renderer) return;
-    this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    this.renderer.setPixelRatio(Math.min(1.75, window.devicePixelRatio || 1));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.shadowMap.enabled = true;
@@ -74,6 +84,22 @@ export class OfficeScene {
     this.sun.shadow.normalBias = 0.02;
     this.sun.shadow.radius = 5;
     this.scene.add(this.hemi, this.sun, this.sun.target, this.room, this.links);
+    // A soft studio environment for gentle reflections and fill, then ambient occlusion in the corners and under things.
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    pmrem.dispose();
+    try {
+      const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
+      this.composer = new EffectComposer(this.renderer, target);
+      this.composer.addPass(new RenderPass(this.scene, this.camera));
+      this.ao = new GTAOPass(this.scene, this.camera, 1, 1);
+      this.ao.updateGtaoMaterial({ radius: 0.35, distanceExponent: 1.4, thickness: 1.2, scale: 1.1, samples: 16 });
+      this.ao.blendIntensity = 0.9;
+      this.composer.addPass(this.ao);
+      this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.35, 0.5, 0.82);
+      this.composer.addPass(this.bloom);
+      this.composer.addPass(new OutputPass());
+    } catch { this.composer = null; }
     this.bind();
   }
 
@@ -129,6 +155,8 @@ export class OfficeScene {
     if (!this.renderer || !this.layout) return;
     const width = this.canvas.clientWidth || 640, height = this.canvas.clientHeight || 420;
     this.renderer.setSize(width, height, false);
+    this.composer?.setPixelRatio(this.renderer.getPixelRatio());
+    this.composer?.setSize(width, height);
     this.target.set(this.layout.cols / 2, 0.4, this.layout.rows / 2);
     this.camera.zoom = 1;
     this.placeCamera();
@@ -139,7 +167,7 @@ export class OfficeScene {
     const view = corners.map(corner => corner.applyMatrix4(this.camera.matrixWorldInverse));
     const xs = view.map(point => point.x), ys = view.map(point => point.y);
     const w = Math.max(...xs) - Math.min(...xs), h = Math.max(...ys) - Math.min(...ys);
-    const aspect = width / height, margin = 1.08;
+    const aspect = width / height, margin = 1.04;
     const halfH = Math.max(h, w / aspect) * margin / 2;
     Object.assign(this.camera, { left: -halfH * aspect, right: halfH * aspect, top: halfH, bottom: -halfH });
     // Center on the room's middle in view space.
@@ -168,7 +196,7 @@ export class OfficeScene {
       if (document.visibilityState === 'hidden') return;
       this.time += dt;
       this.update(dt);
-      this.renderer!.render(this.scene, this.camera);
+      if (this.composer) this.composer.render(dt); else this.renderer!.render(this.scene, this.camera);
       this.placeTags();
     };
     this.frame = requestAnimationFrame(loop);
@@ -185,13 +213,15 @@ export class OfficeScene {
       const material = mesh.material as THREE.Material | THREE.Material[] | undefined;
       if (Array.isArray(material)) material.forEach(entry => entry.dispose()); else material?.dispose();
     });
+    this.composer?.dispose();
+    this.scene.environment?.dispose();
     this.renderer?.dispose();
   }
 
   // ——— Camera ———
 
   private placeCamera() {
-    const elevation = 0.78, distance = 40;
+    const elevation = 0.72, distance = 40;
     this.camera.position.set(this.target.x + Math.sin(this.azimuth) * distance, this.target.y + distance * elevation, this.target.z + Math.cos(this.azimuth) * distance);
     this.camera.lookAt(this.target);
     this.camera.updateMatrixWorld();
@@ -238,14 +268,16 @@ export class OfficeScene {
     // Day: soft sky light and a warm sun. Night: a cool moon and low fill, and the lamps light the room.
     this.hemi.color = color(dark ? p.window : [255, 248, 236]);
     this.hemi.groundColor = color(p.floor);
-    this.hemi.intensity = dark ? 1.3 : 1.6;
-    this.sun.intensity = dark ? 0.55 : 1.9;
-    this.sun.color = new THREE.Color(dark ? 0xaabbff : 0xffeacc);
-    this.renderer!.toneMappingExposure = dark ? 1.35 : 1.0;
+    this.hemi.intensity = dark ? 0.5 : 0.9;
+    this.sun.intensity = dark ? 0.35 : 2.4;
+    this.sun.color = new THREE.Color(dark ? 0x9fb0ff : 0xffe6c4);
+    this.scene.environmentIntensity = dark ? 0.12 : 0.45;
+    this.renderer!.toneMappingExposure = dark ? 1.25 : 1.0;
+    if (this.bloom) { this.bloom.enabled = dark; this.bloom.strength = 0.45; }
     this.interior = buildInterior(this.room, layout, p, new Map([...this.robots.values()].map(robot => [robot.key, robot.tint])), dark);
     for (const lamp of this.interior.lamps) {
-      lamp.shade.emissiveIntensity = dark ? 2.2 : 0.2;
-      if (lamp.light) lamp.light.intensity = dark ? 3.4 : 0;
+      lamp.shade.emissiveIntensity = dark ? (lamp.glow ?? 2.4) : 0.15;
+      if (lamp.light) lamp.light.intensity = dark ? (lamp.power ?? 3) : 0;
     }
     this.placeCamera();
     this.paintScreens();
@@ -283,47 +315,19 @@ export class OfficeScene {
 
   private makeRobot(entry: SceneAgent, seat: [number, number]): Robot {
     const p = this.palette;
-    const materials = {
-      body: this.material(entry.color, { roughness: 0.45 }),
-      light: this.material(entry.color, { emissive: color(entry.color), emissiveIntensity: 0.9, roughness: 0.3 }),
-      shell: this.material(p.face, { roughness: 0.35 }),
-      eye: this.material(p.glow, { emissive: color(p.glow), emissiveIntensity: 1.2 }),
-    };
-    const visor = this.material(p.ink, { roughness: 0.15, metalness: 0.1 });
-    const eyeMaterial = materials.eye;
-    const group = new THREE.Group(), body = new THREE.Group(), head = new THREE.Group();
-    group.add(body);
-    const limb = (radius: number, length: number, material: THREE.Material, pivot: [number, number, number]) => {
-      const joint = new THREE.Group(); joint.position.set(...pivot);
-      const part = this.mesh(new THREE.CapsuleGeometry(radius, length, 4, 10), material, [0, -length / 2 - radius * 0.6, 0], joint);
-      part.userData.robot = entry.key;
-      body.add(joint);
-      return joint;
-    };
-    const legL = limb(0.055, 0.14, materials.body, [-0.08, 0.27, 0]), legR = limb(0.055, 0.14, materials.body, [0.08, 0.27, 0]);
-    const torso = this.mesh(new THREE.CapsuleGeometry(0.17, 0.14, 6, 16), materials.body, [0, 0.45, 0], body);
-    this.mesh(new THREE.SphereGeometry(0.045, 12, 10), materials.light, [0, 0.47, 0.16], body, false);
-    const armL = limb(0.045, 0.17, materials.body, [-0.22, 0.56, 0]), armR = limb(0.045, 0.17, materials.body, [0.22, 0.56, 0]);
-    head.position.set(0, 0.84, 0);
-    body.add(head);
-    const shell = this.mesh(new THREE.SphereGeometry(0.21, 24, 18), materials.shell, [0, 0, 0], head);
-    shell.scale.set(1.08, 0.94, 1);
-    const face = this.mesh(this.rounded(0.3, 0.18, 0.08, 0.06), visor, [0, -0.01, 0.17], head, false);
-    const eyes = [-0.06, 0.06].map(dx => this.mesh(new THREE.CapsuleGeometry(0.022, 0.03, 4, 8), eyeMaterial, [dx, 0, 0.215], head, false));
-    this.mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.12, 6), materials.shell, [0, 0.25, 0], head, false);
-    this.mesh(new THREE.SphereGeometry(0.04, 12, 10), materials.light, [0, 0.32, 0], head, false);
-    for (const side of [-1, 1]) this.mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.04, 14), materials.body, [side * 0.225, 0, 0], head, false).rotation.z = Math.PI / 2;
-    for (const part of [torso, shell, face, ...eyes]) part.userData.robot = entry.key;
+    const figure = makeFigure(this.robots.size, entry.color, p);
+    const { group, body, head, armL, armR, legL, legR, eyes } = figure;
+    group.traverse(object => { object.userData.robot = entry.key; });
     // Over-the-head signs: "!" when a click is awaited, three dots while working, a swirl when stuck.
     const bang = new THREE.Group();
     const alert = this.material(p.alert, { emissive: color(p.alert), emissiveIntensity: 0.6 });
     this.mesh(this.rounded(0.07, 0.22, 0.07, 0.03), alert, [0, 0.08, 0], bang, false);
     this.mesh(new THREE.SphereGeometry(0.045, 12, 10), alert, [0, -0.1, 0], bang, false);
-    bang.position.set(0, 1.45, 0); bang.visible = false; group.add(bang);
+    bang.position.set(0, SIGN_Y + 0.1, 0); bang.visible = false; group.add(bang);
     const dots = new THREE.Group();
     for (let i = 0; i < 3; i++) this.mesh(new THREE.SphereGeometry(0.035, 10, 8), this.material(p.glow, { emissive: color(p.glow), emissiveIntensity: 1 }), [(i - 1) * 0.1, 0, 0], dots, false);
-    dots.position.set(0, 1.35, 0); dots.visible = false; group.add(dots);
-    const swirl = this.mesh(new THREE.TorusGeometry(0.12, 0.022, 8, 24, Math.PI * 1.5), this.material(p.warn, { emissive: color(p.warn), emissiveIntensity: 0.5 }), [0, 1.38, 0], group, false);
+    dots.position.set(0, SIGN_Y, 0); dots.visible = false; group.add(dots);
+    const swirl = this.mesh(new THREE.TorusGeometry(0.12, 0.022, 8, 24, Math.PI * 1.5), this.material(p.warn, { emissive: color(p.warn), emissiveIntensity: 0.5 }), [0, SIGN_Y, 0], group, false);
     swirl.rotation.x = Math.PI / 2; swirl.visible = false;
     group.position.copy(at(...seat));
     group.scale.setScalar(ROBOT_SCALE);
@@ -334,17 +338,14 @@ export class OfficeScene {
     tag.querySelector('span')!.textContent = entry.name;
     tag.addEventListener('click', () => { this.select(entry.key); this.options.onSelect(entry.key); });
     this.overlay.appendChild(tag);
-    return { key: entry.key, name: entry.name, tint: entry.color, group, body, head, armL, armR, legL, legR, eyes, bang, dots, swirl, materials, tag,
+    return { key: entry.key, name: entry.name, tint: entry.color, group, body, head, armL, armR, legL, legR, eyes, bang, dots, swirl, figure, tag,
       x: seat[0], y: seat[1], path: [], heading: 0, pose: 'sit', effect: null, state: 'idle', spot: null, until: 0, cheerUntil: 0, blinkAt: Math.random() * 4, phase: Math.random() * 6 };
   }
 
-  private paintRobot(robot: Robot) {
-    const tint = color(robot.tint);
-    robot.materials.body.color = tint;
-    robot.materials.light.color = tint; robot.materials.light.emissive = tint;
-    robot.materials.shell.color = color(this.palette.face);
-    robot.materials.eye.color = color(this.palette.glow); robot.materials.eye.emissive = color(this.palette.glow);
-  }
+  private paintRobot(robot: Robot) { robot.figure.paint(this.palette, robot.tint); }
+
+  /** The way an agent looks when it sits at its desk (or straight at the viewer when it has none). */
+  private deskFace(robot: Robot) { return this.layout?.desks.get(robot.key)?.face ?? this.azimuth; }
 
   // ——— Behavior ———
 
@@ -359,9 +360,9 @@ export class OfficeScene {
     if (celebrate) robot.cheerUntil = this.time + 2.6;
     const settle = () => {
       robot.pose = intent.pose; robot.effect = intent.effect;
-      // At the desk the robot faces the room over its laptop; at the board it faces the board.
-      robot.heading = robot.state === 'waiting' ? Math.PI : 0;
-      if (celebrate) { robot.heading = 0; this.burst(robot); }
+      // At the desk the agent faces its monitor; waiting by the board or celebrating, it turns to the viewer (the person).
+      robot.heading = intent.pose === 'sit' ? this.deskFace(robot) : this.azimuth;
+      if (celebrate) { robot.heading = this.azimuth; this.burst(robot); }
     };
     if (intent.target) this.walk(robot, intent.target, instant || this.options.reducedMotion(), settle);
     else settle();
@@ -373,7 +374,7 @@ export class OfficeScene {
     const free = layout.idle.map((_, index) => index).filter(index => !taken.has(index));
     const home = layout.desks.get(robot.key)?.seat;
     if (!free.length || Math.random() < 0.3 || this.options.reducedMotion() || instant) {
-      if (home) this.walk(robot, home, instant || this.options.reducedMotion(), () => { robot.pose = 'sit'; robot.heading = 0; });
+      if (home) this.walk(robot, home, instant || this.options.reducedMotion(), () => { robot.pose = 'sit'; robot.heading = this.deskFace(robot); });
       robot.until = this.time + 8 + Math.random() * 10;
       return;
     }
@@ -396,7 +397,7 @@ export class OfficeScene {
   private burst(robot: Robot) {
     if (this.options.reducedMotion()) return;
     const colors = [...this.palette.agents, this.palette.warn, this.palette.ok];
-    const origin = robot.group.position.clone().setY(1.2 * ROBOT_SCALE);
+    const origin = robot.group.position.clone().setY(1.5 * ROBOT_SCALE);
     for (let i = 0; i < 36; i++) {
       const mesh = this.mesh(new THREE.BoxGeometry(0.05, 0.05, 0.015), this.material(colors[i % colors.length]!, { emissive: color(colors[i % colors.length]!), emissiveIntensity: 0.3 }), [origin.x, origin.y, origin.z], this.scene, false);
       const angle = Math.random() * Math.PI * 2, speed = 1.2 + Math.random() * 1.6;
@@ -442,7 +443,7 @@ export class OfficeScene {
     for (const line of this.links.children as THREE.Line[]) {
       const from = this.robots.get(line.userData.from), to = this.robots.get(line.userData.to);
       if (!from || !to) continue;
-      line.geometry.setFromPoints([from.group.position.clone().setY(1.15 * ROBOT_SCALE), to.group.position.clone().setY(1.15 * ROBOT_SCALE)]);
+      line.geometry.setFromPoints([from.group.position.clone().setY(1.4 * ROBOT_SCALE), to.group.position.clone().setY(1.4 * ROBOT_SCALE)]);
       line.computeLineDistances();
     }
     this.confetti = this.confetti.filter(piece => {
@@ -461,8 +462,9 @@ export class OfficeScene {
     const t = this.time + robot.phase;
     const sitting = robot.pose === 'sit' && !moving;
     const position = at(robot.x, robot.y);
-    // Seated at a desk, the robot sits a little back on the chair.
-    if (sitting && this.layout?.desks.get(robot.key)?.seat.join() === `${robot.x},${robot.y}`) position.z -= 0.02;
+    // Seated at its desk, the agent's chair is pulled in toward the desk.
+    const desk = this.layout?.desks.get(robot.key);
+    if (sitting && desk && desk.seat[0] === robot.x && desk.seat[1] === robot.y) { position.x += Math.sin(desk.face) * SIT_IN; position.z += Math.cos(desk.face) * SIT_IN; }
     robot.group.position.copy(position);
     // Turn smoothly toward the heading.
     const current = robot.group.rotation.y;
@@ -477,7 +479,7 @@ export class OfficeScene {
     robot.legR.rotation.x = sitting ? -Math.PI / 2 : -swing * 0.6;
     let armL = -swing * 0.5, armR = swing * 0.5, armLz = 0.08, armRz = -0.08;
     if (!moving) {
-      if (robot.effect === 'type') { armL = armR = -1.2; if (!still) { armL += Math.sin(t * 18) * 0.12; armR += Math.sin(t * 18 + 1.6) * 0.12; } }
+      if (robot.effect === 'type') { armL = armR = -0.95; if (!still) { armL += Math.sin(t * 18) * 0.12; armR += Math.sin(t * 18 + 1.6) * 0.12; } }
       if (robot.effect === 'hand') { armR = -Math.PI * 0.92 + (still ? 0 : Math.sin(t * 6) * 0.15); armRz = 0.15; }
       if (robot.effect === 'sweat') { armL = armR = -0.3; }
       if (cheering) { armL = armR = -Math.PI * 0.85; armLz = -0.4; armRz = 0.4; }
@@ -491,15 +493,15 @@ export class OfficeScene {
     for (const eye of robot.eyes) eye.scale.y = blinking ? 0.15 : 1;
     const sign = robot.effect === 'hand' && !moving;
     robot.bang.visible = sign;
-    if (sign) { robot.bang.position.y = 1.48 + (still ? 0 : Math.sin(t * 4) * 0.05); robot.bang.rotation.y = -robot.group.rotation.y + this.azimuth; }
+    if (sign) { robot.bang.position.y = SIGN_Y + 0.12 + (still ? 0 : Math.sin(t * 4) * 0.05); robot.bang.rotation.y = -robot.group.rotation.y + this.azimuth; }
     robot.dots.visible = robot.effect === 'type' && !moving;
     if (robot.dots.visible) {
-      robot.dots.position.y = 1.36 + (sitting ? SEAT_LIFT : 0);
+      robot.dots.position.y = SIGN_Y + (sitting ? SEAT_LIFT : 0);
       robot.dots.rotation.y = -robot.group.rotation.y + this.azimuth;
       robot.dots.children.forEach((dot, index) => { dot.position.y = still ? 0 : Math.max(0, Math.sin(t * 6 - index * 0.9)) * 0.06; });
     }
     robot.swirl.visible = robot.effect === 'sweat' && !moving;
-    if (robot.swirl.visible) { robot.swirl.rotation.z = still ? 0 : t * 4; robot.swirl.position.y = 1.38 + (sitting ? SEAT_LIFT : 0); }
+    if (robot.swirl.visible) { robot.swirl.rotation.z = still ? 0 : t * 4; robot.swirl.position.y = SIGN_Y + (sitting ? SEAT_LIFT : 0); }
   }
 
   // ——— Tags and input ———
@@ -510,7 +512,7 @@ export class OfficeScene {
     const placed: [number, number, number, number][] = [];
     const order = [...this.robots.values()].sort((left, right) => Number(right.key === this.selected) - Number(left.key === this.selected) || rank(right.state) - rank(left.state));
     for (const robot of order) {
-      point.copy(robot.group.position).setY((robot.body.position.y + 1.72) * ROBOT_SCALE);
+      point.copy(robot.group.position).setY((robot.body.position.y + TAG_Y) * ROBOT_SCALE);
       point.project(this.camera);
       const visible = point.z < 1 && point.x > -1.2 && point.x < 1.2 && point.y > -1.2 && point.y < 1.2;
       robot.tag.hidden = !visible;
