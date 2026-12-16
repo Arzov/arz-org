@@ -235,7 +235,7 @@ describe('runtime catalog', () => {
       // Claude's unreadable answer is retried once after 500 ms before the refresh settles.
       await new Promise(resolve => setTimeout(resolve, 700));
       const after = await catalog.options();
-      expect(after.map(option => [option.harness, option.installed, option.connected, option.models.length])).toEqual([['claude', true, true, 3], ['codex', true, true, 1], ['opencode', true, true, 1]]);
+      expect(after.map(option => [option.harness, option.installed, option.connected, option.models.length])).toEqual([['claude', true, true, 4], ['codex', true, true, 1], ['opencode', true, true, 1]]);
       expect(await readFile(join(cacheDir, 'runtimes.json'), 'utf8')).toBe(saved);
     } finally { await rm(cacheDir, { recursive: true, force: true }); }
   });
@@ -244,7 +244,7 @@ describe('runtime catalog', () => {
     const run: CommandRunner = vi.fn(async (command: string, args: string[]) => command === 'codex' && args[0] === 'debug' ? { code: 0, stdout: 'garbage' } : null);
     const catalog = createRuntimeCatalog({ run, ttlMs: 60_000 });
     const first = await catalog.options();
-    expect(first.map((option) => [option.harness, option.installed, option.models.length])).toEqual([['claude', false, 3], ['codex', true, 1], ['opencode', false, 0]]);
+    expect(first.map((option) => [option.harness, option.installed, option.models.length])).toEqual([['claude', false, 4], ['codex', true, 1], ['opencode', false, 0]]);
     const calls = (run as ReturnType<typeof vi.fn>).mock.calls.length;
     await catalog.options();
     expect((run as ReturnType<typeof vi.fn>).mock.calls.length).toBe(calls);
