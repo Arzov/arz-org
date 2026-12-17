@@ -36,6 +36,17 @@ export function createOpenCodeCredentials(home: string) {
       return Object.entries(await read()).map(([provider, entry]) => ({ provider, type: typeof entry?.type === 'string' ? entry.type : 'unknown' }))
         .sort((left, right) => left.provider.localeCompare(right.provider));
     },
+    /**
+     * The person's keys as OpenCode provider options, for its injected configuration. OpenCode 2 keeps credentials in its own
+     * store and only takes a key interactively, so Zorg keeps them here and passes them to each CLI call. Server-internal use only.
+     */
+    async providers(): Promise<Record<string, { options: { apiKey: string } }>> {
+      const entries = Object.entries(await read()).flatMap(([provider, entry]) => {
+        const key = apiKey(entry as { type?: unknown; key?: unknown });
+        return key && PROVIDER.test(provider) ? [[provider, { options: { apiKey: key } }] as const] : [];
+      });
+      return Object.fromEntries(entries);
+    },
     /** Server-internal use only: retrieve a provider key for its authenticated read-only usage request. */
     async getApiKey(provider: string): Promise<string | null> {
       if (!PROVIDER.test(provider)) return null;

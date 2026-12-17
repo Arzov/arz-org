@@ -371,6 +371,7 @@ export const agentVersion = pgTable('agent_version', {
   name: text('name').notNull(),
   description: text('description').notNull(),
   reportsTo: text('reports_to'),
+  avatar: text('avatar'),
   skills: jsonb('skills').$type<string[]>().notNull().default([]),
   instructions: text('instructions').notNull(),
   authorId: text('author_id').notNull().references(() => user.id),

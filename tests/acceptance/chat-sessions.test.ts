@@ -416,6 +416,24 @@ describe('chat sessions with a primary agent through Claude Code', () => {
     expect(current.runs.filter((run: { agentKey: string }) => run.agentKey === 'worker')).toEqual([expect.objectContaining({ status: 'failed', error: 'Delegation did not finish before the CEO run ended' })]);
   });
 
+  it('closes OpenCode background delegations as done when the run succeeds, and retries once without an effort the model lacks', async () => {
+    const { id } = await session();
+    // OpenCode 2 subagents report back to the primary in the background; the run only ends once they have.
+    script = scripted([{ kind: 'session', sessionId: 'ses_1' }, { kind: 'delegation-started', ref: 'tool-1', agentType: 'worker', description: 'Background job' }, { kind: 'text', agent: 'ceo', text: 'The worker said PONG' }]);
+    await send(id, { body: 'Delegate', harness: 'opencode', model: 'opencode/big-pickle' });
+    expect((await settled(id)).runs.filter((run: { agentKey: string }) => run.agentKey === 'worker')).toEqual([expect.objectContaining({ status: 'succeeded' })]);
+    // A model without the chosen variant is refused before anything runs: the turn is tried once more with the model's default.
+    calls.length = 0;
+    script = async (input) => calls.length === 1
+      ? { exitCode: 1, failure: 'Variant unavailable for opencode/big-pickle: high' }
+      : scripted([{ kind: 'text', agent: 'ceo', text: 'Done on the default effort' }])(input);
+    await send(id, { body: 'Think hard', harness: 'opencode', model: 'opencode/big-pickle', effort: 'high' });
+    const current = await settled(id);
+    expect(calls.map((call) => call.invocation.args.find((arg: string) => arg.startsWith('opencode/big-pickle')))).toEqual(['opencode/big-pickle#high', 'opencode/big-pickle']);
+    expect(current.runs.at(-1)).toMatchObject({ status: 'succeeded' });
+    expect(current.activity.map((entry: { text: string }) => entry.text)).toContain('This model has no "high" effort; running with its default.');
+  });
+
   it('records failed delegations, runner exceptions and sanitizes storage failures', async () => {
     const { id } = await session();
     script = scripted([{ kind: 'delegation-started', ref: 'w3', agentType: 'worker', description: 'Fails' }, { kind: 'delegation-finished', ref: 'w3', succeeded: false, summary: '' }]);

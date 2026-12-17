@@ -3,7 +3,8 @@ export const HARNESSES = ['claude', 'codex', 'opencode'] as const;
 export type Harness = typeof HARNESSES[number];
 export const HARNESS_NAMES: Record<Harness, string> = { claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode' };
 
-export const CLAUDE_MODELS = ['opus', 'sonnet', 'haiku'] as const;
+/** Claude Code aliases for its latest models; `opus` stays first, the default for new chats. */
+export const CLAUDE_MODELS = ['opus', 'fable', 'sonnet', 'haiku'] as const;
 /** Every effort level a harness accepts; models may support a subset (see runtime options). */
 export const HARNESS_EFFORTS: Record<Harness, readonly string[]> = {
   claude: ['low', 'medium', 'high', 'xhigh', 'max'],

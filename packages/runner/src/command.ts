@@ -20,16 +20,17 @@ export function createLimiter(size: number) {
 /** A command that was killed or aborted (a signal, or a crash such as exit 134) says nothing about the account it was asked about. */
 export const commandCrashed = (result: CommandResult) => result.code === null || result.code >= 128;
 
-export type CommandRunner = (command: string, args: string[], options?: { stdin?: string; until?: (stdout: string) => boolean }) => Promise<CommandResult | null>;
+/** `env` adds variables for this one call (for example a CLI's injected configuration). */
+export type CommandRunner = (command: string, args: string[], options?: { stdin?: string; until?: (stdout: string) => boolean; env?: Record<string, string> }) => Promise<CommandResult | null>;
 
 export function createCommandRunner(options: { spawn?: SpawnProcess; env?: NodeJS.ProcessEnv; timeoutMs?: number; limiter?: ReturnType<typeof createLimiter> } = {}): CommandRunner {
   const spawn = options.spawn ?? (nodeSpawn as unknown as SpawnProcess);
   const env = runnerEnvironment(options.env ?? process.env);
   const timeoutMs = options.timeoutMs ?? 30_000;
-  const execute: CommandRunner = (command, args, { stdin = '', until } = {}) => new Promise((resolve) => {
+  const execute: CommandRunner = (command, args, { stdin = '', until, env: extra } = {}) => new Promise((resolve) => {
     let stdout = '';
     let stderr = '';
-    const child = spawn(command, args, { cwd: env.HOME ?? '/', env, stdio: ['pipe', 'pipe', 'pipe'] });
+    const child = spawn(command, args, { cwd: env.HOME ?? '/', env: extra ? { ...env, ...extra } : env, stdio: ['pipe', 'pipe', 'pipe'] });
     // A CLI that exits before reading its input makes the write fail (EPIPE); unhandled, that would crash the whole server.
     child.stdin.on('error', () => undefined);
     const timer = setTimeout(() => child.kill('SIGTERM'), timeoutMs);

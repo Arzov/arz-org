@@ -49,6 +49,20 @@ describe('organization definitions in the database', () => {
     expect((await call('GET', '/api/agents/missing', member)).statusCode).toBe(404);
   });
 
+  it('shares the chosen avatar with members and preserves it across edits from older clients', async () => {
+    const created = await call('POST', '/api/agents', admin, { key: 'designer', ...agentBody({ avatar: 'bloom' }) });
+    expect(created.statusCode).toBe(201);
+    expect(created.json().agent.avatar).toBe('bloom');
+    const url = '/api/agents/designer';
+    expect((await call('PUT', url, member, agentBody({ avatar: 'orbit' }))).statusCode).toBe(403);
+    expect((await call('PUT', url, admin, agentBody({ avatar: 'invalid' }))).statusCode).toBe(400);
+    expect((await call('PUT', url, admin, agentBody({ avatar: 'fox-3' }))).statusCode).toBe(400);
+    expect((await call('PUT', url, admin, agentBody())).json().agent.avatar).toBe('bloom');
+    expect((await call('PUT', url, admin, agentBody({ version: 2, avatar: 'orbit-4' }))).statusCode).toBe(200);
+    expect((await call('GET', url, member)).json().agent).toMatchObject({ avatar: 'orbit-4', version: 3 });
+    expect((await call('GET', '/api/catalog', member)).json().agents).toContainEqual(expect.objectContaining({ key: 'designer', avatar: 'orbit-4' }));
+  });
+
   it('lets only admins manage agents, records each change as a closed ORG task, and keeps the organization staffed', async () => {
     expect((await call('POST', '/api/agents', member, { key: 'designer', ...agentBody() })).statusCode).toBe(403);
     const created = await call('POST', '/api/agents', admin, { key: 'designer', ...agentBody({ skills: ['aur-dsn-impeccable'], note: 'UI reviews' }) });

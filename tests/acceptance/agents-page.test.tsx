@@ -49,8 +49,8 @@ describe('agents page', () => {
     expect(screen.getByText('No description yet.')).toBeInTheDocument();
     expect(screen.getByText('Primary')).toBeInTheDocument();
     expect(screen.getByText('Reports to CEO')).toBeInTheDocument();
-    expect(screen.getByText('sdd')).toHaveAttribute('title', 'Specification-driven delivery');
-    expect(screen.getByText('gone-skill')).toBeInTheDocument();
+    expect(screen.queryByText('sdd')).toBeNull();
+    expect(screen.queryByText('gone-skill')).toBeNull();
     expect(screen.queryByText(/proposal|submit for review/i)).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Edit CEO' }));
     const dialog = screen.getByRole('dialog', { name: 'Edit CEO' });
@@ -80,6 +80,89 @@ describe('agents page', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('Saved. Recorded as ORG-12.');
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(changed).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps long descriptions and assigned skills in the editor, with just a summary on the chart', async () => {
+    const description = 'Plans and delegates work across the organization. '.repeat(5).trim();
+    const agent = { ...catalog.agents[0], description };
+    vi.stubGlobal('fetch', vi.fn(async () => json({ agent, instructions: 'Plan.', versions: [] })));
+    render(<AgentsPage data={{ ...catalog, agents: [agent] }} user={admin} onSessionExpired={vi.fn()} onChanged={vi.fn()} />);
+    const card = screen.getByRole('article', { name: 'CEO' });
+    expect(card).toHaveTextContent(/Plans and delegates.*…/);
+    expect(card).not.toHaveTextContent(description);
+    expect(card).not.toHaveTextContent(/Skills|sdd|gone-skill/);
+    await userEvent.click(within(card).getByRole('button', { name: 'Edit CEO' }));
+    await waitFor(() => expect(screen.getByLabelText('What it does')).toHaveValue(description));
+    expect(screen.getByRole('checkbox', { name: 'sdd' })).toBeChecked();
+  });
+
+  it('zooms and pans the hierarchy and can frame it again without changing the catalog', async () => {
+    const changed = vi.fn();
+    render(<AgentsPage data={catalog} user={admin} onSessionExpired={vi.fn()} onChanged={changed} />);
+    const canvas = screen.getByRole('region', { name: 'Organization canvas' });
+    const chart = within(canvas).getByRole('list', { name: 'Organization chart' });
+    const initial = chart.style.transform;
+    await userEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
+    expect(screen.getByText('125%')).toBeInTheDocument();
+    const zoomed = chart.style.transform;
+    expect(zoomed).not.toBe(initial);
+    fireEvent.keyDown(canvas, { key: 'ArrowRight' });
+    expect(chart.style.transform).not.toBe(zoomed);
+    await userEvent.click(screen.getByRole('button', { name: 'Fit the chart' }));
+    expect(chart.style.transform).toBe(initial);
+    expect(changed).not.toHaveBeenCalled();
+  });
+
+  it('keeps old outfits and lets admins pick another outfit when creating an agent', async () => {
+    const storage = 'zorg.office.avatars.org-aurora';
+    localStorage.setItem(storage, JSON.stringify([['ceo', 9], ['worker', 49]]));
+    const fetchMock = vi.fn(async () => json({ task: { identifier: 'ORG-21' } }));
+    vi.stubGlobal('fetch', fetchMock);
+    render(<AgentsPage data={catalog} user={admin} onSessionExpired={vi.fn()} onChanged={vi.fn()} />);
+    expect(within(screen.getByRole('article', { name: 'CEO' })).getByRole('img')).toHaveAttribute('src', '/avatars/cat-1.webp');
+    expect(JSON.parse(localStorage.getItem(storage)!)).toContainEqual(['ceo', 'cat-1']);
+    expect(within(screen.getByRole('article', { name: 'Worker' })).getByRole('img')).toHaveAttribute('src', '/avatars/snap.webp');
+    await userEvent.click(screen.getByRole('button', { name: 'New agent' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Choose avatar' }));
+    const gallery = within(screen.getByRole('group', { name: 'Characters' }));
+    expect(gallery.getAllByRole('img').map(image => image.getAttribute('src'))).toEqual(
+      ['beanie', 'cat', 'bloom', 'snap', 'onyx', 'orbit', 'dusk'].map(id => `/avatars/full/${id}.webp`));
+    for (const character of gallery.getAllByRole('button')) {
+      await userEvent.click(character);
+      const colors = within(screen.getByRole('group', { name: /Outfit color/ }));
+      expect(colors.getAllByRole('button')).toHaveLength(6);
+      expect(new Set(colors.getAllByRole('img').map(image => image.getAttribute('src'))).size).toBe(6);
+    }
+    await userEvent.click(screen.getByRole('button', { name: 'Jinx' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Mint' }));
+    expect(gallery.getByRole('img', { name: 'Jinx' })).toHaveAttribute('src', '/avatars/full/cat-2.webp');
+    for (const label of ['Name', 'What it does', 'Instructions']) fireEvent.change(screen.getByLabelText(label), { target: { value: 'Design' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Save agent' }));
+    expect(sent(fetchMock, '/api/agents', 'POST')).toEqual([expect.objectContaining({ avatar: 'cat-2' })]);
+    localStorage.removeItem(storage);
+  });
+
+  it('previews a character on the card and saves a new choice only when the edit is submitted', async () => {
+    const agent = { ...catalog.agents[0], skills: [], avatar: 'bloom' };
+    const fetchMock = vi.fn(async (_path: string, init?: RequestInit) => init?.method === 'PUT'
+      ? json({ task: { identifier: 'ORG-20' } }) : json({ agent, instructions: 'Plan.', versions: [] }));
+    vi.stubGlobal('fetch', fetchMock);
+    render(<AgentsPage data={{ ...catalog, agents: [agent] }} user={admin} onSessionExpired={vi.fn()} onChanged={vi.fn()} />);
+    const card = within(screen.getByRole('article', { name: 'CEO' }));
+    const portrait = card.getByRole('img', { name: 'Bloom' });
+    await userEvent.click(card.getByRole('button', { name: 'Edit CEO' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Choose avatar' }));
+    expect(screen.getByRole('button', { name: 'Bloom', pressed: true })).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Orbit' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(card.getByRole('img', { name: 'Bloom' })).toBe(portrait);
+    expect(sent(fetchMock, '/api/agents/ceo', 'PUT')).toHaveLength(0);
+    await userEvent.click(card.getByRole('button', { name: 'Edit CEO' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Choose avatar' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Orbit' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Violet' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save agent' }));
+    expect(sent(fetchMock, '/api/agents/ceo', 'PUT')).toEqual([expect.objectContaining({ avatar: 'orbit-4', version: 3 })]);
   });
 
   it('loads one coherent agent version instead of combining stale catalog fields with current instructions', async () => {
@@ -148,7 +231,8 @@ describe('agents page', () => {
     vi.stubGlobal('fetch', vi.fn());
     render(<AgentsPage data={catalog} user={{ ...admin, role: 'collaborator' }} onSessionExpired={vi.fn()} onChanged={vi.fn()} />);
     expect(screen.getByRole('heading', { name: 'CEO' })).toBeInTheDocument();
-    expect(screen.queryByRole('button')).toBeNull();
+    expect(within(screen.getByRole('list', { name: 'Organization chart' })).queryByRole('button')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Zoom in' })).toBeEnabled();
     expect(screen.getByText(/Only admins change agents/)).toBeInTheDocument();
   });
 

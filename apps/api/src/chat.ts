@@ -10,6 +10,7 @@ import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { sandboxed } from '../../../packages/runner/src/sandbox.ts';
 import { adapters, runtimeInstructions, type RuntimeEvent } from '../../../packages/runner/src/adapters.ts';
+import { createOpenCodeCredentials } from '../../../packages/runner/src/opencode-auth.ts';
 import type { AgentRunner } from '../../../packages/runner/src/claude.ts';
 import type { RepositoryAccess } from '../../../packages/runner/src/repository-access.ts';
 import type { PreparedRun } from './workspace.ts';
@@ -195,25 +196,33 @@ export async function registerChatRoutes(server: FastifyInstance, options: {
       // Agents may run commands and change files wherever this host proves it can sandbox them; otherwise they stay read-only.
       const home = personal?.env.HOME;
       const write = !!home && !!(await options.sandbox?.())?.available;
-      const built = adapter.invocation({
-        model, effort: run.effort, sessionRef: run.runtimeSessionId, resume: run.resume, cwd: prepared.cwd, prompt: effectivePrompt, attachments: prepared.attachments,
-        systemPrompt: `${prepared.systemPrompt}\n\n${runtimeInstructions(run.harness, prepared.subagents.map((agent) => agent.key), { write })}${project ? `\n\n${project}` : ''}`, subagents: prepared.subagents, mcp: context?.mcp,
+      // OpenCode 2 no longer reads the person's key file itself: the sender's keys go into the run's injected configuration.
+      const providerKeys = run.harness === 'opencode' && home
+        ? Object.fromEntries(Object.entries(await createOpenCodeCredentials(home).providers().catch(() => ({}))).map(([id, entry]) => [id, entry.options.apiKey]))
+        : undefined;
+      const ready = prepared;
+      const build = (effort: string | null) => adapter.invocation({
+        model, effort, sessionRef: run.runtimeSessionId, resume: run.resume, cwd: ready.cwd, prompt: effectivePrompt, attachments: ready.attachments,
+        systemPrompt: `${ready.systemPrompt}\n\n${runtimeInstructions(run.harness, ready.subagents.map((agent) => agent.key), { write })}${project ? `\n\n${project}` : ''}`, subagents: ready.subagents, mcp: context?.mcp,
         // In the sandbox other homes are not even there; deny rules would only risk blocking the person's own folders.
-        deniedPaths: write ? undefined : personal?.deniedPaths, write,
+        deniedPaths: write ? undefined : personal?.deniedPaths, write, providerKeys,
       });
-      // Run-specific variables (MCP token, OpenCode config) win over the person's base environment.
-      const plain = { ...built, env: { ...personal?.env, ...built.env } };
       // Inside the sandbox the run sees only its own home and folder: the app's data, other homes and the shared temp folder are hidden.
       // Of all worktrees, only the person's own in this organization: /workspaces/<ORG>/<person>.
       const own = write && options.workspacesRoot ? join(options.workspacesRoot, (await persistence.organizations.get(actor.organizationId))!.key, actor.id) : undefined;
       if (own) mkdirSync(own, { recursive: true, mode: 0o700 });
-      const invocation = write ? sandboxed(plain, {
-        uid: process.getuid?.() ?? 1000, gid: process.getgid?.() ?? 1000, home: home!, workspace: prepared.cwd, cwd: prepared.cwd,
+      const wrap = (built: ReturnType<typeof build>) => {
+      // Run-specific variables (MCP token, OpenCode config) win over the person's base environment.
+      const plain = { ...built, env: { ...personal?.env, ...built.env } };
+      return write ? sandboxed(plain, {
+        uid: process.getuid?.() ?? 1000, gid: process.getgid?.() ?? 1000, home: home!, workspace: ready.cwd, cwd: ready.cwd,
         hide: [...options.dataRoot ? [options.dataRoot] : [], dirname(home!), ...options.workspacesRoot ? [options.workspacesRoot] : [], '/tmp'],
         ...own ? { writable: [own] } : {},
         // Claude reads its MCP configuration from a file in the shared temp folder, which the sandbox hides.
         share: context?.mcp?.claudeConfigPath ? [context.mcp.claudeConfigPath] : [],
       }) : plain;
+      };
+      let invocation = wrap(build(run.effort));
       // A momentary provider error before any output is tried again (up to three times in all): nothing was done yet, so repeating is safe.
       let tries = 0;
       let produced = false;
@@ -233,6 +242,13 @@ export async function registerChatRoutes(server: FastifyInstance, options: {
         resultError = null;
         outcome = await attempt();
       }
+      // OpenCode 2 refuses an effort (variant) the chosen model does not offer; nothing ran, so the turn is tried once with the model's default.
+      if (run.harness === 'opencode' && run.effort && !outcome.stopped && !produced && /variant unavailable/i.test(resultError ?? outcome.failure ?? '') && !controller.signal.aborted) {
+        enqueue(() => chat.activity(run, 'ceo', `This model has no "${run.effort}" effort; running with its default.`, now()));
+        invocation = wrap(build(null));
+        resultError = null;
+        outcome = await attempt();
+      }
       stopped = !!outcome.stopped;
       runError = outcome.stopped ? outcome.failure : resultError ?? outcome.failure;
       if (!outcome.stopped && !produced && tries > 1 && isTransientRunError(runError)) runError = `${runError} Tried ${tries} times; the model service may be busy. Send the message again or choose another model.`;
@@ -248,7 +264,7 @@ export async function registerChatRoutes(server: FastifyInstance, options: {
         await persistence.artifacts.forgetRunContext(run.runId);
       }
       catch { runError = 'Generated artifacts could not be saved completely; remaining output retained for recovery'; }
-      try { await chat.finish(run, runError, stopped ? null : classifyRunError(runError), now(), stopped); }
+      try { await chat.finish(run, runError, stopped ? null : classifyRunError(runError), now(), stopped, run.harness === 'opencode'); }
       catch { /* Startup marks runs interrupted if persistence closed during shutdown. */ }
       finally {
         active.delete(run.sessionId); controller.signal.removeEventListener('abort', revokeContext); context?.release();

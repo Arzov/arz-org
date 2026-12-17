@@ -38,7 +38,8 @@ const SECTIONS: { id: Section; title: string; icon: IconComponent; show: string 
   { id: 'local', title: 'Local Connect', icon: Plug, show: 'Show local panel' },
 ];
 
-export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, recheckMs = 45_000, taskDraft, onTaskDraftConsumed }: { catalog: CatalogData; onSessionExpired: () => void; pollMs?: number; retryMs?: number; recheckMs?: number; taskDraft?: TaskChatDraft; onTaskDraftConsumed?: () => void }) {
+/** `openSession`: a chat to show when the page opens (from the agent office), with a nonce so the same chat can be asked again. */
+export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, recheckMs = 45_000, taskDraft, onTaskDraftConsumed, openSession }: { catalog: CatalogData; onSessionExpired: () => void; pollMs?: number; retryMs?: number; recheckMs?: number; taskDraft?: TaskChatDraft; onTaskDraftConsumed?: () => void; openSession?: { id: string; nonce: string } }) {
   const chats = usePanelSettings('chats', 288, 220, 480);
   const preview = usePanelSettings('preview', 520, 320, 960);
   const [section, setSection] = useState<Section>('chats');
@@ -142,6 +143,8 @@ export function Chat({ catalog, onSessionExpired, pollMs, retryMs = 1500, rechec
     // The preview stays beside the conversation; on a phone it covers it, so choosing a chat closes it.
     setError(''); setSelected(id); if (mobile) setViewer(null);
   };
+
+  useEffect(() => { if (openSession) select(openSession.id); }, [openSession?.nonce]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Opens a sidebar section: expanded on desktop, as a sheet over the conversation on a phone. */
   function show(next: Section) { setSection(next); if (mobile) setSheetOpen(true); else chats.open(); }
