@@ -1,5 +1,5 @@
 /** Coordinates are floor tiles: x runs along the back wall, y along the windows. */
-export type ObjectKind = 'desk' | 'bar' | 'bookcase' | 'sideboard' | 'armchair' | 'sofa' | 'table' | 'plant' | 'monstera' | 'lamp' | 'board' | 'rug';
+export type ObjectKind = 'desk' | 'bar' | 'bookcase' | 'sideboard' | 'armchair' | 'sofa' | 'console' | 'table' | 'plant' | 'monstera' | 'lamp' | 'board' | 'rug';
 export interface OfficeObject { kind: ObjectKind; x: number; y: number; w: number; d: number; owner?: string; lead?: boolean; face?: number; solid?: boolean }
 /** `face` is the way the agent looks while seated: at its desk. */
 export interface Desk { key: string; lead: boolean; desk: [number, number]; seat: [number, number]; face: number }
@@ -10,7 +10,7 @@ export interface Layout {
   /** Where agents stand when they wait for the person: in front of the approvals board. */
   approval: [number, number][];
   /** Where idle agents spend time: whether they sit there and which way they face (radians, 0 = toward +y). */
-  idle: { at: [number, number]; sit?: boolean; face: number }[];
+  idle: { at: [number, number]; sit?: boolean; face: number; coffee?: boolean }[];
   blocked: Uint8Array;
 }
 
@@ -42,7 +42,9 @@ export function buildLayout(agents: { key: string; reportsTo?: string | null }[]
     else runs++;
   }
   // Split long runs into pods of three, with an open cross-aisle between pods.
-  const cols = 5 + across * 2 + Math.floor((across - 1) / 3), rows = 2 + runs * 3;
+  // Five tiles for the lounge and a continuous aisle behind the sofa.
+  const deskStart = 6;
+  const cols = deskStart + across * 2 + Math.floor((across - 1) / 3) + 1, rows = 2 + runs * 3;
   const boardX = cols - 4;
   const objects: OfficeObject[] = [];
   const desks = new Map<string, Desk>();
@@ -50,7 +52,7 @@ export function buildLayout(agents: { key: string; reportsTo?: string | null }[]
     const row = Math.floor(index / across);
     const spaces = across - Math.min(across, order.length - row * across);
     const column = index % across;
-    const x = 4 + spaces + column * 2 + Math.floor(column / 3), y = (order.length <= across ? 4 : 3) + row * 3;
+    const x = deskStart + spaces + column * 2 + Math.floor(column / 3), y = (order.length <= across ? 4 : 3) + row * 3;
     objects.push({ kind: 'desk', x, y, w: 2, d: 1, owner: key, lead, face: FACE.up });
     desks.set(key, { key, lead, desk: [x, y], seat: [x, y - 1], face: FACE.down });
   });
@@ -70,22 +72,23 @@ export function buildLayout(agents: { key: string; reportsTo?: string | null }[]
       { kind: 'bookcase', x: x + 2, y: 0, w: 2, d: 1 },
       { kind: 'sideboard', x: x + 4, y: 0, w: end - x - 4, d: 1 },
     );
-    idle.push({ at: [x, 1], face: FACE.right }, { at: [x + 1, 1], face: FACE.left }, { at: [x + 2, 1], face: FACE.up });
+    idle.push({ at: [x, 1], face: FACE.up, coffee: true }, { at: [x + 1, 1], face: FACE.left }, { at: [x + 2, 1], face: FACE.up });
   }
   const lounges = Math.floor((rows - 2) / 6);
   for (let i = 0; i < lounges; i++) {
-    const y = Math.floor((i + 0.5) * (rows - 2) / lounges);
+    const y = Math.floor((i + 0.5) * (rows - 2) / lounges) - 1;
     objects.push(
-      { kind: 'rug', x: 0, y, w: 4, d: 5, solid: false },
-      { kind: 'lamp', x: 0, y, w: 1, d: 1 },
-      { kind: 'sofa', x: 0, y: y + 1, w: 1, d: 3, face: FACE.right },
+      { kind: 'rug', x: 1, y, w: 4, d: 5, solid: false },
+      { kind: 'lamp', x: 4, y, w: 1, d: 1 },
+      { kind: 'console', x: 0, y: y + 1, w: 1, d: 3, face: FACE.right },
+      { kind: 'sofa', x: 4, y: y + 1, w: 1, d: 3, face: FACE.left },
       { kind: 'table', x: 2, y: y + 2, w: 1, d: 1 },
       { kind: 'armchair', x: 2, y: y + 4, w: 1, d: 1, face: FACE.up },
     );
     idle.push(
-      { at: [0, y + 1], sit: true, face: FACE.right }, { at: [0, y + 3], sit: true, face: FACE.right },
+      { at: [4, y + 1], sit: true, face: FACE.left }, { at: [4, y + 3], sit: true, face: FACE.left },
       { at: [2, y + 4], sit: true, face: FACE.up }, { at: [2, y + 1], face: FACE.down },
-      { at: [3, y + 2], face: FACE.left }, { at: [1, y + 2], face: FACE.right },
+      { at: [3, y + 2], face: FACE.left }, { at: [1, y + 3], face: FACE.right },
     );
   }
   const blocked = new Uint8Array(cols * rows);
@@ -97,7 +100,7 @@ export function buildLayout(agents: { key: string; reportsTo?: string | null }[]
   // Queue along the board, then down the aisles. Never stack waiting agents on a shared tile.
   const approval: Layout['approval'] = [];
   const reserved = new Set([...idle.map(s => s.at), ...Array.from(desks.values(), d => d.seat)].map(([x, y]) => y * cols + x));
-  for (let y = 1; y < rows; y++) for (let x = cols - 1; x >= 4; x--) {
+  for (let y = 1; y < rows; y++) for (let x = cols - 1; x >= deskStart; x--) {
     const index = y * cols + x;
     if (!blocked[index] && !reserved.has(index)) approval.push([x, y]);
   }

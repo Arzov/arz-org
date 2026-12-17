@@ -113,6 +113,58 @@ describe('agents page', () => {
     expect(changed).not.toHaveBeenCalled();
   });
 
+  it('keeps old outfits and lets admins pick another outfit when creating an agent', async () => {
+    const storage = 'zorg.office.avatars.org-aurora';
+    localStorage.setItem(storage, JSON.stringify([['ceo', 9], ['worker', 49]]));
+    const fetchMock = vi.fn(async () => json({ task: { identifier: 'ORG-21' } }));
+    vi.stubGlobal('fetch', fetchMock);
+    render(<AgentsPage data={catalog} user={admin} onSessionExpired={vi.fn()} onChanged={vi.fn()} />);
+    expect(within(screen.getByRole('article', { name: 'CEO' })).getByRole('img')).toHaveAttribute('src', '/avatars/cat-1.webp');
+    expect(JSON.parse(localStorage.getItem(storage)!)).toContainEqual(['ceo', 'cat-1']);
+    expect(within(screen.getByRole('article', { name: 'Worker' })).getByRole('img')).toHaveAttribute('src', '/avatars/snap.webp');
+    await userEvent.click(screen.getByRole('button', { name: 'New agent' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Choose avatar' }));
+    const gallery = within(screen.getByRole('group', { name: 'Characters' }));
+    expect(gallery.getAllByRole('img').map(image => image.getAttribute('src'))).toEqual(
+      ['beanie', 'cat', 'bloom', 'snap', 'onyx', 'orbit', 'dusk'].map(id => `/avatars/full/${id}.webp`));
+    for (const character of gallery.getAllByRole('button')) {
+      await userEvent.click(character);
+      const colors = within(screen.getByRole('group', { name: /Outfit color/ }));
+      expect(colors.getAllByRole('button')).toHaveLength(6);
+      expect(new Set(colors.getAllByRole('img').map(image => image.getAttribute('src'))).size).toBe(6);
+    }
+    await userEvent.click(screen.getByRole('button', { name: 'Jinx' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Mint' }));
+    expect(gallery.getByRole('img', { name: 'Jinx' })).toHaveAttribute('src', '/avatars/full/cat-2.webp');
+    for (const label of ['Name', 'What it does', 'Instructions']) fireEvent.change(screen.getByLabelText(label), { target: { value: 'Design' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Save agent' }));
+    expect(sent(fetchMock, '/api/agents', 'POST')).toEqual([expect.objectContaining({ avatar: 'cat-2' })]);
+    localStorage.removeItem(storage);
+  });
+
+  it('previews a character on the card and saves a new choice only when the edit is submitted', async () => {
+    const agent = { ...catalog.agents[0], skills: [], avatar: 'bloom' };
+    const fetchMock = vi.fn(async (_path: string, init?: RequestInit) => init?.method === 'PUT'
+      ? json({ task: { identifier: 'ORG-20' } }) : json({ agent, instructions: 'Plan.', versions: [] }));
+    vi.stubGlobal('fetch', fetchMock);
+    render(<AgentsPage data={{ ...catalog, agents: [agent] }} user={admin} onSessionExpired={vi.fn()} onChanged={vi.fn()} />);
+    const card = within(screen.getByRole('article', { name: 'CEO' }));
+    const portrait = card.getByRole('img', { name: 'Bloom' });
+    await userEvent.click(card.getByRole('button', { name: 'Edit CEO' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Choose avatar' }));
+    expect(screen.getByRole('button', { name: 'Bloom', pressed: true })).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Orbit' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(card.getByRole('img', { name: 'Bloom' })).toBe(portrait);
+    expect(sent(fetchMock, '/api/agents/ceo', 'PUT')).toHaveLength(0);
+    await userEvent.click(card.getByRole('button', { name: 'Edit CEO' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Choose avatar' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Orbit' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Violet' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save agent' }));
+    expect(sent(fetchMock, '/api/agents/ceo', 'PUT')).toEqual([expect.objectContaining({ avatar: 'orbit-4', version: 3 })]);
+  });
+
   it('loads one coherent agent version instead of combining stale catalog fields with current instructions', async () => {
     const fetchMock = vi.fn(async (_path: string, init?: RequestInit) => init?.method === 'PUT' ? json({ error: 'Agent version conflict. Reload before retrying.' }, 409)
       : json({ agent: { ...catalog.agents[0], version: 4, name: 'Updated CEO', description: 'Current description.', skills: ['sdd'] }, instructions: '# Current instructions', versions: [] }));

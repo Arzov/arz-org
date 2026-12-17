@@ -6,7 +6,7 @@ export interface OfficeAgent { key: string; state: OfficeState; sessions: Office
 
 export type Pose = 'stand' | 'sit';
 /** `type`: typing at the desk; `hand`: a raised hand with "!"; `sweat`: stuck; `cheer`: a one-off celebration. */
-export type Effect = 'type' | 'hand' | 'sweat' | 'cheer' | null;
+export type Effect = 'type' | 'hand' | 'sweat' | 'cheer' | 'coffee' | null;
 export interface Intent { target: [number, number] | null; pose: Pose; effect: Effect; wander: boolean }
 
 /**
@@ -26,9 +26,15 @@ export function intentFor(state: OfficeState, layout: Layout, key: string, queue
   }
 }
 
+/** Reserve a free destination before walking. Only coffee trips use the tile at the espresso machine. */
+export function breakSpot(places: Layout['idle'], taken: Set<number>, coffee: boolean, roll: number) {
+  const free = places.flatMap((place, i) => !!place.coffee === coffee && !taken.has(i) ? [i] : []);
+  return free[Math.floor(roll * free.length)] ?? null;
+}
+
 /** A short line for an agent's tag and panel: what it does now, in plain words. */
 export function describe(agent: OfficeAgent | undefined, names: (key: string) => string): string {
-  if (!agent || agent.state === 'idle') return 'Idle';
+  if (!agent || agent.state === 'idle') return 'Not working in any of your chats right now.';
   const top = agent.sessions[0]!;
   if (agent.state === 'waiting') return 'Waiting for your approval';
   if (agent.state === 'stuck') return 'Stuck: the last turn failed';

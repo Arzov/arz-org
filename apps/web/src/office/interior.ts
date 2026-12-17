@@ -186,7 +186,7 @@ function textile(p: Palette) {
     }
     ctx.strokeStyle = css(p.wood); ctx.lineWidth = 4; ctx.strokeRect(12, 12, 488, 616);
     // Soft contact under the sofa, armchair and coffee table.
-    for (const [x, y, rx, ry] of [[66, 320, 139, 318], [324, 602, 119, 123], [324, 320, 110, 99], [66, 36, 84, 84]]) {
+    for (const [x, y, rx, ry] of [[458, 320, 139, 318], [188, 602, 119, 123], [188, 320, 110, 99], [469, 36, 84, 84]]) {
       ctx.save(); ctx.translate(x, y); ctx.scale(rx, ry);
       const shadow = ctx.createRadialGradient(0, 0, 0.28, 0, 0, 1);
       shadow.addColorStop(0, '#431028bb'); shadow.addColorStop(1, '#43102800');
@@ -306,7 +306,16 @@ export function buildInterior(room: THREE.Group, layout: Layout, p: Palette, own
     wall.box([length + THICK * 2, WALL_H, THICK], material(p.trim), [0, WALL_H / 2, -THICK / 2], 0.018, false);
     wall.panel(length, WALL_H - 0.025, surface, [0, WALL_H / 2, 0.002]);
     wall.box([length, 0.15, 0.05], s.walnut, [0, 0.075, 0.03]);
-    if (brick) windows(wall, length, s);
+    if (face === FACE.right) {
+      // On this wall local +x points toward the back. Fit windows between the media bays.
+      let start = 0;
+      for (const unit of layout.objects.filter(o => o.kind === 'console')) {
+        windows(wall.at((length - start - unit.y) / 2, 0, 0), unit.y - start, s, start);
+        television(wall.at(length / 2 - unit.y - unit.d / 2, 0, 0), s);
+        start = unit.y + unit.d;
+      }
+      windows(wall.at(-start / 2, 0, 0), length - start, s, start);
+    } else if (brick) windows(wall, length, s);
     else gallery(wall, length, s, interior, face === FACE.down);
     batch(wall.group);
     interior.walls.push({ group: wall.group, normal: new THREE.Vector3(-Math.sin(face), 0, -Math.cos(face)) });
@@ -318,12 +327,12 @@ export function buildInterior(room: THREE.Group, layout: Layout, p: Palette, own
   return interior;
 }
 
-function windows(k: Kit, length: number, s: Stock) {
-  const count = Math.max(2, Math.round(length / 3.8)), span = length / count, w = span - 0.74;
+function windows(k: Kit, length: number, s: Stock, start = 0) {
+  const count = Math.max(1, Math.round(length / 3.8)), span = length / count, w = span - 0.74;
   for (let i = 0; i < count; i++) {
     const win = k.at((i + 0.5) * span - length / 2, 2.04, 0.05);
     win.box([w + 0.16, 2.53, 0.09], s.metal, [0, 0, 0], 0.02, false);
-    const map = view(s.p, s.dark, i);
+    const map = view(s.p, s.dark, start + i);
     const pane = material([255, 255, 255], { map, emissive: new THREE.Color(0xffffff), emissiveMap: map, emissiveIntensity: s.dark ? 0.72 : 0.6 });
     win.panel(w, 2.38, pane, [0, 0, 0.055]);
     for (const t of [-1, 1]) win.box([0.042, 2.41, 0.07], s.metal, [t * w / 6, 0, 0.08], 0, false);
@@ -418,6 +427,82 @@ function mug(k: Kit, mat: THREE.Material, s: Stock, pos: Point) {
   cup.mesh(new THREE.TorusGeometry(0.036, 0.009, 8, 20), mat, [0.06, 0.065, 0]);
 }
 
+/** A tiny sunset racer on the lounge TV. Drawn once, at the game's native pixel resolution. */
+function racingScreen() {
+  return paint(160, 90, ctx => {
+    const sky = ctx.createLinearGradient(0, 0, 0, 52);
+    sky.addColorStop(0, '#212256'); sky.addColorStop(0.55, '#9b56cc'); sky.addColorStop(1, '#ff856e');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, 160, 90);
+    ctx.fillStyle = '#ffedba';
+    for (let i = 0; i < 42; i++) ctx.fillRect(Math.floor(hash(i) * 160), Math.floor(hash(i + 61) * 22), 1, 1);
+    for (let y = -18; y < 18; y++) {
+      if (y > 2 && y % 4 === 0) continue;
+      const width = Math.round(Math.sqrt(324 - y*y));
+      ctx.fillStyle = y < 0 ? '#ffe998' : '#ffb068';
+      ctx.fillRect(84 - width, 32 + y, 2 * width, 1);
+    }
+    for (let x = 0; x < 160; x++) {
+      const ridge = Math.round(34 + 7*Math.sin(x / 8) + 5*Math.sin(x / 3.4));
+      ctx.fillStyle = '#583382'; ctx.fillRect(x, ridge, 1, 56);
+      ctx.fillStyle = '#26224d'; ctx.fillRect(x, 40 + Math.floor(hash(Math.floor(x / 4)) * 10), 1, 50);
+    }
+    for (let i = 0; i < 42; i++) {
+      const half = 3 + Math.floor(i * 1.65), center = 80 + Math.round(11 * Math.sin(i / 10));
+      ctx.fillStyle = i % 7 === 0 ? '#de56b2' : '#712d89'; ctx.fillRect(0, 48 + i, 160, 1);
+      ctx.fillStyle = i % 9 < 5 ? '#ff6184' : '#fff4da'; ctx.fillRect(center-half-3, 48+i, half*2+6, 1);
+      ctx.fillStyle = '#27274e'; ctx.fillRect(center-half, 48+i, half*2, 1);
+      if (i % 10 < 6) {
+        ctx.fillStyle = '#7ee7fb';
+        for (const side of [-1,1]) ctx.fillRect(center + side*Math.floor(half/2), 48+i, 2, 1);
+      }
+    }
+    ctx.fillStyle = '#100f2d'; ctx.fillRect(60, 73, 40, 10);
+    ctx.fillStyle = '#ff354e'; ctx.fillRect(61, 70, 38, 9); ctx.fillRect(66, 64, 28, 7);
+    ctx.fillStyle = '#74e4ed'; ctx.fillRect(68, 65, 24, 5);
+    ctx.fillStyle = '#ffe791'; ctx.fillRect(63, 73, 8, 3); ctx.fillRect(89, 73, 8, 3);
+  });
+}
+
+/** The slatted panel and screen cut away with the wall when the camera rotates. */
+function television(k: Kit, s: Stock) {
+  k.box([3, 3.45, 0.08], s.walnut, [0, 1.8, 0.052], 0.018);
+  for (let i = -9; i <= 9; i++)
+    k.box([0.108, 3.4, 0.067], s.wood, [i * 0.156, 1.8, 0.107], 0.012);
+  k.box([2.88, 0.065, 0.19], s.wood, [0, 3.45, 0.16], 0.015);
+  k.box([2.76, 0.025, 0.05], s.lit, [0, 3.414, 0.2], 0, false);
+  k.box([2.57, 1.49, 0.11], s.metal, [0, 1.92, 0.2], 0.05);
+  k.panel(2.46, 1.384, new THREE.MeshBasicMaterial({ map: racingScreen(), toneMapped: false }), [0, 1.925, 0.258]);
+  k.box([1.39, 0.11, 0.15], s.metal, [0, 0.99, 0.21], 0.04);
+  k.box([0.039, 0.017, 0.01], s.lit, [0.56, 0.99, 0.287]);
+}
+
+function gameStation(k: Kit, s: Stock) {
+  const { wood, walnut, cream, lit } = s;
+  const shell = material([33,35,53], { roughness: 0.38 });
+  for (const x of [-1.21, 1.21]) for (const z of [-0.22, 0.22])
+    k.drum(0.052, 0.04, 0.2, walnut, [x, 0.12, z]);
+  k.box([2.81,0.34,0.7], walnut, [0,0.34,0], 0.04);
+  k.box([2.87,0.08,0.76], wood, [0,0.54,0], 0.02);
+  k.box([0.98,0.245,0.03], shell, [0,0.34,0.35], 0.01);
+  k.box([0.79,0.145,0.5], cream, [0,0.304,0.152], 0.035);
+  k.box([0.75,0.042,0.024], shell, [0,0.32,0.399], 0.01);
+  k.box([0.105,0.016,0.01], lit, [0.26,0.32,0.414]);
+  plant(k.at(-1.1, 0.58, -0.055), s, 0.53);
+  books(k, s, 0.72, 0.58, -0.038, 6);
+  for (const side of [-1,1]) {
+    k.box([0.86,0.275,0.035], wood, [side*0.945,0.34,0.356], 0.012);
+    k.box([0.187,0.022,0.025], s.brass, [side*0.945,0.4,0.38], 0.006);
+    const pad = k.at(side*0.335,0.66,0.073,side*0.23);
+    pad.group.rotation.x = 0.16;
+    const plastic = material(side < 0 ? [26,175,220] : [247,77,66], { roughness: 0.38 });
+    pad.box([0.36,0.1,0.164],plastic,[0,0,0],0.05);
+    for (const grip of [-1,1])
+      pad.box([0.117,0.114,0.223],plastic,[grip*0.137,-0.003,0.049],0.058).rotation.y = grip*0.23;
+    for (const turn of [0, Math.PI / 2]) pad.box([0.101,0.021,0.035],shell,[-0.112,0.056,0],0.006).rotation.y = turn;
+    for (const x of [-1,1]) pad.drum(0.024,0.024,0.023,cream,[0.114+x*0.026,0.058,-x*0.019]);
+  }
+}
+
 function furniture(root: Kit, object: OfficeObject, s: Stock, owners: Map<string, RGB>, interior: Interior) {
   const { x, y, w, d, face, kind, owner } = object;
   const k = root.at(x + w / 2, 0, y + d / 2, face);
@@ -431,6 +516,7 @@ function furniture(root: Kit, object: OfficeObject, s: Stock, owners: Map<string
       break;
     case 'monstera': plant(k, s, 1.43); break;
     case 'plant': plant(k, s, 0.94); break;
+    case 'console': gameStation(k, s); break;
     case 'lamp':
       k.drum(0.22, 0.25, 0.07, brass, [0.17, 0.07, 0]);
       k.drum(0.025, 0.025, 1.57, brass, [0.17, 0.85, 0]);
@@ -450,13 +536,17 @@ function furniture(root: Kit, object: OfficeObject, s: Stock, owners: Map<string
     case 'armchair': {
       const sofa = kind === 'sofa', length = sofa ? 3 : 1.15;
       const clothMat = sofa ? s.upholstery : cloth(p.art);
-      k.group.position.x += sofa ? 0.18 : 0;
       k.box([length - 0.14, 0.16, 0.88], walnut, [0, 0.15, 0], 0.055);
       k.box([length, 0.27, 1], clothMat, [0, 0.29, 0], 0.11);
       k.box([length, 0.81, 0.28], clothMat, [0, 0.69, -0.39], 0.13).rotation.x = -0.1;
       for (const side of [-1, 1]) {
         k.box([0.21, 0.48, 1], clothMat, [side * (length / 2 - 0.1), 0.54, 0], 0.1);
         if (sofa) k.box([0.47, 0.46, 0.2], cloth(side < 0 ? p.lamp : p.art), [side * 1.02, 0.8, 0.02], 0.095).rotation.set(-0.33, -side * 0.4, side * 0.25);
+      }
+      if (sofa) {
+        k.box([2.92, 0.095, 0.057], walnut, [0, 0.26, -0.514], 0.02);
+        for (const x of [-0.43, 0.43])
+          k.box([0.019, 0.64, 0.022], cloth(shade(p.fabric, 0.75)), [x, 0.727, -0.532], 0.009).rotation.x = -0.1;
       }
       const count = sofa ? 3 : 1, span = (length - 0.4) / count;
       for (let i = 0; i < count; i++) {
@@ -489,6 +579,11 @@ function furniture(root: Kit, object: OfficeObject, s: Stock, owners: Map<string
       if (kind === 'bar') {
         k.box([0.54, 0.55, 0.42], metal, [-0.49, 1.125, -0.22], 0.06);
         k.box([0.5, 0.14, 0.13], brass, [-0.49, 1.27, 0.02], 0.035);
+        for (const x of [-0.62, -0.5, -0.38])
+          k.drum(0.035, 0.035, 0.025, x === -0.5 ? s.lit : metal, [x,1.27,0.091]).rotation.x = Math.PI/2;
+        k.drum(0.071,0.045,0.08,metal,[-0.49,1.166,0.073]);
+        k.drum(0.116,0.086,0.134,walnut,[-0.51,1.455,-0.201]);
+        k.drum(0.122,0.12,0.028,metal,[-0.51,1.53,-0.201]);
         k.box([0.52, 0.045, 0.28], metal, [-0.49, 0.87, 0.05], 0.015);
         mug(k, cream, s, [-0.49, 0.9, 0.09]);
         for (const dx of [0, 0.25]) mug(k, cream, s, [dx, 0.85, 0.055]);

@@ -1,12 +1,14 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { TaskError } from '../../../packages/domain/src/tasks.ts';
+import { avatarCatalog } from '../../../packages/domain/src/avatars.ts';
 import { DefinitionError, OrganizationError, type openPersistence } from '../../../packages/persistence/src/index.ts';
 import type { Actor } from './organizations.ts';
 
 type Persistence = Awaited<ReturnType<typeof openPersistence>>;
 export const slug = z.string().min(1).max(64);
 export const agentInput = z.strictObject({
+  avatar: z.enum(avatarCatalog.map(avatar => avatar.id)).optional(),
   name: z.string().max(60), description: z.string().max(400), reportsTo: z.string().max(40).nullable(),
   skills: z.array(slug).max(50), instructions: z.string().max(20000), note: z.string().max(800).optional(),
 });

@@ -4,8 +4,8 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
-import { describe as describeAgent, intentFor } from '../../apps/web/src/office/behavior.ts';
-import { findPath } from '../../apps/web/src/office/path.ts';
+import { breakSpot, describe as describeAgent, intentFor } from '../../apps/web/src/office/behavior.ts';
+import { findPath, officePath } from '../../apps/web/src/office/path.ts';
 import { buildLayout, deskOrder, FACE, walkable } from '../../apps/web/src/office/layout.ts';
 import { OfficeView } from '../../apps/web/src/office/OfficeView.tsx';
 import { CanvasGesture } from '../../apps/web/src/ui/CanvasGesture.ts';
@@ -39,7 +39,16 @@ it.each([1, 4, 7, 23])('keeps %i agents facing into the open studio and leaves t
     expect(desk.seat).not.toContain(0);
     expect(walkable(layout, ...desk.seat)).toBe(true);
   }
-  expect(layout.objects.find(item => item.kind === 'sofa')?.face).toBe(FACE.right);
+  for (const tv of layout.objects.filter(item => item.kind === 'console')) {
+    expect(tv).toMatchObject({ x: 0, face: FACE.right });
+    const sofa = layout.objects.find(item => item.kind === 'sofa' && item.y === tv.y)!;
+    expect(sofa).toMatchObject({ face: FACE.left, d: tv.d });
+    expect(layout.idle.filter(place => place.sit && place.at[0] === sofa.x && place.at[1] >= sofa.y && place.at[1] < sofa.y + sofa.d)
+      .map(place => place.face)).toEqual([FACE.left, FACE.left]);
+    for (let y = tv.y; y < tv.y + tv.d; y++) {
+      for (const x of [tv.x + tv.w, sofa.x - 1, sofa.x + 1]) expect(walkable(layout, x, y)).toBe(true);
+    }
+  }
   const places = [...seats, ...layout.approval, ...layout.idle.map(spot => spot.at)];
   expect(new Set(places.map(place => place.join(','))).size).toBe(places.length);
   for (const place of places)
@@ -62,15 +71,36 @@ it('zooms around the two fingers, then resumes a one-finger pan without selectin
 });
 
 it('retains appearances when the team changes and exhausts the wardrobe before repeating', () => {
-  const keys = Array.from({ length: 48 }, (_, index) => `agent-${index}`);
+  const keys = Array.from({ length: 42 }, (_, index) => `agent-${index}`);
   const initial = assignAvatars(keys);
-  expect(new Set([...initial.values()].map(i => JSON.stringify(avatars[i]))).size).toBe(48);
+  expect(new Set([...initial.values()].map(i => avatars[i].id)).size).toBe(42);
+  expect(new Set([...initial.values()].slice(0, 7).map(i => avatars[i].style)).size).toBe(7);
+  expect(avatars).toHaveLength(42);
   const replaced = assignAvatars(['new', ...keys.slice(1).reverse()], initial);
   expect(replaced.get('new')).toBe(initial.get(keys[0]));
   for (const key of keys.slice(1)) expect(replaced.get(key)).toBe(initial.get(key));
   const expanded = assignAvatars([...keys, 'extra'], initial);
   expect(avatars[expanded.get('extra')!]).toBeDefined();
   for (const key of keys) expect(expanded.get(key)).toBe(initial.get(key));
+});
+
+it('keeps consoles clear of paths and sends idle agents to available machines for coffee', () => {
+  const layout = buildLayout(Array.from({ length: 52 }, (_, i) => ({ key: String(i) })));
+  const consoles = layout.objects.filter(o => o.kind === 'console');
+  expect(consoles).toHaveLength(layout.objects.filter(o => o.kind === 'sofa').length);
+  for (const console of consoles) {
+    expect(walkable(layout, console.x, console.y)).toBe(false);
+    expect(walkable(layout, console.x + 1, console.y + 1)).toBe(true);
+  }
+  const taken = new Set<number>();
+  for (const bar of layout.objects.filter(o => o.kind === 'bar')) {
+    const index = breakSpot(layout.idle, taken, true, 0)!;
+    expect(layout.idle[index]).toMatchObject({ at: [bar.x, bar.y + 1], coffee: true, face: FACE.up });
+    taken.add(index);
+  }
+  expect(breakSpot(layout.idle, taken, true, 0)).toBeNull();
+  expect(layout.idle[breakSpot(layout.idle, new Set(), false, 0)!].coffee).toBeFalsy();
+  expect(breakSpot(layout.idle, new Set(layout.idle.keys()), false, 0)).toBeNull();
 });
 
 it('adds furnished break areas and leaves a route and a distinct waiting spot for every agent', () => {
@@ -95,6 +125,17 @@ it('never removes floor space or a break area when adding another agent', () => 
   }
 });
 
+it('enters and leaves lounge seats from the front, even when the desk is behind the sofa', () => {
+  const layout = buildLayout(team);
+  const desk = layout.desks.get('writer')!.seat;
+  for (const { at, face } of layout.idle.filter(place => place.sit)) {
+    const front = face === FACE.left ? [at[0] - 1, at[1]] : [at[0], at[1] - 1];
+    expect(officePath(layout, desk, at)?.slice(-2)).toEqual([front, at]);
+    expect(officePath(layout, at, desk)?.[0]).toEqual(front);
+    expect(officePath(layout, at, at)).toEqual([]);
+  }
+});
+
 it('finds a path around blocked tiles without cutting corners', () => {
   const blocked = new Set(['1,0', '1,1']);
   const path = findPath(3, 3, (x, y) => !blocked.has(`${x},${y}`), [0, 0], [2, 0])!;
@@ -113,7 +154,7 @@ it('sends each state where it belongs and says it in words', () => {
   const name = (key: string) => team.find(agent => agent.key === key)!.name;
   expect(describeAgent({ key: 'ceo', state: 'working', sessions: [{ id: 's', title: 'T', state: 'working', step: 'Read a.ts', since: '', delegatingTo: ['designer'] }] }, name)).toBe('Delegating to Designer');
   expect(describeAgent({ key: 'ceo', state: 'working', sessions: [{ id: 's', title: 'T', state: 'working', step: 'Read a.ts', since: '' }] }, name)).toBe('Read a.ts');
-  expect(describeAgent(undefined, name)).toBe('Idle');
+  expect(describeAgent(undefined, name)).toBe('Not working in any of your chats right now.');
 });
 
 it('lists what each agent does from your chats, and opens the chat of the one you pick', async () => {
@@ -124,7 +165,8 @@ it('lists what each agent does from your chats, and opens the chat of the one yo
   ] }) : json({ error: 'not found' }, 404));
   vi.stubGlobal('fetch', fetchMock);
   const onOpenChat = vi.fn();
-  render(<OfficeView organization="ORG" agents={team} onOpenChat={onOpenChat} onSessionExpired={vi.fn()} />);
+  const slots = assignAvatars(team.map(agent => agent.key), new Map([['designer', avatars.findIndex(a => a.id === 'snap-2')]]));
+  render(<OfficeView slots={slots} agents={team} onOpenChat={onOpenChat} onSessionExpired={vi.fn()} />);
   const list = await screen.findByRole('list', { name: 'What each agent is doing' });
   await waitFor(() => expect(within(list).getByText(/Needs you · Waiting for your approval/)).toBeInTheDocument());
   expect(within(list).getByText(/Working · Workspace · npm run build/)).toBeInTheDocument();
@@ -132,10 +174,15 @@ it('lists what each agent does from your chats, and opens the chat of the one yo
   expect(screen.getByText('Idle 2')).toBeInTheDocument();
   await userEvent.click(within(list).getByRole('button', { name: 'Designer' }));
   const panel = screen.getByRole('complementary', { name: 'Designer in the office' });
+  expect(within(panel).getByRole('img', { name: 'Snap' })).toHaveAttribute('src', '/avatars/snap-2.webp');
   expect(within(panel).getByText('Landing page')).toBeInTheDocument();
   await userEvent.click(within(panel).getByRole('button', { name: 'Open chat' }));
   expect(onOpenChat).toHaveBeenCalledWith('s2');
   await userEvent.click(within(panel).getByRole('button', { name: 'Close agent details' }));
   expect(screen.queryByRole('complementary')).toBeNull();
+  await userEvent.click(within(list).getByRole('button', { name: 'Writer' }));
+  const idle = within(screen.getByRole('complementary', { name: 'Writer in the office' }));
+  expect(idle.getByRole('heading', { name: 'Writer' }).nextElementSibling).toBe(idle.getByText('Idle'));
+  expect(idle.getByText('Not working in any of your chats right now.')).toBeVisible();
   expect(fetchMock).toHaveBeenCalledWith('/api/office', expect.anything());
 });

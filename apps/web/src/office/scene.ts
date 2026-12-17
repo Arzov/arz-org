@@ -13,27 +13,29 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { intentFor, type Effect, type OfficeAgent, type OfficeState, type Pose } from './behavior';
-import { makeFigure, SEAT_LIFT, SIGN_Y, TAG_Y, type Figure } from './figure';
+import { breakSpot, intentFor, type Effect, type OfficeAgent, type OfficeState, type Pose } from './behavior';
+import { makeCoffee, makeFigure, SEAT_LIFT, SIGN_Y, TAG_Y, type Figure } from './figure';
 import { buildInterior, color, SIT_IN, WALL_H, type Interior } from './interior';
-import { walkable, type Layout } from './layout';
-import { findPath } from './path';
+import type { Layout } from './layout';
+import { officePath } from './path';
 import { lightness, type Palette, type RGB } from './palette';
 import { CanvasGesture } from '../ui/CanvasGesture';
 
 export interface SceneAgent { key: string; name: string; color: RGB; avatar: number }
 
 const SPEED = 2.2; // tiles per second
+const COFFEE_SECONDS = 9;
 /** Figures are a bit larger than life next to the furniture, so faces and poses read from afar. */
 const ROBOT_SCALE = 1.5;
 const at = (x: number, y: number) => new THREE.Vector3(x + 0.5, 0, y + 0.5);
 
 interface Robot {
-  key: string; name: string; tint: RGB;
+  key: string; name: string; tint: RGB; avatar: number;
   group: THREE.Group; body: THREE.Group; head: THREE.Group;
   armL: THREE.Group; armR: THREE.Group; legL: THREE.Group; legR: THREE.Group;
   eyes: THREE.Group[]; bang: THREE.Group; dots: THREE.Group; swirl: THREE.Mesh;
   figure: Figure;
+  coffee?: ReturnType<typeof makeCoffee>;
   tag: HTMLElement;
   x: number; y: number; path: [number, number][]; arrive?: () => void;
   heading: number; pose: Pose; effect: Effect; state: OfficeState;
@@ -65,6 +67,7 @@ export class OfficeScene {
   private dirty = true;
   private last = 0;
   private time = 0;
+  private nextCoffee = 5;
   private settled = false;
   private selected: string | null = null;
   private hovered: string | null = null;
@@ -117,8 +120,10 @@ export class OfficeScene {
     if (!this.renderer) return;
     this.layout = layout;
     this.target.set(layout.cols / 2, 0.4, layout.rows / 2);
-    const keep = new Set(agents.map(entry => entry.key));
-    for (const [key, robot] of this.robots) if (!keep.has(key)) { this.scene.remove(robot.group); dispose(robot.group); robot.tag.remove(); this.robots.delete(key); }
+    const keep = new Map(agents.map(entry => [entry.key, entry.avatar]));
+    for (const [key, robot] of this.robots) if (keep.get(key) !== robot.avatar) {
+      this.scene.remove(robot.group); dispose(robot.group); robot.tag.remove(); this.robots.delete(key);
+    }
     for (const entry of agents) {
       const existing = this.robots.get(entry.key);
       if (existing) { existing.name = entry.name; existing.tint = entry.color; this.paintRobot(existing); existing.tag.querySelector('span')!.textContent = entry.name; continue; }
@@ -366,12 +371,13 @@ export class OfficeScene {
     group.scale.setScalar(ROBOT_SCALE);
     const tag = document.createElement('div');
     tag.className = 'office-tag';
+    tag.classList.toggle('is-selected', entry.key === this.selected);
     tag.dataset.state = 'idle';
     tag.innerHTML = '<i aria-hidden="true"></i><span></span>';
     tag.querySelector('span')!.textContent = entry.name;
     tag.dataset.agent = entry.key;
     this.overlay.appendChild(tag);
-    return { key: entry.key, name: entry.name, tint: entry.color, group, body, head, armL, armR, legL, legR, eyes, bang, dots, swirl, figure, tag,
+    return { key: entry.key, name: entry.name, tint: entry.color, avatar: entry.avatar, group, body, head, armL, armR, legL, legR, eyes, bang, dots, swirl, figure, tag,
       x: seat[0], y: seat[1], path: [], heading: 0, pose: 'sit', effect: null, state: 'idle', spot: null, until: 0, cheerUntil: 0, blinkAt: Math.random() * 4, phase: Math.random() * 6 };
   }
 
@@ -403,26 +409,41 @@ export class OfficeScene {
 
   private wander(robot: Robot, instant: boolean) {
     const layout = this.layout!;
-    const taken = new Set([...this.robots.values()].filter(other => other !== robot && other.spot !== null).map(other => other.spot));
-    const free = layout.idle.map((_, index) => index).filter(index => !taken.has(index));
+    const still = instant || this.options.reducedMotion();
+    const returning = robot.effect === 'coffee';
+    robot.effect = null;
+    robot.spot = null;
+    let spot: number | null = null;
+    if (!still && !returning) {
+      const taken = new Set<number>();
+      for (const other of this.robots.values()) if (other.spot !== null) taken.add(other.spot);
+      if (this.time >= this.nextCoffee) spot = breakSpot(layout.idle, taken, true, Math.random());
+      if (spot === null && Math.random() < 0.7) spot = breakSpot(layout.idle, taken, false, Math.random());
+    }
     const home = layout.desks.get(robot.key)?.seat;
-    if (!free.length || Math.random() < 0.3 || this.options.reducedMotion() || instant) {
-      if (home) this.walk(robot, home, instant || this.options.reducedMotion(), () => { robot.pose = 'sit'; robot.heading = this.deskFace(robot); });
-      robot.until = this.time + 8 + Math.random() * 10;
+    if (spot === null) {
+      if (home) this.walk(robot, home, still, () => {
+        robot.pose = 'sit'; robot.heading = this.deskFace(robot);
+        robot.until = this.time + (instant ? 5 : 8) + Math.random() * 10;
+      });
       return;
     }
-    const spot = free[Math.floor(Math.random() * free.length)]!;
     robot.spot = spot;
     const place = layout.idle[spot]!;
-    this.walk(robot, place.at, false, () => { robot.pose = place.sit ? 'sit' : 'stand'; robot.heading = place.face; });
-    robot.until = this.time + 7 + Math.random() * 10;
+    if (place.coffee) this.nextCoffee = this.time + 20 + Math.random() * 18;
+    this.walk(robot, place.at, false, () => {
+      robot.pose = place.sit ? 'sit' : 'stand'; robot.heading = place.face;
+      robot.effect = place.coffee ? 'coffee' : null;
+      // Count the break from arrival, even when the desk is far from the machine.
+      robot.until = this.time + (place.coffee ? COFFEE_SECONDS : 7 + Math.random() * 10);
+    });
   }
 
   private walk(robot: Robot, target: [number, number], instant: boolean, then: () => void) {
     const layout = this.layout!;
     robot.pose = 'stand';
     if (instant) { robot.x = target[0]; robot.y = target[1]; robot.path = []; then(); return; }
-    const path = findPath(layout.cols, layout.rows, (x, y) => walkable(layout, x, y), [Math.round(robot.x), Math.round(robot.y)], target);
+    const path = officePath(layout, [Math.round(robot.x), Math.round(robot.y)], target);
     robot.path = path ?? []; robot.arrive = then;
     if (!path) { robot.x = target[0]; robot.y = target[1]; then(); } else if (!path.length) then();
   }
@@ -470,7 +491,7 @@ export class OfficeScene {
           robot.x = next[0]; robot.y = next[1]; robot.path.shift();
           if (!robot.path.length) { moving = false; robot.arrive?.(); }
         } else { robot.x += dx / distance * step; robot.y += dy / distance * step; }
-      } else if (robot.state === 'idle' && this.time > robot.until) this.wander(robot, false);
+      } else if (this.settled && robot.state === 'idle' && this.time > robot.until) this.wander(robot, false);
       this.pose(robot, moving, still, dt);
     }
     for (const line of this.links.children as THREE.Line[]) {
@@ -498,8 +519,14 @@ export class OfficeScene {
     // Seated at its desk, the agent's chair is pulled in toward the desk.
     const desk = this.layout?.desks.get(robot.key);
     if (sitting && desk && desk.seat[0] === robot.x && desk.seat[1] === robot.y) { position.x += Math.sin(desk.face) * SIT_IN; position.z += Math.cos(desk.face) * SIT_IN; }
-    else if (sitting && robot.x === 0) position.x += 0.33;
+    else if (sitting) position.x += Math.sin(robot.heading) * 0.15;
     robot.group.position.copy(position);
+    // Face the machine while it brews, then turn back into the room for two sips.
+    const elapsed = COFFEE_SECONDS - (robot.until - this.time);
+    const brewing = robot.effect === 'coffee' && !moving && elapsed < 1.6;
+    const drinking = robot.effect === 'coffee' && !moving && !brewing;
+    const sip = drinking && !still ? Math.max(0, Math.sin((elapsed - 2.3) * 1.86)) ** 2 : 0;
+    if (drinking) robot.heading = 1.15;
     // Turn smoothly toward the heading.
     const current = robot.group.rotation.y;
     let delta = robot.heading - current;
@@ -519,14 +546,36 @@ export class OfficeScene {
         if (!still) { armL += Math.sin(t * 18) * 0.09; armR += Math.sin(t * 18 + 1.6) * 0.09; }
       }
       if (robot.effect === 'hand') { armR = -Math.PI * 0.92 + (still ? 0 : Math.sin(t * 6) * 0.15); armRz = 0.15; }
+      if (brewing) armL = -1.34;
+      if (drinking) {
+        armL = -1.34 - sip * 0.5;
+        // The wider sleeves start farther from the center of the face.
+        armLz = 0.18 + sip * (0.39 - 1.44 * robot.figure.grip.x);
+      }
       if (robot.effect === 'sweat') { armL = armR = -0.3; }
       if (cheering) { armL = armR = -Math.PI * 0.85; armLz = -0.4; armRz = 0.4; }
     }
     robot.armL.rotation.set(armL, 0, armLz);
     robot.armR.rotation.set(armR, 0, armRz);
+    if (drinking && !robot.coffee) {
+      robot.coffee = makeCoffee(robot.figure);
+      robot.coffee.mug.traverse(object => { object.userData.robot = robot.key; });
+    }
+    if (robot.coffee) {
+      const { mug, steam } = robot.coffee;
+      mug.visible = drinking;
+      if (drinking) {
+        mug.position.copy(robot.figure.grip).applyQuaternion(robot.armL.quaternion).add(robot.armL.position);
+        mug.position.z += 0.112 + 0.03 * sip;
+        mug.rotation.x = -0.32 * sip;
+        steam.scale.y = still ? 1 : 1 + 0.18 * Math.sin(t * 4);
+        steam.rotation.y = still ? 0 : t * 1.8;
+        steam.visible = sip < 0.38;
+      }
+    }
     robot.head.rotation.z = robot.effect === 'sweat' && !moving && !still ? Math.sin(t * 2.5) * 0.12 : robot.state === 'idle' ? -0.05 : 0;
-    const lookingUp = !moving && robot.effect !== 'type';
-    robot.head.rotation.x = lookingUp ? -0.235 : 0.04;
+    const lookingUp = !moving && robot.effect !== 'type' && robot.effect !== 'coffee';
+    robot.head.rotation.x = drinking ? -0.06 + 0.046 * sip : lookingUp ? -0.235 : 0.04;
     robot.head.rotation.y = lookingUp ? 0.65 * Math.sin(this.azimuth - robot.group.rotation.y) : 0;
     // Blink now and then.
     const blinking = !still && (t % 4.2) > 4.05;

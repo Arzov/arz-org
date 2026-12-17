@@ -8,7 +8,8 @@ import { describe, type OfficeAgent, type OfficeState } from './behavior';
 import { OfficeScene } from './scene';
 import { buildLayout } from './layout';
 import { agentColor, readPalette } from './palette';
-import { avatars, wardrobe } from './avatars';
+import { avatars } from './avatars';
+import { Portrait } from '../AgentAvatar';
 
 const POLL_MS = 4000;
 const LABELS: Record<OfficeState, string> = { working: 'Working', waiting: 'Needs you', stuck: 'Stuck', done: 'Finished', idle: 'Idle' };
@@ -19,7 +20,7 @@ const reducedMotion = () => typeof window.matchMedia === 'function' && window.ma
  * The agent office: every agent of the organization at its desk in a small 3D office, as a toy mascot, moving as it works in your
  * chats. Only your own chats are read. Pick an agent to see what it is doing and open that chat.
  */
-export function OfficeView({ agents, organization, onOpenChat, onSessionExpired }: { agents: Agent[]; organization: string; onOpenChat?: (sessionId: string) => void; onSessionExpired: () => void }) {
+export function OfficeView({ agents, slots, onOpenChat, onSessionExpired }: { agents: Agent[]; slots: Map<string, number>; onOpenChat?: (sessionId: string) => void; onSessionExpired: () => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const overlay = useRef<HTMLDivElement>(null);
   const engine = useRef<OfficeScene | null>(null);
@@ -51,13 +52,12 @@ export function OfficeView({ agents, organization, onOpenChat, onSessionExpired 
   useEffect(() => {
     const palette = readPalette();
     const order = [...layout.desks.keys()];
-    const slots = wardrobe(organization, order);
     engine.current?.setScene(layout, order.map(key => {
       const avatar = slots.get(key)!;
       return { key, name: name(key), avatar, color: agentColor(palette, avatars[avatar].jacket) };
     }));
     if (states) engine.current?.setStates(states);
-  }, [layout, organization]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [layout, slots]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Read the office every few seconds while the tab is visible, and right away when it comes back.
   useEffect(() => {
@@ -106,15 +106,18 @@ export function OfficeView({ agents, organization, onOpenChat, onSessionExpired 
       <div ref={overlay} className="office-tags" aria-hidden="true" hidden={!drawable} />
       {!drawable && <p className="muted office-fallback">This browser cannot draw the office in 3D. The list below shows what each agent is doing.</p>}
       {chosen && <aside className="office-panel card" aria-label={`${chosen.name} in the office`}>
-        <div className="card-title"><h2>{chosen.name}</h2>
+        <div className="card-title"><Portrait avatar={avatars[slots.get(chosen.key)!]} />
+          <div className="office-identity">
+            <h2>{chosen.name}</h2>
+            <Badge tone={TONES[chosenState?.state ?? 'idle']}>{LABELS[chosenState?.state ?? 'idle']}</Badge>
+          </div>
           <Button icon={X} iconOnly aria-label="Close agent details" onClick={() => setSelected(null)} /></div>
-        <Badge tone={TONES[chosenState?.state ?? 'idle']}>{LABELS[chosenState?.state ?? 'idle']}</Badge>
         <p className="card-description">{describe(chosenState, name)}</p>
-        {chosenState?.sessions.length ? <ul className="office-sessions">{chosenState.sessions.map(session => <li key={`${session.id}:${session.state}`}>
+        {!!chosenState?.sessions.length && <ul className="office-sessions">{chosenState.sessions.map(session => <li key={`${session.id}:${session.state}`}>
           <strong>{session.title}</strong>
           <span className="muted">{LABELS[session.state]}{session.step ? ` · ${session.step}` : ''}</span>
           {onOpenChat && <Button icon={MessageSquare} onClick={() => onOpenChat(session.id)}>Open chat</Button>}
-        </li>)}</ul> : <p className="muted">Not in any of your chats right now.</p>}
+        </li>)}</ul>}
       </aside>}
     </div>
     {/* The same picture in words, for screen readers and when the canvas cannot draw. */}

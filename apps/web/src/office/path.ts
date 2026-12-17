@@ -1,4 +1,23 @@
 /** Walking paths on the office floor grid. */
+import { type Layout, walkable } from './layout';
+
+type Tile = [number, number];
+
+/** A seat is the only blocked tile an agent can occupy. Don't climb over its back or arms. */
+function approach(layout: Layout, [x, y]: Tile): Tile | undefined {
+  const seat = layout.idle.find(place => place.sit && place.at[0] === x && place.at[1] === y);
+  if (seat) return [x + Math.round(Math.sin(seat.face)), y + Math.round(Math.cos(seat.face))];
+}
+
+export function officePath(layout: Layout, from: Tile, to: Tile) {
+  if (from[0] === to[0] && from[1] === to[1]) return [];
+  const exit = approach(layout, from), entry = approach(layout, to);
+  const path = findPath(layout.cols, layout.rows, (x, y) => walkable(layout, x, y), exit ?? from, entry ?? to);
+  if (path && exit) path.unshift(exit);
+  if (path && entry) path.push(to);
+  return path;
+}
+
 /**
  * Grid A*: eight directions, never cutting a blocked corner. Returns the tiles to walk (without the start), or null when the
  * goal cannot be reached. The goal itself may be blocked (a seat at a desk is reached from beside it).
