@@ -45,5 +45,5 @@ export function readPalette(element: Element = document.documentElement): Palett
 /** Perceived lightness 0..1, so the dark theme lights the room differently. */
 export const lightness = ([r, g, b]: RGB) => (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
 
-/** A stable color per agent: the first primary agent gets the brand hue, the rest follow the palette by order. */
+/** Stable jacket colors in desk order, shared by both themes. */
 export const agentColor = (palette: Palette, index: number) => palette.agents[index % palette.agents.length]!;

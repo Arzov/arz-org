@@ -49,8 +49,8 @@ describe('agents page', () => {
     expect(screen.getByText('No description yet.')).toBeInTheDocument();
     expect(screen.getByText('Primary')).toBeInTheDocument();
     expect(screen.getByText('Reports to CEO')).toBeInTheDocument();
-    expect(screen.getByText('sdd')).toHaveAttribute('title', 'Specification-driven delivery');
-    expect(screen.getByText('gone-skill')).toBeInTheDocument();
+    expect(screen.queryByText('sdd')).toBeNull();
+    expect(screen.queryByText('gone-skill')).toBeNull();
     expect(screen.queryByText(/proposal|submit for review/i)).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Edit CEO' }));
     const dialog = screen.getByRole('dialog', { name: 'Edit CEO' });
@@ -80,6 +80,37 @@ describe('agents page', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('Saved. Recorded as ORG-12.');
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(changed).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps long descriptions and assigned skills in the editor, with just a summary on the chart', async () => {
+    const description = 'Plans and delegates work across the organization. '.repeat(5).trim();
+    const agent = { ...catalog.agents[0], description };
+    vi.stubGlobal('fetch', vi.fn(async () => json({ agent, instructions: 'Plan.', versions: [] })));
+    render(<AgentsPage data={{ ...catalog, agents: [agent] }} user={admin} onSessionExpired={vi.fn()} onChanged={vi.fn()} />);
+    const card = screen.getByRole('article', { name: 'CEO' });
+    expect(card).toHaveTextContent(/Plans and delegates.*…/);
+    expect(card).not.toHaveTextContent(description);
+    expect(card).not.toHaveTextContent(/Skills|sdd|gone-skill/);
+    await userEvent.click(within(card).getByRole('button', { name: 'Edit CEO' }));
+    await waitFor(() => expect(screen.getByLabelText('What it does')).toHaveValue(description));
+    expect(screen.getByRole('checkbox', { name: 'sdd' })).toBeChecked();
+  });
+
+  it('zooms and pans the hierarchy and can frame it again without changing the catalog', async () => {
+    const changed = vi.fn();
+    render(<AgentsPage data={catalog} user={admin} onSessionExpired={vi.fn()} onChanged={changed} />);
+    const canvas = screen.getByRole('region', { name: 'Organization canvas' });
+    const chart = within(canvas).getByRole('list', { name: 'Organization chart' });
+    const initial = chart.style.transform;
+    await userEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
+    expect(screen.getByText('125%')).toBeInTheDocument();
+    const zoomed = chart.style.transform;
+    expect(zoomed).not.toBe(initial);
+    fireEvent.keyDown(canvas, { key: 'ArrowRight' });
+    expect(chart.style.transform).not.toBe(zoomed);
+    await userEvent.click(screen.getByRole('button', { name: 'Fit the chart' }));
+    expect(chart.style.transform).toBe(initial);
+    expect(changed).not.toHaveBeenCalled();
   });
 
   it('loads one coherent agent version instead of combining stale catalog fields with current instructions', async () => {
@@ -148,7 +179,8 @@ describe('agents page', () => {
     vi.stubGlobal('fetch', vi.fn());
     render(<AgentsPage data={catalog} user={{ ...admin, role: 'collaborator' }} onSessionExpired={vi.fn()} onChanged={vi.fn()} />);
     expect(screen.getByRole('heading', { name: 'CEO' })).toBeInTheDocument();
-    expect(screen.queryByRole('button')).toBeNull();
+    expect(within(screen.getByRole('list', { name: 'Organization chart' })).queryByRole('button')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Zoom in' })).toBeEnabled();
     expect(screen.getByText(/Only admins change agents/)).toBeInTheDocument();
   });
 

@@ -6,8 +6,9 @@ import { Badge, type BadgeTone } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { describe, type OfficeAgent, type OfficeState } from './behavior';
 import { OfficeScene } from './scene';
-import { buildLayout, deskOrder } from './layout';
+import { buildLayout } from './layout';
 import { agentColor, readPalette } from './palette';
+import { avatars, wardrobe } from './avatars';
 
 const POLL_MS = 4000;
 const LABELS: Record<OfficeState, string> = { working: 'Working', waiting: 'Needs you', stuck: 'Stuck', done: 'Finished', idle: 'Idle' };
@@ -15,10 +16,10 @@ const TONES: Record<OfficeState, BadgeTone> = { working: 'brand', waiting: 'dang
 const reducedMotion = () => typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /**
- * The agent office: every agent of the organization at its desk in a small 3D office, as a friendly robot, moving as it works in your
+ * The agent office: every agent of the organization at its desk in a small 3D office, as a toy mascot, moving as it works in your
  * chats. Only your own chats are read. Pick an agent to see what it is doing and open that chat.
  */
-export function OfficeView({ agents, onOpenChat, onSessionExpired }: { agents: Agent[]; onOpenChat?: (sessionId: string) => void; onSessionExpired: () => void }) {
+export function OfficeView({ agents, organization, onOpenChat, onSessionExpired }: { agents: Agent[]; organization: string; onOpenChat?: (sessionId: string) => void; onSessionExpired: () => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const overlay = useRef<HTMLDivElement>(null);
   const engine = useRef<OfficeScene | null>(null);
@@ -26,9 +27,8 @@ export function OfficeView({ agents, onOpenChat, onSessionExpired }: { agents: A
   const [error, setError] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
   const [drawable, setDrawable] = useState(true);
-  const shape = agents.map(agent => `${agent.key}>${agent.reportsTo ?? ''}`).join('|');
+  const shape = JSON.stringify(agents.map(agent => [agent.key, agent.reportsTo, agent.name]));
   const layout = useMemo(() => buildLayout(agents), [shape]); // eslint-disable-line react-hooks/exhaustive-deps
-  const order = useMemo(() => deskOrder(agents).map(entry => entry.key), [shape]); // eslint-disable-line react-hooks/exhaustive-deps
   const name = (key: string) => agents.find(agent => agent.key === key)?.name ?? key;
   const expired = useRef(onSessionExpired); expired.current = onSessionExpired;
 
@@ -50,9 +50,14 @@ export function OfficeView({ agents, onOpenChat, onSessionExpired }: { agents: A
 
   useEffect(() => {
     const palette = readPalette();
-    engine.current?.setScene(layout, order.map((key, index) => ({ key, name: name(key), color: agentColor(palette, index) })));
+    const order = [...layout.desks.keys()];
+    const slots = wardrobe(organization, order);
+    engine.current?.setScene(layout, order.map(key => {
+      const avatar = slots.get(key)!;
+      return { key, name: name(key), avatar, color: agentColor(palette, avatars[avatar].jacket) };
+    }));
     if (states) engine.current?.setStates(states);
-  }, [layout, order]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [layout, organization]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Read the office every few seconds while the tab is visible, and right away when it comes back.
   useEffect(() => {

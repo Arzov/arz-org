@@ -19,19 +19,20 @@ import { buildInterior, color, SIT_IN, WALL_H, type Interior } from './interior'
 import { walkable, type Layout } from './layout';
 import { findPath } from './path';
 import { lightness, type Palette, type RGB } from './palette';
+import { CanvasGesture } from '../ui/CanvasGesture';
 
-export interface SceneAgent { key: string; name: string; color: RGB }
+export interface SceneAgent { key: string; name: string; color: RGB; avatar: number }
 
 const SPEED = 2.2; // tiles per second
 /** Figures are a bit larger than life next to the furniture, so faces and poses read from afar. */
-const ROBOT_SCALE = 1.35;
+const ROBOT_SCALE = 1.5;
 const at = (x: number, y: number) => new THREE.Vector3(x + 0.5, 0, y + 0.5);
 
 interface Robot {
   key: string; name: string; tint: RGB;
   group: THREE.Group; body: THREE.Group; head: THREE.Group;
   armL: THREE.Group; armR: THREE.Group; legL: THREE.Group; legR: THREE.Group;
-  eyes: THREE.Mesh[]; bang: THREE.Group; dots: THREE.Group; swirl: THREE.Mesh;
+  eyes: THREE.Group[]; bang: THREE.Group; dots: THREE.Group; swirl: THREE.Mesh;
   figure: Figure;
   tag: HTMLElement;
   x: number; y: number; path: [number, number][]; arrive?: () => void;
@@ -54,26 +55,29 @@ export class OfficeScene {
   private confetti: { mesh: THREE.Mesh; velocity: THREE.Vector3; life: number; age: number }[] = [];
   private hemi = new THREE.HemisphereLight(0xffffff, 0x888888, 1);
   private sun = new THREE.DirectionalLight(0xfff1dc, 1.6);
+  private fill = new THREE.DirectionalLight(0xffe2d9);
+  private rim = new THREE.DirectionalLight();
   private layout: Layout | null = null;
   private target = new THREE.Vector3();
   private azimuth = Math.PI / 4;
   private turn = { from: Math.PI / 4, to: Math.PI / 4, t: 1 };
   private frame = 0;
+  private dirty = true;
   private last = 0;
   private time = 0;
   private settled = false;
   private selected: string | null = null;
   private hovered: string | null = null;
-  private drag: { x: number; y: number; target: THREE.Vector3; moved: boolean } | null = null;
   private listeners: (() => void)[] = [];
   private raycaster = new THREE.Raycaster();
 
   constructor(private canvas: HTMLCanvasElement, private overlay: HTMLElement, private palette: Palette, private options: { onSelect: (key: string | null) => void; reducedMotion: () => boolean }) {
     try {
-      this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'low-power' });
+      // Leave the background to CSS: the app's canvas color must not be tone mapped or bloom.
+      this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' });
     } catch { this.renderer = null; }
     if (!this.renderer) return;
-    this.renderer.setPixelRatio(Math.min(1.75, window.devicePixelRatio || 1));
+    this.renderer.setPixelRatio(Math.min(1.75, Math.max(1.25, window.devicePixelRatio || 1)));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.shadowMap.enabled = true;
@@ -82,19 +86,23 @@ export class OfficeScene {
     this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.bias = -0.0005;
     this.sun.shadow.normalBias = 0.02;
-    this.sun.shadow.radius = 5;
-    this.scene.add(this.hemi, this.sun, this.sun.target, this.room, this.links);
+    this.sun.shadow.radius = 12;
+    this.fill.position.set(4, 5, 6);
+    this.rim.position.set(2, 3, -5);
+    this.scene.add(this.hemi, this.sun, this.sun.target, this.fill, this.rim, this.room, this.links);
     // A soft studio environment for gentle reflections and fill, then ambient occlusion in the corners and under things.
     const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    const studio = new RoomEnvironment();
+    this.scene.environment = pmrem.fromScene(studio, 0.04).texture;
+    studio.dispose();
     pmrem.dispose();
     try {
       const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
       this.composer = new EffectComposer(this.renderer, target);
       this.composer.addPass(new RenderPass(this.scene, this.camera));
       this.ao = new GTAOPass(this.scene, this.camera, 1, 1);
-      this.ao.updateGtaoMaterial({ radius: 0.35, distanceExponent: 1.4, thickness: 1.2, scale: 1.1, samples: 16 });
-      this.ao.blendIntensity = 0.9;
+      this.ao.updateGtaoMaterial({ radius: 0.57, distanceExponent: 1.35, thickness: 1.6, scale: 1.55, samples: 16 });
+      this.ao.blendIntensity = 1;
       this.composer.addPass(this.ao);
       this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.35, 0.5, 0.82);
       this.composer.addPass(this.bloom);
@@ -106,10 +114,11 @@ export class OfficeScene {
   get drawable() { return !!this.renderer; }
 
   setScene(layout: Layout, agents: SceneAgent[]) {
+    if (!this.renderer) return;
     this.layout = layout;
     this.target.set(layout.cols / 2, 0.4, layout.rows / 2);
     const keep = new Set(agents.map(entry => entry.key));
-    for (const [key, robot] of this.robots) if (!keep.has(key)) { this.scene.remove(robot.group); robot.tag.remove(); this.robots.delete(key); }
+    for (const [key, robot] of this.robots) if (!keep.has(key)) { this.scene.remove(robot.group); dispose(robot.group); robot.tag.remove(); this.robots.delete(key); }
     for (const entry of agents) {
       const existing = this.robots.get(entry.key);
       if (existing) { existing.name = entry.name; existing.tint = entry.color; this.paintRobot(existing); existing.tag.querySelector('span')!.textContent = entry.name; continue; }
@@ -133,20 +142,25 @@ export class OfficeScene {
   setStates(agents: OfficeAgent[]) {
     const first = !this.settled;
     this.settled = true;
-    for (const entry of agents) this.states.set(entry.key, entry);
+    const queue = (entries: OfficeAgent[]) => entries.filter(entry => entry.state === 'waiting').map(entry => entry.key);
+    const before = queue([...this.states.values()]), after = queue(agents);
+    this.states = new Map(agents.map(entry => [entry.key, entry]));
     for (const entry of agents) {
       const robot = this.robots.get(entry.key);
-      if (!robot || (!first && robot.state === entry.state)) continue;
+      const moved = entry.state === 'waiting' && before.indexOf(entry.key) !== after.indexOf(entry.key);
+      if (!robot || (!first && !moved && robot.state === entry.state)) continue;
       const celebrate = entry.state === 'done' && robot.state !== 'done' && !first;
       robot.state = entry.state;
       this.plan(robot, first, celebrate);
       robot.tag.dataset.state = entry.state;
     }
+    this.dirty = true;
     this.updateLinks();
   }
 
   select(key: string | null) {
     this.selected = key;
+    this.dirty = true;
     for (const robot of this.robots.values()) robot.tag.classList.toggle('is-selected', robot.key === key);
   }
 
@@ -162,12 +176,12 @@ export class OfficeScene {
     this.placeCamera();
     // Fit the room's corners in view space.
     const corners: THREE.Vector3[] = [];
-    for (const x of [0, this.layout.cols]) for (const z of [0, this.layout.rows]) for (const y of [0, WALL_H]) corners.push(new THREE.Vector3(x, y, z));
+    for (const x of [-0.23, this.layout.cols + 0.23]) for (const z of [-0.23, this.layout.rows + 0.23]) for (const y of [-0.42, WALL_H]) corners.push(new THREE.Vector3(x, y, z));
     this.camera.updateMatrixWorld();
     const view = corners.map(corner => corner.applyMatrix4(this.camera.matrixWorldInverse));
     const xs = view.map(point => point.x), ys = view.map(point => point.y);
     const w = Math.max(...xs) - Math.min(...xs), h = Math.max(...ys) - Math.min(...ys);
-    const aspect = width / height, margin = 1.04;
+    const aspect = width / height, margin = 1.085;
     const halfH = Math.max(h, w / aspect) * margin / 2;
     Object.assign(this.camera, { left: -halfH * aspect, right: halfH * aspect, top: halfH, bottom: -halfH });
     // Center on the room's middle in view space.
@@ -178,7 +192,29 @@ export class OfficeScene {
     this.placeCamera();
   }
 
-  zoom(direction: 1 | -1) { this.camera.zoom = Math.min(4, Math.max(0.6, this.camera.zoom * (direction > 0 ? 1.25 : 1 / 1.25))); this.camera.updateProjectionMatrix(); this.placeCamera(); }
+  zoom(direction: 1 | -1) { this.scale(direction > 0 ? 1.25 : 0.8); }
+
+  private scale(factor: number) {
+    // On a phone, a large room needs more magnification to see a single workstation.
+    const max = Math.max(6, (this.camera.right - this.camera.left) / 2.5);
+    this.camera.zoom = THREE.MathUtils.clamp(this.camera.zoom * factor, 0.6, max);
+    this.camera.updateProjectionMatrix();
+    this.dirty = true;
+  }
+
+  /** Keep the same world point under the moving midpoint, even when zoom is clamped. */
+  private navigate(from: [number, number], to: [number, number], scale: number) {
+    const rect = this.canvas.getBoundingClientRect();
+    const project = ([x, y]: [number, number]) => new THREE.Vector3(
+      2 * (x - rect.left) / rect.width - 1, 1 - 2 * (y - rect.top) / rect.height, 0,
+    ).unproject(this.camera);
+    const anchor = project(from);
+    this.scale(scale);
+    const shift = anchor.sub(project(to));
+    const view = this.camera.getWorldDirection(new THREE.Vector3());
+    this.target.add(shift.addScaledVector(view, -shift.y / view.y));
+    this.placeCamera();
+  }
 
   /** Turns the room a quarter, so what a wall hides can be seen. */
   rotate(direction: 1 | -1) {
@@ -191,11 +227,17 @@ export class OfficeScene {
     if (!this.renderer) return;
     const loop = (now: number) => {
       this.frame = requestAnimationFrame(loop);
+      // Do not redraw a still diorama at the screen refresh rate. Input always gets the next frame.
+      if (!this.dirty && this.turn.t === 1 && now - this.last < (this.options.reducedMotion() ? 1000 : 32)) return;
       const dt = Math.min(0.1, this.last ? (now - this.last) / 1000 : 0);
       this.last = now;
       if (document.visibilityState === 'hidden') return;
       this.time += dt;
       this.update(dt);
+      this.dirty = false;
+      // The normal pass can reuse the exact same shadow map as the beauty pass.
+      this.renderer!.shadowMap.autoUpdate = false;
+      this.renderer!.shadowMap.needsUpdate = true;
       if (this.composer) this.composer.render(dt); else this.renderer!.render(this.scene, this.camera);
       this.placeTags();
     };
@@ -207,12 +249,10 @@ export class OfficeScene {
     for (const off of this.listeners) off();
     this.listeners = [];
     for (const robot of this.robots.values()) robot.tag.remove();
-    this.scene.traverse(object => {
-      const mesh = object as THREE.Mesh;
-      mesh.geometry?.dispose();
-      const material = mesh.material as THREE.Material | THREE.Material[] | undefined;
-      if (Array.isArray(material)) material.forEach(entry => entry.dispose()); else material?.dispose();
-    });
+    dispose(this.scene);
+    this.interior?.code?.dispose();
+    this.sun.shadow.dispose();
+    this.composer?.passes.forEach(pass => pass.dispose());
     this.composer?.dispose();
     this.scene.environment?.dispose();
     this.renderer?.dispose();
@@ -221,7 +261,8 @@ export class OfficeScene {
   // ——— Camera ———
 
   private placeCamera() {
-    const elevation = 0.72, distance = 40;
+    this.dirty = true;
+    const elevation = 0.61, distance = Math.max(40, this.layout?.cols ?? 0);
     this.camera.position.set(this.target.x + Math.sin(this.azimuth) * distance, this.target.y + distance * elevation, this.target.z + Math.cos(this.azimuth) * distance);
     this.camera.lookAt(this.target);
     this.camera.updateMatrixWorld();
@@ -229,7 +270,7 @@ export class OfficeScene {
     const toCamera = new THREE.Vector3(Math.sin(this.azimuth), 0, Math.cos(this.azimuth));
     for (const wall of this.interior?.walls ?? []) wall.group.visible = wall.normal.dot(toCamera) < -0.01;
     if (this.layout) {
-      this.sun.position.set(this.layout.cols * 0.85, 14, this.layout.rows * 1.15);
+      this.sun.position.set(this.layout.cols / 2 - 8, 10, this.layout.rows / 2 + 3);
       this.sun.target.position.set(this.layout.cols / 2, 0, this.layout.rows / 2);
       const reach = Math.max(this.layout.cols, this.layout.rows);
       Object.assign(this.sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 0.5, far: 40 });
@@ -257,28 +298,22 @@ export class OfficeScene {
     const layout = this.layout!, p = this.palette;
     const dark = lightness(p.backdrop) < 0.5;
     // Replace everything static; robots keep their own meshes.
-    this.room.traverse(object => {
-      const mesh = object as THREE.Mesh;
-      mesh.geometry?.dispose();
-      const material = mesh.material as THREE.MeshStandardMaterial | undefined;
-      material?.map?.dispose(); material?.dispose?.();
-    });
+    dispose(this.room);
+    this.interior?.code?.dispose();
     this.room.clear();
-    this.scene.background = color(p.backdrop);
-    // Day: soft sky light and a warm sun. Night: a cool moon and low fill, and the lamps light the room.
-    this.hemi.color = color(dark ? p.window : [255, 248, 236]);
+    // A broad window key and warm frontal bounce keep faces readable, even at dusk.
+    this.hemi.color = color(dark ? [215, 215, 255] : [255, 246, 242]);
     this.hemi.groundColor = color(p.floor);
-    this.hemi.intensity = dark ? 0.5 : 0.9;
-    this.sun.intensity = dark ? 0.35 : 2.4;
-    this.sun.color = new THREE.Color(dark ? 0x9fb0ff : 0xffe6c4);
-    this.scene.environmentIntensity = dark ? 0.12 : 0.45;
-    this.renderer!.toneMappingExposure = dark ? 1.25 : 1.0;
-    if (this.bloom) { this.bloom.enabled = dark; this.bloom.strength = 0.45; }
+    this.hemi.intensity = dark ? 0.53 : 0.68;
+    this.sun.intensity = dark ? 1.9 : 4.25;
+    this.sun.color = new THREE.Color(dark ? 0xa2b4ff : 0xffe5cd);
+    this.fill.intensity = dark ? 0.64 : 0.69;
+    this.rim.color = new THREE.Color(dark ? 0xff9d76 : 0xffe5bb);
+    this.rim.intensity = dark ? 1.65 : 1.17;
+    this.scene.environmentIntensity = dark ? 0.28 : 0.37;
+    this.renderer!.toneMappingExposure = dark ? 1.02 : 0.88;
+    if (this.bloom) { this.bloom.enabled = dark; this.bloom.strength = 0.21; this.bloom.threshold = 1.12; }
     this.interior = buildInterior(this.room, layout, p, new Map([...this.robots.values()].map(robot => [robot.key, robot.tint])), dark);
-    for (const lamp of this.interior.lamps) {
-      lamp.shade.emissiveIntensity = dark ? (lamp.glow ?? 2.4) : 0.15;
-      if (lamp.light) lamp.light.intensity = dark ? (lamp.power ?? 3) : 0;
-    }
     this.placeCamera();
     this.paintScreens();
     this.paintBoard();
@@ -296,18 +331,16 @@ export class OfficeScene {
     });
   }
 
-  /** A working agent's monitor shows code; a stuck one's glows amber; otherwise it is off. */
+  /** On a break the display falls back to a dimmer version of the desk's wallpaper. */
   private paintScreens() {
-    for (const [key, screen] of this.interior?.screens ?? []) {
+    if (!this.interior) return;
+    for (const [key, screen] of this.interior.screens) {
       const state = this.robots.get(key)?.state;
       const on = state === 'working' || state === 'stuck';
-      const code = this.interior?.code ?? null;
-      screen.map = on ? code : null;
-      screen.emissiveMap = on ? code : null;
-      screen.color = color(on ? [255, 255, 255] : this.palette.screen);
+      screen.map = screen.emissiveMap = on ? this.interior.code : this.interior.wallpaper;
+      screen.color = color(on ? [255, 255, 255] : [108, 103, 151]);
       screen.emissive = color(state === 'stuck' ? this.palette.warn : [255, 255, 255]);
-      screen.emissiveIntensity = on ? (state === 'stuck' ? 0.5 : 0.9) : 0;
-      screen.needsUpdate = true;
+      screen.emissiveIntensity = on ? (state === 'stuck' ? 0.5 : 0.9) : 0.25;
     }
   }
 
@@ -315,7 +348,7 @@ export class OfficeScene {
 
   private makeRobot(entry: SceneAgent, seat: [number, number]): Robot {
     const p = this.palette;
-    const figure = makeFigure(this.robots.size, entry.color, p);
+    const figure = makeFigure(entry.avatar, entry.color, p);
     const { group, body, head, armL, armR, legL, legR, eyes } = figure;
     group.traverse(object => { object.userData.robot = entry.key; });
     // Over-the-head signs: "!" when a click is awaited, three dots while working, a swirl when stuck.
@@ -336,7 +369,7 @@ export class OfficeScene {
     tag.dataset.state = 'idle';
     tag.innerHTML = '<i aria-hidden="true"></i><span></span>';
     tag.querySelector('span')!.textContent = entry.name;
-    tag.addEventListener('click', () => { this.select(entry.key); this.options.onSelect(entry.key); });
+    tag.dataset.agent = entry.key;
     this.overlay.appendChild(tag);
     return { key: entry.key, name: entry.name, tint: entry.color, group, body, head, armL, armR, legL, legR, eyes, bang, dots, swirl, figure, tag,
       x: seat[0], y: seat[1], path: [], heading: 0, pose: 'sit', effect: null, state: 'idle', spot: null, until: 0, cheerUntil: 0, blinkAt: Math.random() * 4, phase: Math.random() * 6 };
@@ -465,6 +498,7 @@ export class OfficeScene {
     // Seated at its desk, the agent's chair is pulled in toward the desk.
     const desk = this.layout?.desks.get(robot.key);
     if (sitting && desk && desk.seat[0] === robot.x && desk.seat[1] === robot.y) { position.x += Math.sin(desk.face) * SIT_IN; position.z += Math.cos(desk.face) * SIT_IN; }
+    else if (sitting && robot.x === 0) position.x += 0.33;
     robot.group.position.copy(position);
     // Turn smoothly toward the heading.
     const current = robot.group.rotation.y;
@@ -479,15 +513,21 @@ export class OfficeScene {
     robot.legR.rotation.x = sitting ? -Math.PI / 2 : -swing * 0.6;
     let armL = -swing * 0.5, armR = swing * 0.5, armLz = 0.08, armRz = -0.08;
     if (!moving) {
-      if (robot.effect === 'type') { armL = armR = -0.95; if (!still) { armL += Math.sin(t * 18) * 0.12; armR += Math.sin(t * 18 + 1.6) * 0.12; } }
+      if (robot.effect === 'type') {
+        // The sleeves already bend forward. Bring both wrists in over the keyboard.
+        armL = armR = -0.64; armLz = 0.26; armRz = -0.26;
+        if (!still) { armL += Math.sin(t * 18) * 0.09; armR += Math.sin(t * 18 + 1.6) * 0.09; }
+      }
       if (robot.effect === 'hand') { armR = -Math.PI * 0.92 + (still ? 0 : Math.sin(t * 6) * 0.15); armRz = 0.15; }
       if (robot.effect === 'sweat') { armL = armR = -0.3; }
       if (cheering) { armL = armR = -Math.PI * 0.85; armLz = -0.4; armRz = 0.4; }
     }
     robot.armL.rotation.set(armL, 0, armLz);
     robot.armR.rotation.set(armR, 0, armRz);
-    robot.head.rotation.z = robot.effect === 'sweat' && !moving && !still ? Math.sin(t * 2.5) * 0.12 : 0;
-    robot.head.rotation.x = robot.effect === 'type' && !moving ? 0.12 : 0;
+    robot.head.rotation.z = robot.effect === 'sweat' && !moving && !still ? Math.sin(t * 2.5) * 0.12 : robot.state === 'idle' ? -0.05 : 0;
+    const lookingUp = !moving && robot.effect !== 'type';
+    robot.head.rotation.x = lookingUp ? -0.235 : 0.04;
+    robot.head.rotation.y = lookingUp ? 0.65 * Math.sin(this.azimuth - robot.group.rotation.y) : 0;
     // Blink now and then.
     const blinking = !still && (t % 4.2) > 4.05;
     for (const eye of robot.eyes) eye.scale.y = blinking ? 0.15 : 1;
@@ -511,26 +551,39 @@ export class OfficeScene {
     const point = new THREE.Vector3();
     const placed: [number, number, number, number][] = [];
     const order = [...this.robots.values()].sort((left, right) => Number(right.key === this.selected) - Number(left.key === this.selected) || rank(right.state) - rank(left.state));
+    // Reserve space for faces before placing any name. At a crowded zoom level a status pip
+    // expands on hover or selection instead of stacking names over another agent's eyes.
+    const radius = 0.36 * ROBOT_SCALE * height * this.camera.zoom / (this.camera.top - this.camera.bottom);
     for (const robot of order) {
-      point.copy(robot.group.position).setY((robot.body.position.y + TAG_Y) * ROBOT_SCALE);
+      point.copy(robot.group.position).setY((robot.body.position.y + 1.02) * ROBOT_SCALE).project(this.camera);
+      placed.push([(point.x + 1) * width / 2 - radius, (1 - point.y) * height / 2 - radius, radius * 2, radius * 2]);
+    }
+    for (const robot of order) {
+      const signSpace = robot.bang.visible ? 0.46 : robot.swirl.visible || robot.dots.visible ? 0.24 : 0;
+      point.copy(robot.group.position).setY((robot.body.position.y + TAG_Y + signSpace) * ROBOT_SCALE);
       point.project(this.camera);
       const visible = point.z < 1 && point.x > -1.2 && point.x < 1.2 && point.y > -1.2 && point.y < 1.2;
       robot.tag.hidden = !visible;
       if (!visible) continue;
       const w = robot.tag.offsetWidth || 70, h = robot.tag.offsetHeight || 22;
       const sx = (point.x + 1) / 2 * width - w / 2;
-      let sy = (1 - point.y) / 2 * height - h;
-      for (let tries = 0; tries < 5 && placed.some(([px, py, pw, ph]) => sx < px + pw && sx + w > px && sy < py + ph && sy + h > py); tries++) sy -= h + 3;
-      placed.push([sx, sy, w, h]);
+      const sy = (1 - point.y) / 2 * height - h;
+      const compact = robot.key !== this.selected && robot.key !== this.hovered &&
+        placed.some(([px, py, pw, ph]) => sx < px + pw && sx + w > px && sy < py + ph && sy + h > py);
+      robot.tag.classList.toggle('is-compact', compact);
+      if (!compact) placed.push([sx, sy, w, h]);
       robot.tag.style.transform = `translate(${Math.round(sx)}px, ${Math.round(sy)}px)`;
     }
   }
 
   private bind() {
+    const gesture = new CanvasGesture();
+    const stage = this.canvas.parentElement!;
     const on = <K extends keyof HTMLElementEventMap>(type: K, handler: (event: HTMLElementEventMap[K]) => void, options?: AddEventListenerOptions) => {
-      this.canvas.addEventListener(type, handler as EventListener, options);
-      this.listeners.push(() => this.canvas.removeEventListener(type, handler as EventListener));
+      stage.addEventListener(type, handler as EventListener, options);
+      this.listeners.push(() => stage.removeEventListener(type, handler as EventListener));
     };
+    const inScene = (event: Event) => event.target === this.canvas || this.overlay.contains(event.target as Node);
     const pick = (event: PointerEvent) => {
       const rect = this.canvas.getBoundingClientRect();
       const ndc = new THREE.Vector2((event.clientX - rect.left) / rect.width * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
@@ -538,31 +591,48 @@ export class OfficeScene {
       const hit = this.raycaster.intersectObjects([...this.robots.values()].map(robot => robot.group), true).find(entry => entry.object.userData.robot);
       return (hit?.object.userData.robot as string | undefined) ?? null;
     };
-    on('pointerdown', event => { this.drag = { x: event.clientX, y: event.clientY, target: this.target.clone(), moved: false }; this.canvas.setPointerCapture?.(event.pointerId); });
+    let tapped: string | undefined;
+    on('pointerdown', event => {
+      if (!inScene(event)) return;
+      tapped = (event.target as HTMLElement).closest<HTMLElement>('.office-tag')?.dataset.agent;
+      gesture.start(event.pointerId, event.clientX, event.clientY);
+      this.canvas.setPointerCapture(event.pointerId);
+    });
     on('pointermove', event => {
-      if (this.drag) {
-        const dx = event.clientX - this.drag.x, dy = event.clientY - this.drag.y;
-        if (Math.abs(dx) + Math.abs(dy) > 4) this.drag.moved = true;
-        if (!this.drag.moved) return;
-        // Move the look-at point across the floor so the room follows the pointer.
-        const perPixel = (this.camera.right - this.camera.left) / this.camera.zoom / (this.canvas.clientWidth || 1);
-        const right = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0).setY(0).normalize();
-        const forward = new THREE.Vector3(-Math.sin(this.azimuth), 0, -Math.cos(this.azimuth));
-        this.target.copy(this.drag.target).addScaledVector(right, -dx * perPixel).addScaledVector(forward, dy * perPixel * 1.4);
-        this.placeCamera();
-      } else {
+      const motion = gesture.move(event.pointerId, event.clientX, event.clientY);
+      if (motion) this.navigate(motion.from, motion.to, motion.scale);
+      else if (event.target === this.canvas && event.pointerType === 'mouse' && !event.buttons) {
         this.hovered = pick(event);
+        this.dirty = true;
         this.canvas.style.cursor = this.hovered ? 'pointer' : 'grab';
       }
     });
     on('pointerup', event => {
-      const drag = this.drag; this.drag = null;
-      if (drag && !drag.moved) { const key = pick(event); this.select(key); this.options.onSelect(key); }
+      if (!gesture.end(event.pointerId)) return;
+      const key = tapped ?? pick(event);
+      this.select(key); this.options.onSelect(key);
     });
-    on('wheel', event => { event.preventDefault(); this.zoom(event.deltaY < 0 ? 1 : -1); }, { passive: false });
+    on('pointercancel', event => gesture.end(event.pointerId));
+    on('lostpointercapture', event => gesture.end(event.pointerId));
+    on('wheel', event => {
+      if (!inScene(event)) return;
+      event.preventDefault();
+      const point: [number, number] = [event.clientX, event.clientY];
+      this.navigate(point, point, event.deltaY < 0 ? 1.25 : 0.8);
+    }, { passive: false });
   }
 }
 
 const rank = (state: OfficeState) => ({ waiting: 4, working: 3, stuck: 2, done: 1, idle: 0 })[state];
-const shade = ([r, g, b]: RGB, factor: number): RGB => [Math.round(r * factor), Math.round(g * factor), Math.round(b * factor)];
-const mix = (a: RGB, b: RGB, t: number): RGB => [Math.round(a[0] + (b[0] - a[0]) * t), Math.round(a[1] + (b[1] - a[1]) * t), Math.round(a[2] + (b[2] - a[2]) * t)];
+
+function dispose(group: THREE.Object3D) {
+  const materials = new Set<THREE.MeshStandardMaterial>();
+  group.traverse(object => {
+    const mesh = object as THREE.Mesh;
+    mesh.geometry?.dispose();
+    if (mesh.material) materials.add(mesh.material as THREE.MeshStandardMaterial);
+  });
+  const maps = new Set<THREE.Texture>();
+  materials.forEach(mat => { if (mat.map) maps.add(mat.map); mat.dispose(); });
+  maps.forEach(map => map.dispose());
+}

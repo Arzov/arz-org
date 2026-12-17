@@ -143,22 +143,22 @@
   --shadow-lg: 0 16px 48px -12px oklch(0.2 0.01 265 / 0.24);
 
   /* Agent office (Agents → Office): the 3D room, furniture and characters. The scene reads these and lights them itself. */
-  --office-backdrop: var(--gray-50);
-  --office-floor: oklch(0.6 0.075 60);
-  --office-floor-alt: oklch(0.54 0.07 55);
-  --office-wall: oklch(0.7 0.012 70);
-  --office-trim: oklch(0.36 0.012 70);
-  --office-window: oklch(0.93 0.035 225);
+  --office-backdrop: var(--canvas);
+  --office-floor: #dca37d;
+  --office-floor-alt: #cb8f6c;
+  --office-wall: #ffe8d6;
+  --office-trim: #ffe6d2;
+  --office-window: #92d0fa;
   --office-desk: oklch(0.985 0.004 85);
-  --office-wood: oklch(0.64 0.095 62);
+  --office-wood: #d38b55;
   --office-lamp: oklch(0.9 0.1 82);
   --office-leaf: oklch(0.62 0.13 145);
-  --office-pot: oklch(0.42 0.015 70);
-  --office-art: oklch(0.7 0.1 35);
+  --office-pot: #fff1d5;
+  --office-art: #e26449;
   --office-screen: var(--gray-900);
   --office-glow: var(--blue-400);
   --office-plant: oklch(0.5 0.12 150);
-  --office-fabric: oklch(0.48 0.06 45);
+  --office-fabric: #338e89;
   --office-ink: oklch(0.3 0.01 70);
   --office-face: var(--gray-0);
   --office-alert: var(--red-500);
@@ -171,12 +171,12 @@
   --office-skin-1: oklch(0.89 0.04 55);
   --office-skin-2: oklch(0.77 0.07 55);
   --office-skin-3: oklch(0.55 0.07 50);
-  --office-agent-1: var(--blue-500);
-  --office-agent-2: var(--green-500);
-  --office-agent-3: var(--amber-500);
-  --office-agent-4: var(--violet-500);
-  --office-agent-5: var(--orange-500);
-  --office-agent-6: var(--blue-300);
+  --office-agent-1: #ff8127;
+  --office-agent-2: #ffbf25;
+  --office-agent-3: #3f9cfa;
+  --office-agent-4: #22ba9a;
+  --office-agent-5: #a57af4;
+  --office-agent-6: #f65480;
 }
 
 /* Dark theme: same names, values chosen for contrast on graphite, not inverted. */
@@ -224,22 +224,22 @@
   --shadow: 0 6px 20px -6px oklch(0 0 0 / 0.6), 0 1px 3px oklch(0 0 0 / 0.4);
   --shadow-lg: 0 20px 56px -12px oklch(0 0 0 / 0.75);
 
-  --office-backdrop: var(--gray-975);
-  --office-floor: oklch(0.44 0.07 55);
-  --office-floor-alt: oklch(0.39 0.065 50);
-  --office-wall: oklch(0.3 0.008 260);
-  --office-trim: oklch(0.2 0.006 260);
-  --office-window: oklch(0.34 0.07 262);
+  --office-backdrop: var(--canvas);
+  --office-floor: #bb8165;
+  --office-floor-alt: #a56b57;
+  --office-wall: #a18b97;
+  --office-trim: #d59d98;
+  --office-window: #394d9c;
   --office-desk: oklch(0.55 0.01 80);
-  --office-wood: oklch(0.55 0.085 60);
+  --office-wood: #d18c59;
   --office-lamp: oklch(0.88 0.13 78);
   --office-leaf: oklch(0.55 0.12 145);
-  --office-pot: oklch(0.3 0.01 70);
-  --office-art: oklch(0.6 0.09 35);
+  --office-pot: #ffe6c8;
+  --office-art: #eb7050;
   --office-screen: var(--gray-975);
   --office-glow: var(--blue-300);
   --office-plant: oklch(0.45 0.11 150);
-  --office-fabric: oklch(0.4 0.05 45);
+  --office-fabric: #38a39a;
   --office-ink: oklch(0.2 0.006 260);
   --office-face: var(--gray-100);
   --office-alert: var(--red-500);
@@ -252,10 +252,4 @@
   --office-skin-1: oklch(0.86 0.04 55);
   --office-skin-2: oklch(0.74 0.07 55);
   --office-skin-3: oklch(0.52 0.07 50);
-  --office-agent-1: var(--blue-400);
-  --office-agent-2: var(--green-500);
-  --office-agent-3: var(--amber-500);
-  --office-agent-4: var(--violet-400);
-  --office-agent-5: var(--orange-500);
-  --office-agent-6: var(--blue-300);
 }

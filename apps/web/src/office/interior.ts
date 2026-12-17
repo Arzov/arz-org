@@ -1,594 +1,615 @@
-/**
- * The office interior, built in three.js from the floor plan: a corner-studio diorama with tall, thick walls cut away
- * toward the viewer, a plank floor on a dark base, one long L desk along the walls with shelves, a window, a shelving
- * rack and the approvals board above it, and a lounge on a rug in the open floor. Everything set against a wall faces into
- * the room. Colors come from the palette (the `--office-*` tokens), so the same build serves light and dark.
- */
+/** A cutaway studio. Local +z is the front of a piece of furniture or the inside of a wall. */
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { FACE, type Layout, type OfficeObject } from './layout';
 import type { Palette, RGB } from './palette';
 
-export const WALL_H = 3.1;
-const WALL_T = 0.3;
-const DESK_H = 0.76;
-/** How far a chair (and the agent on it) sits from the seat tile's center toward its desk. */
-export const SIT_IN = 0.5;
-
+export const WALL_H = 3.65;
+const THICK = 0.21;
+export const SIT_IN = 0.27;
 export interface Interior {
-  /** Each wall with its outward normal: only walls on the far side of the camera are shown. */
   walls: { group: THREE.Group; normal: THREE.Vector3 }[];
-  /** Each agent's monitor screen, lit while it works. */
   screens: Map<string, THREE.MeshStandardMaterial>;
-  /** The approvals board's notes, reddened for clicks the person owes. */
   notes: THREE.Mesh[];
-  /** Glowing parts (bulbs, strips) and their lights, lit in the dark theme; `power` is the light's night intensity. */
-  lamps: { shade: THREE.MeshStandardMaterial; light?: THREE.PointLight; power?: number; glow?: number }[];
-  /** The code-like image a working monitor shows. */
-  code: THREE.Texture | null;
+  code: THREE.Texture;
+  wallpaper: THREE.Texture;
 }
 
 export const color = ([r, g, b]: RGB) => new THREE.Color().setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace);
-export const shade = ([r, g, b]: RGB, factor: number): RGB => [Math.round(Math.min(255, r * factor)), Math.round(Math.min(255, g * factor)), Math.round(Math.min(255, b * factor))];
-export const mix = (a: RGB, b: RGB, t: number): RGB => [Math.round(a[0] + (b[0] - a[0]) * t), Math.round(a[1] + (b[1] - a[1]) * t), Math.round(a[2] + (b[2] - a[2]) * t)];
-/** A stable pseudo-random number in [0, 1) for a seed, so the room looks the same on every build. */
-export const hash = (seed: number) => Math.abs(Math.sin(seed * 12.9898 + 78.233) * 43758.5453) % 1;
+export const shade = (rgb: RGB, factor: number) => rgb.map(value => Math.round(Math.min(255, value * factor))) as RGB;
+export const mix = (a: RGB, b: RGB, t: number) => a.map((v, i) => Math.round(v + (b[i] - v) * t)) as RGB;
+const css = (rgb: RGB) => `rgb(${rgb.join(' ')})`;
+const hash = (seed: number) => Math.abs(Math.sin(seed * 12.9898 + 78.233) * 43758.5453) % 1;
 
-let grain: THREE.Texture | null | undefined;
-/** A soft noise tile used as a bump map, so walls read as plaster and fabric as felt. Made once and shared. */
-export function grainTexture() {
-  if (grain !== undefined) return grain;
-  if (typeof document === 'undefined') return (grain = null);
+/** Paint only when building the room. No external assets or per-frame texture uploads. */
+function paint(w: number, h: number, draw: (ctx: CanvasRenderingContext2D) => void) {
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 128;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return (grain = null);
-  const image = ctx.createImageData(128, 128);
-  for (let i = 0; i < 128 * 128; i++) {
-    const value = 128 + (hash(i) - 0.5) * 90 + (hash(Math.floor(i / 3) + 7) - 0.5) * 40;
-    image.data.set([value, value, value, 255], i * 4);
-  }
-  ctx.putImageData(image, 0, 0);
-  grain = new THREE.CanvasTexture(canvas);
-  grain.wrapS = grain.wrapT = THREE.RepeatWrapping;
-  return grain;
-}
-
-/** Small helpers bound to one parent group. */
-class Kit {
-  constructor(public parent: THREE.Object3D) {}
-  material(rgb: RGB, extra: THREE.MeshStandardMaterialParameters = {}) { return new THREE.MeshStandardMaterial({ color: color(rgb), roughness: 0.8, metalness: 0, ...extra }); }
-  /** Soft cloth: a sheen catches the light on the edges, like felt or leather. */
-  fabric(rgb: RGB, extra: THREE.MeshPhysicalMaterialParameters = {}) {
-    return new THREE.MeshPhysicalMaterial({ color: color(rgb), roughness: 0.85, sheen: 0.8, sheenRoughness: 0.6, sheenColor: color(mix(rgb, [255, 255, 255], 0.35)), bumpMap: grainTexture() ?? undefined, bumpScale: 0.6, ...extra });
-  }
-  mesh(geometry: THREE.BufferGeometry, material: THREE.Material, position: [number, number, number], parent: THREE.Object3D = this.parent, shadow = true) {
-    const mesh = new THREE.Mesh(geometry, material);
-    mesh.position.set(...position);
-    mesh.castShadow = shadow; mesh.receiveShadow = true;
-    parent.add(mesh);
-    return mesh;
-  }
-  box(w: number, h: number, d: number, radius = 0.02) { return new RoundedBoxGeometry(w, h, d, 2, Math.min(radius, Math.min(w, h, d) * 0.45)); }
-  /** A child kit whose origin is at (x, 0, z), turned to `face`: its +z is the front, its -z the wall behind. */
-  at(x: number, z: number, face = 0) {
-    const group = new THREE.Group();
-    group.position.set(x, 0, z); group.rotation.y = face;
-    this.parent.add(group);
-    return new Kit(group);
-  }
-}
-
-/** A dark monitor image with a few rows of colored "code", drawn once per build. */
-function codeTexture(p: Palette) {
-  if (typeof document === 'undefined') return null;
-  const canvas = document.createElement('canvas');
-  canvas.width = 128; canvas.height = 80;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return null;
-  ctx.fillStyle = `rgb(${p.screen.join(' ')})`; ctx.fillRect(0, 0, 128, 80);
-  const tones = [p.glow, p.ok, p.warn, p.face, p.glow, p.art];
-  for (let row = 0; row < 10; row++) {
-    let x = 6 + (row % 3) * 6;
-    for (let token = 0; token < 4; token++) {
-      const w = 6 + ((row * 7 + token * 13) % 24);
-      if (x + w > 122) break;
-      ctx.fillStyle = `rgb(${tones[(row + token) % tones.length]!.join(' ')})`;
-      ctx.fillRect(x, 6 + row * 7, w, 3);
-      x += w + 4;
-    }
-  }
+  canvas.width = w; canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+  draw(ctx);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
   return texture;
 }
 
-/** Shared materials for one build. */
-interface Stock { p: Palette; dark: boolean; metal: THREE.Material; wood: THREE.Material; books: RGB[]; lit: { count: number } }
+let grain: THREE.Texture | undefined;
+export function grainTexture() {
+  if (!grain) {
+    const data = Uint8Array.from({ length: 128 * 128 }, (_, i) => 128 + (hash(i) - 0.5) * 90);
+    grain = new THREE.DataTexture(data, 128, 128, THREE.RedFormat);
+    grain.magFilter = THREE.LinearFilter; grain.generateMipmaps = true;
+    grain.minFilter = THREE.LinearMipmapLinearFilter;
+    grain.wrapS = grain.wrapT = THREE.RepeatWrapping;
+    grain.needsUpdate = true;
+  }
+  return grain;
+}
+
+/** Layered fibres at different frequencies. A sample can cover a whole worktop without tiling. */
+function oak() {
+  return paint(768, 384, ctx => {
+    const image = ctx.createImageData(768, 384);
+    const bands = Array.from({ length: 512 }, (_, i) => hash(i) - 0.5);
+    for (let y = 0; y < 384; y++) for (let x = 0; x < 768; x++) {
+      const knot = Math.hypot((x - 252) * 0.28, y - 214);
+      const wave = 48 + y + 4 * Math.sin(x * 0.014 + y * 0.035) + 9 * Math.sin(x * 0.005 + y * 0.018)
+        + (y - 214) * 1.2 * Math.exp(-knot / 32);
+      const value = 213 + 16 * Math.sin(wave * 0.29) + 10 * Math.sin(wave * 0.76)
+        + 29 * bands[Math.floor(wave)] + 13 * (hash(x + y * 768) - 0.5) - 48 * Math.exp(-knot / 10);
+      image.data.set([value, value, value, 255], (x + y * 768) * 4);
+    }
+    ctx.putImageData(image, 0, 0);
+  });
+}
+
+/** A fine heathered textile. The broad threads survive mipmapping, the loops show up close. */
+let textileMap: THREE.Texture | undefined;
+export function weave() {
+  return textileMap ??= paint(256, 256, ctx => {
+    const pixels = ctx.createImageData(256, 256);
+    for (let i = 0; i < 65536; i++) {
+      const row = Math.floor(i / 256), x = i % 256;
+      const thread = 212 + (hash(i) - 0.5) * 64 + (hash(row) - 0.5) * 22 + 15 * Math.cos((x + 0.5 * (row % 4)) * Math.PI / 2);
+      pixels.data.set([thread, thread, thread, 255], i * 4);
+    }
+    ctx.putImageData(pixels, 0, 0);
+  });
+}
+
+function plaster(p: Palette, length: number) {
+  return paint(1024, 384, ctx => {
+    const wash = ctx.createLinearGradient(0, 0, 0, 384);
+    wash.addColorStop(0, css(p.wall)); wash.addColorStop(0.48, css(mix(p.wall, p.lamp, 0.11)));
+    wash.addColorStop(1, css(shade(p.wall, 0.62)));
+    ctx.fillStyle = wash; ctx.fillRect(0, 0, 1024, 384);
+    const corner = ctx.createLinearGradient(0, 0, 1100 / length, 0);
+    corner.addColorStop(0, '#44152855'); corner.addColorStop(1, '#44152800');
+    ctx.fillStyle = corner; ctx.fillRect(0, 0, 1024, 384);
+    for (let i = 0; i < 45000; i++) {
+      ctx.fillStyle = i % 2 ? '#fffceb34' : '#71482c16';
+      ctx.fillRect(hash(i) * 1024, hash(i * 3) * 384, 1.5, 1.5);
+    }
+  });
+}
+
+/** Staggered oak with a fine, slightly wavy grain and soft contact shadows. */
+function parquet(layout: Layout, p: Palette, dark: boolean) {
+  const { cols, rows } = layout;
+  const scale = Math.min(160, 2048 / Math.max(cols, rows));
+  return paint(cols * scale, rows * scale, ctx => {
+    ctx.scale(scale, scale);
+    ctx.fillStyle = css(shade(p['floor-alt'], 0.62)); ctx.fillRect(0, 0, cols, rows);
+    for (let row = 0; row < rows * 3; row++) {
+      const y = row / 3;
+      for (let x = -hash(row) * 2; x < cols; x += 2.3) {
+        const n = hash(row * 31 + x);
+        ctx.fillStyle = css(shade(mix(p.floor, p['floor-alt'], n), 1 - n * 0.12));
+        ctx.fillRect(x, y, 2.29, 0.325);
+        for (let j = 0; j < 27; j++) {
+          const v = y + hash(x + j) * 0.315;
+          ctx.strokeStyle = j % 2 ? '#7224092a' : '#ffe9cc38'; ctx.lineWidth = 0.004 + hash(j) * 0.009;
+          ctx.beginPath(); ctx.moveTo(x, v); ctx.bezierCurveTo(x + 1, v + 0.05 * n, x + 1.2, v - 0.06 * n, x + 2.29, v); ctx.stroke();
+        }
+      }
+    }
+    // Sun through the tall divided windows.
+    ctx.save(); ctx.transform(1, -0.32, 0, 1, 0, 0);
+    const light = ctx.createLinearGradient(0, 0, 5.5, 0);
+    light.addColorStop(0, dark ? '#a5acff68' : '#fff6cdbc'); light.addColorStop(1, '#ffcd9300');
+    ctx.filter = `blur(${scale * 0.045}px)`;
+    ctx.fillStyle = light;
+    for (let z = 0.6; z < rows; z += 1.1) {
+      ctx.fillRect(0.8, z, 2.1, 1.02); ctx.fillRect(3, z, 2.5, 1.02);
+    }
+    ctx.restore();
+    for (const { x, y, w, d, kind } of layout.objects) {
+      if (kind === 'board') continue;
+      ctx.save();
+      ctx.translate(x + w / 2, y + d / 2);
+      ctx.scale(w * 0.7 + 0.25, d * 0.7 + 0.25);
+      const occlusion = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+      occlusion.addColorStop(0, '#411531c9'); occlusion.addColorStop(1, '#4e1a2300');
+      ctx.fillStyle = occlusion; ctx.fillRect(-1, -1, 2, 2); ctx.restore();
+    }
+    for (const axis of ['x', 'z']) {
+      const edge = ctx.createLinearGradient(0, 0, axis === 'x' ? 0.8 : 0, axis === 'z' ? 0.8 : 0);
+      edge.addColorStop(0, '#461b2cac'); edge.addColorStop(1, '#461b2c00');
+      ctx.fillStyle = edge; ctx.fillRect(0, 0, cols, rows);
+    }
+  });
+}
+
+function masonry(length: number, p: Palette, dark: boolean) {
+  const columns = Math.round(length * 2);
+  return paint(columns * 80, 640, ctx => {
+    const clay = mix(p.art, p.ink, dark ? 0.53 : 0.31);
+    ctx.fillStyle = css(mix(clay, p.wall, 0.38)); ctx.fillRect(0, 0, columns * 80, 640);
+    for (let i = 0; i < 16; i++) for (let j = -1; j < columns; j++) {
+      const x = j * 80 + (i % 2) * 40;
+      ctx.fillStyle = css(shade(clay, 0.85 + hash(i * 31 + j) * 0.34));
+      ctx.beginPath(); ctx.roundRect(x, i * 40, 77, 37, 4); ctx.fill();
+      ctx.fillStyle = '#4a202338'; ctx.fillRect(x + 3, i * 40 + 34, 72, 3);
+    }
+  });
+}
+
+/** The skyline is painted continuously across the mullions, with lit windows at dusk. */
+function view(p: Palette, dark: boolean, seed: number) {
+  return paint(512, 512, ctx => {
+    const sky = ctx.createLinearGradient(0, 0, 0, 440);
+    sky.addColorStop(0, css(p.window)); sky.addColorStop(0.62, dark ? '#ad81cc' : '#ffe4cf'); sky.addColorStop(1, '#ffbf95');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, 512, 512);
+    ctx.fillStyle = '#fff9df';
+    if (seed === 0) { ctx.beginPath(); ctx.arc(320, 150, 49, 0, 2 * Math.PI); ctx.fill(); }
+    if (dark) for (let i = 0; i < 38; i++) ctx.fillRect(hash(i) * 512, hash(i + 6) * 245, 2, 2);
+    for (let layer = 0; layer < 2; layer++) {
+      for (let i = 0; i < 11; i++) {
+        const x = i * 52 - 25 * layer, y = 255 + layer * 110 + hash(i * 7 + seed * 29 + layer) * 125;
+        ctx.fillStyle = dark ? (layer ? '#454574' : '#826fa6') : (layer ? '#8da6cd' : '#b6bbd9');
+        ctx.fillRect(x, y, 54, 280); ctx.fillRect(x + 10, y - 8, 21, 9);
+        ctx.fillStyle = dark ? '#ffdaa8' : '#fff8e9';
+        for (let k = 0; k < 20; k++) if (hash(i * 41 + k) < 0.38) ctx.fillRect(x + (k % 3) * 14 + 6, y + Math.floor(k / 3) * 20 + 10, 6, 9);
+      }
+    }
+  });
+}
+
+function textile(p: Palette) {
+  return paint(512, 640, ctx => {
+    ctx.fillStyle = css(mix(p.tee, p.wood, 0.23)); ctx.fillRect(0, 0, 512, 640);
+    for (let i = 0; i < 8; i++) {
+      ctx.strokeStyle = css([p.art, p.wood, p.fabric, p.ink][i % 4]);
+      ctx.lineWidth = i % 2 ? 9 : 24;
+      ctx.beginPath(); ctx.arc(i < 4 ? 50 : 462, i < 4 ? 200 : 440, 70 + (i % 4) * 34, 0, 2 * Math.PI); ctx.stroke();
+    }
+    ctx.strokeStyle = css(p.wood); ctx.lineWidth = 4; ctx.strokeRect(12, 12, 488, 616);
+    // Soft contact under the sofa, armchair and coffee table.
+    for (const [x, y, rx, ry] of [[66, 320, 139, 318], [324, 602, 119, 123], [324, 320, 110, 99], [66, 36, 84, 84]]) {
+      ctx.save(); ctx.translate(x, y); ctx.scale(rx, ry);
+      const shadow = ctx.createRadialGradient(0, 0, 0.28, 0, 0, 1);
+      shadow.addColorStop(0, '#431028bb'); shadow.addColorStop(1, '#43102800');
+      ctx.fillStyle = shadow; ctx.fillRect(-1, -1, 2, 2); ctx.restore();
+    }
+  });
+}
+
+function codeTexture(p: Palette) {
+  return paint(128, 80, ctx => {
+    ctx.fillStyle = css(p.screen); ctx.fillRect(0, 0, 128, 80);
+    const tones = [p.glow, p.ok, p.warn, p.face, p.glow, p.art];
+    for (let row = 0; row < 10; row++) {
+      let x = 6 + (row % 3) * 6;
+      for (let token = 0; token < 4; token++) {
+        const w = 6 + ((row * 7 + token * 13) % 24);
+        if (x + w > 122) break;
+        ctx.fillStyle = css(tones[(row + token) % tones.length]); ctx.fillRect(x, 6 + row * 7, w, 3);
+        x += w + 4;
+      }
+    }
+  });
+}
+
+const material = (rgb: RGB, extra: THREE.MeshStandardMaterialParameters = {}) =>
+  new THREE.MeshStandardMaterial({ color: color(rgb), roughness: 0.72, ...extra });
+const cloth = (rgb: RGB) => new THREE.MeshPhysicalMaterial({
+  color: color(rgb), roughness: 0.92, sheen: 0.53, sheenColor: color(rgb), map: weave(), bumpMap: weave(), bumpScale: 0.85,
+});
+type Point = [number, number, number];
+class Kit {
+  constructor(readonly group: THREE.Group) {}
+  at(x: number, y: number, z: number, face = 0) {
+    const group = new THREE.Group();
+    group.position.set(x, y, z); group.rotation.y = face; this.group.add(group);
+    return new Kit(group);
+  }
+  mesh(geo: THREE.BufferGeometry, mat: THREE.Material, pos: Point, cast = true) {
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(...pos); mesh.castShadow = cast; mesh.receiveShadow = true; this.group.add(mesh);
+    return mesh;
+  }
+  box([w, h, d]: Point, mat: THREE.Material, pos: Point, r = 0, cast = true) {
+    return this.mesh(r ? new RoundedBoxGeometry(w, h, d, r > 0.05 ? 3 : 1, r) : new THREE.BoxGeometry(w, h, d), mat, pos, cast);
+  }
+  drum(top: number, base: number, h: number, mat: THREE.Material, pos: Point) {
+    return this.mesh(new THREE.CylinderGeometry(top, base, h, 32), mat, pos);
+  }
+  panel(w: number, h: number, mat: THREE.Material, pos: Point) {
+    return this.mesh(new THREE.PlaneGeometry(w, h), mat, pos, false);
+  }
+  light(pos: Point, tint: RGB, power: number, reach: number) {
+    const light = new THREE.PointLight(color(tint), power, reach, 1.5);
+    light.position.set(...pos); this.group.add(light);
+  }
+}
+
+/** Merge repeated static parts (books, leaves, chair legs…) per material. Walls stay independently switchable. */
+function batch(root: THREE.Group) {
+  const buckets = new Map<THREE.Material, THREE.Mesh[]>();
+  root.updateWorldMatrix(true, true);
+  const inverse = root.matrixWorld.clone().invert();
+  root.traverse(node => {
+    if (!(node instanceof THREE.Mesh) || !node.castShadow) return;
+    if (!buckets.has(node.material)) buckets.set(node.material, []);
+    buckets.get(node.material)!.push(node);
+  });
+  for (const [mat, parts] of buckets) {
+    if (parts.length < 3) continue;
+    const shapes = parts.map(part => {
+      const geo = part.geometry.index ? part.geometry.toNonIndexed() : part.geometry;
+      geo.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inverse, part.matrixWorld));
+      part.removeFromParent();
+      return geo;
+    });
+    new Kit(root).mesh(mergeGeometries(shapes), mat, [0, 0, 0]);
+  }
+}
+
+function stock(p: Palette, dark: boolean) {
+  const shades = [p.art, p.fabric, p.tee, p.wood, p.ink, p.warn, p.glow];
+  const timber = oak();
+  const wallpaper = aurora();
+  return {
+    p, dark, wood: material(shade(p.wood, 1.18), { map: timber, bumpMap: timber, bumpScale: 0.28, roughness: 0.52 }),
+    metal: material(p.metal, { metalness: 0.32, roughness: 0.38 }),
+    cream: material(p.pot), walnut: material(shade(p.wood, 0.55)), brass: material(mix(p.wood, p.lamp, 0.5), { metalness: 0.45 }),
+    lit: material(p.lamp, { emissive: color(p.lamp), emissiveIntensity: dark ? 2.1 : 0.8 }),
+    leaves: [p.plant, p.leaf, mix(p.leaf, p.lamp, 0.27)].map(tone => material(tone, { side: THREE.DoubleSide })),
+    books: shades.map(tone => material(tone)), upholstery: cloth(p.fabric), seat: cloth([55, 57, 87]),
+    pad: cloth([74, 73, 98]), carpet: pile(), keyboard: material([255, 255, 255], { map: keys(p) }),
+    wallpaper, display: material([255, 255, 255], { map: wallpaper, emissiveMap: wallpaper, emissive: color(p.tee), emissiveIntensity: 0.85 }),
+    loungeLights: 0,
+  };
+}
+type Stock = ReturnType<typeof stock>;
 
 export function buildInterior(room: THREE.Group, layout: Layout, p: Palette, owners: Map<string, RGB>, dark: boolean): Interior {
-  const kit = new Kit(room);
-  const interior: Interior = { walls: [], screens: new Map(), notes: [], lamps: [], code: codeTexture(p) };
-  const { cols, rows } = layout;
-  const stock: Stock = {
-    p, dark,
-    metal: kit.material(p.metal, { roughness: 0.4, metalness: 0.55 }),
-    wood: kit.material(p.wood, { roughness: 0.55 }),
-    books: [mix(p.art, p.ink, 0.25), mix(p.agents[0]!, p.ink, 0.35), shade(p.wood, 0.8), mix(p.ok, p.ink, 0.4), p.tee, mix(p.warn, p.ink, 0.3), shade(p.ink, 1.5), mix(p.fabric, p.ink, 0.2)],
-    lit: { count: 0 },
-  };
-
-  // The base: a dark plinth with a band of floorboard end grain, like a cut-away model.
-  kit.mesh(new THREE.BoxGeometry(cols + WALL_T * 2, 0.38, rows + WALL_T * 2), kit.material(p.trim, { roughness: 0.7 }), [cols / 2, -0.33, rows / 2]);
-  kit.mesh(new THREE.BoxGeometry(cols + WALL_T * 2, 0.12, rows + WALL_T * 2), kit.material(shade(p['floor-alt'], 0.72), { roughness: 0.8 }), [cols / 2, -0.08, rows / 2]);
-  planks(kit, cols, rows, p);
-
-  const back = layout.objects.filter(object => object.kind === 'desk' && object.y === 0 && object.face === FACE.down);
-  const left = layout.objects.filter(object => object.kind === 'desk' && object.x === 0 && object.face === FACE.right);
-  const board = layout.objects.find(object => object.kind === 'board')!;
-  const bar = layout.objects.find(object => object.kind === 'bar')!;
-  const bookcase = layout.objects.find(object => object.kind === 'bookcase')!;
-  const sideboard = layout.objects.find(object => object.kind === 'sideboard');
-
-  // Walls: the two far ones show at a time. Each is thick, with a dark cut edge on top and a baseboard.
-  const wallMaterial = kit.material(p.wall, { roughness: 0.95, bumpMap: grainTexture() ?? undefined, bumpScale: 0.4 });
-  const cap = kit.material(p.trim, { roughness: 0.7 });
-  const glass = kit.material(p.window, { roughness: 0.1, emissive: color(p.window), emissiveIntensity: dark ? 0.7 : 0.9 });
-  const wall = (normal: THREE.Vector3, along: 'x' | 'z', at: number, length: number, inward: 1 | -1, dress: (on: Wall) => void) => {
-    const group = new THREE.Group();
-    const center = along === 'x' ? [length / 2, WALL_H / 2, at - inward * WALL_T / 2] : [at - inward * WALL_T / 2, WALL_H / 2, length / 2];
-    const size = along === 'x' ? [length + WALL_T * 2, WALL_H, WALL_T] : [WALL_T, WALL_H, length + WALL_T * 2];
-    kit.mesh(new THREE.BoxGeometry(size[0]!, size[1]!, size[2]!), wallMaterial, center as [number, number, number], group);
-    kit.mesh(new THREE.BoxGeometry(size[0]! + 0.005, 0.06, size[2]! + 0.005), cap, [center[0]!, WALL_H + 0.03, center[2]!], group, false);
-    const on = new Wall(kit, group, along, at, inward, stock, interior);
-    on.strip(0, length, 0.1, 0.03, 0, kit.material(shade(p.wall, 0.7)));
-    dress(on);
-    room.add(group);
-    interior.walls.push({ group, normal });
-  };
-
-  wall(new THREE.Vector3(0, 0, -1), 'x', 0, cols, 1, on => {
-    // Above the desks: a tall window over the middle station, floating shelves and a pegboard over the others.
-    const window = Math.floor((back.length - 1) / 2);
-    on.frame(0.5, 1.95, 0.6, 0.85, 3);
-    back.forEach((desk, index) => {
-      const center = desk.x + 1;
-      if (index === window) { on.window(center, 1.5, 1.35, 1.38, glass); return; }
-      if (index % 2) { on.pegboard(center, 1.85, index); on.shelf(center, 2.55, 1.7, index, false); }
-      else { on.shelf(center, 1.6, 1.8, index, true); on.shelf(center, 2.2, 1.8, index + 3, false); }
-    });
-    on.board(board.x + 1.5, interior);
-    if (sideboard) on.frame(sideboard.x + sideboard.w / 2, 1.7, 0.7, 0.9, 1);
-    on.sconce(cols - 0.5, 2.0);
-    on.rail(0.6, cols - 0.6);
+  const k = new Kit(room), s = stock(p, dark), { cols, rows } = layout;
+  const interior: Interior = { walls: [], screens: new Map(), notes: [], code: codeTexture(p), wallpaper: s.wallpaper };
+  const floor = k.at(cols / 2, 0, rows / 2);
+  // Feathered shadow beneath the miniature, following the footprint as it turns.
+  const shadow = paint(512, 512, ctx => {
+    ctx.shadowColor = '#08090c'; ctx.shadowBlur = 36; ctx.fillStyle = '#08090c'; ctx.fillRect(79, 79, 354, 354);
   });
-  wall(new THREE.Vector3(-1, 0, 0), 'z', 0, rows, 1, on => {
-    // Over the corner, a framed map; over the left desks, a shelving rack with a strip light; shelves over the coffee bar.
-    on.frame(1.0, 1.9, 0.9, 0.7, 0);
-    if (left.length) on.rack(left[0]!.y, left[left.length - 1]!.y + 2);
-    on.shelf(bar.y + 1, 1.65, 1.7, 5, true);
-    on.clock(bar.y + 1, 2.35);
-    on.frame(bookcase.y + 1, 2.6, 0.9, 0.5, 2);
-    if (rows - (bookcase.y + 2) >= 2) on.frame(bookcase.y + 3, 1.7, 0.6, 0.8, 1);
-    on.rail(0.6, rows - 0.6);
-  });
-  wall(new THREE.Vector3(0, 0, 1), 'x', rows, cols, -1, on => { on.window(cols / 2, 2.2, 1.35, 1.2, glass); });
-  wall(new THREE.Vector3(1, 0, 0), 'z', cols, rows, -1, on => { on.window(rows / 2, 2.2, 1.35, 1.2, glass); });
+  floor.panel(cols * 1.4, rows * 1.4, new THREE.MeshBasicMaterial({ map: shadow, transparent: true, opacity: 0.66, depthWrite: false }), [0.16, -0.42, 0.09]).rotation.x = -Math.PI / 2;
+  floor.box([cols + 0.32, 0.17, rows + 0.32], s.walnut, [0, -0.32, 0], 0.045);
+  floor.box([cols + 2 * THICK, 0.24, rows + 2 * THICK], material(p.trim), [0, -0.126, 0], 0.03);
+  floor.panel(cols, rows, material([255, 255, 255], { map: parquet(layout, p, dark) }), [0, 0, 0]).rotation.x = -Math.PI / 2;
+  for (const object of layout.objects) furniture(k, object, s, owners, interior);
+  batch(room);
 
-  for (const object of layout.objects) furniture(kit, object, stock, owners, interior);
+  function wall(x: number, z: number, face: number, length: number, brick: boolean) {
+    const wall = k.at(x, 0, z, face);
+    const surface = material([255, 255, 255], { map: brick ? masonry(length, p, dark) : plaster(p, length) });
+    surface.bumpMap = surface.map; surface.bumpScale = brick ? 0.9 : 0.38;
+    wall.box([length + THICK * 2, WALL_H, THICK], material(p.trim), [0, WALL_H / 2, -THICK / 2], 0.018, false);
+    wall.panel(length, WALL_H - 0.025, surface, [0, WALL_H / 2, 0.002]);
+    wall.box([length, 0.15, 0.05], s.walnut, [0, 0.075, 0.03]);
+    if (brick) windows(wall, length, s);
+    else gallery(wall, length, s, interior, face === FACE.down);
+    batch(wall.group);
+    interior.walls.push({ group: wall.group, normal: new THREE.Vector3(-Math.sin(face), 0, -Math.cos(face)) });
+  }
+  wall(cols / 2, 0, FACE.down, cols, false);
+  wall(0, rows / 2, FACE.right, rows, true);
+  wall(cols / 2, rows, FACE.up, cols, false);
+  wall(cols, rows / 2, FACE.left, rows, true);
   return interior;
 }
 
-/** Builders for things fixed to one wall. `inward` is the direction into the room along the wall's normal axis. */
-class Wall {
-  constructor(private kit: Kit, private group: THREE.Group, private along: 'x' | 'z', private at: number, private inward: 1 | -1, private stock: Stock, private interior: Interior) {}
-  /** A point on the wall `out` units into the room, `offset` along it, at `height`. */
-  place(offset: number, height: number, out: number): [number, number, number] {
-    return this.along === 'x' ? [offset, height, this.at + this.inward * out] : [this.at + this.inward * out, height, offset];
-  }
-  /** A box flat on the wall: `w` along it, `h` tall, `d` deep. */
-  geometry(w: number, h: number, d: number, radius = 0.012) { return this.along === 'x' ? this.kit.box(w, h, d, radius) : this.kit.box(d, h, w, radius); }
-  add(w: number, h: number, d: number, material: THREE.Material, offset: number, height: number, out: number, shadow = false, radius = 0.012) {
-    return this.kit.mesh(this.geometry(w, h, d, radius), material, this.place(offset, height, out), this.group, shadow);
-  }
-  /** A cylinder standing on a shelf (pots, jars, mugs). */
-  standing(radius: number, height: number, material: THREE.Material, offset: number, base: number, out: number) {
-    return this.kit.mesh(new THREE.CylinderGeometry(radius, radius * 0.88, height, 14), material, this.place(offset, base + height / 2, out), this.group, false);
-  }
-  strip(from: number, to: number, height: number, depth: number, y: number, material: THREE.Material) {
-    this.add(to - from, height, depth, material, (from + to) / 2, y + height / 2, depth / 2);
-  }
-  window(center: number, width: number, height: number, bottom: number, glass: THREE.Material) {
-    const frame = this.kit.material(this.stock.p.metal, { roughness: 0.45, metalness: 0.4 });
-    this.add(width + 0.14, height + 0.14, 0.05, frame, center, bottom + height / 2, 0.025);
-    this.add(width, height, 0.02, glass, center, bottom + height / 2, 0.055);
-    const panes = Math.max(2, Math.round(width / 0.5));
-    for (let i = 1; i < panes; i++) this.add(0.03, height, 0.04, frame, center - width / 2 + width * i / panes, bottom + height / 2, 0.07);
-    for (const level of [1 / 3, 2 / 3]) this.add(width, 0.03, 0.04, frame, center, bottom + height * level, 0.07);
-    // A deep sill with two small plants.
-    this.add(width + 0.24, 0.05, 0.2, frame, center, bottom - 0.03, 0.1, true);
-    for (const [dx, seed] of [[-width * 0.3, 1], [width * 0.28, 2]] as const) this.plant(center + dx, bottom, 0.1, seed);
-  }
-  /** A small potted plant standing on a ledge at `base`. */
-  plant(offset: number, base: number, out: number, seed: number) {
-    const { p } = this.stock;
-    this.standing(0.06, 0.11, this.kit.material(seed % 2 ? p.pot : p.tee, { roughness: 0.5 }), offset, base, out);
-    for (let i = 0; i < 4; i++) {
-      const a = i * 1.7 + seed, r = 0.05 + hash(seed * 9 + i) * 0.03;
-      this.kit.mesh(new THREE.IcosahedronGeometry(r, 1), this.kit.material(i % 2 ? p.leaf : p.plant, { roughness: 0.6 }), this.place(offset + Math.cos(a) * 0.04, base + 0.15 + i * 0.03, out + Math.sin(a) * 0.03), this.group, false);
-    }
-  }
-  /** A framed print: a map (0), a blueprint (1) or an abstract (2). */
-  frame(center: number, height: number, w: number, h: number, variant: number) {
-    const { p } = this.stock;
-    this.add(w, h, 0.04, this.kit.material(variant === 1 ? p.wood : p.metal, { roughness: 0.5 }), center, height, 0.02);
-    const paper = variant === 1 ? mix(p.glow, p.ink, 0.55) : mix(p.tee, p.wood, 0.15);
-    this.add(w - 0.07, h - 0.07, 0.01, this.kit.material(paper, { roughness: 0.9 }), center, height, 0.045);
-    const ink = this.kit.material(variant === 1 ? mix(p.tee, p.glow, 0.3) : variant === 0 ? mix(p.ink, p.wood, 0.3) : p.art, { roughness: 0.9 });
-    for (let i = 0; i < 5; i++) {
-      const lw = (w - 0.2) * (0.3 + hash(variant * 31 + i) * 0.6), lh = variant === 2 ? (h - 0.2) * 0.25 : 0.012;
-      this.add(lw, lh, 0.004, ink, center - (w - 0.2) / 2 + lw / 2 + hash(i + variant) * (w - 0.2 - lw), height - h * 0.32 + i * h * 0.14, 0.052);
-    }
-  }
-  clock(center: number, height: number) {
-    const { p } = this.stock;
-    const face = this.kit.mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.04, 28), this.kit.material(p.tee), this.place(center, height, 0.03), this.group, false);
-    if (this.along === 'x') face.rotation.x = Math.PI / 2; else face.rotation.z = Math.PI / 2;
-    const rim = this.kit.mesh(new THREE.TorusGeometry(0.19, 0.02, 8, 28), this.kit.material(p.metal), this.place(center, height, 0.05), this.group, false);
-    if (this.along === 'z') rim.rotation.y = Math.PI / 2;
-    this.add(0.018, 0.12, 0.012, this.kit.material(p.ink), center, height + 0.05, 0.06);
-    this.add(0.09, 0.018, 0.012, this.kit.material(p.ink), center + 0.035, height, 0.06);
-  }
-  /** A wall light with a warm bulb under a black shade, lit at night. */
-  sconce(center: number, height: number) {
-    const { p, dark } = this.stock;
-    this.add(0.1, 0.16, 0.04, this.stock.metal, center, height, 0.02);
-    this.add(0.03, 0.03, 0.22, this.stock.metal, center, height + 0.05, 0.12);
-    const hood = this.kit.mesh(new THREE.ConeGeometry(0.11, 0.14, 18, 1, true), this.kit.material(p.metal, { side: THREE.DoubleSide, roughness: 0.4, metalness: 0.5 }), this.place(center, height + 0.02, 0.24), this.group, false);
-    hood.rotation.x = Math.PI;
-    const bulb = this.kit.material(p.lamp, { emissive: color(p.lamp), emissiveIntensity: 0 });
-    this.kit.mesh(new THREE.SphereGeometry(0.04, 12, 8), bulb, this.place(center, height - 0.04, 0.24), this.group, false);
-    const light = new THREE.PointLight(color(p.lamp), 0, 3.2, 1.6);
-    light.position.set(...this.place(center, height - 0.2, 0.4));
-    this.group.add(light);
-    this.interior.lamps.push({ shade: bulb, light, power: 2.4 });
-    void dark;
-  }
-  /** A black track along the top of the wall with three small spots. */
-  rail(from: number, to: number) {
-    const { p } = this.stock;
-    this.add(to - from, 0.04, 0.05, this.stock.metal, (from + to) / 2, WALL_H - 0.18, 0.06);
-    for (const t of [0.2, 0.5, 0.8]) {
-      const offset = from + (to - from) * t;
-      this.add(0.07, 0.12, 0.07, this.stock.metal, offset, WALL_H - 0.28, 0.12, false, 0.03);
-      const glow = this.kit.material(p.lamp, { emissive: color(p.lamp), emissiveIntensity: 0 });
-      this.add(0.05, 0.01, 0.05, glow, offset, WALL_H - 0.345, 0.12);
-      this.interior.lamps.push({ shade: glow });
-    }
-  }
-  /** A pegboard with a few tools and a small frame hung on it. */
-  pegboard(center: number, height: number, seed: number) {
-    const { p } = this.stock;
-    this.add(1.2, 0.7, 0.03, this.kit.material(mix(p.metal, p.wall, 0.25), { roughness: 0.6 }), center, height, 0.02);
-    for (let i = 0; i < 4; i++) {
-      const w = 0.04 + hash(seed + i) * 0.05, h = 0.16 + hash(seed * 3 + i) * 0.2;
-      this.add(w, h, 0.03, this.kit.material(i % 2 ? p.tee : mix(p.art, p.ink, 0.2), { roughness: 0.5 }), center - 0.42 + i * 0.16, height + 0.08 - h / 2 + 0.1, 0.05);
-    }
-    this.add(0.3, 0.36, 0.03, this.kit.material(p.wood), center + 0.35, height + 0.05, 0.05);
-    this.add(0.22, 0.28, 0.01, this.kit.material(mix(p.tee, p.art, 0.3)), center + 0.35, height + 0.05, 0.07);
-  }
-  /** A floating wood shelf on black brackets, with books, a plant and jars; `lit` adds a warm strip light under it. */
-  shelf(center: number, height: number, length: number, seed: number, lit: boolean) {
-    const { p, books } = this.stock;
-    this.add(length, 0.05, 0.3, this.stock.wood, center, height, 0.15, true);
-    for (const side of [-1, 1]) this.add(0.03, 0.16, 0.26, this.stock.metal, center + side * (length / 2 - 0.15), height - 0.1, 0.13);
-    // Books from one end, a plant and boxes or jars on the other.
-    let offset = center - length / 2 + 0.08, i = 0;
-    const stop = center + (hash(seed) > 0.5 ? 0.05 : -0.25);
-    while (offset < stop) {
-      const w = 0.045 + hash(seed * 7 + i) * 0.035, h = 0.18 + hash(seed * 13 + i) * 0.1;
-      const lean = i === 0 && hash(seed) > 0.4;
-      const book = this.add(w, h, 0.2, this.kit.material(books[(i + seed) % books.length]!, { roughness: 0.85 }), offset + w / 2, height + 0.025 + h / 2, 0.15, true, 0.006);
-      if (lean) book.rotation[this.along === 'x' ? 'z' : 'x'] = 0.25 * (this.along === 'x' ? 1 : -1);
-      offset += w + 0.006; i++;
-    }
-    this.plant(center + length * 0.28, height + 0.025, 0.15, seed);
-    if (hash(seed + 5) > 0.5) this.add(0.24, 0.16, 0.2, this.kit.material(hash(seed) > 0.5 ? p.wood : p.tee, { roughness: 0.7 }), center + length * 0.42, height + 0.105, 0.15, true);
-    else for (const dx of [0.36, 0.44]) this.standing(0.04, 0.1 + dx * 0.1, this.kit.material(mix(p.tee, p.window, 0.4), { roughness: 0.15 }), center + length * dx, height + 0.025, 0.15);
-    if (lit) this.glow(center, height - 0.03, length - 0.2, 0.26, 2.6);
-  }
-  /** A warm strip under a shelf: always faintly visible, and a soft light at night. */
-  glow(center: number, height: number, length: number, out: number, power: number) {
-    const { p } = this.stock;
-    const strip = this.kit.material(p.lamp, { emissive: color(p.lamp), emissiveIntensity: 0 });
-    this.add(length, 0.012, 0.025, strip, center, height, out);
-    const light = this.stock.lit.count < 3 ? new THREE.PointLight(color(p.lamp), 0, 2.8, 1.5) : undefined;
-    if (light) { this.stock.lit.count++; light.position.set(...this.place(center, height - 0.25, out + 0.25)); this.group.add(light); }
-    this.interior.lamps.push({ shade: strip, light, power });
-  }
-  /** A steel shelving rack over the left desks: uprights every station, two wood shelves full of things, a lit strip. */
-  rack(from: number, to: number) {
-    for (let at = from; at <= to + 0.01; at += 2) this.add(0.035, 1.45, 0.035, this.stock.metal, at === from ? at + 0.05 : at === to ? at - 0.05 : at, 1.4 + 0.72, 0.3);
-    for (const [height, seed, lit] of [[1.5, 11, true], [2.15, 17, false]] as const) {
-      for (let at = from; at < to; at += 2) this.shelf(at + 1, height, 1.94, seed + at, lit && at === from);
-    }
-  }
-  /** The approvals board: a cork panel in a black frame, with notes in three columns. */
-  board(center: number, interior: Interior) {
-    const { p } = this.stock;
-    this.add(2.6, 1.3, 0.05, this.kit.material(p.metal, { roughness: 0.5 }), center, 1.75, 0.025);
-    this.add(2.48, 1.18, 0.02, this.kit.material(mix(p.wood, p.tee, 0.25), { roughness: 0.95, bumpMap: grainTexture() ?? undefined, bumpScale: 1 }), center, 1.75, 0.055);
-    for (let column = 0; column < 3; column++) {
-      this.add(0.5, 0.05, 0.015, this.kit.material(p.metal), center - 0.8 + column * 0.8, 2.22, 0.07);
-      for (let row = 0; row < 3; row++) interior.notes.push(this.add(0.34, 0.24, 0.02, this.kit.material(p.tee), center - 0.8 + column * 0.8, 1.98 - row * 0.31, 0.075));
-    }
+function windows(k: Kit, length: number, s: Stock) {
+  const count = Math.max(2, Math.round(length / 3.8)), span = length / count, w = span - 0.74;
+  for (let i = 0; i < count; i++) {
+    const win = k.at((i + 0.5) * span - length / 2, 2.04, 0.05);
+    win.box([w + 0.16, 2.53, 0.09], s.metal, [0, 0, 0], 0.02, false);
+    const map = view(s.p, s.dark, i);
+    const pane = material([255, 255, 255], { map, emissive: new THREE.Color(0xffffff), emissiveMap: map, emissiveIntensity: s.dark ? 0.72 : 0.6 });
+    win.panel(w, 2.38, pane, [0, 0, 0.055]);
+    for (const t of [-1, 1]) win.box([0.042, 2.41, 0.07], s.metal, [t * w / 6, 0, 0.08], 0, false);
+    win.box([w, 0.045, 0.07], s.metal, [0, 0.49, 0.08], 0, false);
+    win.box([w + 0.32, 0.105, 0.31], s.wood, [0, -1.28, 0.095], 0.022);
   }
 }
 
-/** A plank floor: narrow staggered boards in two tones with gentle variation, as one instanced mesh; gaps show the dark base. */
-function planks(kit: Kit, cols: number, rows: number, p: Palette) {
-  const width = 0.24, gap = 0.016;
-  const boards: { x: number; z: number; length: number }[] = [];
-  for (let line = 0; line * width < rows; line++) {
-    let x = -(hash(line) * 1.6);
-    const depth = Math.min(width, rows - line * width);
-    while (x < cols) {
-      const length = 1.2 + hash(line * 31 + Math.round(x * 10)) * 1.3;
-      const from = Math.max(0, x), to = Math.min(cols, x + length);
-      if (to - from > 0.05) boards.push({ x: (from + to) / 2, z: line * width + depth / 2, length: to - from - gap });
-      x += length;
+function print(k: Kit, x: number, y: number, w: number, h: number, s: Stock, variant: number) {
+  const { p } = s;
+  k.box([w, h, 0.075], s.walnut, [x, y, 0.053], 0.015);
+  const poster = paint(300, 360, ctx => {
+    ctx.fillStyle = css(p.pot); ctx.fillRect(0, 0, 300, 360);
+    ctx.beginPath(); ctx.rect(18, 18, 264, 324); ctx.clip();
+    ctx.fillStyle = css(variant ? p.fabric : p.art); ctx.fillRect(0, 0, 300, 360);
+    ctx.fillStyle = css(p.lamp); ctx.beginPath(); ctx.arc(variant ? 110 : 190, 116, 61, 0, Math.PI * 2); ctx.fill();
+    for (let i = 0; i < 3; i++) {
+      ctx.fillStyle = css([p.wood, variant ? p.art : p.fabric, p.ink][i]);
+      ctx.beginPath(); ctx.moveTo(0, 380); ctx.lineTo(0, 185 + i * 50);
+      ctx.bezierCurveTo(100, 45 + i * 95, 210, 340 - i * 48, 300, 140 + i * 76);
+      ctx.lineTo(300, 380); ctx.fill();
     }
-  }
-  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.06, width - gap), kit.material([255, 255, 255], { roughness: 0.62 }), boards.length);
-  const matrix = new THREE.Matrix4(), tint = new THREE.Color();
-  boards.forEach((board, index) => {
-    matrix.makeScale(board.length, 1, 1).setPosition(board.x, -0.03 + hash(index + 3) * 0.004, board.z);
-    mesh.setMatrixAt(index, matrix);
-    const n = hash(index);
-    mesh.setColorAt(index, tint.copy(color(n > 0.92 ? shade(p['floor-alt'], 0.85) : mix(p.floor, p['floor-alt'], n))));
   });
-  mesh.receiveShadow = true;
-  kit.parent.add(mesh);
+  k.panel(w - 0.08, h - 0.08, material([255, 255, 255], { map: poster }), [x, y, 0.095]);
 }
 
-/** A potted floor plant from round leaf clusters. */
-function bush(kit: Kit, s: Stock, x: number, z: number, scale: number, seed: number, base = 0) {
-  const { p } = s;
-  kit.mesh(new THREE.CylinderGeometry(0.17 * scale, 0.13 * scale, 0.32 * scale, 18), kit.material(p.pot, { roughness: 0.45 }), [x, base + 0.16 * scale, z]);
-  for (let i = 0; i < 7; i++) {
-    const a = i * 2.1 + seed, r = (0.13 + hash(seed + i) * 0.08) * scale;
-    kit.mesh(new THREE.IcosahedronGeometry(r, 2), kit.material(i % 3 ? p.plant : p.leaf, { roughness: 0.65 }), [x + Math.cos(a) * 0.12 * scale, base + (0.48 + i * 0.09) * scale, z + Math.sin(a) * 0.12 * scale]);
+function gallery(k: Kit, length: number, s: Stock, interior: Interior, back: boolean) {
+  const { p } = s, start = -length / 2;
+  print(k, start + 1.31, 2.4, 1.19, 1.48, s, 0);
+  print(k, start + 2.5, 2.25, 0.92, 1.16, s, 1);
+  for (let x = start + 4.12; x < length / 2 - (back ? 4 : 1); x += 2) {
+    k.box([1.8, 0.08, 0.34], s.wood, [x, 2.66, 0.19], 0.02);
+    k.box([1.62, 0.025, 0.06], s.lit, [x, 2.61, 0.31], 0, false);
+    books(k, s, x - 0.78, 2.7, 0.22, 8);
+    plant(k.at(x + 0.46, 2.7, 0.18), s, 0.37);
+  }
+  if (back) {
+    const x = length / 2 - 2.5;
+    k.box([2.73, 1.49, 0.09], s.walnut, [x, 2.04, 0.065], 0.03);
+    k.box([2.61, 1.37, 0.035], material(mix(p.wood, p.tee, 0.42)), [x, 2.04, 0.12]);
+    for (let col = -1; col <= 1; col++) {
+      k.box([0.47, 0.055, 0.02], s.walnut, [x + col * 0.79, 2.55, 0.16]);
+      for (let row = 0; row < 3; row++) {
+        const note = k.box([0.43, 0.25, 0.025], material(p.tee), [x + col * 0.79, 2.29 - row * 0.33, 0.16], 0.01);
+        note.rotation.z = (hash(col * 3 + row) - 0.5) * 0.23; interior.notes.push(note);
+        k.drum(0.022, 0.022, 0.025, s.brass, [note.position.x, note.position.y + 0.08, 0.185]).rotation.x = Math.PI / 2;
+      }
+    }
+  }
+  // Brass picture lights wash the wall and worktop rather than lighting each piece individually.
+  for (const x of [start + 1.85, length / 2 - (back ? 2.5 : 1)]) {
+    k.box([0.07, 0.08, 0.41], s.brass, [x, 3.31, 0.205]);
+    k.box([1.15, 0.115, 0.18], s.brass, [x, 3.31, 0.42], 0.05);
+    k.box([1.06, 0.04, 0.12], s.lit, [x, 3.25, 0.42]);
+    k.light([x, 2.99, 0.6], p.lamp, s.dark ? 3.5 : 1.3, 3.6);
   }
 }
 
-function furniture(kit: Kit, object: OfficeObject, s: Stock, owners: Map<string, RGB>, interior: Interior) {
-  const { p, metal, wood } = s;
-  const { x, y, w, d } = object;
-  const face = object.face ?? 0;
-  const turned = Math.abs(Math.sin(face)) > 0.5;
-  const length = turned ? d : w;
-  const local = kit.at(x + w / 2, y + d / 2, face);
-  switch (object.kind) {
-    case 'desk': {
-      const owner = object.owner ? owners.get(object.owner) : undefined;
-      const seed = x * 7 + y * 13;
-      // The seat is in front of the first tile: its local x, from the desk's center.
-      const seatX = -Math.cos(face) * (w / 2 - 0.5) + Math.sin(face) * (d / 2 - 0.5);
-      const side = seatX < 0 ? 1 : -1;
-      desk(local, s, length, seatX, side, seed, owner, interior, object.owner);
-      chair(local.at(seatX, 1 - SIT_IN), s);
-      break;
+function books(k: Kit, s: Stock, x: number, y: number, z: number, count: number) {
+  for (let i = 0; i < count; i++) {
+    const h = 0.24 + hash(y * 10 + i) * 0.15;
+    k.box([0.087, h, 0.23], s.books[(i + Math.round(y * 13)) % s.books.length], [x + i * 0.098, y + h / 2, z], 0.007);
+    k.box([0.064, 0.019, 0.01], s.cream, [x + i * 0.098, y + 0.08, z + 0.115]);
+  }
+}
+
+/** Tapered, arching blades with a central fold, from a little succulent to a floor palm. */
+function plant(k: Kit, s: Stock, size: number) {
+  k.group.scale.setScalar(size);
+  k.drum(0.23, 0.17, 0.39, s.cream, [0, 0.2, 0]);
+  k.drum(0.24, 0.24, 0.05, s.cream, [0, 0.385, 0]);
+  k.drum(0.216, 0.216, 0.02, s.walnut, [0, 0.406, 0]);
+  for (let i = 0; i < 15; i++) {
+    const pivot = k.at(0, 0.41, 0, i * 2.4);
+    const height = 0.3 + i * 0.044, reach = 0.47 - i * 0.021 + hash(i) * 0.13;
+    const blade = new THREE.PlaneGeometry(1, 1, 4, 12);
+    const points = blade.attributes.position;
+    for (let j = 0; j < points.count; j++) {
+      const t = points.getY(j) + 0.5, across = points.getX(j);
+      const width = Math.sin(t * Math.PI) ** 0.85 * (0.16 + 0.14 * hash(i * 7));
+      points.setXYZ(j, across * width, height * t + Math.sin(Math.PI * t) * 0.26 + Math.abs(across) * width * 0.3, reach * t);
     }
-    case 'corner': {
-      // The L's bend: a top joining both runs, drawers under it, a big plant and a speaker on it.
-      kit.mesh(kit.box(1.02, 0.06, 0.74, 0.012), wood, [0.51, DESK_H, 0.37]);
-      kit.mesh(kit.box(0.74, 0.06, 2.0, 0.012), wood, [0.37, DESK_H, 1.0]);
-      drawers(kit.at(0.36, 1.3, FACE.right), s, 0.9, 0.66);
-      bush(kit, s, 0.38, 0.4, 0.7, 4, DESK_H + 0.03);
-      kit.mesh(kit.box(0.16, 0.26, 0.16, 0.03), kit.material(p.metal, { roughness: 0.4 }), [0.3, DESK_H + 0.16, 1.75]);
-      kit.mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.01, 16), kit.material(shade(p.metal, 1.6)), [0.39, DESK_H + 0.18, 1.75]).rotation.z = Math.PI / 2;
-      kit.mesh(kit.box(0.26, 0.05, 0.2, 0.01), kit.material(s.books[2]!), [0.32, DESK_H + 0.055, 1.25]).rotation.y = 0.3;
-      kit.mesh(kit.box(0.24, 0.04, 0.18, 0.01), kit.material(s.books[0]!), [0.32, DESK_H + 0.1, 1.25]).rotation.y = 0.1;
+    blade.computeVertexNormals();
+    pivot.mesh(blade, s.leaves[i % 3], [0, 0, 0]);
+  }
+}
+
+function mug(k: Kit, mat: THREE.Material, s: Stock, pos: Point) {
+  const cup = k.at(...pos);
+  cup.drum(0.061, 0.054, 0.125, mat, [0, 0.063, 0]);
+  cup.drum(0.052, 0.052, 0.003, s.walnut, [0, 0.126, 0]);
+  cup.mesh(new THREE.TorusGeometry(0.036, 0.009, 8, 20), mat, [0.06, 0.065, 0]);
+}
+
+function furniture(root: Kit, object: OfficeObject, s: Stock, owners: Map<string, RGB>, interior: Interior) {
+  const { x, y, w, d, face, kind, owner } = object;
+  const k = root.at(x + w / 2, 0, y + d / 2, face);
+  const { p, cream, wood, metal, walnut, brass } = s;
+  switch (kind) {
+    case 'board': break;
+    case 'desk': workstation(k, s, interior, owner!, owners.get(owner!) ?? p.fabric); break;
+    case 'rug':
+      k.box([w - 0.22, 0.024, d - 0.22], cream, [0, 0.016, 0], 0.012, false);
+      k.panel(w - 0.24, d - 0.24, material([255, 255, 255], { map: textile(p), bumpMap: grainTexture(), bumpScale: 0.2 }), [0, 0.03, 0]).rotation.x = -Math.PI / 2;
       break;
-    }
-    case 'bar': {
-      // A wood cabinet with a dark stone top: espresso machine, grinder, cups, a small plant.
-      local.mesh(local.box(length - 0.08, 0.86, 0.6, 0.02), wood, [0, 0.43, -0.2]);
-      local.mesh(local.box(length - 0.02, 0.05, 0.64, 0.01), local.material(p.metal, { roughness: 0.3 }), [0, 0.885, -0.2]);
-      for (const door of [-0.5, 0.5]) {
-        local.mesh(local.box(length / 2 - 0.1, 0.7, 0.02, 0.01), local.material(shade(p.wood, 0.9)), [door * (length / 2), 0.43, 0.105], local.parent, false);
-        local.mesh(new THREE.BoxGeometry(0.02, 0.22, 0.02), metal, [door * 0.16, 0.5, 0.13], local.parent, false);
-      }
-      local.mesh(local.box(0.36, 0.4, 0.34, 0.04), local.material(shade(p.metal, 1.3), { metalness: 0.6, roughness: 0.3 }), [-0.45, 1.11, -0.25]);
-      local.mesh(local.box(0.22, 0.05, 0.08, 0.01), local.material(p.tee, { metalness: 0.7, roughness: 0.25 }), [-0.45, 1.0, -0.06]);
-      local.mesh(new THREE.SphereGeometry(0.02, 10, 8), local.material(p.ok, { emissive: color(p.ok), emissiveIntensity: 0.8 }), [-0.33, 1.22, -0.07], local.parent, false);
-      local.mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.34, 16), local.material(p.metal, { roughness: 0.4 }), [-0.05, 1.08, -0.3]);
-      for (const dx of [0.2, 0.33, 0.46]) local.mesh(new THREE.CylinderGeometry(0.035, 0.03, 0.08, 14), local.material(dx === 0.33 ? p.art : p.tee, { roughness: 0.4 }), [dx, 0.95, -0.08]);
-      bush(local, s, 0.75, -0.3, 0.5, 9, 0.91);
+    case 'monstera': plant(k, s, 1.43); break;
+    case 'plant': plant(k, s, 0.94); break;
+    case 'lamp':
+      k.drum(0.22, 0.25, 0.07, brass, [0.17, 0.07, 0]);
+      k.drum(0.025, 0.025, 1.57, brass, [0.17, 0.85, 0]);
+      k.drum(0.26, 0.35, 0.45, s.lit, [0.17, 1.68, 0]);
+      k.drum(0.275, 0.275, 0.025, brass, [0.17, 1.9, 0]);
+      if (s.loungeLights++ < 2) k.light([0.28, 1.46, 0], p.lamp, s.dark ? 3.2 : 1.25, 4);
       break;
-    }
-    case 'bookcase': {
-      // A tall steel frame with five wood shelves of books, boxes and a trailing plant.
-      for (const ex of [-length / 2 + 0.05, length / 2 - 0.05]) for (const ez of [-0.45, -0.05]) local.mesh(new THREE.BoxGeometry(0.035, 2.3, 0.035), metal, [ex, 1.15, ez]);
-      for (let level = 0; level < 5; level++) {
-        const h = 0.12 + level * 0.52;
-        local.mesh(local.box(length - 0.06, 0.035, 0.44, 0.008), wood, [0, h, -0.25]);
-        if (level === 4) break;
-        let at = -length / 2 + 0.1, i = level * 5;
-        const stop = level % 2 ? 0.2 : 0.75;
-        while (at < stop) {
-          const t = 0.05 + hash(i) * 0.04, bh = 0.26 + hash(i * 3) * 0.14;
-          local.mesh(local.box(t, bh, 0.3, 0.006), local.material(s.books[i % s.books.length]!, { roughness: 0.85 }), [at + t / 2, h + 0.02 + bh / 2, -0.26]);
-          at += t + 0.006; i++;
-        }
-        if (level % 2) local.mesh(local.box(0.34, 0.24, 0.32, 0.02), local.material(level === 1 ? p.wood : p.tee, { roughness: 0.7 }), [0.6, h + 0.14, -0.25]);
-      }
-      bush(local, s, 0.5, -0.25, 0.4, 2, 0.12 + 4 * 0.52);
+    case 'table':
+      k.drum(0.25, 0.34, 0.4, walnut, [0, 0.23, 0]);
+      k.drum(0.54, 0.5, 0.09, wood, [0, 0.47, 0]);
+      k.box([0.37, 0.055, 0.27], s.books[1], [-0.14, 0.54, 0.05], 0.01).rotation.y = 0.2;
+      k.box([0.32, 0.04, 0.24], cream, [-0.12, 0.59, 0.05], 0.007).rotation.y = -0.12;
+      mug(k, s.books[0], s, [0.2, 0.515, 0.15]);
+      plant(k.at(0.08, 0.515, -0.23), s, 0.32);
       break;
-    }
-    case 'sideboard': {
-      local.mesh(local.box(length - 0.1, 0.62, 0.5, 0.02), local.material(p.metal, { roughness: 0.5 }), [0, 0.31, -0.24]);
-      local.mesh(local.box(length - 0.06, 0.04, 0.54, 0.01), wood, [0, 0.64, -0.24]);
-      bush(local, s, length / 2 - 0.3, -0.25, 0.55, 6, 0.66);
-      local.mesh(local.box(0.3, 0.3, 0.04, 0.01), local.material(p.art), [-length / 2 + 0.35, 0.82, -0.38]).rotation.x = -0.12;
-      break;
-    }
+    case 'sofa':
     case 'armchair': {
-      // A deep leather lounge chair: plump seat and back, rolled arms, a felt cushion.
-      const leather = local.fabric(p.fabric, { roughness: 0.55, sheen: 0.4 }), dark = local.fabric(shade(p.fabric, 0.82), { roughness: 0.6, sheen: 0.4 });
-      local.mesh(local.box(0.82, 0.3, 0.8, 0.1), dark, [0, 0.2, 0]);
-      local.mesh(local.box(0.62, 0.14, 0.62, 0.07), leather, [0, 0.41, 0.06]);
-      const back = local.mesh(local.box(0.8, 0.66, 0.2, 0.1), leather, [0, 0.62, -0.32]); back.rotation.x = -0.12;
-      for (const sx of [-0.36, 0.36]) local.mesh(local.box(0.16, 0.42, 0.8, 0.08), leather, [sx, 0.44, 0]);
-      const pillow = local.mesh(local.box(0.36, 0.3, 0.12, 0.06), local.fabric(mix(p.tee, p.wood, 0.35)), [0.05, 0.62, -0.17]); pillow.rotation.set(-0.25, 0, 0.12);
-      for (const [lx, lz] of [[-0.34, -0.32], [0.34, -0.32], [-0.34, 0.32], [0.34, 0.32]] as const) local.mesh(new THREE.CylinderGeometry(0.025, 0.02, 0.06, 8), metal, [lx, 0.03, lz]);
-      break;
-    }
-    case 'sofa': {
-      // A low felt sofa with a plump seat, a back toward the viewer, rolled arms and two cushions.
-      const cloth = local.fabric(mix(p.fabric, p.wall, 0.15)), deep = local.fabric(shade(mix(p.fabric, p.wall, 0.15), 0.85));
-      local.mesh(local.box(length - 0.1, 0.26, 0.82, 0.1), deep, [0, 0.18, 0]);
-      for (let i = 0; i < 2; i++) local.mesh(local.box(length / 2 - 0.25, 0.14, 0.6, 0.07), cloth, [(i - 0.5) * (length / 2 - 0.2), 0.38, 0.06]);
-      const backrest = local.mesh(local.box(length - 0.1, 0.56, 0.22, 0.1), cloth, [0, 0.52, -0.32]); backrest.rotation.x = -0.1;
-      for (const sx of [-1, 1]) local.mesh(local.box(0.2, 0.42, 0.82, 0.09), cloth, [sx * (length / 2 - 0.15), 0.4, 0]);
-      for (const [sx, tint] of [[-0.75, p.art], [0.8, mix(p.tee, p.lamp, 0.4)]] as const) {
-        const pillow = local.mesh(local.box(0.38, 0.32, 0.12, 0.06), local.fabric(tint), [sx, 0.58, -0.17]); pillow.rotation.set(-0.25, 0, sx * 0.12);
+      const sofa = kind === 'sofa', length = sofa ? 3 : 1.15;
+      const clothMat = sofa ? s.upholstery : cloth(p.art);
+      k.group.position.x += sofa ? 0.18 : 0;
+      k.box([length - 0.14, 0.16, 0.88], walnut, [0, 0.15, 0], 0.055);
+      k.box([length, 0.27, 1], clothMat, [0, 0.29, 0], 0.11);
+      k.box([length, 0.81, 0.28], clothMat, [0, 0.69, -0.39], 0.13).rotation.x = -0.1;
+      for (const side of [-1, 1]) {
+        k.box([0.21, 0.48, 1], clothMat, [side * (length / 2 - 0.1), 0.54, 0], 0.1);
+        if (sofa) k.box([0.47, 0.46, 0.2], cloth(side < 0 ? p.lamp : p.art), [side * 1.02, 0.8, 0.02], 0.095).rotation.set(-0.33, -side * 0.4, side * 0.25);
       }
-      for (const lx of [-length / 2 + 0.12, length / 2 - 0.12]) for (const lz of [-0.32, 0.32]) local.mesh(new THREE.CylinderGeometry(0.025, 0.02, 0.06, 8), metal, [lx, 0.03, lz]);
-      break;
-    }
-    case 'table': {
-      local.mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.05, 40), wood, [0, 0.4, 0]);
-      for (let i = 0; i < 3; i++) {
-        const a = i / 3 * Math.PI * 2, leg = local.mesh(new THREE.CylinderGeometry(0.018, 0.014, 0.4, 8), metal, [Math.cos(a) * 0.26, 0.2, Math.sin(a) * 0.26]);
-        leg.rotation.set(Math.sin(a) * 0.15, 0, -Math.cos(a) * 0.15);
-      }
-      local.mesh(local.box(0.28, 0.045, 0.2, 0.008), local.material(s.books[1]!), [-0.1, 0.447, -0.05]).rotation.y = 0.4;
-      local.mesh(local.box(0.24, 0.035, 0.17, 0.008), local.material(s.books[4]!), [-0.1, 0.487, -0.05]).rotation.y = 0.2;
-      local.mesh(new THREE.CylinderGeometry(0.04, 0.035, 0.09, 14), local.material(p.tee, { roughness: 0.4 }), [0.16, 0.47, 0.12]);
-      break;
-    }
-    case 'side': {
-      // An octagonal black side table with a small plant.
-      local.mesh(new THREE.CylinderGeometry(0.24, 0.22, 0.5, 8), local.material(p.metal, { roughness: 0.45 }), [0, 0.25, 0]);
-      local.mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.03, 8), local.material(shade(p.metal, 1.4), { roughness: 0.3 }), [0, 0.51, 0]);
-      bush(local, s, 0, 0, 0.45, 12, 0.525);
-      break;
-    }
-    case 'rug': {
-      const fabric = local.fabric(mix(p.metal, p.wall, s.dark ? 0.2 : 0.3), { roughness: 1, sheen: 0.5 });
-      local.mesh(local.box(w - 0.1, 0.025, d - 0.1, 0.012), fabric, [0, 0.012, 0], local.parent, false);
-      local.mesh(local.box(w - 0.4, 0.028, d - 0.4, 0.012), local.fabric(mix(p.metal, p.wall, s.dark ? 0.12 : 0.2), { roughness: 1, sheen: 0.5 }), [0, 0.014, 0], local.parent, false);
-      break;
-    }
-    case 'plant': bush(local, s, 0, 0, 1, 3); break;
-    case 'monstera': {
-      local.mesh(new THREE.CylinderGeometry(0.26, 0.2, 0.46, 20), local.material(p.pot, { roughness: 0.45 }), [0, 0.23, 0]);
-      local.mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.02, 20), local.material(shade(p.wood, 0.5)), [0, 0.45, 0], local.parent, false);
-      const leaf = local.material(p.plant, { side: THREE.DoubleSide, roughness: 0.55 }), young = local.material(p.leaf, { side: THREE.DoubleSide, roughness: 0.55 }), stem = local.material(shade(p.plant, 0.8));
-      for (let i = 0; i < 9; i++) {
-        const angle = i / 9 * Math.PI * 2 + 0.3, tilt = 0.5 + (i % 3) * 0.2, height = 0.75 + (i % 4) * 0.22;
-        const pivot = new THREE.Group(); pivot.position.set(0, 0.46, 0); pivot.rotation.y = angle; local.parent.add(pivot);
-        const stalk = local.mesh(new THREE.CylinderGeometry(0.01, 0.014, height, 5), stem, [0, height / 2, 0.08], pivot); stalk.rotation.x = tilt * 0.4;
-        const blade = local.mesh(new THREE.CircleGeometry(0.26, 12), i % 2 ? young : leaf, [0, height, 0.28 + tilt * 0.18], pivot); blade.rotation.set(-Math.PI / 2 + tilt, 0, i); blade.scale.set(1, 1.2, 1);
+      const count = sofa ? 3 : 1, span = (length - 0.4) / count;
+      for (let i = 0; i < count; i++) {
+        const dx = (i - (count - 1) / 2) * span;
+        k.box([span - 0.012, 0.19, 0.8], clothMat, [dx, 0.47, 0.1], 0.09);
+        k.box([span - 0.012, 0.6, 0.23], clothMat, [dx, 0.82, -0.23], 0.1).rotation.x = -0.16;
       }
       break;
     }
-    case 'snake': {
-      local.mesh(new THREE.CylinderGeometry(0.17, 0.15, 0.36, 18), local.material(p.tee, { roughness: 0.4 }), [0, 0.18, 0]);
-      for (let i = 0; i < 8; i++) {
-        const h = 0.5 + hash(i) * 0.4, a = i * 0.8;
-        const blade = local.mesh(new THREE.ConeGeometry(0.05, h, 4), local.material(i % 2 ? p.leaf : p.plant, { roughness: 0.6 }), [Math.cos(a) * 0.07, 0.36 + h / 2, Math.sin(a) * 0.07]);
-        blade.rotation.set(Math.sin(a) * 0.14, a, Math.cos(a) * 0.14); blade.scale.set(1, 1, 0.35);
+    case 'bookcase':
+      k.box([1.99, 2.09, 0.08], walnut, [0, 1.06, -0.45]);
+      for (const side of [-0.96, 0.96]) k.box([0.075, 2.11, 0.56], wood, [side, 1.06, -0.21], 0.013);
+      for (let i = 0; i <= 4; i++) {
+        const h = 0.1 + i * 0.5;
+        k.box([2, 0.066, 0.58], wood, [0, h, -0.21], 0.014);
+        if (i === 4) break;
+        books(k, s, -0.82, h + 0.035, -0.15, i % 2 ? 10 : 17);
+        if (i % 2) k.box([0.53, 0.31, 0.4], cream, [0.51, h + 0.19, -0.19], 0.035);
       }
       break;
-    }
-    case 'lamp': {
-      // A tripod floor lamp with a fabric drum shade; it lights the lounge at night.
-      for (let i = 0; i < 3; i++) {
-        const a = i / 3 * Math.PI * 2, leg = local.mesh(new THREE.CylinderGeometry(0.014, 0.014, 1.4, 6), local.material(p.wood), [Math.cos(a) * 0.14, 0.68, Math.sin(a) * 0.14]);
-        leg.rotation.set(Math.sin(a) * 0.2, 0, -Math.cos(a) * 0.2);
+    case 'bar':
+    case 'sideboard': {
+      k.box([w - 0.04, 0.75, 0.61], walnut, [0, 0.4, -0.16], 0.02);
+      for (let i = 0; i < w; i++) {
+        const dx = i + 0.5 - w / 2;
+        k.box([0.965, 0.69, 0.065], i % 2 ? wood : cream, [dx, 0.415, 0.17], 0.02);
+        k.box([0.22, 0.03, 0.04], brass, [dx, 0.65, 0.22], 0.014);
       }
-      const shadeMaterial = local.fabric(p.lamp, { emissive: color(p.lamp), emissiveIntensity: 0, side: THREE.DoubleSide, sheen: 0.3 });
-      local.mesh(new THREE.CylinderGeometry(0.2, 0.25, 0.32, 24, 1, true), shadeMaterial, [0, 1.48, 0], local.parent, false);
-      const light = new THREE.PointLight(color(p.lamp), 0, 6, 1.3);
-      light.position.set(0, 1.38, 0);
-      local.parent.add(light);
-      interior.lamps.push({ shade: shadeMaterial, light, power: 4, glow: 0.3 });
+      k.box([w - 0.01, 0.075, 0.7], wood, [0, 0.81, -0.15], 0.018);
+      if (kind === 'bar') {
+        k.box([0.54, 0.55, 0.42], metal, [-0.49, 1.125, -0.22], 0.06);
+        k.box([0.5, 0.14, 0.13], brass, [-0.49, 1.27, 0.02], 0.035);
+        k.box([0.52, 0.045, 0.28], metal, [-0.49, 0.87, 0.05], 0.015);
+        mug(k, cream, s, [-0.49, 0.9, 0.09]);
+        for (const dx of [0, 0.25]) mug(k, cream, s, [dx, 0.85, 0.055]);
+      } else books(k, s, -w / 2 + 0.17, 0.85, -0.1, 6);
+      plant(k.at(w / 2 - 0.32, 0.85, -0.18), s, 0.54);
       break;
     }
-    case 'board': break; // Hung on its wall.
   }
 }
 
-/** A dark drawer unit, front toward +z. */
-function drawers(k: Kit, s: Stock, width: number, depth: number) {
-  const { p } = s;
-  k.mesh(k.box(width, 0.66, depth, 0.015), k.material(p.metal, { roughness: 0.5 }), [0, 0.34, 0]);
-  for (const [level, h] of [[0.56, 0.16], [0.36, 0.18], [0.14, 0.2]] as const) {
-    k.mesh(k.box(width - 0.06, h, 0.02, 0.008), k.material(shade(p.metal, 1.25), { roughness: 0.45 }), [0, level, depth / 2 + 0.005], k.parent, false);
-    k.mesh(new THREE.BoxGeometry(0.16, 0.018, 0.02), k.material(shade(p.tee, 0.8), { metalness: 0.7, roughness: 0.3 }), [0, level + h / 2 - 0.035, depth / 2 + 0.02], k.parent, false);
-  }
+function pile() {
+  const map = paint(512, 512, ctx => {
+    const falloff = ctx.createRadialGradient(256, 256, 10, 256, 256, 256);
+    falloff.addColorStop(0, '#803021'); falloff.addColorStop(0.67, '#ef7715');
+    falloff.addColorStop(0.96, '#ff951f'); falloff.addColorStop(1, '#ae451f');
+    ctx.fillStyle = falloff; ctx.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 85000; i++) {
+      ctx.fillStyle = i % 2 ? '#ffe18b65' : '#6c130768';
+      ctx.fillRect(hash(i) * 512, hash(i + 97) * 512, 1.6, 1 + hash(i + 44) * 4);
+    }
+  });
+  return material([255, 255, 255], { map, bumpMap: map, bumpScale: 1.4, roughness: 1 });
 }
 
-/** One station: a thick wood top along the wall, drawers under its far half, a monitor and keyboard at the seat. */
-function desk(k: Kit, s: Stock, length: number, seatX: number, side: number, seed: number, owner: RGB | undefined, interior: Interior, key?: string) {
-  const { p, metal, wood } = s;
-  k.mesh(k.box(length + 0.005, 0.06, 0.74, 0.012), wood, [0, DESK_H, -0.13]);
-  for (const ez of [-0.45, 0.18]) k.mesh(new THREE.BoxGeometry(0.04, DESK_H - 0.03, 0.04), metal, [seatX - side * 0.42, (DESK_H - 0.03) / 2, ez]);
-  drawers(k.at(-seatX, -0.14), s, 0.86, 0.62);
-  // A dark desk mat under the keyboard and mouse, the monitor behind them facing the seat.
-  k.mesh(k.box(0.78, 0.008, 0.34, 0.004), k.fabric(shade(p.metal, 1.15), { sheen: 0.2 }), [seatX + 0.05, DESK_H + 0.034, 0.12], k.parent, false);
-  k.mesh(k.box(0.44, 0.02, 0.14, 0.008), k.material(shade(p.metal, 1.5), { roughness: 0.5 }), [seatX - 0.03, DESK_H + 0.045, 0.14]);
-  k.mesh(k.box(0.06, 0.025, 0.1, 0.02), k.material(shade(p.metal, 1.5), { roughness: 0.4 }), [seatX + 0.3, DESK_H + 0.045, 0.15]);
-  k.mesh(k.box(0.68, 0.4, 0.03, 0.012), metal, [seatX, 1.1, -0.32]);
-  k.mesh(new THREE.BoxGeometry(0.05, 0.22, 0.05), metal, [seatX, 0.9, -0.36]);
-  k.mesh(k.box(0.24, 0.014, 0.16, 0.005), metal, [seatX, DESK_H + 0.035, -0.36]);
-  const screen = k.material(p.screen, { roughness: 0.25, emissive: color([255, 255, 255]), emissiveIntensity: 0, emissiveMap: interior.code ?? undefined, map: interior.code ?? undefined });
-  k.mesh(new THREE.PlaneGeometry(0.63, 0.35), screen, [seatX, 1.1, -0.302], k.parent, false);
-  if (key) interior.screens.set(key, screen);
-  // On the far half: an architect lamp, then a mix of mug, plant, books or a closed laptop.
-  const far = -seatX;
-  const lampX = far + side * 0.3;
-  k.mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.025, 18), metal, [lampX, DESK_H + 0.04, -0.38]);
-  const low = k.mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.42, 6), metal, [lampX, DESK_H + 0.24, -0.33]); low.rotation.x = 0.35;
-  const high = k.mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.36, 6), metal, [lampX, DESK_H + 0.5, -0.17]); high.rotation.x = -1.1;
-  const hood = k.mesh(new THREE.ConeGeometry(0.085, 0.14, 18, 1, true), k.material(p.metal, { side: THREE.DoubleSide, roughness: 0.35, metalness: 0.5 }), [lampX, DESK_H + 0.48, -0.02], k.parent, false);
-  hood.rotation.x = 0.5;
-  const bulb = k.material(p.lamp, { emissive: color(p.lamp), emissiveIntensity: 0 });
-  k.mesh(new THREE.SphereGeometry(0.03, 10, 8), bulb, [lampX, DESK_H + 0.43, 0.0], k.parent, false);
-  const light = s.lit.count < 7 ? new THREE.PointLight(color(p.lamp), 0, 2.4, 1.6) : undefined;
-  if (light) { s.lit.count++; light.position.set(lampX, DESK_H + 0.35, 0.05); k.parent.add(light); }
-  interior.lamps.push({ shade: bulb, light, power: 2.2 });
-  k.mesh(new THREE.CylinderGeometry(0.042, 0.038, 0.1, 16), k.material(owner ?? p.tee, { roughness: 0.4 }), [far - side * 0.15, DESK_H + 0.08, -0.0]);
-  const pick = hash(seed);
-  if (pick < 0.34) {
-    k.mesh(k.box(0.34, 0.018, 0.24, 0.008), k.material(shade(p.metal, 1.6), { metalness: 0.6, roughness: 0.3 }), [far - side * 0.05, DESK_H + 0.04, -0.25]).rotation.y = 0.15 * side;
-  } else if (pick < 0.67) {
-    k.mesh(k.box(0.26, 0.04, 0.2, 0.01), k.material(s.books[seed % s.books.length]!), [far - side * 0.05, DESK_H + 0.05, -0.25]).rotation.y = 0.2;
-    k.mesh(k.box(0.22, 0.035, 0.17, 0.01), k.material(s.books[(seed + 3) % s.books.length]!), [far - side * 0.05, DESK_H + 0.088, -0.25]).rotation.y = -0.1;
+function keys(p: Palette) {
+  return paint(384, 132, ctx => {
+    ctx.fillStyle = css(p.metal); ctx.fillRect(0, 0, 384, 132);
+    for (let i = 0; i < 5; i++) for (let j = 0; j < 15; j++) {
+      if (i === 4 && j > 3 && j < 10) continue;
+      ctx.fillStyle = css(j === 0 && !i ? p.alert : j >= 13 ? p.fabric : i ? p.tee : p.glow);
+      ctx.beginPath(); ctx.roundRect(6 + j * 25, 5 + i * 25, i === 4 && j === 3 ? 172 : 22, 21, 4); ctx.fill();
+    }
+  });
+}
+
+/** Reflected ribbons of light on the tablet, glass computer side and idle screens. */
+function aurora() {
+  return paint(384, 256, ctx => {
+    ctx.fillStyle = '#120f2c'; ctx.fillRect(0, 0, 384, 256);
+    ctx.globalCompositeOperation = 'screen';
+    for (let i = 0; i < 4; i++) {
+      const glow = ctx.createRadialGradient(120 + i * 58, 188 - i * 36, 4, 120 + i * 58, 188 - i * 36, 126);
+      glow.addColorStop(0, ['#4b38f7', '#b21774', '#e5410b', '#781ab8'][i]); glow.addColorStop(1, '#000000');
+      ctx.fillStyle = glow; ctx.fillRect(0, 0, 384, 256);
+      ctx.strokeStyle = '#ffd6eeaf'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.ellipse(210, 125, 142, 27 + 20 * i, -0.7, 0, Math.PI * 2); ctx.stroke();
+    }
+  });
+}
+
+function workstation(k: Kit, s: Stock, interior: Interior, key: string, tint: RGB) {
+  const { p, wood, cream, metal, brass } = s;
+  const seat = 0.5, accent = material(tint), station = interior.screens.size;
+  k.box([1.975, 0.105, 0.932], wood, [0, 0.801, -0.05], 0.038);
+  k.box([1.81, 0.147, 0.085], s.walnut, [0, 0.665, -0.368], 0.019);
+  k.box([1.74, 0.017, 0.028], s.lit, [0, 0.736, -0.426], 0, false);
+  for (const x of [-0.9, 0.9]) {
+    for (const z of [-0.38, 0.3]) k.box([0.059, 0.8, 0.059], metal, [x, 0.4, z], 0.012);
+    k.box([0.08, 0.05, 0.8], metal, [x, 0.04, -0.04], 0.013);
+  }
+  k.box([0.53, 0.63, 0.66], s.walnut, [-0.54, 0.405, -0.05], 0.025);
+  for (const h of [0.21, 0.41, 0.61]) {
+    k.box([0.505, 0.188, 0.025], wood, [-0.54, h, -0.385], 0.01);
+    k.box([0.175, 0.025, 0.028], brass, [-0.54, h, -0.411], 0.01);
+  }
+  k.box([0.92, 0.014, 0.4], s.pad, [0.429, 0.862, 0.18], 0.006);
+  k.box([0.49, 0.03, 0.17], metal, [seat, 0.884, 0.22], 0.012);
+  k.panel(0.47, 0.156, s.keyboard, [seat, 0.9, 0.22]).rotation.x = -Math.PI / 2;
+  k.mesh(new THREE.SphereGeometry(1, 16, 10), metal, [0.142, 0.884, 0.22]).scale.set(0.05, 0.036, 0.071);
+  k.box([0.25, 0.021, 0.17], metal, [seat, 0.865, -0.21], 0.01);
+  k.box([0.07, 0.28, 0.065], metal, [seat, 1, -0.22], 0.02);
+  k.box([0.92, 0.505, 0.064], metal, [seat, 1.225, -0.19], 0.03);
+  k.box([0.81, 0.398, 0.044], s.pad, [seat, 1.22, -0.225], 0.022);
+  k.box([0.186, 0.018, 0.012], accent, [seat, 1.22, -0.249], 0.006);
+  k.box([0.16, 0.05, 0.065], metal, [seat, 1.49, -0.18], 0.024);
+  k.drum(0.017, 0.017, 0.012, s.brass, [seat, 1.49, -0.145]).rotation.x = Math.PI / 2;
+  const screen = material(p.tee, { roughness: 0.25, map: s.wallpaper, emissiveMap: s.wallpaper });
+  k.panel(0.86, 0.452, screen, [seat, 1.225, -0.156]);
+  interior.screens.set(key, screen);
+  mug(k, accent, s, [-0.13, 0.855, 0.17]);
+  // Three repeatable accessory kits: illuminated tower, second display or a small library.
+  if (station % 3 === 0) {
+    k.box([0.4, 0.48, 0.37], cream, [-0.378, 1.095, -0.255], 0.062);
+    k.box([0.36, 0.439, 0.034], metal, [-0.378, 1.09, -0.44], 0.017);
+    k.panel(0.31, 0.385, s.display, [-0.378, 1.09, -0.458]).rotation.y = Math.PI;
+    for (let i = 0; i < 5; i++) k.box([0.224, 0.005, 0.013], metal, [-0.378, 1.336, -0.34 + i * 0.041]);
+    k.drum(0.019, 0.019, 0.015, s.lit, [-0.58, 1.2, -0.34]).rotation.z = Math.PI / 2;
+  } else if (station % 3 === 1) {
+    const tablet = k.at(-0.38, 0.866, -0.3, Math.PI + 0.24);
+    tablet.box([0.485, 0.022, 0.254], metal, [0, 0, 0.009], 0.01);
+    const lid = tablet.at(0, 0.14, -0.025);
+    lid.group.rotation.x = -0.28;
+    lid.box([0.49, 0.292, 0.032], metal, [0, 0, 0], 0.014);
+    lid.panel(0.45, 0.258, s.display, [0, 0, 0.018]);
   } else {
-    k.mesh(new THREE.CylinderGeometry(0.06, 0.05, 0.1, 14), k.material(p.pot, { roughness: 0.45 }), [far - side * 0.05, DESK_H + 0.08, -0.3]);
-    for (let i = 0; i < 4; i++) k.mesh(new THREE.IcosahedronGeometry(0.05 + hash(seed + i) * 0.02, 1), k.material(i % 2 ? p.leaf : p.plant, { roughness: 0.6 }), [far - side * 0.05 + Math.cos(i * 1.7) * 0.03, DESK_H + 0.18 + i * 0.03, -0.3 + Math.sin(i * 1.7) * 0.03]);
+    books(k, s, -0.54, 0.855, -0.26, 3);
+    plant(k.at(-0.164, 0.855, -0.29), s, 0.33);
   }
-  // The owner's color on a thin accent along the desk's front edge.
-  if (owner) k.mesh(k.box(0.5, 0.02, 0.012, 0.005), k.material(owner, { emissive: color(owner), emissiveIntensity: 0.3 }), [seatX, DESK_H - 0.02, 0.24], k.parent, false);
-}
+  k.box([0.34, 0.044, 0.235], s.books[station % s.books.length], [-0.61, 0.88, 0.16], 0.008).rotation.y = 0.12;
+  k.box([0.32, 0.026, 0.22], cream, [-0.6, 0.915, 0.16], 0.008).rotation.y = -0.1;
+  k.drum(0.1, 0.12, 0.028, brass, [-0.79, 0.87, -0.27]);
+  k.drum(0.016, 0.016, 0.55, brass, [-0.79, 1.15, -0.27]);
+  k.box([0.03, 0.03, 0.34], brass, [-0.79, 1.415, -0.11]);
+  k.drum(0.06, 0.14, 0.17, metal, [-0.79, 1.36, 0.055]);
+  k.drum(0.128, 0.12, 0.027, s.lit, [-0.79, 1.27, 0.055]);
+  if (station < 4) k.light([-0.79, 1.18, 0.06], p.lamp, s.dark ? 0.76 : 0.24, 1.65);
 
-/** An office chair whose backrest is toward +z (the agent faces -z, at the desk). */
-function chair(k: Kit, s: Stock) {
-  const { p } = s;
-  const cushion = k.fabric(shade(p.metal, 1.3), { roughness: 0.9, sheen: 0.3 });
-  k.mesh(k.box(0.5, 0.09, 0.48, 0.04), cushion, [0, 0.46, 0]);
-  const back = k.mesh(k.box(0.46, 0.56, 0.07, 0.04), cushion, [0, 0.82, 0.26]); back.rotation.x = 0.1;
-  for (const sx of [-0.27, 0.27]) {
-    k.mesh(k.box(0.04, 0.03, 0.3, 0.012), s.metal, [sx, 0.63, 0.0]);
-    k.mesh(new THREE.BoxGeometry(0.03, 0.16, 0.03), s.metal, [sx, 0.55, 0.06]);
+  const chair = k.at(seat, 0, 1 - SIT_IN);
+  chair.mesh(new THREE.CircleGeometry(0.775, 64), s.carpet, [-0.14, 0.017, 0.04]).rotation.x = -Math.PI / 2;
+  chair.box([0.71, 0.15, 0.65], s.seat, [0, 0.485, 0], 0.073);
+  chair.mesh(new THREE.SphereGeometry(1, 28, 20), s.seat, [0, 0.868, 0.36]).scale.set(0.362, 0.38, 0.116);
+  chair.mesh(new THREE.SphereGeometry(1, 16, 12), metal, [0, 0.8, 0.45]).scale.set(0.194, 0.206, 0.066);
+  chair.box([0.077, 0.48, 0.07], metal, [0, 0.61, 0.407], 0.025).rotation.x = 0.28;
+  for (const side of [-1, 1]) {
+    chair.box([0.04, 0.223, 0.049], metal, [side * 0.367, 0.554, 0.001], 0.017);
+    chair.box([0.089, 0.064, 0.285], s.seat, [side * 0.367, 0.668, 0.02], 0.03);
   }
-  k.mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.34, 8), s.metal, [0, 0.26, 0]);
+  chair.drum(0.042, 0.045, 0.36, metal, [0, 0.27, 0]);
   for (let i = 0; i < 5; i++) {
-    const angle = i / 5 * Math.PI * 2;
-    k.mesh(new THREE.BoxGeometry(0.26, 0.025, 0.035), s.metal, [Math.cos(angle) * 0.13, 0.07, Math.sin(angle) * 0.13]).rotation.y = -angle;
-    k.mesh(new THREE.SphereGeometry(0.025, 8, 6), s.metal, [Math.cos(angle) * 0.25, 0.025, Math.sin(angle) * 0.25], k.parent, false);
+    const spoke = chair.at(0, 0, 0, i * Math.PI * 0.4);
+    spoke.box([0.044, 0.047, 0.33], metal, [0, 0.1, 0.15], 0.013);
+    spoke.drum(0.045, 0.045, 0.045, metal, [0, 0.049, 0.3]).rotation.z = Math.PI / 2;
   }
 }
