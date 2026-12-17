@@ -84,6 +84,30 @@ export function createChatStore(transactions: Transactions) {
       return { ...sessionDTO(row!), taskId: input.taskId ?? null };
       });
     },
+    /**
+     * What the agent office shows for one person: their chats in this organization, the runs still going or finished since
+     * `since`, and the latest step of each running turn (per agent side, so a subagent shows its own step).
+     */
+    async office(owner: Owner, since: Date) {
+      const sessions = await db().select({ id: schema.chatSession.id, title: schema.chatSession.title, agentKey: schema.chatSession.agentKey, projectKey: schema.chatSession.projectKey, updatedAt: schema.chatSession.updatedAt })
+        .from(schema.chatSession).where(and(eq(schema.chatSession.createdBy, owner.id), eq(schema.chatSession.organizationId, owner.organizationId)));
+      const ids = sessions.map(session => session.id);
+      if (!ids.length) return { sessions: [], runs: [], steps: [] };
+      const runs = await db().select({ id: schema.chatRun.id, sessionId: schema.chatRun.sessionId, parentRunId: schema.chatRun.parentRunId, agentKey: schema.chatRun.agentKey, status: schema.chatRun.status,
+        stopped: schema.chatRun.stopped, errorKind: schema.chatRun.errorKind, startedAt: schema.chatRun.startedAt, finishedAt: schema.chatRun.finishedAt })
+        .from(schema.chatRun).where(and(inArray(schema.chatRun.sessionId, ids), or(eq(schema.chatRun.status, 'running'), gt(schema.chatRun.finishedAt, since))))
+        .orderBy(asc(schema.chatRun.startedAt), asc(schema.chatRun.position));
+      const running = [...new Set(runs.filter(run => run.status === 'running').map(run => run.parentRunId ?? run.id))];
+      const steps = running.length ? await db().select({ runId: schema.chatActivity.runId, agent: schema.chatActivity.agent, kind: schema.chatActivity.kind, text: schema.chatActivity.text, createdAt: schema.chatActivity.createdAt })
+        .from(schema.chatActivity).where(and(inArray(schema.chatActivity.runId, running), inArray(schema.chatActivity.kind, ['tool', 'delegation'])))
+        .orderBy(desc(schema.chatActivity.seq)).limit(running.length * 40) : [];
+      return {
+        sessions: sessions.map(session => ({ ...session, updatedAt: session.updatedAt.toISOString() })),
+        runs: runs.map(run => ({ ...run, startedAt: run.startedAt.toISOString(), finishedAt: iso(run.finishedAt) })),
+        // Newest first: the first match per (run, side) is that side's current step.
+        steps: steps.map(step => ({ ...step, createdAt: step.createdAt.toISOString() })),
+      };
+    },
     async list(owner: Owner): Promise<ChatSession[]> {
       const sessions = await db().select().from(schema.chatSession).where(and(eq(schema.chatSession.createdBy, owner.id), eq(schema.chatSession.organizationId, owner.organizationId)))
         .orderBy(desc(schema.chatSession.updatedAt), desc(schema.chatSession.position));
@@ -259,11 +283,15 @@ export function createChatStore(transactions: Transactions) {
       return (await db().update(schema.chatRun).set({ status: succeeded ? 'succeeded' : 'failed', error: succeeded ? null : 'Delegation failed', finishedAt: now })
         .where(and(eq(schema.chatRun.parentRunId, parentRunId), eq(schema.chatRun.externalRef, ref), eq(schema.chatRun.status, 'running'))).returning({ id: schema.chatRun.id })).length > 0;
     },
-    /** Ends the run; a started runtime session has now seen every message of the chat session. */
-    finish(run: BegunRun, error: string | null, errorKind: RunErrorKind | null, now: Date, stopped = false) {
+    /**
+     * Ends the run; a started runtime session has now seen every message of the chat session. Delegations still open fail, unless
+     * `delegationsDone`: a runtime whose subagents report back to the primary in the background (OpenCode 2) only ends once they have.
+     */
+    finish(run: BegunRun, error: string | null, errorKind: RunErrorKind | null, now: Date, stopped = false, delegationsDone = false) {
       return transaction(async () => {
-        await db().update(schema.chatRun).set({ status: 'failed', error: stopped ? 'Stopped by the user' : 'Delegation did not finish before the CEO run ended', stopped, finishedAt: now })
-          .where(and(eq(schema.chatRun.parentRunId, run.runId), eq(schema.chatRun.status, 'running')));
+        const open = and(eq(schema.chatRun.parentRunId, run.runId), eq(schema.chatRun.status, 'running'));
+        if (delegationsDone && !error && !stopped) await db().update(schema.chatRun).set({ status: 'succeeded', finishedAt: now }).where(open);
+        else await db().update(schema.chatRun).set({ status: 'failed', error: stopped ? 'Stopped by the user' : 'Delegation did not finish before the CEO run ended', stopped, finishedAt: now }).where(open);
         await db().update(schema.chatRun).set({ status: error ? 'failed' : 'succeeded', error, errorKind: error ? errorKind : null, stopped, finishedAt: now })
           .where(eq(schema.chatRun.id, run.runId));
         await db().update(schema.chatRuntimeSession).set({ syncedSeq: await lastSeq(run.sessionId) })

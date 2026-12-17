@@ -84,7 +84,7 @@ describe('OpenCode adapter', () => {
     expect(opencode.diagnose!(log('AI_APICallError: Unexpected server error'))).toBeUndefined();
     expect(opencode.diagnose!('timestamp=x level=INFO message=ok')).toBeUndefined();
     expect(opencode.diagnose!('level=ERROR message="stream error"')).toBeUndefined();
-    expect(opencode.invocation({ ...base, subagents: [], model: 'opencode/big-pickle', effort: null, sessionRef: null, resume: false }).args).toEqual(expect.arrayContaining(['--print-logs', '--log-level', 'ERROR']));
+    expect(opencode.invocation({ ...base, subagents: [], model: 'opencode/big-pickle', effort: null, sessionRef: null, resume: false }).args).toEqual(expect.arrayContaining(['--print-logs', '--log-level', 'error']));
   });
 
   it('keeps a distinct primary configuration when subagent keys resemble the internal primary name', () => {
@@ -94,7 +94,7 @@ describe('OpenCode adapter', () => {
     const selected = invocation.args[invocation.args.indexOf('--agent') + 1]!;
     expect(subagents.map(agent => agent.key)).not.toContain(selected);
     expect(config.agent[selected]).toMatchObject({ mode: 'primary', prompt: 'CEO rules' });
-    for (const agent of subagents) expect(config.agent[agent.key]).toMatchObject({ mode: 'subagent', prompt: agent.prompt, tools: { task: false } });
+    for (const agent of subagents) expect(config.agent[agent.key]).toMatchObject({ mode: 'subagent', prompt: agent.prompt, permission: { subagent: 'deny' } });
   });
   // Shapes captured from a real `opencode run --format json` (1.19.0) with a `worker` subagent.
   const session = 'ses_parent';
@@ -108,22 +108,33 @@ describe('OpenCode adapter', () => {
     { type: 'step_finish', sessionID: session, part: { type: 'step-finish', reason: 'stop' } },
   ];
 
-  it('runs opencode with a config-defined read-only CEO and worker, MCP header, variant and session', () => {
+  it('runs OpenCode 2 on a private server with a config-defined read-only CEO and worker, MCP header, variant and session', () => {
     const first = opencode.invocation({ ...base, model: 'opencode/big-pickle', effort: 'high', sessionRef: null, resume: false });
     expect(first.command).toBe('opencode');
-    expect(first.args).toEqual(['run', '--format', 'json', '--print-logs', '--log-level', 'ERROR', '--thinking', '--agent', 'zorg-primary', '-m', 'opencode/big-pickle', '--variant', 'high', '--', base.prompt]);
+    // --standalone: a private server per run, never the background service shared across homes; the effort is the model's variant.
+    expect(first.args).toEqual(['run', '--standalone', '--format', 'json', '--print-logs', '--log-level', 'error', '--thinking', '--agent', 'zorg-primary', '-m', 'opencode/big-pickle#high', '--', base.prompt]);
     expect(first.stdin).toBe('');
     // OpenCode unpacks a native library into its temp directory on every run: that is the run's own throwaway folder, not the shared /tmp.
     expect(first.env.TMPDIR).toBe('/app/tmp');
     const config = JSON.parse(first.env.OPENCODE_CONFIG_CONTENT!);
     expect(config.autoupdate).toBe(false);
     expect(config.share).toBe('disabled');
-    expect(config.agent['zorg-primary']).toMatchObject({ mode: 'primary', prompt: 'CEO rules', tools: { write: false, edit: false, bash: false, patch: false } });
-    expect(config.agent.worker).toMatchObject({ mode: 'subagent', prompt: 'Worker rules', tools: { write: false, edit: false, bash: false, task: false } });
-    expect(config.permission).toMatchObject({ edit: 'deny', bash: 'deny', webfetch: 'deny', question: 'deny', external_directory: 'deny' });
+    // Deny by default, then only reading and Zorg's own MCP tools: a tool OpenCode adds later stays denied.
+    expect(config.permission).toEqual({ '*': 'deny', read: 'allow', glob: 'allow', grep: 'allow', list: 'allow', 'zorg_*': 'allow' });
+    // The primary delegates only to its own subagents, by name; subagents may not delegate; OpenCode's own agents are off.
+    expect(config.agent['zorg-primary']).toMatchObject({ mode: 'primary', prompt: 'CEO rules', permission: { subagent: { '*': 'deny', worker: 'allow' } } });
+    expect(config.agent.worker).toMatchObject({ mode: 'subagent', prompt: 'Worker rules', permission: { subagent: 'deny' } });
+    for (const builtIn of ['build', 'plan', 'general', 'explore']) expect(config.agent[builtIn]).toEqual({ disable: true });
+    expect(config.provider).toBeUndefined();
+    // Inside the sandbox edits, commands and outside folders are allowed too; the web and questions still are not.
+    const sandboxed = JSON.parse(opencode.invocation({ ...base, model: 'opencode/big-pickle', effort: null, sessionRef: null, resume: false, write: true }).env.OPENCODE_CONFIG_CONTENT!);
+    expect(sandboxed.permission).toEqual({ '*': 'deny', read: 'allow', glob: 'allow', grep: 'allow', list: 'allow', 'zorg_*': 'allow', edit: 'allow', shell: 'allow', external_directory: 'allow' });
+    // OpenCode 2 reads no key file: the sender's keys arrive as provider options.
+    const keyed = JSON.parse(opencode.invocation({ ...base, model: 'opencode-go/x', effort: null, sessionRef: null, resume: false, providerKeys: { 'opencode-go': 'sk-synthetic' } }).env.OPENCODE_CONFIG_CONTENT!);
+    expect(keyed.provider).toEqual({ 'opencode-go': { options: { apiKey: 'sk-synthetic' } } });
     expect(config.mcp.zorg).toEqual({ type: 'remote', url: base.mcp.url, enabled: true, headers: { Authorization: 'Bearer run-token' } });
     const resumed = opencode.invocation({ ...base, model: 'openai/gpt-4.1', effort: null, sessionRef: session, resume: true, mcp: undefined });
-    expect(resumed.args).toEqual(['run', '--format', 'json', '--print-logs', '--log-level', 'ERROR', '--thinking', '--agent', 'zorg-primary', '-m', 'openai/gpt-4.1', '--session', session, '--', base.prompt]);
+    expect(resumed.args).toEqual(['run', '--standalone', '--format', 'json', '--print-logs', '--log-level', 'error', '--thinking', '--agent', 'zorg-primary', '-m', 'openai/gpt-4.1', '--session', session, '--', base.prompt]);
     expect(JSON.parse(resumed.env.OPENCODE_CONFIG_CONTENT!).mcp).toEqual({});
   });
 
@@ -149,6 +160,14 @@ describe('OpenCode adapter', () => {
     expect(opencode.parse(JSON.stringify({ type: 'error', error: { name: 'ProviderAuthError' } }))).toEqual([{ kind: 'result', isError: true, text: 'ProviderAuthError', costUsd: null }]);
     const otherTool = { type: 'tool_use', sessionID: session, part: { type: 'tool', tool: 'read', callID: 'c', state: { status: 'completed' } } };
     expect(opencode.parse(JSON.stringify(otherTool))).toEqual([{ kind: 'activity', agent: 'ceo', text: 'read' }]);
+    // OpenCode 2 (2.5.1, captured): delegation is the `subagent` tool, working in the background; errors carry `type` and `message`.
+    const background = { type: 'tool_use', sessionID: session, part: { partID: 'prt_1', type: 'tool', id: 'tool-1', tool: 'subagent', state: { status: 'completed', input: { agent: 'worker', description: 'Ask worker PONG', prompt: 'Reply PONG' }, output: 'The subagent is working in the background (sessionID: ses_child).' } } };
+    expect(opencode.parse(JSON.stringify(background))).toEqual([{ kind: 'delegation-started', ref: 'tool-1', agentType: 'worker', description: 'Ask worker PONG' }]);
+    expect(opencode.parse(JSON.stringify({ ...background, part: { ...background.part, id: undefined, callID: undefined } }))).toEqual([{ kind: 'delegation-started', ref: 'prt_1', agentType: 'worker', description: 'Ask worker PONG' }]);
+    expect(opencode.parse(JSON.stringify({ ...background, part: { ...background.part, state: { status: 'error', input: { agent: 'general' }, output: 'Unknown agent: general' } } }))).toEqual([]);
+    expect(opencode.parse(JSON.stringify({ ...background, part: { tool: 'subagent', state: { status: 'completed' } } }))).toEqual([]);
+    expect(opencode.parse(JSON.stringify({ type: 'error', error: { type: 'provider.no-route', message: 'Variant unavailable for opencode/big-pickle: high' } }))).toEqual([{ kind: 'result', isError: true, text: 'Variant unavailable for opencode/big-pickle: high', costUsd: null }]);
+    expect(opencode.parse(JSON.stringify({ type: 'error', error: { type: 'provider.no-route' } }))).toEqual([{ kind: 'result', isError: true, text: 'provider.no-route', costUsd: null }]);
     for (const line of ['x', '{}', JSON.stringify({ type: 'text', part: { text: ' ' } }), JSON.stringify({ type: 'step_start' }), JSON.stringify({ type: 'tool_use', part: { tool: 'read' } })]) expect(opencode.parse(line)).toEqual([]);
   });
 });

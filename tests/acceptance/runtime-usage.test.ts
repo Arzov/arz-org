@@ -93,6 +93,14 @@ describe('subscription usage on the Connectors page', () => {
       { label: 'Current week (all models)', usedPercent: 21, resetsAt: 'Nov 2, 9am (UTC)' },
       { label: 'Current week (Opus)', usedPercent: 3, resetsAt: null },
     ] });
+    // claude-code 2.1.348 adds the elapsed part of each window before the reset.
+    const elapsed = 'Current session: 80% used · 3h 54m of 5h · resets Dec 16, 5:30pm (UTC)\nCurrent week (all models): 11% used · day 3 of 7 · resets Dec 21, 6am (UTC)\nCurrent week (Fable): 2% used · day 3 of 7\n\nLast 24h · 248 requests · 2 sessions\n  98%  Start fresh when you switch tasks · run /clear';
+    const [latest] = await createUsageReader({ run: runner({ claude: JSON.stringify({ result: elapsed }), codex: codexLines.join('\n'), opencode: stats }) }).usage();
+    expect(latest!.windows).toEqual([
+      { label: 'Current session', usedPercent: 80, resetsAt: 'Dec 16, 5:30pm (UTC)' },
+      { label: 'Current week (all models)', usedPercent: 11, resetsAt: 'Dec 21, 6am (UTC)' },
+      { label: 'Current week (Fable)', usedPercent: 2, resetsAt: null },
+    ]);
     expect(codex).toEqual({ harness: 'codex', available: true, plan: 'Plus', spend: null, note: null, windows: [
       { label: '5-hour window', usedPercent: 4, resetsAt: new Date(1793086675 * 1000).toISOString() },
       { label: 'Weekly', usedPercent: 28, resetsAt: new Date(1793633400 * 1000).toISOString() },

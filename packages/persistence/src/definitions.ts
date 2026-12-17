@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { and, asc, desc, eq, isNull } from 'drizzle-orm';
 import type { Transactions } from './database.ts';
+import { avatarCatalog } from '../../domain/src/avatars.ts';
 import type { CustomBranchModel } from '../../domain/src/branch-model.ts';
 import { TaskError, closesTask, type Task, type TaskActor } from '../../domain/src/tasks.ts';
 import {
@@ -11,7 +12,7 @@ import { SYSTEM_PROJECT, type createTaskStore } from './tasks.ts';
 
 type Tasks = ReturnType<typeof createTaskStore>;
 type Actor = TaskActor & { name?: string };
-export interface AgentInput { name: string; description: string; reportsTo: string | null; skills: string[]; instructions: string; note?: string }
+export interface AgentInput { name: string; description: string; reportsTo: string | null; skills: string[]; instructions: string; note?: string; avatar?: string }
 export interface SkillInput { description: string; files: Record<string, string>; note?: string }
 export interface ProjectInput { name: string; prefix: string; description: string }
 /** An omitted branch model keeps what an existing repository had; a new one starts without it. */
@@ -55,12 +56,16 @@ export function createDefinitionStore(transactions: Transactions, tasks: Tasks) 
       return db().select().from(schema.agent).where(and(eq(schema.agent.organizationId, organizationId), isNull(schema.agent.archivedAt)));
     }
     async function latestAgent(agentId: string) {
-      return (await db().select().from(schema.agentVersion).where(eq(schema.agentVersion.agentId, agentId)).orderBy(desc(schema.agentVersion.number)).limit(1))[0]!;
+      const version = (await db().select().from(schema.agentVersion).where(eq(schema.agentVersion.agentId, agentId)).orderBy(desc(schema.agentVersion.number)).limit(1))[0]!;
+      // Retired characters revert to automatic assignment without rewriting version history.
+      if (version.avatar && !avatarCatalog.some(avatar => avatar.id === version.avatar)) version.avatar = null;
+      return version;
     }
     async function agents() {
       const listed = await Promise.all((await agentRows()).map(async (row) => {
         const version = await latestAgent(row.id);
-        return { key: row.key, name: version.name, description: version.description, reportsTo: version.reportsTo, skills: version.skills, instructions: version.instructions, version: version.number };
+        return { key: row.key, name: version.name, description: version.description, reportsTo: version.reportsTo, skills: version.skills, instructions: version.instructions,
+          version: version.number, ...version.avatar ? { avatar: version.avatar } : {} };
       }));
       return listed.sort((a, b) => a.key.localeCompare(b.key));
     }
@@ -81,7 +86,7 @@ export function createDefinitionStore(transactions: Transactions, tasks: Tasks) 
     async function addAgentVersion(agentId: string, number: number, input: AgentInput, actor: Actor, taskId: string | null, now: Date) {
       await db().insert(schema.agentVersion).values({
         id: randomUUID(), agentId, number, name: input.name.trim(), description: input.description.trim(), reportsTo: input.reportsTo,
-        skills: input.skills, instructions: input.instructions.trim(), authorId: actor.id, taskId, note: input.note?.trim() ?? '', createdAt: now,
+        skills: input.skills, instructions: input.instructions.trim(), avatar: input.avatar, authorId: actor.id, taskId, note: input.note?.trim() ?? '', createdAt: now,
       });
     }
     const agentSummary = async (key: string) => { const { instructions: _instructions, ...agent } = (await agents()).find((entry) => entry.key === key)!; return agent; };
@@ -245,7 +250,7 @@ export function createDefinitionStore(transactions: Transactions, tasks: Tasks) 
           checkVersion(input.version, current.number);
           await checkAgent(key, input, (await agents()).filter((agent) => agent.key !== key));
           const task = await record(actor, `Update agent ${input.name.trim()}`, `## Objective\nNew version of the agent \`${key}\`.\n\n${input.note?.trim() ?? ''}`.trim(), now);
-          await addAgentVersion(row.id, current.number + 1, input, actor, task.id, now);
+          await addAgentVersion(row.id, current.number + 1, { ...input, avatar: input.avatar ?? current.avatar ?? undefined }, actor, task.id, now);
           await db().update(schema.agent).set({ updatedAt: now }).where(eq(schema.agent.id, row.id));
           return { agent: await agentSummary(key), task };
         });

@@ -6,7 +6,7 @@ export interface Repository { id: string; github: string; purpose: string; branc
 /** `acronym` is the task prefix; the `ORG` system project is reserved for organization and app changes. */
 export interface Project { key: string; name: string; acronym?: string; description?: string; system?: boolean; repositories?: Repository[] }
 /** `profiles` limits the runtimes an agent runs on; every runtime when absent. */
-export interface Agent { key: string; name: string; description?: string; reportsTo?: string | null; skills?: string[]; version?: number; profiles?: string[] }
+export interface Agent { key: string; name: string; description?: string; reportsTo?: string | null; skills?: string[]; version?: number; profiles?: string[]; avatar?: string }
 export type SkillScope = 'builtin' | 'organization' | 'personal';
 /** `key` equals `name`; personal skills are only ever the signed-in person's own. */
 export interface Skill { id: string; key: string; name: string; description?: string; scope: SkillScope; ownerId?: string; version?: number; publishedTo?: string; pendingTask?: string }

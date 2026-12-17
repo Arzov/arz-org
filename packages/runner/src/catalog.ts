@@ -37,8 +37,10 @@ async function codex(run: CommandRunner): Promise<Reading> {
   }, known: !catalog || (!commandCrashed(catalog) && Array.isArray(listed) && !!login && !commandCrashed(login)) };
 }
 
-async function opencode(run: CommandRunner): Promise<Reading> {
-  const listed = await run('opencode', ['models']);
+async function opencode(run: CommandRunner, config?: () => Promise<string | undefined>): Promise<Reading> {
+  // OpenCode 2 talks to a shared background service unless told otherwise: each person's read gets its own private server.
+  const content = await config?.().catch(() => undefined);
+  const listed = await run('opencode', ['models', '--standalone'], content ? { env: { OPENCODE_CONFIG_CONTENT: content } } : undefined);
   // Provider ids may contain dots or underscores (for example `z.ai`); filter only on shape, never hide a provider.
   const models = (listed?.stdout ?? '').split('\n').map((line) => line.trim()).filter((line) => /^[A-Za-z0-9][A-Za-z0-9._-]*\/[A-Za-z0-9._:-]+$/.test(line))
     .map((id) => ({ id, label: id, efforts: [...HARNESS_EFFORTS.opencode] }));
@@ -50,14 +52,15 @@ async function opencode(run: CommandRunner): Promise<Reading> {
  * Installed runtimes, their connection state, and the models/efforts the chat may offer. Listing models takes seconds
  * (OpenCode), so the last answer is served at once and refreshed in the background.
  */
-export function createRuntimeCatalog(options: { run: CommandRunner; ttlMs?: number; cacheDir?: string }) {
+/** `openCodeConfig`: the person's OpenCode provider keys as injected configuration, so their paid models are listed. */
+export function createRuntimeCatalog(options: { run: CommandRunner; ttlMs?: number; cacheDir?: string; openCodeConfig?: () => Promise<string | undefined> }) {
   const ttlMs = options.ttlMs ?? 10 * 60_000;
   const disk = options.cacheDir ? fileStore<RuntimeOption[]>(join(options.cacheDir, 'runtimes.json')) : undefined;
   // The last definite answer per runtime: a read that fails keeps it instead of making the runtime look gone or signed out.
   const known = new Map((disk?.load() ?? []).map(option => [option.harness, option]));
   let uncertain = false;
   const load = async () => {
-    const readings = await Promise.all([claude(options.run), codex(options.run), opencode(options.run)]);
+    const readings = await Promise.all([claude(options.run), codex(options.run), opencode(options.run, options.openCodeConfig)]);
     uncertain = readings.some(reading => !reading.known);
     return readings.map(reading => {
       if (reading.known) { known.set(reading.option.harness, reading.option); return reading.option; }

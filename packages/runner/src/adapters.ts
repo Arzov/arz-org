@@ -24,6 +24,8 @@ export interface HarnessRunInput {
   prompt: string;
   attachments?: PreparedInputAttachment[];
   mcp?: { url: string; token: string; claudeConfigPath?: string };
+  /** OpenCode provider keys (provider id → API key), injected into its configuration. */
+  providerKeys?: Record<string, string>;
   /** Directories the agent's file tools must not read, such as other people's runtime homes. */
   deniedPaths?: string[];
   /** The run happens inside a sandbox: the agent may change files and run commands. */
@@ -137,13 +139,23 @@ const codex: HarnessAdapter = {
   },
 };
 
-const READ_ONLY = { write: false, edit: false, bash: false, patch: false, webfetch: false };
-/** Every permission that could otherwise pause a run for a human decision is denied. */
-const NON_INTERACTIVE = { edit: 'deny', bash: 'deny', webfetch: 'deny', question: 'deny', external_directory: 'deny', doom_loop: 'deny' };
-/** Inside a sandbox: edits, commands and folders outside the run's own are allowed; questions and web fetches still are not. */
-const SANDBOXED = { ...NON_INTERACTIVE, edit: 'allow', bash: 'allow', external_directory: 'allow' };
-const NO_WEB = { webfetch: false };
-/** `opencode run --format json` with CEO and Worker agents supplied through `OPENCODE_CONFIG_CONTENT`. */
+/**
+ * OpenCode 2 permissions are rules applied in order, the last match winning, on top of a built-in "allow everything". Zorg denies
+ * everything first and allows only what a run needs, so a tool OpenCode adds later is denied until Zorg chooses to allow it.
+ * Denied tools are not even offered to the model. Nothing is ever "ask": a non-interactive run has nobody to answer.
+ * The run's own MCP server (Zorg's tools) is allowed by its tool prefix; OpenCode reaches MCP tools through its `execute` code
+ * runner, which exposes only allowed tools and no filesystem.
+ */
+const READ = { read: 'allow', glob: 'allow', grep: 'allow', list: 'allow', [`${MCP_SERVER}_*`]: 'allow' } as const;
+const READ_ONLY = { '*': 'deny', ...READ } as const;
+/** OpenCode's built-in agents (primaries and subagents) that a Zorg run never uses. */
+const BUILT_IN_AGENTS = ['build', 'plan', 'general', 'explore'];
+/** Inside a sandbox: edits, commands and folders outside the run's own are allowed; questions, the web and the browser still are not. */
+const SANDBOXED = { ...READ_ONLY, edit: 'allow', shell: 'allow', external_directory: 'allow' } as const;
+/**
+ * `opencode run --format json` (OpenCode 2) with CEO and Worker agents supplied through `OPENCODE_CONFIG_CONTENT`. `--standalone` gives
+ * each run its own private server instead of the shared background service, so runs never cross people or sandboxes.
+ */
 const opencode: HarnessAdapter = {
   harness: 'opencode',
   presetSession: false,
@@ -155,8 +167,8 @@ const opencode: HarnessAdapter = {
       command: 'opencode',
       cwd: input.cwd,
       args: [
-        'run', '--format', 'json', '--print-logs', '--log-level', 'ERROR', '--thinking', '--agent', primary, '-m', input.model,
-        ...(input.effort ? ['--variant', input.effort] : []),
+        // The effort is the model's variant, written after `#`.
+        'run', '--standalone', '--format', 'json', '--print-logs', '--log-level', 'error', '--thinking', '--agent', primary, '-m', input.effort ? `${input.model}#${input.effort}` : input.model,
         ...(input.resume && input.sessionRef ? ['--session', input.sessionRef] : []),
         ...(input.attachments ?? []).filter((attachment) => nativeImage(attachment) || (attachment.kind === 'file' && attachment.mime === 'application/pdf')).flatMap((attachment) => ['--file', attachment.path]),
         '--', input.prompt,
@@ -164,12 +176,16 @@ const opencode: HarnessAdapter = {
       env: {
         TMPDIR: `${input.cwd}/tmp`,
         OPENCODE_CONFIG_CONTENT: JSON.stringify({
-          $schema: 'https://opencode.ai/config.json', autoupdate: false, share: 'disabled', permission: input.write ? SANDBOXED : NON_INTERACTIVE,
+          $schema: 'https://opencode.ai/config.json', autoupdate: false, share: 'disabled', permission: input.write ? SANDBOXED : READ_ONLY,
           agent: {
-            [primary]: { mode: 'primary', description: 'Zorg primary agent', prompt: input.systemPrompt, tools: input.write ? NO_WEB : READ_ONLY },
-            ...Object.fromEntries(input.subagents.map((agent) => [agent.key, { mode: 'subagent', description: agent.description, prompt: agent.prompt, tools: { ...input.write ? NO_WEB : READ_ONLY, task: false } }])),
+            // OpenCode's own agents are switched off, so delegation can only reach the organization's agents.
+            ...Object.fromEntries(BUILT_IN_AGENTS.filter((key) => key !== primary && !keys.has(key)).map((key) => [key, { disable: true }])),
+            // The primary may delegate only to its direct subagents, by name; they may not delegate further.
+            [primary]: { mode: 'primary', description: 'Zorg primary agent', prompt: input.systemPrompt, permission: { subagent: { '*': 'deny', ...Object.fromEntries([...keys].map((key) => [key, 'allow'])) } } },
+            ...Object.fromEntries(input.subagents.map((agent) => [agent.key, { mode: 'subagent', description: agent.description, prompt: agent.prompt, permission: { subagent: 'deny' } }])),
           },
           mcp: input.mcp ? { [MCP_SERVER]: { type: 'remote', url: input.mcp.url, enabled: true, headers: { Authorization: `Bearer ${input.mcp.token}` } } } : {},
+          ...input.providerKeys && Object.keys(input.providerKeys).length ? { provider: Object.fromEntries(Object.entries(input.providerKeys).map(([id, apiKey]) => [id, { options: { apiKey } }])) } : {},
         }),
       },
       stdin: '',
@@ -185,14 +201,25 @@ const opencode: HarnessAdapter = {
     if (!data) return [];
     if (data.type === 'error') {
       const error = record(data.error);
-      return [failure(text(record(error?.data)?.message) ?? text(error?.name) ?? 'OpenCode run failed')];
+      // OpenCode 1 nests the message in `data`; OpenCode 2 puts it on the error itself, with a `type`.
+      return [failure(text(record(error?.data)?.message) ?? text(error?.message) ?? text(error?.name) ?? text(error?.type) ?? 'OpenCode run failed')];
     }
     if (data.type === 'step_start') return text(data.sessionID) ? [{ kind: 'session', sessionId: data.sessionID as string }] : [];
     const part = record(data.part);
     if (data.type === 'text') return text(part?.text)?.trim() ? [{ kind: 'text', agent: 'ceo', text: part!.text as string }] : [];
     if (data.type === 'reasoning') return text(part?.text)?.trim() ? [{ kind: 'thinking', agent: 'ceo', text: part!.text as string }] : [];
-    if (data.type !== 'tool_use' || !text(part?.tool) || !text(part!.callID)) return [];
+    if (data.type !== 'tool_use' || !text(part?.tool)) return [];
     const state = record(part!.state);
+    // OpenCode 2 delegates with the `subagent` tool: the subagent works in the background and reports to the primary, which then
+    // answers; the delegation closes when the run ends (see chat finish).
+    if (part!.tool === 'subagent') {
+      const input = record(state?.input);
+      const ref = text(part!.id) ?? text(part!.callID) ?? text(part!.partID);
+      if (!ref) return [];
+      if (state?.status === 'error') return [];
+      return [{ kind: 'delegation-started', ref, agentType: text(input?.agent) ?? '', description: text(input?.description) ?? '' }];
+    }
+    if (!text(part!.callID)) return [];
     if (part!.tool !== 'task') return [{ kind: 'activity', agent: 'ceo', text: describeTool(part!.tool as string, record(state?.input)) }];
     const input = record(state?.input);
     const ref = part!.callID as string;

@@ -193,6 +193,11 @@ export function createArtifactActions({ persistence, root, now }: { persistence:
       changes.set(change.id, change);
       return { id: change.id, artifactId, name: artifact.name };
     },
+    /** The chats of this person with an artifact change waiting for their approval. */
+    pendingSessions(owner: Owner): string[] {
+      const at = now().getTime();
+      return [...new Set([...changes.values()].filter(change => mine(change, owner) && at - change.createdAt <= CHANGE_TTL).map(change => change.sessionId))];
+    },
     /** The changes this chat waits on, each with the current and proposed text so the person can see exactly what is replaced. */
     async pendingChanges(owner: Owner, sessionId: string) {
       await authorize(owner, sessionId);

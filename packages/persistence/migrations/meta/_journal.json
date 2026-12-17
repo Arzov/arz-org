@@ -14,6 +14,7 @@
     { "idx": 9, "version": "7", "when": 1794009600000, "tag": "0009_google_drive", "breakpoints": true },
     { "idx": 10, "version": "7", "when": 1794096000000, "tag": "0010_invitation_role", "breakpoints": true },
     { "idx": 11, "version": "7", "when": 1794182400000, "tag": "0011_local_device", "breakpoints": true },
-    { "idx": 12, "version": "7", "when": 1794268800000, "tag": "0012_artifact_pinned", "breakpoints": true }
+    { "idx": 12, "version": "7", "when": 1794268800000, "tag": "0012_artifact_pinned", "breakpoints": true },
+    { "idx": 13, "version": "7", "when": 1794355200000, "tag": "0013_agent_avatar", "breakpoints": true }
   ]
 }
